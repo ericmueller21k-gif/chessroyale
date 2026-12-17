@@ -581,8 +581,9 @@ export async function deleteItems(sql: Sql, a: LedgerAccount, ids: readonly stri
     ),
     stmt(`DELETE FROM equipped_items WHERE user_id = ? AND ${ours("equipped_items.item_id")}`, a.user, nonce),
     // (Its etchings go with it, counts and all: Dec 17, scoresheets. Their games' rows first, while the etchings still name the copy.)
-    stmt(`DELETE FROM etching_games WHERE etching_id IN (SELECT e.id FROM etchings e WHERE ${ours("e.item_id")})`, nonce),
-    stmt(`DELETE FROM etchings WHERE ${ours("etchings.item_id")}`, nonce),
+    // (Each by the copies' ids first, so each is a search by its index, never a scan of every etching: the review of #1441, M2.)
+    stmt(`DELETE FROM etching_games WHERE etching_id IN (SELECT e.id FROM etchings e WHERE e.item_id IN (SELECT value FROM json_each(?)) AND ${ours("e.item_id")})`, JSON.stringify(ids), nonce),
+    stmt(`DELETE FROM etchings WHERE item_id IN (SELECT value FROM json_each(?)) AND ${ours("etchings.item_id")}`, JSON.stringify(ids), nonce),
     stmt(`DELETE FROM items WHERE user_id = ? AND ${ours("items.id")}`, a.user, nonce),
   ]);
 }

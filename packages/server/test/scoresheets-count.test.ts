@@ -6,13 +6,14 @@ import type { SquadsEvent } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, recordResult, type Sql } from "../src/accounts.ts";
 import { applyOp, ledgerAccount, leg, newId } from "../src/ledger.ts";
 import { setCase } from "../src/fairplay.ts";
-import { lobbyEtch } from "../src/lobby-do.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { recordDuel, recordEventGame, type FinishedDuel } from "../src/ranked.ts";
 import { etchingsOf } from "../src/scoresheets-store.ts";
 import { duelCounts, noteCrowdRound, noteSquadsHalf } from "../src/scoresheets-count.ts";
+import { Lobby, lobbyEtch } from "../src/lobby-do.ts";
 import { squadsEtch } from "../src/squads-do.ts";
-import type { SquadsRecord, SquadsReward } from "../src/squads-lobby.ts";
+import { squadsEtchPeople, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
+import { newLobbyRecord } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -98,10 +99,20 @@ describe("a 1 v 1 (ranked, and the Weekly Cup)", () => {
     await setCase(sql, a, "banned", "admin:someone@example.com", "engine", T0 + 10 * MIN);
     expect(await counts(sql, a, ann)).toEqual({ mates: [0, 0, 0] });
     expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [1, 0, 0] });
+    // (Any ban takes them back, evasion's too: the review of #1441, L3.)
+    await recordDuel(sql, duel(a, b, { endedAt: T0 + 15 * MIN }));
+    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [2, 0, 0] });
+    await setCase(sql, b, "banned", "evasion", "signed in with the email of a banned account", T0 + 16 * MIN);
+    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [0, 0, 0] });
     // (Banned: a game finished after the ban counts nothing for them; their opponent's still counts.)
     await recordDuel(sql, duel(a, b, { endedAt: T0 + 20 * MIN }));
     expect(await counts(sql, a, ann)).toEqual({ mates: [0, 0, 0] });
-    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [2, 0, 0] });
+    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [0, 0, 0] });
+    const c = (await createGuest(sql, T0, "Cy")).user.id;
+    const cy = await wearing(sql, c, ["queens-by-rook"]);
+    await recordDuel(sql, duel(a, c, { endedAt: T0 + 30 * MIN }));
+    expect(await counts(sql, a, ann)).toEqual({ mates: [0, 0, 0] });
+    expect(await counts(sql, c, cy)).toEqual({ "queens-by-rook": [1, 0, 0] });
   });
 });
 
@@ -180,6 +191,13 @@ describe("Squads", () => {
     );
     expect(Object.keys(stats).sort()).toEqual(["a1", "r1", "v1"]);
   });
+  it("never a seat a bot played this half: a no-show's bot plays under the seat's id (the review of #1441, M1)", () => {
+    const stats: Record<string, GameStats> = {};
+    const ev = (player: string) => ({ kind: "relay", turn: 1, half: "w", board: 0, side: 0, player, move: "e4d5", missed: false }) as unknown as SquadsEvent;
+    const people = squadsEtchPeople({ humans: [{ id: "here" }, { id: "idle" }] } as unknown as SquadsRecord, new Set(["idle"]));
+    noteSquadsHalf(stats, before, [ev("here"), ev("idle"), ev("bot")], people);
+    expect(Object.keys(stats)).toEqual(["here"]);
+  });
   const sq = (patch: Partial<SquadsRecord> = {}) =>
     ({
       code: "SQUAD",
@@ -200,5 +218,41 @@ describe("Squads", () => {
     expect(squadsEtch(sq({ testUsed: true }), reward())).toBeUndefined();
     expect(squadsEtch(sq({ unvouched: { 1: "alone" } }), reward())).toBeUndefined();
     expect(squadsEtch(sq({ squads: [{ id: 1, players: [{ id: "p1", partyId: "x", replacedByBot: false }] }, { id: 2, players: [{ id: "b", partyId: null, replacedByBot: false }] }] } as never), reward())).toBeUndefined();
+  });
+});
+
+describe("the lobby's counted picks are stored apart (the review of #1441, L1)", () => {
+  it("under their own key, only when a round added to them, never in the lobby's own record; read back on a restart", async () => {
+    const store = new Map<string, unknown>();
+    const ctx = {
+      storage: {
+        get: async (k: string) => store.get(k),
+        list: async () => new Map(),
+        put: async (k: string | Record<string, unknown>, v?: unknown) => {
+          for (const [key, val] of Object.entries(typeof k === "string" ? { [k]: v } : k)) store.set(key, JSON.parse(JSON.stringify(val)));
+        },
+        setAlarm: async () => undefined,
+        deleteAlarm: async () => undefined,
+        deleteAll: async () => store.clear(),
+      },
+      getWebSockets: () => [],
+      waitUntil: () => undefined,
+      blockConcurrencyWhile: (fn: () => Promise<unknown>) => fn(),
+    };
+    type Inner = { store(r: LobbyRecord): Promise<void>; record: LobbyRecord | null };
+    const lobby = new Lobby(ctx as never, {} as never) as unknown as Inner;
+    const rec = { ...newLobbyRecord("ABCDE", T0), etch: { p1: emptyStats() }, etchV: 1 };
+    await lobby.store(rec);
+    expect(store.get("etch")).toEqual({ p1: emptyStats() });
+    expect((store.get("lobby") as LobbyRecord).etch).toBeUndefined();
+    // Not again until a round adds to it.
+    store.delete("etch");
+    await lobby.store(rec);
+    expect(store.has("etch")).toBe(false);
+    await lobby.store({ ...rec, etchV: 2 });
+    expect(store.has("etch")).toBe(true);
+    const again = new Lobby(ctx as never, {} as never) as unknown as Inner;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(again.record?.etch).toEqual({ p1: emptyStats() });
   });
 });

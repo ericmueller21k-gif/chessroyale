@@ -468,6 +468,16 @@ export interface SquadsRecord {
  */
 export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
 
+/**
+ * Scoresheets (Dec 17): whose moves a half may credit: a person in the lobby, never a seat a bot played this half (`botSeats`: the seats
+ * handed to bots before it; a no-show's or a leaver's stays in `humans` and its bot plays under the seat's id, so idling would farm them:
+ * the review of #1441, M1).
+ */
+export const squadsEtchPeople =
+  (rec: Pick<SquadsRecord, "humans">, botSeats: ReadonlySet<string>) =>
+  (id: string): boolean =>
+    rec.humans.some((h) => h.id === id) && !botSeats.has(id);
+
 /** A kept seat as a record for the others' expected results (each person's own is read fresh when their result is written). */
 const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt });
 
@@ -1801,8 +1811,9 @@ export class SquadsCore {
     }
     if (present.size) this.r.squads = this.r.squads.map((sq) => ({ ...sq, players: sq.players.map((p) => (present.has(p.id) ? { ...p, misses: p.misses + 1 } : p)) }));
     const replaced = this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot && !was.has(p.id)).map((p) => p.id));
-    // Scoresheets (Dec 17): each person's own moves this half, from the boards as the half began, in a lobby that may count.
-    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, (id) => !!this.human(id));
+    // Scoresheets (Dec 17): each person's own moves this half, from the boards as the half began, in a lobby that may count. Never a seat a
+    // bot played this half (`was`: a no-show's or a leaver's stays in `humans`, its bot under the seat's id; the review of #1441, M1).
+    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, squadsEtchPeople(this.r, was));
     lm.m = out.match;
     lm.half = null;
     lm.state = "show";

@@ -29,26 +29,31 @@ export function duelCounts(g: { moves: readonly string[]; result: string }): Rec
 /**
  * A crowd's round, into the stats of each person whose pick was the move played (`stats`, by player id; `people`: who's a person, never a
  * bot). Not a move the crowd didn't pick: the God King's (`king`), one played for nobody in time (`flag`, a timeout's), or one he took
- * back (`lastStand`). One read of the move a round, however many picked it.
+ * back (`lastStand`). One read of the move a round, however many picked it. Answers whether anyone's stats changed (the lobby then stores
+ * them, under their own key: lobby-do.ts).
  */
-export function noteCrowdRound(stats: Record<string, GameStats>, boards: readonly BoardRound[], people: (id: string) => boolean): void {
+export function noteCrowdRound(stats: Record<string, GameStats>, boards: readonly BoardRound[], people: (id: string) => boolean): boolean {
+  let added = false;
   for (const b of boards) {
     if (b.king || b.flag || b.lastStand || b.timeoutNo) continue;
     const played = b.result.playedMove;
-    if (played) credit(stats, b.fenBefore, played, b.result.players.filter((p) => p.move === played && people(p.playerId)).map((p) => p.playerId));
+    if (played) added = credit(stats, b.fenBefore, played, b.result.players.filter((p) => p.move === played && people(p.playerId)).map((p) => p.playerId)) || added;
   }
+  return added;
 }
 
-/** A move read once for everyone it's credited to. */
-function credit(stats: Record<string, GameStats>, fenBefore: string | undefined, move: string, who: readonly string[]): void {
-  if (!fenBefore || !who.length) return;
+/** A move read once for everyone it's credited to. Answers whether it was credited to anyone. */
+function credit(stats: Record<string, GameStats>, fenBefore: string | undefined, move: string, who: readonly string[]): boolean {
+  if (!fenBefore || !who.length) return false;
   let read: ReturnType<typeof etchMove> = null;
   try {
     read = etchMove(fenBefore, move);
   } catch {
     read = null;
   }
-  if (read) for (const id of who) addMove((stats[id] ??= emptyStats()), read.move);
+  if (!read) return false;
+  for (const id of who) addMove((stats[id] ??= emptyStats()), read.move);
+  return true;
 }
 
 /**

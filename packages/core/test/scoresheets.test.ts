@@ -157,6 +157,9 @@ describe("slots (Eric, Dec 16)", () => {
     expect(planForge(on, "transcendent")).toEqual({ kind: "replace", replaces: ["a", "b"], slot: 1 });
     expect(placeForge(on, "transcendent", ["b", "a"])).toEqual({ ok: true, slot: 1, replaces: ["a", "b"] });
     expect(placeForge(on, "transcendent", ["a"])).toEqual({ ok: false, why: "changed" });
+    // (A name repeated can't stand in for one the plan replaces: the review of #1441, L2.)
+    expect(placeForge(on, "transcendent", ["a", "a"])).toEqual({ ok: false, why: "changed" });
+    expect(placeForge([e("t", "queens-guard", 1)], "silver", ["t", "t"])).toEqual({ ok: false, why: "changed" });
     expect(placeForge([e("b", "rooks", 2)], "transcendent", ["b"])).toEqual({ ok: true, slot: 1, replaces: ["b"] });
   });
   it("a single over a forged Transcendent replaces it; a Transcendent over one replaces it", () => {

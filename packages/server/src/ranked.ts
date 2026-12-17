@@ -237,6 +237,8 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
   // (A resident's game is rated for everyone, Dec 3: a game unranked only against residents would tell a resident from a person, and
   // its profile would list fair play's silent pool by name. The Handbook and the terms say the queue includes computer practice players we run.)
   const unranked = pairUnranked(pair.w);
+  // (Scoresheets, Dec 17: each side's counts from the game's moves, read once, whatever the tries.)
+  const counts = duelCounts(g);
   for (let attempt = 0; attempt < 4; attempt++) {
     const before = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
     const nonce = randomToken(9);
@@ -317,7 +319,6 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
       outcome[c] = { change, coins: 0, ...(unranked ? { unranked: true } : {}), ...(leaving ? { conduct: { kind: "leave" as const, rp: fee } } : {}) };
     }
     // Scoresheets (Dec 17): what each side's own moves added to their worn etchings, only with this recording's game row (its nonce).
-    const counts = duelCounts(g);
     for (const c of ["w", "b"] as const) writes.push(...countStatements(g.players[c], duelGameKey(g.id), g.endedAt, counts[c], cond(mine, g.id, nonce)));
     // (A player whose account was deleted during the game is the shared id "deleted" in it, as in their other games.)
     const who = "CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ?) THEN ? ELSE '" + DELETED_ID + "' END";

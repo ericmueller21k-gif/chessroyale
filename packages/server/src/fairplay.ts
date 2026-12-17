@@ -121,10 +121,15 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
   // by the caller and the schedule). A case decided any way but a ban, a review or the pool forgets what's listed and not paid yet (a
   // ban lifted: what was paid stays paid).
   const open = (c: CaseStatus | undefined) => c === "banned" || c === "review" || c === "pool";
-  // Scoresheets (Dec 17; scoresheets-store.ts voidEtchings): a person's ban takes back what the banned player's listed games added to
-  // etchings, wherever those copies are now, in the same write.
+  // Scoresheets (Dec 17; scoresheets-store.ts voidEtchings): any ban (a person's, evasion's, any later one) takes back what the banned
+  // player's listed games added to etchings, wherever those copies are now, in the same write; again, it takes nothing more (the review
+  // of #1441, L3, the director's call).
   const owed: Stmt[] =
-    status === "banned" && by.startsWith("admin:") ? [...listOwed(userId, now), ...voidEtchings(userId)] : open(before?.status) && !open(status) ? [forgetOwed(userId)] : [];
+    status === "banned"
+      ? [...(by.startsWith("admin:") ? listOwed(userId, now) : []), ...voidEtchings(userId)]
+      : open(before?.status) && !open(status)
+        ? [forgetOwed(userId)]
+        : [];
   if (before) {
     const update = stmt(
       `UPDATE fairplay_cases SET status = ?, reason = ?, updated_at = ?${decided ? ", decided_at = ?, decided_by = ?" : ""} WHERE user_id = ?`,

@@ -257,7 +257,8 @@ export type ForgePlacement = { ok: true; slot: number; replaces: string[] } | { 
  */
 export function placeForge(on: readonly SlotEtching[], tier: EtchTier, replace: readonly string[]): ForgePlacement {
   const plan = planForge(on, tier);
-  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  // (Each named once: a repeated name can't stand in for one the plan replaces. The review of #1441, L2.)
+  const same = (a: readonly string[], b: readonly string[]) => new Set(a).size === a.length && a.length === b.length && a.every((x) => b.includes(x));
   if (plan.kind === "free") return replace.length ? { ok: false, why: "changed" } : { ok: true, slot: plan.slot, replaces: [] };
   if (plan.kind === "replace") return same(replace, plan.replaces) ? { ok: true, slot: plan.slot, replaces: plan.replaces } : { ok: false, why: "changed" };
   if (!replace.length) return { ok: false, why: "pick" };
@@ -416,7 +417,7 @@ export function gameEtchings(s: GameStats): Record<string, EtchCounts> {
 /**
  * Whether a game counts toward etchings (the proposal's "What counts as your capture"): only a game the server recorded, against real
  * people, that rested on no one device's word, outside a private lobby, by an account that isn't banned. Fair play's pool and lock count as
- * anyone's (the director, Dec 17: no tell; a person's ban takes the counts back). Bots, solo games,
+ * anyone's (the director, Dec 17: no tell; a ban takes the counts back). Bots, solo games,
  * the Battle Tower, friends' lobbies and one-device games never count (two friends could feed each other captures; a device's word is
  * its own).
  */
@@ -439,9 +440,7 @@ export const gameCounts = (f: CountFacts): boolean => f.serverRecorded && f.agai
 /** Every line a player reads about forges and etchings from the server (docs/rules/writing.md). The screens' own come with them. */
 export const FORGE_LINES = {
   off: "The forge isn't open yet.",
-  signIn: "Sign in to use the forge.",
   noForgeable: "You need a Legendary, Mythic, rider or top-spin item to forge.",
-  short: `You need ${TRACKERS.forgePrice} coins to forge.`,
   noCrateBuying: "Forges can't be bought with coins in your country.",
   noForge: "You don't have that forge any more.",
   notYours: "That item isn't in your locker any more.",

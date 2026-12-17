@@ -10,7 +10,7 @@ import type { Cond } from "./ledger.ts";
  *     never replaced; 1 and 2 forged, a forged Transcendent in 1), its tier, and its counts folded from games older than TRACKERS.voidDays.
  *     It stays with the copy wherever the copy goes (a trade moves the copy's owner, never its id), and goes when the copy is deleted.
  *   - `etching_games`: each counted game's counts for each etching it added to, by game and by the player who played it, for
- *     TRACKERS.voidDays: a count shown is the etching's folded counts plus these. A person's ban takes back the banned player's rows (on
+ *     TRACKERS.voidDays: a count shown is the etching's folded counts plus these. Any ban takes back the banned player's rows (on
  *     whatever copy they're on now, `voidEtchings`); older rows are folded into their etching and deleted (`foldEtchings`, the schedule).
  *   - `forges`: each Forge got (bought from the walrus, later a quest's): its tier, rolled and stored with the buy; unused, it's a balance
  *     (the ledger's `forge` kind, written only by ledger.ts's legs); used, kept with the copy and the etching it made. Never tradeable.
@@ -160,7 +160,7 @@ export function etchingsRemoved(ids: readonly string[], item: string, ours: Cond
  * with it): a row per etching on a copy they wear now and own that the game added to (`counts`: core gameEtchings', by etching id). Keyed
  * by the etching and the game (`game`: the match's own key), so a result written twice counts once. One statement, whatever is worn.
  * Nothing for a banned player. A player in fair play's pool or lock counts as anyone (the director, Dec 17: the lock is silent, and counts
- * that stopped would tell them; a person's ban takes them back, voidEtchings).
+ * that stopped would tell them; a ban takes them back, voidEtchings).
  */
 export function countStatements(userId: string, game: string, at: number, counts: Record<string, EtchCounts>, guard?: Cond): Stmt[] {
   const add = Object.fromEntries(Object.entries(counts).map(([k, c]) => [k, [c.count, c.moves, c.checks]]));
@@ -184,9 +184,9 @@ export function countStatements(userId: string, game: string, at: number, counts
 }
 
 /**
- * A person's ban takes back what the banned player's games added (Dec 17, the proposal: "A game fair play later voids takes its counts
- * back off"): every listed game of theirs (TRACKERS.voidDays), on whichever copy it's on now. Statements for the ban's own batch; a second
- * ban decision takes nothing more.
+ * Any ban (a person's, evasion's: the director's call, the review of #1441, L3) takes back what the banned player's games added (the
+ * proposal: "A game fair play later voids takes its counts back off"): every listed game of theirs (TRACKERS.voidDays), on whichever copy
+ * it's on now. Statements for the ban's own batch; a second ban decision takes nothing more.
  */
 export const voidEtchings = (userId: string): Stmt[] => [stmt("DELETE FROM etching_games WHERE user_id = ?", userId)];
 

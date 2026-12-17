@@ -690,9 +690,11 @@ export interface LobbyRecord {
   /**
    * Scoresheets (Dec 17; scoresheets-count.ts noteCrowdRound): each person's stats from their picks the crowd played, as each round is
    * played, by player id; their result's write adds their win and boss beaten and counts it on their worn etchings (lobby-do.ts). Kept only
-   * in a lobby that may count (`etchLobby`).
+   * in a lobby that may count (`etchLobby`). `etchV` goes up with each round that adds to it: the Durable Object stores `etch` apart, under
+   * its own key, only when it changes (as `fair`; the review of #1441, L1).
    */
   etch?: Record<string, GameStats>;
+  etchV?: number;
   /**
    * In a public match, the judges whose job the engine server couldn't check, each with the first reason (player id → why): the pair of
    * an audit it couldn't make (failing or resting after a failure), and the devices of a job settled on one answer it couldn't check
@@ -857,7 +859,7 @@ export interface PartyLobby {
  * A lobby whose games may count toward etchings (Dec 17; the proposal's "What counts as your capture"; core gameCounts): matchmade (not a
  * private lobby: two friends could feed each other captures), not a Boss Battle party's, a tower party floor's or the Hidden Boss's room
  * (`party`), not one a test switch made. Whether the match then rested on one device's word, or had one person alone, is the result's
- * write's to read (lobby-do.ts etchCounts).
+ * write's to read (lobby-do.ts lobbyEtch).
  */
 export const etchLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean => !!rec.auto && !rec.party && !rec.overrides?.tested;
 
@@ -3969,7 +3971,7 @@ export class LobbyCore {
     this.noteFeats(report);
     this.noteFair(report, lastMoves, alone);
     // Scoresheets (Dec 17): each person whose pick the crowd played has it counted, in a lobby whose games may count.
-    if (etchLobby(this.r)) noteCrowdRound((this.r.etch ??= {}), report.boards, (id) => !!this.human(id));
+    if (etchLobby(this.r) && noteCrowdRound((this.r.etch ??= {}), report.boards, (id) => !!this.human(id))) this.r.etchV = (this.r.etchV ?? 0) + 1;
     this.r.scoreRequest = null;
     // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again. Asked once the
     // round's scores are in, so one never queues on the container ahead of the round's own audit: payOwed.)

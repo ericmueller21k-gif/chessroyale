@@ -20,7 +20,7 @@ import { etchingInsert, etchingsOf, etchingsOn, etchingsRemoved, forgesOf, track
 
 /**
  * The Forge (Dec 17; docs/areas/scoresheets.md; the rules: core scoresheets.ts): bought from the town shop's blacksmith walrus for coins,
- * then used on a copy of yours, which it etches. Both behind TRACKERS.enabled (off: admins only). The routes: scoresheets-api.ts.
+ * then used on a copy of yours, which it etches. Both behind TRACKERS.enabled (off: admins only). The routes: api.ts.
  *
  *   - **The buy** (`buyForge`): TRACKERS.forgePrice coins, earned coins first (purchases.ts applySpend, as every coin buy), one ledger op
  *     keyed by the app's request id (`forge:<ledger id>:<request>`): a retry buys nothing more and answers the first buy. The tier is rolled

@@ -30,16 +30,18 @@ branch `claude/director-notes`, `notes/briefs/item-trackers.md` ("THE DESIGN NOW
 - **Counting** (server `scoresheets-count.ts`, `scoresheets-store.ts` `countStatements`), from the server's own record only, on the
   copies the player wears and owns when the result is written, in the result's own batch, keyed by game (written twice, counted once):
   - Ranked 1 v 1 and Weekly Cup games: each side's moves (chess `etchMoves`) and a win, with the game's row (ranked.ts).
-  - 50 v 50, online raids, Classic: each person's picks the crowd played, kept on the lobby's record as rounds are played (`etch`),
+  - 50 v 50, online raids, Classic: each person's picks the crowd played, kept on the lobby's record as rounds are played (`etch`, stored
+    under its own key only when a round adds to it, as `fair`),
     then a win and (a raid won) a boss beaten (lobby-do.ts `lobbyEtch`). Only a matchmade lobby, no party, no test, not resting on one
     device's word, with another account in it.
-  - Squads: each person's own moves (a relay's, a pair's pick that played, a vote's voters for the move played) and a win (1st), with
-    their reward's row (squads-do.ts `squadsEtch`), on the same rules.
+  - Squads: each person's own moves (a relay's, a pair's pick that played, a vote's voters for the move played; never a seat a bot played
+    that half, `squadsEtchPeople`) and a win (1st), with their reward's row (squads-do.ts `squadsEtch`), on the same rules.
   - Never: solo, bots, the Battle Tower, Boss Battle parties, private lobbies, the test ladder, a banned account. Fair play's pool and lock
     count as anyone's (the director, Dec 17: the lock is silent; a ban takes the counts back).
-- **A person's ban** (fairplay.ts `setCase`) takes back what the banned player's listed games added, wherever those copies are now
-  (`voidEtchings`). Games are listed `TRACKERS.voidDays` (90); the 15-minute schedule then folds them into the etching's totals
-  (`foldEtchings`).
+- **Any ban** (fairplay.ts `setCase`: a person's, evasion's, any later one) takes back what the banned player's listed games added,
+  wherever those copies are now (`voidEtchings`, in the ban's own write; again, nothing more). Games are listed `TRACKERS.voidDays` (90);
+  the 15-minute schedule then folds them into the etching's totals (`foldEtchings`). An account deleted before a ban keeps what its games
+  added to copies others hold (they name nobody by then).
 - **Trades** carry etchings (they're the copy's). A copy a forge was used on waits `TRACKERS.forgedTradeDays` (30) from then (core
   `copyTradeableAt`, also checked in the move itself); a copy marked `items.no_trade` never trades.
 - **The locker** answers `scoresheets: {etchings, forges}` where they're open to the account. Deleting a copy deletes its etchings;
