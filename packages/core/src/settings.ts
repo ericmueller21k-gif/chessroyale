@@ -4268,6 +4268,8 @@ export interface JudgeConfig {
   auditShare: number;
   pairAudits: number;
   uncheckedJobs: number;
+  hostFaultRounds: number;
+  hostAsks: number;
   owedTries: number;
   serverRestMs: number;
   graceMs: number;
@@ -4354,6 +4356,23 @@ export const JUDGES: JudgeConfig = {
    * of 60 before, docs/decisions/2026-12-03-judges-delta2-fixes.md).
    */
   uncheckedJobs: 2,
+  /**
+   * A host whose scores don't hold together (lobby.ts hostBoardOk: a board left out, an illegal or unscored move, a number that isn't a
+   * chance) has that board's picks all scored the same. After this many rounds of it, another device hosts while one can (hostOut), and
+   * the rounds go on its account's fair-play record with its result, a watch case (ROADMAP, "Launch readiness" 7; PR #601's review,
+   * minor 4). 2: an honest app never sends one, but one bad round (a power's moves a new app version scores differently) shouldn't move
+   * hosting; a second costs everyone one more flat round. docs/decisions/2026-12-17-host-faults.md.
+   */
+  hostFaultRounds: 2,
+  /**
+   * How many times one round's score request is asked of a host, each with its own window (lobby.ts scoreTimeout, 15 s), when the
+   * device asked doesn't answer; then the round is scored as nobody could, every pick the same. 3: two devices that don't answer still
+   * leave a third its turn (or the first a second one, its searches done by then), and a lobby where no device can score waits 45 s a
+   * round at most; before, two such devices handed the request back and forth forever. A device that didn't answer is asked after
+   * the others from then on (LobbyRecord.hostMissed), so it costs one window, once. docs/decisions/2026-12-17-host-faults.md,
+   * "Neon round 1".
+   */
+  hostAsks: 3,
   /**
    * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
    * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked
