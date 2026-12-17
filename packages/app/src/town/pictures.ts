@@ -326,6 +326,6 @@ export function townSheets(): string[] {
   const out = new Set<string>();
   for (const b of TOWN_BOTS) if (isSprite(b.look)) out.add(sheetName(b.look.sprite));
   // (The shop's sign pawn, out front wherever the shop is: Dec 17, shop-penguin.ts.)
-  if (SHOP_PLACE) out.add("shoppenguin");
+  if (SHOP_PLACE) (out.add("shoppenguin"), out.add("shoppenguinleft"));
   return [...out];
 }

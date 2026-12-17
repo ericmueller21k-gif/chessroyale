@@ -15,9 +15,12 @@
  *   a frame, his eye on it, the catch, the sign held high, and back.
  *
  * Every part is painted from a few numbers (a pose), made the first time a frame draws it (lazyParts).
+ *
+ * Facing left he is his own sheet (`sidekickShopPenguinLeft`, shoppenguinleft.ts): every frame mirrored but his sign, which is only moved
+ * across, so it still reads "SALE" (the town mirroring his picture wrote it backward).
  */
 import type { Grid } from "../sprite.ts";
-import { lazyAnim, lazyParts, partSize, type Anim, type Character, type Frame, type Layer } from "../sprite.ts";
+import { lazyAnim, lazyParts, mapFrames, partSize, type Anim, type Character, type Frame, type Layer } from "../sprite.ts";
 
 export const PENGUIN_PALETTE = {
   k: "#121318", // outline
@@ -265,6 +268,17 @@ const wave: Anim = lazyAnim(() => {
   };
 });
 
+/** A frame facing left: every part mirrored across the frame, but the sign, moved across and still reading the right way. */
+export function facingLeft(f: Frame): Frame {
+  return {
+    ...f,
+    layers: f.layers.map((l) => {
+      const x = W - l.x - partSize(PARTS[l.part]!, l.rot ?? 0)[0];
+      return l.part === "sign" ? { ...l, x } : { ...l, x, flipX: !l.flipX };
+    }),
+  };
+}
+
 export const sidekickShopPenguin: Character = {
   id: "sidekick-shop-penguin",
   name: "The shop's sign pawn",
@@ -275,3 +289,12 @@ export const sidekickShopPenguin: Character = {
   parts: PARTS,
   anims: { idle, walk, sit, wave },
 };
+
+/** He, facing left (shoppenguinleft.ts bakes it as a sheet of its own): his feet where the mirror puts them. */
+export const shopPenguinLeft = (): Character => ({
+  ...sidekickShopPenguin,
+  id: "sidekick-shop-penguin-left",
+  name: "The shop's sign pawn, facing left",
+  foot: [W - CX, GROUND],
+  anims: mapFrames(sidekickShopPenguin.anims, facingLeft),
+});

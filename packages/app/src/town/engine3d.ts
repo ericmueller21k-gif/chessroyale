@@ -956,15 +956,18 @@ export class Town3D {
 
   /**
    * (`draw`) The shop's sign pawn (Dec 17; shop-penguin.ts): his sheet's frame for where his pacing has him, at a pawn's size (his body,
-   * foot to head, as tall as a sidekick's: `sidekickSquares`), facing his way, with a pawn's shadows. Scenery: no tag, no card, no taps.
+   * foot to head, as tall as a sidekick's: `sidekickSquares`), from his right- or left-facing sheet, with a pawn's shadows. Scenery: no
+   * tag, no card, no taps.
    */
   private drawPenguin(now: number): void {
     this.penguinDrawn = false;
     const pg = this.penguin;
-    const sheet = SIDEKICK_SHEETS.shoppenguin;
-    const sp = pg && this.sidekicks.get(sheet);
-    if (!sp) return;
+    if (!pg) return;
     const p = pg.at(now, this.penguinPose);
+    // (Facing left, his own sheet, never his picture mirrored: his sign would read backward.)
+    const sheet = p.facing < 0 ? SIDEKICK_SHEETS.shoppenguinleft : SIDEKICK_SHEETS.shoppenguin;
+    const sp = this.sidekicks.get(sheet);
+    if (!sp) return;
     if (this.pastFog(p.x, p.y)) return;
     const pic = frameAt(sp.frames[p.anim], p.t, p.anim === "wave");
     if (!pic) return;
@@ -978,7 +981,7 @@ export class Town3D {
     fig.w = (fig.h * sheet.w) / sheet.h;
     fig.ax = sheet.foot[0] / sheet.w;
     fig.ay = sheet.foot[1] / sheet.h;
-    fig.flip = p.facing < 0;
+    fig.flip = false;
     fig.alpha = this.edgeFade(p.x, p.y, 0.5) * this.closeUp.nearFade(p.x, p.y);
     if (fig.alpha <= 0.004) return;
     this.shade(f.sidekickShadow, (f.sidekickSquares * 33) / PENGUIN_BODY_PX, 0);

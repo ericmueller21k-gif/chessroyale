@@ -217,6 +217,15 @@ export const SIDEKICK_SHEETS = {
     ms: {idle: [900, 160, 220, 160, 1100, 130, 700], walk: [150, 150, 150, 150], sit: [900, 160, 220, 160, 1100, 130, 700], wave: [140, 85, 85, 85, 85, 120, 85, 85, 85, 85, 120, 320, 160]},
     hash: "66cfcb526a8bada9",
   },
+  shoppenguinleft: {
+    id: "sidekick-shop-penguin-left",
+    w: 52,
+    h: 86,
+    foot: [30, 82],
+    top: { idle: 30, sit: 30 },
+    ms: {idle: [900, 160, 220, 160, 1100, 130, 700], walk: [150, 150, 150, 150], sit: [900, 160, 220, 160, 1100, 130, 700], wave: [140, 85, 85, 85, 85, 120, 85, 85, 85, 85, 120, 320, 160]},
+    hash: "e81be573aebbadae",
+  },
   smudgy: {
     id: "sidekick-smudgy",
     w: 64,

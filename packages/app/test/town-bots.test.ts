@@ -99,10 +99,10 @@ describe("town square: the bots (Oct 27)", () => {
     // Dough's counter zebra (zebrakeeper.ts, Nov 11): its Shopkeeper, not a town bot. Chandy's Swamp's bullfrog (swampkeeper.ts, Nov 16):
     // its Shopkeeper, not a town bot. The Battle Tower's clerk (towerclerk.ts, Nov 19): nobody's kid, not a town bot. Birdie's
     // Station's bartender pigeon (birdiebartender.ts, Nov 23): its Shopkeeper, not a town bot. The town shop's polar bear
-    // (pawnkeeper.ts, Dec 12): its board keeper, not a town bot. The shop's sign pawn (shoppenguin.ts, Dec 17): out front, not a town bot.)
+    // (pawnkeeper.ts, Dec 12): its board keeper, not a town bot. The shop's sign pawn (shoppenguin.ts and shoppenguinleft.ts, facing left, Dec 17): out front, not a town bot.)
     const files = readdirSync(new URL("../src/characters/sidekicks/", import.meta.url)).filter((f) => f.endsWith(".ts"));
-    expect(files).toHaveLength(29);
-    const artId: Record<string, string> = { timber: "sidekick-beaver", hollowdog: "sidekick-hollow-dog", rooster: "sidekick-pig-rooster", dealer: "sidekick-grex-dealer", elf: "sidekick-ginger-elf", folioturtle: "sidekick-folio-turtle", smudgykeeper: "sidekick-smudgy-keeper", zebrakeeper: "sidekick-zebra-keeper", swampkeeper: "sidekick-swamp-keeper", towerclerk: "sidekick-tower-clerk", birdiebartender: "sidekick-birdie-bartender", pawnkeeper: "sidekick-pawn-keeper", shoppenguin: "sidekick-shop-penguin" };
+    expect(files).toHaveLength(30);
+    const artId: Record<string, string> = { timber: "sidekick-beaver", hollowdog: "sidekick-hollow-dog", rooster: "sidekick-pig-rooster", dealer: "sidekick-grex-dealer", elf: "sidekick-ginger-elf", folioturtle: "sidekick-folio-turtle", smudgykeeper: "sidekick-smudgy-keeper", zebrakeeper: "sidekick-zebra-keeper", swampkeeper: "sidekick-swamp-keeper", towerclerk: "sidekick-tower-clerk", birdiebartender: "sidekick-birdie-bartender", pawnkeeper: "sidekick-pawn-keeper", shoppenguin: "sidekick-shop-penguin", shoppenguinleft: "sidekick-shop-penguin-left" };
     for (const file of files) {
       const name = file.replace(/\.ts$/, "") as keyof typeof SIDEKICK_SHEETS;
       const mod = (await import(`../src/characters/sidekicks/${file}`)) as Record<string, unknown>;
