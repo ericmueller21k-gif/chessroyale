@@ -4647,6 +4647,14 @@ export const SEARCH_PUZZLES = {
  * with ranks of tiers and divisions (Wood 5 … Radiant 1, then Pearlescent and Transcendent; Eric, Oct 28). Every number
  * of the mode is here; core/ranked.ts does the math.
  */
+/**
+ * A 1 v 1 game's link to its server (the Dec 17 playtest's F04; docs/decisions/2026-12-17-duel-reconnect.md). Your move waiting on the
+ * server's answer this long is shown as waiting (its squares in the premove color, "Sending your move…"); at once while the socket is being
+ * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (other modes wait up
+ * to 8 s: here your clock runs meanwhile).
+ */
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000 };
+
 export const RANKED_1V1 = {
   /**
    * The five time controls, fastest first. The vote's three zones are the first, the middle and the last (Bullet on
