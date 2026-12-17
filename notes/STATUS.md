@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 16:52Z: #1448 round 1 done
+Head 27b546666; answers notes/review/neon-1448-answer.md (sent to Eric for Neon). Adds nullable payments_log.reason (schema: full lane already). xp.spec:467 flake fixed at cause (quests.ts ?quests= switch). Helper archived. #1449 helper session_01JuCWRt6NfvjQuPgMFR8ekV started. Watch CI on 27b546666.
+
 ## Dec 17, 16:10Z: Neon batch 2 saved
 neon-1447.md, neon-1450.md, neon-fairplay-audit.md. Fix queue (one Fable xhigh at a time): #1448 (running) → #1449 → #1451 → #1447 (runbook gaps; also legal line, payments.md:102 refunds, D1-overload playbook, gates list, alert routes, PAUSE_TRADES in PAUSABLE) → #1450 (generator WS timeout; overwrite) → fp PRs after Neon reviews 6a–6d (carry: separate Squads audit budget, Squads filling-lobby seats, ROADMAP bullet 3 done with 2 exceptions). Call made: load-test Tier 1 (fixes 1,2,3,4+5,7) is a launch blocker; queued as new work after the fix rounds. Merge order per Neon: #1451 before #1452/#1455.
 
