@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:08 Dec 17
+- MAIN RED (latent): town-street-render:906 [desktop] fails the CSP fixture: #1462's test fetch('data:') vs #1451's connect-src. Fix PR #1484 (my branch claude/clever-johnson-6cufw5, e7d0bba3). Only #1484 merges until it's on main; PR runs started before it will fail that one test (not theirs): rerun them after.
+
 ## 22:01 Dec 17
 - Celebrations review (#1475, #1481) in: #1481 has 4 blockers (Big Boy 1 px wide, Chandy rifle breaks side size, Hidden Boss adult slam in child form, victory loops replay sounds forever); #1475 has the sound one. notes/review/celebrations-1475-1481.md.
 - Fix helpers: #1481 session_01JuCWRrZfCdMPcuU3JwuXMN (high; call: slung rifle beside board/pawn, no sizing-rule change), #1475 session_01JuCWRrYWEnPrr1HGuxxPaS (medium). Hold both until they report.
