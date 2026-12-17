@@ -17,8 +17,9 @@ import { BOARD_SEL, anyOf, asAdmin, asSignedIn, backdateSoloBattle, named, tapIn
  * moves) posts no outcome, and the second posts no start line.
  * A late start (Dec 9; the first challenge's is held back 3 s, `?lateStart`): "Loading the battle…" on a small card over his storm
  * (`.challenge-late`), gone as the battle shows.
- * Babur (the default intro, round 2): in with him to his ring, across the table from him, his line, the table popping in, his attack
- * swung in place, the flash and the wipe (`canvas.boss-wipe`), the battle under it, and the gear's Leave back to where you stood.
+ * Babur (his own intro, Dec 17): in with him to his ring, across his balloon pump from him, his line, the pump blowing a queen up
+ * till it pops and the table is there, his attack swung in place, the flash and the wipe (`canvas.boss-wipe`), the battle under it, and
+ * the gear's Leave back to where you stood.
  * Big Boy (his own intro, Nov 2): in with him to his crib's circle, onto its rug's marks across the table's place from him, his line, his
  * toy blocks building the table, the board dropping and plopping on, the stools (his B, your W) dropping in, his attack beside it before his lollipop swirl
  * (`canvas.boss-storm`) covers the screen, the battle under it, and the gear's Leave back to where you stood.
@@ -277,7 +278,7 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
   expect(errors).toEqual([]);
 });
 
-test("challenging Babur in the town: the default intro (his line, the table pops in, his attack swung in place, the flash and the wipe), the battle; Leave back where you stood", { tag: "@phone-only" }, async ({ page }) => {
+test("challenging Babur in the town: his own intro (his line, his pump blows a queen up till it pops and the table is there, his attack swung in place, the flash and the wipe), the battle; Leave back where you stood", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -305,8 +306,16 @@ test("challenging Babur in the town: the default intro (his line, the table pops
   expect(atLine.facing).toEqual({ you: -1, boss: 1 });
   expect(atLine.line).toBe(true);
   expect(atLine.pyramid).toBeNull();
-  // After his line (and a pause) the table pops in, its stools at your sides; you both hop back clear of them.
-  await expect.poll(async () => (await intro(page))?.table, { message: "the table pops in", intervals: [50] }).toBe(true);
+  // His pump stands where the table goes (no table yet); after his line (and a pause) it blows a queen up. (Its data's own hook field.)
+  const pump = async () => ((await intro(page)) as { pump?: { anim: string; frame: number } | null } | null)?.pump ?? null;
+  expect(await pump()).toMatchObject({ anim: "bare" });
+  expect(atLine.table).toBe(false);
+  await expect.poll(step, { message: "his pump blows the balloon up", intervals: [50] }).toBe("pump");
+  await expect.poll(async () => (await pump())?.anim, { message: "a grow", intervals: [50] }).toMatch(/^grow\dQueen$/);
+  await shot("r3-babur-pump");
+  // It pops, and the table is there, its stools at your sides (the pump gone); you both hop back clear of them.
+  await expect.poll(async () => (await intro(page))?.table, { message: "the table is there", intervals: [50] }).toBe(true);
+  await expect.poll(pump, { message: "the pump gone", intervals: [50] }).toBeNull();
   expect((await intro(page))!.stools).toEqual([[8.5, 12], [10.5, 12]]);
   await clearOfStools(page, 12);
   await shot("r2-babur-table");
@@ -1307,7 +1316,7 @@ test("challenging Timber in an admin's town: his own intro (his line, the log ca
   expect(errors).toEqual([]);
 });
 
-test("challenging Boingo in the town (Nov 6): into his Funhouse, the default intro on his carnival mat (his line, the table pops in, his attack, the flash and the wipe), the battle; Leave back where you stood", { tag: "@phone-only" }, async ({ page }) => {
+test("challenging Boingo in the town (Nov 6): into his Funhouse, his own intro on his carnival mat (Dec 17: his line, the table drops and bounces in, his attack, the flash and the wipe), the battle; Leave back where you stood", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -1329,9 +1338,11 @@ test("challenging Boingo in the town (Nov 6): into his Funhouse, the default int
   for (const [c, r] of [atLine.you, atLine.boss]) expect(c >= 9 && c <= 14 && r >= 9 && r <= 14, `${c},${r} on the mat`).toBe(true);
   expect(atLine.boss[0]).toBeLessThan(atLine.you[0]);
   expect(atLine.facing).toEqual({ you: -1, boss: 1 });
-  expect(introOf("clown")).toMatchObject({ custom: false, line: BOSS_INTROS.clown!.line });
+  expect(introOf("clown")).toMatchObject({ custom: true, line: BOSS_INTROS.clown!.line });
   await shot("boingo-line");
-  await expect.poll(async () => (await intro(page))?.table, { message: "the table pops in", intervals: [50] }).toBe(true);
+  // (His own, Dec 17: the table drops in from over the mat and bounces before it settles.)
+  await expect.poll(async () => ((await intro(page)) as { lift?: number } | null)?.lift ?? 0, { message: "the table drops and bounces in", intervals: [20] }).toBeGreaterThan(0);
+  await expect.poll(async () => (await intro(page))?.table, { message: "the table is in", intervals: [50] }).toBe(true);
   // (You both step back clear of the stools, about his table's middle: halfway between his mat's marks, column 11.5.)
   const r = atLine.you[1];
   await expect

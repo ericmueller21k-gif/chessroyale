@@ -38,11 +38,12 @@ import { PIECE_ART } from "./houses/coliseum.ts";
 import { artOf } from "./houses/index.ts";
 import type { LightPool, LightSpot } from "./houses/kit.ts";
 import { PARK_BENCH, PARK_FOUNTAIN, PARK_LAMP, PARK_LAMP_LIGHTS, PARK_LAMP_POOLS, PARK_TABLE, PARK_TREES } from "./houses/park.ts";
+import { SALE_SIGN } from "./houses/sale-sign.ts";
 import { statueArt } from "./houses/statues.ts";
 import type { PaintSpec } from "./paint-jobs.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { STREET_BUILDINGS, STREET_LOTS, type StreetLot } from "./street.ts";
-import { COLISEUM_PLACE, HOMES, PROPS, STATUES, TOWN_BOTS, hasFigure, hasTownBoss, isSprite, type Home, type HomeId, type IndoorId, type NoFigureId, type Place, type TownBossId } from "./world.ts";
+import { COLISEUM_PLACE, HOMES, PROPS, SHOP_PLACE, STATUES, TOWN_BOTS, hasFigure, hasTownBoss, isSprite, type Home, type HomeId, type IndoorId, type NoFigureId, type Place, type TownBossId } from "./world.ts";
 
 // ---- The town's figures (here since Nov 28, from render.ts: the list names their frames).
 
@@ -135,6 +136,7 @@ export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly Ho
     if (p.kind === "bush") return art(`bush${p.v}`, () => bush(p.v));
     if (p.kind === "bed") return art(`bed${p.v}`, () => bed(p.v));
     if (p.kind === "shed") return art(`shed${p.v}`, () => shed(p.v).front);
+    if (p.kind === "sign") return art("sale-sign", () => SALE_SIGN);
     if (p.kind === "front") {
       const box = lotArt(STREET_BUILDINGS[p.lot!]!);
       // (One cache a picture: the Colosseum's stretches share theirs.)
@@ -323,5 +325,7 @@ export const sidekickFrame = (sheet: string, anim: (typeof SHEET_ANIMS)[number],
 export function townSheets(): string[] {
   const out = new Set<string>();
   for (const b of TOWN_BOTS) if (isSprite(b.look)) out.add(sheetName(b.look.sprite));
+  // (The shop's sign pawn, out front wherever the shop is: Dec 17, shop-penguin.ts.)
+  if (SHOP_PLACE) (out.add("shoppenguin"), out.add("shoppenguinleft"));
   return [...out];
 }

@@ -69,12 +69,13 @@ const lp = (x: Buf, r: number, f: number, q?: number) =>
 const bp = (x: Buf, r: number, f: number, q: number) =>
   biquad(x, r, "bp", f, q);
 
-/** A band-pass whose center moves with time (a state-variable filter): a swish, a whoosh. */
+/** A band-pass whose center moves with time (a state-variable filter): a swish, a whoosh. `low`: its low-pass output instead (a wah). */
 function sweep(
   x: Buf,
   rate: number,
   centre: (t: number) => number,
   q: number,
+  low_ = false,
 ): Buf {
   const y = new Float64Array(x.length);
   let low = 0,
@@ -85,7 +86,7 @@ function sweep(
     const high = x[i]! - low - band / q;
     band += f * high;
     low += f * band;
-    y[i] = band;
+    y[i] = low_ ? low : band;
   }
   return y;
 }
@@ -610,6 +611,397 @@ function penPony(r: number): Buf {
   return steps(r, [clop(820), clop(560), clop(780), clop(520)], 0.14);
 }
 
+// The crate riders (Dec 17, Eric: "every riding thing has a sound ... I'm in the grocery cart and there isn't one"): all loops.
+
+/**
+ * Shopping Cart ("one wheel has a mind of its own"): four little wheels rolling over the floor's tiles, a bump at each seam (front
+ * wheels, then back), the wire basket rattling after each bump, and the wobbly wheel's flutter once a second.
+ */
+function shoppingCart(r: number): Buf {
+  return loop(r, 141, (lay, next) => {
+    lay(
+      0,
+      lp(hiss(r, 1, next), r, 380).map(
+        (v, i) => v * (0.75 + 0.25 * Math.sin((TAU * 4 * i) / r)),
+      ),
+      0.9,
+    );
+    for (let j = 0; j < 4; j++) {
+      const at = j / 4;
+      lay(at, thud(r, 300, 200, 0.012), 0.45);
+      lay(at + 0.07, thud(r, 280, 190, 0.012), 0.35);
+      // (The basket: thin wire ringing a moment, a few times after each bump.)
+      for (let k = 0; k < 5; k++)
+        lay(
+          at + 0.005 + 0.035 * (next() + 1),
+          ring(r, 1700 + 250 * next(), 0.012, [
+            [1, 1],
+            [2.3, 0.4],
+          ]),
+          0.12,
+        );
+    }
+    // (The wobbly wheel: a quick flutter of knocks, dying away.)
+    for (let j = 0; j < 6; j++)
+      lay(0.4 + j * 0.045, tick(r, next, 0.01, 900, 2, 0.004), 0.35 * (1 - j / 8));
+  });
+}
+
+// ---- The crate riders' remakes (Eric, Dec 17, after hearing the first takes: "The skateboard, rocket, carpet, and vacuum all sound
+// like shit"). Two takes of each, A and B, both kept (`ride-sounds.ts --variants`). Eric's picks, Dec 17: "vacuum and skateboard B,
+// rocket A, Magic Carpet A."
+
+/**
+ * A steady sound 1 s long, filtered so it runs into itself with no tick at the wrap: `x` three times over through `filt` (so the filter
+ * has settled), the last second kept. `filt` must be the same every second (its moving parts a whole number of times a second).
+ */
+function circ(x: Buf, filt: (x: Buf) => Buf): Buf {
+  const three = new Float64Array(3 * x.length);
+  for (let k = 0; k < 3; k++) three.set(x, k * x.length);
+  return filt(three).slice(2 * x.length);
+}
+
+/** A steady bed of noise, 1 s, through `filt`, running into itself. */
+const bed = (r: number, next: () => number, filt: (x: Buf) => Buf): Buf =>
+  circ(hiss(r, 1, next), filt);
+
+/** `x` times `env(t)` (t in s). */
+const env = (x: Buf, r: number, f: (t: number) => number) =>
+  x.map((v, i) => v * f(i / r));
+
+/** A small bell or chime at `f` Hz, dying over `decay` s, a hair of shimmer in its pitch. */
+const chime = (r: number, f: number, decay: number) =>
+  shape(
+    tone(r, decay * 6, (t) => f * (1 + 0.003 * Math.sin(TAU * 6 * t)), [
+      [1, 1],
+      [2, 0.12],
+      [3, 0.04],
+    ]),
+    r,
+    0.003,
+    decay,
+  );
+
+/** A buzzy tone (a sawtooth's first `k` overtones, each its number's fraction): an engine's, a synth's. */
+const saw = (r: number, f: (t: number) => number, k: number) =>
+  tone(
+    r,
+    1,
+    f,
+    Array.from({ length: k }, (_, j) => [j + 1, 1 / (j + 1)] as const),
+  );
+
+/**
+ * Robo Vac A (Eric: "quiet, how an actual vacuum sounds"): a steady, soft drone. The motor's low hum (150 Hz and its overtones), the
+ * air rushing through it (soft noise from 200 Hz to 1.8 kHz, breathing a little once a second), and its fan's gentle whine (2.4 kHz).
+ */
+function robotVacuum(r: number): Buf {
+  return loop(r, 151, (lay, next) => {
+    lay(
+      0,
+      tone(r, 1, (t) => 150 + 0.5 * Math.sin(TAU * t), [
+        [1, 0.5],
+        [2, 0.35],
+        [3, 0.2],
+        [4, 0.12],
+        [6, 0.05],
+      ]),
+      0.2,
+    );
+    lay(
+      0,
+      env(
+        bed(r, next, (x) => lp(biquad(x, r, "hp", 200), r, 1800)),
+        r,
+        (t) => 0.92 + 0.08 * Math.sin(TAU * t),
+      ),
+      0.9,
+    );
+    lay(0, tone(r, 1, (t) => 2400 + 4 * Math.sin(TAU * 3 * t)), 0.02);
+    lay(0, tone(r, 1, () => 3600), 0.007);
+  });
+}
+
+/**
+ * Robo Vac B: an airier, whinier take. The suction's rush up front (noise softened over 1.2 kHz, a little hiss from its vent), the
+ * motor's whine (1.1 kHz) easing up and down once a second as it works, a faint hum under it and its side brush brushing twice a second.
+ */
+function robotVacuumB(r: number): Buf {
+  return loop(r, 152, (lay, next) => {
+    lay(
+      0,
+      bed(r, next, (x) => lp(lp(biquad(x, r, "hp", 150), r, 1200), r, 1600)),
+      1.1,
+    );
+    lay(0, bed(r, next, (x) => bp(x, r, 2600, 1)), 0.08);
+    lay(
+      0,
+      tone(r, 1, (t) => 1100 + 8 * Math.sin(TAU * t), [
+        [1, 1],
+        [2, 0.3],
+      ]),
+      0.035,
+    );
+    lay(
+      0,
+      tone(r, 1, () => 100, [
+        [1, 0.5],
+        [2, 0.4],
+        [3, 0.2],
+      ]),
+      0.12,
+    );
+    for (const at of [0.2, 0.7]) {
+      const x = hiss(r, 0.2, next);
+      lay(
+        at,
+        sweep(x, r, () => 1500, 2).map(
+          (v, i) => v * Math.sin((Math.PI * i) / x.length) ** 2,
+        ),
+        0.12,
+      );
+    }
+  });
+}
+
+/**
+ * Magic Carpet A (Eric: "should sound more like a sparkly thing"): a cloud of twinkles, twelve a second at scattered times on high
+ * bells (A major pentatonic, A6 to A7), glitter dusting through them (tiny ticks around 4.2 kHz), over a soft airy pad (A, C sharp, E,
+ * A, gently swelling once a second) and a breath of air.
+ */
+function magicCarpet(r: number): Buf {
+  const notes = [1760, 1976, 2217, 2637, 2960, 3520];
+  return loop(r, 161, (lay, next) => {
+    for (const f of [440, 554, 659, 880])
+      lay(
+        0,
+        tone(r, 1, (t) => f + 0.6 * Math.sin(TAU * t + f), [
+          [1, 1],
+          [2, 0.2],
+        ]).map((v, i) => v * (0.8 + 0.2 * Math.sin((TAU * i) / r))),
+        0.035,
+      );
+    lay(
+      0,
+      env(
+        bed(r, next, (x) => bp(x, r, 3000, 0.7)),
+        r,
+        (t) => 0.6 + 0.4 * Math.sin(TAU * t),
+      ),
+      0.1,
+    );
+    for (let j = 0; j < 12; j++) {
+      const f = notes[Math.floor(((next() + 1) / 2) * notes.length)]!;
+      lay(
+        (j + 0.4 * (next() + 1)) / 12,
+        chime(r, f, 0.14 + 0.06 * next()),
+        0.22 + 0.08 * next(),
+      );
+    }
+    for (let j = 0; j < 40; j++)
+      lay(
+        (j + next() + 1) / 40,
+        tick(r, next, 0.008, 4200, 3, 0.002),
+        0.12,
+      );
+  });
+}
+
+/**
+ * Magic Carpet B: glassy and swirling. A shimmer of high glass (E6, G sharp 6, B6, E7, each trembling fast at its own rate), and once a
+ * second a chime-tree swish: ten quick bells running up E major pentatonic (E6 to C sharp 8), with a soft whoosh of air under it and
+ * glitter after it.
+ */
+function magicCarpetB(r: number): Buf {
+  const run = [1319, 1480, 1661, 1976, 2217, 2637, 2960, 3322, 3951, 4435];
+  return loop(r, 162, (lay, next) => {
+    for (const [f, rate] of [
+      [1319, 11],
+      [1661, 13],
+      [1976, 17],
+      [2637, 19],
+    ] as const)
+      lay(
+        0,
+        tone(r, 1, () => f).map(
+          (v, i) => v * (0.5 + 0.5 * Math.sin((TAU * rate * i) / r)) ** 2,
+        ),
+        0.05,
+      );
+    lay(
+      0,
+      env(
+        bed(r, next, (x) =>
+          sweep(x, r, (t) => 1800 + 1000 * Math.sin(TAU * t), 1.5),
+        ),
+        r,
+        (t) => 0.55 + 0.45 * Math.cos(TAU * (t - 0.2)),
+      ),
+      0.12,
+    );
+    run.forEach((f, j) =>
+      lay(
+        0.05 + j * 0.035,
+        chime(r, f, 0.3),
+        0.12 * Math.sin((Math.PI * (j + 1)) / (run.length + 1)) + 0.05,
+      ),
+    );
+    for (let j = 0; j < 24; j++)
+      lay(
+        0.3 + (j + next() + 1) * 0.025,
+        tick(r, next, 0.008, 4300, 3, 0.002),
+        0.1 * (1 - j / 26),
+      );
+  });
+}
+
+/**
+ * Skateboard A (Eric: "almost like ball bearings, more like a wheel spinning"): rolling on smooth pavement. Urethane wheels' soft low
+ * roll, their spin humming through the bearings (two narrow bands, 2.2 and 3.3 kHz, pulsing with the wheels' turn, 24 times a second),
+ * a faint ring of the bearings themselves and the grit of their balls; no cracks.
+ */
+function skateboard(r: number): Buf {
+  const spin = (t: number) => 0.7 + 0.3 * Math.sin(TAU * 24 * t);
+  return loop(r, 171, (lay, next) => {
+    lay(
+      0,
+      env(
+        bed(r, next, (x) => lp(lp(x, r, 260), r, 260)),
+        r,
+        (t) => 0.9 + 0.1 * Math.sin(TAU * 8 * t),
+      ),
+      0.8,
+    );
+    lay(0, bed(r, next, (x) => bp(x, r, 800, 0.7)), 0.3);
+    lay(0, env(bed(r, next, (x) => bp(x, r, 2200, 6)), r, spin), 0.5);
+    lay(0, env(bed(r, next, (x) => bp(x, r, 3300, 6)), r, spin), 0.28);
+    lay(
+      0,
+      tone(
+        r,
+        1,
+        (t) => 1400 + 6 * Math.sin(TAU * 3 * t) + 3 * Math.sin(TAU * 7 * t),
+      ),
+      0.012,
+    );
+    for (let j = 0; j < 150; j++)
+      lay(
+        (j + next() + 1) / 150,
+        tick(r, next, 0.004, 3500, 2, 0.001),
+        0.05,
+      );
+  });
+}
+
+/**
+ * Skateboard B: the bearings up front, like one spun in the hand. A bright metal whir (its balls rolling: tiny rings at 2.6 to 4 kHz,
+ * a few hundred a second, swelling with each turn, 12 a second) over a lighter roll of the wheels, and a very faint seam in the
+ * sidewalk once a second (front wheels, then back).
+ */
+function skateboardB(r: number): Buf {
+  return loop(r, 172, (lay, next) => {
+    lay(0, bed(r, next, (x) => lp(lp(x, r, 320), r, 320)), 0.45);
+    lay(
+      0,
+      env(
+        bed(r, next, (x) => bp(x, r, 1700, 3)),
+        r,
+        (t) => 0.75 + 0.25 * Math.sin(TAU * 12 * t),
+      ),
+      0.25,
+    );
+    for (let j = 0; j < 360; j++) {
+      const at = (j + 0.8 * (next() + 1)) / 360;
+      lay(
+        at,
+        ring(r, 3300 + 700 * next(), 0.003, [
+          [1, 1],
+          [1.5, 0.3],
+        ]),
+        0.06 * (0.75 + 0.25 * Math.sin(TAU * 12 * at)),
+      );
+    }
+    for (const at of [0.3, 0.38]) {
+      lay(at, thud(r, 220, 140, 0.015), 0.12);
+      lay(at, tick(r, next, 0.012, 1200, 1.5, 0.004), 0.06);
+    }
+  });
+}
+
+/**
+ * Rocket A (Eric: "an outer space kind of repetitive thing"): a retro spaceship's engine. A deep buzzy drone (55 Hz) through a resonant
+ * filter opening and closing twice a second, "wow, wow", a slow beat in its hum under it and a thin sci-fi warble over it that swells
+ * with each throb.
+ */
+function rocketRide(r: number): Buf {
+  const throb = (t: number) => 0.5 - 0.5 * Math.cos(TAU * 2 * t);
+  return loop(r, 181, (lay) => {
+    lay(
+      0,
+      circ(saw(r, () => 55, 80), (x) =>
+        biquad(
+          sweep(x, r, (t) => 340 + 1100 * throb(t) ** 1.5, 3, true),
+          r,
+          "hp",
+          140,
+        ),
+      ),
+      0.5,
+    );
+    lay(0, tone(r, 1, () => 110), 0.07);
+    lay(0, tone(r, 1, () => 111), 0.07);
+    lay(
+      0,
+      tone(r, 1, (t) => 1760 + 25 * Math.sin(TAU * 6 * t)).map(
+        (v, i) => v * (0.3 + 0.7 * throb(i / r)),
+      ),
+      0.04,
+    );
+  });
+}
+
+/**
+ * Rocket B: drifting through space. A smooth, low hum (D and A: three soft buzzy tones, two a hair apart so it sways once a second,
+ * pulsing gently four times a second) and a sonar ping once a second (D6) with its echoes trailing off a quarter-second apart.
+ */
+function rocketB(r: number): Buf {
+  return loop(r, 182, (lay) => {
+    const hum = new Float64Array(r);
+    for (const [f, g] of [
+      [73, 1],
+      [74, 1],
+      [110, 0.6],
+    ] as const) {
+      const x = saw(r, () => f, 40);
+      for (let i = 0; i < r; i++) hum[i]! += x[i]! * g;
+    }
+    lay(
+      0,
+      circ(hum, (x) => biquad(lp(lp(x, r, 1100), r, 1100), r, "hp", 180)).map(
+        (v, i) => v * (0.85 + 0.15 * Math.cos((TAU * 4 * i) / r)),
+      ),
+      0.3,
+    );
+    lay(0, tone(r, 1, () => 73), 0.08);
+    const ping = shape(
+      tone(r, 0.9, (t) => 1175 * (1 - 0.01 * Math.min(1, t / 0.3)), [
+        [1, 1],
+        [2, 0.08],
+      ]),
+      r,
+      0.012,
+      0.12,
+    );
+    for (const [late, g] of [
+      [0, 1],
+      [0.25, 0.45],
+      [0.5, 0.2],
+      [0.75, 0.09],
+    ] as const)
+      lay(0.05 + late, ping, 0.4 * g);
+  });
+}
+
 /** The rides made here, by item id. */
 const MAKERS: Record<
   string,
@@ -617,6 +1009,8 @@ const MAKERS: Record<
     kind: "loop" | "steps";
     lengthS?: number;
     count?: number;
+    /** Under the usual level by this much (dB): a ride that should be quiet. */
+    trimDb?: number;
     make: (r: number) => Buf;
   }
 > = {
@@ -638,7 +1032,21 @@ const MAKERS: Record<
   },
   "log-roller": { kind: "loop", make: logRoller },
   "pen-pony": { kind: "steps", lengthS: 0.14, count: 4, make: penPony },
+  "shopping-cart": { kind: "loop", make: shoppingCart },
+  "robot-vacuum": { kind: "loop", trimDb: 4, make: robotVacuumB },
+  "magic-carpet": { kind: "loop", make: magicCarpet },
+  skateboard: { kind: "loop", make: skateboardB },
+  rocket: { kind: "loop", make: rocketRide },
 };
+
+/** Both takes of the Dec 17 remakes (the game plays the one MAKERS names: B for the vacuum and the skateboard, A for the others). */
+const TAKES: Record<string, Record<"A" | "B", (r: number) => Buf>> = {
+  "robot-vacuum": { A: robotVacuum, B: robotVacuumB },
+  "magic-carpet": { A: magicCarpet, B: magicCarpetB },
+  skateboard: { A: skateboard, B: skateboardB },
+  rocket: { A: rocketRide, B: rocketB },
+};
+export const TAKE_B_RIDES = Object.keys(TAKES);
 
 // ---- Level.
 
@@ -708,6 +1116,7 @@ export function rideSynth(
   id: string,
   rate: number,
   stepS = 0.09,
+  take?: "A" | "B",
 ): {
   kind: "loop" | "steps";
   lengthS: number;
@@ -716,7 +1125,7 @@ export function rideSynth(
 } | null {
   const m = MAKERS[id];
   if (!m) return null;
-  const raw = m.make(rate);
+  const raw = (take ? TAKES[id]![take] : m.make)(rate);
   const lengthS = m.lengthS ?? 1.2;
   // (Leveled by what's heard: a loop's 1 s, or a walk of 12 squares.)
   const heard =
@@ -726,11 +1135,12 @@ export function rideSynth(
   const now = measure(heard, rate);
   const g =
     10 **
-    (Math.min(
+    ((Math.min(
       RIDE_LEVEL.rmsDb - now.rmsDb,
       RIDE_LEVEL.loud30Db - now.loud30Db,
       RIDE_LEVEL.phoneDb - now.phoneDb,
-    ) /
+    ) -
+      (m.trimDb ?? 0)) /
       20);
   const c = RIDE_LEVEL.ceiling;
   const samples = Float32Array.from(raw, (v) => c * Math.tanh((v * g) / c));
