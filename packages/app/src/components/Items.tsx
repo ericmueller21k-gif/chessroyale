@@ -1265,21 +1265,23 @@ function MagicHat({ p }: { p: Paint }) {
     <g>
       <path d="M31 24.6 Q31 22.2 34 22.2 H66 Q69 22.2 69 24.6 Q69 27.6 66 27.6 H34 Q31 27.6 31 24.6 Z" fill={BLACK} {...LINE} {...lw(2.4)} />
       {/* The hat's back wall and its lining, seen through the open top. */}
-      <ellipse cx="50" cy="8" rx="12.5" ry="3.2" fill={BLACK} {...LINE} {...lw(2.4)} />
-      <Region p={p} name="lining" d={["M39.4 8 A10.6 2.3 0 1 0 60.6 8 A10.6 2.3 0 1 0 39.4 8 Z"]} outline={false} />
+      <ellipse cx="50" cy="11" rx="12.5" ry="3.2" fill={BLACK} {...LINE} {...lw(2.4)} />
+      <Region p={p} name="lining" d={["M39.4 11 A10.6 2.3 0 1 0 60.6 11 A10.6 2.3 0 1 0 39.4 11 Z"]} outline={false} />
       <g class="ia ia-peek">
-        <path d="M44.4 3 Q41.6 -5.4 44.6 -8.2 Q48.2 -6.6 48.6 1.6 Z" {...fur} />
-        <path d="M55.6 3 Q58.4 -5.4 55.4 -8.2 Q51.8 -6.6 51.4 1.6 Z" {...fur} />
-        <path d="M45.4 0.6 Q44.2 -3.8 45.2 -5.8 Q46.8 -3.6 47 0.4 Z M54.6 0.6 Q55.8 -3.8 54.8 -5.8 Q53.2 -3.6 53 0.4 Z" fill="#f6a5c0" />
-        <path d="M43.6 6 Q43.6 0 50 0 Q56.4 0 56.4 6 Q56.4 12 50 12 Q43.6 12 43.6 6 Z" {...fur} />
-        <circle cx="47.3" cy="4.6" r="1" fill="#1d1d1f" />
-        <circle cx="52.7" cy="4.6" r="1" fill="#1d1d1f" />
-        <path d="M49.1 6.5 H50.9 L50 7.6 Z" fill="#f6a5c0" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.6)} />
+        <g transform="translate(0 3)">
+          <path d="M44.4 3 Q41.6 -5.4 44.6 -8.2 Q48.2 -6.6 48.6 1.6 Z" {...fur} />
+          <path d="M55.6 3 Q58.4 -5.4 55.4 -8.2 Q51.8 -6.6 51.4 1.6 Z" {...fur} />
+          <path d="M45.4 0.6 Q44.2 -3.8 45.2 -5.8 Q46.8 -3.6 47 0.4 Z M54.6 0.6 Q55.8 -3.8 54.8 -5.8 Q53.2 -3.6 53 0.4 Z" fill="#f6a5c0" />
+          <path d="M43.6 6 Q43.6 0 50 0 Q56.4 0 56.4 6 Q56.4 12 50 12 Q43.6 12 43.6 6 Z" {...fur} />
+          <circle cx="47.3" cy="4.6" r="1" fill="#1d1d1f" />
+          <circle cx="52.7" cy="4.6" r="1" fill="#1d1d1f" />
+          <path d="M49.1 6.5 H50.9 L50 7.6 Z" fill="#f6a5c0" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.6)} />
+        </g>
       </g>
       {/* The hat's front, over the rabbit: the crown from its open rim down to the brim. */}
-      <path d="M37.5 8 A12.5 3.2 0 0 0 62.5 8 L61 23 H39 Z" fill={BLACK} {...LINE} {...lw(2.4)} />
-      <Region p={p} name="band" d={["M38.6 16.6 Q50 19.4 61.4 16.6 L61 22.4 H39 Z"]} line={1.6} />
-      <path d="M41.6 11.4 L42.4 15" stroke="#fff" opacity="0.3" stroke-linecap="round" {...lw(1.2)} />
+      <path d="M37.5 11 A12.5 3.2 0 0 0 62.5 11 L61 23 H39 Z" fill={BLACK} {...LINE} {...lw(2.4)} />
+      <Region p={p} name="band" d={["M38.7 17.6 Q50 20.4 61.3 17.6 L61 22.4 H39 Z"]} line={1.6} />
+      <path d="M41.4 14 L41.8 16.4" stroke="#fff" opacity="0.3" stroke-linecap="round" {...lw(1.2)} />
     </g>
   );
 }
@@ -1592,7 +1594,7 @@ const FRAMES: Record<string, [number, number, number, number]> = {
   "ninja-hood": [32, 15, 36, 34],
   "ninja-gi": [20, 15, 60, 76],
   "magician-staff": [62, 6, 36, 92],
-  "rabbit-top-hat": [29, -9, 42, 38],
+  "rabbit-top-hat": [29, -6, 42, 35],
   "puddles-hose": [61, 16, 38, 78],
   "bow-tie": [37, 27, 26, 18],
   "card-fan": [60, 46, 36, 36],
