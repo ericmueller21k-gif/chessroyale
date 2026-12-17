@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 18:35Z: #1447 round done
+ec0c7c3bc (helper) + 069aa1149 (me: main merged, scam-trade steps use Reverse). Follow-ups: ROADMAP 103/141 legal lines stale; rollback warning on D1/DO schema; /api/trades not in ALERTS.playRoutes. Town flake helper (session_01JuCWRsm5JvcRyJ6hmmLhaw) running.
+
 ## Dec 17, 18:23Z: #1454 round done
 db38b1128: Squads in-memory per-account holds; plus 1d76175f8 fixes the PR's own regression (reserveSeats took a ticket in a non-joinable lobby: PLAY after a match led back). High 1 not real. Next: town-flake helper (Opus high) + #1447 helper (Fable medium) together; then #1452+#1455 alone.
 
