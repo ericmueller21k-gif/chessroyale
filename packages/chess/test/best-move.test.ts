@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, openingAllowance, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, openingAllowance, soloPartySettings, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   boardsAgree,
+  botsUnderBest,
   deepTargets,
   judgedBoard,
   legalMoves,
@@ -296,5 +297,63 @@ describe("the re-check, with a pick scored above the first line (its anchor)", (
         }
       }
     }
+  });
+});
+
+describe("solo's party: only the person's picks are re-checked (SOLO_PARTY; Eric's computing priorities, Oct 8)", () => {
+  // The stand-in: the first line at 0.50, every other move 10 points or more under it (each a close call), nothing above it.
+  const flat: EngineLike = {
+    topMoves: async (fen, n) => legalMoves(fen).slice(0, n).map((move, i) => ({ move, expected: i ? 0.4 - 0.01 * i : 0.5 })),
+    scoreMoves: async (_fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: 0.3 })),
+  };
+  /** A raid with you and two bots that pick at random among the judge's moves; `party`: solo's party's (soloPartySettings). */
+  function battle(seed: number, party: boolean, searched: string[][]) {
+    const base = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossMaxMoves: 12, lastStandFrom: 999, bossId: "clown" } as Settings;
+    const bots = [{ name: "Queenie", rating: 600 }, { name: "Gambit Gus", rating: 600 }];
+    const runner = new MatchRunner({
+      settings: party ? { ...base, ...soloPartySettings(bots, base) } : base,
+      rng: mulberry32(seed),
+      // (Every deep search the re-check asks for: the app's goes to the engine server first, withServerRecheck.)
+      engines: [{ ...flat, scoreMovesAt: async (fen, moves) => (searched.push([...moves]), flat.scoreMoves(fen, moves)) }],
+      library: [{ ...library[0]!, moves: line, namedPlies: line.length }],
+      entrants: [{ id: "me", name: "Me", isBot: false }, ...bots.map((b, i) => ({ id: `bot${i}`, name: b.name, isBot: true, skill: 1e6 }))],
+    });
+    runner.deal();
+    return runner;
+  }
+
+  it("a bot's close call never asks for a re-check; yours still does; without solo's party (as online) the bots' are re-checked as before", async () => {
+    const first = (r: MatchRunner) => legalMoves(r.boards.get(0)!.fen)[0]!;
+    /** One turn, you on the first line: the bots' close calls (picks off it) and the deep searches asked for. */
+    const turn = async (seed: number, party: boolean) => {
+      const searched: string[][] = [];
+      const runner = battle(seed, party, searched);
+      const best = first(runner);
+      const k = await runner.score(new Map([["me", { move: best, thinkMs: 1000 }]]));
+      return { close: k.boards[0]!.result.players.filter((p) => p.playerId !== "me" && p.move !== best).length, searched };
+    };
+    let close = 0;
+    let closeOnline = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const party = await turn(seed, true);
+      close += party.close;
+      expect(party.searched, `seed ${seed}: only bots made close calls`).toEqual([]);
+      const online = await turn(seed, false);
+      closeOnline += online.close;
+      expect(online.searched.length, `seed ${seed}, without solo's party`).toBe(online.close ? 1 : 0);
+    }
+    expect(Math.min(close, closeOnline), "the bots made close calls (the checks aren't empty)").toBeGreaterThan(0);
+    // Your close call: searched again, with the first line, and no bot's pick beside it.
+    const searched: string[][] = [];
+    const runner = battle(1, true, searched);
+    const [best, mine] = [first(runner), legalMoves(runner.boards.get(0)!.fen)[3]!];
+    await runner.score(new Map([["me", { move: mine, thinkMs: 1000 }]]));
+    expect(searched).toEqual([[best, mine]]);
+  });
+
+  it("a move only a bot picked never scores above the best (botsUnderBest): it never raises the line your pick is measured from", () => {
+    const ev = { bestMove: "F", bestExpected: 0.5, expectedAfter: { F: 0.5, P: 0.58, X: 0.4 } };
+    expect(botsUnderBest(ev, ["P", "X"]).expectedAfter).toEqual({ F: 0.5, P: 0.5, X: 0.4 });
+    expect(botsUnderBest(ev, ["X"])).toBe(ev);
   });
 });
