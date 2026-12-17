@@ -11548,6 +11548,33 @@ button.fd-logo {
   margin-left: auto;
   background: var(--fd-panel-2);
 }
+/*
+ * The Quests button's green dot (QuestsOverlay.tsx's QuestsDot, Dec 17: a quest moved since you last opened them): home's `.fd-dot` on
+ * the button's top-right corner (a phone's top bar and town bar, a computer's Daily Quests icon), over it, so nothing moves as it shows.
+ */
+.fd-menu-icon {
+  position: relative;
+}
+.fd-top-quests .quests-dot,
+.fd-menu-icon .quests-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  box-shadow: 0 0 0 2px var(--fd-bg);
+}
+.fd-menu-icon .quests-dot {
+  top: 2px;
+  right: 2px;
+}
+/* The Events card's (Dec 17): this week's event is new to you. Inside the card's top-right corner. */
+.fd-events-card {
+  position: relative;
+}
+.fd-events-card .ev-new-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
 .fd-back,
 .fd-icon-btn {
   width: 44px;

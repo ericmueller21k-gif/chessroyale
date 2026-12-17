@@ -264,7 +264,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   game's own XP batch, only for a counted game (online by the room's facts; solo only "finish games" quests and, for a solo Boss Battle (the result's `mode: "boss"`, quest mode `soloBoss`, Nov 10), the boss quests, with 3 of the server's minutes and only while its time XP is paid (not past the day's solo minutes); a
   win only when its win XP went in), so each quest pays once. Its XP is a part of the box ("Quest +300") and can level you up; the quests are in
   the result's rewards (`XpRewards.quests`). Nothing while `PAUSE_REWARDS` is on. Deleting removes
-  them; the download has them (store `quests`). The screens: [hub.md](hub.md) (the overlay opens by itself at most once per 12 hours after a close, `QUESTS.autoOpenGapHours`, Nov 24).
+  them; the download has them (store `quests`). The screens: [hub.md](hub.md) (the overlay opens by itself only on the day's first visit, at most once per 48 hours, `QUESTS.autoOpenGapHours`, Nov 24 and Dec 17; a moved quest shows a green dot on the Quests button).
   **The Item Forger** (Dec 17, `QUESTS.forger`, behind `TRACKERS.enabled`): a quest of its own (`quests.period` 'once') every account
   gets once, first among the dailies until it's done; it pays a Forge and the Forge Crate besides its XP: [scoresheets.md](scoresheets.md).
 - **Squads' placements** (unranked): a result with mode "squads" (placement 1, 2, 3 or 5 of 8 squads) and its reward: crates (Winter
