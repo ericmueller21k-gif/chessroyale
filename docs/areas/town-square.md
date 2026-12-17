@@ -1061,7 +1061,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 
 - **Front** (`shop-front.ts`; Dec 12, 151 x 172 in a player's town, 132 wide in an admin's): an emerald storefront with a gold "SHOP" sign on a
   false front, a pilaster at each end, bunting under the cornice (red, gold, white and blue pennants), five windows a floor, two lit display
-  windows (crates, a boss crate, a pawn in a top hat, coins), open double doors with an "OPEN" card and a "NEW" sidewalk sign by them. It
+  windows (crates, a boss crate, a pawn in a top hat, coins), open double doors with an "OPEN" card (the "NEW" sign painted by them
+  until Dec 17: below, "Out front"). It
   stands on Colosseum Row's north side west of Boingo's Funhouse, in the place of two of that row's look-alikes, the shop's own and the
   one on its left (`rows.ts` `RowSide.shop`, `LookSpec.store`: one front over both spans, so no other front moves), and steps
   `TOWN_FEEL.shopStep` (0.15) squares forward of the row (`street.ts`). Its lights are its sign's letters, the shop's back wall, its
@@ -1078,7 +1079,24 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   Since Dec 17 the seasonal stall's corner is the walrus's forge (the `forge` piece, its fire four frames), and the walrus
   (`characters/walrus.ts`) is the room's second keeper (`TOWN_SHOP.aside`, "Forge", on squares 7-8 of row 2, talked to from row 3): his card is
   the Forge window ([scoresheets.md](scoresheets.md)).
-- Test hooks: `__townAt("shop")`, `__shopShop()`. e2e `town-street.spec.ts` ("the shop on Colosseum Row"), `board-colors.spec.ts` ("the town shop's board keeper"). [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
+- **Out front** (Dec 17; [2026-12-17-shop-front-penguin.md](../decisions/2026-12-17-shop-front-penguin.md)):
+  - **The sign:** a "BIG SALE" A-frame (`houses/sale-sign.ts`), a prop of its own kind (`sign`, `world.ts SALE_SIGN_PROP`) on the sidewalk
+    west of the door, `TOWN_FEEL.saleSignIn` in from the front's west end. It's walked round like a lamp, and a tap on its square is the shop's.
+  - **The sign pawn:** a pawn in a penguin suit holding a "SALE" sign on a stick (`characters/sidekicks/shoppenguin.ts`, baked as the
+    keepers are: sheets `shoppenguin`, and `shoppenguinleft` for facing left, whose sign still reads the right way). `town/shop-penguin.ts`
+    (pure, seeded) paces him along the sidewalk from one end of the front to the other (`penguinIn` in from each end, `penguinOut` toward the
+    street, `penguinPace` squares a second), rests `penguinStopMs` between walks, and tosses his sign (the sheet's `wave` row: a dip, the
+    throw, a quarter turn a frame, the catch) at the first stop after his next trick is due (`penguinTrickMs`, 10 to 20 s apart). The
+    world engine draws him (`engine3d.ts drawPenguin`) at a pawn's size (his body `sidekickSquares` tall) with a pawn's shadows. He's
+    scenery: not a `Person`, so no tag, card, taps, chat or presence, and the old renderer doesn't draw him. `__town3d().penguin` gives his foot,
+    facing, animation and time into it.
+  - **On the minimap:** a block like a home's (`minimap.ts MAP_SHOP`; drawn at both edges, as its lot runs across the east-west seam), and
+    on the large map the bar's shop bag in a ring (`TownMap.tsx ShopIcon`, held inside the map's edge). A tap on it walks you to the shop's
+    door with no card (`walkHome("shop")`).
+  - Stills: `docs/shop-front-penguin/` (every key size, the street and the large map).
+- Test hooks: `__townAt("shop")`, `__shopShop()`, `__town3d().penguin`. e2e `town-street.spec.ts` ("the shop on Colosseum Row": also the
+  large map's bag and his pacing), `board-colors.spec.ts` ("the town shop's board keeper"). Unit `town-shop.test.ts` ("out front").
+  [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
 
 ## Chandy's Swamp (Nov 16; an admin's town only, as Chandy is admins first)
 
@@ -1378,7 +1396,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     until then an element moved by a transform). The map button (`TownChatTools`) turns it off and on,
     stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
     chip portrait, the park (a small chessboard) and Colosseum icons, your dot; no names); a tap anywhere closes it; a tap on the park's
-    icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)). A tap on a boss's portrait or its home's
+    icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)); the shop is a
+    block, and its bag on the large map walks you to its door (Dec 17: "The shop", "Out front"). A tap on a boss's portrait or its home's
     block (within 2 squares of its middle, the nearest) also walks you to that home as a tap on it in the town would, by its door, with
     no card (Nov 11, `walkHome`; [2026-11-11-map-walk.md](../decisions/2026-11-11-map-walk.md)). The chips and `pick` keep off its box
     (`MAP_BOX`).
