@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 17:20Z: #1448 green, #1449 round done
+#1448 head 27b546666: 1441 passed, 0 flaky, clean; delta checked (export at purchases.ts:780 has no reason). Merge was blocked by the auto-mode classifier: waiting on Eric's OK to merge. #1449: b53791bd3 (relays, host-name domain, plain addresses) + my 893b3b6f2 (opayq.com relay); answers in neon-1449-answer.md. Next: #1451 helper.
+
 ## Dec 17, 17:15Z: scope cut to the biggest fixes
 Eric: fix only the biggest things. notes/review/triage.md lists each PR's must-fix lines; brief updated; #1449 helper told. Mediums/lows become follow-up lines.
 

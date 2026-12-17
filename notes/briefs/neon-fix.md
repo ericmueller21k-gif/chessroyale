@@ -13,7 +13,7 @@ The findings come from Gemini ("Neon"), relayed by Eric. Each is a claim to chec
 - Run `node scripts/impact.mjs --diff` before pushing; run the typecheck and the unit tests of the packages you touched, and the e2e specs it stars that you changed. CI runs the rest.
 - Push plain commits to the PR's branch (no force-push, no rebase, no empty commits). Commit messages end only with the `Claude-Session:` line.
 - Update the review packet's "Design calls" only if a call changed; add a short "## Neon round 1" section to the PR's decision note only if behavior changed (keep the note under 250 words).
-- Write your report to `notes/review/neon-<pr>-answer.md` on `claude/director-notes` (pull --no-rebase before push): one line per finding, `Fixed (sha, file)` / `Not real (why, evidence)` / `Eric's call (recommendation)`. This file goes back to the reviewer.
-- Then end your run with that same report as your final message. Don't open PRs, don't wait on CI, don't merge.
+- Your session can push only your PR's branch, so don't push the notes branch: put the answer file's text in your report (heading `## neon-<pr>-answer.md`); the director files it. One line per finding, `Fixed (sha, file)` / `Not real (why, evidence)` / `Eric's call (recommendation)`. This file goes back to the reviewer.
+- Send that report to the director with send_message (session_id "@parent"), then end your run. Don't open PRs, don't wait on CI, don't merge.
 
 Standing limits: never print secrets or env vars, never touch Cloudflare, never inspect processes or auth files, never call session tools beyond your report. American English.
