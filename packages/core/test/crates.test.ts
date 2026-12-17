@@ -52,6 +52,12 @@ import {
   WELCOME_CRATE,
   hunchessBase,
   rollWelcome,
+  CARROT_COLORS,
+  SPRING_CRATE,
+  forgeCrateItems,
+  itemColor,
+  ownColors,
+  tierItems,
   type CrateDef,
   type ItemLook,
 } from "../src/index.ts";
@@ -77,7 +83,7 @@ describe("crates", () => {
     // (The crate riders, Dec 5: in no series crate, only every boss crate's rider tile: "boss crates" below.)
     for (const d of ITEM_DEFS) expect(CRATES.filter((c) => c.items.includes(d.id)).map((c) => c.id), d.id).toHaveLength(NO_CRATE_YET.includes(d.id) || CRATE_RIDES.includes(d.id) || d.hunchess || d.slot === "outfit" ? 0 : 1);
     for (const c of CRATES) expect(c.riders, c.id).toBeUndefined();
-    expect(CRATES.map((c) => c.id)).toEqual(["beta-001", "winter-1"]);
+    expect(CRATES.map((c) => c.id)).toEqual(["beta-001", "winter-1", "spring-1"]);
   });
 
   it("Winter: a present's chance, shared evenly by its items", () => {
@@ -646,6 +652,106 @@ describe("outfits (Eric, Nov 10)", () => {
   });
 });
 
+/**
+ * Spring Crate #1 (Eric, Dec 17; docs/decisions/2026-12-17-spring-crate.md): Winter's strip and Transcendent odds and its count per
+ * tier with three Legendary and three Mythic items; the only place its items come from; the Carrot sword's own color roll.
+ */
+describe("Spring Crate #1 (Eric, Dec 17)", () => {
+  const spring = crateDef("spring-1")!;
+  const tiers = (c: CrateDef) => TIERS.map((t) => tierItems(c, t.id).length);
+
+  /** A Carrot sword rolled on the Transcendent spin (the second of three Legendary items: a draw of 0.4), its color draw `x`. */
+  const pickCarrot = (x: number) => {
+    const draws = [0.4, x, 0.5, 0.5, 0.5];
+    const roll = rollCrate(() => draws.shift()!, spring, { fischer: true });
+    expect(roll.def).toBe("carrot-sword");
+    return roll.color;
+  };
+
+  it("Winter's odds shape and count per tier, with three Legendary and three Mythic items", () => {
+    expect(spring).toMatchObject({ name: "Spring Crate · #1", look: "spring", only: true });
+    expect(spring.strip).toEqual(crate.strip);
+    expect(spring.fischer).toEqual(crate.fischer);
+    expect(tiers(crate)).toEqual([3, 2, 2, 4, 2, 1]);
+    expect(tiers(spring)).toEqual([3, 2, 2, 4, 3, 3]);
+    expect(tierItems(spring, "legendary")).toEqual(expect.arrayContaining(["easter-basket", "carrot-sword"]));
+    expect(tierItems(spring, "mythic")).toEqual(expect.arrayContaining(["easter-bunny-hood"]));
+    // Each box opens evenly: Common 40% over three, Uncommon 26% and Rare 18% over two, Epic 14% over four.
+    expect(itemChance(spring, "bunny-ears")).toBeCloseTo(0.4 / 3);
+    expect(itemChance(spring, "tulip")).toBeCloseTo(0.13);
+    expect(itemChance(spring, "flower-crown")).toBeCloseTo(0.09);
+    expect(itemChance(spring, "eggshell")).toBeCloseTo(0.035);
+    // The Transcendent spin (2%): the three Legendary items share 80, the three Mythic share 20.
+    const odds = fischerOdds(spring);
+    expect(odds).toHaveLength(6);
+    for (const o of odds) expect(o.weight, o.item).toBeCloseTo(itemDef(o.item)!.tier === "legendary" ? 80 / 3 : 20 / 3);
+    expect(itemChance(spring, "carrot-sword")).toBeCloseTo((0.02 * 0.8) / 3);
+    expect(itemChance(spring, "easter-bunny-hood")).toBeCloseTo((0.02 * 0.2) / 3);
+    expect(liveStrip(spring)).toEqual(spring.strip);
+  });
+
+  it("its items come from no other crate: not the Mythic Crate, the Forge Crate, a boss crate or the Welcome Crate", () => {
+    for (const id of spring.items) {
+      for (const c of [...CRATES.filter((x) => x !== spring), MYTHIC_CRATE, ...BOSS_CRATES, WELCOME_CRATE]) {
+        expect(c.items, `${c.id} ${id}`).not.toContain(id);
+        expect(itemChance(c, id), `${c.id} ${id}`).toBe(0);
+      }
+      expect(forgeCrateItems(), id).not.toContain(id);
+    }
+    // (The Mythic Crate's own list and odds are what they were before the Spring Crate: the older crates' items and the suit.)
+    expect(MYTHIC_CRATE.items).toHaveLength(8);
+  });
+
+  it("the Carrot sword rolls its own colors, 80% orange, 10% yellow and 10% purple, and nothing else rolls them", () => {
+    expect(SPRING_CRATE.carrot).toEqual({ orange: 80, yellow: 10, purple: 10 });
+    expect(CARROT_COLORS.map((c) => [c.id, c.name, c.weight])).toEqual([
+      ["carrot-orange", "Orange", 80],
+      ["carrot-yellow", "Yellow", 10],
+      ["carrot-purple", "Purple", 10],
+    ]);
+    expect(ownColors("carrot-sword")).toBe(CARROT_COLORS);
+    for (const d of ITEM_DEFS) if (d.id !== "carrot-sword") expect(ownColors(d.id), d.id).toBeUndefined();
+    expect(ownColors("toString")).toBeUndefined();
+    for (const c of CARROT_COLORS) {
+      expect(ITEM_COLORS.some((x) => x.id === c.id), c.id).toBe(false);
+      expect(itemColor(c.id)).toMatchObject({ id: c.id, hex: c.hex });
+      expect(c.name).not.toMatch(/shiny/i);
+    }
+    // Forced onto the Transcendent spin, over many seeds: each carrot's color by those odds; no other item in one of them.
+    const count = new Map<string, number>();
+    let carrots = 0;
+    for (let seed = 1; seed <= 60_000; seed++) {
+      const roll = rollCrate(mulberry32(seed * 7919 + 3), spring, { fischer: true });
+      if (roll.def !== "carrot-sword") {
+        expect(ITEM_COLORS.some((c) => c.id === roll.color), `${roll.def} ${roll.color}`).toBe(true);
+        continue;
+      }
+      carrots++;
+      count.set(roll.color, (count.get(roll.color) ?? 0) + 1);
+    }
+    expect([...count.keys()].sort()).toEqual(["carrot-orange", "carrot-purple", "carrot-yellow"]);
+    // About 16,000 carrots: 10%'s standard error is about 0.24 points.
+    expect(Math.abs(count.get("carrot-orange")! / carrots - 0.8)).toBeLessThan(0.015);
+    expect(Math.abs(count.get("carrot-yellow")! / carrots - 0.1)).toBeLessThan(0.012);
+    expect(Math.abs(count.get("carrot-purple")! / carrots - 0.1)).toBeLessThan(0.012);
+    // The color draw is one draw, as every item's: under 0.8 orange, then yellow, then purple.
+    expect(pickCarrot(0)).toBe("carrot-orange");
+    expect(pickCarrot(0.7999)).toBe("carrot-orange");
+    expect(pickCarrot(0.8)).toBe("carrot-yellow");
+    expect(pickCarrot(0.9)).toBe("carrot-purple");
+    expect(pickCarrot(0.9999)).toBe("carrot-purple");
+  });
+
+  it("a worn Carrot sword keeps only its own colors, and no other item can wear one", () => {
+    const worn = (def: string, slot: string, color: string) => cleanLook({ [slot]: { def, color, blemish: 10, seed: 5 } });
+    expect(worn("carrot-sword", "weapon", "carrot-purple").weapon?.color).toBe("carrot-purple");
+    expect(worn("carrot-sword", "weapon", "pearl").weapon?.color).toBe("carrot-orange");
+    expect(worn("carrot-sword", "weapon", "rainbow").weapon?.color).toBe("carrot-orange");
+    expect(worn("cutlass", "weapon", "carrot-purple").weapon?.color).toBe("red");
+    expect(worn("easter-bunny-hood", "head", "carrot-orange").head?.color).toBe("red");
+  });
+});
+
 describe("the Mythic Crate and its secret prize, the Banana Suit (Eric, Nov 10; Nov 27)", () => {
   const pullOf = (c: CrateDef) => c.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier));
 
@@ -654,7 +760,8 @@ describe("the Mythic Crate and its secret prize, the Banana Suit (Eric, Nov 10; 
     expect(CRATES.map((c) => c.id)).not.toContain("mythic");
     expect(liveStrip(MYTHIC_CRATE)).toEqual([{ tier: FISCHER, weight: 100 }]);
     expect(presentChance(MYTHIC_CRATE, FISCHER)).toBe(1);
-    expect([...MYTHIC_CRATE.items].sort()).toEqual([...new Set([...CRATES.flatMap(pullOf), "banana-suit"])].sort());
+    // (Not a crate whose items are its own, Dec 17: Spring Crate #1's stay out, "Spring Crate #1" below.)
+    expect([...MYTHIC_CRATE.items].sort()).toEqual([...new Set([...CRATES.filter((c) => !c.only).flatMap(pullOf), "banana-suit"])].sort());
     expect(MYTHIC_CRATE.prize).toEqual({ item: "banana-suit", weight: MYTHIC_CRATE_ODDS.bananaSuit });
   });
 

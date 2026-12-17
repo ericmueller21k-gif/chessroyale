@@ -5,7 +5,7 @@ import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SH
 import { account, buyCrateKey, buyShopCrate, buyShopItem, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
-import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, WinterCrateArt } from "../components/Items.tsx";
+import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
 import { play } from "../sound.ts";
 import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel } from "./Crates.tsx";
@@ -242,6 +242,8 @@ const CARDS: readonly { id: Exclude<Offer, "bundle">; name: string; line: string
   { id: "hunchess", name: "HunChess Crate", line: "A classic crate with a variety of rewards.", Art: HunchessCrateArt },
   { id: "gift", name: "Winter Crate", line: "A crate with special rewards.", Art: WinterCrateArt },
   { id: "beta", name: "Beta Crate", line: "A crate for early supporters.", Art: BetaCrateArt },
+  // (Dec 17, Eric's Spring Crate #1: the sixth card, before the key.)
+  { id: "spring", name: "Spring Crate", line: "A crate of Easter and spring items.", Art: SpringCrateArt },
   { id: "key", name: "Crate Key", line: "Opens one crate.", Art: KeyArt },
 ];
 const POP = {

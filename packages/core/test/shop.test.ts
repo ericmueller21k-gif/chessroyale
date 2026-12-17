@@ -65,19 +65,19 @@ describe("the crate key's price (Dec 3: the Shop's Crate Key card sells for coin
 describe("crates and the bundle for coins", () => {
   it("one price function: each offer's price is its SHOP.prices at no discount, and the key's is keyPrice's", () => {
     expect(SHOP.discount).toBe(0);
-    for (const o of ["key", "hunchess", "gift", "beta", "boss", "bundle"] as const) expect(offerPrice(o)).toBe(SHOP.prices[o]);
-    expect([offerPrice("gift"), offerPrice("beta"), offerPrice("boss"), offerPrice("bundle")]).toEqual([75, 75, 200, 400]);
+    for (const o of ["key", "hunchess", "gift", "beta", "spring", "boss", "bundle"] as const) expect(offerPrice(o)).toBe(SHOP.prices[o]);
+    expect([offerPrice("gift"), offerPrice("beta"), offerPrice("spring"), offerPrice("boss"), offerPrice("bundle")]).toEqual([75, 75, 75, 200, 400]);
     expect(offerPrice("key")).toBe(keyPrice());
     expect(isCrateOffer("boss") && isCrateOffer("bundle") && isCrateOffer("gift")).toBe(true);
     expect([isCrateOffer("key"), isCrateOffer("toString"), isCrateOffer("winter-1"), isCrateOffer(7)]).toEqual([false, false, false, false]);
   });
 
-  it("what each card sells: the Winter and Beta crates, a random boss's crate, the bundle; no HunChess Crate exists, so its card doesn't sell", () => {
-    expect([cardCrate("gift"), cardCrate("beta"), cardCrate("hunchess"), cardCrate("boss")]).toEqual(["winter-1", "beta-001", undefined, undefined]);
+  it("what each card sells: the Winter, Beta and Spring crates, a random boss's crate, the bundle; no HunChess Crate exists, so its card doesn't sell", () => {
+    expect([cardCrate("gift"), cardCrate("beta"), cardCrate("spring"), cardCrate("hunchess"), cardCrate("boss")]).toEqual(["winter-1", "beta-001", "spring-1", undefined, undefined]);
     expect(crateDef("hunchess")).toBeUndefined();
-    expect(["key", "boss", "gift", "beta", "bundle", "hunchess"].map((o) => offerOnSale(o as never))).toEqual([true, true, true, true, true, false]);
-    expect(bundleCrates()).toEqual(["winter-1", "beta-001"]);
-    expect(["winter-1", "beta-001", "mythic", "boss-tiger"].map(crateName)).toEqual(["Winter Crate", "Beta Crate", "Mythic Crate", "Babur's Boss Crate"]);
+    expect(["key", "boss", "gift", "beta", "spring", "bundle", "hunchess"].map((o) => offerOnSale(o as never))).toEqual([true, true, true, true, true, true, false]);
+    expect(bundleCrates()).toEqual(["winter-1", "beta-001", "spring-1"]);
+    expect(["winter-1", "beta-001", "spring-1", "mythic", "boss-tiger"].map(crateName)).toEqual(["Winter Crate", "Beta Crate", "Spring Crate", "Mythic Crate", "Babur's Boss Crate"]);
   });
 
   it("the Boss Crate: every boss's crate as likely, but a boss in the game for admins first only for an admin", () => {
@@ -99,7 +99,7 @@ describe("crates and the bundle for coins", () => {
     expect(rollShopBoss(() => 0)).toBe(shopBossCrates()[0]!.id);
   });
 
-  it("the bundle: SHOP.bundle.crates crates, each a Mythic Crate SHOP.bundleMythicChance of the time over many seeds, else Winter or Beta as likely", () => {
+  it("the bundle: SHOP.bundle.crates crates, each a Mythic Crate SHOP.bundleMythicChance of the time over many seeds, else Winter, Beta or Spring as likely (Spring since Dec 17)", () => {
     expect(SHOP.bundle).toEqual({ keys: 3, crates: 3 });
     expect(SHOP.bundleMythicChance).toBe(0.05);
     const count = new Map<string, number>();
@@ -110,14 +110,13 @@ describe("crates and the bundle for coins", () => {
       for (const id of got) count.set(id, (count.get(id) ?? 0) + 1);
       crates += got.length;
     }
-    expect([...count.keys()].sort()).toEqual(["beta-001", "mythic", "winter-1"]);
+    expect([...count.keys()].sort()).toEqual(["beta-001", "mythic", "spring-1", "winter-1"]);
     // 60,000 crates: the Mythic share's standard error is about 0.09 points, so 5% ± 0.5 is over five of them.
     expect(Math.abs(count.get(MYTHIC_CRATE.id)! / crates - SHOP.bundleMythicChance)).toBeLessThan(0.005);
-    expect(Math.abs(count.get("winter-1")! / crates - 0.475)).toBeLessThan(0.01);
-    expect(Math.abs(count.get("beta-001")! / crates - 0.475)).toBeLessThan(0.01);
+    for (const id of ["winter-1", "beta-001", "spring-1"]) expect(Math.abs(count.get(id)! / crates - 0.95 / 3), id).toBeLessThan(0.01);
     // (A draw under the chance is a Mythic Crate; at or over it, the next draw picks among the rest.)
     const draws = (xs: number[]) => () => xs.shift()!;
-    expect(rollBundle(draws([0.049, 0.05, 0, 0.9, 0.99]))).toEqual(["mythic", "winter-1", "beta-001"]);
+    expect(rollBundle(draws([0.049, 0.05, 0, 0.9, 0.99]))).toEqual(["mythic", "winter-1", "spring-1"]);
   });
 
   it("the pop-ups' and the Handbook's words: what each offer gives and its odds", () => {
@@ -126,7 +125,7 @@ describe("crates and the bundle for coins", () => {
     expect(offerLine("boss", true)).toBe(`It's one of ${BOSS_CRATES.length} bosses' crates, each as likely, and opens without a key.`);
     expect(offerLine("gift")).toBe("It opens with a crate key.");
     expect(offerLine("bundle")).toBe(
-      "You get 3 crate keys and 3 crates. Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate or a Beta Crate, each as likely.",
+      "You get 3 crate keys and 3 crates. Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each as likely.",
     );
   });
 });
