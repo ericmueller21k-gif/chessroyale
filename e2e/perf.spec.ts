@@ -1122,3 +1122,30 @@ test("the rank-up on a slow phone: the light building, the burst and the new ran
   expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
   expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
 });
+
+test("the Forge on a slow phone (Dec 17): the sword's moment (the rank-up's light on the sword) and the anvil's strike stay within budget, the first time they show", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(2 * 60_000);
+  await page.addInitScript(instrument);
+  const cdp = await page.context().newCDPSession(page);
+  await page.goto("/?scene=forge-sword-live");
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const sword = page.getByTestId("forge-sword");
+  await sword.waitFor({ timeout: 60_000 });
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  // From its first frame to the tier named (its name's arrival).
+  await expect(sword).toHaveAttribute("data-shown", "", { timeout: 30_000 });
+  const s = frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  console.log(`The forge's sword (slowed phone): ${f(s)}`);
+  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
+  expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
+  // The anvil: the sword down on the item, the sparks and the light (FORGE_MS, 2.3 s).
+  await page.goto("/?scene=forge-anvil-live");
+  await page.getByTestId("forge-anvil").waitFor({ timeout: 60_000 });
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await page.waitForTimeout(2300);
+  const a = frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  console.log(`The forge's anvil (slowed phone): ${f(a)}`);
+  expect(a.p95, "95th percentile frame (ms)").toBeLessThan(50);
+  expect(a.slow, "share of dropped frames").toBeLessThan(0.15);
+});

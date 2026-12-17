@@ -452,6 +452,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
   const replace = !plan || plan.kind === "free" ? [] : plan.kind === "replace" ? plan.replaces : pick ? [pick] : [];
   // (The anvil: its clang and the tier's sting, then the reveal. Never for a scene.)
   useEffect(() => {
+    // (A scene's anvil plays on its loop, `fg-live`: never on to the reveal.)
     if (step !== "forging" || still) return;
     const strike = setTimeout(() => play("strangerClang"), STRIKE_AT);
     const stop = playCrateCues([{ at: STING_AT, sound: STING[tier] }], 0);

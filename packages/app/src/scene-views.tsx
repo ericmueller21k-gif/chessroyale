@@ -464,6 +464,8 @@ export const VIEWS: Record<string, () => VNode> = {
   forgeSword: () => <ForgeFlowScene step="sword" at={2400} />,
   forgeSwordGold: () => <ForgeFlowScene step="sword" at={5000} />,
   forgeSwordTranscendent: () => <ForgeFlowScene step="sword" tier="transcendent" at={5000} />,
+  forgeSwordLive: () => <ForgeFlowScene step="sword" />,
+  forgeAnvilLive: () => <ForgeFlowScene step="forging" />,
   forgePick: () => <ForgeFlowScene step="pick" />,
   forgeReplace: () => <ForgeFlowScene step="replace" />,
   forgeReplaceGrand: () => <ForgeFlowScene step="replace" tier="transcendent" item="f2" />,

@@ -499,7 +499,8 @@
   background: #fff4c2;
   box-shadow: 0 0 6px #ffb24a;
   opacity: 0;
-  animation: fg-spark 620ms ease-out both;
+  /* (Forwards only: held at their first keyframe through the delay, they showed as a dot over the item before the strike.) */
+  animation: fg-spark 620ms ease-out forwards;
   animation-delay: calc(650ms + var(--fz, 0ms));
 }
 .fg-sparks i:nth-child(2n) {

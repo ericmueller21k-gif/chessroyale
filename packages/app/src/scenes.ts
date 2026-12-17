@@ -55,6 +55,8 @@ export const SCENES: readonly Scene[] = [
   { id: "forge-sword", name: "Forge: the sword, the light building", view: "forgeSword" },
   { id: "forge-sword-gold", name: "Forge: the sword, Gold", view: "forgeSwordGold" },
   { id: "forge-sword-transcendent", name: "Forge: the sword, Transcendent", view: "forgeSwordTranscendent" },
+  { id: "forge-sword-live", name: "Forge: the sword's moment, playing (Gold)", view: "forgeSwordLive" },
+  { id: "forge-anvil-live", name: "Forge: the anvil, playing (Gold)", view: "forgeAnvilLive" },
   { id: "forge-pick", name: "Forge: pick an item", view: "forgePick" },
   { id: "forge-replace", name: "Forge: pick one to replace", view: "forgeReplace" },
   { id: "forge-replace-grand", name: "Forge: a Transcendent replaces one", view: "forgeReplaceGrand" },
