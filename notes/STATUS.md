@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 19:00 UTC: 1v1 search redesign (puzzles)
+- Eric: the search screen gets a small puzzle board (100 Lichess CC0 puzzles, 1-5 hollow stars, Retry, no skip, a "Nice solve!" word on solving), pawns moved up, one row of buttons: Back, Locker/Profile, Random boss fight, Cancel ("Play a bot while you wait" box goes).
+- Helper session_01JuCWRs8C2okdKsX58NnzfV (Opus high), branch `claude/duel-search-puzzles`, body `.pr-body-duel-puzzles.md`; sends an early key-size sheet.
+- The scaling helper (claude/duel-search-scale) was stopped and archived; its scene commit 864600bf8 is reused.
 ## Dec 17, 18:52 UTC: quests/events pop-ups helper
 - Eric: quests pop up too often; open by itself at most every 48 h, a green dot on the Quests button for progress (phone and computer); events pop up once a week and never again by themselves once closed.
 - Helper session_01JuCWRvv5diJr8Jvv7qt5jL (Opus high), branch `claude/quests-pop-less`, PR body `.pr-body-quests-pop.md`. Push when done (Eric: "When it's done, you can just push it").
