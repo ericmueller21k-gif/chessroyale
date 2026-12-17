@@ -351,7 +351,13 @@ export class Rider {
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
     // The pawn's square, on its seat: tilted round its base (50, 88), hidden below the seat's cut.
-    g.translate((px - rv.x0) * s, (py - rv.y0) * s);
+    const p = 100 * pawn.pad;
+    // (Upright, its picture (PAWN_PX a square, as the frame's) lands on whole pixels and is copied as it is (Dec 17: placed at a seat's
+    // fraction of a pixel and smoothed, every frame held a pawn blurred by half a pixel, which the screen then enlarged: Eric's pawn in
+    // the town shop, soft beside the crisp shoppers). Tilted, it's turned with smoothing, as before.)
+    const upright = !tilt && Math.abs(pawn.img.width - (100 + 2 * p) * s) < 1;
+    if (upright) g.translate(Math.round((px - rv.x0 - p) * s) + p * s, Math.round((py - rv.y0 - p) * s) + p * s);
+    else g.translate((px - rv.x0) * s, (py - rv.y0) * s);
     if (tilt) {
       g.translate(50 * s, 88 * s);
       g.rotate((tilt * Math.PI) / 180);
@@ -362,8 +368,10 @@ export class Rider {
       g.rect(-60 * s, -60 * s, 220 * s, (60 + seatCut) * s);
       g.clip();
     }
-    const p = 100 * pawn.pad;
-    g.drawImage(pawn.img, -p * s, -p * s, (100 + 2 * p) * s, (100 + 2 * p) * s);
+    if (upright) {
+      g.imageSmoothingEnabled = false;
+      g.drawImage(pawn.img, -p * s, -p * s);
+    } else g.drawImage(pawn.img, -p * s, -p * s, (100 + 2 * p) * s, (100 + 2 * p) * s);
     g.restore();
     g.drawImage(front, cx, cy, rv.cell[2] * s, rv.cell[3] * s);
     return c;

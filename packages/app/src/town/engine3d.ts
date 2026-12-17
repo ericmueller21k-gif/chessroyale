@@ -385,6 +385,9 @@ export class Town3D {
   readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
   /** (Tests, `__townYou`) Your item's loop frame the last frame drew over your pawn, or null: its still alone. */
   youDrawn: HTMLCanvasElement | null = null;
+  /** (Tests, `__townYouPic`) The picture your figure was drawn from in the last frame (your ride's frame, or your pawn), and how many
+   *  device pixels a pixel of it took (town/sharp.ts: nearest from SHARP_DOWN up); null: not drawn. */
+  youPic: { img: HTMLCanvasElement; px: number } | null = null;
   /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
   ringShown = false;
   /**
@@ -812,6 +815,7 @@ export class Town3D {
     if (this.personDrawn.length !== people.length) this.personDrawn = people.map(newDrawn);
     this.youRide.anim = "";
     this.youDrawn = null;
+    this.youPic = null;
     this.youI = -1;
     for (let i = 0; i < people.length; i++) {
       const p = people[i]!;
@@ -877,6 +881,7 @@ export class Town3D {
           fig.flip = rv.facing === "side" && facing < 0;
           this.shade(rd.shadow, fig.w, fig.z);
           this.putFig(d, rv.top);
+          if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height };
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
             const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
@@ -904,6 +909,7 @@ export class Town3D {
       fig.ay = (pad + PAWN_FOOT) / k;
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
+      if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height };
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       const loop = art ? loopAt(art.loop, now) : null;
       const patch = loop && this.ready(loop) ? loop : null;
