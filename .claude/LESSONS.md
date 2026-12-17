@@ -681,6 +681,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Whoever draws a picture sets its smoothing; nothing inherits it** (Dec 13, [story](../docs/history/lessons.md#the-town-shops-table-blurred-by-the-shoppers-before-it-dec-13-2026)):
   a draw that turns `imageSmoothingEnabled` on leaves it on for everything after it in the frame (a 2D canvas and the engine's pen alike).
   Pixel art sets nearest right before it draws; a figure drawn smoothed restores it (or uses save/restore). Look at stills at pixel ratio 1.
+- **What can show next is loaded before it's asked for, whole** (Dec 17, [story](../docs/history/lessons.md#three-flakes-on-dec-17-two-loads-on-first-use-and-a-freeze-the-rules-couldnt-give-dec-17-2026)):
+  a picture set (an item's loop, a ride's frames) goes up with its first frame, all of it; a screen's code loads when the tap to it becomes
+  possible (a table's card, home's play buttons), not on the tap. A load on first use costs a blank or a still on a slow phone, and shows
+  in CI only on a slow runner. A test checks the first use itself (no frame drew the still alone), not only that it passes in time.
 - **A test that sets quests, rewards or a streak stays in one XP day** (Dec 14; `docs/decisions/2026-12-14-xp-day-turn-tests.md`): the day
   turns at 08:00 UTC (and the week on Monday), and a test begun a moment before had its game dealt or paid the next day's. Call `oneXpDay`
   (`e2e/helpers.ts`) first; a whole spec of them does it in a `beforeEach`. **Dec 17, the third time (`e2e/xp.spec.ts:467`, +470 for +170;
