@@ -462,32 +462,26 @@
     height: calc(var(--crowd-slot) - 36px);
     margin-top: 36px;
   }
-  /* (The cards one under another, each the column's width (Dec 17, the playtest: three side by side were 95 px wide at 1920, their words
-     on five lines in small type): its name and blurb at the left, its count at the right; its fill still rises from its foot.) */
+  /* (A card as tall as the slot: its name and blurb at the top, its count at the foot; its fill rises from the foot. The three stay side
+     by side, Bullet on the left and the longest on the right (Eric, Oct 13 and 16: the options never change position). Dec 17, the
+     playtest: at 95 px wide their words were on five lines in small type, so the cards take the gaps' room and the type is bigger:
+     the name 16 px, the blurb 13 px, the count 18 px; the slot's height holds the extra lines.) */
   .screen.game.cf-vote > .vote-cards {
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 1fr;
+    gap: 4px;
   }
   .screen.game.cf-vote > .vote-cards > .vote-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    align-content: center;
-    justify-items: start;
-    column-gap: 10px;
-    padding: 6px 12px;
-    text-align: left;
+    grid-template-rows: auto 1fr auto;
+    gap: 4px;
+    padding: 8px 5px;
   }
   .screen.game.cf-vote > .vote-cards > .vote-card > strong {
     font-size: 16px;
+    line-height: 1.15;
   }
   .screen.game.cf-vote > .vote-cards > .vote-card > .vote-card-blurb {
-    grid-column: 1;
     font-size: 13px;
   }
   .screen.game.cf-vote > .vote-cards > .vote-card > .vote-card-count {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: center;
     font-size: 18px;
   }
 }
