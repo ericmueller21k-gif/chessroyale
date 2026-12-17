@@ -631,7 +631,7 @@ export function scoresheets(): HandbookSection {
 - **The blacksmith in the town shop sells forges for ${n(T.forgePrice, "coin")}.** A forge etches one etching onto an item you pick, and its tier is random: ${odds}. Within a tier, every etching is as likely. In Belgium, forges can't be bought with coins.
 - **${FORGE_LINES.block.tier}** Welcome items, HunChess rides and the Weekly Cup's prize can't be forged.
 - **An item has ${n(T.slots, "slot")}.** A Silver, Gold or Platinum etching takes one, and a Transcendent etching takes all ${num(T.slots)} and counts one piece's captures, moves and checks. Forging onto a full item replaces an etching you pick, and that etching's count is gone for good.
-- **When you open one of these items from a crate, it has a ${pct(T.crateChance, 0)} chance of coming with its own etching.** That one is shown in your games and is never replaced.
+- **When you open one of these items from a crate, it has a ${pct(T.crateChance, 0)} chance of coming with its own etching.** That one is shown in your games and is never replaced. In a 1 v 1, when a move adds to it, both players see its new count pop up by your clock, and either player can tap your pawn to see it. Focus mode in Settings turns the pop-ups off.
 - **Only online games against other people count,** and games in private lobbies don't.
 - **An item you forge can be traded again ${n(T.forgedTradeDays, "day")} after.**
 - **The Item Forger quest gives you a forge and the Forge Crate for playing ${n(QUESTS.forger.target, "game")}, and the item in that crate can be forged but never traded.**

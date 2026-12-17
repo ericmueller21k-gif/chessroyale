@@ -789,7 +789,8 @@ test("Settings' 1 V 1 (Dec 6): Show my flag is on with the country you connected
       }),
     );
   const before = await rows();
-  expect(before).toHaveLength(2);
+  // Show my flag, its Country row and Focus mode (Scoresheets, Dec 17).
+  expect(before).toHaveLength(3);
   // Off: Country grays where it is (nothing hidden, nothing moves), and the server keeps it.
   await show.click();
   await expect(show).not.toBeChecked();

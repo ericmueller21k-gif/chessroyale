@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor } from "@chessroyale/core";
+import { TRACKERS, WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor, type WornEtching } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, flagsOf, type Sql } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -7,6 +7,7 @@ import { BOARD_STUCK, NO_ANSWER, STEP_FAILED, applyResult, boardOrder, entriesOf
 import { isPaused } from "./kill-switches.ts";
 import { serverError } from "./problems.ts";
 import { countCall } from "./ops.ts";
+import { wornEtchingsOf } from "./scoresheets-store.ts";
 import type { Env } from "./index.ts";
 
 /**
@@ -162,10 +163,14 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
   const people = await playersOf(sql, entries.filter(pairable), now);
   // (The 1 v 1 flag, Dec 6: each player's unless "Show my flag" is off. A read that fails: no flags.)
   const flags = await flagsOf(sql, [...people.keys()]).catch(() => new Map<string, string>());
+  // (Scoresheets, part 3, Dec 17: each player's worn crate etchings, for the pop and the tap view; only once the switch is on (an admin's
+  // while it's off is left out here: the Cup reads no one's admin rights). A read that fails: none.)
+  const worn = TRACKERS.enabled ? await wornEtchingsOf(sql, [...people.keys()]).catch(() => new Map<string, WornEtching[]>()) : new Map<string, WornEtching[]>();
   const view = (uid: string): DuelPlayerView => {
     const p = people.get(uid);
     const flag = flags.get(uid);
-    return { uid, name: p?.name ?? "Player", look: p?.look ?? null, rank: p!.rank, ...(flag ? { flag } : {}) };
+    const etchings = worn.get(uid);
+    return { uid, name: p?.name ?? "Player", look: p?.look ?? null, rank: p!.rank, ...(flag ? { flag } : {}), ...(etchings?.length ? { etchings } : {}) };
   };
   const boards: { board: number; white: string; black: string; code: string }[] = [];
   // (By points, at random within the same points: board numbers never show the hidden ratings.)

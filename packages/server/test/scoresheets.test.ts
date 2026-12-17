@@ -5,7 +5,8 @@ import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, cond, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { lockerState, openCrate } from "../src/locker.ts";
 import { NO_FORGE_CRATE, buyForge, openForgeCrate, seenForgeCrate, useForge } from "../src/scoresheets.ts";
-import { countStatements, etchingsOf, foldEtchings, forgesOf, voidEtchings } from "../src/scoresheets-store.ts";
+import { countStatements, etchingsOf, foldEtchings, forgesOf, voidEtchings, wornEtchingsOf } from "../src/scoresheets-store.ts";
+import { duelEntrant } from "../src/ranked.ts";
 import { confirmTrade, oneTrade, openTrade, setOffer, setReady, type TradeCtx } from "../src/trades.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -436,5 +437,35 @@ describe("the Forge Crate (the Item Forger quest's, part 4)", () => {
     const t2 = await openTrade(sql, bo, ann, ctx());
     if (!t2.ok) throw new Error(t2.message);
     expect(await setOffer(sql, bo, t2.trade.id, { version: t2.trade.version, give: [], get: [r.item.id] }, ctx())).toMatchObject({ ok: false });
+  });
+});
+
+describe("a 1 v 1's players carry their worn crate etchings (part 3, Dec 17: the pop and the tap view)", () => {
+  /** Ann wears a cane with its crate's Rooks taken (1,235 folded, +2 from a listed game) and a forged etching, and a hat with none. */
+  async function dressed() {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    const cane = await copy(sql, ann);
+    const hat = await copy(sql, ann, "santa-hat");
+    await sql.run("INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('crate-e', ?, 'rooks', 0, 'silver', 1235, 0, 0, ?)", cane, T0 - DAY);
+    await useForge(sql, { id: ann }, { forge: await forgeOf(sql, ann, "gold"), item: cane, replace: [] }, T0, true, () => 0);
+    await sql.run("INSERT INTO equipped_items (user_id, slot, item_id) VALUES (?, 'weapon', ?), (?, 'head', ?)", ann, cane, ann, hat);
+    await sql.batch(countStatements(ann, "duel:x", T0, { rooks: { count: 2, moves: 0, checks: 0 } }));
+    return { sql, ann, bo, cane };
+  }
+  const ROOKS = [{ slot: "weapon", etching: "rooks", tier: "silver", count: 1237, moves: 0, checks: 0 }];
+  it("the queue's entrant: only the crate's own etching (never a forged one), with its counts now, where scoresheets are open to them", async () => {
+    const { sql, ann } = await dressed();
+    expect((await duelEntrant(sql, { id: ann, name: "Ann" }, T0, true)).player.etchings).toEqual(ROOKS);
+    // (TRACKERS.enabled is off: anyone but an admin has none sent.)
+    expect(TRACKERS.enabled).toBe(false);
+    expect((await duelEntrant(sql, { id: ann, name: "Ann" }, T0, false)).player).not.toHaveProperty("etchings");
+  });
+  it("the Weekly Cup's read: several players at once, only those with any; a copy worn in a slot that isn't its own is left out", async () => {
+    const { sql, ann, bo, cane } = await dressed();
+    expect(await wornEtchingsOf(sql, [ann, bo])).toEqual(new Map([[ann, ROOKS]]));
+    await sql.run("UPDATE equipped_items SET slot = 'ride' WHERE item_id = ?", cane);
+    expect(await wornEtchingsOf(sql, [ann, bo])).toEqual(new Map());
+    expect(await wornEtchingsOf(sql, [])).toEqual(new Map());
   });
 });

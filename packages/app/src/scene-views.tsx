@@ -4,7 +4,7 @@
  * with the fields its screen reads (its boss's view from a real match runner with a stand-in engine), and its XP and rank are given up
  * front (xp.ts `sceneGame`), so no screen asks for them. Loaded only when a scene opens (main.tsx).
  */
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import {
   DEFAULT_SETTINGS,
@@ -15,6 +15,7 @@ import {
   rankView,
   xpGrant,
   type ItemLook,
+  type WornEtching,
   type Settings,
   type XpGrant,
 } from "@chessroyale/core";
@@ -29,6 +30,7 @@ import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
+import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
@@ -80,17 +82,36 @@ const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(
 
 // ---------------- 1 v 1 ----------------
 
-type DuelStep = "vote" | "countdown" | "win" | "loss";
+type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive";
+
+/**
+ * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
+ * ride's Pawns taken, 2,086 → 2,087) and White's bishop takes the rook on a8 (your crown's Rooks taken, 1,235 → 1,236), so both strips pop.
+ */
+const ETCH_GAME = ["d2d4", "e7e5", "g2g3", "e5d4", "f1g2", "b7b6", "g2a8"];
+const ETCH_SAN = ["d4", "e5", "g3", "exd4", "Bg2", "b6", "Bxa8"];
+const ETCH_LOOK: Record<"w" | "b", ItemLook> = { w: { head: { def: "fire-ice-crown", color: "pearl", blemish: 8, seed: 11 } }, b: { ride: { def: "moon-ride", color: "galaxy", blemish: 12, seed: 4 } } };
+const ETCHED: Record<"w" | "b", WornEtching[]> = {
+  w: [{ slot: "head", etching: "rooks", tier: "silver", count: 1235, moves: 0, checks: 0 }],
+  b: [{ slot: "ride", etching: "pawns", tier: "silver", count: 2086, moves: 0, checks: 0 }],
+};
 
 /** A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. */
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const before = move ? rankView({ games: 40, ladder: move.from }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
-  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: youLook(), rank: before };
-  const them: DuelSide = { uid: null, name: "Knightowl", look: null, rank: goldRank(31) };
+  const etch = step === "etch" || step === "etchLive";
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
+  const them: DuelSide = { uid: null, name: "Knightowl", look: etch ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
   const over = step === "win" || step === "loss";
-  const moves = over ? (step === "win" ? UCI : UCI.slice(0, 6)) : [];
-  const sans = over ? (step === "win" ? SAN : SAN.slice(0, 6)) : [];
+  // (The scoresheets' scene: 3 plies, then all 7 once its listeners hear, so both captures are new to the screen and pop.)
+  let played = 3;
+  const listeners = new Set<() => void>();
+  // (Live, for the frame budget: the captures 2 s in, the pops then playing out as in a game.)
+  if (etch) setTimeout(() => ((played = ETCH_GAME.length), listeners.forEach((l) => l())), step === "etchLive" ? 2000 : 300);
+  const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
+  const moves = () => etchMoves() ?? (over ? (step === "win" ? UCI : UCI.slice(0, 6)) : []);
+  const sans = () => (etch ? ETCH_SAN.slice(0, played) : over ? (step === "win" ? SAN : SAN.slice(0, 6)) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
     lines: () => [],
@@ -112,7 +133,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       code: "SCENE",
       bot: false,
       you: "w",
-      phase: over ? "over" : "overlay",
+      phase: over ? "over" : etch ? "play" : "overlay",
       players: { w: you, b: them },
       versusAt: now - 30_000,
       voteAt: now - 20_000,
@@ -121,10 +142,10 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       control: "blitz",
       clock: { baseSeconds: 180, incrementSeconds: 2 },
       startsAt,
-      fen: fenAfter(moves),
-      moves,
-      sans,
-      lastMove: moves.at(-1) ?? null,
+      fen: fenAfter(moves()),
+      moves: moves(),
+      sans: sans(),
+      lastMove: moves().at(-1) ?? null,
       clocks: { w: over ? 142_000 : 180_000, b: over ? 151_000 : 180_000 },
       turnAt: now,
       running: false,
@@ -143,11 +164,24 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       gone: null,
     };
   };
-  return { snapshot, subscribe: () => noop, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: null, talk, dispose: noop };
+  const subscribe = (fn: () => void) => {
+    listeners.add(fn);
+    return () => void listeners.delete(fn);
+  };
+  return { snapshot, subscribe, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: null, talk, dispose: noop };
 }
 
-function DuelScene({ step, move }: { step: DuelStep; move?: RankMove }) {
-  const [session] = useState(() => sceneDuel(step, move));
+function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?: boolean }) {
+  const [session] = useState(() => {
+    if (step === "etch") holdPops();
+    return sceneDuel(step, move);
+  });
+  // (Their pawn tapped, once the board is up: their scoresheet's card.)
+  useEffect(() => {
+    if (!tap) return;
+    const t = setTimeout(() => document.querySelector<HTMLButtonElement>(".dv-them [data-testid=etch-pawn]")?.click(), 600);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <DuelFront
       queue={null}
@@ -412,6 +446,10 @@ function SquadsScene() {
 export const VIEWS: Record<string, () => VNode> = {
   duelVote: () => <DuelScene step="vote" />,
   duelCountdown: () => <DuelScene step="countdown" />,
+  // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.
+  duelEtchPop: () => <DuelScene step="etch" />,
+  duelEtchTap: () => <DuelScene step="etch" tap />,
+  duelEtchPopLive: () => <DuelScene step="etchLive" />,
   duelWin: () => <DuelScene step="win" />,
   duelLoss: () => <DuelScene step="loss" />,
   duelDivisionUp: () => <DuelScene step="win" move={RANK_MOVES.division} />,

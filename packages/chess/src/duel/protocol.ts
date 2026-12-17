@@ -1,4 +1,4 @@
-import type { DuelZone, ItemLook, RankChange, RankView, XpGrant } from "@chessroyale/core";
+import type { DuelZone, ItemLook, RankChange, RankView, WornEtching, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, ChatRefusal, NetChatLine } from "../protocol.ts";
 import type { Color, DuelConduct, DuelEnd } from "./rules.ts";
 
@@ -22,6 +22,12 @@ export interface DuelPlayerView {
    * Missing: none known, or they turned "Show my flag" off (then nothing of it is sent).
    */
   flag?: string;
+  /**
+   * Scoresheets (part 3, Dec 17; docs/areas/scoresheets.md): the crate etching on each copy they wear, with its counts as the game began.
+   * Both players' screens pop a count by its player's clock as a move adds to it, and show it on a tap of their pawn. Missing: none, or
+   * scoresheets aren't open to them (TRACKERS.enabled; an admin's while it's off), or a game that doesn't count (the test ladder's).
+   */
+  etchings?: WornEtching[];
 }
 
 /** Where a game is: waiting for both players, the versus moment, the vote, the overlay, play, over. */

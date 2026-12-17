@@ -5328,6 +5328,11 @@ export const TRACKERS = {
    * added; after this they're folded into each etching's total and can't be taken back. Longer than a review takes (the lock reads 30 days).
    */
   voidDays: 90,
+  /**
+   * The 1 v 1's pop (part 3, Dec 17): how long a crate etching's count shows by the player's clock when a move adds to it, fading in and
+   * out within this time (ms). Pops that come together show one after another.
+   */
+  popMs: 3200,
 } as const;
 
 /**

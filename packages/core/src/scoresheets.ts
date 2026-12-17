@@ -1,5 +1,5 @@
 import { isAdminCopy } from "./admin-copies.ts";
-import { CRATE_RIDES, ITEM_COLORS, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
+import { CRATE_RIDES, ITEM_COLORS, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, type CrateRoll, type ItemSlot } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { FORGE_CRATE_ID, TRACKERS, WEEKLY_CUP } from "./settings.ts";
 import { WELCOME_CRATE_ID } from "./welcome.ts";
@@ -466,6 +466,61 @@ export interface CountFacts {
   banned?: boolean;
 }
 export const gameCounts = (f: CountFacts): boolean => f.serverRecorded && f.againstPeople && !f.privateLobby && !f.oneDevice && !f.banned;
+
+// ---------------- In a 1 v 1: the pop and the tap view ----------------
+
+/**
+ * A worn copy's crate etching as both players of a 1 v 1 see it (part 3, Dec 17): the slot its copy is worn in, which etching, its tier and
+ * its counts when the game began (the server's totals; this game's moves are added on each device from the moves, and the server's write
+ * at the end stays the truth). Sent with the players' looks only where scoresheets are open to that player.
+ */
+export interface WornEtching {
+  slot: ItemSlot;
+  etching: string;
+  tier: EtchTier;
+  count: number;
+  moves: number;
+  checks: number;
+}
+
+/** A pop: a worn crate etching that a move just added to, with its total now (the count it shows) and what it says ("ROOKS TAKEN"). */
+export interface EtchPop {
+  slot: ItemSlot;
+  etching: string;
+  tier: EtchTier;
+  /** The words before the number, in capitals: the etching's name, and for a Transcendent which of its counts ("QUEEN'S GUARD CHECKS"). */
+  words: string;
+  total: number;
+}
+
+/** A worn etching's counts now: its counts when the game began plus what the player's moves so far (`sofar`) added. */
+export function etchingNow(e: WornEtching, sofar: GameStats): EtchCounts {
+  const add = etchingCounts(e.etching, sofar);
+  return { count: e.count + add.count, moves: e.moves + add.moves, checks: e.checks + add.checks };
+}
+
+/**
+ * The pops one move makes for its player (`worn`: their crate etchings; `move`: the move, read; `after`: their stats with it added): one
+ * for each etching it added to, in the order worn. A Transcendent pops for a capture or a check by its piece, never for a plain move (its
+ * piece moves most turns, and a pop every turn would be noise); a capture that also gives check pops its captures. A win and a boss beaten
+ * aren't moves: they count at the game's end, as ever.
+ */
+export function etchPops(worn: readonly WornEtching[], move: EtchMove, after: GameStats): EtchPop[] {
+  const one = gameStats([move]);
+  const out: EtchPop[] = [];
+  for (const e of worn) {
+    const def = etchingDef(e.etching);
+    if (!def) continue;
+    const add = etchingCounts(e.etching, one);
+    const now = etchingNow(e, after);
+    const name = def.name.toUpperCase();
+    if (def.stat.kind === "grand") {
+      if (add.count > 0) out.push({ slot: e.slot, etching: e.etching, tier: e.tier, words: `${name} CAPTURES`, total: now.count });
+      else if (add.checks > 0) out.push({ slot: e.slot, etching: e.etching, tier: e.tier, words: `${name} CHECKS`, total: now.checks });
+    } else if (add.count > 0) out.push({ slot: e.slot, etching: e.etching, tier: e.tier, words: name, total: now.count });
+  }
+  return out;
+}
 
 // ---------------- Lines ----------------
 

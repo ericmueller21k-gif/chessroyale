@@ -261,3 +261,122 @@
   font-size: 12px;
   font-weight: 800;
 }
+
+/* ---- A 1 v 1 (part 3, Dec 17; DuelEtchings.tsx): the pop in a player's strip, their pawn's tap and its card. ---- */
+/* (The strip holds the pop: placed from its right edge, just before what follows the name.) */
+.dv-strip {
+  position: relative;
+}
+/* The pop: a slip of scoresheet paper edged in its tier's color, before the clock (over the rank pill where the room is short, never over the
+   name or the clock). It fades in (the menus' fade, mm-fade), holds and fades out by itself; taps pass through it. Too narrow for the words,
+   `.short` shows the mark and the count. */
+.ss-ping {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 12px);
+  padding: 2px 7px 2px 6px;
+  box-sizing: border-box;
+  border: 1.5px solid #3a2405;
+  border-left: 4px solid var(--etch);
+  border-radius: 6px;
+  background: #fff8e6;
+  color: #1d1d1f;
+  font: 8px/1.2 "Press Start 2P", ui-monospace, monospace;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  translate: 0 -50%;
+  pointer-events: none;
+  animation:
+    mm-fade 220ms ease-out,
+    ss-ping-out 400ms ease-in calc(var(--pop-ms) - 400ms) forwards;
+}
+@keyframes ss-ping-out {
+  to {
+    opacity: 0;
+  }
+}
+.ss-ping .ss-mark {
+  font-size: 11px;
+}
+.ss-ping-n {
+  font-weight: 400;
+}
+.ss-ping.short .ss-ping-words {
+  display: none;
+}
+.ss-ping.short {
+  gap: 3px;
+  padding: 2px 5px 2px 4px;
+}
+/* (A scene holds it, shown.) */
+.ss-ping.ss-held {
+  animation: none;
+}
+/* A player's pawn, when they wear a crate etching: a button that opens their card (the same figure, in the same box; its tap area a little
+   bigger than the figure). */
+.dv-strip-pawn.ss-pawn-btn {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dv-strip-pawn.ss-pawn-btn::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+/* The card: over everything, from the player's strip; a tap anywhere (the back) closes it. */
+.ss-tap-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.ss-tap {
+  position: absolute;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  box-sizing: border-box;
+  border: 2px solid #3a2405;
+  border-radius: 10px;
+  background: #fff8e6;
+  color: #1d1d1f;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  animation: mm-fade 150ms ease-out;
+}
+.ss-tap-item {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.ss-tap-art {
+  width: 52px;
+  height: 52px;
+  border: 2px solid #3a2405;
+  border-radius: 8px;
+  background: #fffdf7;
+  overflow: hidden;
+}
+.ss-tap-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+.ss-tap-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (Every etching here is the one shown in games: no "In game" chip.) */
+.ss-tap .ss-own {
+  display: none;
+}
