@@ -23933,6 +23933,174 @@ button.sq-tiny {
 }
 
 /*
+ * PLAY's search (Eric, Dec 17; screens/Duel.tsx searchStage, components/SearchPuzzle.tsx): the pawns up top, the puzzle board in the
+ * middle, one row of four buttons at the bottom, all in the window's height on every device (nothing scrolls or is cut off). The board
+ * takes the room left between the pawns and the row. Its versus moment keeps the same frame, so the pawns stay put.
+ */
+.dv-stage.dv-puzzling {
+  height: var(--app-h);
+  min-height: 0;
+  gap: 10px;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 14px);
+}
+.dv-puzzling .dv-st-row {
+  flex: none;
+}
+.dv-puzzling .dv-st-pair,
+.fd-root.framed .dv-puzzling .dv-st-pair {
+  --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.17, 200px);
+}
+/* (A name on one line, cut with "…"; a rank on up to two.) */
+.dv-puzzling .dv-st-id {
+  min-height: calc(1.2 * var(--dv-name) + 3 * var(--dv-pill) + 4px);
+}
+.dv-puzzling .dv-st-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.dv-puzzling .dv-st-foot {
+  flex: 1 1 0;
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 10px;
+}
+/* The puzzle: its line (the difficulty, Retry) and the board, as big as the room allows (a container: its children size by it). */
+.dv-pz {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.dv-pz-head,
+.dv-pz-board {
+  flex: none;
+  width: min(100cqw, 100cqh - 38px, 520px);
+}
+.dv-pz-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+}
+.dv-pz-level {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fd-sub);
+  white-space: nowrap;
+}
+.dv-pz-stars {
+  margin-left: 4px;
+  font-size: 15px;
+  letter-spacing: 1px;
+  color: var(--fd-gold-text);
+}
+.dv-pz-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--fd-line);
+  border-radius: 999px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dv-pz-retry span {
+  font-size: 16px;
+  line-height: 1;
+}
+.dv-pz-board {
+  position: relative;
+}
+/* "Nice solve!" in the board's middle, over the pieces (it moves nothing; the board can't be played while it shows). */
+.dv-pz-solved {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.dv-pz-solved span {
+  padding: 8px 20px;
+  border-radius: 14px;
+  background: rgba(16, 16, 20, 0.78);
+  color: #fff;
+  font-family: "Archivo Black", "Archivo", sans-serif;
+  font-size: 24px;
+  line-height: 1.2;
+  animation: dv-pz-pop 260ms cubic-bezier(0.25, 0.6, 0.35, 1) both;
+}
+@keyframes dv-pz-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+/* The versus moment from the search: which side you play in the puzzle's place. */
+.dv-pz-found .dv-st-line {
+  line-height: 1.3;
+}
+/* The row: Back, Locker, Random boss fight, Cancel, the same four in one row on every device. */
+.dv-wait-row {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: min(100%, 640px);
+}
+.dv-wait-row .btn {
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 6px;
+  font-size: 15px;
+  line-height: 1.15;
+}
+.dv-wait-row .dv-back span {
+  font-size: 20px;
+  line-height: 1;
+}
+@media (max-width: 400px) {
+  .dv-wait-row {
+    gap: 6px;
+  }
+  .dv-wait-row .btn {
+    font-size: 14px;
+  }
+}
+@media (min-width: 1024px) {
+  .fd-root.framed .fd-home-main > .dv-stage.dv-puzzling {
+    height: calc(var(--app-h) - 52px);
+    min-height: 0;
+  }
+  .dv-pz-solved span {
+    font-size: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dv-pz-solved span {
+    animation: none;
+  }
+}
+
+/*
  * A rank: a small pill in the tier's color. Its colors as the rating ranks' pills had them, so each tier reads at 4.5:1
  * on both themes (packages/core/test/ranked.test.ts): a 20% tint of the panel; in light, the ink darkened (55% with black).
  */

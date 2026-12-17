@@ -5,6 +5,9 @@
  * front (xp.ts `sceneGame`), so no screen asks for them. Loaded only when a scene opens (main.tsx).
  */
 import { useEffect, useState } from "preact/hooks";
+import { useMedia } from "./components/QuickChat.tsx";
+import { SearchPuzzle } from "./components/SearchPuzzle.tsx";
+import { PUZZLES, autoMove, puzzleStars, startPuzzle, tryMove } from "./search-puzzles.ts";
 import type { VNode } from "preact";
 import {
   DEFAULT_SETTINGS,
@@ -22,7 +25,7 @@ import {
 import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
-import { DuelFront } from "./screens/Duel.tsx";
+import { DuelFront, searchStage } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
@@ -194,6 +197,35 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
       onHome={noop}
       onAgain={noop}
     />
+  );
+}
+
+/**
+ * The 1 v 1's search (Eric, Dec 17), as PLAY opens it: in the home screen's frame (the side menu and the chat panel on a computer, the whole
+ * screen on a phone), your dressed pawn with its rank, the other platform waiting, the puzzle board, and the row of four buttons. Stills
+ * (the clock and the puzzle don't run): `start`, at 0:05, a puzzle's first move played; `mid`, at 0:52 ("Expanding the search…"), a
+ * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle.
+ */
+function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" }) {
+  const computer = useMedia("(min-width: 1024px)");
+  const waited = step === "start" ? 5_000 : 52_000;
+  const [since] = useState(() => Date.now() - waited);
+  const [puzzle] = useState(() => {
+    // (A 2-star puzzle with two of your moves: the first, its reply, then the last.)
+    const p = PUZZLES.find((x) => x.moves.split(" ").length === 4 && puzzleStars(x.rating) === 2)!;
+    let st = autoMove(startPuzzle(p));
+    if (step === "start") return st;
+    st = autoMove(tryMove(st, p.moves.split(" ")[1]!));
+    return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
+  });
+  const wait = { onLocker: noop, onBoss: noop, puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
+  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) });
+  return (
+    <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+      <div class="fd-home queueing">
+        <div class="fd-home-main">{stage}</div>
+      </div>
+    </FrontFrame>
   );
 }
 
@@ -444,6 +476,9 @@ function SquadsScene() {
 
 /** Each `view` of scenes.ts, by name. */
 export const VIEWS: Record<string, () => VNode> = {
+  duelSearch: () => <DuelSearchScene step="start" />,
+  duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
+  duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelVote: () => <DuelScene step="vote" />,
   duelCountdown: () => <DuelScene step="countdown" />,
   // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.

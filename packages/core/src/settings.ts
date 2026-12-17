@@ -4548,6 +4548,26 @@ export interface RankTierDef {
 }
 
 /**
+ * The puzzle board on the 1 v 1 search (Eric, Dec 17: "a small chessboard that has puzzles with difficulty ratings"; screens/Duel.tsx,
+ * components/SearchPuzzle.tsx, search-puzzles.ts; docs/decisions/2026-12-17-duel-search-puzzles.md). The puzzles are Lichess's
+ * (`packages/app/src/search-puzzles.json`), each with its Lichess rating, shown as 1 to 5 stars.
+ */
+export const SEARCH_PUZZLES = {
+  /** The lowest rating of 2, 3, 4 and 5 stars; under the first, 1 star. */
+  starsFrom: [1000, 1400, 1800, 2200],
+  /** What the board's center says when a puzzle is solved: one at random, never the same twice running. */
+  solvedWords: ["Great!", "Nice solve!", "Well done!", "Solved!", "Brilliant!"],
+  /** How long the solved word shows before the next puzzle loads (ms). */
+  nextMs: 1600,
+  /** The other side's first move, after a puzzle loads (ms). */
+  firstMoveMs: 600,
+  /** The other side's reply, after your right move (ms). */
+  replyMs: 450,
+  /** A wrong move stays on the board, its square red, this long before it's taken back (ms). */
+  wrongMs: 700,
+} as const;
+
+/**
  * Ranked 1 v 1 ("1 v 1 · Classic chess"; Eric, Oct 16, 2026; docs/areas/ranked.md and
  * docs/decisions/2026-10-16-ranked-1v1.md): normal chess between two signed-in players, matched by a hidden rating,
  * with ranks of tiers and divisions (Wood 5 … Radiant 1, then Pearlescent and Transcendent; Eric, Oct 28). Every number
