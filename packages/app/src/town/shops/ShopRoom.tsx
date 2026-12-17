@@ -195,6 +195,8 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   dash: () => chunk(import("./blitz-art.ts")).then((m) => ({ layout: m.SHOP_BLITZ_LAYOUT, pieces: m.SHOP_BLITZ_PIECES, crateAt: m.SHOP_BLITZ_CRATE_AT, lights: m.SHOP_BLITZ_LIGHTS, pools: m.SHOP_BLITZ_POOLS, upright: ["showpiece"], marks: m.SHOP_BLITZ_MARKS })),
   // (A cave, not a box: walkable only on its floor's shape. The tree of presents, 3 x 2 squares, stands up whole at its foot.)
   hollow: () => chunk(import("./hollow-art.ts")).then((m) => ({ layout: m.SHOP_HOLLOW_LAYOUT, pieces: m.SHOP_HOLLOW_PIECES, crateAt: m.SHOP_HOLLOW_CRATE_AT, lights: m.SHOP_HOLLOW_LIGHTS, pools: m.SHOP_HOLLOW_POOLS, upright: ["showpiece"], marks: m.SHOP_HOLLOW_MARKS, floor: m.SHOP_HOLLOW_FLOOR })),
+  // (Chub & Chirp's burrow, Dec 17: Hollow's cave recolored as theirs. Their knoll, 3 x 2 squares, stands up whole at its foot.)
+  hopper: () => chunk(import("./hopper-art.ts")).then((m) => ({ layout: m.SHOP_HOPPER_LAYOUT, pieces: m.SHOP_HOPPER_PIECES, crateAt: m.SHOP_HOPPER_CRATE_AT, lights: m.SHOP_HOPPER_LIGHTS, pools: m.SHOP_HOPPER_POOLS, upright: ["knoll"], marks: m.SHOP_HOPPER_MARKS, floor: m.SHOP_HOPPER_FLOOR, outside: m.SHOP_HOPPER_OUTSIDE })),
   // (A box barn. Its two pens of knights, 3 x 2 squares each, stand up whole at their foot; his red mat and your denim one are its marks.)
   pig: () => chunk(import("./pig-art.ts")).then((m) => ({ layout: m.SHOP_PIG_LAYOUT, pieces: m.SHOP_PIG_PIECES, crateAt: m.SHOP_PIG_CRATE_AT, lights: m.SHOP_PIG_LIGHTS, pools: m.SHOP_PIG_POOLS, upright: ["pen", "pen-b"], marks: m.SHOP_PIG_MARKS, stand: m.SHOP_PIG_BOARD_AT })),
   // (A warehouse with a floor's shape (16 x 16, racking all round), as Hollow's cave; no counter: the crate stands on the floor by the
@@ -1495,6 +1497,29 @@ function startRoom(
         rg.closePath();
         rg.fill();
       }
+      return;
+    }
+    if (def.roof === "burrow") {
+      // A burrow's roof (Chub & Chirp's, Dec 17): packed earth fading to dark overhead, roots hanging down from it, a few curling at
+      // their ends, and a pebble or two.
+      const sky = rg.createLinearGradient(0, 0, 0, H * 0.45);
+      sky.addColorStop(0, "#0b0704");
+      sky.addColorStop(1, "#2a1c10");
+      rg.fillStyle = sky;
+      rg.fillRect(0, 0, W, H);
+      rg.strokeStyle = "#4a3220";
+      rg.lineCap = "round";
+      for (let i = 0; i < 30; i++) {
+        const x = (((i * 97) % 41) / 41) * W;
+        const len = H * (0.06 + (((i * 53) % 37) / 37) * 0.3);
+        rg.lineWidth = 2 + ((i * 7) % 3);
+        rg.beginPath();
+        rg.moveTo(x, -4);
+        rg.bezierCurveTo(x + 8, len * 0.35, x - 8, len * 0.7, x + (i % 2 ? 6 : -6), len);
+        rg.stroke();
+      }
+      rg.fillStyle = "#3a2716";
+      for (let i = 0; i < 14; i++) rg.fillRect((((i * 61) % 43) / 43) * W, H * (0.02 + (((i * 29) % 31) / 31) * 0.36), 5, 3);
       return;
     }
     if (def.roof === "arcade") {

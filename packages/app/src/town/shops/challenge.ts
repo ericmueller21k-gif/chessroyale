@@ -255,6 +255,16 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
     // (Where he sits: his lash's feet clear of his stool, a tenth from it as every boss's, as when he swung it there; he walks on to it.)
     clear: 2.92,
   },
+  // (Dec 17: theirs, shops/intros/hopper.ts: a carrot at Chirp's feet; their line (their entrance's first, characters/hopper.ts HOPPER_LINES)
+  // with Chirp's chirp; Chirp kicks the carrot across to the table's spot, its toss and its thunk as it lands; the table pops up out of the
+  // clover; their attack; their wipe of shamrocks and grass, a hop as it rises.)
+  hopper: {
+    name: "Chub & Chirp",
+    line: "Chub and Chirp, reporting for hops!",
+    layout: "across",
+    custom: true,
+    cues: { chirp: "hopperChirp", toss: "hopperToss", thunk: "hopperThunk", table: "pop", storm: "hopperHop" },
+  },
   // (Nov 4: his own, Eric's design: the lasso, the hay bale with the board dragged to the middle, the buckets yanked in for the stools,
   // and his wipe of spurs, tumbleweeds and cap guns; docs/decisions/2026-11-04-wrangler-home.md. His line a placeholder until Eric's
   // Gemini lines. You both walk on straight to where you stand through it all, clear of the stools (the usual clear places: at the
