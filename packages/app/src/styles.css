@@ -24265,6 +24265,12 @@ button.sq-tiny {
     padding: 0 6px;
   }
 }
+/* (Its least, 220 px: a short computer window's phone column. The emblem alone (a tap still opens Ranks), so the names keep some room.) */
+@container (max-width: 260px) {
+  .dv-strip .dv-rank-btn .dv-rank {
+    display: none;
+  }
+}
 .dv-strip-pawn {
   flex: none;
   width: 28px;
