@@ -46,7 +46,7 @@ const context = (s, theme, more = {}) =>
 
 /** Into the town shop's room (the town by day, a glide to the shop's door, Go in). */
 async function intoRoom(page, roll = "gold") {
-  await page.goto(`${base}/town?sky=day&forgeroll=${roll}&sword=${opt("--sword", "rook")}`);
+  await page.goto(`${base}/town?sky=day&forgeroll=${roll}&sword=${opt("--sword", "queen")}`);
   const town = page.locator("canvas.town-canvas");
   await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.getAttribute("data-ready") === "1", null, { timeout: 90_000 });
   await page.evaluate(() => window.__townGlide?.([0, 39]));
@@ -160,7 +160,7 @@ try {
     }
     // The whole flow (Eric's order), twice: a Transcendent sword onto the Pirate Hat (empty); a Gold one onto the full Fire & Ice Crown
     // (the overwrite). Each: his card, Forge, the light building on the sword and its reveal, the item, the sword down on it, the etching
-    // named. (`--flows transcendent`: only those; `--sword knight`: that design, Rook's Guard otherwise.)
+    // named. (`--flows transcendent`: only those; `--sword rook`: that design, the Checkered Blade otherwise.)
     const flows = opt("--flows", "transcendent,gold").split(",");
     for (const [roll, item, replace] of [
       ["transcendent", "Pirate Hat", false],

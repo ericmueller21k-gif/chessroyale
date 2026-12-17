@@ -288,20 +288,27 @@ function Odds() {
   );
 }
 
+/** The mockup's switch for the greyed state: `?forgeable=0` in the address means you hold nothing that can be forged. */
+const noForgeable = () => typeof location !== "undefined" && new URLSearchParams(location.search).get("forgeable") === "0";
+
 /**
- * The walrus's card (his tap, in the room): its head "Forge" is the room's (the card's title); his line, the one buy and the odds. Buying
- * opens the forge's flow: the sword first.
+ * The walrus's card (his tap, in the room): its head "Forge" is the room's (the card's title). His line, then which items can be forged
+ * (quieter), the odds, and the Forge button at the very bottom, the one you press (Eric, Dec 17). With nothing to forge, or too few
+ * coins, the button stays in place, greyed, with the reason under it; otherwise that line shows your coins, so the card keeps its size.
+ * Buying opens the forge's flow: the sword first.
  */
 export function ForgeCard({ coins = 1240, onClose }: { coins?: number; onClose?: () => void }) {
   const [open, setOpen] = useState(false);
+  const why = noForgeable() ? "You need a Legendary, Mythic, rider or top-spin item to forge." : coins < FORGE_PRICE ? `You need ${FORGE_PRICE} coins to forge.` : null;
   return (
     <div class="fg-card" data-testid="forge-card">
       <p class="fg-card-say">Buy a forge and I'll etch a scoresheet onto one of your items. The fire decides how good it is.</p>
-      <button type="button" class="town-btn primary fg-buy" disabled={coins < FORGE_PRICE} onClick={() => setOpen(true)}>
+      <p class="fg-card-which">Only Legendary and Mythic items, riders and top-spin items can be forged.</p>
+      <Odds />
+      <button type="button" class="town-btn primary fg-buy" disabled={!!why} aria-describedby="fg-buy-why" onClick={() => setOpen(true)}>
         Forge <Coin size={18} /> {FORGE_PRICE}
       </button>
-      <Odds />
-      <p class="fg-card-note">Only Legendary and Mythic items and riders can be forged. Your coins: {fmt(coins)}.</p>
+      <p id="fg-buy-why" class={`fg-card-note${why ? " fg-why" : ""}`}>{why ?? `Your coins: ${fmt(coins)}`}</p>
       {open && <ForgeFlow tier={roomRoll()} onClose={() => (setOpen(false), onClose?.())} />}
     </div>
   );
@@ -310,12 +317,12 @@ export function ForgeCard({ coins = 1240, onClose }: { coins?: number; onClose?:
 // ---------------- (1) The sword: dull, the light builds on it, revealed in its tier's color ----------------
 
 /**
- * The sword (forge-swords.ts: three designs on a 32 × 96 pixel grid, Eric picks one): `?sword=rook|knight|queen` in the address picks
- * the design the flow shows; Rook's Guard otherwise.
+ * The sword (forge-swords.ts: three designs on a 32 × 96 pixel grid): `?sword=rook|knight|queen` in the address picks the design the
+ * flow shows; the Checkered Blade otherwise (Eric's favorite, Dec 17).
  */
 export function swordDesign(): SwordDesign {
   const d = typeof location !== "undefined" ? new URLSearchParams(location.search).get("sword") : null;
-  return d === "knight" || d === "queen" ? d : "rook";
+  return d === "rook" || d === "knight" ? d : "queen";
 }
 export function SwordArt({ look, design = swordDesign(), cls = "" }: { look: SwordLook; design?: SwordDesign; cls?: string }) {
   return (
@@ -957,7 +964,7 @@ const DESIGN_NAMES: Record<SwordDesign, string> = { rook: "A. Rook's Guard", kni
 const DESIGN_NOTES: Record<SwordDesign, string> = {
   rook: "A crossguard built like a rook's battlements, a tower collar with a gem, a wrapped grip, and a wheel pommel with the king's cross.",
   knight: "One arm of the guard rises into a knight's head (like a dragon-hilt sword), the other curls down; a wrapped grip and a crown pommel.",
-  queen: "A plain, heavy guard with a gem, a wrapped grip, a queen's coronet pommel, and a checkerboard down the blade that fades toward the point.",
+  queen: "A plain, heavy guard with a gem, a wrapped grip, the king's crown upside down for the pommel, and a checkerboard down the blade that fades toward the point.",
 };
 /** Scene: one design's sheet (dull, Silver, Gold, Platinum, Transcendent at the size the forge shows them, and a big Gold close-up), or the three Gold ones side by side. */
 export function SwordSheet({ design }: { design: SwordDesign | "compare" }) {

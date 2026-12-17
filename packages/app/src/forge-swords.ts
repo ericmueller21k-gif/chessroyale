@@ -5,8 +5,8 @@
  * - A, Rook's Guard: a crossguard built as a rook's battlements (a tower collar in the middle, a turret at each end), a king's cross pommel.
  * - B, Knight's Hilt: one arm of the guard sweeps up into a knight's horse head (as a dragon-hilt sword's), the other curls down; a crown
  *   pommel.
- * - C, Checkered Blade: a plain, strong guard with a gem, a queen's coronet pommel, and a blade whose fuller is a checkerboard that fades
- *   toward the point.
+ * - C, Checkered Blade: a plain, strong guard with a gem, the king's crown upside down for the pommel (its cross pointing down), and a
+ *   blade whose fuller is a checkerboard that fades toward the point. Eric's favorite (Dec 17): the flow shows it.
  * Pixel art on a 32 × 96 grid (point up). Letters: k outline; b/l/d blade (base, lit edge, shade); f fuller; c/C the checker's dark and
  * faint squares; h/g/G the hilt's metal (light, base, shade); e/E gem (light, base); w/W/v the grip's wrap (base, light, dark).
  */
@@ -119,7 +119,8 @@ const HILTS: Record<SwordDesign, Hilt> = {
       mid(sym("....kk")),
     ],
   },
-  // C. Checkered Blade: a straight, heavy guard with flared tips and a gem; a queen's coronet for the pommel (five points with their balls).
+  // C. Checkered Blade: a straight, heavy guard with flared tips and a gem; for the pommel the king piece's crown upside down, its cross
+  // pointing down at the hilt's very end (Eric, Dec 17: "make it an upside down king piece instead... just the crown of the king").
   queen: {
     up: 1,
     guard: [
@@ -132,17 +133,25 @@ const HILTS: Record<SwordDesign, Hilt> = {
       sym("kGGkkkkkkkkkGGGG"),
       sym("kkk.........kkkk"),
     ],
-    grip: 14,
+    grip: 13,
     pommel: [
-      mid(sym("kkkkkk")),
-      mid(sym("khhhhh")),
-      mid(sym("kgggEg")),
-      mid(sym("kGGGGG")),
-      mid(sym("khkhkh")),
-      mid(sym("kekgkg")),
-      mid(sym("kkkekg")),
-      mid(sym("...kke")),
-      mid(sym("....kk")),
+      mid(sym("kkkk")),
+      mid(sym("khhh")),
+      mid(sym("kGGG")),
+      mid(sym("kkhhh")),
+      mid(sym("khgggg")),
+      mid(sym("kgEggE")),
+      mid(sym("kggggg")),
+      mid(sym("kGgggg")),
+      mid(sym(".kGGGG")),
+      mid("..kkkhgkkk.."),
+      mid("khgk"),
+      mid("kkkhgkkk"),
+      mid("khhhgggk"),
+      mid("kGGGgGGk"),
+      mid("kkkhGkkk"),
+      mid("khGk"),
+      mid("kkkk"),
     ],
     mark: "checker",
   },
