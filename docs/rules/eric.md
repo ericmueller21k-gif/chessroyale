@@ -83,7 +83,9 @@ removed (old → new) and says whether any of them guards a rule here.
 - **A figure keeps its size against the others on every screen (Eric, Dec 4).** "Their ratios should not change just because it goes to a
   different screen." Your pawn has one size of its own, and every boss and the God King have theirs. A screen picks one scale and draws
   them all at it, so the pawn beside a boss is the same pair in the boss select, the match and the result screen. Being worked
-  out in notes/briefs/boss-stage-center.md; its guard test lands with that PR.
+  out in notes/briefs/boss-stage-center.md; its guard test lands with that PR. A solo boss battle's figures (the boss, your pawn, the God
+  King) keep Boss alone's size with teammates (Eric, Dec 17). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17): …", 0, 1 and 2 bots,
+  phone and computer.
 - **Your pawn and every figure are always drawn sharp (Eric, Dec 9: "I said that the pawn should always be sharp").** Your pawn, its
   ride, a bot's, a boss, a keeper and a sidekick are drawn at the screen's own pixels: shown bigger than their picture, each of its
   pixels is copied whole (nearest), never smoothed up; only shown smaller than their picture are they smoothed down. One rule for the

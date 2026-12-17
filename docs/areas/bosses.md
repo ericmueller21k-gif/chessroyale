@@ -1015,7 +1015,7 @@ below):
   him, each `--dk-k` times that size (`stackScale`: as big as the height lets them be, at most 2, the old two columns' width,
   and no bigger than the room right of the board lets his frame be, `KING_FRAME_OUT`); `dk-stack` on the dock. Measured, not
   by device: 320 × 640 (1.1), 428 × 746 (1.08), 428 × 926 (1.75), 390 × 844 and a 768 tablet (2) stack; 390 × 664, 360 × 640
-  and 320 × 568 stay side by side. A party's battle stays side by side (its teammates stand under the two). A computer is
+  and 320 × 568 stay side by side. A Boss Battle party's battle stacks the same (its teammates behind your pawn: below). A computer is
   unchanged. The ⚡, 🐟 and carrot count stand just left of the column. Not drawn where the dock has no panel or computer corner: the Hidden Boss's phase change and
   phase 2, a phone on its side, a short window. Tests: `e2e/board-layout.spec.ts`, `e2e/boss-dock.spec.ts`,
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.
@@ -1188,7 +1188,11 @@ below):
   arena around the screen, which stays as the battle's screens take turns, so each new screen draws its figures and words in place
   from its first frame (Nov 15; they were on the screen, set after its words had fitted themselves); the God King's frame past the window's
   edge is clipped (`.gm-main`), never scrolled to. The mirror (your pawn's middle as far from the board as the boss's) gave way to this:
-  each side by its own room. A party's battle keeps 2 and its places. The board, a phone and 900 to 1099 px are unchanged.
+  each side by its own room. A tower party's floor and the Hidden Boss's room keep 2 and their places. The board, a phone and 900 to 1099 px are unchanged.
+- **A Boss Battle party's battle is Boss alone's screen (Eric, Dec 17: the boss "should stay the same ... It's based on the screen size").** It
+  took a raid's (the scoreboard column, `dk-party`'s fixed 2 and 1), so the boss, your pawn and the God King shrank with teammates. `aloneFrame`
+  (game.ts) gives it Boss alone's column, board and sizes at every size; the teammates stand behind your pawn, half its size, in its box
+  (`dk-team`); an online party's chat sits under the moves, over the God King's frame. Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)".
   Decision: [2026-11-04-bigger-side-figures.md](../decisions/2026-11-04-bigger-side-figures.md).
 - **One size (Nov 7).** Every boss, Babur too, the same screen px a sprite px at a window size: the board over 200, at most 3.4, no more
   than the widest and tallest boss (`SIDE_WIDEST`, `SIDE_TALLEST`) fit; your pawn and the God King half that, at most 1.7, filling 85% of
