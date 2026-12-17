@@ -1403,8 +1403,9 @@ const anims = (bust: boolean): Record<string, Anim> => ({
   consult: lazyAnim(() => ({ loop: false, frames: build(CONSULT(1), bust) })),
   stare: lazyAnim(() => ({ loop: false, frames: build(STARE(), bust) })),
   laugh: lazyAnim(() => ({ loop: false, frames: build(LAUGH(), bust) })),
-  // (Winning, on the result screen: the laugh again and again, silent. Its sounds come once, in `laugh`: Dec 17.)
-  laughLoop: lazyAnim(() => ({ loop: true, frames: build(LAUGH().map(({ extra: _, ...s }) => s), bust) })),
+  // (Winning, on the result screen: the laugh again and again, silent; its sounds come once, in `laugh`. His shoulders shake one way
+  // only, so as a loop (every frame a rest) he stays inside his old rest box in a phone's bar: Dec 17.)
+  laughLoop: lazyAnim(() => ({ loop: true, frames: build(LAUGH().map(({ extra: _, ...s }) => ({ ...s, p: { ...s.p, shake: Math.abs(s.p.shake ?? 0), tie: Math.abs(s.p.tie ?? 0) } })), bust) })),
   spellbook: lazyAnim(() => ({ loop: false, frames: build(SPELLBOOK(1), bust) })),
   spellLoop: lazyAnim(() => ({ loop: true, frames: build(SPELL_LOOP(), bust) })),
   spellClose: lazyAnim(() => ({ loop: false, frames: build(SPELL_CLOSE(1), bust) })),
