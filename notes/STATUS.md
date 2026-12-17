@@ -1872,6 +1872,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 05:17Z — Scoresheets part 3 merged
+
+- #1443 (in game, 1 v 1: strip pops, tap-your-pawn card, Focus mode) merged as 2cbea5ed on its own green (1440/0/0, 0 flaky). Main run + deploy watched.
+- Sent Eric phone + computer videos of the pops in a real 1 v 1 (local demo, not committed).
+- Part 4 (quest + Forge Crate) helper still running; trigger trig_016AHujAVsC6CTbnXyFSLJzE at 05:20Z.
+
 ## Dec 17 ~04:25Z: #1443 opened (Scoresheets part 3, in game; head fead57fc); part 4 started
 Part 3 helper archived. Part 4 (Item Forger quest + Forge Crate): session_01JuCWRuiScnG24vqgU8Tzjm (Opus xhigh, alone), branch claude/scoresheets-quest, full lane (label + review + delta).
 
