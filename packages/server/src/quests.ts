@@ -198,15 +198,19 @@ export async function ensureQuests(sql: Sql, userId: string, now: number): Promi
   const nonce = newId();
   const ours = cond("EXISTS (SELECT 1 FROM quest_days WHERE user_id = ? AND nonce = ?)", userId, nonce);
   const out: Stmt[] = [
-    // (The claim: this attempt's nonce goes in only if this day or week isn't dealt yet; the rest checks it.)
+    // (The claim: this attempt's nonce goes in only if this day or week isn't dealt yet; the rest checks it. Never over the test
+    // switch's hold: one set between this attempt's read above and this batch (a test reads its quests while the app sets them) keeps
+    // its row, so nothing of this deal goes in.)
     stmt(
       `INSERT INTO quest_days (user_id, day, week, reroll_day, nonce) SELECT ?, ?, ?, NULL, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
-       ON CONFLICT (user_id) DO UPDATE SET day = excluded.day, week = excluded.week, nonce = excluded.nonce WHERE quest_days.day <> excluded.day OR quest_days.week <> excluded.week`,
+       ON CONFLICT (user_id) DO UPDATE SET day = excluded.day, week = excluded.week, nonce = excluded.nonce
+       WHERE (quest_days.day <> excluded.day OR quest_days.week <> excluded.week) AND quest_days.day <> ?`,
       userId,
       day,
       week,
       nonce,
       userId,
+      HELD,
     ),
   ];
   const drop = (ids: string[]) =>

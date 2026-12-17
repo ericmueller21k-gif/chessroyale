@@ -150,6 +150,30 @@ describe("resets and the carry-over cap", () => {
     expect(await ledgerMismatches(sql, id)).toEqual([]);
   });
 
+  it("a deal that read the account before the test switch's list was set, and writes after it, deals nothing over the held list (a test reads its quests while the app sets them)", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const list = [{ kind: "warm-up", progress: 2 }, { kind: "squad-up", progress: 0 }, { kind: "regular", progress: 9 }];
+    // The day's first read finds nothing dealt; the switch's batch lands before the deal's own.
+    let raced = 0;
+    const racing: Sql = {
+      run: (q, ...p) => sql.run(q, ...p),
+      first: (q, ...p) => sql.first(q, ...p),
+      all: (q, ...p) => sql.all(q, ...p),
+      batch: async (statements) => {
+        if (!raced++) expect(await setTestQuests(sql, ann.id, list, T0, true)).toBe(true);
+        await sql.batch(statements);
+      },
+    };
+    await ensureQuests(racing, ann.id, T0);
+    expect(raced).toBe(1);
+    const shown = async (now: number) => (await quests(sql, ann.id, now)).map((q) => `${q.name} ${q.progress}`);
+    expect(await shown(T0)).toEqual(["Warm Up 2", "Squad Up 0", "Regular 9"]);
+    // Still held: a later day or week deals nothing either.
+    expect(await shown(T0 + 9 * DAY)).toEqual(["Warm Up 2", "Squad Up 0", "Regular 9"]);
+    expect((await sql.all("SELECT id FROM quests WHERE user_id = ? AND period <> 'once'", ann.id)).length).toBe(3);
+  });
+
   it("the weekly resets on Monday at 08:00 UTC, finished or not, and doesn't carry", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
