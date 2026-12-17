@@ -14,6 +14,7 @@
  * World: x east, y north, z up, in squares (Three.js doesn't mind which axis is up; the camera's matrices are set from `lens.ts`).
  */
 import { GlPen } from "./pen.ts";
+import { SHARP_DOWN } from "../town/sharp.ts";
 import * as THREE from "three";
 import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { bakePools, lampsOf } from "./lightmap.ts";
@@ -367,7 +368,14 @@ varying float vAlpha;
 ${LIT}
 void main() {
   if (gone()) discard;
-  #ifdef OWN
+  #if defined(OWN) && defined(SMOOTH)
+  // (A figure (a pawn, a ride's frame): sharp by town/sharp.ts's one rule, SHARP_DOWN its define. Drawn at SHARP_DOWN of its pixels
+  // or bigger, its nearest texel (level 0 is the magnifying filter's, nearest); smaller, filtered from its smaller copies. The GPU's own
+  // choice switched to filtering just under its size (Dec 17: Eric's 2000 px window, zoomed out, drew his pawn 0.94 times and blurred).)
+  vec2 tsz = vec2(textureSize(map, 0));
+  float rho = max(length(dFdx(vUv) * tsz), length(dFdy(vUv) * tsz));
+  vec4 t = textureLod(map, vUv, log2(max(rho * SHARP_DOWN, 1.0)));
+  #elif defined(OWN)
   vec4 t = texture(map, vUv);
   #else
   vec4 t = texture(map, vec3(vUv, vLayer));
@@ -1576,6 +1584,7 @@ export class Engine {
     // (Smooth: a picture drawn smooth at one size and shown at another, a label's text or a pawn. Shown smaller than its pixels it's
     // filtered, with smaller copies of itself, and its color is stored times its alpha, so a soft edge never takes a dark fringe from
     // the clear pixels beside it; shown bigger, nearest: never smoothed up (Eric, Dec 9: "the pawn should always be sharp"; town/sharp.ts).
+    // (A figure's shader picks its level itself since Dec 17: nearest down to SHARP_DOWN of its size, SPRITE_FS.)
     // Everything else is pixel art: each texel as it is.)
     t.magFilter = THREE.NearestFilter;
     t.minFilter = smooth ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
@@ -1680,7 +1689,8 @@ export class Engine {
   }
   private newPage(): OwnPage {
     const tex = new THREE.DataTexture(null, OWN_PAGE, OWN_PAGE, THREE.RGBAFormat, THREE.UnsignedByteType);
-    // (Smaller than its pixels: filtered, from smaller copies; bigger: nearest, never smoothed up (Dec 9, town/sharp.ts).)
+    // (Smaller than its pixels: filtered, from smaller copies; bigger: nearest, never smoothed up (Dec 9, town/sharp.ts). A figure's
+    // shader picks the level itself: nearest down to SHARP_DOWN of its size, Dec 17.)
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
@@ -2133,7 +2143,7 @@ export class Engine {
   private smoothBatch(tex: THREE.Texture): Batch {
     let b = this.batches.get(tex);
     if (!b) {
-      const mat = new THREE.ShaderMaterial({ name: "pawns", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
+      const mat = new THREE.ShaderMaterial({ name: "pawns", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1, SHARP_DOWN: SHARP_DOWN.toFixed(4) }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
       b = new Batch(mat, ORDER.smooth, 16, true);
       this.batches.set(tex, b);
       this.scene.add(b.mesh);
