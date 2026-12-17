@@ -199,6 +199,12 @@ test("a throwaway address (Dec 17): a code emailed before the block makes no acc
   await expect(page.locator(".landing-signin").getByText("We don't accept throwaway email addresses. Please use another email address.")).toBeVisible();
   expect(await d1(page, "SELECT id FROM users WHERE email = ?", email)).toEqual([]);
   expect(await d1(page, "SELECT expires_at FROM email_codes WHERE email = ?", email)).toEqual([{ expires_at: 0 }]);
+  // A look-alike spelling of the domain (a fullwidth m), read by the server's own runtime as the same domain: refused the same way.
+  const alike = `alike-${Date.now().toString(36)}@\uFF4Dailinator.com`;
+  await codeFor(page, alike, "778899");
+  const refused = await api(page, "/api/auth/email/verify", { method: "POST", body: { email: alike, code: "778899" } });
+  expect([refused.status, refused.body?.message]).toEqual([400, "We don't accept throwaway email addresses. Please use another email address."]);
+  expect(await d1(page, "SELECT id FROM users WHERE email = ?", alike)).toEqual([]);
   // Nothing wider than the phone.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

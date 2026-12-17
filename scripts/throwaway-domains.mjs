@@ -9,6 +9,7 @@
  *
  * Keeps each lowercase name of letters, digits, dots and hyphens with at least one dot, once each, sorted; then run the server's test
  * (`npx vitest run packages/server/test/throwaway-emails.test.ts`): it checks well-known real providers are still allowed and the size.
+ * The privacy relays (throwaway-emails.ts PRIVACY_RELAYS) are never refused, whatever this list names: nothing to take out by hand.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

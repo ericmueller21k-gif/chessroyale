@@ -8,3 +8,10 @@ Eric picked it for launch (Dec 17, item 2).
 - **Where:** the code's start (no email sent), after the rate limit and Turnstile; and the code's check, for codes sent before the block.
 - **The line:** "We don't accept throwaway email addresses. Please use another email address."
 More in `docs/areas/accounts.md`.
+
+## Neon round 1
+
+- **Privacy relays are never refused** (`PRIVACY_RELAYS`: Apple, DuckDuckGo, Firefox Relay, Proton Pass, SimpleLogin), after any refresh.
+- **Look-alike spellings** of a listed domain are refused: the domain is read as a host name.
+- **A plain address only** at every sign-in (`cleanEmail`): no brackets, quotes, commas, colons or backslashes, which Resend may read
+  as a name around another address.
