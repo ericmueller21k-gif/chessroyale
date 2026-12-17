@@ -280,8 +280,10 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // many are unspent, the price and tax, Stripe's payment reference, the card's country, paid, refunded or disputed, when), and each
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
     // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. And what an admin did to its payments
-    // (PR 10's log: what and when, never who). Deleting: both are sales records, kept for tax as DELETED_ID's, naming nobody: the purchases
-    // by the ledger's part (above), the refunds here, without the comment; the admins' log with them, with only the day. A closed account
+    // (PR 10's log: what and when, never who, and never the admin's own words for why, the log's `reason` (Dec 17, a trade's reversal): a
+    // person answers a request for those, as the privacy policy says of the reasons behind moderators' decisions). Deleting: both are
+    // sales records, kept for tax as DELETED_ID's, naming nobody: the purchases by the ledger's part (above), the refunds here, without
+    // the comment; the admins' log with them, with only the day and without its `reason`. A closed account
     // (the 2nd chargeback) also leaves its email and Google id hashed in closed_identities, with no account (Dec 2), so a new account made
     // with either can't buy; the download says whether this account's are there (`closedAccountBefore`), never another account's.
     name: "purchases",

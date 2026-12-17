@@ -23,9 +23,18 @@ import { takeOutOfOpenTrades } from "./trades.ts";
  * ledger check stays clean. Its first leg goes in only if the trade is still done and every copy is still with the account the preview
  * read. So the same form sent twice (a retry, a double press) moves once (the op's key), and a second press from another tab, or a press
  * after something moved, finds the copies moved and moves nothing more (the guard). In the same batch, only if the op applied: worn
- * copies taken off, each copy taken out of any open trade (trades.ts takeOutOfOpenTrades), and the admin's row (who, why, what moved) in
+ * copies taken off, each copy taken out of any open trade (trades.ts takeOutOfOpenTrades), and the admin's row (who, what moved, why) in
  * payments_log on each account still there. A copy that comes back waits TRADES.receivedDays before it can be traded again, as any
  * traded copy does (the move sets `items.got_at`).
+ *
+ * **Why is the admins' alone** (Dec 17, the outside review): the admin's typed reason goes in the row's `reason`, never in its `detail`.
+ * "Download my data" gives each account what moved and when (`detail`) and never the reason, which may say what the other person told
+ * support (the privacy policy: the reasons behind moderators' decisions come from a person, by email). A deleted account's kept row
+ * loses it (purchases.ts refundsErase).
+ *
+ * **A one-sided reversal is said before it's made** (the same review): the page and its confirm count, for each side, the copies it gets
+ * back of those it gave (sideTallies), and warn when one side can't get a copy back (deleted, or moved on) while the other still gets
+ * its own (oneSided). In a stolen account's trade that is the taker's throwaway going back while the owner's item doesn't.
  */
 
 /** The admin's lines (the trade page's). */
@@ -36,13 +45,20 @@ export const REVERSAL_LINES = {
   nothing: "Nothing can go back: every copy is deleted, with its giver already, or with someone else now.",
   why: "Write why you're reversing it, in at least 5 characters.",
   stale: "Open the trade again and press Reverse there.",
-  already: "This reversal went through already.",
+  already: "This reversal went through already. The page shows the trade as it stands now.",
   changed: "Nothing moved, because something changed after the page was read. Look at the trade again.",
   done: (back: number, stayed: number) =>
     `Reversed the trade: ${back === 1 ? "1 copy went" : `${back} copies went`} back to ${back === 1 ? "its giver" : "their givers"}${
       stayed ? `, and ${stayed === 1 ? "1 stayed where it is" : `${stayed} stayed where they are`}` : ""
     }.`,
+  /** One side's count: "Ann gets back 1 of 3; 1 is home already; 1 can't come back now." */
+  tally: (t: SideTally) =>
+    t.gave === 0 ? `${t.side.name} gave nothing.` : `${t.side.name} gets back ${t.back} of ${t.gave}${t.home ? `; ${t.home} is home already` : ""}${t.short ? `; ${t.short} can't come back now` : ""}.`,
+  /** The warning before a one-sided reversal: `short` can't get `n` back, and `other` still gets `m`. */
+  oneSided: (short: string, n: number, other: string, m: number) =>
+    `Check before you reverse: ${short} can't get back ${copies(n)} ${short} gave (deleted, or with someone else now), but ${other} still gets ${copies(m)} back from ${short}.`,
 } as const;
+const copies = (n: number) => (n === 1 ? "1 copy" : `${n} copies`);
 
 /** What Reverse does with a copy: `back` to its giver; the rest stay where they are (with its giver already, deleted, moved on, no giver). */
 export type CopyFate = "back" | "home" | "gone" | "moved" | "noGiver";
@@ -83,8 +99,40 @@ export interface ReversalPlan {
   copies: ReversalCopy[];
   /** Why Reverse is greyed (not done, or nothing can go back), or null. */
   refusal: string | null;
-  /** The reversals already made of it: when, by whom, what they did (payments_log; one row a reversal). */
-  past: { at: number; by: string; detail: string | null }[];
+  /** The reversals already made of it: when, by whom, what they did and why (payments_log; one row a reversal). */
+  past: { at: number; by: string; detail: string | null; reason: string | null }[];
+}
+
+/** One side's count in a reversal: of the copies it gave, how many go back to it now, how many it has already, and how many can't come back now. */
+export interface SideTally {
+  side: ReversalSide;
+  gave: number;
+  back: number;
+  home: number;
+  /** Deleted, with someone else now, or the side's own account deleted. */
+  short: number;
+}
+
+/** Each side's count (the trade's starter first). */
+export function sideTallies(p: Pick<ReversalPlan, "a" | "b" | "copies">): [SideTally, SideTally] {
+  const of = (side: ReversalSide): SideTally => {
+    const gave = p.copies.filter((c) => c.from === side.id);
+    const n = (...fates: CopyFate[]) => gave.filter((c) => fates.includes(c.fate)).length;
+    return { side, gave: gave.length, back: n("back"), home: n("home"), short: n("gone", "moved", "noGiver") };
+  };
+  return [of(p.a), of(p.b)];
+}
+
+/**
+ * The warnings before a one-sided reversal: a side that can't get back a copy it gave while the other side still gets its own back. In a
+ * stolen account's trade that is the owner left short and the taker made whole, so the admin is told before pressing. None: [].
+ */
+export function oneSided(p: Pick<ReversalPlan, "a" | "b" | "copies">): string[] {
+  const [a, b] = sideTallies(p);
+  return [
+    [a, b],
+    [b, a],
+  ].flatMap(([short, other]) => (short!.short > 0 && other!.back > 0 ? [REVERSAL_LINES.oneSided(short!.side.name, short!.short, other!.side.name, other!.back)] : []));
 }
 
 /** The log row's action, and the start of its detail (how a trade's page finds its reversals). */
@@ -155,14 +203,27 @@ export async function reversalPlan(sql: Sql, id: string): Promise<ReversalPlan |
     };
   });
   const refusal = t.status !== "done" ? REVERSAL_LINES.notDone(t.status) : copies.some((c) => c.fate === "back") ? null : REVERSAL_LINES.nothing;
-  const past = await sql.all<{ at: number; by: string; detail: string | null }>(
-    `SELECT DISTINCT at, by, detail FROM payments_log WHERE user_id IN (?, ?) AND action = ? AND detail LIKE ? ESCAPE '\\' ORDER BY at DESC`,
+  // (One reversal writes the same row on both accounts: listed once, by its admin, what it did and its day. Not DISTINCT over the time: a
+  // deleted account's kept row keeps only its day and loses its reason (purchases.ts refundsErase), so the two rows would no longer match
+  // (the outside review, Dec 17). The time and the reason are the live account's row's. Both accounts' rows are read by `user_id`, the
+  // log's index; the shared deleted account's rows too once a side is deleted.)
+  const past = await sql.all<{ latest: number; by: string; detail: string | null; why: string | null }>(
+    `SELECT MAX(l.at) AS latest, l.by, l.detail, MAX(l.reason) AS why FROM payments_log l
+     WHERE l.user_id IN (?, ?) AND l.action = ? AND l.detail LIKE ? ESCAPE '\\'
+     GROUP BY l.by, l.detail, l.at - l.at % 86400000 ORDER BY latest DESC`,
     t.a,
     t.b,
     REVERSE_ACTION,
     `${detailStart(t.id).replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
   );
-  return { trade: { id: t.id, status: t.status, version: t.version, createdAt: t.created_at, endedAt: t.ended_at }, a, b, copies, refusal, past };
+  return {
+    trade: { id: t.id, status: t.status, version: t.version, createdAt: t.created_at, endedAt: t.ended_at },
+    a,
+    b,
+    copies,
+    refusal,
+    past: past.map((r) => ({ at: r.latest, by: r.by, detail: r.detail, reason: r.why })),
+  };
 }
 
 /** Why a copy stays, short (the log row's detail). */
@@ -179,8 +240,8 @@ export const reversalOpId = (tradeId: string, request: string) => `trade-reversa
 
 /**
  * Reverse (the trade page's POST, `by` the admin as "admin:<email>"): every copy the preview says goes back, in one op (see the top of this
- * file), with the admin's row on both accounts. `form`: the page's `request` (its request id) and `reason` (why; required). Answers the
- * line the page shows: what moved, or why nothing did.
+ * file), with the admin's row on both accounts. `form`: the page's `request` (its request id) and `reason` (why; required, and only
+ * admins ever read it: the row's `reason`, not its `detail`). Answers the line the page shows: what moved, or why nothing did.
  */
 export async function reverseTrade(sql: Sql, by: string, tradeId: string, form: { request: unknown; reason: unknown }, now: number): Promise<string> {
   const request = requestId(form.request);
@@ -202,7 +263,7 @@ export async function reverseTrade(sql: Sql, by: string, tradeId: string, form: 
   }
   const detail = `${detailStart(tradeId)} ${back.length} back (${back.map(copyLabel).join(", ")})${
     stayed.length ? `; ${stayed.length} stayed (${stayed.map((c) => `${copyLabel(c)}: ${STAY_WORDS[c.fate as Exclude<CopyFate, "back">]}`).join(", ")})` : ""
-  }. Why: ${reason}`;
+  }`;
   const nonce = newId(9);
   const moved = JSON.stringify(back.map((c) => c.item));
   const sides = [plan.a, plan.b].filter((s) => !s.gone);
@@ -214,7 +275,7 @@ export async function reverseTrade(sql: Sql, by: string, tradeId: string, form: 
         source: tradeId,
         now,
         when: cond("EXISTS (SELECT 1 FROM trades WHERE id = ? AND status = 'done')", tradeId),
-        also: (ours) => [...takeOutOfOpenTrades(moved, tradeId, now, nonce, ours), ...sides.map((s) => adminLogRow(by, s.id, REVERSE_ACTION, detail, now, ours))],
+        also: (ours) => [...takeOutOfOpenTrades(moved, tradeId, now, nonce, ours), ...sides.map((s) => adminLogRow(by, s.id, REVERSE_ACTION, detail, now, ours, undefined, reason))],
       },
       accounts,
       back.map((c) => ({ item: c.item, from: c.to, to: c.from })),

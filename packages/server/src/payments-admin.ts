@@ -19,7 +19,8 @@
  *   - **Trades** (Dec 17, docs/decisions/2026-12-17-trade-reversal.md): an account's page lists its kept trades, newest first, each with
  *     its page (`/admin/payments/trade/<id>`): both sides (each with their Fair play case, where Ban is), what each gave, where each copy is
  *     now, and Reverse (trade-reversal.ts: every copy its taker still holds goes back to its giver, in one ledger op, logged on both
- *     accounts with the admin and why; greyed with why when nothing can go back).
+ *     accounts with the admin and why; greyed with why when nothing can go back). Each side's count is shown and asked first, with a
+ *     warning when the reversal is one-sided. Why is the admins' alone: the log's `reason`, shown here, never in a data download.
  */
 import { ITEM_COLORS, PAYMENTS, TRADES, heldAt, itemDef } from "@chessroyale/core";
 import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
@@ -28,7 +29,7 @@ import { liveHub } from "./live-hub.ts";
 import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
 import { cond, newId } from "./ledger.ts";
 import { PAY_ADMIN_LINES, adminLogRow, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
-import { REVERSE_ACTION, copyLabel, etchingLabel, reversalPlan, reverseTrade, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
+import { REVERSAL_LINES, REVERSE_ACTION, copyLabel, etchingLabel, oneSided, reversalPlan, reverseTrade, sideTallies, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
 
 const DAY = 86_400_000;
 const ROWS = PAYMENTS.admin.pageRows;
@@ -342,6 +343,8 @@ interface LogRow {
   user_id: string;
   action: string;
   detail: string | null;
+  /** The admin's own words for why (a trade's reversal): shown to admins here, never in a data download. */
+  reason: string | null;
   name: string | null;
 }
 
@@ -374,7 +377,7 @@ const holdList = (sql: Sql, n: number) =>
 const closureList = (sql: Sql, n: number) =>
   sql.all<ClosureRow>("SELECT id, name, closed_at, closed_reason FROM users WHERE closed_at IS NOT NULL ORDER BY closed_at DESC, id LIMIT ? OFFSET ?", ...page(n));
 const recentActions = (sql: Sql) =>
-  sql.all<LogRow>("SELECT l.at, l.by, l.user_id, l.action, l.detail, u.name FROM payments_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.at DESC, l.id DESC LIMIT 20");
+  sql.all<LogRow>("SELECT l.at, l.by, l.user_id, l.action, l.detail, l.reason, u.name FROM payments_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.at DESC, l.id DESC LIMIT 20");
 
 const KINDS: Record<string, string> = { coins: "player's Refund", claim: "support", dashboard: "Stripe Dashboard" };
 const accountLink = (id: string, name: string | null, order?: string) =>
@@ -424,7 +427,7 @@ async function listPage(sql: Sql, url: URL, by: string, now: number): Promise<st
     const refusal = reopenRefusal(c.closed_at, now);
     return `<tr><td>${accountLink(c.id, c.name)}</td><td>${when(c.closed_at)}</td><td>${esc(c.closed_reason ?? "")}</td><td>${refusal ? `<span class="muted">past (${when(c.closed_at + KEEP_DAYS * DAY)})</span>` : when(c.closed_at + KEEP_DAYS * DAY)}</td></tr>`;
   });
-  const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${accountLink(l.user_id, l.name)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.detail ?? "")}</td></tr>`);
+  const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${accountLink(l.user_id, l.name)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${whatItDid(l)}</td></tr>`);
   return `<h1>Payments</h1>
 <p class="muted">Signed in as ${esc(by.replace("admin:", ""))}. Times are UTC; money is before tax.</p>
 ${note ? `<div class="card">${esc(note)}</div>` : ""}
@@ -501,8 +504,8 @@ async function accountPage(sql: Sql, id: string, order: string | null, note: str
     id,
     ...(only ?? []),
   );
-  const log = await sql.all<{ at: number; by: string; action: string; detail: string | null }>(
-    `SELECT at, by, action, detail FROM payments_log WHERE user_id = ? ${only ? "AND detail LIKE ?" : ""} ORDER BY at DESC, id DESC LIMIT 200`,
+  const log = await sql.all<{ at: number; by: string; action: string; detail: string | null; reason: string | null }>(
+    `SELECT at, by, action, detail, reason FROM payments_log WHERE user_id = ? ${only ? "AND detail LIKE ?" : ""} ORDER BY at DESC, id DESC LIMIT 200`,
     id,
     ...(only ? [`order ${order ?? ""}:%`] : []),
   );
@@ -547,8 +550,8 @@ ${await dataActions(sql, id, "payments")}
     (r) =>
       `<tr><td>${when(r.created_at)}</td><td>${esc(orders.get(r.session_id))}</td><td>${esc(r.kind === "chargeback" ? "chargeback" : (KINDS[r.kind] ?? r.kind))}</td><td>${usd(r.cents)}</td><td>${num(r.coins)}</td><td>${esc(r.status)}</td><td>${esc(r.stripe_ref ?? "")}</td><td class="wrap">${esc(r.comment ?? "")}</td></tr>`,
   );
-  const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.detail ?? "")}</td></tr>`);
-  const trades = u ? await tradeRows(sql, id, log, now) : [];
+  const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${whatItDid(l)}</td></tr>`);
+  const trades = u ? await tradeRows(sql, id, now) : [];
   const who = u ? `${esc(u.id)} · ${u.email ? esc(u.email) : u.google_sub ? "signed in (Google)" : "guest"} · joined ${when(u.created_at)} · <a href="/admin/fairplay/case/${esc(u.id)}">Fair play</a>` : "the account was deleted; its sales are kept for tax";
   return `<p><a href="/admin/payments">← Payments</a></p><h1>${esc(name)}</h1>
 ${note ? `<div class="card">${esc(note)}</div>` : ""}
@@ -570,11 +573,15 @@ const HOUR = 3_600_000;
 const recordLabel = (def: string, color: string) => copyLabel({ name: itemDef(def)?.name ?? def, colorName: colorName(color) });
 const colorName = (id: string) => ITEM_COLORS.find((c) => c.id === id)?.name ?? id;
 
+/** A log row's "What it did": its detail, then the admin's own words for why where it has them (admins only). */
+const whatItDid = (l: { detail: string | null; reason: string | null }) => `${esc(l.detail ?? "")}${l.reason ? ` <span class="muted">Why: ${esc(l.reason)}</span>` : ""}`;
+
 /**
  * An account's kept trades for its page, newest first (TRADE_ROWS): when, with whom (their page), what each gave, where it stands (a reversed
- * one says so, from the account's log rows), and the trade's own page.
+ * one says so, from the account's own reversal rows in the log: one read for the page, every one of them, whatever the Log table's cap), and
+ * the trade's own page.
  */
-async function tradeRows(sql: Sql, userId: string, log: readonly { action: string; detail: string | null }[], now: number): Promise<string[]> {
+async function tradeRows(sql: Sql, userId: string, now: number): Promise<string[]> {
   const rows = await sql.all<{ id: string; status: string; created_at: number; ended_at: number | null; updated_at: number; with_id: string; with_name: string | null }>(
     `SELECT t.id, t.status, t.created_at, t.ended_at, t.updated_at, CASE WHEN t.a = ?1 THEN t.b ELSE t.a END AS with_id, u.name AS with_name
      FROM trades t LEFT JOIN users u ON u.id = CASE WHEN t.a = ?1 THEN t.b ELSE t.a END
@@ -587,7 +594,8 @@ async function tradeRows(sql: Sql, userId: string, log: readonly { action: strin
     "SELECT trade_id, from_user, def, color FROM trade_items WHERE trade_id IN (SELECT value FROM json_each(?)) ORDER BY rowid",
     JSON.stringify(rows.map((r) => r.id)),
   );
-  const reversed = new Set(log.filter((l) => l.action === REVERSE_ACTION && l.detail).map((l) => /^trade ([^:]+):/.exec(l.detail!)?.[1]));
+  const log = await sql.all<{ detail: string | null }>("SELECT detail FROM payments_log WHERE user_id = ? AND action = ?", userId, REVERSE_ACTION);
+  const reversed = new Set(log.map((l) => /^trade ([^:]+):/.exec(l.detail ?? "")?.[1]));
   return rows.map((r) => {
     const mine = items.filter((i) => i.trade_id === r.id);
     const list = (gave: boolean) => esc(mine.filter((i) => (i.from_user === userId) === gave).map((i) => recordLabel(i.def, i.color)).join(", "));
@@ -596,6 +604,10 @@ async function tradeRows(sql: Sql, userId: string, log: readonly { action: strin
     return `<tr><td>${when(r.ended_at ?? r.created_at)}</td><td>${accountLink(r.with_id, r.with_name)}</td><td class="wrap">${list(true)}</td><td class="wrap">${list(false)}</td><td>${state}</td><td><a href="/admin/payments/trade/${esc(r.id)}">Open</a></td></tr>`;
   });
 }
+
+/** The reason box's words, and who reads what's typed there (the log's `reason`: purchases.ts adminLogRow). */
+const WHY_LABEL = "Why you're reversing it (only admins see this)";
+const WHY_ABOUT = "Only admins see the reason. Each account's data download says what moved and when, without it.";
 
 /** One side of a trade on its page: their Payments page and their Fair play case (where Ban is), and whether they're banned or closed now. */
 const sideCell = (s: ReversalSide) =>
@@ -617,29 +629,36 @@ async function tradePage(sql: Sql, id: string, note: string | null): Promise<str
     if (c.fate === "home") return `Stays: it's with ${esc(nameOf(c.from))} already`;
     if (c.fate === "gone") return "Stays: it was deleted, so it can't come back";
     if (c.fate === "noGiver") return "Stays: its giver's account was deleted";
-    const later = c.later.map((t) => `<a href="/admin/payments/trade/${esc(t)}">this trade</a>`).join(", ");
-    return `Stays: it's with ${esc(c.holderName ?? DELETED_NAME)} now${later ? `. Reverse ${later} first, then this one again.` : "."}`;
+    // (Moved on: the newest later trade with it is the one to reverse first. After that this page says what's next: another later trade
+    // if it moved more than once, or that it goes back.)
+    const [next, ...older] = c.later;
+    const link = (t: string, words: string) => `<a href="/admin/payments/trade/${esc(t)}">${words}</a>`;
+    const chain = older.length ? ` It was in ${c.later.length} later trades (${c.later.map((t, i) => link(t, `${i + 1}`)).join(", ")}, newest first): after each one you reverse, look here again.` : "";
+    return `Stays: it's with ${esc(c.holderName ?? DELETED_NAME)} now${next ? `. Reverse ${link(next, older.length ? "the newest later trade" : "the later trade")} first, then this one again.${chain}` : "."}`;
   };
   const rows = p.copies.map(
     (c) =>
       `<tr><td>${esc(copyLabel(c))}</td><td class="wrap">${esc(c.etchings.map(etchingLabel).join("; ")) || '<span class="muted">none</span>'}</td><td>${esc(nameOf(c.from))}</td><td>${esc(nameOf(c.to))}</td><td>${esc(c.holderName ?? "deleted")}</td><td class="wrap">${does(c)}</td></tr>`,
   );
-  const back = p.copies.filter((c) => c.fate === "back").length;
-  const about = `${back === 1 ? "1 copy goes" : `${back} copies go`} back to ${back === 1 ? "its giver" : "their givers"}. The reason shows in both accounts' logs and in their data downloads.`;
-  const ask = `Reverse this trade? ${back === 1 ? "1 copy goes" : `${back} copies go`} back to ${back === 1 ? "its giver" : "their givers"}. This can't be undone here.`;
+  // Each side's count, and the warning when one side is left short while the other gets its own back (trade-reversal.ts oneSided): on the
+  // page and in the confirm, so a one-sided reversal is never made unseen.
+  const tallies = sideTallies(p).map(REVERSAL_LINES.tally).join(" ");
+  const warnings = p.refusal ? [] : oneSided(p);
+  const ask = `Reverse this trade? ${tallies}${warnings.map((w) => ` ${w}`).join("")} This can't be undone here.`;
   const t = p.trade;
-  const past = p.past.map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.by)}</td><td class="wrap">${esc(r.detail ?? "")}</td></tr>`);
+  const past = p.past.map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.by)}</td><td class="wrap">${esc(r.detail ?? "")}</td><td class="wrap">${esc(r.reason ?? "")}</td></tr>`);
   return `<p><a href="/admin/payments">← Payments</a></p><h1>Trade ${esc(t.id)}</h1>
 ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <p class="muted">Started ${when(t.createdAt)} · ${esc(t.status)}${t.endedAt ? ` ${when(t.endedAt)}` : ""} · version ${t.version}</p>
 <div class="card">${sideCell(p.a)} started it, with ${sideCell(p.b)}.</div>
 <h2>What Reverse does</h2>${table(["Copy", "Etchings", "Gave it", "Got it", "Has it now", "Reverse"], rows, "No copies in this trade.")}
+<p>${esc(tallies)}</p>${warnings.map((w) => `<div class="card"><b class="banned">${esc(w)}</b></div>`).join("")}
 <p class="muted">Trades move only locker copies, so no coins or crates come back. A copy goes back when the account that got it still has it, with its etchings. Worn copies are taken off, and a copy that comes back is taken out of any open trade and waits ${TRADES.receivedDays} days before it can be traded again.</p>
 <h2>Reverse</h2><div class="card">
-<form class="row" method="post" action="/admin/payments/trade/${esc(t.id)}" data-confirm="${esc(ask)}"><input type="hidden" name="action" value="reverse"><input type="hidden" name="request" value="${newId(12)}"><input type="text" name="reason" placeholder="Why you're reversing it" aria-label="Why you're reversing it" required minlength="5" maxlength="300"${p.refusal ? " disabled" : ""}><button class="ban"${p.refusal ? " disabled" : ""}>Reverse trade</button></form>
-<p class="muted">${esc(p.refusal ?? about)}</p>
+<form class="row" method="post" action="/admin/payments/trade/${esc(t.id)}" data-confirm="${esc(ask)}"><input type="hidden" name="action" value="reverse"><input type="hidden" name="request" value="${newId(12)}"><input type="text" name="reason" placeholder="${WHY_LABEL}" aria-label="${WHY_LABEL}" required minlength="5" maxlength="300"${p.refusal ? " disabled" : ""}><button class="ban"${p.refusal ? " disabled" : ""}>Reverse trade</button></form>
+<p class="muted">${esc(p.refusal ?? WHY_ABOUT)}</p>
 <p class="muted">Reversing bans nobody. To ban an account, use Ban on its Fair play page, linked above.</p></div>
-<h2>Reversals</h2>${table(["When", "By", "What it did"], past, "Not reversed.")}`;
+<h2>Reversals</h2>${table(["When", "By", "What it did", "Why"], past, "Not reversed.")}`;
 }
 
 // ---------------- Routes ----------------

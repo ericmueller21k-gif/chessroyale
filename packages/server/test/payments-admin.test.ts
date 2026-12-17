@@ -3,7 +3,7 @@ import { BUY_LINES, PAYMENTS, REFUND_LINES, shopItem } from "@chessroyale/core";
 import { buyItem, createGuest, createSession, ensureSchema, grantReward, shopState, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { esc, handleAdmin, when } from "../src/admin.ts";
-import { applyOp, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
+import { applyOp, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { REVERSAL_LINES } from "../src/trade-reversal.ts";
 import { confirmTrade, openTrade, setOffer, setReady, type TradeCtx } from "../src/trades.ts";
 import { handleOpsAdmin } from "../src/ops-admin.ts";
@@ -504,30 +504,40 @@ describe("the page: admins only, its actions from the page only", () => {
     expect(new URL((await w.post(di.id, { action: "smite" }, w.ericCookie))!.headers.get("location")!).searchParams.get("note")).toBe(PAY_LINES.unknown);
   });
 
-  it("a trade's page (Dec 17): admins only; each copy and what Reverse does; Reverse from the page with why, once; then greyed with why; the account page lists it, reversed", async () => {
+  it("a trade's page (Dec 17): admins only; each copy and what Reverse does; each side's count; Reverse from the page with why, once; then greyed with why; the account page lists it, reversed; why is shown to admins and in no download", async () => {
     const w = await site();
     const now = Date.now();
     const ann = await signedIn(w.sql, "ann@example.com", now - 30 * DAY);
     const bo = await signedIn(w.sql, "bo@example.com", now - 30 * DAY);
     await w.sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, 1), (?, ?, 1)", ann.id, bo.id, bo.id, ann.id);
     // Ann's hat, from a crate, given to Bo in a trade both confirmed (both admins: TRADES.enabled is off until launch).
-    const hat = newId(9);
-    await applyOp(w.sql, (await ledgerAccount(w.sql, ann.id))!, { id: `test-item:${hat}`, reason: "test", now: now - 20 * DAY, legs: [leg.item(ann.id, { id: hat, def: "santa-hat", color: "sage", blemish: 10, seed: 3, fischer: false }, "winter-1", now - 20 * DAY)] });
     const ctx: TradeCtx = { now, sessionAt: now - 7 * DAY, isAdmin: () => true };
-    const open = await openTrade(w.sql, ann.id, bo.id, ctx);
-    if (!open.ok) throw new Error(open.message);
-    const id = open.trade.id;
-    const offer = await setOffer(w.sql, ann.id, id, { version: open.trade.version, give: [hat], get: [] }, ctx);
-    if (!offer.ok) throw new Error(offer.message);
-    const v = offer.trade.version;
-    await setReady(w.sql, ann.id, id, { version: v, ready: true }, ctx);
-    await setReady(w.sql, bo.id, id, { version: v, ready: true }, ctx);
-    await confirmTrade(w.sql, ann.id, id, { version: v }, ctx);
-    expect(await confirmTrade(w.sql, bo.id, id, { version: v }, ctx)).toMatchObject({ ok: true, done: true });
+    /** A copy in `user`'s locker, from a crate. */
+    const copyFor = async (user: string, def: string) => {
+      const item = newId(9);
+      await applyOp(w.sql, (await ledgerAccount(w.sql, user))!, { id: `test-item:${item}`, reason: "test", now: now - 20 * DAY, legs: [leg.item(user, { id: item, def, color: "sage", blemish: 10, seed: 3, fischer: false }, "winter-1", now - 20 * DAY)] });
+      return item;
+    };
+    /** A trade from Ann to Bo that both confirmed. Answers its id. */
+    const traded = async (give: string[], get: string[]) => {
+      const open = await openTrade(w.sql, ann.id, bo.id, ctx);
+      if (!open.ok) throw new Error(open.message);
+      const offer = await setOffer(w.sql, ann.id, open.trade.id, { version: open.trade.version, give, get }, ctx);
+      if (!offer.ok) throw new Error(offer.message);
+      const v = offer.trade.version;
+      await setReady(w.sql, ann.id, open.trade.id, { version: v, ready: true }, ctx);
+      await setReady(w.sql, bo.id, open.trade.id, { version: v, ready: true }, ctx);
+      await confirmTrade(w.sql, ann.id, open.trade.id, { version: v }, ctx);
+      expect(await confirmTrade(w.sql, bo.id, open.trade.id, { version: v }, ctx)).toMatchObject({ ok: true, done: true });
+      return open.trade.id;
+    };
+    const hat = await copyFor(ann.id, "santa-hat");
+    const id = await traded([hat], []);
     const ownerOf = async () => (await w.sql.first<{ user_id: string }>("SELECT user_id FROM items WHERE id = ?", hat))?.user_id;
     const postTrade = (fields: Record<string, string>, c: string) =>
       w.call(`/admin/payments/trade/${id}`, { method: "POST", body: new URLSearchParams(fields), cookie: c, headers: { origin: "https://hunchess.test", "content-type": "application/x-www-form-urlencoded" } });
-    const page = async () => (await (await w.call(`/admin/payments/trade/${id}`, { cookie: w.ericCookie }))!.text());
+    const get = async (trade = id) => (await w.call(`/admin/payments/trade/${trade}`, { cookie: w.ericCookie }))!;
+    const page = async (trade = id) => (await get(trade)).text();
     const noteOf = (r: Response) => new URL(r.headers.get("location")!).searchParams.get("note");
 
     // Not found for anyone but an admin; a player's Reverse moves nothing.
@@ -544,8 +554,15 @@ describe("the page: admins only, its actions from the page only", () => {
     expect(before).toContain(`<a href="/admin/fairplay/case/${bo.id}">Fair play</a>`);
     expect(before).toContain("<td>Santa Hat (Sage)</td>");
     expect(before).toContain("<b>Goes back to ann</b>");
-    expect(before).toContain(`data-confirm="Reverse this trade? 1 copy goes back to its giver. This can&#39;t be undone here."`);
+    // Each side's count, on the page and in what the confirm asks; the reason box says who reads it.
+    expect(before).toContain("<p>ann gets back 1 of 1. bo gave nothing.</p>");
+    expect(before).toContain(`data-confirm="Reverse this trade? ann gets back 1 of 1. bo gave nothing. This can&#39;t be undone here."`);
+    expect(before).not.toContain("Check before you reverse");
+    expect(before).toContain(`aria-label="Why you're reversing it (only admins see this)"`);
+    expect(before).toContain("Only admins see the reason.");
     expect(before).toContain('<button class="ban">Reverse trade</button>');
+    // Never kept by the browser: a page gone back to is read again, with a new request id (the outside review, Dec 17).
+    expect((await get()).headers.get("cache-control")).toBe("no-store");
     const request = /name="request" value="([0-9a-f]{24})"/.exec(before)![1]!;
     // No reason: nothing moves. With one: the hat goes back, and the same form again moves nothing.
     expect(noteOf((await postTrade({ action: "reverse", request, reason: "" }, w.ericCookie))!)).toBe(REVERSAL_LINES.why);
@@ -561,13 +578,44 @@ describe("the page: admins only, its actions from the page only", () => {
     expect(after).toContain('<button class="ban" disabled>Reverse trade</button>');
     expect(after).toContain(`<p class="muted">${esc(REVERSAL_LINES.nothing)}</p>`);
     expect(after).toContain(`<td>${ERIC}</td>`);
-    // Each account's page lists the trade, reversed, with its page; the log has the action.
+    expect(after).toContain(`<td class="wrap">trade ${id}: 1 back (Santa Hat (Sage))</td><td class="wrap">Ann&#39;s account was stolen</td>`);
+    // Each account's page lists the trade, reversed, with its page; the log has the action, and why for the admins. The account's
+    // own data download has what moved and never why.
     for (const u of [ann, bo]) {
       const acct = await (await w.call(`/admin/payments/account/${u.id}`, { cookie: w.ericCookie }))!.text();
       const row = acct.split("<tr>").find((r) => r.includes(`/admin/payments/trade/${id}`))!;
       expect(row).toContain('done · <b class="review">reversed</b>');
-      expect(acct).toContain("<td>reverse trade</td>");
+      expect(acct).toContain(`<td>reverse trade</td><td>${ERIC}</td><td class="wrap">trade ${id}: 1 back (Santa Hat (Sage)) <span class="muted">Why: Ann&#39;s account was stolen</span></td>`);
+      const d = JSON.stringify(await accountDownload(w.sql, u, now + 1));
+      expect(d).toContain(`trade ${id}: 1 back (Santa Hat (Sage))`);
+      expect(d).not.toContain("stolen");
     }
+    // The Payments tab's own list of recent actions shows why too.
+    expect(await (await w.call("/admin/payments", { cookie: w.ericCookie }))!.text()).toContain('<span class="muted">Why: Ann&#39;s account was stolen</span>');
+    // "Reversed" is read from the account's reversal rows themselves, however many newer rows its Log table (the newest 200) holds.
+    await w.sql.run(
+      "INSERT INTO payments_log (at, by, user_id, action, detail) SELECT ?, ?, ?, 'lift hold', 'filler' FROM json_each(?)",
+      now + DAY,
+      ERIC,
+      ann.id,
+      JSON.stringify(Array.from({ length: 201 }, (_, i) => i)),
+    );
+    const busy = await (await w.call(`/admin/payments/account/${ann.id}`, { cookie: w.ericCookie }))!.text();
+    expect(busy).not.toContain("<td>reverse trade</td>");
+    expect(busy.split("<tr>").find((r) => r.includes(`/admin/payments/trade/${id}`))!).toContain('done · <b class="review">reversed</b>');
+
+    // A one-sided reversal (the outside review, Dec 17): Ann's cane went to Bo for his tube, and Bo deleted the cane. The page counts each
+    // side and warns, on the page and in the confirm, that Ann gets nothing back while Bo still gets his tube.
+    const cane = await copyFor(ann.id, "candy-cane");
+    const tube = await copyFor(bo.id, "gift-tube");
+    const lop = await traded([cane], [tube]);
+    await deleteItems(w.sql, (await ledgerAccount(w.sql, bo.id))!, [cane], now);
+    const warned = await page(lop);
+    const warning = REVERSAL_LINES.oneSided("ann", 1, "bo", 1);
+    expect(warned).toContain("<p>ann gets back 0 of 1; 1 can&#39;t come back now. bo gets back 1 of 1.</p>");
+    expect(warned).toContain(`<div class="card"><b class="banned">${esc(warning)}</b></div>`);
+    expect(warned).toContain(`data-confirm="${esc(`Reverse this trade? ann gets back 0 of 1; 1 can't come back now. bo gets back 1 of 1. ${warning} This can't be undone here.`)}"`);
+    expect(warned).toContain('<button class="ban">Reverse trade</button>');
   });
 
   it("support's JSON route logs its refund with the admin too", async () => {
