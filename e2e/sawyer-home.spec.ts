@@ -36,14 +36,20 @@ test("Sawyer's Woodshed: in by Go in, its banner, Chip on the workbench; his Tal
   await page.keyboard.down("ArrowUp");
   await expect.poll(async () => Number((await room(page).getAttribute("data-you"))?.split(",")[1] ?? 99), { timeout: 15_000 }).toBeLessThanOrEqual(6);
   await page.keyboard.up("ArrowUp");
-  const cv = (await room(page).boundingBox())!;
-  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopAt?.("keeper") ?? null)).not.toBeNull();
-  const xy = (await page.evaluate(() => (window as unknown as Hooks).__shopAt!("keeper")))!;
-  await page.mouse.click(cv.x + xy.x, cv.y + xy.y);
+  // (The tap on Chip from a fresh point each try: the camera may still be gliding after the walk.)
   const keeper = page.getByRole("dialog", { name: "Shopkeeper", exact: true });
-  await expect(keeper).toBeVisible({ timeout: 15_000 });
+  await expect(async () => {
+    if (await keeper.isVisible()) return;
+    const xy = await page.evaluate(() => (window as unknown as Hooks).__shopAt?.("keeper") ?? null);
+    expect(xy, "Chip is drawn, clear to tap").not.toBeNull();
+    const cv = (await room(page).boundingBox())!;
+    await page.mouse.click(cv.x + xy!.x, cv.y + xy!.y);
+    await expect(keeper).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
   await keeper.getByRole("button", { name: "Talk" }).click();
+  // (His card closes and his line shows in a bubble over him.)
   await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopSay?.() ?? null)).toMatch(/Chip/);
+  await expect(keeper).toBeHidden();
   if (STILLS) await page.screenshot({ path: `${STILLS}/talk-${info.project.name}.png` });
 });
 

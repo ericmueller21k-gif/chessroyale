@@ -3758,14 +3758,15 @@ function startRoom(
     /** A card's button opens another (Talk: the crate's). */
     show: (c: ShopCard) => setCard(c),
     /**
-     * Talk with no crate: he says his next line, the card staying open; the room's scene's own way (Rolling Dough's counter zebra), else a
-     * bubble over him (Sawyer's Chip, Dec 17).
+     * Talk with no crate: he says his next line; the room's scene's own way (Rolling Dough's counter zebra, its card staying open), else
+     * his card closes and the line shows in a bubble over him, as the second keeper's does (Sawyer's Chip, Dec 17).
      */
     talk: () => {
       if (roomFx?.talk) return roomFx.talk();
       if (!def.says?.length) return;
       keeperSaid = pickLine(def.says, keeperSaid);
       keeperSay = { text: keeperSaid, until: performance.now() + lineMs(keeperSaid) };
+      close();
     },
     /**
      * The second keeper's Talk (the Battle Tower's seal, Dec 5): his card closes and he says one of his lines, a new one each time, in a

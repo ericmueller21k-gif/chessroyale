@@ -694,8 +694,8 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   puts all of it in everyone's town. docs/decisions/2026-11-03-timber-home.md.
 - **Sawyer's Woodshed (Dec 17): his room** (`shops/sawyer-art.ts`): Timber's lodge's pieces recolored to a weathered shed, the windows
   boarded (one patched with tin), his blade on the octagon's emblem, his big blades, stumps and logs in place of Timber's showroom. Chip
-  keeps the shop on the workbench (`lift` 26); no crate yet, so his Talk says one of the room's `says` lines (ShopRoom's fallback for
-  any crate-less keeper without a scene, `__shopSay()`). His intro (`intros/sawyer.ts`): the tape out, his line, the snap, his `rev`,
+  keeps the shop on the workbench (`lift` 26); no crate yet, so his Talk closes his card and he says one of the room's `says` lines in a bubble (ShopRoom's
+  fallback for any crate-less keeper without a scene, `__shopSay()`). His intro (`intros/sawyer.ts`): the tape out, his line, the snap, his `rev`,
   the table's pop, his spinning blades' wipe. Tests `shop-sawyer.test.ts`, `e2e/sawyer-home.spec.ts`.
 - **Dash's Kicks and Tick (Nov 3): an admin's town only,** exactly as Timber's lodge and Rivet (Dash is in `BOSS_ADMIN_FIRST` too).
   His sneaker store (`houses/blitz.ts`, the art branch's `house-blitz`, 144 × 134: charcoal brick, a neon sneaker on the roof, the
