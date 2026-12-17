@@ -946,7 +946,10 @@ test("your pawn and its ride drawn sharp on the street when drawn a little small
       }
       return out.length ? out.reduce((a, b) => a + b, 0) / out.length : NaN;
     };
-    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    // (An <img>, not fetch: the site's Content-Security-Policy lets images load from data: but not connections, #1451.)
+    const bmp = new Image();
+    bmp.src = `data:image/png;base64,${b64}`;
+    await bmp.decode();
     const g = new OffscreenCanvas(bmp.width, bmp.height).getContext("2d")!;
     g.drawImage(bmp, 0, 0);
     const pic = (window as unknown as { __townYouPic: () => { img: HTMLCanvasElement } }).__townYouPic().img;

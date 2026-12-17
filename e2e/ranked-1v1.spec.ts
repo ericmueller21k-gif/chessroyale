@@ -570,6 +570,66 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
   expect(await record(white)).toMatchObject({ games: 1, draws: 1 });
 });
 
+/**
+ * A dropped game socket (the Dec 17 playtest's F04: nothing said so, and a move made meanwhile looked played, its clock stopped and "… is
+ * thinking", while the server still had that player to move, their clock running). Cut, the status line says "Reconnecting…" in its own
+ * place (the board stays put); a move made meanwhile is drawn as waiting (its squares in the premove color), the turn and the running clock
+ * still the player's; back, the move is played once and the other player gets it.
+ */
+test("a dropped socket (F04): Reconnecting… in the status line, a move made meanwhile waits with its clock running, then it's played", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Cut");
+  const b = await player(browser, "Bo Cut");
+  const nameOf = (p: Page) => (p === a ? "Ann Cut" : "Bo Cut");
+  // Each player's game socket goes through the test, so it can be cut and kept cut (a try while cut is closed at once).
+  const cut = new Set<Page>();
+  const open = new Map<Page, { close(): Promise<void> }[]>();
+  for (const p of [a, b]) {
+    open.set(p, []);
+    await p.routeWebSocket(/\/api\/1v1\/game\/[A-Z2-9]{5}\/ws/, (ws) => {
+      if (cut.has(p)) return void ws.close();
+      open.get(p)!.push(ws, ws.connectToServer());
+    });
+  }
+  await meet(a, b, poolName());
+  await waitForPlay(a, b);
+  const { white, black } = await bySide(a, b);
+  await tapMove(white, "e2e4");
+  await expect(black.locator(".dv-status")).toContainText("Your first move", { timeout: 10_000 });
+  await tapMove(black, "e7e5");
+  await expect(white.locator(".dv-status")).toHaveText("Your move", { timeout: 10_000 });
+  const game = (p: Page) => p.evaluate(() => (window as unknown as { duel: { snapshot(): { moves: string[]; running: boolean; pending?: { move: string }; reconnecting?: boolean } } }).duel.snapshot());
+  const boardBox = () => white.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox();
+  const board = await boardBox();
+  // White's socket drops: said at once, the board where it was.
+  cut.add(white);
+  for (const s of open.get(white)!.splice(0)) await s.close().catch(() => undefined);
+  await expect(white.locator(".dv-status")).toHaveText("Reconnecting…");
+  await expect(white.locator(".dv-status")).toHaveClass(/dv-link/);
+  expect(await boardBox()).toEqual(board);
+  // A move while cut off: on the board as waiting; the server's game (and so the turn and White's clock, still running) unchanged.
+  await tapMove(white, "g1f3");
+  await expect(white.locator(".board-area square.premove")).toHaveCount(2);
+  expect(await game(white)).toMatchObject({ moves: ["e2e4", "e7e5"], pending: { move: "g1f3" }, reconnecting: true, running: true });
+  const clock = white.locator(".dv-strip.dv-you .dv-clock");
+  await expect(clock).toHaveClass(/\bon\b/);
+  const t1 = await clock.textContent();
+  await expect.poll(() => clock.textContent(), { timeout: 5_000 }).not.toBe(t1);
+  await expect(white.locator(".dv-status")).toHaveText("Reconnecting…");
+  expect((await game(black)).moves).toEqual(["e2e4", "e7e5"]);
+  // Back: the move played once, on both screens; nothing waiting, nothing said about the link, the board where it was.
+  cut.delete(white);
+  await expect(white.locator(".dv-status")).toHaveText(`${nameOf(black)} is thinking`, { timeout: 15_000 });
+  await expect(white.locator(".board-area square.premove")).toHaveCount(0);
+  await expect(black.locator(".dv-status")).toHaveText("Your move", { timeout: 10_000 });
+  expect((await game(black)).moves).toEqual(["e2e4", "e7e5", "g1f3"]);
+  const back = await game(white);
+  expect(back).toMatchObject({ moves: ["e2e4", "e7e5", "g1f3"] });
+  expect(back.pending).toBeUndefined();
+  expect(back.reconnecting).toBeUndefined();
+  expect(await boardBox()).toEqual(board);
+});
+
 test("Leave during the time-control vote: a dodge (L1): the confirm says so, the game is called off, home's note; the other loses nothing", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   const a = await player(browser, "Ann Leave");
