@@ -188,8 +188,11 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       next={(i) => (i < defs.length ? defs[i]!.title : AFTER_VOTES)}
       extra={
         client.test ? (
-          <button type="button" class="sq-next" onClick={() => client.nextRound()}>
-            Skip votes
+          // (An icon, as the match's Next round (Dec 17): its words wrapped onto two lines and touched the replay button on a phone.)
+          <button type="button" class="sq-next" onClick={() => client.nextRound()} aria-label="Skip votes" title="Skip votes (test)">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M2.5 3.2v9.6l6-4.8zM8.5 3.2v9.6l6-4.8z" fill="currentColor" />
+            </svg>
           </button>
         ) : undefined
       }

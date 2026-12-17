@@ -5062,6 +5062,13 @@ button.history-label {
     width: min(calc(100% - 48px), calc(var(--app-h) - 255px));
   }
 }
+/* Squads' votes on a phone (Dec 17): every card as tall as the tallest any vote has (a two-line name over a two-line blurb, the Start
+   vote's), so the squads' strip under them stays put from vote to vote (it moved 17 px between the Start and Clock votes). */
+@media (max-width: 899px) {
+  .screen.game.vote-screen:has(> .sq-strip) .vote-card {
+    min-height: 102px;
+  }
+}
 /* Computers: the cards in the column beside the board, where the game's panel goes. */
 @media (min-width: 900px) and (min-height: 600px) {
   .screen.game.vote-screen .vote-cards {
@@ -20869,6 +20876,12 @@ img.qicon {
 .sq-strip-chip .sq-clock {
   font-size: 11px;
 }
+/* (A phone (Dec 17): the names grow with the chips, 9 px at 360 to 11 at 430 and up, the same share of a chip's width, never cut.) */
+@media (max-width: 899px) {
+  .sq-strip-name {
+    font-size: clamp(9px, 2.5vw, 11px);
+  }
+}
 .sq-strip-chip .sq-clock b {
   display: none;
 }
@@ -21481,10 +21494,15 @@ button.sq-tiny {
   display: grid;
   gap: 8px;
   align-content: start;
+  /* (The duty card's columns follow the panel's own width, never the screen's: .sq-duty.) */
+  container-type: inline-size;
 }
+/* The list of picks, then the button under it (Dec 17); beside it only in a wide panel (a tablet upright), where every row is whole.
+   (The rule looked at the screen's width: on a computer the panel is 280 px however wide the screen, so the list beside the button cut
+   each teammate's row to about 100 px and put a Copy button under Lock in; on a 390 px phone, a long name's Copy too.) */
 .sq-duty {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 4px 10px;
   padding: 8px 10px;
@@ -21494,8 +21512,10 @@ button.sq-tiny {
 .sq-duty > .muted {
   grid-column: 1 / -1;
 }
-.sq-duty.move {
-  grid-template-columns: minmax(0, 1fr);
+@container (min-width: 480px) {
+  .sq-duty.pick {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 .sq-block-btn {
   grid-column: 1 / -1;
@@ -21586,16 +21606,22 @@ button.sq-tiny {
   min-height: 46px;
   padding: 0 14px;
 }
-/* (A narrow phone: the choices whole, the button under them.) */
-@media (max-width: 380px) {
-  .sq-duty {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-/* (A phone: what the rules say is said above the board and in the panel's first line; the hint goes.) */
+/* (A phone: what the rules say is said above the board and in the panel's first line; the hint goes. The duty card is the panel's
+   first, so a Stockfish token's button or the coins' line never pushes Lock in down: Dec 17.) */
 @media (max-width: 899px) {
   .sq-duty > .muted {
     display: none;
+  }
+  .sq-panel > .sq-duty {
+    order: -1;
+  }
+}
+/* A really small phone (Eric, Dec 6: the easiest fix), the final: a smaller board, so the whole squad's four rows and Lock in fit
+   above the screen's foot (at 360 × 640 the button was 29 px below it, the page can't scroll, and the squad's clock drains). */
+@media (max-width: 899px) and (max-height: 650px) {
+  .sq-game.sq-final .board-area .board-wrap {
+    width: min(100%, calc(var(--app-h) - 362px));
+    min-width: 180px;
   }
 }
 .sq-explain {
@@ -21893,9 +21919,11 @@ button.sq-tiny {
 }
 .sq-pick-tag {
   position: absolute;
-  left: calc(var(--board-size, 100%) * (var(--sq-x, 0) + 0.5) / 8);
+  /* (`--sq-ax`: 0.5 centered over its square; on the two files by each edge, its left end on the square's left side (0) or its right end
+     on the square's right side (1), so it stays on the board.) */
+  left: calc(var(--board-size, 100%) * (var(--sq-x, 0) + var(--sq-ax, 0.5)) / 8);
   top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
-  transform: translate(-50%, -55%);
+  transform: translate(calc(-100% * var(--sq-ax, 0.5)), -55%);
   max-width: calc(var(--board-size, 320px) * 0.4);
   padding: 1px 6px;
   border-radius: 999px;
@@ -29418,6 +29446,12 @@ body.mo-on .mm-scrim {
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* (Each row a bigger target where the box has room (Dec 17): the 8 rows share its height, never under --sq-row (the box then
+       scrolls, as before) and never over a computer's 26 px.) */
+    grid-auto-rows: clamp(var(--sq-row), calc((100% - 7px) / 8), 26px);
+  }
+  .sq-game.sq-relay .sq-to-list > .sq-to-row {
+    height: auto;
   }
   /* (Its panel holds nothing in Relay on a phone: no gap for it under the turn order.) */
   .sq-game.sq-relay > .sq-panel:empty {

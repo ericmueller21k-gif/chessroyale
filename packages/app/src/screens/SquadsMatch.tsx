@@ -665,8 +665,9 @@ function MatchView({
             </svg>
           </button>
         )}
-        {/* (Cheat lines, test controls only: on a phone's Relay a tiny switch here, its lines the arrows on the board.) */}
-        {client.test && m.format === "relay" && !computer && (
+        {/* (Cheat lines, test controls only: on a phone a tiny switch here, its lines the arrows on the board; every format since Dec 17,
+            when the panel's button and list pushed Pairs' Lock in off a small phone.) */}
+        {client.test && !computer && (
           <button type="button" disabled={cheatFen === null} class={`sq-next sq-cheat-mini${client.cheatLines ? " on" : ""}`} aria-pressed={client.cheatLines} aria-label="Cheat lines (test)" title="Cheat lines (test)" onClick={() => client.toggleCheatLines()}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <path d="M2 13L13 2M9 2h4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -783,7 +784,7 @@ function MatchView({
       </div>
       <div class="sq-panel">
         {m.format === "relay" && computer && <Island id="sq-turn-order">{turnBox}</Island>}
-        {cheatFen !== null && !(m.format === "relay" && !computer) && <CheatLines on={client.cheatLines} top={cheat} fen={cheatFen} onToggle={() => client.toggleCheatLines()} />}
+        {cheatFen !== null && computer && <CheatLines on={client.cheatLines} top={cheat} fen={cheatFen} onToggle={() => client.toggleCheatLines()} />}
         {m.mode === "mercenary" && d && m.state === "half" && d.duty.board === boardId && (
           <StockfishToken
             left={mySide === null ? 0 : stockfishLeft(m, mySide)}

@@ -162,8 +162,11 @@ export function PickTags({ picks, orientation }: { picks: readonly { move: strin
     <div class="sq-pick-tags" aria-hidden="true">
       {picks.map((p) => {
         const sq = squareAt(p.move.slice(2, 4), orientation);
+        // (Its anchor (Dec 17): centered over its square, or on an edge file held to the board's edge, so a long tag never runs off a
+        // phone's edge-to-edge board.)
+        const ax = sq.x <= 1 ? 0 : sq.x >= 6 ? 1 : 0.5;
         return (
-          <span key={p.move} class={`sq-pick-tag${p.you ? " you" : ""}`} style={{ "--sq-x": String(sq.x), "--sq-y": String(sq.y) }}>
+          <span key={p.move} class={`sq-pick-tag${p.you ? " you" : ""}`} style={{ "--sq-x": String(sq.x), "--sq-y": String(sq.y), "--sq-ax": String(ax) }}>
             {p.names.join(" · ")}
           </span>
         );
