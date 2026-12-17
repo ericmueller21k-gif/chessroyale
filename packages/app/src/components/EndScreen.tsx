@@ -1,7 +1,8 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, divisionTitle, levelOf, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
+import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
+import { rpStretches, shownAt, startShown, stillStretches, xpStretches, type Stretch } from "../end-bars.ts";
 import { bossKit, placeFacing } from "../characters/kits.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { pawnLook } from "../looks.ts";
@@ -159,12 +160,12 @@ export function EndPawn({ hopAt, side = "w" }: { hopAt: number; side?: "w" | "b"
  * bar. `why`: in place of the number, why there's none ("No XP: test game."). `parts`: what made it, small, under it ("Win +50").
  * `over`: drawn over the whole box, the box keeping its size (a won tower floor's tickets in the XP's place, Eric, Dec 10).
  */
-function EarnedSlot({ kind, slot, down, why, parts, games = false, over }: { kind: "xp" | "rp"; slot: RefObject<HTMLSpanElement>; down: boolean; why: string | null; parts: string; games?: boolean; over?: ComponentChildren }) {
+function EarnedSlot({ kind, slot, down, why, parts, games = false, unranked = false, over }: { kind: "xp" | "rp"; slot: RefObject<HTMLSpanElement>; down: boolean; why: string | null; parts: string; games?: boolean; unranked?: boolean; over?: ComponentChildren }) {
   return (
     <div class={`es-earned es-earned-${kind}${down ? " es-down" : ""}${why ? " es-why" : ""}`} data-testid={`es-earned-${kind}`}>
       {/* (Placement games earn no RP, Eric, Nov 25: their slot says what they are.) */}
       {(() => {
-        const label = kind === "xp" ? "XP EARNED" : games ? "PLACEMENT" : down ? "RP LOST" : "RP EARNED";
+        const label = kind === "xp" ? "XP EARNED" : games ? "PLACEMENT" : unranked ? "UNRANKED" : down ? "RP LOST" : "RP EARNED";
         return (
           <span class="es-earned-label" style={pixelCentered(label, 1)}>
             {label}
@@ -192,26 +193,23 @@ function EarnedSlot({ kind, slot, down, why, parts, games = false, over }: { kin
 
 export interface TrackPlan {
   kind: "xp" | "rp";
-  /** Where you were and what you earned, as one running count (XP: your total; RP: your ladder points). */
-  before: number;
+  /** What it earned, as one count (XP; RP: rank points): the spot's number and the row's gain. 0: nothing counted. */
   earned: number;
-  /** A level's (a division's) size: XP.perLevel, or RANKED_1V1.pointsPerDivision. */
+  /** A level's (a division's) size, for the pings' pitch: XP.perLevel, or RANKED_1V1.pointsPerDivision. */
   per: number;
-  /** The label of the level or division a count is in ("Level 2", "Gold 2"). */
-  label: (at: number) => string;
-  /** RP: the emblem's id for a count (the division's). */
-  emblem?: (at: number) => string | null;
-  /** A plan that only shows where you are (placements, a top tier): no count, no fill. */
+  /**
+   * The count, stretch by stretch, and what each crossing does (end-bars.ts): a level or a division reached, a new tier (the rank-up), a
+   * division lost. A still rank: one stretch where it stands; placements: none (their bar counts games).
+   */
+  stretches: readonly Stretch[];
+  /** A plan that only shows where you are (placements, the game that places you, a rank with no points named, an unranked game). */
   still?: boolean;
   /** Placements: the bar counts games ("1 of 5 games"), not RP (Eric, Nov 25). */
-  games?: boolean;
-  /** RP: the tier a count is in ("Gold"), so the fill knows a new tier from a new division. */
-  tier?: (at: number) => string;
-  /**
-   * RP: the game took you up a tier (Eric, Dec 16): where you were and the new rank. A counting bar opens the rank-up as it crosses into the
-   * new tier; a still one (Radiant I to Pearlescent, Pearlescent to Transcendent) shows where you were until its rank-up has shown.
-   */
-  up?: { from: RankView; to: RankView } | null;
+  games?: { played: number; of: number };
+  /** A still rank's words for the spot ("Gold III – 45", "Placement 2/5"). */
+  title?: string;
+  /** An unranked game (Dec 17): why it didn't count, under "This game didn't count for rank." in the spot. */
+  note?: string;
 }
 
 function useTrackRefs(): TrackRefs {
@@ -220,7 +218,8 @@ function useTrackRefs(): TrackRefs {
 
 /** An amount counted so far as XP, for its ping's pitch (xpPingHz): XP as it is; RP by its bar's share (a full bar as a level). */
 const asXp = (plan: { per: number }, counted: number) => (Math.abs(counted) * XP.perLevel) / plan.per;
-const within = (at: number, per: number) => ((at % per) + per) % per;
+/** The words after a bar's number: " / 80 RP", or " RP" for an open count (a top tier, Radiant I past 80; home's row says the same). */
+const tailOf = (kind: "xp" | "rp", of: number | null) => (of === null ? ` ${unit(kind)}` : ` / ${fmt(of)} ${unit(kind)}`);
 
 /**
  * The bar as a row, no box (Eric's pick of mockup B, Dec 13, on every end page since the same day): one line with the name (RP: the
@@ -228,11 +227,11 @@ const within = (at: number, per: number) => ((at % per) + per) % per;
  * row's emblem is drawn big at the plate's left, beside both rows.
  */
 function Track({ plan, refs, emblem }: { plan: TrackPlan; refs: TrackRefs; emblem?: string | null }) {
-  const w = plan.still ? plan.before : within(plan.before, plan.per);
-  // (A still rank that went up a tier shows where you were until the rank-up has shown: the sequence then writes the new one.)
-  const was = plan.still && plan.up ? plan.up.from : null;
-  const lvl = was ? was.label : plan.label(plan.before);
-  const id = plan.kind === "rp" ? (emblem !== undefined ? emblem : was ? was.emblem : (plan.emblem?.(plan.before) ?? null)) : null;
+  // (Where the count starts; placements count games.)
+  const at = plan.stretches.length ? startShown(plan.stretches) : null;
+  const g = plan.games;
+  const id = plan.kind === "rp" ? (emblem !== undefined ? emblem : (at?.emblem ?? null)) : null;
+  const value = g ? g.played : (at?.now ?? 0);
   return (
     <BarRow
       kind={plan.kind}
@@ -241,16 +240,16 @@ function Track({ plan, refs, emblem }: { plan: TrackPlan; refs: TrackRefs; emble
       emblem={plan.kind === "rp" ? id : undefined}
       who={
         <span ref={refs.who} data-testid={`es-who-${plan.kind}`}>
-          {plan.games ? "Placement games" : plan.kind === "rp" ? lvl : playerName()}
+          {g ? "Placement games" : plan.kind === "rp" ? at?.label : playerName()}
         </span>
       }
-      level={plan.kind === "xp" ? lvl : undefined}
-      share={Math.min(1, w / plan.per)}
-      now={fmt(w)}
-      tail={plan.games ? ` of ${fmt(plan.per)} placement games` : ` / ${fmt(plan.per)} ${unit(plan.kind)}`}
+      level={plan.kind === "xp" ? at?.label : undefined}
+      share={g ? Math.min(1, g.played / g.of) : (at?.share ?? 0)}
+      now={fmt(value)}
+      tail={g ? ` of ${fmt(g.of)} placement games` : tailOf(plan.kind, at ? at.of : plan.per)}
       refs={refs}
-      max={plan.per}
-      value={w}
+      max={g ? g.of : plan.per}
+      value={value}
     />
   );
 }
@@ -321,42 +320,24 @@ const DAY_ROWS = QUESTS.maxDailies + 1;
 // ---- The plans ----
 
 /** Your XP while the game's is still coming (or none came): your profile's, read once, so the bar stands still meanwhile. */
-const levelLabel = (at: number) => `Level ${levelOf(at)}`;
 function xpPlan(xp: XpGrant | null | undefined, waited: number): TrackPlan {
   const ok = xp && !xp.none;
-  return { kind: "xp", before: ok ? xp.before : (xp?.before ?? waited), earned: ok ? xp.after - xp.before : 0, per: XP.perLevel, label: levelLabel };
+  const before = ok ? xp.before : (xp?.before ?? waited);
+  const earned = ok ? xp.after - xp.before : 0;
+  return { kind: "xp", earned, per: XP.perLevel, stretches: xpStretches(before, earned) };
 }
 
-/** A ladder count's division ("Gold III", as the pill names it) and emblem. */
-const ladderView = (at: number): RankView => rankView({ games: RANKED_1V1.placements.games, ladder: Math.max(0, at) });
-
 /**
- * A ranked game's plan: its points counted along the ladder, division by division (RANKED_1V1.pointsPerDivision each). Placements, the
- * game that places you, and the top tiers (whose RP count on past a division) show where you are, still.
+ * A ranked game's plan: its points counted along the ladder, division by division (RANKED_1V1.pointsPerDivision each), into and out of
+ * the top tiers too (end-bars.ts). Placements, the game that places you, a rank with no points named and an unranked game (`note`: why)
+ * show where you are, still.
  */
-export function rpPlan(c: RankChange | null, now: RankView | null): TrackPlan {
+export function rpPlan(c: RankChange | null, now: RankView | null, note?: string | null): TrackPlan {
   const per = RANKED_1V1.pointsPerDivision;
-  const b = c?.before;
-  const a = c?.after ?? now;
-  const up = tierUp(c);
-  const counts = !!c && c.points !== null && !c.placed && b!.ladder !== null && a!.ladder !== null && b!.division !== null && a!.division !== null && b!.points < per && a!.points < per;
-  if (counts) return { kind: "rp", before: b!.ladder!, earned: c!.points!, per, label: (at) => divisionTitle(ladderView(at)), emblem: (at) => ladderView(at).emblem, tier: (at) => ladderView(at).tier, up };
-  // (Still: placements fill by games played; a placed or top-tier rank shows its points.)
-  const v = a ?? rankView(null);
-  const p = v.placement;
-  return { kind: "rp", before: p ? p.played : Math.min(per, v.points), earned: 0, per: p ? p.of : per, label: () => v.label, emblem: () => v.emblem, still: true, games: !!p, up };
-}
-
-/** Every tier, lowest first (Wood … Radiant, Pearlescent, Transcendent). */
-const TIER_ORDER = [...RANKED_1V1.tiers, ...RANKED_1V1.topTiers].map((t) => t.name);
-
-/**
- * A game that took you up a tier (Gold to Paragon, Radiant to Pearlescent; Eric, Dec 16): where you were and where you are. A division up
- * inside a tier, a demotion, placements and the game that places you are none.
- */
-export function tierUp(c: RankChange | null | undefined): { from: RankView; to: RankView } | null {
-  if (!c || c.placed || c.before.placement || c.after.placement) return null;
-  return TIER_ORDER.indexOf(c.after.tier) > TIER_ORDER.indexOf(c.before.tier) ? { from: c.before, to: c.after } : null;
+  const counted = c && !note ? rpStretches(c) : null;
+  if (counted) return { kind: "rp", earned: c!.points!, per, stretches: counted };
+  const v = c?.after ?? now ?? rankView(null);
+  return { kind: "rp", earned: 0, per, stretches: stillStretches(v), still: true, games: v.placement ?? undefined, title: v.label, ...(note ? { note } : {}) };
 }
 
 // ---- The sequence ----
@@ -411,7 +392,7 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
       else play(name);
     };
     const wait = (ms: number) => new Promise<void>((r) => timers.push(window.setTimeout(r, ms)));
-    const run = (ms: number, draw: (k: number) => void) =>
+    const run = (ms: number, frame: (k: number) => void) =>
       new Promise<void>((r) => {
         const s = performance.now();
         const f = (now: number) => {
@@ -420,38 +401,36 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
           // frame, and smooth() of a negative k runs past 1 (smooth(-1) is 5): the bar shot full for a frame, then fell back
           // (main, Nov 26).)
           const k = Math.min(1, Math.max(0, (now - s) / ms));
-          draw(k);
+          frame(k);
           if (k < 1) frames.push(requestAnimationFrame(f));
           else r();
         };
         frames.push(requestAnimationFrame(f));
       });
 
-    const label = (st: Step, at: number) => {
+    /**
+     * The row at a count: the fill, the number and the words after it ("/ 80 RP", or " RP" for an open count); `all`: its name and emblem
+     * too. A crossing sets them all at once, so the name and the number never disagree (the Dec 17 playtest's F13: "Gold III, 0 / 80").
+     */
+    const draw = (st: Step, s: Stretch, n: number, all = false) => {
       const { plan, refs } = st;
+      const v = shownAt(s, n);
+      if (refs.fill.current) refs.fill.current.style.transform = `scaleX(${v.share})`;
+      const box = refs.now.current;
+      if (box?.firstChild) box.firstChild.textContent = fmt(v.now);
+      const tail = box?.querySelector("small");
+      const words = tailOf(plan.kind, v.of);
+      if (tail && tail.textContent !== words) tail.textContent = words;
+      if (!all) return;
       if (plan.kind === "rp") {
-        if (refs.who.current) refs.who.current.textContent = plan.label(at);
-        // (The emblem: the division's, drawn again by its own state.)
-        if (plan.emblem) opts.current.onEmblem(plan.emblem(at));
-      } else if (refs.level.current) refs.level.current.textContent = plan.label(at);
-    };
-    const setNow = (st: Step, w: number) => {
-      const t = st.refs.now.current?.firstChild;
-      if (t) t.textContent = fmt(w);
+        if (refs.who.current) refs.who.current.textContent = v.label;
+        opts.current.onEmblem(v.emblem);
+      } else if (refs.level.current) refs.level.current.textContent = v.label;
     };
     const shownNum = (st: Step, v: number) => (st.plan.kind === "rp" && st.plan.earned < 0 ? fmt(Math.abs(v)) : signed(v));
-    // (A still rank that went up a tier: the new one, as the rank-up leaves it.)
-    const stillUp = (st: Step) => {
-      const { plan, refs } = st;
-      if (!plan.still || !plan.up) return;
-      if (refs.who.current) refs.who.current.textContent = plan.label(plan.before);
-      if (plan.emblem) opts.current.onEmblem(plan.emblem(plan.before));
-    };
     const endState = (st: Step) => {
       const { plan, refs, slot } = st;
-      if (plan.still) return stillUp(st);
-      const after = plan.before + plan.earned;
-      const w = within(after, plan.per);
+      if (plan.still) return;
       if (slot.current) {
         slot.current.getAnimations?.().forEach((a) => a.cancel());
         slot.current.textContent = shownNum(st, plan.earned);
@@ -461,9 +440,8 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
         refs.gain.current.textContent = `${signed(plan.earned)} ${unit(plan.kind)}`;
         refs.gain.current.classList.add("on");
       }
-      if (refs.fill.current) refs.fill.current.style.transform = `scaleX(${w / plan.per})`;
-      setNow(st, w);
-      label(st, after);
+      const last = plan.stretches.at(-1)!;
+      draw(st, last, last.to, true);
     };
     let questsShown = false;
     const questsEnd = () => {
@@ -485,7 +463,8 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
       frames.forEach(cancelAnimationFrame);
       anim?.cancel();
       for (const st of steps) endState(st);
-      show("xp");
+      // (The last step's: XP, or an unranked game's line.)
+      show(steps.at(-1)!.plan.kind);
       if (ding) play("xpDing");
       // (The coins at their end too; reduced motion: one clink.)
       opts.current.coins.current?.end(ding);
@@ -564,73 +543,55 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
       if (plan.still || plan.earned === 0) return;
       const gain = Math.abs(plan.earned);
       const ms = Math.round(FX.fillMs.min + (FX.fillMs.max - FX.fillMs.min) * Math.min(1, gain / plan.per));
-      const dir = Math.sign(plan.earned);
-      let level = Math.floor(plan.before / plan.per);
+      const first = plan.stretches[0]!.from;
       let lastPing = 0;
-      let lastShown = -1;
-      const to = plan.before + plan.earned;
-      let start = plan.before;
-      // (A level crossed pauses the fill at full: the run split at each crossing.)
-      while (!stopped) {
-        const edge = dir > 0 ? (level + 1) * plan.per : level * plan.per;
-        const stop = dir > 0 ? Math.min(to, edge) : Math.max(to, edge);
-        const a = start;
-        // (Where in this stretch's level: its full end shown full, never as the next level's 0, either way.)
-        const base = level * plan.per;
-        await run(Math.max(FX.stretchMinMs, (ms * Math.abs(stop - a)) / gain), (k) => {
-          const shown = Math.round(a + (stop - a) * smooth(k));
-          const w = Math.max(0, Math.min(plan.per, shown - base));
-          if (refs.fill.current) refs.fill.current.style.transform = `scaleX(${w / plan.per})`;
+      let lastShown = first;
+      // (Stretch by stretch (end-bars.ts), each crossing a pause: a level or a division reached, a new tier, a division lost.)
+      for (const [i, s] of plan.stretches.entries()) {
+        const was = plan.stretches[i - 1];
+        if (was?.then === "tier") {
+          // (A new tier (Eric, Dec 16): the full bar held, then the rank-up over the page; the new rank under it as it closes.)
+          await wait(FX.rankUpWaitMs);
+          if (stopped) return;
+          await opts.current.onUp({ from: was.frame.view!, to: s.frame.view! });
+          if (stopped) return;
+          draw(st, s, s.from, true);
+        } else if (was?.then === "up") {
+          // (A level or a division reached: the full bar flashes and "Level 3!" pops; then the new one's name, emblem and empty bar
+          // together. Exactly on the edge it ends there, at 0 (Eric, Dec 17: never "80 / 80").)
+          refs.box.current?.classList.remove("es-lvl");
+          void refs.box.current?.offsetWidth;
+          refs.box.current?.classList.add("es-lvl");
+          if (refs.pop.current) refs.pop.current.textContent = `${s.frame.label}!`;
+          sound("acLevel");
+          if (plan.kind === "xp") opts.current.onLevel();
+          await wait(FX.levelMs);
+          if (stopped) return;
+          draw(st, s, s.from, true);
+          // (A division up: its new emblem's one small bounce, Eric, Dec 16.)
+          if (plan.kind === "rp") bounce(refs.emblem.current);
+        } else if (was?.then === "down") {
+          // (A division lost: the lower one at its top (79) at once, a beat, then on down.)
+          draw(st, s, s.from, true);
+          await wait(FX.levelMs);
+          if (stopped) return;
+        }
+        lastShown = s.from;
+        if (s.to === s.from) continue;
+        const a = s.from;
+        await run(Math.max(FX.stretchMinMs, (ms * Math.abs(s.to - a)) / gain), (k) => {
+          const shown = Math.round(a + (s.to - a) * smooth(k));
           if (shown === lastShown) return;
           lastShown = shown;
-          setNow(st, w);
+          draw(st, s, shown);
           const now = performance.now();
           if (now - lastPing >= FX.pingGapMs) {
             lastPing = now;
-            sound("xpPing", asXp(plan, shown - plan.before));
+            sound("xpPing", asXp(plan, shown - first));
           }
         });
-        if (stopped) break;
-        // (Landing exactly on a level's end going up reaches the next level, as levelOf and rankView count it: 57 + 23 of 80 is the next
-        // division at 0, never "80 / 80" (Eric, Dec 17). Going down, exactly 0 stays in the level.)
-        const reached = dir > 0 && stop === edge;
-        if (stop === to && !reached) break;
-        // A level (or a division) reached, or a division lost (RP down): the flash and the pop going up; the label; then on from the
-        // bar's other end.
-        level += dir;
-        const at = dir > 0 ? level * plan.per : level * plan.per + plan.per - 1;
-        // (A new tier (Eric, Dec 16): the bar full, then the rank-up over the page in place of the emblem's change; the new rank under it
-        // as it closes, and on.)
-        const newTier = dir > 0 && !!plan.up && !!plan.tier && plan.tier(at) !== plan.tier(at - 1);
-        if (newTier) {
-          await wait(FX.rankUpWaitMs);
-          if (stopped) return;
-          await opts.current.onUp({ from: ladderView(at - 1), to: ladderView(at) });
-          if (stopped) return;
-          label(st, at);
-        } else {
-          if (dir > 0) {
-            refs.box.current?.classList.remove("es-lvl");
-            void refs.box.current?.offsetWidth;
-            refs.box.current?.classList.add("es-lvl");
-            if (refs.pop.current) refs.pop.current.textContent = `${plan.label(at)}!`;
-            sound("acLevel");
-            if (plan.kind === "xp") opts.current.onLevel();
-            // (A division up: its new emblem's one small bounce, Eric, Dec 16.)
-            if (plan.kind === "rp") bounce(refs.emblem.current);
-          }
-          label(st, at);
-          await wait(FX.levelMs);
-        }
-        start = dir > 0 ? level * plan.per : level * plan.per + plan.per;
-        if (refs.fill.current) refs.fill.current.style.transform = `scaleX(${dir > 0 ? 0 : 1})`;
-        if (stop === to) {
-          // (Landed exactly on the edge: the new level's empty bar, at 0.)
-          setNow(st, 0);
-          break;
-        }
+        if (stopped) return;
       }
-      if (stopped) return;
       sound("xpDing");
     };
 
@@ -679,14 +640,6 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
         if (!st.plan.still && st.plan.earned !== 0) await wait(FX.holdMs);
         await lob(st);
         await fill(st);
-        // (A still rank that went up a tier: its rank-up in its turn, then the new rank on the plate.)
-        if (!stopped && st.plan.still && st.plan.up) {
-          await wait(FX.rankUpWaitMs);
-          if (stopped) return;
-          await opts.current.onUp(st.plan.up);
-          if (stopped) return;
-          stillUp(st);
-        }
       }
       if (stopped) return;
       // (The coins when the XP fill ends: the eye goes XP, then coins.)
@@ -715,7 +668,12 @@ export interface EndRp {
   change: RankChange | null | undefined;
   /** Your rank now, for a game with no change. */
   now: RankView | null;
+  /** An unranked game (Dec 17): why it didn't count for rank ("Only 3 games a day with the same person are ranked."). */
+  unranked?: string | null;
 }
+
+/** An unranked game's line in the RP spot, over its reason (Dec 17). */
+export const UNRANKED_LINE = "This game didn't count for rank.";
 
 /**
  * The rewards of every end screen, in order (Eric's mockup B on every end page, Dec 13): one spot for the earned numbers (ranked: "RP
@@ -783,8 +741,10 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
   // no empty rows kept), so the stack settles before anything counts, never while a bar fills.)
   const ready = xp !== undefined && moves !== null && (!rp || rp.change !== undefined);
   const xpP = xpPlan(xp, waited);
-  const rpP = rp ? rpPlan(rp.change ?? null, rp.now) : null;
-  const steps: Step[] = [...(rpP ? [{ plan: rpP, slot: rpSlotRef, refs: rpRefs }] : []), { plan: xpP, slot: xpSlot, refs: xpRefs }];
+  const rpP = rp ? rpPlan(rp.change ?? null, rp.now, rp.unranked) : null;
+  const rpStep: Step[] = rpP ? [{ plan: rpP, slot: rpSlotRef, refs: rpRefs }] : [];
+  // (RP first, then XP in its place; an unranked game's line last, so the spot ends on why it didn't count.)
+  const steps: Step[] = rpP?.note ? [{ plan: xpP, slot: xpSlot, refs: xpRefs }, ...rpStep] : [...rpStep, { plan: xpP, slot: xpSlot, refs: xpRefs }];
   const [ended, setEnded] = useState(false);
   useEndSequence({
     ready,
@@ -813,16 +773,22 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
   });
   const why = xp === undefined ? null : xp === null ? none : xp.none ? XP_NONE_LINES[xp.none] : null;
   const parts = xp === undefined ? "Counting your XP…" : counted ? xpShownParts(xp.parts).map((p) => (p.xp === null ? p.label : `${p.label} +${fmt(p.xp)}`)).join(" · ") : "";
-  const rpWhy = rp && rp.change === undefined ? null : rpP?.still ? (rp!.change?.placed ? "Placed!" : rpP.label(0)) : null;
-  // (The RP slot only for a rank that counts RP: decided as the screen first draws, from the change if it's here, else your rank now. A
-  // placement game or a top tier has only its card, which says where you are (Nov 25: no "Placement 1/5" line over the same card).)
-  const [rpSlot] = useState(() => !!rp && !(rp.change === undefined ? !rp.now || !!rp.now.placement || rp.now.division === null : rpPlan(rp.change, rp.now).still));
+  const rpWhy = rp && rp.change === undefined ? null : rpP?.still ? (rpP.note ? UNRANKED_LINE : rp!.change?.placed ? "Placed!" : (rpP.title ?? null)) : null;
+  // (The RP slot only for a rank that counts RP (a top tier's too, since Dec 17) or an unranked game's line: decided as the screen first
+  // draws, from the change if it's here, else your rank now. A placement game has only its card, which says where you are (Nov 25: no
+  // "Placement 1/5" line over the same card).)
+  const [rpSlot] = useState(() => {
+    if (!rp) return false;
+    if (rp.change === undefined) return !!rp.now && !rp.now.placement;
+    const p = rpPlan(rp.change, rp.now, rp.unranked);
+    return !p.still || !!p.note;
+  });
   const questLine = yours === false ? "Sign in to do quests." : xp === undefined || ((counted || day) && !moves) ? "Checking your quests…" : day ? "No quests right now." : "No quests this game.";
   return (
     <div class="es-rewards" ref={root} data-es="wait" data-testid="es-rewards">
       {/* (One spot: RP's number, then XP's in its place, the two drawn in one cell so it keeps one size: the sequence sets which shows.) */}
       <div class="es-spot" ref={spot} data-show={rpP && rpSlot ? "rp" : "xp"} data-testid="es-spot">
-        {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? "Updating your rank…" : ""} games={!!rpP.games} />}
+        {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? "Updating your rank…" : (rpP.note ?? "")} games={!!rpP.games} unranked={!!rpP.note} />}
         <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} over={xpOver} />
       </div>
       {middle?.(hopAt)}

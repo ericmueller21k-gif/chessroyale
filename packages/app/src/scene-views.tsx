@@ -67,7 +67,7 @@ const goldRank = (rp = 0) => rankView({ games: 40, ladder: 1005 + rp });
  * A won game's rank change for the rank-up scenes (Eric, Dec 16: "testable at any rank"): from a ladder, by `points`; `place`, where the new
  * ladder stands among the top ladders (a top tier's).
  */
-type RankMove = { from: number; points: number; place?: number };
+type RankMove = { from: number; points: number; place?: number; fromPlace?: number; unranked?: true };
 const RANK_MOVES = {
   // Gold III 45 → Gold II 15: a division up.
   division: { from: 1005, points: 50 },
@@ -79,6 +79,14 @@ const RANK_MOVES = {
   tierExact: { from: 1177, points: 23 },
   // Radiant I 70 → Pearlescent 10 (300th of the top ladders).
   top: { from: 2790, points: 20, place: 300 },
+  // Radiant I 70 → Transcendent 10 (50th): Radiant I fills, the rank-up, then the top tier's 10 RP (Dec 17, the ranked playtest's F07).
+  topIn: { from: 2790, points: 20, place: 50 },
+  // Transcendent 6 → Radiant I 65, a loss: its 6 RP down to 0, then Radiant I at 79, counting down (F07).
+  topOut: { from: 2806, fromPlace: 50, points: -21 },
+  // Gold II 10 → Gold III 64, a loss: Gold III shown at 79 at once, then counting down (F13).
+  divisionDown: { from: 1050, points: -26 },
+  // Gold III 45, the same pair's 4th game today: unranked, the rank as it stands and why (F02).
+  unranked: { from: 1005, points: 0, unranked: true },
 } satisfies Record<string, RankMove>;
 
 /** Scholar's mate, the game a 1 v 1's end page steps through. */
@@ -105,7 +113,7 @@ const ETCHED: Record<"w" | "b", WornEtching[]> = {
 
 /** A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. */
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
-  const before = move ? rankView({ games: 40, ladder: move.from }) : goldRank();
+  const before = move ? rankView({ games: 40, ladder: move.from, place: move.fromPlace }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
   const etch = step === "etch" || step === "etchLive";
   const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
@@ -163,9 +171,10 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       end: over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
       outcome: over
         ? {
-            change: { before: you.rank, after, points: move ? move.points : step === "win" ? 18 : -16, placed: false },
+            change: move?.unranked ? null : { before: you.rank, after, points: move ? move.points : step === "win" ? 18 : -16, placed: false },
             coins: step === "win" ? 30 : 10,
             xp,
+            ...(move?.unranked ? { unranked: true } : {}),
           }
         : null,
       gone: null,
@@ -496,6 +505,10 @@ export const VIEWS: Record<string, () => VNode> = {
   duelTopUp: () => <DuelScene step="win" move={RANK_MOVES.top} />,
   duelDivisionExact: () => <DuelScene step="win" move={RANK_MOVES.divisionExact} />,
   duelTierExact: () => <DuelScene step="win" move={RANK_MOVES.tierExact} />,
+  duelTopIn: () => <DuelScene step="win" move={RANK_MOVES.topIn} />,
+  duelTopOut: () => <DuelScene step="loss" move={RANK_MOVES.topOut} />,
+  duelDivisionDown: () => <DuelScene step="loss" move={RANK_MOVES.divisionDown} />,
+  duelUnranked: () => <DuelScene step="win" move={RANK_MOVES.unranked} />,
   bossWin: () => (
     <GameFrame nav={NO_NAV}>
       <BossScene end="win" />

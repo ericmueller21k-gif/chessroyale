@@ -5,7 +5,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
-import { controlLabel, duelControl, type RankView } from "@chessroyale/core";
+import { RANKED_1V1, controlLabel, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
 import { Board } from "../components/Board.tsx";
@@ -22,7 +22,7 @@ import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
 import { clockAt, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
-import { account } from "../account.ts";
+import { account, fetchProfile } from "../account.ts";
 import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
@@ -253,6 +253,32 @@ function calledOff(end: DuelEnd, you: Color, them: string, left?: DuelConduct, o
   if (end.reason === "no_show") return mine ? `You didn't arrive in time.${free}` : `Your opponent didn't arrive.${free}`;
   if (end.reason === "no_first_move" && about === end.by) return (mine ? "Your first move didn't come in time." : `${them}'s first move didn't come in time.`) + free;
   return (mine ? "You left before the first moves." : `${them} left before the first moves.`) + free;
+}
+
+/**
+ * Why an unranked game didn't count, for its end page (Dec 17, the ranked playtest's F02), as the server decides it (duel-do.ts,
+ * ranked.ts recordDuel): a test's clock on the live server, which pays no XP either; otherwise the same two players past their day's ranked
+ * games (RANKED_1V1.pair; the Handbook says it the same way).
+ */
+export function unrankedWhy(o: Pick<DuelOutcome, "xp">): string {
+  return o.xp ? `Only ${RANKED_1V1.pair.gamesPerDay} games a day with the same person are ranked.` : "Test games are never ranked.";
+}
+
+/**
+ * The other player's rank once the game's result has landed (Dec 17, the ranked playtest's F17): their profile, read once, so a computer's
+ * end page shows their new rank in their strip. Null until it comes, or if it can't (their rank as the game began stays).
+ */
+function useTheirRankNow(uid: string | null, landed: boolean): RankView | null {
+  const [rank, setRank] = useState<RankView | null>(null);
+  useEffect(() => {
+    if (!landed || !uid) return;
+    let live = true;
+    fetchProfile(uid)
+      .then((p) => live && p.ranked1v1?.rank && setRank(p.ranked1v1.rank))
+      .catch(() => undefined);
+    return () => void (live = false);
+  }, [landed, uid]);
+  return rank;
 }
 
 /** Your rank after the game (an admin's `?rank=` in its place), or null: none to show (yet). */
@@ -692,18 +718,28 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
   const them = other(you);
   const tone = resultTitle(end, you) === "You won" ? "win" : resultTitle(end, you) === "You lost" ? "loss" : "draw";
   const o = snap.outcome;
-  // (The rank's change: coming until the outcome; none for an unranked game or one fair play holds: your rank as it stands. A Weekly
-  // Cup game has no rank slot at all: it's never rated.)
+  // (The rank's change: coming until the outcome; none for an unranked game or one fair play holds: your rank as it stands, and for an
+  // unranked game why it didn't count (Dec 17). A Weekly Cup game has no rank slot at all: it's never rated.)
   const change = o ? (o.unranked ? null : o.change) : undefined;
-  const now = o?.unranked ? null : ranked1v1Rank();
+  // (An unranked game moved nothing: your rank as the game began is your rank as it stands.)
+  const now = o?.unranked ? yourRankShown(snap.players[you].rank) : ranked1v1Rank();
   const steps = useSteps(snap.moves);
+  // (The strips on a computer (Dec 17, F17): each player's rank once the result has landed, never the one from the game's start beside the
+  // panel's new one. Yours from your outcome; theirs from their profile.)
+  const ranked = !snap.town && !snap.bot;
+  const theirs = useTheirRankNow(ranked && computer ? snap.players[them].uid : null, !!o && !o.unranked);
+  const mine = rankAfter(snap);
+  const side = (c: Color): DuelSide => {
+    const r = c === you ? mine : theirs;
+    return r ? { ...snap.players[c], rank: r } : snap.players[c];
+  };
   const orientation = you === "w" ? "white" : "black";
   const head = <EndHeadline title={tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o, !!snap.event)} tone={tone} plain />;
   const rewards = (
     <EndRewards
       xp={o ? (o.xp ?? null) : undefined}
       none={o?.unranked && !snap.event ? XP_NONE_LINES.test : undefined}
-      rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now: o?.unranked ? null : now }}
+      rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now, unranked: o?.unranked ? unrankedWhy(o) : null }}
     />
   );
   // A computer (and a sideways tablet, which has its layout): the chat in its own window, opened from "Open chat" at Home's bottom right
@@ -749,9 +785,9 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
       <DuelWide
         class=" over dv-ended"
         exit={exit}
-        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
+        top={<DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
         board={<Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false} />}
-        bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
+        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
       />
     );
@@ -770,11 +806,11 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
           <MatchMenu exit={exit} />
         </div>
         <div class="board-area">
-          <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
+          <DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
           <div class="board-row">
             <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false} />
           </div>
-          <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />
+          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />
         </div>
         {endCol}
       </div>
