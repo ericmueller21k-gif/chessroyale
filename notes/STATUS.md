@@ -1882,8 +1882,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   2. DONE: runbook → PR #1447 (draft, hold), packet notes/review/4-runbook.md. Session archived.
   3. DONE: load test → PR #1450 (hold); packet notes/review/5-load-test.md. HEADLINE: 677/1000 failed, D1 overloaded (a new guest's /api/me = 37 statements; schemaRun feedback loop accounts.ts:566). 9 proposed fixes in the report: Eric picks.
      (was: load test 1,000 on staging (Opus high; load-test-1000.md; up/run/down, one run, Eric OK'd a small cost).
-  4. RUNNING: security headers (Opus xhigh; security-headers.md).
-  5. Then fair-play gaps (Opus xhigh; fairplay-gaps.md; audit first, up to four branches claude/fp-*).
+  4. DONE: security headers → PR #1451 (draft, full-e2e, hold); packet notes/review/3-*. Open for Eric: iOS 15 loses device engines (no 'wasm-unsafe-eval' in Safari 15) vs 'unsafe-eval'; check Bot Fight Mode / Web Analytics injection before merge.
+     (was: security headers (Opus xhigh; security-headers.md).
+  5. RUNNING: fair-play gaps (Opus xhigh; fairplay-gaps.md; audit first, up to four branches claude/fp-*).
 - #1448 run on 0e31fc68: 1440 passed, 0 failed, 1 FLAKY unrelated: e2e/xp.spec.ts:467 (phone), "a tap anywhere but a button skips…" expected +170 got +470 (xp.spec.ts:483). Looks like leftover XP state, not the trade code. Fix at its cause before #1448 merges (rule: merge on 0 flaky).
 - full-e2e label on: trade-reversal, throwaway-emails, security-headers, fp-*.
 
