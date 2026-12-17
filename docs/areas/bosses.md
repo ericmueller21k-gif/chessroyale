@@ -1085,8 +1085,8 @@ below):
   strike (`kingAttack`, never the save's default slashes), a defeat that collapses (his `defeat`, then `loops.defeat` where he has one:
   `showing` plays it after a one-shot of the same name) and a nervous `rattled` under `mood` (3+ pawns down). New ones stay inside the
   figure's old rest bounds, so its bar and side numbers don't move. Checked in boss-character.test.ts ("his three moments"). And his own
-  victory (Dec 17), looping on the result screen: Big Boy's happy dance (`bigboyYay`), Chandy's rifle raised with a bellow then
-  `victoryLoop`, the Hidden Boss's laugh (`loops.victory`); his hurt is his `consult`.
+  victory (Dec 17): its sounds once in `victory`, then a silent `loops.victory` on the result screen: Big Boy's happy dance (`bigboyYay`,
+  `victoryLoop`), Chandy's fists pumped with a bellow (`victoryLoop`), the Hidden Boss's laugh (`laughLoop`); his hurt is his `consult`.
 - **A boss's attack on a king** (Eric, Oct 10; Hollow's first, Alfil's Oct 17, Boingo's, Sawyer's and Wrangler's Oct 18;
   Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King (his since Dec 17, for the loss screen only: his slam, the book shut on the king at arm's length, `pageHit`); Chandy's, Birdie's and the
   Stranger's Nov 28, `characters/king-strikes.ts`, in the God King's save and on the loss screen only, not at their mate; each drawn
@@ -1320,9 +1320,9 @@ top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss
   (`CHANDY_SHOT_LINES`), never "Upgrade online." (now the upgrade window's alone); a lock is pointed from where he stands, his bar or
   beside the board (`lockMoment`: `pm-stay`, his `point` in place), never a jump to the board's corner; his meter's moves on a phone
   cast in his own frame's shape at his bar's size (kits.ts `castFit`, PowerParts.tsx `Cast`/`casterSide`, styles.css `.pm-fit`), whole
-  over the board's top on the side away from what they hit, facing it (was squeezed into the shared 72:94 box). His victory (Dec 17): the
-  rifle raised high, a bellow (`chandyBellow`), then pumped (`victoryLoop`); in a phone's bar it stays slung, both fists pumping
-  (`CHANDY_BAR`), so it never crosses his name column. Every figure that rests in
+  over the board's top on the side away from what they hit, facing it (was squeezed into the shared 72:94 box). His victory (Dec 17): both
+  fists pumped, a bellow (`chandyBellow`), then a silent `victoryLoop`, the rifle slung at every stage everywhere: raised, it reached past
+  his rest box beside the board and into your pawn's gap on the result screen. Every figure that rests in
   a loop it has no drawing for (his thinking, smug) rests in the kit's own idle, at his rifle's stage (BossCharacter.tsx
   `showing`), and a phone's cast ends in it too: the bare rifle no longer shows while he thinks.
 - **Birdie** (Nov 23; rules 2026-11-23-birdie-rules.md, his fall 2026-11-23-birdie-fall.md, art 2026-11-23-birdie-art.md): rules

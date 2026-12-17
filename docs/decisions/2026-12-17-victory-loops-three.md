@@ -1,9 +1,11 @@
 # Big Boy, Chandy and the Hidden Boss: their own celebrations (Dec 17, 2026)
 
-Eric, Dec 17: every boss has its own celebration on the end screens, when you beat it and when it beats you.
+Eric, Dec 17: every boss has its own celebration on the end screens. Each `victory` sounds once, then `loops.victory` repeats silently.
 
-- **Big Boy:** a happy dance, arms up, with a new "yay!" (`bigboyYay`). His feet stay down: his bar test caps him at his idle's wave.
-- **Chandy:** the rifle raised high and a new bellow (`chandyBellow`), then `victoryLoop`. In a phone's bar the rifle stays slung and
-  both fists pump, since raised it would cross his name column and reach the screen's top.
-- **Hidden Boss:** hurt is his `consult`, and `loops.victory` is his laugh. His new loss-screen attack is his slam at arm's length,
-  so only the book reaches the king. It has no lines, since his lines are real quotes. His child form has none.
+- **Big Boy:** a happy dance with a new "yay!". He sways only to our left, so his raised arm stays inside his rest.
+- **Chandy (the director's call):** the raised rifle went past his rest box beside the board and into your pawn's gap on the
+  result screen at stages 1-5. The sizing rule stays as it is: no OVER_BOARD entry and no SIDE_REACH change.
+  His victory uses his phone bar's slung pose everywhere: both fists pumping, with a new bellow.
+  The raised rifle fit nowhere he stands, so it is gone.
+  At every stage his victory stays inside his idle's box.
+- **Hidden Boss:** hurt is his `consult`; his loss-screen attack slams his book, with no lines (his are real quotes). His child form has none.
