@@ -12,6 +12,12 @@ import { lockerState } from "./locker.ts";
 import { marksOf, rankOf } from "./ranked-schema.ts";
 export { marksOf, rankedLeaves } from "./ranked-schema.ts";
 import { seatName } from "./text-filter.ts";
+import { cond } from "./ledger.ts";
+import { countStatements } from "./scoresheets-store.ts";
+import { duelCounts } from "./scoresheets-count.ts";
+
+/** A 1 v 1's key for its etchings' counts (scoresheets-store.ts etching_games.game). */
+export const duelGameKey = (id: string) => `1v1:${id}`;
 import type { TestLadderMark } from "./test-ladder.ts";
 
 export interface RankedRow {
@@ -127,26 +133,33 @@ export interface FinishedDuel {
 export async function recordEventGame(sql: Sql, g: FinishedDuel & { event: NonNullable<FinishedDuel["event"]> }): Promise<void> {
   const [w, b] = await Promise.all([rankedRecordOf(sql, g.players.w), rankedRecordOf(sql, g.players.b)]);
   const who = "CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ?) THEN ? ELSE '" + DELETED_ID + "' END";
-  await sql.run(
-    `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre, event)
-     SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?`,
-    g.id,
-    g.players.w,
-    g.players.w,
-    g.players.b,
-    g.players.b,
-    g.control,
-    g.result,
-    g.reason,
-    g.moves.join(" "),
-    g.times.map((t) => Math.round(t)).join(","),
-    g.away?.some((n) => n > 0) ? g.away.join(",") : null,
-    g.startedAt,
-    g.endedAt,
-    randomToken(9),
-    JSON.stringify({ w: preOf(w.record), b: preOf(b.record) }),
-    g.event.id,
-  );
+  const nonce = randomToken(9);
+  // (Scoresheets, Dec 17: each side's counts in the same batch, only with this call's row (its nonce): a second call writes neither.)
+  const counts = duelCounts(g);
+  const mine = cond("EXISTS (SELECT 1 FROM ranked_1v1_games WHERE id = ? AND nonce = ?)", g.id, nonce);
+  await sql.batch([
+    stmt(
+      `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre, event)
+       SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?`,
+      g.id,
+      g.players.w,
+      g.players.w,
+      g.players.b,
+      g.players.b,
+      g.control,
+      g.result,
+      g.reason,
+      g.moves.join(" "),
+      g.times.map((t) => Math.round(t)).join(","),
+      g.away?.some((n) => n > 0) ? g.away.join(",") : null,
+      g.startedAt,
+      g.endedAt,
+      nonce,
+      JSON.stringify({ w: preOf(w.record), b: preOf(b.record) }),
+      g.event.id,
+    ),
+    ...(["w", "b"] as const).flatMap((c) => countStatements(g.players[c], duelGameKey(g.id), g.endedAt, counts[c], mine)),
+  ]);
 }
 
 /** A side's hidden rating, deviation and games before a game, as fair play's 1 v 1 checks keep them (`pre`). */
@@ -303,6 +316,9 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
       }
       outcome[c] = { change, coins: 0, ...(unranked ? { unranked: true } : {}), ...(leaving ? { conduct: { kind: "leave" as const, rp: fee } } : {}) };
     }
+    // Scoresheets (Dec 17): what each side's own moves added to their worn etchings, only with this recording's game row (its nonce).
+    const counts = duelCounts(g);
+    for (const c of ["w", "b"] as const) writes.push(...countStatements(g.players[c], duelGameKey(g.id), g.endedAt, counts[c], cond(mine, g.id, nonce)));
     // (A player whose account was deleted during the game is the shared id "deleted" in it, as in their other games.)
     const who = "CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ?) THEN ? ELSE '" + DELETED_ID + "' END";
     const gamesNow = "COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?), 0)";

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
 import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
@@ -125,6 +125,7 @@ import {
   type Wallet,
 } from "@chessroyale/chess/squads";
 import { seatName } from "./text-filter.ts";
+import { noteSquadsHalf } from "./scoresheets-count.ts";
 import { cleanTop, distanceFromVerdict, fallbackTop, topsAgree, verdictMovesOf } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
 import type { ModeSeat } from "./lobby.ts";
@@ -436,6 +437,12 @@ export interface SquadsRecord {
   /** XP (Nov 9): when the bracket began, and each person's own moves (halves they acted in) and when their last one went in. */
   bracketAt?: number;
   played?: Record<string, { moves: number; at: number }>;
+  /**
+   * Scoresheets (Dec 17; scoresheets-count.ts noteSquadsHalf): each person's stats from the moves that were theirs, as each half is played,
+   * by player id, in a lobby that may count (squadsRankedLobby's: matchmade, no test). Their reward's write adds their win and counts it
+   * on their worn etchings (squads-do.ts squadsEtch).
+   */
+  etch?: Record<string, GameStats>;
   /** The last time a person did anything here (when an idle or abandoned lobby closes). */
   activeAt: number;
   endedAt?: number;
@@ -1794,6 +1801,8 @@ export class SquadsCore {
     }
     if (present.size) this.r.squads = this.r.squads.map((sq) => ({ ...sq, players: sq.players.map((p) => (present.has(p.id) ? { ...p, misses: p.misses + 1 } : p)) }));
     const replaced = this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot && !was.has(p.id)).map((p) => p.id));
+    // Scoresheets (Dec 17): each person's own moves this half, from the boards as the half began, in a lobby that may count.
+    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, (id) => !!this.human(id));
     lm.m = out.match;
     lm.half = null;
     lm.state = "show";

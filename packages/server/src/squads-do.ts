@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant } from "@chessroyale/core";
+import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, emptyStats, gameEtchings, withResult, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
@@ -10,7 +10,7 @@ import { crowdInviteOpen } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
 import { openLobbyCode } from "./codes.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
-import { d1Sql, ensureSchema, grantReward, recordResult, type Sql } from "./accounts.ts";
+import { d1Sql, ensureSchema, grantReward, recordResult, type ResultEtch, type Sql } from "./accounts.ts";
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
@@ -1124,7 +1124,7 @@ export async function writeRewardQueue(
       if (whole) {
         // (Its rank's time is its row's: kept with it.)
         if (rank) r.queuedAt ??= now;
-        const out = await writeReward(sql, rec.code, rec.createdAt, r, now, signedInOnly, paused, !!rec.unvouched?.[r.squadId], { moves: rec.fair?.[r.playerId] ?? [], mail }, rank);
+        const out = await writeReward(sql, rec.code, rec.createdAt, r, now, signedInOnly, paused, !!rec.unvouched?.[r.squadId], { moves: rec.fair?.[r.playerId] ?? [], mail }, rank, squadsEtch(rec, r));
         if (rec.fair?.[r.playerId]) {
           delete rec.fair[r.playerId];
           rec.fairV = (rec.fairV ?? 0) + 1;
@@ -1186,6 +1186,21 @@ export function squadsRankOf(rec: Partial<Pick<SquadsRecord, "code" | "auto" | "
   return { entrants, leave: !!r.resigned, penalties: ranks.penalties, settled: squadsSettled({ phase: rec.phase, placed: rec.placed }, entrants, r.squadId, r.placement) };
 }
 
+/**
+ * Scoresheets (Dec 17; docs/areas/scoresheets.md): one reward's counts, or undefined when it doesn't count: a lobby that may count
+ * (squadsRankedLobby: matchmade, no test), its squad's match not resting on its own party's devices (`unvouched`), another squad with a
+ * person in it, and a results row to go with (`recorded`). Their own moves (SquadsRecord.etch) and a win (1st). Keyed by the lobby and
+ * when it was made, as its results.
+ */
+export function squadsEtch(rec: Partial<Pick<SquadsRecord, "code" | "createdAt" | "auto" | "test" | "testUsed" | "squads" | "unvouched" | "etch">>, r: SquadsReward): ResultEtch | undefined {
+  if (!r.recorded || !squadsRankedLobby({ auto: !!rec.auto, test: rec.test, testUsed: rec.testUsed }) || rec.unvouched?.[r.squadId]) return undefined;
+  // (A person: a seat with a party (a bot's has none), not handed to a bot.)
+  const others = (rec.squads ?? []).some((sq) => sq.id !== r.squadId && sq.players.some((p) => p.partyId !== null && !p.replacedByBot));
+  if (!others) return undefined;
+  const counts = gameEtchings(withResult(rec.etch?.[r.playerId] ?? emptyStats(), { won: r.placement === 1 && !r.resigned && !r.abandoned }));
+  return Object.keys(counts).length ? { game: `${rec.code}:${rec.createdAt}`, counts } : undefined;
+}
+
 /** A reward's row counts for its rank (the profile's "Ranked", not "Casual"): another squad with a person to compare with. */
 const countsFor = (rank: SquadsRankWork, r: SquadsReward) => rank.entrants.some((q) => q.id !== String(r.squadId) && q.people.length > 0);
 
@@ -1214,6 +1229,7 @@ export async function writeReward(
   unvouched = false,
   fair: { moves: readonly FairMove[]; mail?: CaseMailer } = { moves: [] },
   rank: SquadsRankWork | null = null,
+  etch?: ResultEtch,
 ): Promise<Outcome | null> {
   if (!r.userId) return null;
   const at = r.queuedAt ?? now;
@@ -1251,8 +1267,8 @@ export async function writeReward(
       // The Squads rank (PR 4; the review of #1116, S1): the row goes in now, waiting for its rank (rp null), labeled as it should end
       // ("Ranked" when another squad with a person is there to compare with and fair play doesn't hold them) and marked held as theirs is.
       const held = !(await eligibleForRanked(sql, r.userId));
-      await recordResult(sql, r.userId, { ...result, ranked: countsFor(rank, r) && !held, held }, at, { since: created }, { pre: [], rp: null, waits: true });
-    } else await recordResult(sql, r.userId, result, at, { since: created });
+      await recordResult(sql, r.userId, { ...result, ranked: countsFor(rank, r) && !held, held }, at, { since: created }, { pre: [], rp: null, waits: true }, etch);
+    } else await recordResult(sql, r.userId, result, at, { since: created }, undefined, etch);
     // (A finished game: maybe the Welcome Crate, once ever: welcome.ts.)
     await grantWelcomeCrate(sql, r.userId, now).catch(() => false);
   }

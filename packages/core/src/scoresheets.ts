@@ -333,29 +333,34 @@ export const emptyStats = (): GameStats => ({
  */
 export function gameStats(moves: readonly EtchMove[], result: { won?: boolean; bossBeaten?: boolean } = {}): GameStats {
   const s = emptyStats();
-  for (const m of moves) {
-    const mover = PIECE[m.piece];
-    if (!mover) continue;
-    s.moves[mover]++;
-    if (m.castle) s.moves.rook++;
-    if (m.captured && PIECE[m.captured]) {
-      const t = PIECE[m.captured] as Taken;
-      s.taken[t]++;
-      s.by[mover]++;
-      s.takenWith[`${t}:${mover}`] = (s.takenWith[`${t}:${mover}`] ?? 0) + 1;
-    }
-    if (m.enPassant) s.enPassant++;
-    if (m.promotion) {
-      s.promotions++;
-      if (m.promotion !== "q") s.underpromotions++;
-    }
-    for (const c of new Set(m.checkers ?? [])) if (PIECE[c]) s.checks[PIECE[c]]++;
-    if (m.mate) s.mates++;
+  for (const m of moves) addMove(s, m);
+  return withResult(s, result);
+}
+
+/** One more of the player's moves into their stats (a crowd's match adds each of their picks the crowd played, as it's played). */
+export function addMove(s: GameStats, m: EtchMove): GameStats {
+  const mover = PIECE[m.piece];
+  if (!mover) return s;
+  s.moves[mover]++;
+  if (m.castle) s.moves.rook++;
+  if (m.captured && PIECE[m.captured]) {
+    const t = PIECE[m.captured] as Taken;
+    s.taken[t]++;
+    s.by[mover]++;
+    s.takenWith[`${t}:${mover}`] = (s.takenWith[`${t}:${mover}`] ?? 0) + 1;
   }
-  if (result.won) s.wins = 1;
-  if (result.bossBeaten) s.bosses = 1;
+  if (m.enPassant) s.enPassant++;
+  if (m.promotion) {
+    s.promotions++;
+    if (m.promotion !== "q") s.underpromotions++;
+  }
+  for (const c of new Set(m.checkers ?? [])) if (PIECE[c]) s.checks[PIECE[c]]++;
+  if (m.mate) s.mates++;
   return s;
 }
+
+/** A game's result on its stats: a win, a boss beaten (each counts once a game). A copy: the stats given are left as they are. */
+export const withResult = (s: GameStats, result: { won?: boolean; bossBeaten?: boolean }): GameStats => ({ ...s, wins: result.won ? 1 : s.wins, bosses: result.bossBeaten ? 1 : s.bosses });
 
 /** An etching's counts: `count` (a Transcendent's captures), and a Transcendent's `moves` and `checks` (0 for any other). */
 export interface EtchCounts {

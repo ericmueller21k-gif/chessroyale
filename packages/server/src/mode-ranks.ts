@@ -16,7 +16,7 @@
  *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
  */
 import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
-import { recordResult, stmt, type MatchResult, type Sql, type Stmt } from "./accounts.ts";
+import { recordResult, stmt, type MatchResult, type ResultEtch, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 import type { ModeSeat } from "./lobby.ts";
 import type { SquadsRecord } from "./squads-lobby.ts";
@@ -79,6 +79,8 @@ export interface CrowdRankWork {
   penalties: boolean;
   /** Fair play holds their results (in review or banned): their rank doesn't move (a leave is still marked, as 1 v 1's). */
   held: boolean;
+  /** Scoresheets' counts (Dec 17), written with the result row. */
+  etch?: ResultEtch;
 }
 
 /** What `recordModeResult` needs for one person's rank in any mode: their change from their own row read fresh, and how they left. */
@@ -92,6 +94,8 @@ export interface ModeRankWork {
   held: boolean;
   /** Their matchmade party in the lobby (a 50 v 50's, kept on the result for Rank Protection; null or left out: none). */
   party?: string | null;
+  /** Scoresheets' counts (Dec 17), written with the result row (accounts.ts recordResult). */
+  etch?: ResultEtch;
 }
 
 /** The key of one person's mode result: its lobby code and its time (results.lobby and played_at), stored as their row's last_match. */
@@ -181,6 +185,7 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
       held: work.held,
       // (Their matchmade party in this lobby, kept on the result: Rank Protection never pays a banned player's own party.)
       party: work.entrants.find((e) => e.id === work.playerId)?.party ?? null,
+      ...(work.etch ? { etch: work.etch } : {}),
     },
     tries,
   );
@@ -200,7 +205,7 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
   if (!LOBBY_CODE.test(r.lobby)) {
     console.log(`mode ranks: ${userId}'s result in "${r.lobby}" has no lobby code to key it: written unranked`);
     // (Not "Ranked" on the profile: nothing moved. The review of #1116, N2.)
-    await recordResult(sql, userId, { ...r, ranked: false }, at, { since });
+    await recordResult(sql, userId, { ...r, ranked: false }, at, { since }, undefined, work.etch);
     return null;
   }
   const key = matchKey(r.lobby, at);
@@ -217,13 +222,13 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
     if (!done || !fresh) {
       // Nothing to move: the result alone, and a leave's mark (no fee) only with it.
       const pre = leaving && fresh && counted ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
-      await recordResult(sql, userId, r, at, { since }, { pre, rp: null, party: work.party ?? null });
+      await recordResult(sql, userId, r, at, { since }, { pre, rp: null, party: work.party ?? null }, work.etch);
       return null;
     }
     const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
     const write = rankWrite(mode, userId, key, next, fresh.record, `NOT ${RESULT_IN}`, userId, r.lobby, since);
     const pre = [write, ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : [])];
-    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null });
+    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null }, work.etch);
     // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
     if (await resultIn()) return { next, change };
     // (The account went meanwhile: nothing will go in.)

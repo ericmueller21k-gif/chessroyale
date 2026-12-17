@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
-import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
+import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
 import { payTickets, useTowerItem } from "./tower-shop.ts";
 import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
@@ -15,7 +15,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -1049,6 +1049,22 @@ export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tow
   return owners.size <= 1 ? "alone" : null;
 }
 
+/**
+ * Scoresheets (Dec 17; docs/areas/scoresheets.md): one person's counts for a lobby's match, or undefined when it doesn't count: a lobby
+ * that may count (lobby.ts etchLobby: matchmade, no party, no test switch), not resting on one device's word (`unvouched`), with another
+ * account in it (a person alone with bots, a raid on your own: soloPayRoom's rule), and no result for nobody (the Hidden Boss's phase 2).
+ * Their picks the crowd played (LobbyRecord.etch), their win (their team's, or first place), and a raid won is a boss beaten too. Keyed
+ * by the lobby and when it was made, as its results.
+ */
+export function lobbyEtch(rec: LobbyRecord, p: Pick<PendingResult, "playerId" | "result">): ResultEtch | undefined {
+  if (!etchLobby(rec) || rec.unvouched || p.result.noResult || soloPayRoom(rec)) return undefined;
+  const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
+  if (new Set(sat.map((id) => rec.accounts?.[id] ?? id)).size < 2) return undefined;
+  const won = !p.result.abandoned && (p.result.teamWon === true || (p.result.teamWon === null && p.result.placement === 1));
+  const counts = gameEtchings(withResult(rec.etch?.[p.playerId] ?? emptyStats(), { won, bossBeaten: won && !!rec.overrides?.raid }));
+  return Object.keys(counts).length ? { game: `${rec.code}:${rec.createdAt}`, counts } : undefined;
+}
+
 /** What writing a lobby's results needs besides the record (Lobby.writeSome). */
 export interface SaveContext {
   sql: Sql;
@@ -1190,8 +1206,13 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
   // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
   // the same batch, and the plain insert then writes nothing. The review of #1111, S1.)
-  const ranked = entrants && me ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held }).then(() => true), false) : false;
-  if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since });
+  // Scoresheets (Dec 17): what their picks the crowd played added to their worn etchings, in the result's own batch (lobbyEtch).
+  const etch = lobbyEtch(rec, p);
+  const ranked =
+    entrants && me
+      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held, ...(etch ? { etch } : {}) }).then(() => true), false)
+      : false;
+  if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since }, undefined, etch);
   // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.
   if (p.battle) {
     const b = bossBattleStmt(p.userId, onlineBossBattle(rec, p), p.at);
