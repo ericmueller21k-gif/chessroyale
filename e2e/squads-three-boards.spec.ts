@@ -378,3 +378,41 @@ test("your turn snaps you live (Eric, Nov 9): stepped back with « while waiting
   await expect(page.locator(".sq-to-list")).toHaveAttribute("aria-label", `Turn order on board ${s.duty!.board + 1}`);
   await play(page, quiet(s.fen!));
 });
+
+test("a computer window from 1099 to 1366 px (Dec 17): the board never steps down as the window widens (448 px at 1100 × 700, was 320), the « » clear of the clocks under it, the frame's board where the votes' is, and \"You\" whole in the turn order", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's windows");
+  test.setTimeout(240_000);
+  const look = () =>
+    page.evaluate(() => {
+      const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      const clock = r(".sq-clockline");
+      const over = [...document.querySelectorAll(".board-area .history-nav .nav-btn")].some((b) => {
+        const n = b.getBoundingClientRect();
+        return n.left < clock.right && n.right > clock.left && n.top < clock.bottom && n.bottom > clock.top;
+      });
+      const you = document.querySelector<HTMLElement>(".sq-to-row.you .sq-to-name")!;
+      return { board: Math.round(r(".board-area .board-row > .board-wrap").width), top: Math.round(r(".board-area .board-row > .board-wrap").top), over, youCut: you.scrollWidth > you.clientWidth + 0.5 };
+    });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await named(page, "Tess");
+  await page.goto("/squads/test/relay?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic");
+  await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 40_000 });
+  // (The votes' board, in the frame: the match's starts in its place.)
+  const voteTop = await page.evaluate(() => Math.round(document.querySelector(".board-area .board-row > .board-wrap")!.getBoundingClientRect().top));
+  await page.getByRole("button", { name: "Skip votes" }).click();
+  await nextDuty(page);
+  await realNames(page);
+  // (Wider at one height, the board never smaller: 1302 × 768 is where the frame starts at that height.)
+  let last = { h: 0, board: 0 };
+  for (const [w, h] of [[1099, 700], [1100, 700], [1200, 700], [1301, 768], [1302, 768], [1366, 768]] as [number, number][]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(400);
+    const at = await look();
+    expect(at.over, `${w} × ${h}: « » over the clocks`).toBe(false);
+    expect(at.youCut, `${w} × ${h}: "You" cut`).toBe(false);
+    if (last.h === h) expect(at.board, `${w} × ${h}: the board ${at.board} px, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(last.board);
+    if (w === 1100) expect(at.board).toBeGreaterThanOrEqual(448);
+    if (w === 1366) expect(at.top).toBe(voteTop);
+    last = { h, board: at.board };
+  }
+});

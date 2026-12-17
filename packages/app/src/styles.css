@@ -21293,6 +21293,11 @@ button.sq-tiny {
   .sq-boards {
     --col: 560px;
   }
+  /* (A Relay's four matches on one line, Dec 17: at 768 × 1024 they wrapped three and one, and the turn order under the board got 77 px,
+     4 of its 8 rows. Each a little smaller where the window is too narrow for four at the phone's size; the board keeps its size.) */
+  .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
+    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 72px) / 12));
+  }
 }
 .sq-clockline {
   /* (Nov 4/Dec 4, Eric: names and clocks never move once placed: the sides sit outward of a middle slot that keeps its box,
@@ -22252,6 +22257,16 @@ button.sq-tiny {
     grid-row: 3;
     align-self: start;
     margin-top: 24px;
+    /* (Two rows of four, Dec 17: eight across the column's 280 px set the names in 9 px type, "Kniq…".) */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .screen.game.sq-game .sq-strip-name {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .screen.game.sq-game .sq-strip-chip .sq-clock {
+    font-size: 12px;
   }
   .screen.game.sq-game .sq-panel {
     grid-column: 2;
@@ -29428,8 +29443,10 @@ body.mo-on .mm-scrim {
   }
 }
 .sq-to-row {
+  /* (The last move's column: room for the longest SAN, "exd8=Q+", in the widest of the system fonts.) */
+  --sq-move: 6.3em;
   display: grid;
-  grid-template-columns: 4px minmax(0, 1fr) auto 6.3em;
+  grid-template-columns: 4px minmax(0, 1fr) auto var(--sq-move);
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -29465,6 +29482,14 @@ body.mo-on .mm-scrim {
 }
 .sq-to-row.you .sq-to-name {
   font-weight: 800;
+}
+/* Your row: "You" always whole (Dec 17: a computer's column showed "Y…" beside "Your turn · play now"), its words in the rest. */
+.sq-to-row.you {
+  grid-template-columns: 4px max-content minmax(0, 1fr) var(--sq-move);
+}
+.sq-to-row.you .sq-to-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sq-to-row.shown {
   outline: 1.5px solid var(--accent);
@@ -29543,6 +29568,8 @@ body.mo-on .mm-scrim {
     padding: 4px;
   }
   .sq-to-row {
+    /* (14 px type: "exd8=Q+" is at most 5.34em wide, so the names get the rest.) */
+    --sq-move: 5.4em;
     font-size: 14px;
   }
   .sq-to-badge {
