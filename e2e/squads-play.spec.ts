@@ -166,7 +166,7 @@ test("Pairs (a test lobby): your partner's pick shows live, both squads' tokens 
   if ((await next.seen()).out) await expect(page.locator(".sq-out .es-earned-xp .es-earned-why")).toHaveText("No XP: test game.");
 });
 
-test("the final (a test lobby): the whole squad votes, teammates' picks named on the board, copy one, lock in, the most picked plays", { tag: "@phone-only" }, async ({ page }) => {
+test("the final (a test lobby): the whole squad votes, teammates' picks named on the board, Lock in and every Copy whole on a small phone and in a computer's panel, copy one, lock in, the most picked plays", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(300_000);
   await testLobby(page, "final");
   const reveal = await watchFor(page, {
@@ -186,6 +186,30 @@ test("the final (a test lobby): the whole squad votes, teammates' picks named on
     return Object.entries(m.visible as Record<string, string>).find(([id]) => id !== sq.myId)?.[1] ?? null;
   });
   expect(theirs).not.toBeNull();
+  // Lock in, every Copy button and every name tag whole and on screen (Dec 17, the vote's fit): on a small phone (360 × 640, where the
+  // page can't scroll: the final's board smaller) and in a computer's 280 px panel (the tablet across: the list over the button).
+  for (const [width, height] of [[360, 640], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const on = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !!hit && el.contains(hit);
+          };
+          const lock = document.querySelector(".sq-lockin");
+          return {
+            lockIn: !!lock && on(lock),
+            copies: [...document.querySelectorAll(".sq-copy")].every(on),
+            cutRows: [...document.querySelectorAll(".sq-choice")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
+            tagsOff: [...document.querySelectorAll(".sq-pick-tag")].filter((e) => e.getBoundingClientRect().left < 0 || e.getBoundingClientRect().right > innerWidth).length,
+          };
+        }),
+      )
+      .toEqual({ lockIn: true, copies: true, cutRows: [], tagsOff: 0 });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await copy.click();
   await expect.poll(async () => (await seen(page)).mine).not.toBeNull();
   await page.getByRole("button", { name: "Lock in my vote" }).click();

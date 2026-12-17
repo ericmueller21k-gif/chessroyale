@@ -21620,7 +21620,7 @@ button.sq-tiny {
    above the screen's foot (at 360 × 640 the button was 29 px below it, the page can't scroll, and the squad's clock drains). */
 @media (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 362px));
+    width: min(100%, calc(var(--app-h) - 372px));
     min-width: 180px;
   }
 }
