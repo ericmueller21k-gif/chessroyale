@@ -5,20 +5,25 @@
  * stat marks, its Locker shell) and drawn with the game's own windows, item art, the rank-up's light (RankUp.tsx, end-screen.css `ru-*`)
  * and the crate's reveal card, so Eric sees them as they would look.
  * - The walrus's card in the town shop (shops.ts TOWN_SHOP.aside, board-cards.tsx `aside`): one buy and the odds. Then the forge's flow,
- *   in Eric's order: (1) the sword: a dull black-gray sword, struck by lightning, glowing, revealed in its tier's color; (2) your items
+ *   in Eric's order: (1) the sword (one of three designs, forge-swords.ts): a dull black-gray sword, the light building on it, revealed
+ *   in its tier's color; (2) your items
  *   (only the forgeable lit; the rest greyed in place with why), and on a full item the one to replace; (3) the sword comes down on the
  *   item (sparks, a clang) and the etching is named ("Gold · Rooks taken with a knight").
  * - The item card with its etchings (3 slots; "4/3" with a crate etching and a Transcendent), the end page's one line and its popup,
- *   the 1 v 1's pop by a player's name and the tap on a player's pawn; the first quest ("Play 5 games"), its rewards and the Starter
- *   Crate's reveal.
+ *   the 1 v 1's pop by a player's name and the tap on a player's pawn; the "Item Forger" quest (Play 5 games) among the dailies, its
+ *   rewards and the Forge Crate's reveal.
  * The scenes (scenes.ts `forge-*`) open each; scripts/forge-mockup.mjs takes the stills.
  */
+import { SWORD_H, SWORD_W, swordRuns, swordSilhouette, type SwordDesign, type SwordLook } from "./forge-swords.ts";
 import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { HUNCHESS_FINISH, frameClass, itemDef, itemName, sideOfPawn, tierInfo, SLOT_NAMES, type ItemInstance, type ItemLook } from "@chessroyale/core";
 import { Avatar, ItemArt, MythicCrateArt } from "./components/Items.tsx";
 import { Coin } from "./components/Coin.tsx";
+import { QuestRow } from "./components/QuestsOverlay.tsx";
+import { StreakTrack } from "./components/StreakTrack.tsx";
+import type { QuestView, StreakView } from "@chessroyale/core";
 import { NotTradeable, finishLine } from "./screens/Crates.tsx";
 import { OpenLayer } from "./crate-open/CrateOpenStage.tsx";
 import { maskVars } from "./crate-open/masks.ts";
@@ -302,69 +307,35 @@ export function ForgeCard({ coins = 1240, onClose }: { coins?: number; onClose?:
   );
 }
 
-// ---------------- (1) The sword: dull, struck by lightning, revealed in its tier's color ----------------
+// ---------------- (1) The sword: dull, the light builds on it, revealed in its tier's color ----------------
 
-/** The sword's colors: the dull one before, each tier's after (Transcendent's blade a prism). */
-const SWORD: Record<"dull" | EtchTier, { blade: string; edge: string; guard: string; gem: string }> = {
-  dull: { blade: "#4a4d53", edge: "#6a6d73", guard: "#34363b", gem: "#2a2b2f" },
-  silver: { blade: "#dfe5ec", edge: "#ffffff", guard: "#9aa3ad", gem: "#c9d1db" },
-  gold: { blade: "#f6d77a", edge: "#fff3c4", guard: "#b98a2e", gem: "#fff0a0" },
-  platinum: { blade: "#c6f3ee", edge: "#ffffff", guard: "#5fb8ae", gem: "#e0fffb" },
-  transcendent: { blade: "url(#fg-prism)", edge: "#ffffff", guard: "#8b5cf6", gem: "#67e8f9" },
-};
-/** The sword's outline, point up (its own 40 × 120 box): blade, guard, grip, pommel. */
-const SWORD_PATH = "M20 2 L27 14 L27 78 L36 78 L36 86 L24 86 L24 104 L28 108 L20 118 L12 108 L16 104 L16 86 L4 86 L4 78 L13 78 L13 14 Z";
-export function SwordArt({ look, cls = "" }: { look: "dull" | EtchTier; cls?: string }) {
-  const c = SWORD[look];
+/**
+ * The sword (forge-swords.ts: three designs on a 32 × 96 pixel grid, Eric picks one): `?sword=rook|knight|queen` in the address picks
+ * the design the flow shows; Rook's Guard otherwise.
+ */
+export function swordDesign(): SwordDesign {
+  const d = typeof location !== "undefined" ? new URLSearchParams(location.search).get("sword") : null;
+  return d === "knight" || d === "queen" ? d : "rook";
+}
+export function SwordArt({ look, design = swordDesign(), cls = "" }: { look: SwordLook; design?: SwordDesign; cls?: string }) {
   return (
-    <svg class={`fg-sword ${cls}`} viewBox="0 0 40 120" aria-hidden="true">
-      <defs>
-        <linearGradient id="fg-prism" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#c4b5fd" />
-          <stop offset="0.3" stop-color="#67e8f9" />
-          <stop offset="0.55" stop-color="#fde047" />
-          <stop offset="0.8" stop-color="#f9a8d4" />
-          <stop offset="1" stop-color="#a78bfa" />
-        </linearGradient>
-      </defs>
-      {/* The blade, its fuller (a line down its middle) and its lit edge. */}
-      <path d="M20 2 L27 14 L27 78 L13 78 L13 14 Z" fill={c.blade} stroke="#14161b" stroke-width="2.5" stroke-linejoin="round" />
-      <path d="M20 12 V74" stroke="#14161b" stroke-opacity="0.25" stroke-width="2" />
-      <path d="M15.5 15 V76" stroke={c.edge} stroke-width="2" stroke-linecap="round" />
-      {/* The guard, the grip and the pommel. */}
-      <path d="M4 78 H36 V86 H4 Z" fill={c.guard} stroke="#14161b" stroke-width="2.5" stroke-linejoin="round" />
-      <circle cx="20" cy="82" r="2.6" fill={c.gem} stroke="#14161b" stroke-width="1.2" />
-      <path d="M16 86 H24 V104 H16 Z" fill={look === "dull" ? "#2a2b2f" : "#5a3a1e"} stroke="#14161b" stroke-width="2.5" />
-      <path d="M16 91 H24 M16 96 H24 M16 101 H24" stroke="#14161b" stroke-opacity="0.4" stroke-width="1.5" />
-      <path d="M20 104 L28 109 L20 118 L12 109 Z" fill={c.guard} stroke="#14161b" stroke-width="2.5" stroke-linejoin="round" />
+    <svg class={`fg-sword ${cls}`} viewBox={`0 0 ${SWORD_W} ${SWORD_H}`} shape-rendering="crispEdges" aria-hidden="true">
+      {swordRuns(design, look).map((r, i) => (
+        <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
+      ))}
     </svg>
   );
 }
 /** The sword's shape as a mask (the light lies on it alone, as the rank-up's on its emblem). */
-const SWORD_MASK = (() => {
-  const u = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 120'><path d='${SWORD_PATH}' fill='black'/></svg>`)}")`;
+function swordMask(design: SwordDesign) {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${SWORD_W} ${SWORD_H}' shape-rendering='crispEdges'><path d='${swordSilhouette(design)}' fill='black'/></svg>`;
+  const u = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
   return { maskImage: u, WebkitMaskImage: u, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" };
-})();
-/** A lightning bolt, top to bottom of its box. */
-function Bolt({ i }: { i: number }) {
-  const pts = [
-    "30,0 18,44 32,44 12,100 26,100 8,160",
-    "14,0 26,40 12,46 30,96 16,100 28,160",
-    "22,0 10,50 26,52 14,104 30,106 18,160",
-  ][i % 3];
-  return (
-    <svg class={`fg-bolt fg-bolt-${i}`} viewBox="0 0 40 160" aria-hidden="true">
-      <polyline points={pts} fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="bevel" />
-      <polyline points={pts} fill="none" stroke="var(--ru-c)" stroke-width="2.4" stroke-linejoin="bevel" />
-    </svg>
-  );
 }
-/** The lightning's strikes (ms from the window's start), each a crack (the God King's bolt). */
-const BOLTS = [700, 1500, 2300] as const;
 
 /**
  * The sword's moment (the rank-up's: RankUp.tsx's window and its light, end-screen.css `ru-*`, in the forge's tier color): the dull sword
- * in the middle, three strikes of lightning, the light building on it until it's all light, the burst, and the sword in its tier's
+ * in the middle, the light shining onto it and building until it's all light (no lightning: Eric, Dec 16), the burst, and the sword in its tier's
  * color with its name ("GOLD FORGE"). A tap before the end jumps there; then "Pick an item".
  */
 function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: () => void; still?: number }) {
@@ -379,10 +350,7 @@ function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: () => vo
         a.currentTime = still;
       }
       if (still >= 3900) setShown(true);
-      return;
     }
-    const ts = BOLTS.map((at) => setTimeout(() => play("gkBolt"), at));
-    return () => ts.forEach(clearTimeout);
   }, []);
   const end = () =>
     root.current
@@ -391,6 +359,7 @@ function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: () => vo
       .forEach((a) => a.finish());
   const t = etchTier(tier);
   const name = `${t.name.toUpperCase()} FORGE`;
+  const mask = swordMask(swordDesign());
   return createPortal(
     <div
       ref={root}
@@ -426,18 +395,13 @@ function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: () => vo
           <div class="ru-emblems fg-swords">
             <span class="ru-emblem ru-old fg-sword-box">
               <SwordArt look="dull" />
-              <span class="ru-lit" style={SWORD_MASK} />
+              <span class="ru-lit" style={mask} />
             </span>
             <span class="ru-emblem ru-new fg-sword-box">
               <SwordArt look={tier} cls={tier === "transcendent" ? "fg-shiny" : ""} />
-              <span class="ru-lit" style={SWORD_MASK} />
+              <span class="ru-lit" style={mask} />
             </span>
           </div>
-          {BOLTS.map((at, i) => (
-            <span key={i} class="fg-strike" style={{ "--d": `${at}ms` }}>
-              <Bolt i={i} />
-            </span>
-          ))}
           <div class="ru-light ru-flash" />
         </div>
         <p class="ru-names">
@@ -787,48 +751,73 @@ export function EtchTapCard({ side }: { side: "w" | "b" }) {
   );
 }
 
-// ---------------- The first quest: "Play 5 games", its rewards and the Starter Crate ----------------
+// ---------------- The "Item Forger" quest (Play 5 games), its rewards and the Forge Crate ----------------
 
-const FIRST = { xp: 250, coins: 300 } as const;
-/** The Starter Crate's picture (a stand-in: the Mythic Crate's art, its name ours for Eric to change). */
-const StarterCrateArt = () => <MythicCrateArt />;
+/** Its rewards (Eric, Dec 16 late: no coins, so a script can't farm them): +250 XP, a Forge and the Forge Crate. */
+const FIRST = { xp: 250 } as const;
+/** The Forge Crate's picture (a stand-in: the Mythic Crate's art). */
+const ForgeCrateArt = () => <MythicCrateArt />;
+/** A new account's sample dailies and weekly, drawn by the real quests card's rows. */
+const SAMPLE_QUESTS: readonly QuestView[] = [
+  { id: "warm-up", period: "daily", name: "Warm Up", goal: "Finish 3 games", progress: 2, target: 3, icon: { kind: "board", piece: "pawn" }, reward: { xp: 300 }, canReroll: true },
+  { id: "winner", period: "daily", name: "Winner", goal: "Win 2 online games", progress: 1, target: 2, icon: { kind: "board", piece: "rook" }, reward: { xp: 300, crates: 1 }, canReroll: true },
+  { id: "regular", period: "weekly", name: "Regular", goal: "Complete 10 games", progress: 3, target: 10, icon: { kind: "board", piece: "knight" }, reward: { xp: 1500, crates: 1, keys: 1 }, canReroll: false },
+];
+const NEW_STREAK: StreakView = { days: 1, today: true, forgivenRecently: false, savedYesterday: false, week: 1, played: 1, todayCell: 1, best: 1 };
 
-/** The quests card as a new account sees it: only "Play 5 games", 3 of 5, and its four rewards. */
-function FirstQuestCard({ done = false }: { done?: boolean }) {
-  const at = done ? 5 : 3;
+/**
+ * The quests card as a new account sees it (QuestsOverlay's card and rows): "Item Forger" first among the dailies, 3 of 5, with its
+ * rewards; then the day's two dailies and the weekly. It stays until it's done; it can't be rerolled (its button greyed in place).
+ */
+function FirstQuestCard() {
+  const at = 3;
   return (
     <div class="qo-back">
-      <div class="qo-card qo-quests fg-first" role="dialog" aria-modal="true" aria-labelledby="fg-first-title">
+      <div class="qo-card qo-quests" role="dialog" aria-modal="true" aria-labelledby="fg-first-title">
         <span class="qo-crest" aria-hidden="true">
           <img class="qo-crest-img" src="/icons/icon.svg" alt="" />
         </span>
         <header class="qo-head">
           <h2 id="fg-first-title" class="qo-title">
-            Your First Quest
+            Daily Quests
           </h2>
-          <span class="qo-when">Daily quests start once it's done.</span>
+          <span class="qo-when">New quests in 12h</span>
         </header>
+        <StreakTrack streak={NEW_STREAK} onAbout={() => undefined} />
         <ul class="qo-rows">
-          <li class={`qo-row${done ? " qo-done" : ""}`}>
-            <span class="qo-pic">
-              <span class="hb-pieces qo-pieces qo-board" aria-hidden="true">
-                <piece class="white pawn" />
-              </span>
+          <li class="qo-row fg-forger" data-quest="item-forger">
+            <span class="qo-pic fg-forger-pic">
+              <SwordArt look="dull" />
             </span>
             <div class="qo-text">
               <div class="qo-name-line">
-                <strong class="qo-name">Play 5 games</strong>
+                <strong class="qo-name">Item Forger</strong>
+                <button type="button" class="qo-reroll" disabled aria-label="Reroll (this quest can't be swapped)" title="This quest can't be swapped">
+                  <RerollGlyph />
+                </button>
               </div>
-              <span class="qo-goal">Finish 5 games in any mode.</span>
+              <span class="qo-goal">Play 5 games</span>
               <div class="qo-progress">
-                <span class="qo-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={at}>
+                <span class="qo-bar" role="progressbar" aria-label="Item Forger progress" aria-valuemin={0} aria-valuemax={5} aria-valuenow={at}>
                   <span class="qo-fill" style={{ transform: `scaleX(${at / 5})` }} />
                 </span>
                 <span class="qo-count">{at}/5</span>
               </div>
-              <FirstRewards />
             </div>
+            <FirstRewards />
           </li>
+          {SAMPLE_QUESTS.filter((q) => q.period === "daily").map((q) => (
+            <QuestRow key={q.id} q={q} onReroll={() => undefined} />
+          ))}
+        </ul>
+        <div class="qo-label">
+          <span>Weekly</span>
+          <span class="qo-label-when">Resets in 4d</span>
+        </div>
+        <ul class="qo-rows">
+          {SAMPLE_QUESTS.filter((q) => q.period === "weekly").map((q) => (
+            <QuestRow key={q.id} q={q} onReroll={() => undefined} />
+          ))}
         </ul>
         <button type="button" class="fd-btn primary qo-ok">
           Got it
@@ -837,10 +826,19 @@ function FirstQuestCard({ done = false }: { done?: boolean }) {
     </div>
   );
 }
-/** Its four rewards, drawn as a quest's: the XP in gold, then each thing with its picture. */
+/** The reroll's two arrows (QuestsOverlay's). */
+const RerollGlyph = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+    <path d="M4 3v5h5" />
+    <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+    <path d="M20 21v-5h-5" />
+  </svg>
+);
+/** Its rewards, drawn as a quest's: the XP in gold, then the Forge and the Forge Crate with their pictures. */
 function FirstRewards() {
   return (
-    <div class="qo-reward" aria-label={`Reward: ${FIRST.xp} XP, ${FIRST.coins} coins, a Forge, a Starter Crate`}>
+    <div class="qo-reward" aria-label={`Reward: ${FIRST.xp} XP, a Forge, a Forge Crate`}>
       <span class="qo-reward-tag" aria-hidden="true">
         Reward
       </span>
@@ -848,17 +846,13 @@ function FirstRewards() {
         +{FIRST.xp} XP
       </span>
       <span class="qo-things" aria-hidden="true">
-        <span class="qo-thing">
-          <Coin size={26} />
-          <small>{FIRST.coins}</small>
-        </span>
         <span class="qo-thing fg-thing-sword">
           <SwordArt look="dull" />
           <small>Forge</small>
         </span>
         <span class="qo-thing">
-          <StarterCrateArt />
-          <small>Starter Crate</small>
+          <ForgeCrateArt />
+          <small>Forge Crate</small>
         </span>
       </span>
     </div>
@@ -868,19 +862,13 @@ function FirstRewards() {
 function FirstQuestDone() {
   return (
     <div class="locker-dialog-back">
-      <div class="ff-window locker-dialog fg-first-done" role="dialog" aria-modal="true" aria-label="First quest done">
+      <div class="ff-window locker-dialog fg-first-done" role="dialog" aria-modal="true" aria-label="Item Forger done">
         <h2 class="ff-title">Quest complete!</h2>
-        <p class="fg-first-line">You played your first 5 games. Here's what you got:</p>
+        <p class="fg-first-line">Item Forger: you played 5 games. Here's what you got:</p>
         <ul class="fg-first-list">
           <li>
             <span class="fg-first-pic fg-first-xp">XP</span>
             <span>+{FIRST.xp} XP</span>
-          </li>
-          <li>
-            <span class="fg-first-pic">
-              <Coin size={30} />
-            </span>
-            <span>{FIRST.coins} coins</span>
           </li>
           <li>
             <span class="fg-first-pic">
@@ -890,9 +878,9 @@ function FirstQuestDone() {
           </li>
           <li>
             <span class="fg-first-pic">
-              <StarterCrateArt />
+              <ForgeCrateArt />
             </span>
-            <span>A Starter Crate</span>
+            <span>A Forge Crate</span>
           </li>
         </ul>
         <p class="fg-first-go">Take your Forge to the blacksmith in the town shop.</p>
@@ -908,7 +896,7 @@ function FirstQuestDone() {
     </div>
   );
 }
-/** The Starter Crate's reveal: no spin, the one item straight in the crate's reveal card, "Not tradeable" under it. */
+/** The Forge Crate's reveal: no spin, the one item straight in the crate's reveal card, "Not tradeable" under it. */
 function StarterReveal() {
   const it = MINE[3]!;
   const t = tierInfo(itemDef(it.def)!.tier);
@@ -922,7 +910,7 @@ function StarterReveal() {
         <strong class="reveal-name">{itemName(it)}</strong>
         <span class="reveal-finish">{finishLine(it)}</span>
         <NotTradeable />
-        <span class="reveal-desc">From your Starter Crate. You can forge it at the blacksmith.</span>
+        <span class="reveal-desc">From your Forge Crate. You can forge it at the blacksmith.</span>
         <div class="reveal-actions">
           <button type="button" class="ff-button small">
             ▶ Wear
@@ -956,7 +944,65 @@ export function ForgeFlowScene({ step, tier = "gold", item, at }: { step: FlowSt
     </ShopShell>
   );
 }
-/** Scene: the first quest, 3 of 5 (home's quests card), or its finish pop-up; or the Starter Crate's reveal. */
+/** Scene: the quests card with "Item Forger" 3 of 5 among the dailies, or its finish pop-up; or the Forge Crate's reveal. */
 export function FirstQuestScene({ which }: { which: "list" | "done" | "crate" }) {
   return which === "list" ? <FirstQuestCard /> : which === "done" ? <FirstQuestDone /> : <StarterReveal />;
+}
+
+// ---------------- The sword designs, for Eric to pick from ----------------
+
+const LOOKS: readonly SwordLook[] = ["dull", "silver", "gold", "platinum", "transcendent"];
+const LOOK_NAMES: Record<SwordLook, string> = { dull: "Before (dull)", silver: "Silver", gold: "Gold", platinum: "Platinum", transcendent: "Transcendent" };
+const DESIGN_NAMES: Record<SwordDesign, string> = { rook: "A. Rook's Guard", knight: "B. Knight's Hilt", queen: "C. Checkered Blade" };
+const DESIGN_NOTES: Record<SwordDesign, string> = {
+  rook: "A crossguard built like a rook's battlements, a tower collar with a gem, a wrapped grip, and a wheel pommel with the king's cross.",
+  knight: "One arm of the guard rises into a knight's head (like a dragon-hilt sword), the other curls down; a wrapped grip and a crown pommel.",
+  queen: "A plain, heavy guard with a gem, a wrapped grip, a queen's coronet pommel, and a checkerboard down the blade that fades toward the point.",
+};
+/** Scene: one design's sheet (dull, Silver, Gold, Platinum, Transcendent at the size the forge shows them, and a big Gold close-up), or the three Gold ones side by side. */
+export function SwordSheet({ design }: { design: SwordDesign | "compare" }) {
+  if (design === "compare")
+    return (
+      <div class="ff-window fg-sheet">
+        <h2 class="ff-title">The three designs in Gold</h2>
+        <p class="fg-sheet-note">Each at twice the size the forge shows it, and at its real size beside it.</p>
+        <div class="fg-sheet-row">
+          {(["rook", "knight", "queen"] as const).map((d) => (
+            <figure key={d}>
+              <div class="fg-sheet-row" style={{ gap: "14px" }}>
+                <span class="fg-sword-box fg-mid">
+                  <SwordArt look="gold" design={d} />
+                </span>
+                <span class="fg-sword-box">
+                  <SwordArt look="gold" design={d} />
+                </span>
+              </div>
+              <figcaption>{DESIGN_NAMES[d]}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    );
+  return (
+    <div class="ff-window fg-sheet">
+      <h2 class="ff-title">{DESIGN_NAMES[design]}</h2>
+      <p class="fg-sheet-note">{DESIGN_NOTES[design]}</p>
+      <div class="fg-sheet-row">
+        <figure>
+          <span class="fg-sword-box fg-big">
+            <SwordArt look="gold" design={design} />
+          </span>
+          <figcaption>Gold, close up</figcaption>
+        </figure>
+        {LOOKS.map((l) => (
+          <figure key={l}>
+            <span class="fg-sword-box">
+              <SwordArt look={l} design={design} cls={l === "transcendent" ? "fg-shiny" : ""} />
+            </span>
+            <figcaption>{LOOK_NAMES[l]}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  );
 }

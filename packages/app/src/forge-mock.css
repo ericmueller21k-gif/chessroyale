@@ -266,7 +266,7 @@
   color: #6b4a14;
 }
 
-/* ---- (1) The sword's moment: the rank-up's window and light (end-screen.css `ru-*`), a sword in the emblem's place, lightning. ---- */
+/* ---- (1) The sword's moment: the rank-up's window and light (end-screen.css `ru-*`), a sword in the emblem's place. ---- */
 .fg-sword-box {
   width: 64px;
   height: 192px;
@@ -278,52 +278,6 @@
 }
 .fg-sword-layer .ru-lit {
   image-rendering: auto;
-}
-/* (The lightning: three strikes down onto the sword, each a white flash in the tier's color, the stage lit a moment with it.) */
-.fg-strike {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  z-index: 5;
-  width: 70px;
-  height: 52%;
-  margin-left: -35px;
-  opacity: 0;
-  pointer-events: none;
-  filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px var(--ru-c));
-  animation: fg-strike 320ms steps(4, end) both;
-  animation-delay: var(--d);
-}
-.fg-strike svg {
-  width: 100%;
-  height: 100%;
-}
-.fg-strike::after {
-  content: "";
-  position: absolute;
-  left: -60px;
-  right: -60px;
-  top: auto;
-  bottom: -40px;
-  height: 80px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--ru-c) 40%, white), transparent 65%);
-  opacity: 0.6;
-  mix-blend-mode: screen;
-}
-@keyframes fg-strike {
-  0% {
-    opacity: 1;
-  }
-  40% {
-    opacity: 0.2;
-  }
-  60% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
 }
 .fg-sword-name {
   font-size: 16px;
@@ -615,8 +569,7 @@
   .fg-down,
   .fg-sparks,
   .fg-rays,
-  .fg-flash,
-  .fg-strike {
+  .fg-flash {
     display: none;
   }
 }
@@ -853,4 +806,48 @@
   place-items: center;
   padding: 16px;
   background: linear-gradient(180deg, #2a3cbd 0%, #13207a 55%, #0a1150 100%);
+}
+
+/* The Item Forger quest's picture: the dull sword, upright in the row's tile. */
+.fg-forger-pic .fg-sword {
+  width: auto;
+  height: 88%;
+}
+/* The design sheets (scenes forge-swords-*): each sword on the forge window's blue at the size it's shown, and a big close-up. */
+.fg-sheet {
+  width: min(1240px, calc(100vw - 32px));
+  max-width: none;
+  margin: 16px auto;
+  padding: 18px 22px 22px;
+}
+.fg-sheet-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px;
+}
+.fg-sheet figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #e0e7ff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.fg-sheet .fg-sword-box.fg-big {
+  width: 160px;
+  height: 480px;
+}
+.fg-sheet .fg-sword-box.fg-mid {
+  width: 128px;
+  height: 384px;
+}
+.fg-sheet-note {
+  margin: 4px 0 14px;
+  color: #c7d2fe;
+  font-size: 14px;
+  text-align: center;
 }

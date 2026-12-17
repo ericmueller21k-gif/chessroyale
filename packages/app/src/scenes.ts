@@ -61,7 +61,11 @@ export const SCENES: readonly Scene[] = [
   { id: "scoresheet-buy-confirm", name: "Scoresheet mockup: buy, confirm", view: "ssBuyConfirm" },
   { id: "scoresheet-buy-done", name: "Scoresheet mockup: buy, done", view: "ssBuyDone" },
   // (MOCKUP ONLY, branch claude/forge-mockup: the walrus's Forge and etchings. forge-mock.tsx.)
-  { id: "forge-sword", name: "Forge mockup: the sword, struck by lightning", view: "fgSword" },
+  { id: "forge-sword", name: "Forge mockup: the sword, the light building", view: "fgSword" },
+  { id: "forge-swords-rook", name: "Forge mockup: sword design A, Rook's Guard", view: "fgSwordsRook" },
+  { id: "forge-swords-knight", name: "Forge mockup: sword design B, Knight's Hilt", view: "fgSwordsKnight" },
+  { id: "forge-swords-queen", name: "Forge mockup: sword design C, Checkered Blade", view: "fgSwordsQueen" },
+  { id: "forge-swords-gold", name: "Forge mockup: the three sword designs in Gold", view: "fgSwordsGold" },
   { id: "forge-sword-gold", name: "Forge mockup: the sword, Gold", view: "fgSwordGold" },
   { id: "forge-sword-transcendent", name: "Forge mockup: the sword, Transcendent", view: "fgSwordTrans" },
   { id: "forge-pick", name: "Forge mockup: pick an item", view: "fgPick" },
@@ -76,9 +80,9 @@ export const SCENES: readonly Scene[] = [
   { id: "forge-end-open", name: "Forge mockup: the end page's popup", view: "fgEndOpen" },
   { id: "forge-duel-pop", name: "Forge mockup: the 1 v 1's pop", view: "fgDuelPop" },
   { id: "forge-duel-tap", name: "Forge mockup: a pawn's tap in a 1 v 1", view: "fgDuelTap" },
-  { id: "forge-first-quest", name: "Forge mockup: the first quest, 3 of 5", view: "fgFirst" },
-  { id: "forge-first-done", name: "Forge mockup: the first quest's rewards", view: "fgFirstDone" },
-  { id: "forge-starter-crate", name: "Forge mockup: the Starter Crate's reveal", view: "fgStarter" },
+  { id: "forge-first-quest", name: "Forge mockup: the Item Forger quest among the dailies, 3 of 5", view: "fgFirst" },
+  { id: "forge-first-done", name: "Forge mockup: the Item Forger quest's rewards", view: "fgFirstDone" },
+  { id: "forge-starter-crate", name: "Forge mockup: the Forge Crate's reveal", view: "fgStarter" },
 ];
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;

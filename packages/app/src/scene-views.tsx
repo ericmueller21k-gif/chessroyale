@@ -28,7 +28,7 @@ import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { ScoresheetBuyScene, ScoresheetCardScene, ScoresheetLockerScene, setScoresheetEndRow } from "./scoresheet-mock.tsx";
-import { FirstQuestScene, ForgeCardScene, ForgeFlowScene, setForgeDuel, setForgeEndLine } from "./forge-mock.tsx";
+import { FirstQuestScene, ForgeCardScene, ForgeFlowScene, SwordSheet, setForgeDuel, setForgeEndLine } from "./forge-mock.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
@@ -472,7 +472,11 @@ export const VIEWS: Record<string, () => VNode> = {
   ssBuyConfirm: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="confirm" /></FrontFrame>,
   ssBuyDone: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="done" /></FrontFrame>,
   // (MOCKUP ONLY: the Forge and etchings, forge-mock.tsx.)
-  fgSword: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="sword" at={760} /></FrontFrame>,
+  fgSword: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="sword" at={2400} /></FrontFrame>,
+  fgSwordsRook: () => <SwordSheet design="rook" />,
+  fgSwordsKnight: () => <SwordSheet design="knight" />,
+  fgSwordsQueen: () => <SwordSheet design="queen" />,
+  fgSwordsGold: () => <SwordSheet design="compare" />,
   fgSwordGold: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="sword" at={5000} /></FrontFrame>,
   fgSwordTrans: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="sword" tier="transcendent" at={5000} /></FrontFrame>,
   fgPick: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="pick" /></FrontFrame>,

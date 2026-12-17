@@ -147,7 +147,7 @@ function Reward({ reward }: { reward: QuestView["reward"] }) {
  * A quest's row. `from` (a moved quest, until its turn is over): the count it starts at; `go`: its turn, sliding to its count, then
  * `onShown` after its finish (or a short gap).
  */
-function QuestRow({ q, onReroll, from, go = false, onShown }: { q: QuestView; onReroll: (id: string) => void; from?: number; go?: boolean; onShown?: () => void }) {
+export function QuestRow({ q, onReroll, from, go = false, onShown }: { q: QuestView; onReroll: (id: string) => void; from?: number; go?: boolean; onShown?: () => void }) {
   const [finished, setFinished] = useState(false);
   const fill = useRef<HTMLSpanElement>(null);
   const counted = useRef<HTMLSpanElement>(null);
