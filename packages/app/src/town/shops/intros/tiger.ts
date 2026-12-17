@@ -8,9 +8,9 @@
 import type { Character } from "../../../characters/sprite.ts";
 import { TIGER_PUMP } from "../../../characters/tiger-bar.ts";
 import { pumpAnim } from "../../../characters/tiger-names.ts";
-import { CHALLENGE_FEEL } from "../challenge.ts";
+import { CHALLENGE_FEEL, coverMs } from "../challenge.ts";
 import { clipsOf, defineIntro, frameStart } from "../timeline.ts";
-import { faceBeat, hopBack, lenOf, pauseBeat, swingBeat, tableBeat, tableIn } from "./common.ts";
+import { faceBeat, hopBack, lenOf, pauseBeat, tableBeat, tableIn } from "./common.ts";
 
 const F = CHALLENGE_FEEL;
 /** The balloon he blows up: a queen. */
@@ -52,7 +52,8 @@ export const TIGER_INTRO = defineIntro({
     { step: "ready", ms: F.gapMs, acts: [{ actor: "pump", play: READY, loop: true }] },
     { step: "pop", ms: flashEnd, acts: [{ actor: "pump", play: POP }, ...tableIn(flash), ...hopBack(flash), { actor: "pump", at: flashEnd, hide: true }] },
     tableBeat(),
-    swingBeat(),
+    // (His transition is the default flash and wipe, not a storm: swinging `swingMs` until it has covered the screen.)
+    { step: "swing", ms: Math.max(0, F.swingMs - coverMs(false)) },
   ],
   view: (c) => ({ pump: c.pump?.on ? { anim: c.pump.anim, frame: c.pump.frame } : null }),
 });

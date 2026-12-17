@@ -926,7 +926,9 @@ describe("the default intro (Babur's and Puddles')", () => {
     const { bossKit } = await import("../src/characters/kits.ts");
     for (const id of ["tiger", "gardener"] as const) expect(bossKit(introOf(id)!.name)?.kingAttack, id).toBeDefined();
   });
+});
 
+describe("Babur's own intro (Dec 17)", () => {
   // (Dec 17: Babur's own, shops/intros/tiger.ts: his pump where the table goes blows a queen up till it pops, and the table is there.)
   it("Babur's own: his yawned hello with his line, the pump blows a queen up, it pops and the table is there, his attack, his flame on the wipe", async () => {
     const { TIGER_INTRO } = await import("../src/town/shops/intros/tiger.ts");
@@ -952,6 +954,8 @@ describe("the default intro (Babur's and Puddles')", () => {
     // (Each grow's pump stroke, three of them, between the line and the pop.)
     expect(cues.filter((c) => c.cue === "pump" && c.at > at("pump").at && c.at < pop)).toHaveLength(3);
     expect(TIGER_INTRO.noAttack).toBeUndefined();
+    // (His transition is the default flash and wipe, not a storm: `swingMs` of swinging before it has covered the screen.)
+    expect(at("swing").end - at("swing").at + coverMs(false)).toBe(CHALLENGE_FEEL.swingMs);
   });
 });
 
