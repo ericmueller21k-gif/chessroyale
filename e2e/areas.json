@@ -596,6 +596,10 @@
       ],
       "specs": ["e2e/king-attack.spec.ts", "e2e/pig.spec.ts", "e2e/test-switches.spec.ts"]
     },
+    "Moo & Moon's barn (Dec 17: the room inside their home, its stalls and cows, the hay table, the cowbell; their challenge, the star, the bell and the beam)": {
+      "paths": ["e2e/moo-home.spec.ts", "packages/app/src/town/shops/moo-*.ts", "packages/app/src/town/shops/intros/moo.ts"],
+      "specs": ["e2e/moo-home.spec.ts"]
+    },
     "the Hidden Boss (recluse)": {
       "paths": [
         "packages/chess/src/bosses/recluse*.ts",

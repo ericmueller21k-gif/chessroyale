@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKidSay()` the crate-less Shopkeeper's line showing; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -2250,6 +2250,9 @@ function startRoom(
   let asidePlay: { anim: (typeof ASIDE_ANIMS)[number]; t0: number } = { anim: "idle", t0: 0 };
   let asideSay: { text: string; until: number } | null = null;
   let asideSaid: string | null = null;
+  /** The Shopkeeper's Talk in a shop with no crate and no scene of its own to say it (Chandy's frog, Moo's Twinkle): his line over him. */
+  let kidSay: { text: string; until: number } | null = null;
+  let kidSaid: string | null = null;
   const asidePlays = (anim: (typeof ASIDE_ANIMS)[number], now: number) => {
     if (asideFr?.[anim]) asidePlay = { anim, t0: now };
   };
@@ -3148,6 +3151,8 @@ function startRoom(
     // (The room's scene's own speech bubbles: a line of one of its people.)
     roomFx?.labels?.(now);
     if (!ci && asideSay && asideBox.on) drawBubble(asideSay.text, asideBox.hx, asideBox.hy, asideBox.px);
+    if (kidSay && now >= kidSay.until) kidSay = null;
+    if (!ci && kidSay && kidBox.on) drawBubble(kidSay.text, kidBox.hx, kidBox.hy, kidBox.px);
     if (chant && introNow?.chant && bossHead.on) drawBubble(chant, bossHead.x, bossHead.y, bossHead.px);
 
     introFx?.labels?.(now);
@@ -3744,7 +3749,7 @@ function startRoom(
     camY = focus.y;
     return true;
   };
-  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKidSay: () => (testSwitchesAllowed() ? (kidSay?.text ?? null) : null), ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
@@ -3753,8 +3758,15 @@ function startRoom(
     zoom: setZoom,
     /** A card's button opens another (Talk: the crate's). */
     show: (c: ShopCard) => setCard(c),
-    /** Talk with no crate (Rolling Dough's counter zebra): he says his next line. The card stays open. */
-    talk: () => roomFx?.talk?.(),
+    /** Talk with no crate: he says his next line (Rolling Dough's counter zebra, its scene's: the card stays open; any other, over him). */
+    talk: () => {
+      if (roomFx?.talk) return roomFx.talk();
+      // (No scene to say it: his line in a bubble over him, a new one each time; his card closes so it shows.)
+      if (!def.says?.length) return;
+      kidSaid = pickLine(def.says, kidSaid);
+      kidSay = { text: kidSaid, until: performance.now() + lineMs(kidSaid) };
+      close();
+    },
     /**
      * The second keeper's Talk (the Battle Tower's seal, Dec 5): his card closes and he says one of his lines, a new one each time, in a
      * bubble over him, talking as it shows.

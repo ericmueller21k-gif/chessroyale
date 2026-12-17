@@ -163,8 +163,8 @@ const bedding = (seed: number) => (x: number, y: number) => {
   const u = grain(x, Math.floor(y / 2), seed + 5);
   return s > 0.9 ? "Q" : s > 0.62 ? "q" : u < 0.12 ? "h" : u < 0.42 ? "o" : "p";
 };
-tile("straw-a", bedding(41));
-tile("straw-b", bedding(42));
+tile("floor-straw-a", bedding(41));
+tile("floor-straw-b", bedding(42));
 
 // ==== The back doors behind the counter: the barn's big double doors, shut, Moo's blue with white X braces, on the back wall's planks.
 
@@ -452,7 +452,7 @@ const LAYOUT: ShopPlace[] = [];
 const at = (name: string, col: number, row: number, solid: boolean, more: Partial<ShopPlace> = {}) => LAYOUT.push({ name, col, row, solid, ...more });
 const N = SHOP_MOO_N;
 /** The battle spot's row: the hay table in the aisle's middle. */
-const TABLE_ROW = 9;
+const TABLE_ROW = 10;
 /** The stalls: three down each side, four squares wide, between their partitions (rows 3, 7, 11; the front wall closes the third). */
 const STALL_ROWS = [3, 7, 11] as const;
 const inStall = (col: number, row: number) => (col >= 1 && col <= 4) || (col >= N - 5 && col <= N - 2) ? row > STALL_ROWS[0] && row < N - 1 : false;
@@ -461,7 +461,7 @@ for (let row = 0; row < N; row++)
   for (let col = 0; col < N; col++) {
     const even = (col + row) % 2 === 0;
     const spot = col >= 5 && col <= 10 && row >= TABLE_ROW - 1 && row <= TABLE_ROW + 1;
-    at(inStall(col, row) ? (even ? "straw-a" : "straw-b") : spot ? (even ? "ring-a" : "ring-b") : even ? "floor-a" : "floor-b", col, row, false);
+    at(inStall(col, row) ? (even ? "floor-straw-a" : "floor-straw-b") : spot ? (even ? "ring-a" : "ring-b") : even ? "floor-a" : "floor-b", col, row, false);
   }
 const FLOOR_COUNT = LAYOUT.length;
 // -- The walls: the back on row 0 (the big doors in its middle), the sides on columns 0 and 15 (a post where each partition meets them),
