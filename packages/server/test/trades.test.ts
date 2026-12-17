@@ -666,6 +666,20 @@ describe("reversing a trade (Dec 17)", () => {
     expect(await sql.all("SELECT 1 FROM payments_log WHERE reason IS NOT NULL")).toEqual([]);
   });
 
+  it("the log's `reason` column on a database from before it (a deployed one today): added by the schema run, the rows there kept, with none", async () => {
+    const { sql } = await world();
+    // As deployed before this change: no `reason`, an older schema version recorded, an admin's row already there.
+    await sql.run("ALTER TABLE payments_log DROP COLUMN reason");
+    await sql.run("UPDATE meta SET value = 'older' WHERE key = 'schema'");
+    await sql.run("INSERT INTO payments_log (at, by, user_id, action, detail) VALUES (1, ?, 'u1', 'lift hold', 'd')", ERIC);
+    const columns = async () => (await sql.all<{ name: string }>("PRAGMA table_info(payments_log)")).map((c) => c.name);
+    expect(await columns()).toEqual(["id", "at", "by", "user_id", "action", "detail", "op_id"]);
+    // (A new Worker instance: the schema run is once per instance.)
+    await ensureSchema(sql, {});
+    expect(await columns()).toEqual(["id", "at", "by", "user_id", "action", "detail", "op_id", "reason"]);
+    expect(await sql.all("SELECT at, by, user_id, action, detail, op_id, reason FROM payments_log")).toEqual([{ at: 1, by: ERIC, user_id: "u1", action: "lift hold", detail: "d", op_id: null, reason: null }]);
+  });
+
   it("a one-sided reversal is counted and warned of first: the owner's copy can't come back (deleted, or moved on) while the taker's still would", async () => {
     const { sql, ids } = await world();
     const [ann, bo, cy] = ids as [string, string, string];
