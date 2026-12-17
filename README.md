@@ -1,14 +1,11 @@
-# Battle Royale Chess
+# Scoresheets, part 3: in game (stills, Dec 17)
 
-64 players on 8 boards, one move at a time. Each round you get a position on one of the boards with 7 others; Stockfish
-scores every pick, and you score by playing better than the rest of your group. After every stage the bottom 8 go
-out and the most lopsided board closes, until 4 players are left on the last board for a 2v2 final, where teammates
-alternate moves and the best average move quality wins.
+Branch `claude/scoresheets-ingame`. Every key size, light and dark. (The first commit here wrongly carried a copy of the repo's files; this
+one removes them.)
 
-- Brief: `buildspec.md`. Decisions and their reasons: `DECISIONS.md`. Bot playtest: `reports/playtest.md`.
-- Deploying (Cloudflare, free): `DEPLOY.md`. Checking on a real phone: `TESTING.md`.
-- Developer notes and commands: `CLAUDE.md`.
-
-Licenses: every third-party piece of the app, its license and how it's used is in `LICENSES.md` (the game's own
-source isn't published; Stockfish, GPL-3, and Maia-3, AGPL-3, are separate programs with their own notices). Data
-sources: `packages/chess/data/SOURCES.md`.
+| Sheet | What |
+| --- | --- |
+| `sheets/sheet-duel-etch-pop-*.png` | Scene `duel-etch-pop`: a capture each side, both strips' pops held (your crown's "ROOKS TAKEN 1,236", Knightowl's Moon ride "PAWNS TAKEN 2,087"). Where a phone's strip is narrow: the short form (mark and count). |
+| `sheets/sheet-duel-etch-tap-*.png` | Scene `duel-etch-tap`: Knightowl's pawn tapped, the card under their strip. |
+| `sheets/sheet-settings-focus-*.png` | Settings → 1 V 1, the new Focus mode toggle. |
+| `frames/pop-frames-390.png` | A real game (e2e, real taps), 390 × 844: Ann's capture's pop fading in, holding and fading out (frames 0 and 10 on both screens, 28 and 29 fading, 31 gone). `pop-frames-390-log.txt`: each frame's time, the pop's opacity and whether any neighbor's box moved (none did). |
