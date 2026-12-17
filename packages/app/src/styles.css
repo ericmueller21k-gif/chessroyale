@@ -15066,12 +15066,7 @@ a.fd-row-link {
     width: min(100%, calc((var(--app-h) - 408px) * 4 / 3));
     margin-inline: auto;
   }
-  .fd-queue-chat {
-    min-height: 120px;
-  }
-  .fd-queue-chat .qchat-lobby .qfeed-wrap {
-    min-height: 28px;
-  }
+
   .fd-seat.empty::before,
   .fd-seat.pop::before {
     width: auto;
@@ -15091,6 +15086,17 @@ a.fd-row-link {
 }
 .fd-queue-chat:empty {
   display: none;
+}
+/* (A short screen: one size, so the "Unranked" line that comes with the bots moves the box without resizing it.) */
+@media (max-width: 1023px) and (max-height: 799px) {
+  .fd-queue-chat {
+    flex: none;
+    height: 124px;
+    min-height: 0;
+  }
+  .fd-queue-chat .qchat-lobby .qfeed-wrap {
+    min-height: 28px;
+  }
 }
 /* An empty seat's dot stays until its pawn pops in, then fades. */
 .fd-seat.pop::before {
@@ -16811,6 +16817,7 @@ img.qicon {
   min-height: 0;
 }
 .qchat-lobby .qtype > .qbuttons {
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -34647,6 +34654,8 @@ body:has(.lp) {
   .history-nav > .nav-btn {
     height: 40px;
   }
+}
+@media (hover: none) and (max-width: 899px) {
   .screen.game .mm-more {
     width: 44px;
     min-height: 44px;

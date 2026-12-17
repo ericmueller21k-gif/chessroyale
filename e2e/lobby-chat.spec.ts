@@ -99,9 +99,15 @@ test("two players in a Default queue chat before the match starts: each sees the
   await expect(bo.locator(".qchat-lobby .qline", { hasText: "Good luck!" }).filter({ hasText: "Ann Lobby" })).toBeVisible();
   await quickLine(bo, ".qchat-lobby", "Nice move!");
   await expect(ann.locator(".qchat-lobby .qline", { hasText: "Nice move!" }).filter({ hasText: "Bo Lobby" })).toBeVisible();
-  // Right after sending, Bo's buttons gray out (one line every 3 s), as in the match.
+  // Right after sending, Bo's buttons gray out (one line every 3 s), as in the match. The lines open inside the chat's box: it keeps
+  // its size, the field stays in it, and the page stays within the screen (the Dec 17 playtest: 183 to 312 px, 129 px past the screen).
+  const shut = await bo.locator(".qchat-lobby").boundingBox();
   await bo.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
   await expect(bo.locator(".qchat-lobby .qtype .qchip", { hasText: "Wow!" })).toBeDisabled();
+  expect(await bo.locator(".qchat-lobby").boundingBox()).toEqual(shut);
+  const field = (await bo.locator(".qchat-lobby .qtype-field").boundingBox())!;
+  expect(field.y + field.height).toBeLessThanOrEqual(shut!.y + shut!.height);
+  expect(await bo.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   await bo.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
   // The server drops free text and lines Bo doesn't own.
   await bo.evaluate(() => {

@@ -544,9 +544,10 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   const box = useRef<HTMLElement>(null);
   const held = useRef(0);
   const plain = !options && !chat.off && !menu;
-  useLayoutEffect(() => {
-    if (variant === "page" && plain && box.current) held.current = box.current.getBoundingClientRect().height;
-  });
+  // (Measured as the box leaves its plain view, on the tap: its height then is the one to keep.)
+  const holdNow = () => {
+    if (plain && box.current) held.current = box.current.getBoundingClientRect().height;
+  };
   const hold = variant === "page" && !plain && held.current ? { height: `${held.current}px` } : undefined;
   return (
     <section
@@ -587,6 +588,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
             onClick={(e) => {
               e.stopPropagation();
               setPick(null);
+              holdNow();
               setOptions(!options);
             }}
           >
@@ -615,7 +617,10 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
               chat={chat}
               scroll={scroll}
               teams={teams}
-              onName={(id) => setMenu(id)}
+              onName={(id) => {
+                holdNow();
+                setMenu(id);
+              }}
               hint={hint}
               empty={lock ? "No messages yet." : lobby ? "Say hello while the seats fill." : typing ? (tab ? "Tap T to type a message." : teams ? "Type a message to your team." : "Type a message.") : tab ? (teams ? "Tap T or the emoji button to send to your team." : "Tap T or the emoji button to send.") : teams ? "Tap a line to send it to your team." : "Tap a line to send it."}
             />
