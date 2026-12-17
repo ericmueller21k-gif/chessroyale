@@ -1020,6 +1020,8 @@ export type SoundName =
   | "sawyerBigSaw"
   | "sawyerHop"
   | "sawyerRejoin"
+  | "sawyerKick"
+  | "sawyerCheer"
   // Wrangler (a raid boss, the cowboy pig): synthesised, see characters/pig-sounds.ts.
   | "pigWhirl"
   | "pigThrow"
@@ -1549,6 +1551,8 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   sawyerBigSaw: sawyer("bigsaw"),
   sawyerHop: sawyer("hop"),
   sawyerRejoin: sawyer("rejoin"),
+  sawyerKick: sawyer("kick"),
+  sawyerCheer: sawyer("cheer"),
   pigWhirl: pig("whirl"),
   pigThrow: pig("throw"),
   pigCatch: pig("catch"),
@@ -1964,6 +1968,8 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   sawyerBigSaw: [["sawyer", "bigsaw"]],
   sawyerHop: [["sawyer", "hop"]],
   sawyerRejoin: [["sawyer", "rejoin"]],
+  sawyerKick: [["sawyer", "kick"]],
+  sawyerCheer: [["sawyer", "cheer"]],
   pigWhirl: [["pig", "whirl"]],
   pigThrow: [["pig", "throw"]],
   pigCatch: [["pig", "catch"]],

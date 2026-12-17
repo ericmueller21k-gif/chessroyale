@@ -1085,6 +1085,10 @@ below):
   strike (`kingAttack`, never the save's default slashes), a defeat that collapses (his `defeat`, then `loops.defeat` where he has one:
   `showing` plays it after a one-shot of the same name) and a nervous `rattled` under `mood` (3+ pawns down). New ones stay inside the
   figure's old rest bounds, so its bar and side numbers don't move. Checked in boss-character.test.ts ("his three moments").
+- **Every boss's own hurt and victory** (Eric, Dec 17; the audit's table: `claude/boss-audit-stills`, `stills/REPORT.md`). Sawyer's
+  (Dec 17): `hurt`, his saw kicks back and chokes (`kick`); `victory`, he springs up with the saw held high (`cheer`, two revs), then
+  `loops.victory` (`victoryLoop`, silent) holds it there, buzzing. Both inside his old rest bounds (bar and side numbers unchanged);
+  sawyer.test.ts checks the wiring.
 - **A boss's attack on a king** (Eric, Oct 10; Hollow's first, Alfil's Oct 17, Boingo's, Sawyer's and Wrangler's Oct 18;
   Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King; Chandy's, Birdie's and the
   Stranger's Nov 28, `characters/king-strikes.ts`, in the God King's save and on the loss screen only, not at their mate; each drawn
