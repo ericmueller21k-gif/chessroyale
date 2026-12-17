@@ -9,6 +9,6 @@ ROADMAP, "Launch readiness" 7 (the outside review's finding 3; PR #601's review,
 - **A spot check where something pays.** A same-move token's or a brilliant's verdict settled on one party's word (`how` "one") is
   checked on the engine server as soon as it's settled (its moves and 3 quick-look moves); the verdict waits for it up to
   `botWork.spotWaitMs` (15 s). Its numbers decide, a device `JUDGES.soloBlame` points off is struck, and a device still searching is
-  no longer compared. No server, or no answer in time: the answer stands.
+  no longer compared. No server, or no answer in time: the answer stands. It counts on the checks' row of the day.
 
 **Left out:** `TOP_CACHE` stays gone; the main lobby's re-check of a host's boards is unchanged.
