@@ -10,10 +10,10 @@ describe("Spring Crate #1: the magician and the garden", () => {
     expect(itemDef("rabbit-top-hat")!.colors).toBeUndefined();
   });
 
-  it("the simple ones: two Commons and two Uncommons, one color each; the bow tie is worn under a hat", () => {
-    expect(["bow-tie", "sun-hat"].map((id) => itemDef(id)!.tier)).toEqual(["common", "common"]);
-    expect(["card-fan", "trowel"].map((id) => itemDef(id)!.tier)).toEqual(["uncommon", "uncommon"]);
-    for (const id of ["bow-tie", "sun-hat", "card-fan", "trowel"]) expect(itemDef(id)!.colors).toBeUndefined();
+  it("the simple ones: a Common bow tie (worn under a hat), an Uncommon sun hat and a Rare card fan in one color; two Epic skins in two", () => {
+    expect(["bow-tie", "sun-hat", "card-fan"].map((id) => itemDef(id)!.tier)).toEqual(["common", "uncommon", "rare"]);
+    for (const id of ["bow-tie", "sun-hat", "card-fan"]) expect(itemDef(id)!.colors).toBeUndefined();
+    for (const id of ["magician-cape", "garden-overalls"]) expect(itemDef(id)).toMatchObject({ tier: "epic", slot: "skin", colors: 2 });
     expect(itemDef("bow-tie")).toMatchObject({ slot: "face", faceLayer: "below" });
   });
 
@@ -27,6 +27,11 @@ describe("Spring Crate #1: the magician and the garden", () => {
       expect(f.toMs).toBeLessThanOrEqual(f.loopMs);
       expect((f.toMs - f.fromMs) / f.loopMs).toBeLessThan(0.3);
     }
+  });
+
+  it("all eight are in Spring Crate #1 and in no other crate", () => {
+    const mine = ["bow-tie", "sun-hat", "card-fan", "magician-cape", "garden-overalls", "rabbit-top-hat", "magician-staff", "puddles-hose"];
+    for (const id of mine) expect(CRATES.filter((c) => c.items.includes(id)).map((c) => c.id)).toEqual(["spring-1"]);
   });
 
   it("a rolled staff or hose has both colors, each one of the usual colors", () => {

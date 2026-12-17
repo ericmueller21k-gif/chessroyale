@@ -5140,6 +5140,18 @@ export const PURITY_LOOK = {
 };
 
 /**
+ * Spring Crate #1 (Eric, Dec 17; docs/decisions/2026-12-17-spring-crate.md; core's crates.ts). Its strip and Transcendent odds are the
+ * Winter Crate's, written on the crate itself; what's tunable here is the Carrot sword's own color roll.
+ */
+export const SPRING_CRATE = {
+  /**
+   * The Carrot sword's color odds, out of 100 (Eric: "always orange, except a 10% chance of yellow and 10% of a light-medium purple").
+   * Its color comes from these, never from the usual item colors (crates.ts CARROT_COLORS).
+   */
+  carrot: { orange: 80, yellow: 10, purple: 10 },
+} as const;
+
+/**
  * The boss crates' random riders (Eric, Dec 5; docs/decisions/2026-12-05-boss-crate-riders.md; core's `RIDER`, crates.ts). The five
  * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. The boss's own ride, won from its own
  * crate's Transcendent spin (its odds unchanged), always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
@@ -5183,7 +5195,7 @@ export const SHOP = {
    * later"; the payments design, section 8: docs/decisions/2026-11-17-payments-design.md). The page shows them struck through, the
    * discounted price beside them (`shopPrice` in shop.ts); the beta's discount ends when real money turns on.
    */
-  prices: { key: 100, hunchess: 50, gift: 75, beta: 75, boss: 200, bundle: 400 },
+  prices: { key: 100, hunchess: 50, gift: 75, beta: 75, spring: 75, boss: 200, bundle: 400 },
   /**
    * The God King effects' prices in coins, by item id (Holy Light, the starter, is free). Nov 18: 400-600 became 300-400 (the
    * payments design's table 8; each old price p is now p / 2 + 100: 400 → 300, 500 → 350, 600 → 400).
@@ -5208,7 +5220,7 @@ export const SHOP = {
    * "Buying opens soon"; give it one here (a CRATES id) once it does. The bundle draws its crates from these. The Boss Crate card sells a
    * random boss's crate (core's rollShopBoss).
    */
-  cardCrates: { gift: "winter-1", beta: "beta-001" } as Readonly<Partial<Record<"hunchess" | "gift" | "beta", string>>>,
+  cardCrates: { gift: "winter-1", beta: "beta-001", spring: "spring-1" } as Readonly<Partial<Record<"hunchess" | "gift" | "beta" | "spring", string>>>,
   /**
    * The board keeper's boards in the town shop (Dec 12; docs/decisions/2026-12-12-town-shop-boards.md), in coins, placeholders (Nov 28):
    * a basic board's colors and a rank board's (bought once you have ever reached its rank). `SHOP_FREE` doesn't apply: a board always

@@ -85,7 +85,7 @@ import {
 } from "@chessroyale/core";
 import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
-import { Avatar, BetaCrateArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
+import { Avatar, BetaCrateArt, EggBoxArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SpringCrateArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
 import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -142,6 +142,8 @@ export const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p:
   // (`lid`: where the box's lid ends, as a share of its drawing's height: the opening's lid flies off there. The mockup's, measured.)
   winter: { Crate: WinterCrateArt, Box: PresentArt, box: "present", boxes: "Presents", lid: 0.46 },
   beta: { Crate: BetaCrateArt, Box: SupplyBoxArt, box: "supply box", boxes: "Supply boxes", lid: 0.36 },
+  // (The Spring Crate, Dec 17: each tier comes in an Easter egg, which cracks across its middle.)
+  spring: { Crate: SpringCrateArt, Box: EggBoxArt, box: "egg", boxes: "Eggs", lid: 0.5 },
   hunchess: { Crate: HunchessCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Boxes", lid: 0.38 },
   // (The Mythic Crate, Nov 27: every opening a Transcendent spin, so no tier's box shows; its Box is the HunChess crate's.)
   mythic: { Crate: MythicCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Transcendent", lid: 0.38 },
@@ -645,7 +647,7 @@ function AdminGrants() {
  * the series crates' blue, the Mythic Crate's purple, the Welcome Crate's gold, and each boss crate its boss's own. A boss crate not in
  * the list (a new boss) gets the series blue until it's given one.
  */
-const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296" };
+const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296", spring: "#2f7d3a" };
 const BOSS_ROOM_TINT: Record<string, string> = {
   tiger: "#a2541a",
   gardener: "#2e7a3c",

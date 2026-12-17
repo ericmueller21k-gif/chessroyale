@@ -1405,6 +1405,79 @@ function SunHat({ p }: { p: Paint }) {
   );
 }
 
+/** A small five-point star centered on (x, y), `r` to its points. */
+const star5 = (x: number, y: number, r: number) =>
+  `M${Array.from({ length: 10 }, (_, i) => {
+    const a = (Math.PI * i) / 5 - Math.PI / 2;
+    const d = i % 2 ? r * 0.42 : r;
+    return `${+(x + d * Math.cos(a)).toFixed(2)} ${+(y + d * Math.sin(a)).toFixed(2)}`;
+  }).join(" L")} Z`;
+/**
+ * The Magician's Cape (Spring Crate #1, a skin): the pawn in a cape that hangs open from its shoulders, the outside in its color with a
+ * few gold stars, the high collar and the lining in its second color, a gold clasp at the neck.
+ */
+function MagicianCape({ p, p2, side }: { p: Paint; p2: Paint; side: "w" | "b" }) {
+  const PANEL = "M44.4 36.6 L36.6 38.6 Q30.6 40.8 29.6 47 L22.4 82.4 Q33 86.6 44 84.4 L46.6 52 Z";
+  const LINING = "M44.4 36.6 L46.6 52 L44 84.4 L39.6 85.2 L42.4 52 L41.4 37.4 Z";
+  const COLLAR = "M44.6 37 L36.4 39.2 Q31.4 33 33 25.6 Q39.6 28.6 43.6 34.4 Z";
+  const gold = { fill: "#f2c14e", stroke: "#1d1d1f", "stroke-linejoin": "round" as const, ...lw(0.8) };
+  return (
+    <g>
+      <g transform="scale(2.2222)">
+        <path d={PAWN_PATH} fill={side === "w" ? "#fff" : "#000"} stroke="#000" stroke-width="1.5" stroke-linecap="round" />
+      </g>
+      <Region p={p} name="cape" d={[PANEL, mirror(PANEL)]} line={2.6} />
+      <Region p={p2} name="lining" d={[LINING, mirror(LINING)]} line={1.4} />
+      <Region p={p2} name="collar" d={[COLLAR, mirror(COLLAR)]} line={2.2} />
+      {[
+        [34.6, 56, 2.6],
+        [31.4, 72, 2],
+        [65.6, 62, 2.6],
+        [69.4, 76, 1.8],
+        [63.6, 47, 1.7],
+      ].map(([x, y, r]) => (
+        <path key={`${x}`} d={star5(x!, y!, r!)} {...gold} />
+      ))}
+      <path d="M45 39.4 Q50 42.4 55 39.4" fill="none" stroke="#1d1d1f" stroke-linecap="round" {...lw(2.6)} />
+      <path d="M45 39.4 Q50 42.4 55 39.4" fill="none" stroke="#f2c14e" stroke-linecap="round" {...lw(1.3)} />
+      <circle cx="44.8" cy="39.2" r="1.9" {...gold} />
+      <circle cx="55.2" cy="39.2" r="1.9" {...gold} />
+    </g>
+  );
+}
+
+/**
+ * Garden Overalls (Spring Crate #1, a skin): the pawn in bib overalls in its color over a shirt in its second color, brass buttons on
+ * the straps and a carrot in the bib pocket.
+ */
+function GardenOveralls({ p, p2, side }: { p: Paint; p2: Paint; side: "w" | "b" }) {
+  const STRAP = "M40.6 48 L43.2 36.8 L46.6 38.2 L44.6 48 Z";
+  const brass = { fill: "#e0b43a", stroke: "#1d1d1f", ...lw(0.9) };
+  return (
+    <g>
+      <g transform="scale(2.2222)">
+        <path d={PAWN_PATH} fill={side === "w" ? "#fff" : "#000"} stroke="#000" stroke-width="1.5" stroke-linecap="round" />
+      </g>
+      <Region p={p2} name="shirt" d={[SUIT]} over={<path d="M44.2 36.4 Q50 41.6 55.8 36.4" fill="none" stroke="#000" opacity="0.3" {...lw(1.4)} />} />
+      <Region
+        p={p}
+        name="overalls"
+        d={["M40.4 47 H59.6 V60 H69.6 L70.4 74.5 Q50 79 29.6 74.5 L30.4 60 H40.4 Z"]}
+        over={<path d="M30 63 Q50 66 70 63 M50 64.6 V78" fill="none" stroke="#000" opacity="0.25" {...lw(1.2)} />}
+        line={2.4}
+      />
+      <Region p={p} name="straps" d={[STRAP, mirror(STRAP)]} line={1.8} />
+      {/* The bib pocket and the carrot in it. */}
+      <path d="M49.2 52.6 L47.4 47.6 L50 49.4 L52.6 47.6 L50.8 52.6 Z" fill="#3f9b4b" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.8)} />
+      <path d="M47.6 51.6 H52.4 L50.6 56.6 H49.4 Z" fill="#f08a24" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.9)} />
+      <path d="M45.4 53.4 H54.6 V57.4 Q50 59.8 45.4 57.4 Z" fill="none" stroke="#1d1d1f" stroke-linejoin="round" {...lw(1.2)} />
+      <path d="M45.4 53.4 H54.6 V57.4 Q50 59.8 45.4 57.4 Z" fill="#000" opacity="0.14" />
+      <circle cx="42.6" cy="48.6" r="1.5" {...brass} />
+      <circle cx="57.4" cy="48.6" r="1.5" {...brass} />
+    </g>
+  );
+}
+
 const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => ComponentChildren> = {
   "santa-hat": SantaHat,
   antlers: Antlers,
@@ -1454,6 +1527,8 @@ const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => 
   "bow-tie": BowTie,
   "card-fan": CardFan,
   "sun-hat": SunHat,
+  "magician-cape": MagicianCape,
+  "garden-overalls": GardenOveralls,
 };
 
 /** The shine's box where an item is drawn in its own coordinates (the tube is drawn tilted, in a group). */
@@ -1522,6 +1597,8 @@ const FRAMES: Record<string, [number, number, number, number]> = {
   "bow-tie": [37, 27, 26, 18],
   "card-fan": [60, 46, 36, 36],
   "sun-hat": [24, 5, 52, 26],
+  "magician-cape": [18, 14, 64, 76],
+  "garden-overalls": [20, 15, 60, 76],
 };
 
 /**
@@ -1547,6 +1624,8 @@ const SKIN_ANCHORS: Record<string, Anchors> = {
   "suit-and-tie": PAWN_ANCHORS,
   "captains-coat": PAWN_ANCHORS,
   "ninja-gi": PAWN_ANCHORS,
+  "magician-cape": PAWN_ANCHORS,
+  "garden-overalls": PAWN_ANCHORS,
 };
 /** The line in each item's drawing that meets its anchor (head and face items). */
 const ATTACH: Record<string, number> = {
@@ -2200,6 +2279,69 @@ export function WinterCrateArt() {
           <path d="M28 52 v18 M20 61 h16 M22.5 55.5 l11 11 M33.5 55.5 l-11 11" />
           <path d="M72 52 v18 M64 61 h16 M66.5 55.5 l11 11 M77.5 55.5 l-11 11" />
         </g>
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * A Spring Crate (Eric, Dec 17: "spring themed, yellow with some green"): the Winter Crate's box in yellow, a green ribbon and bow,
+ * and a daisy on each side.
+ */
+export function SpringCrateArt() {
+  const daisy = (x: number, y: number) => (
+    <g>
+      {[0, 60, 120].map((a) => (
+        <ellipse cx={x} cy={y} rx="9" ry="3.6" transform={`rotate(${a} ${x} ${y})`} fill="#fffdf5" stroke="#1d1d1f" {...lw(1.2)} />
+      ))}
+      <circle cx={x} cy={y} r="3.4" fill="#f59e0b" stroke="#1d1d1f" {...lw(1.2)} />
+    </g>
+  );
+  return (
+    <span class="item-art crate-art">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="crate-spring" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fde047" />
+            <stop offset="1" stop-color="#eab308" />
+          </linearGradient>
+        </defs>
+        <rect x="14" y="34" width="72" height="52" rx="5" fill="url(#crate-spring)" {...LINE} />
+        <rect x="10" y="24" width="80" height="14" rx="4" fill="#fef08a" {...LINE} />
+        <rect x="45" y="24" width="10" height="62" fill="#22a04b" stroke="#1d1d1f" {...lw(2)} />
+        <path d="M50 24 C40 10 30 16 38 22 Z M50 24 C60 10 70 16 62 22 Z" fill="#22a04b" {...LINE} {...lw(2)} />
+        {daisy(29, 61)}
+        {daisy(71, 61)}
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * A tier's egg (the Spring Crate's strip): an Easter egg in the tier's color with a white zigzag round its middle. Same size and
+ * place as a present, so the strip, the odds and the unwrap use either; the opening cracks it across the zigzag (its `lid`: 0.5).
+ */
+export function EggBoxArt({ color }: { color: string }) {
+  const egg = "M50 13 C67 13 80 41 80 60 C80 78 67 88 50 88 C33 88 20 78 20 60 C20 41 33 13 50 13 Z";
+  return (
+    <span class="item-art present-art egg-art">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <clipPath id="egg-box-clip">
+            <path d={egg} />
+          </clipPath>
+        </defs>
+        <path d={egg} fill={color} />
+        <g clip-path="url(#egg-box-clip)">
+          <path d="M14 10 H86 V50 H14 Z" fill={darken(color, 0.18)} />
+          <path d="M14 46 L23 54 L32 46 L41 54 L50 46 L59 54 L68 46 L77 54 L86 46 V56 L77 64 L68 56 L59 64 L50 56 L41 64 L32 56 L23 64 L14 56 Z" fill="#fbfbf8" stroke="#1d1d1f" stroke-linejoin="round" {...lw(1.8)} />
+          <circle cx="50" cy="30" r="3.2" fill="#fbfbf8" />
+          <circle cx="37" cy="36" r="2.4" fill="#fbfbf8" />
+          <circle cx="63" cy="36" r="2.4" fill="#fbfbf8" />
+          <circle cx="42" cy="75" r="2.4" fill="#fbfbf8" />
+          <circle cx="58" cy="75" r="2.4" fill="#fbfbf8" />
+        </g>
+        <path d={egg} fill="none" {...LINE} />
       </svg>
     </span>
   );
