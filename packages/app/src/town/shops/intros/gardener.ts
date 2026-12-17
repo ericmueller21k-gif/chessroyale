@@ -8,18 +8,22 @@
  * are drawn at his town figure's pixels (`scale: "boss"`), so they keep their size against him.
  */
 import { GARDEN_PLANT, SEED_FLY, SEED_PLOP } from "../../../characters/effects/gardener.ts";
+import type { Character } from "../../../characters/sprite.ts";
 import { CHALLENGE_FEEL, coverMs } from "../challenge.ts";
 import { clipsOf, defineIntro, frameStart } from "../timeline.ts";
 import { faceBeat, hopBack, lenOf, pauseBeat, tableBeat, tableIn } from "./common.ts";
 
 const F = CHALLENGE_FEEL;
 const K = F.gardener;
-const P = clipsOf(GARDEN_PLANT);
+/** His plant with only the two animations the intro plays (only these are drawn as it loads): the sprout and the bud. */
+export const INTRO_GARDEN_PLANT: Character = { ...GARDEN_PLANT, id: "gardenerIntroPlant", anims: { sprout: GARDEN_PLANT.anims.sprout!, bud: GARDEN_PLANT.anims.bud! } };
+const P = clipsOf(INTRO_GARDEN_PLANT);
 /** The bud's pop: the table is there from it. */
 const popAt = frameStart(P.bud!, "pop");
 
 export const GARDENER_INTRO = defineIntro({
-  props: { seed: { ch: SEED_FLY, scale: "boss" }, plop: { ch: SEED_PLOP, scale: "boss" }, plant: { ch: GARDEN_PLANT, scale: "boss" }, table: {}, board: {} },
+  // (The plant after the table, so the bud's pop shows over the table's top as it comes in.)
+  props: { seed: { ch: SEED_FLY, scale: "boss" }, plop: { ch: SEED_PLOP, scale: "boss" }, table: {}, board: {}, plant: { ch: INTRO_GARDEN_PLANT, scale: "boss" } },
   beats: [
     faceBeat(),
     { step: "line", ms: F.lineMs, acts: [{ actor: "line", for: F.lineMs }, { cue: "hello" }] },

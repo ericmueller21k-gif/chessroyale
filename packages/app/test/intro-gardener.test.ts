@@ -57,6 +57,10 @@ describe("Puddles' intro (his own, Dec 17)", () => {
     expect(start.on).toBe(true);
     expect(standAt(start, m, mine).c).toBeLessThan(m.table.c);
     expect(start.lift).toBeGreaterThan(0.9);
+    // (It arcs: up from his hand first, then down onto the table, its height its lift and its hop.)
+    const h = (t: number) => at(t).seed!.lift + at(t).seed!.hop;
+    expect(h(toss.at + F.gardener.tossMs * 0.3)).toBeGreaterThan(h(toss.at + 1) + 0.3);
+    expect(h(toss.end - 1)).toBeLessThan(0.05);
     const end = at(toss.end - 1).seed!;
     expect(standAt(end, m, mine).c).toBeCloseTo(m.table.c, 1);
     expect(end.lift).toBeLessThan(0.05);
@@ -73,7 +77,8 @@ describe("Puddles' intro (his own, Dec 17)", () => {
     expect(GARDENER_INTRO.view!(at(beat("table").at))).toMatchObject({ plant: null, seed: false, table: true });
   });
 
-  it("the seed and the plant are drawn at his town figure's pixels, so they keep their size against him", () => {
+  it("the seed and the plant are drawn at his town figure's pixels, so they keep their size against him; the plant over the table", () => {
+    expect(Object.keys(GARDENER_INTRO.props)).toEqual(["seed", "plop", "table", "board", "plant"]);
     for (const k of ["seed", "plop", "plant"]) expect(GARDENER_INTRO.props[k]!.scale, k).toBe("boss");
   });
 });

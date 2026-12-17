@@ -2642,7 +2642,8 @@ function startRoom(
       for (const at of p.at ? p.at.map((q) => placeOf(q, marks, atTable)) : [standAt(a, marks, atTable)]) {
         if (!P(at.c, at.r)) continue;
         const x = pt.x + off[0] * k;
-        const y = pt.y + off[1] * k - a.lift * pt.k;
+        // (Its height: its lift, and its move's hop: Puddles' seed arcing over.)
+        const y = pt.y + off[1] * k - (a.lift + a.hop) * pt.k;
         // (Rising out of the water, Chandy's: nothing under its surface shows.)
         if (p.wet !== undefined) {
           g.save();
