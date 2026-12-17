@@ -176,7 +176,17 @@ function beacon(body: string): boolean {
   }
 }
 
-/** Starts listening: the page's errors and unhandled rejections; what's waiting goes as the page is hidden. */
+/** What a policy refused: "inline", "eval" and the like as they come; an address as its origin and path (this site's: its path alone). */
+function refusedWhat(blocked: string): string {
+  try {
+    const u = new URL(blocked);
+    return (u.origin === location.origin ? u.pathname : `${u.origin}${u.pathname}`).slice(0, 160);
+  } catch {
+    return blocked.slice(0, 40) || "(nothing named)";
+  }
+}
+
+/** Starts listening: the page's errors, unhandled rejections and refusals by the site's policy; what's waiting goes as the page is hidden. */
 export function watchErrors() {
   addEventListener("error", (e) => {
     // (A cross-origin script's error says nothing more than this.)
@@ -184,6 +194,11 @@ export function watchErrors() {
     captureError("error", e.error ?? e.message, e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : "");
   });
   addEventListener("unhandledrejection", (e) => captureError("rejection", e.reason));
+  // Something the site's Content-Security-Policy refused (Dec 17; server/src/security-headers.ts): reported as `csp`, which rule refused
+  // what, so a source the policy misses on some browser shows in /admin/ops. An address goes as its origin and path, never its query.
+  addEventListener("securitypolicyviolation", (e) => {
+    if (e.disposition === "enforce") captureError("csp", `${e.effectiveDirective} refused ${refusedWhat(e.blockedURI)}`, e.sourceFile ? `${e.sourceFile}:${e.lineNumber}:${e.columnNumber}` : "");
+  });
   addEventListener("pagehide", () => send(true));
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") send(true);
