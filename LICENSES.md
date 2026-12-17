@@ -15,8 +15,9 @@ Oct 12, 2026; update it in the same PR as anything that adds or removes a third-
 | Preact | 10.29.8 | MIT | main chunk | `/licenses/third-party.txt`, linked from Settings and the FAQ |
 | chess.js | 1.4.0 | BSD-2-Clause | main chunk (its license comment kept in it too) | `/licenses/third-party.txt` |
 | Vite's runtime helper (module preloading) | 5.4.21 | MIT | main chunk | `/licenses/third-party.txt` |
+| 100 puzzles from the Lichess puzzle database (database.lichess.org, `lichess_db_puzzle.csv`, Dec 17, 2026) | | CC0 1.0 (public domain) | `packages/app/src/search-puzzles.json` (the 1 v 1 search's puzzle board) | None needed; credited anyway in the Handbook's credits ("Everything else") |
 
-Nothing else: the build's module list has no other package (`npm run build`; the audit script lists each module's
+Nothing else (but the puzzles' data above): the build's module list has no other package (`npm run build`; the audit script lists each module's
 package, version, license and size).
 
 ## Files the app serves (`packages/app/public/`)

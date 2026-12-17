@@ -652,7 +652,7 @@ export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): Hand
 export const CREDITS = `
 - **Stockfish**, the chess engine (GPL-3.0): [source](/engine/stockfish-source.tar.gz) · [license](/engine/COPYING.txt)
 - **Maia-3** by the CSSLab, University of Toronto (AGPL-3.0): [source](/engine/maia/maia-box-source.tar.gz)
-- **Everything else** (fonts, libraries): [licenses](/licenses/third-party.txt)
+- **Everything else** (fonts, libraries, and the puzzles on the 1 v 1 search, from the Lichess puzzle database): [licenses](/licenses/third-party.txt)
 - **Music and sounds:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.
 `;
 
