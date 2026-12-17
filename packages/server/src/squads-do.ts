@@ -1099,7 +1099,7 @@ export function heldUntil(rec: Pick<SquadsRecord, "rewardQueue">, now: number): 
  */
 export async function writeRewardQueue(
   sql: Sql,
-  rec: Pick<SquadsRecord, "code" | "createdAt" | "rewardQueue" | "unvouched" | "fair" | "fairV"> & Partial<Pick<SquadsRecord, "auto" | "test" | "testUsed" | "phase" | "squads" | "modes" | "placed" | "bracket" | "humans">>,
+  rec: Pick<SquadsRecord, "code" | "createdAt" | "rewardQueue" | "unvouched" | "fair" | "fairV"> & Partial<Pick<SquadsRecord, "auto" | "test" | "testUsed" | "phase" | "squads" | "modes" | "placed" | "bracket" | "humans" | "etch">>,
   signedInOnly: boolean,
   paused: boolean,
   mail?: CaseMailer,
