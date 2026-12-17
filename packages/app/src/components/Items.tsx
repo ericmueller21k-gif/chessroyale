@@ -1993,6 +1993,69 @@ export function WinterCrateArt() {
 }
 
 /**
+ * A Spring Crate (Eric, Dec 17: "spring themed, yellow with some green"): the Winter Crate's box in yellow, a green ribbon and bow,
+ * and a daisy on each side.
+ */
+export function SpringCrateArt() {
+  const daisy = (x: number, y: number) => (
+    <g>
+      {[0, 60, 120].map((a) => (
+        <ellipse cx={x} cy={y} rx="9" ry="3.6" transform={`rotate(${a} ${x} ${y})`} fill="#fffdf5" stroke="#1d1d1f" {...lw(1.2)} />
+      ))}
+      <circle cx={x} cy={y} r="3.4" fill="#f59e0b" stroke="#1d1d1f" {...lw(1.2)} />
+    </g>
+  );
+  return (
+    <span class="item-art crate-art">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="crate-spring" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fde047" />
+            <stop offset="1" stop-color="#eab308" />
+          </linearGradient>
+        </defs>
+        <rect x="14" y="34" width="72" height="52" rx="5" fill="url(#crate-spring)" {...LINE} />
+        <rect x="10" y="24" width="80" height="14" rx="4" fill="#fef08a" {...LINE} />
+        <rect x="45" y="24" width="10" height="62" fill="#22a04b" stroke="#1d1d1f" {...lw(2)} />
+        <path d="M50 24 C40 10 30 16 38 22 Z M50 24 C60 10 70 16 62 22 Z" fill="#22a04b" {...LINE} {...lw(2)} />
+        {daisy(29, 61)}
+        {daisy(71, 61)}
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * A tier's egg (the Spring Crate's strip): an Easter egg in the tier's color with a white zigzag round its middle. Same size and
+ * place as a present, so the strip, the odds and the unwrap use either; the opening cracks it across the zigzag (its `lid`: 0.5).
+ */
+export function EggBoxArt({ color }: { color: string }) {
+  const egg = "M50 13 C67 13 80 41 80 60 C80 78 67 88 50 88 C33 88 20 78 20 60 C20 41 33 13 50 13 Z";
+  return (
+    <span class="item-art present-art egg-art">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <clipPath id="egg-box-clip">
+            <path d={egg} />
+          </clipPath>
+        </defs>
+        <path d={egg} fill={color} />
+        <g clip-path="url(#egg-box-clip)">
+          <path d="M14 10 H86 V50 H14 Z" fill={darken(color, 0.18)} />
+          <path d="M14 46 L23 54 L32 46 L41 54 L50 46 L59 54 L68 46 L77 54 L86 46 V56 L77 64 L68 56 L59 64 L50 56 L41 64 L32 56 L23 64 L14 56 Z" fill="#fbfbf8" stroke="#1d1d1f" stroke-linejoin="round" {...lw(1.8)} />
+          <circle cx="50" cy="30" r="3.2" fill="#fbfbf8" />
+          <circle cx="37" cy="36" r="2.4" fill="#fbfbf8" />
+          <circle cx="63" cy="36" r="2.4" fill="#fbfbf8" />
+          <circle cx="42" cy="75" r="2.4" fill="#fbfbf8" />
+          <circle cx="58" cy="75" r="2.4" fill="#fbfbf8" />
+        </g>
+        <path d={egg} fill="none" {...LINE} />
+      </svg>
+    </span>
+  );
+}
+
+/**
  * HunChess's own key (Eric, Nov 9: "our own proprietary key … just the head of the king [from] the king piece that we use for the
  * normal chessboard"), on the 100 × 100 square, its bow's center at 32, 50: a gold bow, and in its navy middle the top of our board's
  * king (its cross, its center bulb and its crown, cut off at the crown's band) in gold. The only key the game

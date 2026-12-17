@@ -1,5 +1,5 @@
 import { mulberry32, type Rng } from "./rng.ts";
-import { BOSS_CRATE_RIDERS, MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK } from "./settings.ts";
+import { BOSS_CRATE_RIDERS, MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK, SPRING_CRATE } from "./settings.ts";
 
 /**
  * Crates: cosmetic items in stacked layers of rarity. Every drop rolls three things independently:
@@ -68,8 +68,24 @@ export const EXCLUSIVE_COLORS: readonly { id: string; name: string; hex: string;
   { id: "galaxy", name: "Galaxy", hex: "#3a2a7a", stops: ["#120c35", "#3a2a8a", "#8a3fc8", "#e070d8", "#3a2a8a", "#120c35"], stars: true, weight: 0 },
 ];
 
+/**
+ * The Carrot sword's own colors (Eric, Dec 17: "always orange, except a 10% chance of yellow and 10% of a light-medium purple"; the odds
+ * are SPRING_CRATE.carrot). Kept out of ITEM_COLORS, so no other item can roll them and the carrot rolls nothing else (OWN_COLORS).
+ */
+export const CARROT_COLORS: readonly { id: string; name: string; hex: string; weight: number }[] = [
+  { id: "carrot-orange", name: "Orange", hex: "#f08a24", weight: SPRING_CRATE.carrot.orange },
+  { id: "carrot-yellow", name: "Yellow", hex: "#f4cf45", weight: SPRING_CRATE.carrot.yellow },
+  { id: "carrot-purple", name: "Purple", hex: "#8b5cc7", weight: SPRING_CRATE.carrot.purple },
+];
+
+/** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword. */
+const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; hex: string; weight: number }[]>> = { "carrot-sword": CARROT_COLORS };
+/** An item's own color list (the Carrot sword's), or undefined: it rolls the usual colors. */
+export const ownColors = (def: string): readonly { id: string; name: string; hex: string; weight: number }[] | undefined =>
+  Object.hasOwn(OWN_COLORS, def) ? OWN_COLORS[def] : undefined;
+
 export const itemColor = (id: string): { id: string; name: string; hex: string; hex2?: string; stops?: readonly string[]; stars?: true } =>
-  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
+  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? CARROT_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
 
 /**
  * Items whose second color isn't stored but drawn from the item's own seed: the Gift-Wrap Tube's second stripe color
@@ -240,6 +256,27 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: "katana", name: "Katana", tier: "rare", slot: "weapon", description: "Folded a thousand times. Still can't cut through a fortress." },
   { id: "ninja-hood", name: "Ninja Hood", tier: "epic", slot: "head", description: "Only the eyes show, and they're calculating." },
   { id: "ninja-gi", name: "Ninja Gi", tier: "epic", slot: "skin", description: "A wrap-front gi. The belt is black; you've earned it." },
+  // Spring Crate #1 (Eric, Dec 17; docs/decisions/2026-12-17-spring-crate.md): an Easter set, a magician set and a garden piece.
+  // Helper A's: Easter and spring.
+  { id: "bunny-ears", name: "Bunny Ears", tier: "common", slot: "head", description: "A headband with two tall ears. Hearing is not improved." },
+  { id: "bunny-nose", name: "Bunny Nose", tier: "common", slot: "face", faceLayer: "below", description: "A button nose, whiskers and two big front teeth." },
+  { id: "tulip", name: "Tulip", tier: "uncommon", slot: "weapon", description: "Picked fresh this morning. Please don't tell the gardener." },
+  { id: "flower-crown", name: "Flower Crown", tier: "rare", slot: "head", description: "A ring of daisies. Promotion would only ruin it." },
+  { id: "eggshell", name: "Eggshell Helmet", tier: "epic", slot: "head", colors: 2, description: "Half a painted eggshell, shell in one color and stripe in another. It hatched a plan." },
+  { id: "umbrella", name: "Umbrella", tier: "epic", slot: "weapon", colors: 2, description: "For April showers, in two colors. It has never once been opened indoors." },
+  { id: "easter-basket", name: "Easter Basket", tier: "legendary", slot: "weapon", colors: 2, description: "A basket full of painted eggs, the body in one color and the handle in another. Finders keepers." },
+  { id: "carrot-sword", name: "Carrot Sword", tier: "legendary", slot: "weapon", description: "Freshly pulled and very pointy. Nearly always orange; now and then yellow or purple." },
+  { id: "easter-bunny-hood", name: "Easter Bunny Hood", tier: "mythic", slot: "head", description: "A fuzzy white egg of a hood with big floppy ears. Your face pops out of the middle." },
+  // Helper B's (claude/spring-crate-magic): magician and garden. The ids, names, slots and lines of these eight are placeholders
+  // for B to change before the merge; their tiers are fixed (they keep the crate's count per tier).
+  { id: "magic-wand", name: "Magic Wand", tier: "common", slot: "weapon", description: "Placeholder (Helper B)." },
+  { id: "sun-hat", name: "Sun Hat", tier: "uncommon", slot: "head", description: "Placeholder (Helper B)." },
+  { id: "watering-can", name: "Watering Can", tier: "rare", slot: "weapon", description: "Placeholder (Helper B)." },
+  { id: "magician-cape", name: "Magician's Cape", tier: "epic", slot: "skin", description: "Placeholder (Helper B)." },
+  { id: "garden-gnome", name: "Garden Gnome", tier: "epic", slot: "skin", description: "Placeholder (Helper B)." },
+  { id: "rabbit-top-hat", name: "Rabbit in a Hat", tier: "legendary", slot: "head", description: "Placeholder (Helper B): magician item #2." },
+  { id: "magician-staff", name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2, description: "Placeholder (Helper B)." },
+  { id: "puddles-hose", name: "Puddles' Watering Hose", tier: "mythic", slot: "weapon", colors: 2, description: "Placeholder (Helper B)." },
   ...RIDE_ITEM_DEFS,
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.
@@ -292,7 +329,7 @@ export type PresentTier = "common" | "uncommon" | "rare" | "epic";
 export type FischerTier = "legendary" | "mythic";
 
 /** How a crate looks in the app: its own box on the crate page, and the box each tier comes in on the strip. */
-export type CrateLook = "winter" | "beta" | "hunchess" | "mythic";
+export type CrateLook = "winter" | "beta" | "hunchess" | "mythic" | "spring";
 
 export interface CrateDef {
   id: string;
@@ -319,6 +356,11 @@ export interface CrateDef {
   prize?: { item: string; weight: number };
   /** The rides its rider tile (RIDER on the strip) gives, one evenly (a boss crate's: CRATE_RIDES). Not in `items`. */
   riders?: readonly string[];
+  /**
+   * Its items come from this crate only (Spring Crate #1; Eric, Dec 17: "the only place these items come from"): its Legendary and
+   * Mythic items stay out of the Mythic Crate, and so out of the Forge Crate, which draws from the Mythic Crate's list.
+   */
+  only?: true;
 }
 
 export const CRATES: readonly CrateDef[] = [
@@ -410,6 +452,48 @@ export const CRATES: readonly CrateDef[] = [
       { tier: "mythic", weight: 20 },
     ],
   },
+  {
+    // Spring Crate #1 (Eric, Dec 17): the only place its items come from (`only`). Winter's strip and Transcendent odds, and Winter's
+    // count per tier with three Legendary and three Mythic items (3, 2, 2, 4, 3, 3).
+    id: "spring-1",
+    name: "Spring Crate #1",
+    blurb: "Easter eggs, a magician's tricks and a garden hose",
+    look: "spring",
+    only: true,
+    strip: [
+      { tier: "common", weight: 40 },
+      { tier: "uncommon", weight: 26 },
+      { tier: "rare", weight: 18 },
+      { tier: "epic", weight: 14 },
+      { tier: FISCHER, weight: 2 },
+    ],
+    items: [
+      // Easter and spring (Helper A).
+      "bunny-ears",
+      "bunny-nose",
+      "tulip",
+      "flower-crown",
+      "eggshell",
+      "umbrella",
+      "easter-basket",
+      "carrot-sword",
+      "easter-bunny-hood",
+      // Magician and garden (Helper B: placeholders until its branch lands).
+      "magic-wand",
+      "sun-hat",
+      "watering-can",
+      "magician-cape",
+      "garden-gnome",
+      "rabbit-top-hat",
+      "magician-staff",
+      "puddles-hose",
+    ],
+    // (The three Legendary items share 80, about 26.7 each; the three Mythic share 20, about 6.7 each.)
+    fischer: [
+      { tier: "legendary", weight: 80 },
+      { tier: "mythic", weight: 20 },
+    ],
+  },
 ];
 
 /** A crate's items of one tier: what that tier's box holds, or (Legendary, Mythic) its share of Fischer Random. */
@@ -461,7 +545,8 @@ export const MYTHIC_CRATE: CrateDef = {
   blurb: "Only Legendary and Mythic items, and a secret",
   look: "mythic",
   strip: [{ tier: FISCHER, weight: 100 }],
-  items: [...new Set([...CRATES.flatMap((c) => c.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier))), ...MYTHIC_CRATE_ITEMS])],
+  // (Not a crate whose items are its own: `only`, Spring Crate #1.)
+  items: [...new Set([...CRATES.filter((c) => !c.only).flatMap((c) => c.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier))), ...MYTHIC_CRATE_ITEMS])],
   fischer: [
     { tier: "legendary", weight: 80 },
     { tier: "mythic", weight: 20 },
@@ -687,7 +772,8 @@ const evenly = <T>(rng: Rng, list: readonly T[]): T => list[Math.min(list.length
 /**
  * Opens a crate: the strip lands on a tier's present (which opens to one of its items, evenly), Fischer Random, or (a boss crate's,
  * Dec 5) the rider tile, which gives one of the crate's riders evenly. A boss's own ride won from its own crate comes in one of
- * BOSS_CRATE_RIDERS.exclusiveColors, evenly; every other item rolls its color from ITEM_COLORS. `force` (testing only): land on
+ * BOSS_CRATE_RIDERS.exclusiveColors, evenly; the Carrot sword rolls its own colors (CARROT_COLORS); every other item rolls its color
+ * from ITEM_COLORS. `force` (testing only): land on
  * Fischer Random, and/or a shiny purity.
  */
 export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean; shiny?: boolean } = {}): CrateRoll {
@@ -695,7 +781,8 @@ export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean;
   const first = force.fischer && odds.length ? FISCHER : pick(rng, liveStrip(crate)).tier;
   const fischer = first === FISCHER;
   const def = fischer ? pick(rng, odds).item : first === RIDER ? evenly(rng, crate.riders!) : evenly(rng, presentItems(crate, first));
-  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : rollItemColor(rng);
+  const own = ownColors(def);
+  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : own ? pick(rng, own).id : rollItemColor(rng);
   const blemish = force.shiny ? Math.round(rng() * 99) / 10 : rollBlemish(rng);
   const seed = Math.floor(rng() * 2 ** 31);
   const roll: CrateRoll = { fischer, def, color, blemish, seed };
@@ -768,7 +855,9 @@ export function cleanLook(raw: unknown): ItemLook {
     const blemish = Math.max(0, Math.min(100, Number(v.blemish) || 0));
     // (An exclusive color only as a boss ride's first color, the one way a roll gives it (rollCrate); anything else that names one, or
     // an unknown color, goes to red. The review, Dec 5: a modified client could otherwise show a Rainbow hat to a whole match.)
-    const color = BOSS_CRATES.some((c) => c.ride === d.id) ? itemColor(String(v.color)).id : ordinaryColor(String(v.color));
+    // (An item with colors of its own, the Carrot sword: one of those, or its first.)
+    const own = ownColors(d.id);
+    const color = own ? (own.find((c) => c.id === v.color) ?? own[0]!).id : BOSS_CRATES.some((c) => c.ride === d.id) ? itemColor(String(v.color)).id : ordinaryColor(String(v.color));
     const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
     if (d.colors === 2) item.color2 = ordinaryColor(String(v.color2 ?? v.color));
     out[slot] = item;
