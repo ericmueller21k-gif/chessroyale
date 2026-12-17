@@ -1093,7 +1093,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   - **On the minimap:** a block like a home's (`minimap.ts MAP_SHOP`; drawn at both edges, as its lot runs across the east-west seam), and
     on the large map the bar's shop bag in a ring (`TownMap.tsx ShopIcon`, held inside the map's edge). A tap on it walks you to the shop's
     door with no card (`walkHome("shop")`).
-  - Stills: `docs/shop-front-penguin/` (every key size, the street and the large map).
+  - Stills: sent to Eric with PR (every key size, the street and the large map); not kept in the repo (check.yml keeps images out of docs/).
 - Test hooks: `__townAt("shop")`, `__shopShop()`, `__town3d().penguin`. e2e `town-street.spec.ts` ("the shop on Colosseum Row": also the
   large map's bag and his pacing), `board-colors.spec.ts` ("the town shop's board keeper"). Unit `town-shop.test.ts` ("out front").
   [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
