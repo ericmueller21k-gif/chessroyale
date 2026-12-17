@@ -257,6 +257,11 @@ to also keep finding."
   that only moves the cost somewhere else.
 - Keep looking for shifting containers, text boxes that jump, and pixels that are off. That's a standing hunt, not a one-off audit.
 
+## Every language fits the English box (Eric, Dec 17, standing rule)
+A translation never takes more room than its English, anywhere: reword it to fit; shorter is fine; nothing moves or wraps when the
+language changes. In docs/rules/eric.md (PR #1446). The languages build adds its guard test (each language measured against the
+English box at every key size). Languages wait until the game's text settles.
+
 ## Every boss ults every game (Eric, Nov 26, standing rule)
 "every boss has to ult in every game, no matter what. So if there was a games where they weren't ulting, then we have to. But ... we
 don't want bosses to ... ult twice." Tool: BOSS_POWERS.dangerBosses (in danger before his first ultimate, meter full; never after the

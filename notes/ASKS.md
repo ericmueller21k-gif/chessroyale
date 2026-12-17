@@ -22,7 +22,7 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Nov 28 · Boss dungeons (win against minions, then the boss) · idea, "way down the road"; no work
 - Nov 28 · Star Rider with some weapons: they sink into the star · noted only (Eric: "You don't need to do anything with it now")
 - Nov 28 · "the interaction chat between the bosses" (did it get more lines?) · unverified: only the power tips exchange (#917) found
-- Dec 2 · Languages ("we haven't added languages yet ... start with the few main languages") · never briefed; nothing in the code
+- Dec 2 · Languages ("we haven't added languages yet ... start with the few main languages") · never briefed; nothing in the code. Dec 17: Eric agrees to wait until the text settles; standing rule set: every language fits the English box (#1446)
 - Dec 3 · Chat reports judged by a model: a cheap model flags lines, a stronger one decides, mutes by count (1 day, 30, 90, 180, indefinite), Discord + admin log · waiting on Eric: the API key as a Worker secret ("I'll make it later"). The report itself is live (#1220)
 - Dec 3 · Battle Tower and the Hidden Boss's games played and recorded on the server, with better pay · queued, parked by Eric Dec 10: "for now until we have real players and a proven game, keep it on the device"
 - Dec 3 · Tower prizes · waiting on Eric: "5 tower prizes I'll need another look"
