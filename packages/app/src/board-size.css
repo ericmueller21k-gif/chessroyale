@@ -354,12 +354,18 @@
     padding-top: var(--side-pad, 14px);
     padding-bottom: 0;
   }
-  /* (Its number columns as narrow as their widest numbers, so the names get the room: Dec 17, the playtest found them cut to about seven
-     letters at every width, "Blunder…". The table's width is the frame's.) */
+  /* (Its type a phone's 12 px and its number columns as narrow as their widest numbers, so the names get the room: Dec 17, the playtest
+     found them cut to about seven letters at every width, "Blunder…". The table's width is the frame's.) */
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .tower {
+    font-size: 12px;
+  }
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
-    grid-template-columns: 28px minmax(0, 1fr) 46px 38px 40px 36px 14px;
+    grid-template-columns: 26px minmax(0, 1fr) 46px 38px 38px 36px 14px;
     column-gap: 3px;
     padding-right: 6px;
+  }
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-name {
+    padding-left: 4px;
   }
   .screen.game.crowd-50 > .poll {
     gap: 3px;

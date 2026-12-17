@@ -112,7 +112,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     column, so the row never shares its width). Guard: the "the moves' top = the board's top" check in `e2e/desktop-board.spec.ts`.
     without the eval bar (room for the boss and his words; Babur's is 153 px + his share of the height, for his pump). A computer is a window
     900 × 600 and up **with a mouse** (`pointer: fine`; the side menu beside the screen, from Nov 1, `game-frame.css`, takes its width
-    (`--win-w`): 60 px from 900 to 1099, 80 with icons only, 232 with labels, wherever the board keeps its size: [hub.md](hub.md)): phones and tablets, a tablet on its side included, keep their
+    (`--win-w`): none under 1024 px (Dec 17), 60 px from 1024 to 1099, 80 with icons only, 232 with labels, wherever the board keeps its size: [hub.md](hub.md)): phones and tablets, a tablet on its side included, keep their
     sizes to the pixel. Auto chess has its own board and frame: not changed. Tests: `e2e/desktop-board.spec.ts`.
   - **One rule for every board (Dec 2, the layout sweep; `reports/layout-sweep.md`):** a board's side is the smaller of its column's width
     and the app's height (`--app-h`) less the room its screen needs above and below it. No px cap on a board and never `100vh` (a bar

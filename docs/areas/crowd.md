@@ -30,8 +30,11 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   from about 1440 px wide down (504 at 1280 × 800). The opening vote's board is the same size and place, so the game starts with the board
   where it was.
 - **A small computer window's 50 v 50** (900 to 1099 px, Dec 13; [2026-12-13-crowd-mid-width-column.md](../decisions/2026-12-13-crowd-mid-width-column.md)):
-  the phone's split beside the board (the slot, then the scoreboard and chat box), the box taking the room left beside the board
-  (`contain: size`, styles.css), so the screen is the window's height in every phase, as the vote's is.
+  beside the board the slot (the vote box's skeleton rows, the status box at its foot), then the phone's one box (`CROWD_MID`, KeptBox: the
+  scoreboard or chat, the column's whole width, since Dec 17, [2026-12-17-crowd-match-layout.md](../decisions/2026-12-17-crowd-match-layout.md)),
+  taking the room left (`contain: size`), so the screen is the window's height in every phase. The column takes all the board leaves (314 px at 900).
+- **Sizes (Dec 17):** an upright tablet's board is the height less 430 px (594 at 768 × 1024), its vote's too; the reveal's name tags grow with the
+  board (9 to 14 px, two lines before a cut); the frame's vote cards are three rows; the cut's grid up to 640 px on a computer.
 - **A computer's 50 v 50** (Nov 26, Eric's approved mock; [2026-11-26-crowd-frame.md](../decisions/2026-11-26-crowd-frame.md); built on
   the 1 v 1's frame): at 1100 px and up with a mouse (`CROWD_FRAME` in MatchMenu.tsx; board-size.css, "The 50 v 50's frame") three columns
   on one top and one bottom line, one 28 px gap between them (`--cf-gap`), centered: the scoreboard (340), the board (the window's height

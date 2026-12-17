@@ -4130,7 +4130,9 @@ button.history-label {
 }
 .crowd-tag {
   z-index: 2;
-  /* One name per square, never wider than the square. */
+  /* One name per square, never wider than the square. (Its own width, not what's left to the board's edge: a name on the last file
+     wraps at the square's width too.) */
+  width: max-content;
   max-width: calc(12.5% - 2px);
 }
 /* (Dec 17, the playtest: 9 px on every board, so tiny on a computer's 123 px squares, and on a phone's cut to five letters. Its type grows
@@ -17031,6 +17033,10 @@ img.qicon {
   }
   /* (Dec 17, the playtest: the scoreboard and chat side by side were 137 px each, names "Playt…", chat lines cut. Now the phone's one box,
      the scoreboard or the chat (QuickChat.tsx CROWD_MID, KeptBox), the column's whole width; its rows fill the box as a phone's do.) */
+  .screen.game.crowd-50 > .under-board > .mini-tower {
+    align-self: stretch;
+    margin: 0;
+  }
   .screen.game.crowd-50 > .under-board .mini-tower-body {
     height: auto;
   }
