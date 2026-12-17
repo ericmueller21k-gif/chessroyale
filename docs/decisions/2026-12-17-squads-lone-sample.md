@@ -10,7 +10,7 @@ party's word instead:
 - `SQUADS_LOBBY.botWork.loneSample` (0.15) of the bot work settled on one party's answer with no other party's device up is searched on
   the engine server too, drawn from the lobby's seed and the job's id (an app can't tell which). It asks the answer's 8 moves and 3 of
   the server's quick look's it left out (`loneExtra`), so a hidden better move shows.
-- `JUDGES.soloBlame` (60) points or more off, as the judges count: a strike on the device, no crates for the squads it moved (a reward
+- `JUDGES.soloBlame` (60) points or more off, as the judges count: a strike on each device it rested on (one, or a party's two that agreed), no crates for the squads it moved (a reward
   still queued too; no reason shown), and a watch case on its account. Under the line, or no answer: nothing.
 - A reward waits for its squad's sample at most `fairHoldMs` (12 s), as it waits for fair play's picks.
 
