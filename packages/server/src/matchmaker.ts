@@ -349,14 +349,19 @@ export class Matchmaker extends DurableObject<Env> {
     return true;
   }
 
-  /** Single players (a 50 v 50's or a raid's): the seats left in the group's filling lobby first, then new lobbies. */
+  /**
+   * Single players (a 50 v 50's or a raid's): the seats left in the group's filling lobby first, then new lobbies. A lobby answers how
+   * many of the tickets it took, from the first (lobby-do.ts reserveSeats); one whose account already holds a seat there is taken holding
+   * nothing more, so that number can be more than the seats it held. No seats are counted here: the lobby alone knows its room, and a new
+   * one opens only when it stops at a ticket it has no room for (or no longer takes players).
+   */
   private async seatSingles(key: string, tickets: Ticket[]): Promise<boolean> {
     let rest = tickets;
     const code = this.current.get(key);
     if (code) {
       countCall("mm.reserve");
       const got = await this.lobby(code)
-        .reserve(rest.length, CAPACITY.queue.reservationMs)
+        .reserve(rest.length, CAPACITY.queue.reservationMs, accountsOf(rest))
         .catch(() => 0);
       if (got > 0) {
         const placed = rest.slice(0, got);
@@ -385,7 +390,7 @@ export class Matchmaker extends DurableObject<Env> {
           : now + fillMs;
       // A fresh code: one whose lobby is still open (a match, or its results) is never handed out.
       const fresh = await openLobbyCode(async (c) => {
-        granted = await this.lobby(c).create(c, overrides, { fillAt, botsOff, reserve: want, reserveMs: CAPACITY.queue.reservationMs, ...(engine ? { engine } : {}) });
+        granted = await this.lobby(c).create(c, overrides, { fillAt, botsOff, reserve: want, reserveFor: accountsOf(rest), reserveMs: CAPACITY.queue.reservationMs, ...(engine ? { engine } : {}) });
         return granted !== false;
       });
       if (!fresh || !granted) {
@@ -404,7 +409,8 @@ export class Matchmaker extends DurableObject<Env> {
 
   /**
    * Squads: each ticket is a party (or one player) seated whole. The filling lobby takes the ones that still fit its
-   * squads (one call for the batch); the rest open new lobbies.
+   * squads (one call for the batch); the rest open new lobbies. A solo player's account goes with its ticket: the lobby
+   * holds one seat per account (squads-do.ts reserveGroups).
    */
   private async seatSquads(key: string, tickets: Ticket[]): Promise<boolean> {
     const groups = (ts: Ticket[]) => ts.map((t) => ({ size: Math.max(1, Math.round(Number(t.info?.size) || 1)), pass: typeof t.info?.pass === "string" ? t.info.pass : "" }));
@@ -412,7 +418,7 @@ export class Matchmaker extends DurableObject<Env> {
     const code = this.current.get(key);
     if (code) {
       countCall("mm.reserve");
-      const took = new Set(await this.squadsLobby(code).reserve(groups(rest), CAPACITY.queue.reservationMs).catch(() => [] as number[]));
+      const took = new Set(await this.squadsLobby(code).reserve(groups(rest), CAPACITY.queue.reservationMs, accountsOf(rest)).catch(() => [] as number[]));
       if (took.size) {
         this.placeAll(rest.filter((_, i) => took.has(i)), code);
         rest = rest.filter((_, i) => !took.has(i));
@@ -423,7 +429,7 @@ export class Matchmaker extends DurableObject<Env> {
       const fillAt = Date.now() + this.lobbyOptions.fillMs;
       let took: number[] | false = false;
       const fresh = await openLobbyCode(async (c) => {
-        took = await this.squadsLobby(c).create(c, { fillAt, reserve: groups(rest), reserveMs: CAPACITY.queue.reservationMs, ...(this.lobbyOptions.engine ? { engine: true } : {}) });
+        took = await this.squadsLobby(c).create(c, { fillAt, reserve: groups(rest), reserveFor: accountsOf(rest), reserveMs: CAPACITY.queue.reservationMs, ...(this.lobbyOptions.engine ? { engine: true } : {}) });
         return took !== false;
       });
       const placed = fresh && took ? rest.filter((_, i) => (took as number[]).includes(i)) : [];
@@ -518,6 +524,12 @@ export class Matchmaker extends DurableObject<Env> {
 /** The storage key of an account's latest ranked 1 v 1 game here (#1195's review, S1). */
 const PLAYING_PREFIX = "playing:";
 const playingKey = (uid: string) => PLAYING_PREFIX + uid;
+
+/**
+ * Each ticket's account (none: a party's ticket, one from before Dec 17, or a test's), in order: a lobby holds one seat per account
+ * (lobby-do.ts reserveSeats; a Squads lobby: squads-do.ts reserveGroups).
+ */
+const accountsOf = (tickets: readonly Ticket[]): (string | null)[] => tickets.map((t) => (typeof t.info?.uid === "string" ? t.info.uid : null));
 
 /** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass }): its seats and pass, else null (one player). */
 function crowdParty(t: Ticket): { size: number; pass: string } | null {

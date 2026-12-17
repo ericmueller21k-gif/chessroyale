@@ -154,8 +154,8 @@ export class QueueCore {
 
   /**
    * A PLAY press (or a player in line asking again with their ticket: it keeps its place). A press from an account
-   * already in line or being seated (`info.uid`: ranked 1 v 1, a second tab or device) is that account's ticket, so an
-   * account is in line once.
+   * already in line or being seated (`info.uid`: every queue's signed-in ticket since Dec 17, a second tab or device) is that
+   * account's ticket, so an account is in line once.
    */
   enqueue(ticketId: string | null | undefined, now: number, info?: Record<string, unknown>): Ticket {
     const uid = typeof info?.uid === "string" ? info.uid : null;
@@ -250,7 +250,8 @@ export class QueueCore {
       this.seating.delete(t.id);
       const uid = typeof t.info?.uid === "string" ? t.info.uid : undefined;
       this.placed.set(t.id, { code, until: now + this.cfg.placedKeepMs, ...(uid ? { uid } : {}) });
-      if (uid) this.playing.set(uid, { code, at: now });
+      // (Ranked 1 v 1's one game at a time: its tickets carry their player. Other queues' carry the account only to be in line once.)
+      if (uid && duelTicketComplete(t)) this.playing.set(uid, { code, at: now });
     }
   }
 
