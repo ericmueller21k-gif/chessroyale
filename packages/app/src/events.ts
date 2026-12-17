@@ -158,7 +158,7 @@ export function chipState(l: CupList | null, now = serverNow()): ChipState {
 const SEEN_KEY = "hunchess.events.seen";
 /**
  * Set by e2e/helpers.ts in every test's browser: the Weekly Cup keeps out of other tests' way. Its pop-up never opens by itself (it
- * would block a signed-in test's taps on home, as the quests overlay's QUESTS_NO_POP_KEY guards), and a computer's live window never
+ * would block a signed-in test's taps on home, as the quests overlay's QUESTS_SEEN_KEY guards), and a computer's live window never
  * switches to a Cup's board (another test's event, live on the same server). A test of either removes the key.
  */
 export const EVENTS_QUIET_KEY = "hunchess.events.quiet";
