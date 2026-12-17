@@ -683,7 +683,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   Pixel art sets nearest right before it draws; a figure drawn smoothed restores it (or uses save/restore). Look at stills at pixel ratio 1.
 - **A test that sets quests, rewards or a streak stays in one XP day** (Dec 14; `docs/decisions/2026-12-14-xp-day-turn-tests.md`): the day
   turns at 08:00 UTC (and the week on Monday), and a test begun a moment before had its game dealt or paid the next day's. Call `oneXpDay`
-  (`e2e/helpers.ts`) first; a whole spec of them does it in a `beforeEach`.
+  (`e2e/helpers.ts`) first; a whole spec of them does it in a `beforeEach`. **Dec 17, the third time (`e2e/xp.spec.ts:467`, +470 for +170;
+  `docs/decisions/2026-12-17-test-quests-hold.md`):** a guard each spec must remember is a checker, so the `?quests=` switch itself now
+  holds its list whatever the day (the server's `setTestQuests`, `hold`). `oneXpDay` is for what that switch doesn't set: the daily
+  reward and a streak. A test switch that sets state for "this test" sets it so no clock can change it under the test.
 - **A unit test with a fixed date (`T0`) ages** (Dec 14): code that reads today's date (`Date.now()`, as the admin pages do) sees a fixed
   `T0` grow older every day, and a block that appears after N days showed up above the table the test read. A test that reads a page
   rendered at today's date finds its rows inside the one table it means, never the first match on the page.

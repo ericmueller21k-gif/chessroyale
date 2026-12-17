@@ -348,7 +348,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   - **Quests'** (Nov 9, phase 3): `quests=<kind>[:<progress>[:<drop>]],…` (e.g. `?quests=warm-up:2,squad-up,regular:9`: your quests replaced by
     these as home loads, `POST /api/quests/test`; only where TEST_SWITCHES is "1"). The drop (Nov 26: `none`, the default, | `boost` |
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
-    gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
+    gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1). The list is **held**
+    (Dec 17, [2026-12-17-test-quests-hold.md](../decisions/2026-12-17-test-quests-hold.md)): nothing is dealt over it whatever the day,
+    so a test's game that ends after the XP day turns (08:00 UTC) gets no other quest.
   - **The scenes and the sizes page** (Dec 13; [2026-12-13-sizes-page.md](../decisions/2026-12-13-sizes-page.md)): `scene=<id>`
     opens one screen straight from its address with made-up props (every end page, the 1 v 1's vote result and countdown, home, the shop,
     the locker, the boss picker, your profile, the Handbook: the list is `packages/app/src/scenes.ts`). A drawn scene is a test switch

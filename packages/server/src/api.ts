@@ -1316,7 +1316,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (path === "/api/quests/test" && request.method === "POST") {
       if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not allowed" }, 403);
       const b = (await jsonBody(request)) as { quests?: unknown } | null;
-      return (await setTestQuests(sql, current.id, b?.quests, now)) ? json(await questsAnswer(sql, current.id, now, paused, trackersOpen(admin))) : json({ message: "Bad quests" }, 400);
+      // (Held, Dec 17: a test's list stays as set whatever the day, so a game that ends after the XP day turns isn't dealt another quest.)
+      return (await setTestQuests(sql, current.id, b?.quests, now, true)) ? json(await questsAnswer(sql, current.id, now, paused, trackersOpen(admin))) : json({ message: "Bad quests" }, 400);
     }
   }
 
