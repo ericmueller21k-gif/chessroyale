@@ -2,6 +2,7 @@
  * Every tunable in HunChess lives here, so playtest changes never
  * touch game code. Starting values come from buildspec.md.
  */
+import type { RideId } from "./crates.ts";
 
 export type ScoreCarry = "reset" | "carry";
 
@@ -4567,6 +4568,26 @@ export interface RankTierDef {
 }
 
 /**
+ * The puzzle board on the 1 v 1 search (Eric, Dec 17: "a small chessboard that has puzzles with difficulty ratings"; screens/Duel.tsx,
+ * components/SearchPuzzle.tsx, search-puzzles.ts; docs/decisions/2026-12-17-duel-search-puzzles.md). The puzzles are Lichess's
+ * (`packages/app/src/search-puzzles.json`), each with its Lichess rating, shown as 1 to 5 stars.
+ */
+export const SEARCH_PUZZLES = {
+  /** The lowest rating of 2, 3, 4 and 5 stars; under the first, 1 star. */
+  starsFrom: [1000, 1400, 1800, 2200],
+  /** What the board's center says when a puzzle is solved: one at random, never the same twice running. */
+  solvedWords: ["Great!", "Nice solve!", "Well done!", "Solved!", "Brilliant!"],
+  /** How long the solved word shows before the next puzzle loads (ms). */
+  nextMs: 1600,
+  /** The other side's first move, after a puzzle loads (ms). */
+  firstMoveMs: 600,
+  /** The other side's reply, after your right move (ms). */
+  replyMs: 450,
+  /** A wrong move stays on the board, its square red, this long before it's taken back (ms). */
+  wrongMs: 700,
+} as const;
+
+/**
  * Ranked 1 v 1 ("1 v 1 · Classic chess"; Eric, Oct 16, 2026; docs/areas/ranked.md and
  * docs/decisions/2026-10-16-ranked-1v1.md): normal chess between two signed-in players, matched by a hidden rating,
  * with ranks of tiers and divisions (Wood 5 … Radiant 1, then Pearlescent and Transcendent; Eric, Oct 28). Every number
@@ -4624,7 +4645,7 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
-  /** In the queue: after this long, "Expanding the search" offers Keep waiting and Play a bot (unranked). */
+  /** In the queue: after this long, PLAY's search says "Expanding the search…"; a town table's offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within
@@ -6318,8 +6339,23 @@ export const RIDE_SOUND = {
     "bigboy-buggy": { kind: "loop", rate: 1 },
     /** Paper Crane: paper wings flapping three times a second, with the fold's snap and a crinkle. */
     "folio-crane": { kind: "loop", rate: 1 },
-  } as Readonly<Record<string, RideLoopSound | RideStepSound>>,
+    // (Dec 17, Eric: "every riding thing has a sound ... I'm in the grocery cart and there isn't one": the five crate riders, made in
+    // code as the Dec 2 ones were; docs/decisions/2026-12-17-ride-sounds-every.md.)
+    /** Shopping Cart: wheels over the floor's tiles, the wire basket rattling and the wobbly wheel's flutter. */
+    "shopping-cart": { kind: "loop", rate: 1 },
+    /** Robo Vac: a quiet vacuum's steady drone: its motor's hum, the air rushing through and its fan's gentle whine (remade Dec 17). */
+    "robot-vacuum": { kind: "loop", rate: 1 },
+    /** Magic Carpet: a sparkly cloud of high twinkling bells and glitter over a soft, airy pad (remade Dec 17). */
+    "magic-carpet": { kind: "loop", rate: 1 },
+    /** Skateboard: a smooth roll with the wheels' bearings whirring as they spin, and no cracks (remade Dec 17). */
+    skateboard: { kind: "loop", rate: 1 },
+    /** Rocket: a retro spaceship's engine: a deep synth drone throbbing "wow, wow" twice a second, a thin warble over it (remade Dec 17). */
+    rocket: { kind: "loop", rate: 1 },
+    // (Keyed by `RideId`, every ride in crates.ts: a ride with no sound here, or a sound for no ride, fails the typecheck (Dec 17).)
+  } satisfies Readonly<Record<RideId, RideSound>> as Readonly<Record<string, RideSound>>,
 } as const;
+/** A ride's moving sound (RIDE_SOUND). */
+export type RideSound = RideLoopSound | RideStepSound;
 /** A ride whose sound loops while it moves (RIDE_SOUND). */
 /**
  * `bright`: played round the game sounds' 6 kHz softening (sound.ts `gameBus(true)`), for a sound whose highs are the point (a bell).

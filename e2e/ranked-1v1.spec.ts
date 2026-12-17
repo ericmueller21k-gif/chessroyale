@@ -1,5 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { RANKED_1V1, rankView } from "@chessroyale/core";
+import { RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
+import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
+import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
 import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
 /**
@@ -8,9 +10,9 @@ import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps,
  * drag, a tap and a tap), see its result flash and the countdown, and play to a result with real taps on the board: checkmate,
  * resigning, flagging. Ranks move (placements). Also: a first move that never comes aborts as a dodge (ranked's leave
  * rules, L1: the one who didn't move pays, the other nothing), leaving during the vote (the confirm's words, home's note), and
- * the no-opponent fallback (Keep waiting; Play a bot, unranked). Each test queues in a pool of its own (`?pool=`, a
+ * the search's puzzle and row of buttons (a random boss fight while you wait). Each test queues in a pool of its own (`?pool=`, a
  * test switch), so tests never meet; `clock=` (each side's seconds, a test switch) makes a flag quick, and `fewAfter=`
- * brings the "Expanding search" choice forward.
+ * brings the search's widening forward.
  */
 
 const isComputer = () => test.info().project.name === "desktop";
@@ -580,64 +582,110 @@ test("Leave during the time-control vote: a dodge (L1): the confirm says so, the
   await expect(b.locator(".fd-notice")).toHaveCount(0);
 });
 
-test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, or a bot while you wait, the search still running (Dec 3)", { tag: "@phone-only" }, async ({ browser }) => {
+/** A move by two taps on the search's puzzle board, from the side the puzzle gives you (a promotion: a queen). */
+async function tapPuzzle(page: Page, uci: string) {
+  const box = (await page.locator(`.dv-pz-board ${BOARD_SEL.squares}`).boundingBox())!;
+  const white = (await page.locator(".dv-pz").getAttribute("data-you")) === "w";
+  const at = (sq: string) => {
+    const col = white ? sq.charCodeAt(0) - 97 : 104 - sq.charCodeAt(0);
+    const row = white ? 8 - Number(sq[1]) : Number(sq[1]) - 1;
+    return { x: box.x + ((col + 0.5) * box.width) / 8, y: box.y + ((row + 0.5) * box.height) / 8 };
+  };
+  const [from, to] = [at(uci.slice(0, 2)), at(uci.slice(2, 4))];
+  await page.mouse.click(from.x, from.y);
+  await page.mouse.click(to.x, to.y);
+  if (uci.length === 5) await page.locator(".promo").getByRole("button", { name: "Queen" }).click();
+}
+
+test("nobody to play (Dec 17): the row of four, a puzzle on the board (a wrong move taken back, Retry, solved, the next one), Expanding the search, Cancel, and a random boss fight while you wait, the search still running", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Alone");
   const pool = poolName();
-  // (`fewAfter=2`: the choice after 2 s instead of 45.)
-  await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
-  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
-  // The box is there from the start (Dec 3, the first-hour review): a bot while you wait, Keep waiting greyed until the search widens;
-  // its box never moves.
-  const few = a.locator(".dv-few");
-  await expect(few).toContainText("Your search keeps going if you play a bot.");
-  await expect(few.getByRole("button", { name: "Keep waiting" })).toBeDisabled();
-  await expect(few.getByRole("button", { name: "Play a bot while you wait" })).toBeEnabled();
-  const box = await few.boundingBox();
-  await expect(few).toContainText("Expanding the search", { timeout: 10_000 });
-  expectSameBoxes(await few.boundingBox(), box);
-  await few.getByRole("button", { name: "Keep waiting" }).click();
-  await expect(few).toContainText("Your search keeps going if you play a bot.");
-  await expect(few.getByRole("button", { name: "Keep waiting" })).toBeDisabled();
-  expectSameBoxes(await few.boundingBox(), box);
-  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  // (`fewAfter=2`: the search widens after 2 s instead of 45.)
+  await a.goto(`/1v1?nolanding&debug&pool=${pool}&fewAfter=2`);
+  const search = a.locator(".dv-search");
+  await expect(search.locator(".dv-st-finding")).toHaveText("Finding opponent…");
+  // One row of buttons (Eric, Dec 17): Back, Locker, Random boss fight, Cancel; the old box is gone.
+  await expect(a.locator(".dv-wait-row .btn")).toHaveText(["‹ Back", "Locker", "Random boss fight", "Cancel"]);
+  await expect(a.locator(".dv-few")).toHaveCount(0);
+  // The puzzle: the other side's first move plays itself, then it's yours.
+  const pz = a.locator(".dv-pz");
+  await expect(pz).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
+  const id = (await pz.getAttribute("data-puzzle"))!;
+  const line = PUZZLES.find((p) => p.id === id)!.moves.split(" ");
+  const boxes = async () => Promise.all([".dv-st-you .dv-st-spot", ".dv-pz-board", ".dv-wait-row"].map((sel) => a.locator(sel).boundingBox()));
+  const before = await boxes();
+  // The search widens by itself: the line says so, and nothing moves.
+  await expect(search.locator(".dv-st-finding")).toHaveText("Expanding the search…", { timeout: 10_000 });
+  (await boxes()).forEach((b, i) => expectSameBoxes(b, before[i]!));
+  // A wrong move: red on its square, then taken back; still your move in the same puzzle.
+  const fen = applyMove(PUZZLES.find((p) => p.id === id)!.fen, line[0]!);
+  const wrong = legalMoves(fen).find((m) => m !== line[1] && m.length === 4 && !(inCheck(applyMove(fen, m)) && legalMoves(applyMove(fen, m)).length === 0))!;
+  await tapPuzzle(a, wrong);
+  await expect(a.locator(".dv-pz-board square.ls-blunder")).toHaveCount(1);
+  await expect(a.locator(".dv-pz-board square.ls-blunder")).toHaveCount(0);
+  await expect(pz).toHaveAttribute("data-ply", "1");
+  // Retry: the same puzzle from its start (its first move again).
+  await a.getByRole("button", { name: "Retry" }).click();
+  await expect(pz).toHaveAttribute("data-ply", "0");
+  await expect(pz).toHaveAttribute("data-ply", "1");
+  await expect(pz).toHaveAttribute("data-puzzle", id);
+  // The right moves, the replies playing themselves: solved, a word in the board's middle, then the next puzzle.
+  for (let i = 1; i < line.length; i += 2) {
+    await expect(pz).toHaveAttribute("data-ply", String(i));
+    await tapPuzzle(a, line[i]!);
+  }
+  await expect(a.locator(".dv-pz-solved")).toHaveText(new RegExp(`^(${SEARCH_PUZZLES.solvedWords.join("|")})$`));
+  (await boxes()).forEach((b, i) => expectSameBoxes(b, before[i]!));
+  await expect(pz).not.toHaveAttribute("data-puzzle", id, { timeout: 10_000 });
+  await expect(a.locator(".dv-pz-solved")).toHaveCount(0);
+  expect(await a.evaluate(() => localStorage.getItem("hunchess.searchPuzzles.solved"))).toContain(id);
   // Cancel: home.
   await a.getByRole("button", { name: "Cancel" }).click();
   await expect(a.locator(".dv-search")).toHaveCount(0);
   await expect(a).toHaveURL(/\/(\?.*)?$/);
-  // A computer keeps its side menu while searching: another page from it leaves the queue first.
-  if (isComputer()) {
-    await a.goto(`/1v1?nolanding&pool=${pool}`);
-    await expect(a.locator(".dv-search")).toBeVisible();
-    await a.locator(".fd-side").getByRole("button", { name: "Settings" }).click();
-    await expect(a.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-    await expect(a.locator(".dv-stage")).toHaveCount(0);
-  }
-  // Again, and this time a bot.
-  await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
-  // The bot arrives on the same stage: its pawn on the right platform, yours still on the left.
-  const yours = await a.locator(".dv-st-you .dv-st-spot").boundingBox();
-  await a.locator(".dv-few").getByRole("button", { name: "Play a bot while you wait" }).click();
-  await expect(a.locator(".dv-versus .dv-st-them .dv-st-name")).toHaveText("Bot");
-  await expect(a.locator(".dv-versus .dv-st-them .dv-st-pawn")).toBeVisible();
-  await expect(a.locator(".dv-versus .dv-st-them .dv-st-rank")).toHaveText("Unranked");
-  expectSameBoxes(await a.locator(".dv-st-you .dv-st-spot").boundingBox(), yours);
-  await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
-  // (The vote, its result and the 5 s countdown: 10 + 1.5 + 5 s before the first move, Dec 13.)
-  await expect(a.locator(".dv-status")).toContainText(/first move/, { timeout: 20_000 });
-  // Your first move (the bot's first, if it has White); the bot answers; then it's yours again: resign.
-  if ((await sideOf(a)) === "b") await expect(a.locator(".dv-status")).toHaveText(/^Your first move/, { timeout: 30_000 });
-  await tapMove(a, (await sideOf(a)) === "w" ? "e2e4" : "e7e5");
-  await expect(a.locator(".dv-status")).toHaveText("Your move", { timeout: 30_000 });
-  await resign(a);
-  await expect(a.locator(".dv-result-title")).toHaveText("You lost");
-  await expect(a.locator(".dv-result-rank")).toHaveText("Unranked game");
-  expect((await record(a)).games).toBe(0);
-  // The search went on under the bot game: someone else searching now is found, and Ann goes to that game.
+  // Again, and this time a random boss fight: a solo boss battle on this device, the search going on under it.
+  await a.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await a.getByRole("button", { name: "Random boss fight" }).click();
+  const matchPhase = () => a.evaluate(() => (window as unknown as { match?: { phase: { kind: string } } | null }).match?.phase.kind ?? "none").catch(() => "none");
+  await expect.poll(matchPhase, { timeout: 60_000 }).not.toBe("none");
+  await expect(a.locator(".screen.game")).toBeVisible();
+  await expect(a.locator(".dv-stage")).toHaveCount(0);
+  // Someone else searching now is found: the battle ends (nothing of it recorded) and Ann goes to that game.
   const b = await player(browser, "Bo Found");
   await b.goto(`/1v1?nolanding&pool=${pool}`);
   await expect(a.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Found", { timeout: 30_000 });
   await expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Alone", { timeout: 30_000 });
+  // (The battle's screen gone: the versus moment is the stage's, no board yet.)
+  await expect(a.locator(".screen.game")).toHaveCount(0);
+});
+
+test("PLAY's search fits a computer (Dec 17): the row of four in view under the whole puzzle board at 1366 × 768, 1920 × 1080 and 1700 × 1280", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }, { width: 1700, height: 1280 }]) {
+    const page = await (await browser.newContext({ viewport })).newPage();
+    players.push([`Fit ${viewport.width}`, page]);
+    await named(page, `Fit ${viewport.width}`);
+    await page.goto(`/1v1?nolanding&pool=${poolName()}`);
+    await expect(page.locator(".dv-wait-row .btn")).toHaveCount(4);
+    await expect(page.locator(".dv-pz")).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
+    const bad = await page.evaluate(() => {
+      const out: string[] = [];
+      const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      for (const e of document.querySelectorAll(".dv-wait-row .btn, .dv-pz-head, .dv-pz-board, .dv-st-spot")) {
+        const b = e.getBoundingClientRect();
+        if (b.top < 0 || b.left < 0 || b.bottom > innerHeight + 0.5 || b.right > innerWidth + 0.5) out.push(`${e.className}: ${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)}`);
+      }
+      if (r(".dv-pz-board").bottom > r(".dv-wait-row").top) out.push("the board runs into the row");
+      if (r(".dv-st-you .dv-st-id").bottom > r(".dv-pz-head").top) out.push("the name runs into the puzzle");
+      const d = document.documentElement;
+      if (d.scrollHeight > d.clientHeight || d.scrollWidth > d.clientWidth) out.push("the page scrolls");
+      return out;
+    });
+    expect(bad, `${viewport.width} × ${viewport.height}`).toEqual([]);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.context().close();
+  }
 });
 
 // ---------------- The stage: the search and the versus moment (docs/areas/ranked.md, "The stage") ----------------
@@ -670,12 +718,13 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   await expect(stage.locator(".dv-st-them")).toContainText("Finding opponent…");
   await expect(stage.getByRole("button", { name: "Cancel" })).toBeVisible();
   const before = await stageBoxes(a);
-  // Left and right, level, a big part of the width (each pawn's box at least 40% of the screen on a phone).
+  // Left and right, level, a good part of the width (each pawn's box at least 30% of the screen on a phone; 40% until Dec 17, when the
+  // puzzle board went under them and Eric had them move up and shrink as needed).
   const width = a.viewportSize()!.width;
   expect(before.you!.x + before.you!.w / 2).toBeLessThan(width / 2);
   expect(before.them!.x + before.them!.w / 2).toBeGreaterThan(width / 2);
   expectSameBoxes(before.you!.y, before.them!.y);
-  if (!isComputer()) expect(before.you!.w).toBeGreaterThan(width * 0.4);
+  if (!isComputer()) expect(before.you!.w).toBeGreaterThan(width * 0.3);
   expect(before.sideways).toBe(0);
   // (Your pawn's element, marked: the same one must still be there when the opponent arrives, never drawn again.)
   await a.locator(".dv-st-you .dv-st-pawn").evaluate((e) => e.setAttribute("data-kept", "1"));
@@ -694,8 +743,9 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   await expect(stage.locator(".dv-st-them .dv-st-rank")).toHaveText("Placement 0/5");
   await expect(stage.locator(".dv-st-vs")).toHaveText("VS");
   await expect(stage.locator(".dv-st-line")).toHaveText(/^You play (White|Black)$/);
-  await expect(stage.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+  // (The search's row stays, greyed, so nothing moves: Dec 17. Read at once: the versus moment is 2.5 s.)
   const found = await stageBoxes(a);
+  await expect(stage.getByRole("button", { name: "Cancel" })).toBeDisabled();
   expect(found).toEqual(before);
   await expect(a.locator('.dv-st-you .dv-st-pawn[data-kept="1"]')).toHaveCount(1);
 
@@ -855,7 +905,7 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
               const vw = document.documentElement.clientWidth;
               const vh = document.documentElement.clientHeight;
               const bad: string[] = [];
-              const sel = ".dv-st-head h2, .dv-st-spot, .dv-st-emblem, .dv-st-name, .dv-st-rank, .dv-st-finding, .dv-st-vs, .dv-st-line, .dv-few, .dv-few .btn, .dv-cancel";
+              const sel = ".dv-st-head h2, .dv-st-spot, .dv-st-emblem, .dv-st-name, .dv-st-rank, .dv-st-finding, .dv-st-vs, .dv-st-line, .dv-pz-head, .dv-pz-board, .dv-wait-row .btn";
               for (const e of document.querySelectorAll<HTMLElement>(sel)) {
                 const r = e.getBoundingClientRect();
                 const name = `${e.className} "${e.textContent?.slice(0, 20)}"`;
@@ -880,11 +930,11 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
         .toEqual([]);
     }
   };
-  // Searching, with "Expanding the search" (after 1 s here) above Cancel: the tallest the search gets.
+  // Searching, at "Expanding the search…" (after 1 s here), the puzzle and the row under it.
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=1`);
   await expect(a.locator(".dv-st-you .dv-st-name")).toHaveText(WIDE);
   await expect(a.locator(".dv-st-you .dv-st-rank")).toHaveText("Transcendent – 1199");
-  await expect(a.locator(".dv-few")).toBeVisible({ timeout: 10_000 });
+  await expect(a.locator(".dv-st-finding")).toHaveText("Expanding the search…", { timeout: 10_000 });
   await fits("searching");
   // Found (held in the versus moment): both pawns, names and ranks at their widest, VS between.
   await b.goto(`/1v1?nolanding&pool=${pool}`);

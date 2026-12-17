@@ -3753,7 +3753,10 @@ function startTown(
   };
   /** (Tests) `__town3d()`: the world engine's last frame (draw calls, triangles, meshes) and what the bake didn't have; null: the old renderer draws. */
   const hook3d = () => (testSwitchesAllowed() && eng ? eng.stats() : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d });
+  // ... `__townYouPic()` (Dec 17): the picture your figure was drawn from in the last frame and the device pixels a pixel of it took (the
+  // street's engine; null without it), for a test reading your figure's own pixels against the screen's (town/sharp.ts).
+  const hookYouPic = () => (testSwitchesAllowed() && eng ? eng.youPic : null);
+  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d, __townYouPic: hookYouPic });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
@@ -4351,7 +4354,9 @@ function startTown(
     walkHome: (id: string) => {
       const home = HOMES.find((h) => h.id === id);
       // (Eric, Nov 27: "if I click on it, it should bring me to the park": the park's middle, as a tap on it in the town walks you.)
-      const target: Target | null = id === "park" ? { kind: "square", c: Math.round(PARK.c0 + (PARK.w - 1) / 2), r: Math.round(PARK.r1 - (PARK.d - 1) / 2) } : home ? { kind: "home", home } : null;
+      // (Dec 17: the shop's bag, to its door square, as a tap on its front walks you; no card here either.)
+      const target: Target | null =
+        id === "park" ? { kind: "square", c: Math.round(PARK.c0 + (PARK.w - 1) / 2), r: Math.round(PARK.r1 - (PARK.d - 1) / 2) } : id === "shop" && SHOP_PLACE ? { kind: "square", ...SHOP_PLACE.door } : home ? { kind: "home", home } : null;
       if (!target || away) return;
       const dest = destFor(town, town.you.walker, target);
       if (!dest) return;
