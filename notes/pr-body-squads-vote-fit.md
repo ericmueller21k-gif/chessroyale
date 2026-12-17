@@ -30,3 +30,7 @@ Fixes from the Dec 17 Squads playtest (stills/REPORT.md on claude/playtest-squad
 and the votes before and after.
 
 **Lane:** targeted (CSS and small markup in the Squads match and vote screens).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRv16ENfTL32cwycbPy
