@@ -104,7 +104,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   its money not refunded yet and all its coins not taken back (spent ones too, below zero if they must), `refunded`, kind `claim`, one
   count toward the hold, op `claim:<ref>`; a deleted account's kept sale: the money and the record. Each one is logged with the admin's
   email and the order (`support refund of order … by admin:…`), and in the Payments tab's log (PR 10). It works while the account is held.
-  The Payments tab's Refund in full is the same, as a button.
+  The Payments tab's Refund in full is the same, as a button. "No review" means the player's reasons aren't weighed. Money going out
+  is still Eric's to approve (ROADMAP.md, "Launch readiness"): an AI session prepares the refund (the order, the amount, that it isn't
+  refunded already) and Eric approves it, as `RUNBOOK.md`, "A payment problem or a refund," says.
 - **The admins' Payments tab** (PR 10, Dec 2; [2026-12-02-payments-admin.md](../decisions/2026-12-02-payments-admin.md);
   `payments-admin.ts`): **`/admin/payments`** (every `/admin/*` path reaches the Worker first: `wrangler.jsonc`), beside Fair play in a tab
   bar on both pages (`adminPage`'s `tab`), admins only (an email in

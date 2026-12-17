@@ -7,7 +7,7 @@ Read these before you act on a case you haven't seen: `CLAUDE.md`, `docs/areas/o
 ## Five rules for any incident
 
 1. Rest the part first, then find the cause. A kill switch is one Worker variable, and a rollback is one command. A fix is a merge, a check and a deploy, which takes longer.
-2. Money, account and legal decisions go to Eric. The session prepares the case, gives its recommendation and asks.
+2. Money and account decisions go to Eric. The session prepares the case, gives its recommendation and asks. Legal and policy questions are decided by a session, with the reasons written down in `docs/decisions/`. For those, Eric gives only facts, sign-ups, filings and money (`docs/decisions/2026-11-30-legal-calls.md`).
 3. Never paste a secret, a token or a variable's value into a chat, a file or a commit. Variable names are fine.
 4. Never raise a cap, an instance count or a plan to get past a problem. Ask Eric first, with a monthly estimate (`docs/areas/ops.md`, "Rules for this area").
 5. Say what you did, and when, in the report to Eric. Admin decisions and payments actions also write their own log rows.
@@ -34,7 +34,7 @@ Run these in order. Most days, all of them take about 15 minutes.
 - No scheduled job failed in the last 24 hours.
 - No judges' check has waited more than 12 hours (`docs/areas/ops.md`, "The judges' replays").
 
-**What to bring to Eric.** A page that hasn't recovered within an hour. Any rollback or switch you used. A report about money, an account or the law. A budget above 80%. Any "Needs attention" line you can't explain.
+**What to bring to Eric.** A page that hasn't recovered within an hour. Any rollback or switch you used. A report about money or an account. A legal question that needs a fact, a sign-up, a filing or money from him. A budget above 80%. Any "Needs attention" line you can't explain.
 
 ## 2. Playbooks
 
@@ -101,7 +101,7 @@ Each part has a Worker variable named `PAUSE_<NAME>`. Set it to `1` to rest the 
 
 1. Rest the smallest part. A broken boss gets `PAUSE_BOSS_<ID>`, not `PAUSE_RAID`. The roster ids are in `packages/core/src/boss.ts` (lines 185 to 314). The Hidden Boss's id is `recluse`, so his variable is `PAUSE_BOSS_RECLUSE`.
 2. Eric sets the variable in the Cloudflare dashboard: Workers & Pages, chessroyale, Settings, Variables and Secrets, Add. Use the type Text and the value `1`, then Save and deploy. The build variables under Build don't reach the running site (`DEPLOY.md`, "Kill switches and the maintenance banner"). No script in the repository sets production variables.
-3. Check `/api/status` (`packages/server/src/index.ts`, line 343). The part should appear there within seconds. Matches already running finish normally. The server refuses new ones with the part's own line, and the app shows that entry point disabled with the same line.
+3. Check `/api/status` (`packages/server/src/index.ts`, line 343). The part should appear in its `paused` list within seconds. Every switch in the table shows there, `PAUSE_TRADES` included (as `trades`), because the list is built from `PAUSABLE` and the roster. `PAUSE_RESIDENTS` is the one switch that never shows there. Matches already running finish normally. The server refuses new ones with the part's own line, and the app shows that entry point disabled with the same line.
 4. A paused boss is never met, at random or when picked. In a Crowd boss final, another boss takes its place (`docs/areas/ops.md`, "Kill switches").
 5. Tell Eric what you paused, why, and what would bring it back.
 
@@ -150,7 +150,7 @@ Coin packs aren't on sale on `main`, because `PAYMENTS.live` is `false` (`packag
    - **Refund everything** refunds every purchase on the account, counted as one refund toward the hold (`packages/server/src/payments-admin.ts`, line 82).
    - **Lift hold** ends the hold now. The count stays, so the next refund starts a new hold.
    - **Reopen** reopens a closed account, within `PAYMENTS.closed.keepDays` of its closing.
-4. Get Eric's OK before any refund. `docs/areas/payments.md` says support refunds any purchase in full, at any age, without review. `ROADMAP.md` says Eric approves money decisions. This runbook takes the stricter reading until Eric says otherwise (`docs/decisions/2026-12-17-runbook.md`).
+4. Prepare the refund, and get Eric's OK before it's sent. A refund asked for by email is given in full, whatever the purchase's age, and the player's reasons aren't weighed (`docs/areas/payments.md`, "The email path"). The session finds the order, checks that it hasn't been refunded already, and tells Eric the order and the amount. Eric approves it, because he approves money going out (`ROADMAP.md`, "Launch readiness"), and the refund routes work only for a signed-in admin.
 5. A chargeback isn't fought. Its coins come back off the wallet, and a second chargeback closes the account (`packages/server/src/purchases.ts`, line 1606). Tell Eric, and leave the Stripe dashboard to him. The Stripe keys are the Worker secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (`packages/server/src/stripe.ts`, lines 25 and 26). Their values never go in a chat or a file.
 6. After any action, reload the order on `/admin/payments`. The action should appear in its log.
 
@@ -191,6 +191,20 @@ The server already limits sends and reports per address and per account (`CAPACI
 5. A reported name or profile goes to fair play's review. See "A cheater report."
 6. `PAUSE_SIGNIN` is the last switch in this playbook. It stops every sign-in, so ask Eric before you use it.
 
+### The database (D1) is overloaded
+
+**Signs.** Errors in `/admin/ops` that say "D1 DB is overloaded." Players see errors on arriving or on pressing PLAY. The December load test of 1,000 players on staging failed this way (PR #1450's report).
+
+The calls that overloaded D1 in that test were the ones every player makes on arriving: `/api/me`, `/api/quests`, `/api/live`, `/api/events` and `/api/play`. No switch stops those, and the fixes the report proposes aren't on `main` yet. The switches below take away the work that comes after a player arrives. Use them in this order, and stop as soon as the errors fall.
+
+1. `PAUSE_REWARDS`. Games go on, and no XP, daily reward, level reward or quest progress is written at the end of each game.
+2. The parts players can do without for an hour: `PAUSE_EVENTS`, `PAUSE_SHOP`, `PAUSE_TRADES` and `PAUSE_FRIENDS`.
+3. `PAUSE_SIGNIN`. Nobody new signs in, players already signed in stay signed in, and guests keep playing.
+4. The busiest mode's own switch, such as `PAUSE_CROWD` or `PAUSE_SQUADS`. Matches already running finish, and no new match starts, so its results stop being written.
+5. If errors continue, set `MAINTENANCE_BANNER` to tell players what's happening. The banner only shows a message and takes no load off the database.
+
+Eric sets each of these in the dashboard, as in "A mode or a boss is broken." Don't raise a plan or a limit to get past the overload without asking Eric first. Tell Eric which switches are on, when each went on, and how the error count moved after each.
+
 ### The database (D1) needs a restore
 
 **Status.** `main` has no restore script, no restore steps and no drill. `ROADMAP.md` ("Launch readiness," item 6) lists the staging restore drill as not done. The steps below are what is known now. They don't replace the drill.
@@ -214,7 +228,7 @@ The server already limits sends and reports per address and per account (`CAPACI
 | Ban, clear or lift a ban, or decide an appeal | No, a person decides | Eric decides; the session prepares the case |
 | Refund a purchase or an account | Prepares the refund | Eric approves |
 | Stripe, Cloudflare billing, Access applications and the Discord webhooks | No | Eric |
-| Legal pages, their sign-off and the loot-box rules | Drafts, with the reasons written down | Eric supplies facts, sign-ups, filings and money (see Gaps on who signs off) |
+| Legal pages and the loot-box rules | Yes. The session decides, with the reasons written down in `docs/decisions/` | Eric supplies facts, sign-ups, filings and money |
 | Code changes and reverts on `main` | Yes, as a PR, with `check` green before the merge | Eric, where the rules ask |
 
 ## 4. Gaps
@@ -231,4 +245,5 @@ These are needed by the playbooks above and aren't on `main`. Each one is a real
 8. **The daily triage session and the email alerts.** `ROADMAP.md`, item 3, asked for an emailed alert and a daily AI session. The alerts went to Discord (`docs/decisions/2026-11-10-discord-alerts.md`). No triage session is on `main`, so the daily check above runs by hand.
 9. **A switch that stops every write.** None exists. A restore needs one.
 10. **The live-site bot and an on-call agent.** Not started (`ROADMAP.md`, "Live ops").
-11. **Who signs off the legal pages.** `ROADMAP.md`, "The known blockers," says Eric signs off the privacy policy and terms. `CLAUDE.md` says legal calls are the project's to decide, with the reasons written down (`docs/decisions/2026-11-30-legal-calls.md`), and Eric supplies the facts, filings and money. The launch checklist follows the ROADMAP until the director says which one governs.
+11. **`ROADMAP.md` still says Eric signs off the legal pages.** Its lines under "The known blockers" and "Only Eric can do" are older than the standing rule of Nov 30 (`docs/decisions/2026-11-30-legal-calls.md`), which this runbook and the launch checklist follow: a session decides legal questions and writes down its reasons, and Eric supplies facts, sign-ups, filings and money. The ROADMAP's lines haven't been updated.
+12. **A fix for D1 overload.** The load test's report (PR #1450) proposes the fixes, and none is on `main`. Until they are, "The database (D1) is overloaded" can only shed load.
