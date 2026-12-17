@@ -1209,7 +1209,224 @@ function NinjaGi({ p, side }: { p: Paint; side: "w" | "b" }) {
   );
 }
 
+// ---------------- Spring Crate #1 (Dec 17): the Easter and spring items ----------------
+
+/** Bunny ears on a headband (Spring; Common): the ears and the band in its color, the insides pink. */
+const BUNNY_EAR = "M43.6 20.4 Q37.4 7 41 -3 Q43.2 -6.6 45.6 -3 Q49.6 7 47.6 20 Z";
+const BUNNY_EAR_IN = "M44.7 15.6 Q41.4 6.6 42.7 0.6 Q43.3 -1 44.1 0.6 Q46.5 6.6 45.9 15.6 Z";
+function BunnyEars({ p }: { p: Paint }) {
+  return (
+    <g>
+      <Region p={p} name="ears" d={[BUNNY_EAR, mirror(BUNNY_EAR)]} line={2.2} />
+      <path d={`${BUNNY_EAR_IN} ${mirror(BUNNY_EAR_IN)}`} fill="#f7b8cc" />
+      <Region p={p} name="band" d={["M39.6 26 Q39.6 17.4 50 17.4 Q60.4 17.4 60.4 26 L57.4 26 Q57.4 20.2 50 20.2 Q42.6 20.2 42.6 26 Z"]} line={2} />
+    </g>
+  );
+}
+
+/** A bunny nose (Spring; Common): a button nose in its color, whiskers and two front teeth. */
+function BunnyNose({ p, side }: { p: Paint; side: "w" | "b" }) {
+  const whisker = side === "w" ? "#1d1d1f" : "#e5e7eb";
+  return (
+    <g>
+      <path d="M46 30.6 L37.6 28.6 M46 31.8 L37.4 32.8 M54 30.6 L62.4 28.6 M54 31.8 L62.6 32.8" fill="none" stroke={whisker} stroke-linecap="round" {...lw(1)} />
+      <path d="M47.7 32.4 H52.3 V36.4 Q52.3 37.2 51.5 37.2 H48.5 Q47.7 37.2 47.7 36.4 Z" fill="#fbfbf8" {...LINE} {...lw(1.2)} />
+      <path d="M50 33 V37" stroke="#1d1d1f" {...lw(0.9)} />
+      <Region p={p} name="nose" d={["M47.2 29.4 Q50 28.2 52.8 29.4 Q53 31.6 50 33.2 Q47 31.6 47.2 29.4 Z"]} line={1.5} />
+    </g>
+  );
+}
+
+/** A tulip at the pawn's side (Spring; Uncommon): the bloom in its color, on a green stem with two leaves. */
+function Tulip({ p }: { p: Paint }) {
+  const leaf = { fill: "#3fa34d", stroke: "#1d1d1f", "stroke-linejoin": "round" as const, ...lw(1.8) };
+  return (
+    <g transform="rotate(10 80 60)">
+      <path d="M80 46 V93" fill="none" stroke="#1d1d1f" stroke-linecap="round" {...lw(5)} />
+      <path d="M80 46 V93" fill="none" stroke="#3fa34d" stroke-linecap="round" {...lw(2.4)} />
+      <path d="M80 82 Q69.5 76 67.5 60 Q77.5 65 80 78 Z" {...leaf} />
+      <path d="M80 74 Q90.5 68 92.5 52 Q82.5 57 80 70 Z" {...leaf} />
+      <Region
+        p={p}
+        name="bloom"
+        d={["M70.5 38 Q70.5 25.5 74.6 22.5 Q77.4 27 80 23 Q82.6 27 85.4 22.5 Q89.5 25.5 89.5 38 Q89.5 49 80 49 Q70.5 49 70.5 38 Z"]}
+        over={<path d="M76 46 Q73.6 38 76.4 28.6 M84 46 Q86.4 38 83.6 28.6" fill="none" stroke="#000" opacity="0.26" {...lw(1.2)} />}
+        line={2.4}
+      />
+    </g>
+  );
+}
+
+/** A five-petal blossom round a point, as one path: five round petals, each an arc between two points near its middle. */
+const blossom = (cx: number, cy: number, r: number) => {
+  const at = (i: number) => `${+(cx + r * 0.62 * Math.sin((i * 2 * Math.PI) / 5)).toFixed(2)} ${+(cy - r * 0.62 * Math.cos((i * 2 * Math.PI) / 5)).toFixed(2)}`;
+  const pr = +(r * 0.5).toFixed(2);
+  let d = `M${at(0)}`;
+  for (let i = 1; i <= 5; i++) d += ` A${pr} ${pr} 0 1 1 ${at(i)}`;
+  return `${d} Z`;
+};
+const CROWN_FLOWERS: readonly [number, number][] = [
+  [39.6, 24.2],
+  [44.6, 21.4],
+  [50, 20.4],
+  [55.4, 21.4],
+  [60.4, 24.2],
+];
+/** A flower crown (Spring; Rare): five blossoms in its color on a green vine round the brow, yellow at their middles. */
+function FlowerCrown({ p }: { p: Paint }) {
+  return (
+    <g>
+      <path d="M39.4 24.6 Q50 19.4 60.6 24.6" fill="none" stroke="#1d1d1f" stroke-linecap="round" {...lw(3.4)} />
+      <path d="M39.4 24.6 Q50 19.4 60.6 24.6" fill="none" stroke="#3fa34d" stroke-linecap="round" {...lw(1.6)} />
+      <Region p={p} name="petals" d={CROWN_FLOWERS.map(([x, y]) => blossom(x, y, 3.5))} line={1.3} />
+      {CROWN_FLOWERS.map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="1.2" fill="#f59e0b" stroke="#1d1d1f" {...lw(0.6)} />
+      ))}
+    </g>
+  );
+}
+
+/** An eggshell helmet (Spring; Epic): the top half of a painted eggshell, cracked along the brow, its zigzag stripe in the second color. */
+function Eggshell({ p, p2 }: { p: Paint; p2: Paint }) {
+  return (
+    <g>
+      <Region p={p} name="shell" d={["M39 27 L39 22 Q39.6 8.4 50 8.4 Q60.4 8.4 61 22 L61 27 L57.3 23.2 L53.7 27 L50 23.2 L46.3 27 L42.7 23.2 Z"]} line={2.4} />
+      <Region p={p2} name="stripe" d={["M41.4 16.8 L44.4 13.8 L47.2 16.8 L50 13.8 L52.8 16.8 L55.6 13.8 L58.6 16.8 L58.6 20 L55.6 17 L52.8 20 L50 17 L47.2 20 L44.4 17 L41.4 20 Z"]} line={1.2} />
+      <path d="M45.4 10.6 Q47.4 9.6 49.4 9.6" fill="none" stroke="#fff" opacity="0.7" stroke-linecap="round" {...lw(1.2)} />
+    </g>
+  );
+}
+
+/** One panel of the umbrella's canopy: from its top down two ribs to a scalloped hem. */
+const UMBRELLA_RIBS: readonly [number, number, number][] = [
+  [60, 60, 15],
+  [69, 69.6, 20],
+  [78, 78, 26],
+  [87, 86.4, 20],
+  [96, 96, 15],
+];
+const umbrellaPanel = (i: number) => {
+  const [xa, ca, ya] = UMBRELLA_RIBS[i]!;
+  const [xb, cb, yb] = UMBRELLA_RIBS[i + 1]!;
+  return `M78 15 Q${ca} ${ya} ${xa} 38 Q${(xa + xb) / 2} 33 ${xb} 38 Q${cb} ${yb} 78 15 Z`;
+};
+/** An umbrella at the pawn's side (Spring; Epic): open, its panels in two colors by turns, on a wooden crook. */
+function Umbrella({ p, p2 }: { p: Paint; p2: Paint }) {
+  const shaft = "M78 11.4 V86.4 Q78 91 73.8 91 Q70.4 91 70.4 87.4";
+  return (
+    <g transform="rotate(4 80 60)">
+      <path d={shaft} fill="none" stroke="#1d1d1f" stroke-linecap="round" {...lw(4.4)} />
+      <path d={shaft} fill="none" stroke="#9a6a3a" stroke-linecap="round" {...lw(2)} />
+      <Region p={p} name="panels" d={[umbrellaPanel(0), umbrellaPanel(2)]} line={2} />
+      <Region p={p2} name="others" d={[umbrellaPanel(1), umbrellaPanel(3)]} line={2} />
+    </g>
+  );
+}
+
+/**
+ * An Easter basket at the pawn's side (Spring; Legendary; Eric, Dec 17): full of eggs in fixed Easter colors, the basket's body in
+ * its color and its handle in the second.
+ */
+function EasterBasket({ p, p2 }: { p: Paint; p2: Paint }) {
+  const egg = (cx: number, cy: number, turn: number, fill: string, r = 4.2) => (
+    <ellipse cx={cx} cy={cy} rx={r} ry={r * 1.32} transform={`rotate(${turn} ${cx} ${cy})`} fill={fill} stroke="#1d1d1f" {...lw(1.4)} />
+  );
+  return (
+    <g transform="rotate(-6 78 74)">
+      <Region p={p2} name="handle" d={["M63.6 68 Q63.6 46.6 78 46.6 Q92.4 46.6 92.4 68 L88.8 68 Q88.8 50.2 78 50.2 Q67.2 50.2 67.2 68 Z"]} line={1.8} />
+      {egg(74.2, 61.6, -6, "#f29ac0", 3.8)}
+      {egg(82, 61.6, 8, "#b18be0", 3.8)}
+      {egg(70, 64.4, -16, "#f6d04d")}
+      {egg(86, 64.4, 16, "#5aa7e8")}
+      {egg(78, 63.6, 0, "#6cc56a", 4.5)}
+      <Region
+        p={p}
+        name="body"
+        d={["M63.4 68 H92.6 L90 85.6 Q89.6 88 87.2 88 H68.8 Q66.4 88 66 85.6 Z", "M61.4 66.6 Q61.4 65 63 65 H93 Q94.6 65 94.6 66.6 V68.6 Q94.6 70.2 93 70.2 H63 Q61.4 70.2 61.4 68.6 Z"]}
+        over={
+          <g fill="none" stroke="#000" opacity="0.24" {...lw(1.1)}>
+            <path d="M64 76 H92 M65 82 H91" />
+            <path d="M70 70.4 V76 M78 70.4 V76 M86 70.4 V76 M74 76 V82 M82 76 V82 M70 82 V88 M78 82 V88 M86 82 V88" />
+          </g>
+        }
+        line={2.2}
+      />
+    </g>
+  );
+}
+
+/**
+ * A carrot sword at the pawn's side (Spring; Legendary; Eric, Dec 17): the carrot is the blade, in the item's own color (orange,
+ * or now and then yellow or purple: core's CARROT_COLORS); its leafy top is the guard, on a wooden grip.
+ */
+function CarrotSword({ p }: { p: Paint }) {
+  const leaf = { fill: "#3fa34d", stroke: "#1d1d1f", "stroke-linejoin": "round" as const, ...lw(1.8) };
+  return (
+    <g transform="rotate(12 80 60)">
+      <rect x="77.5" y="70" width="5" height="17" rx="1.6" fill="#8a5a2b" {...LINE} {...lw(1.8)} />
+      <path d="M77.8 75 H82.2 M77.8 79 H82.2 M77.8 83 H82.2" stroke="#1d1d1f" opacity="0.5" {...lw(0.9)} />
+      <circle cx="80" cy="89" r="3" fill="#3fa34d" {...LINE} {...lw(1.8)} />
+      <Region
+        p={p}
+        name="carrot"
+        d={["M80 9 Q86.2 38 87 62 Q87 68 80 68 Q73 68 73 62 Q73.8 38 80 9 Z"]}
+        over={<path d="M74.6 58 H79.6 M82 50 H86.4 M75.6 42 H79.4 M81.4 33 H84.6 M77.4 25 H80" fill="none" stroke="#000" opacity="0.3" stroke-linecap="round" {...lw(1.1)} />}
+        line={2.4}
+      />
+      <path d="M80 70.6 Q72 62.6 66 66.4 Q69.6 73.8 80 72.6 Z" {...leaf} />
+      <path d="M80 70.6 Q88 62.6 94 66.4 Q90.4 73.8 80 72.6 Z" {...leaf} />
+    </g>
+  );
+}
+
+/** The bunny hood's fuzzy outline: an egg round the head (wider low), its edge a ring of small tufts. Wound clockwise. */
+const HOOD_FUZZ = (() => {
+  const N = 26;
+  const at = (i: number, grow: number) => {
+    const a = (2 * Math.PI * i) / N;
+    const up = Math.cos(a) > 0;
+    const rx = 14 - (up ? 3.4 * Math.cos(a) : 0);
+    const ry = up ? 18 : 13.4;
+    return `${+(50 + (rx + grow) * Math.sin(a)).toFixed(2)} ${+(29.4 - (ry + grow) * Math.cos(a)).toFixed(2)}`;
+  };
+  let d = `M${at(0, 0)}`;
+  for (let i = 0; i < N; i++) d += ` Q${at(i + 0.5, 1.5)} ${at(i + 1, 0)}`;
+  return `${d} Z`;
+})();
+/** (The face hole is wound the other way from the hood, so it's a hole.) */
+const HOOD_FACE = "M43.2 29.6 a6.8 6.8 0 1 0 13.6 0 a6.8 6.8 0 1 0 -13.6 0 Z";
+const FLOPPY_EAR = "M44 13.6 Q33.6 6.6 26.6 15.4 Q20 26 23.2 40.6 Q25.6 47.4 31.2 43.6 Q35.6 38 35 28 Q35.8 21.6 40 19.6 Z";
+const FLOPPY_EAR_IN = "M39 14.8 Q33 12.6 29.2 18.4 Q25 27.4 27 38.8 Q28.2 42.2 30.2 40.2 Q32 34.4 31.6 27 Q32.2 19.4 39 14.8 Z";
+/**
+ * The Easter Bunny hood (Spring; Mythic; Eric, Dec 17): a fuzzy white hood the shape of an Easter egg, the face popping out of its
+ * middle as the Ninja Hood's eyes do, with two big floppy ears that hang down its sides. Always white; the insides of the ears take its color.
+ */
+function EasterBunnyHood({ p, side }: { p: Paint; side: "w" | "b" }) {
+  const eye = side === "w" ? "#1d1d1f" : "#f8fafc";
+  const fur = { fill: "#fbfbf8", ...LINE, ...lw(2.2) };
+  return (
+    <g>
+      <path d={`${FLOPPY_EAR} ${mirror(FLOPPY_EAR)}`} {...fur} />
+      <Region p={p} name="ears" d={[FLOPPY_EAR_IN, mirror(FLOPPY_EAR_IN)]} line={1.1} />
+      <path d={`${HOOD_FUZZ} ${HOOD_FACE}`} fill-rule="evenodd" {...fur} />
+      <path d="M46.8 16.8 Q48.4 14.4 50 16.6 Q51.6 14.4 53.2 16.8 M40.6 36.6 Q42 38.6 44 38.6 M56 38.6 Q58 38.6 59.4 36.6 M47.6 39.6 Q50 41 52.4 39.6" fill="none" stroke="#b9bcc4" stroke-linecap="round" {...lw(1.1)} />
+      <circle cx="46.6" cy="29" r="1.25" fill={eye} />
+      <circle cx="53.4" cy="29" r="1.25" fill={eye} />
+    </g>
+  );
+}
+
 const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => ComponentChildren> = {
+  // Spring Crate #1 (Dec 17): the Easter and spring items.
+  "bunny-ears": BunnyEars,
+  "bunny-nose": BunnyNose,
+  tulip: Tulip,
+  "flower-crown": FlowerCrown,
+  eggshell: Eggshell,
+  umbrella: Umbrella,
+  "easter-basket": EasterBasket,
+  "carrot-sword": CarrotSword,
+  "easter-bunny-hood": EasterBunnyHood,
   "santa-hat": SantaHat,
   antlers: Antlers,
   "santa-beard": SantaBeard,
@@ -1256,6 +1473,10 @@ const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => 
 
 /** The shine's box where an item is drawn in its own coordinates (the tube is drawn tilted, in a group). */
 const SHINE_BOX: Record<string, [number, number, number, number]> = {
+  tulip: [68, 20, 24, 32],
+  umbrella: [58, 12, 40, 28],
+  "easter-basket": [60, 45, 36, 44],
+  "carrot-sword": [71, 8, 18, 62],
   "gift-tube": [78, 16, 8, 84],
   "candy-cane": [56, 14, 32, 84],
   "tommy-gun": [-2, -7, 85, 23],
@@ -1271,6 +1492,15 @@ const SHINE_BOX: Record<string, [number, number, number, number]> = {
 
 /** Where each item sits on the pawn's square, to frame it alone (a card, the strip): x, y, w, h. */
 const FRAMES: Record<string, [number, number, number, number]> = {
+  "bunny-ears": [36, -8, 28, 35],
+  "bunny-nose": [36, 26, 28, 13],
+  tulip: [62, 18, 36, 80],
+  "flower-crown": [35, 15, 30, 13],
+  eggshell: [36, 5, 28, 24],
+  umbrella: [58, 8, 40, 88],
+  "easter-basket": [58, 42, 40, 48],
+  "carrot-sword": [62, 6, 36, 88],
+  "easter-bunny-hood": [18, 4, 64, 46],
   "santa-hat": [30, 0, 46, 30],
   antlers: [26, -4, 48, 22],
   "santa-beard": [36, 18, 28, 28],
@@ -1341,6 +1571,11 @@ const SKIN_ANCHORS: Record<string, Anchors> = {
 };
 /** The line in each item's drawing that meets its anchor (head and face items). */
 const ATTACH: Record<string, number> = {
+  "bunny-ears": 25,
+  "bunny-nose": 33,
+  "flower-crown": 25,
+  eggshell: 25,
+  "easter-bunny-hood": 29,
   "santa-hat": 22,
   antlers: 16,
   "fire-ice-crown": 24,
@@ -1368,6 +1603,9 @@ const ATTACH: Record<string, number> = {
 };
 /** Items that meet another anchor than their slot's. */
 const ATTACH_TO: Record<string, keyof Anchors> = {
+  "bunny-nose": "mouth",
+  // (The bunny hood's face hole meets the piece's own eyes, as the Ninja Hood's slit does.)
+  "easter-bunny-hood": "eyes",
   "ski-goggles": "eyes",
   scarf: "neck",
   eyepatch: "eyes",
