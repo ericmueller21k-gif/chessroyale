@@ -17,6 +17,7 @@ type Hooks = {
   __mooSeen?: string[];
   __shopKeeperSay?: () => string | null;
   __covered?: boolean;
+  __shopStill?: () => { ghosts: string[] } | null;
 };
 const room = (p: Page) => p.locator("canvas.town-shop-canvas");
 const SAYS = ["Moo's out back, counting stars.", "Shh. The cows are sleeping.", "That bell? Don't ring it. It does funny things."];
@@ -33,6 +34,8 @@ test("Moo & Moon's barn: in from their home's card, its banner, Twinkle's Talk s
   await expect(room(page)).toHaveAttribute("data-room", "moo");
   await expect(page.locator(".area-banner .area-banner-title")).toHaveText("MOO & MOON MEADOW");
   await expect(page.locator(".town-chat")).toHaveAttribute("data-tone", "night");
+  // (You start just inside the doorway, in the aisle's middle: the doorway's lintel goes see-through over you, so you show whole.)
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopStill?.()?.ghosts ?? []), { timeout: 10_000 }).toContain("entrance");
   // Twinkle on the counter at the aisle's far end: walked up the aisle (from the door the town chat's box lies over the far end), his
   // card, Talk, a line (no Boss Crate yet).
   const cv = (await room(page).boundingBox())!;
