@@ -694,6 +694,14 @@ export interface LobbyRecord {
    */
   hostFaults?: Record<string, string[]>;
   /**
+   * Seats whose device was asked to score a round as the host and didn't answer in its window (scoreTimeout), until it answers one
+   * (scores): another device is asked to score while one can (hostOut). Never on anyone's fair-play record: an honest device can be
+   * slow, asleep or without an engine. Docs: docs/decisions/2026-12-17-host-faults.md, "Neon round 1".
+   */
+  hostMissed?: string[];
+  /** How many devices the open score request has been asked of, each with a window of its own (scoreTimeout; JUDGES.hostAsks at most). */
+  scoreAsks?: number;
+  /**
    * Scoresheets (Dec 17; scoresheets-count.ts noteCrowdRound): each person's stats from their picks the crowd played, as each round is
    * played, by player id; their result's write adds their win and boss beaten and counts it on their worn etchings (lobby-do.ts). Kept only
    * in a lobby that may count (`etchLobby`). `etchV` goes up with each round that adds to it: the Durable Object stores `etch` apart, under
@@ -1363,7 +1371,8 @@ export class LobbyCore {
     const here = this.r.humans.filter((h) => h.connected && h.id !== exclude && this.canAnswer(h.id));
     const trusted = (h: Human) => !this.benched(h.id) && !this.hostOut(h.id);
     // (Trusted people first, then trusted residents, then anyone whose scores held together, then anyone: with no resident here, as
-    // ever, the trusted, else anyone. A host passed over for its scores (hostOut) hosts only when it's the only device left.)
+    // ever, the trusted, else anyone. A host passed over (hostOut: its scores, or a score request it didn't answer) hosts only when
+    // no other device can.)
     const tiers = [here.filter((h) => trusted(h) && !h.resident), here.filter((h) => trusted(h) && h.resident), here.filter((h) => !h.resident && !this.hostOut(h.id)), here];
     const candidates = tiers.find((t) => t.length) ?? [];
     // (Computers first, then tablets fast enough (computerLike), then phones.)
@@ -1392,9 +1401,26 @@ export class LobbyCore {
     return this.pickHost();
   }
 
-  /** A host whose scores didn't hold together JUDGES.hostFaultRounds rounds (LobbyRecord.hostFaults): another device hosts while one can. */
+  /**
+   * A host whose scores didn't hold together JUDGES.hostFaultRounds rounds (LobbyRecord.hostFaults): another device hosts while one
+   * can. Or, for a round's scores only (while its request is open), one that didn't answer the last score request asked of it
+   * (LobbyRecord.hostMissed): the boss's moves and the host's other work are chosen as ever, so a slow device isn't swapped there for
+   * ones that may not answer at all.
+   */
   private hostOut(id: string): boolean {
-    return (this.r.hostFaults?.[id]?.length ?? 0) >= this.jcfg.hostFaultRounds;
+    if ((this.r.hostFaults?.[id]?.length ?? 0) >= this.jcfg.hostFaultRounds) return true;
+    return !!this.r.scoreRequest && !!this.r.hostMissed?.includes(id);
+  }
+
+  /**
+   * Another device hosts from now: everyone is told (the lobby's message), because each app works by its hostId (app net.ts isHost:
+   * the host doesn't cross-check its own scores, scouts Wrangler's showdown and fetches Maia ahead). For every change of host a
+   * lobby message doesn't already follow: a host passed over as a round locks or the boss's turn begins, or out of time.
+   */
+  private setHost(id: string | null) {
+    if (id === this.r.hostId) return;
+    this.r.hostId = id;
+    this.broadcast(this.lobbyMessage(), false);
   }
 
   /**
@@ -2605,7 +2631,7 @@ export class LobbyCore {
     this.r.bossMinAt = this.thinkMinAt();
     this.broadcast(this.bossMessage(0, { thinking: true }));
     const host = this.hostNow();
-    this.r.hostId = host;
+    this.setHost(host);
     this.askBoss(host);
     this.setTimer("bossTimeout", this.io.now() + bossTimeoutMs(this.bossAsks()) + hoopsMs(this.runner));
   }
@@ -3067,7 +3093,7 @@ export class LobbyCore {
     const host = this.hostNow();
     // (Nobody here answers steps, only tabs left open across a deploy: its fallback now, as with no engine anywhere.)
     if (!host && this.r.humans.some((h) => h.connected)) return this.noEngine();
-    this.r.hostId = host;
+    this.setHost(host);
     this.askBoss(host);
     this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
   }
@@ -3144,14 +3170,14 @@ export class LobbyCore {
     // another device's window on top (another 15 s for everyone, and two silent devices took turns forever): the engine server's, at
     // his strength, while his turn waits for it (Eric, Nov 13, option 1). Another device hosts his moves to come, as below.
     if (this.hisOwnMove() && this.phase2Search) {
-      if (next) this.r.hostId = next;
+      if (next) this.setHost(next);
       return this.askHis();
     }
     // (Residents alone: no engine server, and their devices can't play his move, so another resident's window would only bounce
     // between them forever: his quick move now, the match unvouched, as with no engine server set up. The delta review's d-m1.)
     if (this.hisOwnMove() && residentsOnly(this.r)) return this.hisQuick();
     if (next && next !== this.r.hostId) {
-      this.r.hostId = next;
+      this.setHost(next);
       if (c) {
         // (A checked move: a fresh seed and checker beside the new host.)
         this.askBoss(next);
@@ -3889,22 +3915,35 @@ export class LobbyCore {
     // Many judges: two devices score each board, and the lobby compares their answers.
     if (this.judging()) return this.startJudging();
     const host = this.hostNow();
-    this.r.hostId = host;
+    this.setHost(host);
     if (host) this.io.send(host, { t: "scoreRequest", ...this.r.scoreRequest, ...(this.serverRechecks ? { serverRecheck: true } : {}) });
     this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
   }
 
+  /**
+   * The host didn't answer the round's score request in its window: the request goes to another device, with a window of its own. The
+   * miss is kept (LobbyRecord.hostMissed) until that device answers a request: pickHost asks devices that haven't missed first, now
+   * and in the rounds to come. So a device that never answers costs everyone one window, once, and can't stay the host. The request
+   * is asked JUDGES.hostAsks times at most (scoreAsks); then, or with nobody else to ask, the round is scored as nobody could. Before,
+   * two devices that never answer handed it back and forth forever and the round never ended. A miss is never a fair-play note.
+   */
   private scoreTimeout() {
     if (this.r.phase !== "scoring" || !this.r.scoreRequest) return;
-    const next = this.pickHost(this.r.hostId ?? undefined);
-    if (next && next !== this.r.hostId) {
-      this.r.hostId = next;
-      this.broadcast(this.lobbyMessage(), false);
+    const silent = this.r.hostId;
+    // (A device gone isn't noted: its going moved hosting already, where anyone else could host.)
+    if (silent && this.human(silent)?.connected && !this.r.hostMissed?.includes(silent)) (this.r.hostMissed ??= []).push(silent);
+    const asks = this.r.scoreAsks ?? 1;
+    const next = asks < this.jcfg.hostAsks ? this.pickHost(silent ?? undefined) : null;
+    if (silent) console.log(`lobby ${this.r.code}: host ${silent} (${this.nameOf(silent)}) didn't answer round ${this.r.scoreRequest.key}'s score request in its window (ask ${asks} of ${this.jcfg.hostAsks})`);
+    if (next && next !== silent) {
+      this.r.scoreAsks = asks + 1;
+      this.setHost(next);
       this.io.send(next, { t: "scoreRequest", ...this.r.scoreRequest, ...(this.serverRechecks ? { serverRecheck: true } : {}) });
       this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
       return;
     }
     // Nobody can score: treat every pick as equal so the match can go on.
+    console.log(`lobby ${this.r.code}: nobody scored round ${this.r.scoreRequest.key}: every pick scored the same`);
     const boards: BoardScore[] = this.r.scoreRequest.jobs.map((j) => {
       const legal = legalMoves(j.fen);
       const botPicks = Object.fromEntries(j.bots.map((b) => [b.id, legal[Math.floor(this.rng() * legal.length)]!]));
@@ -3925,6 +3964,8 @@ export class LobbyCore {
     if (this.r.phase !== "scoring" || playerId !== this.r.hostId || this.r.scoreRequest?.key !== key || this.r.judges?.tasks) return;
     // (One device scored the round, its bots' picks too: the match pays as a solo game does.)
     this.unvouch("the host scored a round alone");
+    // (It answered: a request it didn't answer before is forgotten, hostMissed.)
+    if (this.r.hostMissed) this.r.hostMissed = this.r.hostMissed.filter((id) => id !== playerId);
     this.noteHostFaults(playerId, boards);
     this.applyScores(boards);
   }
@@ -4000,6 +4041,7 @@ export class LobbyCore {
     // Scoresheets (Dec 17): each person whose pick the crowd played has it counted, in a lobby whose games may count.
     if (etchLobby(this.r) && noteCrowdRound((this.r.etch ??= {}), report.boards, (id) => !!this.human(id))) this.r.etchV = (this.r.etchV ?? 0) + 1;
     this.r.scoreRequest = null;
+    delete this.r.scoreAsks;
     // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again. Asked once the
     // round's scores are in, so one never queues on the container ahead of the round's own audit: payOwed.)
     this.payOwed();

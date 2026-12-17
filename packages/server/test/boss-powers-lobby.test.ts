@@ -1295,6 +1295,8 @@ describe("Big Boy online", () => {
     const ask = L.last("p2", "bossRequest")!;
     expect(ask.step?.kind).toBe("bounce");
     expect(L.core.save().hostId).toBe("p2");
+    // (Both apps are told who hosts now, the lobby's message: each works by its hostId. The outside review of #1453.)
+    for (const id of ["p1", "p2"]) expect(L.last(id, "lobby")!.hostId).toBe("p2");
     L.core.message("p2", { t: "bossMove", key: ask.key, move: asks(ask, "bounce")![1]! });
     expect(L.last("p1", "boss")!.boss.board.fen).toBe(asks(ask, "bounce")![1]);
     // Old tabs only: nobody is asked it, and it lands at once with its fallback (nothing moves), then his move from the old host.
