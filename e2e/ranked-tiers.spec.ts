@@ -377,6 +377,7 @@ test("into and out of a top tier the points count; a division lost shows the low
   await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
   const down = await rows();
   expect(down[down.indexOf("Gold II|0 / 80 RP") + 1]).toBe("Gold III|79 / 80 RP");
+  const spot = (await page.getByTestId("es-spot").boundingBox())!.height;
   expect(down.at(-1)).toBe("Gold III|64 / 80 RP");
 
   // Into Transcendent (Radiant I 70, +20): "+20" counted, the rank-up, then its 10 RP with the bar full and no "/ 80".
@@ -405,6 +406,8 @@ test("into and out of a top tier the points count; a division lost shows the low
   await page.goto("/?scene=duel-unranked");
   await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
   await expect(page.getByTestId("es-spot")).toHaveAttribute("data-show", "rp");
+  // (Its spot the height of any end page's, the number's with its line under it: nothing under it moves as an unranked result lands.)
+  expect(Math.abs((await page.getByTestId("es-spot").boundingBox())!.height - spot)).toBeLessThanOrEqual(1);
   await expect(page.locator(".es-earned-rp")).toHaveText(`UNRANKEDThis game didn't count for rank.Only ${R.pair.gamesPerDay} games a day with the same person are ranked.`);
   await expect(track.getByTestId("es-who-rp")).toHaveText("Gold III");
   await expect(track.getByTestId("es-now-rp")).toHaveText("45 / 80 RP");

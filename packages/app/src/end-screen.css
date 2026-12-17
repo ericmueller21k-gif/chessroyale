@@ -1303,6 +1303,11 @@
   .dv-end-col .es-earned.es-why {
     padding-bottom: calc(19 * var(--es-u) + var(--es-gap-in));
   }
+  /* (A why with its parts line (an unranked game's, Dec 17): only the 4 between the why's line and the number's, so the box keeps the
+     height it had with "+0" and "Updating your rank…" as the result lands.) */
+  .dv-end-col .es-earned.es-why-parts {
+    padding-bottom: calc(4 * var(--es-u));
+  }
   .dv-end-col .es-parts {
     height: calc(15 * var(--es-u));
     line-height: calc(15 * var(--es-u));

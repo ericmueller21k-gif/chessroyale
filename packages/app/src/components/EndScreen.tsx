@@ -162,7 +162,7 @@ export function EndPawn({ hopAt, side = "w" }: { hopAt: number; side?: "w" | "b"
  */
 function EarnedSlot({ kind, slot, down, why, parts, games = false, unranked = false, over }: { kind: "xp" | "rp"; slot: RefObject<HTMLSpanElement>; down: boolean; why: string | null; parts: string; games?: boolean; unranked?: boolean; over?: ComponentChildren }) {
   return (
-    <div class={`es-earned es-earned-${kind}${down ? " es-down" : ""}${why ? " es-why" : ""}`} data-testid={`es-earned-${kind}`}>
+    <div class={`es-earned es-earned-${kind}${down ? " es-down" : ""}${why ? (parts ? " es-why-parts" : " es-why") : ""}`} data-testid={`es-earned-${kind}`}>
       {/* (Placement games earn no RP, Eric, Nov 25: their slot says what they are.) */}
       {(() => {
         const label = kind === "xp" ? "XP EARNED" : games ? "PLACEMENT" : unranked ? "UNRANKED" : down ? "RP LOST" : "RP EARNED";
