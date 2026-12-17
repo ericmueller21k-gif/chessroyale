@@ -646,6 +646,21 @@
   font-size: 12px;
   color: #a5b4fc;
 }
+/* Done as wide as the item's box (Eric, Dec 17: "about the width of the container that the item sits in"). */
+.fg-reveal-done {
+  width: 150px;
+  margin-top: 4px;
+}
+/* On a computer or a wide screen, the whole reveal at 1.5 times (Eric, Dec 17), where it still fits the height (a laptop's 768 does). */
+@media (min-width: 900px) and (min-height: 740px) {
+  .fg-layer.fg-step-reveal {
+    max-width: none;
+  }
+  .fg-reveal {
+    width: 440px;
+    zoom: 1.5;
+  }
+}
 
 
 /* ---- The scenes (scoresheets/scenes.tsx): his card as the room centers it, over a plain stand-in for the room. ---- */

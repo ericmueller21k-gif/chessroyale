@@ -399,7 +399,7 @@ function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: (
       <strong class="fg-reveal-item">{itemName(it)}</strong>
       <span class="fg-reveal-desc">{itemDef(it.def)?.description}</span>
       <span class="fg-reveal-note">{grand ? "It takes all three slots, and its counts start at 0 in your next online game." : "Its count starts at 0 in your next online game."}</span>
-      <button type="button" class="ff-button small" autoFocus onClick={onDone}>
+      <button type="button" class="ff-button fg-reveal-done" autoFocus onClick={onDone}>
         ▶ Done
       </button>
     </div>

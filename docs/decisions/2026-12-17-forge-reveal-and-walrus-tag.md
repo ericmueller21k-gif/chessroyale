@@ -5,3 +5,5 @@ what the item is, and Done, all centered, no box. And "put the word forge above 
 Changed: the reveal is one centered column (the tier's light sweeps across its name; reduced motion holds it still). "TRANSCENDENT" is sized
 to the screen's width so it never clips. The town shop's signs are all `low`, so the walrus's "Forge" tag sits over his head instead of
 being pushed under the counter's plaque to his feet. Call: the "count starts at 0" line stays, small, under the description.
+Then (Eric): Done as wide as the item's box (150 px, the full-size button); on a wide screen (900 px wide and 740 tall or more) the whole
+reveal at 1.5 times (`zoom`), which still fits a laptop's 768.
