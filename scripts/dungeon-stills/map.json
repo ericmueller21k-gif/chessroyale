@@ -1,0 +1,100 @@
+{
+  "note": "The holiday dungeon's map as drawn for Eric's stills (Dec 17): a draft of where the path, the eight matches, the puzzle and Santa stand. Tiles are [col, row] on the town's 54 x 54 grid, row 0 at the north. The path is two tiles wide: each point of `path` is the north-west tile of a 2 x 2 step.",
+  "size": 54,
+  "start": [40, 51],
+  "path": [[40, 51], [40, 45], [32, 45], [32, 39], [25, 39], [25, 34], [17, 34], [17, 28], [11, 28], [11, 19], [18, 19], [18, 13], [26, 13], [26, 8], [34, 8], [34, 5], [39, 5]],
+  "clearings": [
+    {
+      "id": "ginger",
+      "at": [8, 26],
+      "w": 6,
+      "h": 5
+    },
+    {
+      "id": "puzzle",
+      "at": [10, 22],
+      "w": 5,
+      "h": 3
+    },
+    {
+      "id": "santa",
+      "at": [39, 2],
+      "w": 10,
+      "h": 7
+    }
+  ],
+  "encounters": [
+    {
+      "round": 1,
+      "who": ["gingerbread-man"],
+      "at": [[41, 45]],
+      "facing": "south",
+      "maia": [600]
+    },
+    {
+      "round": 2,
+      "who": ["little-snowman"],
+      "at": [[33, 39]],
+      "facing": "south",
+      "maia": [700]
+    },
+    {
+      "round": 3,
+      "who": ["gingerbread-man", "little-snowman"],
+      "at": [[17, 34], [17, 35]],
+      "facing": "east",
+      "maia": [900, 900]
+    },
+    {
+      "round": 4,
+      "who": ["ginger"],
+      "at": [[9, 28]],
+      "facing": "east",
+      "maia": [1000]
+    },
+    {
+      "round": 5,
+      "who": ["little-reindeer"],
+      "at": [[19, 20]],
+      "facing": "west",
+      "maia": [1200]
+    },
+    {
+      "round": 6,
+      "who": ["gingerbread-man", "little-reindeer"],
+      "at": [[27, 13], [27, 14]],
+      "facing": "west",
+      "maia": [1200, 1200]
+    },
+    {
+      "round": 7,
+      "who": ["little-snowman"],
+      "at": [[35, 9]],
+      "facing": "west",
+      "maia": [1600]
+    },
+    {
+      "round": 8,
+      "who": ["santa"],
+      "at": [[44, 5]],
+      "facing": "west",
+      "maia": [1800]
+    }
+  ],
+  "house": {
+    "id": "gingerbread",
+    "at": [5, 26],
+    "w": 3,
+    "h": 3
+  },
+  "puzzle": {
+    "table": [13, 23],
+    "wall": {
+      "at": [11, 21],
+      "w": 2,
+      "h": 1
+    }
+  },
+  "giantTrees": [[40, 0], [47, 0]],
+  "sight": 4
+}
