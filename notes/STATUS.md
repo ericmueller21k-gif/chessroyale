@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:57
+- Merged today: #1460 #1455 #1464 #1459. Open, waiting on CI (runners congested): #1451 #1458 #1461 #1463 #1465-#1470. #1462 green but held for the flake helper's verdict. Watchers: prs.txt, main-1459.txt; check-in trig_01KLjn7KEEeRMVbj47EHH3gm at 21:43.
+
 ## Dec 17, 20:52 UTC
 - PRs opened: #1467 Babur intro, #1468 Puddles intro (intro-timeline.test.ts conflict expected; merge one, merge main into the other).
 - Rooms mockups done (claude/boss-rooms-mockups 7864ab7d; Moo mockup predates Eric's design). Room builders:
