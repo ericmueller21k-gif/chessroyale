@@ -115,7 +115,19 @@ Battle Tower's several-bosses runner (`settings.bossIds`), and the boss battle's
 - A new boss built just for this dungeon. Design him fully, at our existing bosses' level: sprite, portrait, animation pack,
   sound pack, the entrance above, his match intro, victory and defeat moments. See `docs/areas/bosses.md` and an existing
   boss's files as the model.
-- Eric will send how Santa plays (his powers) next. Until then he plays as a boss with no powers, so the dungeon works end to end.
+- Eric is sending how Santa plays piece by piece; each piece is added below as it comes. Build what's here, and until a power is
+  described he plays without it, so the dungeon works end to end.
+
+### Santa's powers (Eric's words, as he sends them)
+
+**1. The missing piece (at the start of the game; Eric, Dec 17).** One of Santa's own pawns, chosen at random, is missing from his
+side when the game starts. He says something like "Oh, where's that missing piece?", swings the big bag slung over his shoulder
+around in front of him, reaches in and pulls out a piece at random, a knight or a bishop, and throws it onto the board at a
+random square ("Just make it randomly, it'll be funnier that way"). Then he says one of a few lines, such as "Yep, that looks
+right.", "Yep, seems legit to me." or "Oh, I don't have time to fix that. I've got Christmas to take care of."
+- The square is random among the empty squares. The director's call on the one limit it needs: never a square where the new piece
+  gives check to your king, so the game starts in a legal, fair position. Write any other limit you need in the plan.
+- The bag is part of his sprite: slung over his shoulder, with an animation for bringing it around, reaching in, and throwing.
 
 ## What done looks like
 
