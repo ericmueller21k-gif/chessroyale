@@ -23950,16 +23950,6 @@ button.sq-tiny {
 .fd-root.framed .dv-puzzling .dv-st-pair {
   --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.17, 240px);
 }
-/* (A name on one line, cut with "…"; a rank on up to two.) */
-.dv-puzzling .dv-st-id {
-  min-height: calc(1.2 * var(--dv-name) + 3 * var(--dv-pill) + 4px);
-}
-.dv-puzzling .dv-st-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  overflow-wrap: normal;
-}
 .dv-puzzling .dv-st-foot {
   flex: 1 1 0;
   min-height: 0;
@@ -23978,10 +23968,14 @@ button.sq-tiny {
   justify-content: center;
   gap: 6px;
 }
-.dv-pz-head,
 .dv-pz-board {
   flex: none;
   width: min(100cqw, 100cqh - 38px, 560px);
+}
+/* (Its line as wide as the board, and never too narrow for the stars and Retry: wider than a really small phone's board.) */
+.dv-pz-head {
+  flex: none;
+  width: min(100cqw, max(100cqh - 38px, 250px), 560px);
 }
 .dv-pz-head {
   display: flex;

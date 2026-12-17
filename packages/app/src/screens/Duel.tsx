@@ -29,8 +29,8 @@ import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
 
 /**
- * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, with Cancel and after
- * RANKED_1V1.fewPlayersSeconds the "Expanding the search" choice, then the versus moment on the same stage),
+ * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, from PLAY with its puzzle board and
+ * row of buttons, at a town table with Cancel and the "Expanding the search" choice; then the versus moment on the same stage),
  * and the game, whose board loads once and stays put from the vote to the result. Classes are `dv-`.
  */
 

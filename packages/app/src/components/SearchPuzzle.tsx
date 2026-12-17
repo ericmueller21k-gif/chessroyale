@@ -43,7 +43,7 @@ export function SearchPuzzle({ initial, initialWord }: { initial?: PuzzleState; 
   };
   const stars = puzzleStars(s.puzzle.rating);
   return (
-    <div class="dv-pz" data-puzzle={s.puzzle.id} data-ply={s.ply}>
+    <div class="dv-pz" data-puzzle={s.puzzle.id} data-ply={s.ply} data-you={s.you}>
       <div class="dv-pz-head">
         <span class="dv-pz-level" aria-label={`Difficulty: ${stars} of 5 stars`}>
           Difficulty{" "}

@@ -1378,9 +1378,10 @@ export function App() {
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
   }, [!!profile]);
-  // Another way into a match while the search goes on (an invite's lobby, a party's): the search ends, no ghost bar.
+  // Another way into a match while the search goes on (an invite's lobby, a party's): the search ends, no ghost bar. (Not the stage's
+  // random boss fight, which is played while the search goes on: bossWaitRef.)
   useEffect(() => {
-    if ((match || squads) && duelQueue && !duel) dropDuelSearch();
+    if ((match || squads) && duelQueue && !duel && !(match && waitingBattles.has(match))) dropDuelSearch();
   }, [match, squads]);
 
   // ---------------- Searching while you browse: 50 v 50's and Squads' lobbies (search.ts; Eric, Nov 10) ----------------
