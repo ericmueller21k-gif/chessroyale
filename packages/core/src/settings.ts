@@ -2,6 +2,7 @@
  * Every tunable in HunChess lives here, so playtest changes never
  * touch game code. Starting values come from buildspec.md.
  */
+import type { RideId } from "./crates.ts";
 
 export type ScoreCarry = "reset" | "carry";
 
@@ -6267,8 +6268,23 @@ export const RIDE_SOUND = {
     "bigboy-buggy": { kind: "loop", rate: 1 },
     /** Paper Crane: paper wings flapping three times a second, with the fold's snap and a crinkle. */
     "folio-crane": { kind: "loop", rate: 1 },
-  } as Readonly<Record<string, RideLoopSound | RideStepSound>>,
+    // (Dec 17, Eric: "every riding thing has a sound ... I'm in the grocery cart and there isn't one": the five crate riders, made in
+    // code as the Dec 2 ones were; docs/decisions/2026-12-17-ride-sounds-every.md.)
+    /** Shopping Cart: wheels over the floor's tiles, the wire basket rattling and the wobbly wheel's flutter. */
+    "shopping-cart": { kind: "loop", rate: 1 },
+    /** Robo Vac: its motor's hum, the suction's rush and its side brush sweeping. */
+    "robot-vacuum": { kind: "loop", rate: 1 },
+    /** Magic Carpet: the air under it swelling as it bobs, its tassels fluttering, a faint chime. */
+    "magic-carpet": { kind: "loop", rate: 1 },
+    /** Skateboard: the wheels' roll on concrete and the sidewalk's cracks, front trucks then back. */
+    skateboard: { kind: "loop", rate: 1 },
+    /** Rocket: a deep, soft roar of thrust, the exhaust's rush and little crackles. */
+    rocket: { kind: "loop", rate: 1 },
+    // (Keyed by `RideId`, every ride in crates.ts: a ride with no sound here, or a sound for no ride, fails the typecheck (Dec 17).)
+  } satisfies Readonly<Record<RideId, RideSound>> as Readonly<Record<string, RideSound>>,
 } as const;
+/** A ride's moving sound (RIDE_SOUND). */
+export type RideSound = RideLoopSound | RideStepSound;
 /** A ride whose sound loops while it moves (RIDE_SOUND). */
 /**
  * `bright`: played round the game sounds' 6 kHz softening (sound.ts `gameBus(true)`), for a sound whose highs are the point (a bell).

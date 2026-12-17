@@ -31,3 +31,8 @@ file is its one-shots back to back (`RIDE_SOUND`'s `boings` and `lengthS`).
 | balloon-pup.wav | Balloon Pup | rubber balloon squeaks as it bends and its round paws' soft bonks (Eric, Dec 6) |
 | bigboy-buggy.wav | Big Boy's Buggy | a baby buggy: wheels over cobbles, one squeaky wheel and a rattle toy (Eric, Dec 6) |
 | folio-crane.wav | Paper Crane | paper wings flapping three times a second: a soft whoosh, the fold's snap and a crinkle (Eric, Dec 6) |
+| shopping-cart.wav | Shopping Cart | wheels bumping over floor tiles four times a second, the wire basket rattling and the wobbly wheel's flutter (Eric, Dec 17) |
+| robot-vacuum.wav | Robo Vac | a small motor's hum, the suction's soft rush and its side brush sweeping twice a second (Eric, Dec 17) |
+| magic-carpet.wav | Magic Carpet | the air under it swelling twice a second as it bobs, its tassels fluttering, a faint chime (Eric, Dec 17) |
+| skateboard.wav | Skateboard | the wheels' roll on concrete and the sidewalk's cracks twice a second, front trucks then back (Eric, Dec 17) |
+| rocket.wav | Rocket | a deep, soft roar of thrust flickering ten times a second, the exhaust's rush and little crackles (Eric, Dec 17) |

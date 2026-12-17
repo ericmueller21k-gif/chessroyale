@@ -610,6 +610,131 @@ function penPony(r: number): Buf {
   return steps(r, [clop(820), clop(560), clop(780), clop(520)], 0.14);
 }
 
+// The crate riders (Dec 17, Eric: "every riding thing has a sound ... I'm in the grocery cart and there isn't one"): all loops.
+
+/**
+ * Shopping Cart ("one wheel has a mind of its own"): four little wheels rolling over the floor's tiles, a bump at each seam (front
+ * wheels, then back), the wire basket rattling after each bump, and the wobbly wheel's flutter once a second.
+ */
+function shoppingCart(r: number): Buf {
+  return loop(r, 141, (lay, next) => {
+    lay(
+      0,
+      lp(hiss(r, 1, next), r, 380).map(
+        (v, i) => v * (0.75 + 0.25 * Math.sin((TAU * 4 * i) / r)),
+      ),
+      0.9,
+    );
+    for (let j = 0; j < 4; j++) {
+      const at = j / 4;
+      lay(at, thud(r, 300, 200, 0.012), 0.45);
+      lay(at + 0.07, thud(r, 280, 190, 0.012), 0.35);
+      // (The basket: thin wire ringing a moment, a few times after each bump.)
+      for (let k = 0; k < 5; k++)
+        lay(
+          at + 0.005 + 0.035 * (next() + 1),
+          ring(r, 1700 + 250 * next(), 0.012, [
+            [1, 1],
+            [2.3, 0.4],
+          ]),
+          0.12,
+        );
+    }
+    // (The wobbly wheel: a quick flutter of knocks, dying away.)
+    for (let j = 0; j < 6; j++)
+      lay(0.4 + j * 0.045, tick(r, next, 0.01, 900, 2, 0.004), 0.35 * (1 - j / 8));
+  });
+}
+
+/** Robo Vac: its little motor's hum, the suction's soft rush and its side brush sweeping twice a second. */
+function robotVacuum(r: number): Buf {
+  return loop(r, 151, (lay, next) => {
+    // (220 Hz, wavering twice a second: whole cycles in 1 s, so it loops with no seam.)
+    lay(
+      0,
+      tone(r, 1, (t) => 220 + 3 * Math.sin(TAU * 2 * t), [
+        [1, 0.5],
+        [2, 0.3],
+        [3, 0.15],
+        [5, 0.06],
+      ]),
+      0.25,
+    );
+    lay(0, bp(hiss(r, 1, next), r, 900, 0.8), 0.6);
+    for (const at of [0.1, 0.6]) {
+      const x = hiss(r, 0.18, next);
+      lay(
+        at,
+        sweep(x, r, (t) => 1200 + 600 * (t / 0.18), 1.2).map(
+          (v, i) => v * Math.sin((Math.PI * i) / x.length) ** 2,
+        ),
+        0.4,
+      );
+    }
+  });
+}
+
+/** Magic Carpet: the air under it, swelling twice a second as it bobs, its tassels fluttering, and a faint chime. */
+function magicCarpet(r: number): Buf {
+  const swell = (t: number) => 0.5 - 0.5 * Math.cos(TAU * 2 * t);
+  return loop(r, 161, (lay, next) => {
+    lay(
+      0,
+      sweep(hiss(r, 1, next), r, (t) => 500 + 350 * swell(t), 1.2).map(
+        (v, i) => v * (0.5 + 0.5 * swell(i / r)),
+      ),
+      0.8,
+    );
+    lay(
+      0,
+      bp(hiss(r, 1, next), r, 1300, 1.5).map(
+        (v, i) => v * (0.5 + 0.5 * Math.sin((TAU * 16 * i) / r)) ** 2,
+      ),
+      0.35,
+    );
+    lay(0.05, ring(r, 880, 0.18, [[1, 1], [2, 0.15]]), 0.06);
+    lay(0.55, ring(r, 1318.5, 0.18, [[1, 1], [2, 0.15]]), 0.05);
+  });
+}
+
+/** Skateboard: the wheels' steady roll on concrete, and the sidewalk's cracks twice a second (front trucks, then back: "ta-tak"). */
+function skateboard(r: number): Buf {
+  return loop(r, 171, (lay, next) => {
+    lay(0, lp(hiss(r, 1, next), r, 600), 0.9);
+    lay(0, bp(hiss(r, 1, next), r, 180, 2), 0.6);
+    for (const at of [0.2, 0.7])
+      for (const [late, g] of [
+        [0, 1],
+        [0.07, 0.8],
+      ] as const) {
+        lay(at + late, thud(r, 260, 150, 0.02), 0.6 * g);
+        lay(at + late, tick(r, next, 0.02, 1400, 1.5, 0.006), 0.5 * g);
+        // (The deck's hollow knock.)
+        lay(at + late, ring(r, 620, 0.03, [[1, 1], [2.4, 0.3]]), 0.15 * g);
+      }
+  });
+}
+
+/** Rocket: a deep, soft roar of thrust flickering ten times a second, the exhaust's rush and its little crackles. */
+function rocketRide(r: number): Buf {
+  return loop(r, 181, (lay, next) => {
+    lay(
+      0,
+      lp(lp(hiss(r, 1, next), r, 220), r, 220).map(
+        (v, i) => v * (0.8 + 0.2 * Math.sin((TAU * 10 * i) / r)),
+      ),
+      1.4,
+    );
+    lay(0, bp(hiss(r, 1, next), r, 700, 0.9), 0.35);
+    for (let j = 0; j < 14; j++)
+      lay(
+        (j + 0.5 * (next() + 1)) / 14,
+        tick(r, next, 0.004, 1800, 2, 0.0012),
+        0.25 + 0.1 * next(),
+      );
+  });
+}
+
 /** The rides made here, by item id. */
 const MAKERS: Record<
   string,
@@ -638,6 +763,11 @@ const MAKERS: Record<
   },
   "log-roller": { kind: "loop", make: logRoller },
   "pen-pony": { kind: "steps", lengthS: 0.14, count: 4, make: penPony },
+  "shopping-cart": { kind: "loop", make: shoppingCart },
+  "robot-vacuum": { kind: "loop", make: robotVacuum },
+  "magic-carpet": { kind: "loop", make: magicCarpet },
+  skateboard: { kind: "loop", make: skateboard },
+  rocket: { kind: "loop", make: rocketRide },
 };
 
 // ---- Level.
