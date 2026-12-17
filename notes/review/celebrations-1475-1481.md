@@ -1,0 +1,17 @@
+# Boss-lane review: #1475 (Wrangler celebrations) and #1481 (victory-loops-three), Dec 17
+
+## #1481 (claude/victory-loops-three), head 8e5812af: 3 blocking + B4
+- B1. Unit test fails: packages/app/test/battle-desktop.test.ts:46, `bigboy: expected [30,71,29,2] to equal [30,71,30,2]`. His `victory` is loop:true, so every frame counts as rest for SIDE_REACH; frames 2 and 6 (liftR feet, waveR lolly, sway:1) reach column 73, one past his rest (bigboy.ts ~785). Fix: sway:0 on those frames or pull the waveR wrist in. Do NOT raise SIDE_REACH (eric.md: a figure keeps its size).
+- B2. Same test: Chandy's raised rifle breaks his rest box on a computer: received [57,117,43,3], actual [57,119,92,3]. victoryLoop_s5 with `cheer` → `raised(-43, HIGH_HAND)` reaches 92 px right / 119 up; rest is 43/117. Raising SIDE_REACH would make him 149 wide → likely SIDE_WIDEST → every boss shrinks on a computer. Also the loss screen: ResultDuo.tsx:59 sizes the row with bossKit (unstaged) + resultFigures victory/victoryLoop at stage 0 (65/61 px right), but stages 1-4 reach 81/76 and stage 5 98/92, so against an upgraded Chandy the raised rifle can cross the 16 px gap into your pawn.
+- B3. Hidden Boss's new attack leaks into his child form. RECLUSE_CHILD_RULES has no blocksKing (packages/chess/src/bosses/recluse.ts:109), so the Last Stand can come in the child fight (runner.ts:1528). LastStand.tsx:86 (`bossKit(boss.name)?.kingAttack`), KingAttack.tsx:190 and ResultDuo.tsx:34 (`bossKit(boss.name)`) return the ADULT kit → the grown man slams his book during/after the child fight. Fix: `bossKitOf(boss)` in all three (RECLUSE_CHILD_KIT has no kingAttack → default slashes, no attack on the child's loss screen). kits.ts:1261 and the decision note say "his child form has none": false today. prewarmKingAttack(name) (KingAttack.tsx:48) warms adult frames during the child fight: harmless.
+- B4. Victory loops replay sounds every cycle forever (BossCharacter.tsx:259 tags cues per cycle): Big Boy yay+giggle every 2.3 s; Hidden Boss laugh loop two recluseHuff every 1.88 s; each also fires a haptic. Sawyer (#1470) made his loop silent on purpose, Chandy's here is silent. Fix: sound only in a one-shot `victory`, plus a silent `victoryLoop` in `loops.victory`; for the Hidden Boss a silent laugh copy / cue-less loop.
+- Nits: N1 a beat whose animation is loop:true skips the one-shot branch in showing() (BossCharacter.tsx:249 `!shot.loop`), so it starts mid-cycle (B4's split fixes it). N2 phase-2 loss screen: RECLUSE_ATTACK drawn from phase-1 look while resting figure is final form; check in stills. N3 king-attack.test.ts edits are sound, but nothing tests "loss screen only / not the child".
+
+## #1475 (claude/wrangler-celebrations), head 359bf98e: 1 blocking
+- W1 (blocking, as B4): his `victory` loop cues laugh (i=0), jingle (i=4), stomp (i=18) every 2.16 s forever. Fix: one-shot `victory` with the cues + silent `victoryLoop` in `loops.victory` (Sawyer's pattern).
+- W2 (nit, as N1): victory is loop:true as the beat's animation, so it starts mid-cycle.
+- W3 (nit): empty line with trailing whitespace at the top of Wrangler's `sounds:` in kits.ts:555.
+
+## Conflicts
+- Code merges clean (kits.ts, sound.ts) for any pair and all three.
+- docs/areas/bosses.md "Every boss's three moments" paragraph (~line 1087): #1481 vs #1470 both rewrite its last line; keep both texts. #1470 says victory loops are silent; after W1/B4 that stays true.
