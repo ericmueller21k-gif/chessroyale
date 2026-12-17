@@ -67,11 +67,15 @@ export function scoresheetsMovedBy(grant: object): Promise<SheetMoved[]> {
   return p;
 }
 
+/** A scene's made-up end page (scenes.ts `scoresheets-end*`): what it counted, and whether its popup starts open. */
+let scene: { moved: SheetMoved[]; open: boolean } | null = null;
+export const setScoresheetsScene = (s: typeof scene) => (scene = s);
+
 /** The worn copies this game counted on, once its XP has come (`grant`; null: none, so none). Null until then. */
 export function useScoresheetsMoved(grant: object | null | undefined): SheetMoved[] | null {
-  const [moved, setMoved] = useState<SheetMoved[] | null>(null);
+  const [moved, setMoved] = useState<SheetMoved[] | null>(scene?.moved ?? null);
   useEffect(() => {
-    if (!grant) return;
+    if (!grant || scene) return;
     let live = true;
     void scoresheetsMovedBy(grant).then((m) => live && setMoved(m));
     return () => {
@@ -121,8 +125,8 @@ export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMove
 }
 
 /** The end page's one small line, at the foot of the quest box; it opens the popup. Only when a worn copy counted this game. */
-export function EndScoresheets({ moved, open: startOpen = false }: { moved: readonly SheetMoved[] | null; open?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
+export function EndScoresheets({ moved }: { moved: readonly SheetMoved[] | null }) {
+  const [open, setOpen] = useState(!!scene?.open);
   if (!moved?.length) return null;
   return (
     <>

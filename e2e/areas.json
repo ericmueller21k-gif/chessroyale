@@ -936,9 +936,9 @@
       "paths": ["packages/server/src/trades.ts", "packages/server/src/trades-api.ts", "packages/app/src/trades.ts", "packages/app/src/components/Trade.tsx", "packages/app/src/trade.css"],
       "specs": ["e2e/trades.spec.ts"]
     },
-    "scoresheets (Dec 17: etchings, the Forge's buy and use, a crate's etching, counting at a match's end; no screens yet)": {
-      "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts"],
-      "specs": ["e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
+    "scoresheets (Dec 17: etchings, the Forge's buy and use, a crate's etching, counting at a match's end; part 2's screens: the walrus's Forge, the item card's plate, the end page's line)": {
+      "paths": ["packages/server/src/scoresheets.ts", "packages/server/src/scoresheets-store.ts", "packages/server/src/scoresheets-count.ts", "packages/chess/src/etch-moves.ts", "packages/app/src/scoresheets/**", "packages/app/src/characters/sidekicks/walrus.ts", "e2e/scoresheets.spec.ts"],
+      "specs": ["e2e/scoresheets.spec.ts", "e2e/trades.spec.ts", "e2e/shop.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/crowd.spec.ts", "e2e/squads.spec.ts", "e2e/xp.spec.ts"]
     },
     "friends": {
       "paths": [

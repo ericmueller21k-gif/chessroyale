@@ -27,6 +27,8 @@ import { SquadsScreen } from "./screens/Squads.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
+import { END_MOVED, ForgeFlowScene, ForgeWindowScene, ItemCardScene } from "./scoresheets/scenes.tsx";
+import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
@@ -456,6 +458,30 @@ export const VIEWS: Record<string, () => VNode> = {
   trade: () => tradeScene("trade"),
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),
+  // Scoresheets (Dec 17): the walrus's window, the forge's flow, the item card's plate, the end page's line and popup (scoresheets/scenes.tsx).
+  forgeWindow: () => <ForgeWindowScene />,
+  forgeWindowGreyed: () => <ForgeWindowScene greyed />,
+  forgeSword: () => <ForgeFlowScene step="sword" at={2400} />,
+  forgeSwordGold: () => <ForgeFlowScene step="sword" at={5000} />,
+  forgeSwordTranscendent: () => <ForgeFlowScene step="sword" tier="transcendent" at={5000} />,
+  forgePick: () => <ForgeFlowScene step="pick" />,
+  forgeReplace: () => <ForgeFlowScene step="replace" />,
+  forgeReplaceGrand: () => <ForgeFlowScene step="replace" tier="transcendent" item="f2" />,
+  forgeAnvil: () => <ForgeFlowScene step="forging" at={800} />,
+  forgeReveal: () => <ForgeFlowScene step="reveal" />,
+  forgeRevealGrand: () => <ForgeFlowScene step="reveal" tier="transcendent" item="f4" />,
+  scoresheetCard: () => (
+    <FrontFrame page="shop" nav={NO_NAV}>
+      <ItemCardScene which="three" />
+    </FrontFrame>
+  ),
+  scoresheetCardFour: () => (
+    <FrontFrame page="shop" nav={NO_NAV}>
+      <ItemCardScene which="four" />
+    </FrontFrame>
+  ),
+  scoresheetEnd: () => (setScoresheetsScene({ moved: END_MOVED, open: false }), <DuelScene step="win" />),
+  scoresheetEndOpen: () => (setScoresheetsScene({ moved: END_MOVED, open: true }), <DuelScene step="win" />),
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */

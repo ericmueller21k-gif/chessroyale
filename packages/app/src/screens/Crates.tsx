@@ -81,7 +81,7 @@ import {
   type PawnColor,
   type PresentTier,
 } from "@chessroyale/core";
-import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, pickBossCrate, setPawnColor, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
+import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, pickBossCrate, setPawnColor, type EtchingView, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
 import { Avatar, BetaCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
@@ -1928,7 +1928,7 @@ function HoldButton({
   );
 }
 
-type PeekItem = NonNullable<ItemLook[ItemSlot]>;
+export type PeekItem = NonNullable<ItemLook[ItemSlot]>;
 
 /** The preview pop-up and its opener, for a screen with item tiles (Nov 27). */
 function usePeek() {
@@ -1955,7 +1955,7 @@ function PeekIcon() {
  * utilizing the rider"): your pawn (your default color) wearing only this item, or riding it, in its own framed box. The
  * locker's Avatar draws it, so every item and ride works with no work of its own. Its name, tier and finish, and Close.
  */
-function ItemPreview({ item, onClose }: { item: PeekItem; onClose: () => void }) {
+export function ItemPreview({ item, onClose, etchings }: { item: PeekItem; onClose: () => void; /** Its etchings (a scene's); none given: your locker's for this copy. */ etchings?: EtchingView[] }) {
   const d = itemDef(item.def)!;
   const t = tierInfo(d.tier);
   // (A layout effect and its own Escape, heard first, as the delete dialog's: LESSONS.md, Nov 11.)
@@ -1976,7 +1976,7 @@ function ItemPreview({ item, onClose }: { item: PeekItem; onClose: () => void })
         </span>
         <span class="small">{finishLine(item)}</span>
         {/* (Its Scoresheet, Dec 17: a copy of yours with etchings; a crate's odds' items have no id, so none.) */}
-        <EtchPlate list={"id" in item && typeof item.id === "string" ? account().profile?.locker?.scoresheets?.etchings[item.id] : undefined} />
+        <EtchPlate list={etchings ?? ("id" in item && typeof item.id === "string" ? account().profile?.locker?.scoresheets?.etchings[item.id] : undefined)} />
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" autoFocus onClick={onClose}>
             ▶ Close

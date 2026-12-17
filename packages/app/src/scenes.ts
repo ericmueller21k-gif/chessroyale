@@ -50,6 +50,21 @@ export const SCENES: readonly Scene[] = [
   { id: "trade", name: "Friend trade: the trade page", view: "trade" },
   { id: "trade-final", name: "Friend trade: Check your trade", view: "tradeFinal" },
   { id: "trade-gift", name: "Friend trade: a gift", view: "tradeGift" },
+  { id: "forge-window", name: "Forge: the walrus's window", view: "forgeWindow" },
+  { id: "forge-window-greyed", name: "Forge: the walrus's window, greyed (nothing to forge)", view: "forgeWindowGreyed" },
+  { id: "forge-sword", name: "Forge: the sword, the light building", view: "forgeSword" },
+  { id: "forge-sword-gold", name: "Forge: the sword, Gold", view: "forgeSwordGold" },
+  { id: "forge-sword-transcendent", name: "Forge: the sword, Transcendent", view: "forgeSwordTranscendent" },
+  { id: "forge-pick", name: "Forge: pick an item", view: "forgePick" },
+  { id: "forge-replace", name: "Forge: pick one to replace", view: "forgeReplace" },
+  { id: "forge-replace-grand", name: "Forge: a Transcendent replaces one", view: "forgeReplaceGrand" },
+  { id: "forge-anvil", name: "Forge: the sword comes down on the anvil", view: "forgeAnvil" },
+  { id: "forge-reveal", name: "Forge: the etching named (Gold)", view: "forgeReveal" },
+  { id: "forge-reveal-grand", name: "Forge: the etching named (Transcendent)", view: "forgeRevealGrand" },
+  { id: "scoresheet-card", name: "Scoresheets: an item card, 3 of 3", view: "scoresheetCard" },
+  { id: "scoresheet-card-four", name: "Scoresheets: an item card, 4 of 3", view: "scoresheetCardFour" },
+  { id: "scoresheet-end", name: "Scoresheets: the end page's line", view: "scoresheetEnd" },
+  { id: "scoresheet-end-open", name: "Scoresheets: the end page's popup", view: "scoresheetEndOpen" },
 ];
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;

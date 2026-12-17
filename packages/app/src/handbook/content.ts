@@ -17,6 +17,11 @@
 import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import {
   TRADES,
+  TRACKERS,
+  ETCH_TIERS,
+  ETCH_TIER_NAMES,
+  FORGE_LINES,
+  tierChance,
   TOWER_SHOP,
   WEEKLY_CUP,
   LADDER,
@@ -609,9 +614,33 @@ function trades(): HandbookSection {
   };
 }
 
+/**
+ * Scoresheets and the Forge (Dec 17; docs/areas/scoresheets.md): what an etching counts, the walrus's Forge and its odds, which items can be
+ * forged, the slots and what counts. Every number from TRACKERS. Shown once scoresheets are open to players (TRACKERS.enabled), as the
+ * Trades section is: only what's live.
+ */
+export function scoresheets(): HandbookSection {
+  const T = TRACKERS;
+  const odds = ETCH_TIERS.map((t) => `${ETCH_TIER_NAMES[t]} ${pct(tierChance(t), 2)}`).join(", ");
+  return {
+    id: "scoresheets",
+    title: "Scoresheets and the Forge",
+    body: `
+**An etching on an item keeps count of something you do while you wear it,** like the pawns you take or the rooks you take with a knight. Each item's etchings are on its scoresheet, which you can see on the item's card. The counts stay with the item, even when you trade it.
+
+- **The blacksmith in the town shop sells forges for ${n(T.forgePrice, "coin")}.** A forge etches one etching onto an item you pick, and its tier is random: ${odds}. Within a tier, every etching is as likely. In Belgium, forges can't be bought with coins.
+- **${FORGE_LINES.block.tier}** Welcome items, HunChess rides and the Weekly Cup's prize can't be forged.
+- **An item has ${n(T.slots, "slot")}.** A Silver, Gold or Platinum etching takes one, and a Transcendent etching takes all ${num(T.slots)} and counts one piece's captures, moves and checks. Forging onto a full item replaces an etching you pick, and that etching's count is gone for good.
+- **When you open one of these items from a crate, it has a ${pct(T.crateChance, 0)} chance of coming with its own etching.** That one is shown in your games and is never replaced.
+- **Only online games against other people count,** and games in private lobbies don't.
+- **An item you forge can be traded again ${n(T.forgedTradeDays, "day")} after.**
+`,
+  };
+}
+
 /** The Handbook's own sections, in order (the privacy policy, the terms and Contact follow them on the screen). */
 export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): HandbookSection[] {
-  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), ...(TRADES.enabled ? [trades()] : []), xp(src), prices(src), refunds(src)];
+  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), ...(TRACKERS.enabled ? [scoresheets()] : []), ...(TRADES.enabled ? [trades()] : []), xp(src), prices(src), refunds(src)];
 }
 
 /**

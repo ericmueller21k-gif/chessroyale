@@ -101,8 +101,9 @@ function swordMask(): JSX.CSSProperties {
 
 // ---------------- His window ----------------
 
-/** An example of each tier's etchings, under its odds: the first "taken with" of the tier (Transcendent: its first). */
-const example = (t: EtchTier) => (tierEtchings(t).find((e) => e.stat.kind === "takenWith") ?? tierEtchings(t)[0])?.name ?? "";
+/** An example of each tier's etchings, under its odds (the mockup's). */
+const EXAMPLE: Record<EtchTier, string> = { silver: "knights-by-bishop", gold: "rooks-by-knight", platinum: "queens-by-pawn", transcendent: "queens-guard" };
+const example = (t: EtchTier) => etchingDef(EXAMPLE[t])?.name ?? tierEtchings(t)[0]?.name ?? "";
 const pct = (x: number) => `${Number((x * 100).toFixed(2))}%`;
 
 /** The odds, as every paid random reward shows them (the crates' panels): each tier's gem, name, chance, and how many etchings it holds. */
@@ -138,15 +139,15 @@ function buyBlock(coins: number): string | null {
  * The walrus's window (his card in the room; its head, "Forge", is the room's): his line, which items can be forged, your unused forges,
  * the odds, and the Forge button at the very bottom with the line under it (your coins, why it's greyed, or the server's refusal).
  */
-export function ForgeWindow() {
+export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts `forge-window*`): its coins, forges and greyed reason. */ scene?: { coins: number; forges: ForgeView[]; why: string | null } }) {
   const [, changed] = useState(0);
   useEffect(() => onAccountChange(() => changed((n) => n + 1)), []);
   const [flow, setFlow] = useState<{ forge: ForgeView; fresh: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const coins = account().profile?.shop?.coins ?? 0;
-  const forges = account().profile?.locker?.scoresheets?.forges ?? [];
-  const why = buyBlock(coins);
+  const coins = scene?.coins ?? account().profile?.shop?.coins ?? 0;
+  const forges = scene?.forges ?? account().profile?.locker?.scoresheets?.forges ?? [];
+  const why = scene ? scene.why : buyBlock(coins);
   const buy = async () => {
     if (busy || why) return;
     setBusy(true);
@@ -171,7 +172,7 @@ export function ForgeWindow() {
               <span class="fg-mine-sword">
                 <SwordArt look={f.tier} />
               </span>
-              <span class={f.tier === "transcendent" ? "ss-prism-light" : ""}>{forgeName(f.tier)}</span>
+              <span class={`fg-mine-name${f.tier === "transcendent" ? " ss-prism-light" : ""}`}>{forgeName(f.tier)}</span>
               <button type="button" class="town-btn fg-use" data-testid="forge-use" onClick={() => (play("menuSelect"), setFlow({ forge: f, fresh: false }))}>
                 Use
               </button>
@@ -293,6 +294,9 @@ export function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: (
 
 // ---------------- (2) Pick the item; what it replaces ----------------
 
+/** A greyed tile's short reason (the window says which items can be forged; a Welcome item and the Cup's prize say why they can't). */
+const TILE_BLOCK: Record<ForgeBlock, string> = { tier: "Can't be forged", admin: "Can't be forged", resident: "Can't be forged", welcome: FORGE_LINES.block.welcome, cup: FORGE_LINES.block.cup };
+
 function PickGrid({ copies, chosen, onPick }: { copies: readonly ForgeCopy[]; chosen: string | null; onPick: (c: ForgeCopy) => void }) {
   return (
     <div class="fg-pick-grid">
@@ -314,7 +318,7 @@ function PickGrid({ copies, chosen, onPick }: { copies: readonly ForgeCopy[]; ch
               <ItemArt def={c.it.def} finish={{ ...c.it, color2: c.it.color2 ?? undefined }} kept later />
             </span>
             <span class="fg-copy-name">{itemName(c.it)}</span>
-            <span class="fg-copy-line">{c.block ? FORGE_LINES.block[c.block] : `${slotsUsed(c.on)}/${TRACKERS.slots} etched`}</span>
+            <span class="fg-copy-line">{c.block ? TILE_BLOCK[c.block] : `${slotsUsed(c.on)}/${TRACKERS.slots} etched`}</span>
           </button>
         );
       })}

@@ -42,9 +42,10 @@ CONTENTS
    - His save: the Last Stand
 6. XP and levels
 7. Crates and items
-8. Fair play
-9. Privacy and terms
-10. Copyright, credits and licenses
+8. Scoresheets and the Forge
+9. Fair play
+10. Privacy and terms
+11. Copyright, credits and licenses
 
 
 1. THE MODES
@@ -751,7 +752,28 @@ Bonus crates. Opening a series or boss crate: 25% chance of a bonus crate, one o
 Shiny comes about 1 time in 250. Crates are opened by the game's server, never by your device, so nobody can roll themselves a Pearl crown. The shop sells God King effects (the color of his bolts, beam and halo) and quick-chat packs.
 
 
-8. FAIR PLAY
+8. SCORESHEETS AND THE FORGE
+=============================
+
+[Being tested: not open to players yet.]
+
+An etching on a copy counts one thing its owner does in games while wearing it. The item's card shows its scoresheet: its etchings, each with its count; a Transcendent one keeps three counts (its piece's captures, its moves and the checks it gave). Counts stay with the copy through trades.
+
+- The Forge: the walrus blacksmith in the town shop sells one for 500 coins (earned coins first). Its tier is rolled when you buy it; the etching itself is rolled when you use it on a copy, evenly from that tier's pool, never one the copy already has. A forge you don't use waits in your inventory ("Gold Forge") and is never tradeable. Not sold for coins where crates can't be (Belgium): a paid random reward.
+- The tiers and every etching:
+- Silver, 60% (19): Pawns taken, Knights taken, Bishops taken, Rooks taken, Wins, Pawn captures, Pawns taken with a pawn, Pawns taken with a knight, Pawns taken with a bishop, Pawns taken with a rook, Pawns taken with a queen, Knights taken with a knight, Knights taken with a bishop, Knights taken with a rook, Knights taken with a queen, Bishops taken with a knight, Bishops taken with a bishop, Bishops taken with a rook, Bishops taken with a queen.
+- Gold, 28% (18): Queens taken, Pieces taken, Knight captures, Bishop captures, Rook captures, Checkmates, Promotions, Pawns taken with the king, Knights taken with a pawn, Knights taken with the king, Bishops taken with a pawn, Bishops taken with the king, Rooks taken with a knight, Rooks taken with a bishop, Rooks taken with a rook, Rooks taken with a queen, Queens taken with a rook, Queens taken with a queen.
+- Platinum, 10% (11): Queen captures, King captures, En passant, Underpromotions, Bosses beaten, Rooks taken with a pawn, Rooks taken with the king, Queens taken with a pawn, Queens taken with a knight, Queens taken with a bishop, Queens taken with the king.
+- Transcendent, 2% (4): Queen's Guard, Rook's Rampart, Knight Errant, Bishop's Mitre.
+- Which copies: Only Legendary and Mythic items, riders and top-spin items can be forged. Never the Welcome Crate's items or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
+- Slots: 3 a copy. Forged singles take one each, up to two beside the crate's; a forged Transcendent takes all 3 and replaces every forged etching; a single over a forged Transcendent replaces it; on two forged singles you pick which to replace. A replaced etching's counts are gone. The crate's own etching is never replaced, so a copy can show 4/3.
+- A crate's etching: a forgeable item from a crate has a 25% chance of its own, its tier by the Forge's odds. It's the one shown in games.
+- What counts: only games our server recorded, against other people, outside private lobbies, not resting on one device's word: ranked 1 v 1 and Weekly Cup games (each move of yours and a win), 50 v 50, online raids and Classic (your picks the crowd played, a win, a boss beaten), and Squads (your own moves, a win). Never solo, bots, the Battle Tower, Boss Battle parties or the test ladder. Only the copies worn when the result is written count.
+- A ban takes back what the banned player's games added in the last 90 days, on whatever copy they're on now.
+- Trading: a copy a forge was used on waits 30 days from then before it can be traded.
+
+
+9. FAIR PLAY
 =============
 
 - Every move is checked by the server. Illegal moves are refused, the server keeps the clock and the score, and crates are opened there too.
@@ -763,7 +785,7 @@ Shiny comes about 1 time in 250. Crates are opened by the game's server, never b
 - Practice mode is for our testers: unlimited power-ups, in the open. A tester practicing is marked 💡 on the leaderboard, and practice never counts toward any ranking.
 
 
-9. PRIVACY AND TERMS
+10. PRIVACY AND TERMS
 =====================
 
 - Privacy policy: what we keep about you, why, for how long, and how to see or delete it.
@@ -773,7 +795,7 @@ Shiny comes about 1 time in 250. Crates are opened by the game's server, never b
 [Both are drafts until they're reviewed.]
 
 
-10. COPYRIGHT, CREDITS AND LICENSES
+11. COPYRIGHT, CREDITS AND LICENSES
 ===================================
 
 - Stockfish, the chess engine behind the judge, the bosses and the bots: free software under the GPL-3.0 (stockfishchess.org, source, this build: stockfish.js 19, its source, license). It runs as a separate program in your browser.
