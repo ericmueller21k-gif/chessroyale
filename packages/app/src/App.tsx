@@ -169,6 +169,8 @@ function soloResult(solo: SoloMatch, phase: Results) {
     left: how === "afk",
     test: soloTestGame(practiceOn()),
     ...(solo.tower ? { tower: true } : {}),
+    // (Solo's party: its bots could carry the win, so it moves no boss-win quest. Dec 17, core soloQuestMode.)
+    ...(solo.settings.soloParty?.length ? { party: true } : {}),
     // (The boss's strength as he played: Boss alone's Maia, else his rating. Fair play's boss results guard weighs a win against it:
     // server fairplay-bosses.ts.)
     ...(raid && runner.boss ? { bossLevel: bossRatingShown(runner.boss.elo, solo.settings) } : {}),
