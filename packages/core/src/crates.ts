@@ -244,6 +244,10 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: "magic-staff", name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2, description: "A black staff with tips in one color and a twirl of light in another. The light is real magic; the rest is misdirection." },
   { id: "magic-hat", name: "Rabbit in a Hat", tier: "legendary", slot: "head", description: "A magician's top hat with a rabbit who lives in it. He was supposed to stay hidden until the big finish." },
   { id: "puddles-hose", name: "Puddles' Watering Hose", tier: "mythic", slot: "weapon", colors: 2, description: "Borrowed from Puddles' shed, nozzle in one color and hose in another. It only leaks a little." },
+  { id: "bow-tie", name: "Bow Tie", tier: "common", slot: "face", faceLayer: "below", description: "Every magician needs one. It's a clip-on, but that secret is safe." },
+  { id: "sun-hat", name: "Sun Hat", tier: "common", slot: "head", description: "A wide straw brim for long afternoons in the garden. The daisy came with it." },
+  { id: "card-fan", name: "Card Fan", tier: "uncommon", slot: "weapon", description: "Pick a card, any card. They're all the same card." },
+  { id: "trowel", name: "Garden Trowel", tier: "uncommon", slot: "weapon", description: "Good for planting bulbs and for digging your way out of a bad opening." },
   ...RIDE_ITEM_DEFS,
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.

@@ -1347,6 +1347,82 @@ function WateringHose({ p, p2 }: { p: Paint; p2: Paint }) {
   );
 }
 
+/** A magician's bow tie (Spring Crate #1): two wings and a knot at the neck, all in its color. */
+function BowTie({ p }: { p: Paint }) {
+  const WING = "M49 36 L41.4 31.4 Q39.8 31 39.8 32.8 V39.2 Q39.8 41 41.4 40.6 Z";
+  return (
+    <g>
+      <Region p={p} name="wings" d={[WING, mirror(WING)]} line={1.8} over={<path d="M42 34 L46 36 L42 38 M58 34 L54 36 L58 38" fill="none" stroke="#000" opacity="0.3" stroke-linecap="round" {...lw(0.9)} />} />
+      <Region p={p} name="knot" d={["M47.4 34.4 Q47.4 33.4 48.4 33.4 H51.6 Q52.6 33.4 52.6 34.4 V37.6 Q52.6 38.6 51.6 38.6 H48.4 Q47.4 38.6 47.4 37.6 Z"]} line={1.6} />
+    </g>
+  );
+}
+
+/** A fan of three playing cards (Spring Crate #1, the magician's), held at the pawn's side, their backs in its color. */
+function CardFan({ p }: { p: Paint }) {
+  const CARD = "M71.6 53.4 Q71.6 52 73 52 H83 Q84.4 52 84.4 53.4 V71.6 Q84.4 73 83 73 H73 Q71.6 73 71.6 71.6 Z";
+  const back = (
+    <g fill="none" stroke="#fff" opacity="0.75" stroke-linejoin="round" {...lw(0.9)}>
+      <rect x="73.6" y="54" width="8.8" height="17" rx="0.6" />
+      <path d="M78 57.4 L80.8 62.5 L78 67.6 L75.2 62.5 Z" />
+    </g>
+  );
+  return (
+    <g>
+      {[-26, 0, 26].map((turn, i) => (
+        <g key={i} transform={`rotate(${turn} 78 80)`}>
+          <Region p={p} name={`card${"abc"[i]}`} d={[CARD]} over={back} line={1.8} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** A gardener's sun hat (Spring Crate #1): a wide straw brim and a round crown in its color, a daisy on the band. */
+function SunHat({ p }: { p: Paint }) {
+  const PETAL = "M63 15.6 Q61.6 12.6 63 11.2 Q64.4 12.6 63 15.6 Z";
+  return (
+    <g>
+      <Region
+        p={p}
+        name="brim"
+        d={["M26 25 Q26 21.6 36 21.4 H64 Q74 21.6 74 25 Q74 28.4 64 28.6 H36 Q26 28.4 26 25 Z"]}
+        over={<path d="M30 25.6 Q50 28 70 25.6" fill="none" stroke="#000" opacity="0.22" {...lw(1)} />}
+        line={2.4}
+      />
+      <Region
+        p={p}
+        name="crown"
+        d={["M38.6 23.4 Q38.2 9 50 9 Q61.8 9 61.4 23.4 Z"]}
+        over={<path d="M38 20.6 H62" stroke="#000" opacity="0.35" {...lw(3.4)} />}
+        line={2.4}
+      />
+      {[0, 72, 144, 216, 288].map((turn) => (
+        <path key={turn} d={PETAL} transform={`rotate(${turn} 63 17.4)`} fill="#fbfbf8" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.7)} />
+      ))}
+      <circle cx="63" cy="17.4" r="1.9" fill="#f2c14e" stroke="#1d1d1f" {...lw(0.7)} />
+    </g>
+  );
+}
+
+/** A garden trowel (Spring Crate #1) at the pawn's side: its pointed blade in its color, a steel neck and a wooden handle. */
+function Trowel({ p }: { p: Paint }) {
+  return (
+    <g transform="rotate(12 78 70)">
+      <path d="M75.4 74.6 H80.6 L81.2 87.6 Q81.2 90.6 78 90.6 Q74.8 90.6 74.8 87.6 Z" fill="#a9713a" {...LINE} {...lw(2)} />
+      <path d="M76.6 77.6 V87" stroke="#fff" opacity="0.35" stroke-linecap="round" {...lw(1)} />
+      <path d="M76.6 66 H79.4 V75 H76.6 Z" fill="#cfd5dc" {...LINE} {...lw(1.6)} />
+      <Region
+        p={p}
+        name="blade"
+        d={["M78 42 Q86.4 52 85.4 63 Q85 67.4 78 67.4 Q71 67.4 70.6 63 Q69.6 52 78 42 Z"]}
+        over={<path d="M78 46 V66" stroke="#000" opacity="0.25" {...lw(1.2)} />}
+        line={2.2}
+      />
+    </g>
+  );
+}
+
 const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => ComponentChildren> = {
   "santa-hat": SantaHat,
   antlers: Antlers,
@@ -1393,6 +1469,10 @@ const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => 
   "magic-staff": MagicStaff,
   "magic-hat": MagicHat,
   "puddles-hose": WateringHose,
+  "bow-tie": BowTie,
+  "card-fan": CardFan,
+  "sun-hat": SunHat,
+  trowel: Trowel,
 };
 
 /** The shine's box where an item is drawn in its own coordinates (the tube is drawn tilted, in a group). */
@@ -1409,6 +1489,7 @@ const SHINE_BOX: Record<string, [number, number, number, number]> = {
   shuriken: [59, 44, 36, 36],
   katana: [-2, -6, 89, 12],
   "magic-staff": [74, 9, 18, 88],
+  trowel: [69, 41, 18, 51],
 };
 
 /** Where each item sits on the pawn's square, to frame it alone (a card, the strip): x, y, w, h. */
@@ -1458,6 +1539,10 @@ const FRAMES: Record<string, [number, number, number, number]> = {
   "magic-staff": [62, 6, 36, 92],
   "magic-hat": [29, -9, 42, 38],
   "puddles-hose": [61, 16, 38, 78],
+  "bow-tie": [37, 27, 26, 18],
+  "card-fan": [60, 46, 36, 36],
+  "sun-hat": [24, 5, 52, 26],
+  trowel: [64, 38, 32, 56],
 };
 
 /**
@@ -1511,11 +1596,14 @@ const ATTACH: Record<string, number> = {
   "ninja-mask": 29,
   "ninja-hood": 29,
   "magic-hat": 25,
+  "bow-tie": 33,
+  "sun-hat": 25,
 };
 /** Items that meet another anchor than their slot's. */
 const ATTACH_TO: Record<string, keyof Anchors> = {
   "ski-goggles": "eyes",
   scarf: "neck",
+  "bow-tie": "neck",
   eyepatch: "eyes",
   "dark-shades": "eyes",
   "smiley-face": "eyes",

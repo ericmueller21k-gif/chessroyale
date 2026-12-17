@@ -6280,6 +6280,9 @@ export const RIDES = {
  * worn in this table's order. Not with reduced motion, on a ride, or in the far band.
  * - Gift-Wrap Tube: the twist (one turn, 13.8 units of its stripes, every 1.5 s; its confetti rests).
  * - Candy Cane: the strand's climb, its motes and the sparkle at the tip (all over by 2.6 s of its 6.5 s; then it rests).
+ * - Magician's Staff (Dec 17): the cane's strand, the same parts and timing.
+ * - Rabbit in a Hat: the rabbit's duck and pop (4.9 s to 6.5 s of its 7 s).
+ * - Puddles' Watering Hose: the squirt (6.2 s to 7.9 s of its 8 s).
  * Next, a line each: the crown's flames, the parrot's flap, the tommy gun's notch and puff, the tube's confetti.
  *
  * `othersLooks`: how many different looks (the same pawn, items and colors share one set of frames) of the players and bots in the town
@@ -6290,6 +6293,9 @@ export const TOWN_ITEM_FRAMES = {
   items: {
     "gift-tube": { play: ["ia-twist"], loopMs: 1500, fromMs: 0, toMs: 1500, n: 8 },
     "candy-cane": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
+    "magic-staff": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
+    "magic-hat": { play: ["ia-peek"], loopMs: 7000, fromMs: 4900, toMs: 6500, n: 8 },
+    "puddles-hose": { play: ["ia-squirt"], loopMs: 8000, fromMs: 6200, toMs: 7900, n: 8 },
   } as Readonly<Record<string, { readonly play: readonly string[]; readonly loopMs: number; readonly fromMs: number; readonly toMs: number; readonly n: number }>>,
   othersLooks: 6,
 };
