@@ -181,6 +181,28 @@ test("too young after \"I already have an account\" (the review of #1225, S5): t
   expect(await d1(page, "SELECT id FROM users WHERE email = ?", email)).toEqual([]);
 });
 
+test("a throwaway address (Dec 17): a code emailed before the block makes no account, is spent, and the box says why", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  await signInOn(page);
+  // (No email service here: the start is answered as sent, and the code is put where the start would have, as if emailed before the
+  // block. The check is the server's own: throwaway-emails.ts.)
+  await page.route("**/api/auth/email/start", (route) => route.fulfill({ json: { ok: true } }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+  const email = `late-${Date.now().toString(36)}@mailinator.com`;
+  await codeFor(page, email, "445566");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByRole("button", { name: "I already have an account" }).click();
+  await page.getByLabel("6-digit code").fill("445566");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.locator(".landing-signin").getByText("We don't accept throwaway email addresses. Please use another email address.")).toBeVisible();
+  expect(await d1(page, "SELECT id FROM users WHERE email = ?", email)).toEqual([]);
+  expect(await d1(page, "SELECT expires_at FROM email_codes WHERE email = ?", email)).toEqual([{ expires_at: 0 }]);
+  // Nothing wider than the phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("Sign up (a guest's profile) asks the question first, then shows the ways in; one way in on the landing makes the account, which keeps when its holder said so", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough");
   await signInOn(page);

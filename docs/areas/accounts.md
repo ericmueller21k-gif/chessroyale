@@ -50,7 +50,13 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   `long: true` while the live code is long, and the code view has "Send a new code" (greyed for `resendSeconds` after a send). 5 requests a minute per caller's address at the
   edge (`SIGNIN_LIMIT`, never stored; staging has no sign-in, so none there); Turnstile on the start once `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md), its token solved on this site (siteverify's `hostname`); `PAUSE_SIGNIN`
-  rests every way in. Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
+  rests every way in. **Throwaway addresses** (Dec 17; [note](../decisions/2026-12-17-throwaway-emails.md); `throwaway-emails.ts`): an
+  address at a domain on the bundled disposable-email-domains list (`throwaway-domains.ts`, 11,752 domains, written by
+  `scripts/throwaway-domains.mjs`), or under one, that no account has yet gets no code: the start answers 400 with "We don't accept
+  throwaway email addresses. Please use another email address." (after the caller's limit and Turnstile), and a check of a code sent
+  before that answers the same, spends the code and makes nothing. So no new account, and no new way in, by one; an account that has
+  one keeps signing in with it. Google isn't checked. Tests: `server/test/throwaway-emails.test.ts`; `e2e/age-gate.spec.ts`, "a throwaway
+  address (Dec 17)…" (a code from before the block refused by the real server, the line in the sign-in box). Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
   with the key); session tokens as SHA-256 (random 32 bytes: nothing to guess). Google's ID token comes straight from Google's token
   endpoint over TLS; `aud` is checked and the email used only when Google marks it verified. **A Google account added** to an account
   that signs in by email emails its owner (`GOOGLE_ADDED`); Sign out everywhere doesn't remove it (removing a way in from Settings is
@@ -421,6 +427,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | --- | --- |
 | Accounts, sessions, identities, profiles, results (D1, behind a tiny SQL interface) | `packages/server/src/accounts.ts` |
 | The account API (`/api/me`, `/api/auth/*`, `/api/profile/*`, `/api/results`, …) | `packages/server/src/api.ts`, routed from `index.ts` |
+| Throwaway email addresses: the bundled list and its refresh, the check (`throwawayAddress`, `newThrowaway`, `THROWAWAY_LINE`) | `packages/server/src/throwaway-domains.ts` (`scripts/throwaway-domains.mjs`), `throwaway-emails.ts`; used by `api.ts`'s email start and check |
 | App side: your account, signing in | `packages/app/src/account.ts`, `components/SignIn.tsx` |
 | App side: the account not loading (why, Try again), signed out of the site's gate | `account.ts` (`failed`, `retryAccount`), `site-gate.ts`, `components/AccountTrouble.tsx`, `components/SiteGateNotice.tsx` |
 | The age gate: its rule and lines (core), the answer's route and checks (`ageAnswer`, `ageRefusal`, POST `/api/auth/age`), the app's question and flag (`answerAge`, `tooYoung`) | `packages/core/src/age-gate.ts`, `packages/server/src/api.ts`, `packages/app/src/account.ts`, `components/SignIn.tsx` |
