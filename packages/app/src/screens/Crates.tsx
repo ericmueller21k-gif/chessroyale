@@ -28,6 +28,7 @@ import {
   TIERS,
   bossCrateDef,
   crateDef,
+  ownColorsLine,
   fischerOdds,
   isAdminCopy,
   hiddenByOutfit,
@@ -963,6 +964,7 @@ const CrateOdds = memo(
         </summary>
         <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny <Glyph id="sparkle" /> (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
         {isBossCrate(crate) && <p class="small odds-exclusive">{exclusiveColorsLine(crate)}</p>}
+        {ownColorsLine(crate) && <p class="small odds-exclusive">{ownColorsLine(crate)}</p>}
         <div class="color-odds">
           {ITEM_COLORS.map((c) => (
             <span key={c.id} class="color-chip">

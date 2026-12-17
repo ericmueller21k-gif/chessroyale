@@ -214,8 +214,11 @@ describe("the Handbook's numbers come from the settings", () => {
     const box = tables[0]!;
     const rows = box.kind === "table" ? box.rows.map((r) => r.map(inlineText)) : [];
     expect(box.kind === "table" && box.head.map(inlineText).at(-1)).toBe("Boss crates");
-    expect(rows.find((r) => r[0] === "Common")).toEqual(["Common", "40%", "40%", "38%"]);
-    expect(rows.find((r) => r[0] === "Rider")).toEqual(["Rider", "–", "–", "2%"]);
+    // (The Spring Crate's column, Dec 17: Winter's odds.)
+    expect(box.kind === "table" && box.head.map(inlineText)).toEqual(["Box", "Beta Crate · Series 001", "Winter Crate · Series 1", "Spring Crate · #1", "Boss crates"]);
+    expect(rows.find((r) => r[0] === "Common")).toEqual(["Common", "40%", "40%", "40%", "38%"]);
+    expect(rows.find((r) => r[0] === "Rider")).toEqual(["Rider", "–", "–", "–", "2%"]);
+    expect(text("crates")).toContain("The Spring Crate's items come from no other crate. The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%.");
     expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each as likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
     expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
   });
@@ -224,11 +227,11 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("crates");
     expect(t).toContain("Each crate opens with one key, except a boss's crate, which needs none.");
     expect(t).toContain(
-      `The Shop sells crates for coins. A Winter Crate or a Beta Crate costs ${offerPrice("gift")} coins, and each opens with a key. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
+      `The Shop sells crates for coins. A Winter Crate, a Beta Crate or a Spring Crate costs ${offerPrice("gift")} coins, and each opens with a key. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
     );
     expect(t).toContain(`The Crate + Key Bundle costs ${offerPrice("bundle")} coins. ${offerLine("bundle")}`);
     expect(offerLine("boss")).toBe(`It's one of ${shopBossCrates().length} bosses' crates, each as likely, and opens without a key.`);
-    expect(t).toContain("Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate or a Beta Crate, each as likely.");
+    expect(t).toContain("Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each as likely.");
   });
 });
 

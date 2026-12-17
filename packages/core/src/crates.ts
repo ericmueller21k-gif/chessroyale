@@ -84,6 +84,21 @@ const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; h
 export const ownColors = (def: string): readonly { id: string; name: string; hex: string; weight: number }[] | undefined =>
   Object.hasOwn(OWN_COLORS, def) ? OWN_COLORS[def] : undefined;
 
+/**
+ * A crate's items that roll colors of their own, in plain and exact words (an odds disclosure: the crate's odds panel and the Handbook
+ * say it): "The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%." Null: the crate has none.
+ */
+export function ownColorsLine(crate: { items: readonly string[] }): string | null {
+  const lines = crate.items.flatMap((id) => {
+    const own = ownColors(id);
+    if (!own) return [];
+    const total = own.reduce((s, c) => s + c.weight, 0);
+    const odds = own.map((c) => `${c.name} ${Math.round((c.weight / total) * 1000) / 10}%`);
+    return [`The ${itemDef(id)?.name ?? id} comes in its own colors: ${odds.slice(0, -1).join(", ")} or ${odds.at(-1)}.`];
+  });
+  return lines.length ? lines.join(" ") : null;
+}
+
 export const itemColor = (id: string): { id: string; name: string; hex: string; hex2?: string; stops?: readonly string[]; stars?: true } =>
   ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? CARROT_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_CRATES, PAYMENTS, SHOP, mulberry32, offerPrice, shopBossCrates } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_CRATES, PAYMENTS, SHOP, crateDef, mulberry32, offerPrice, shopBossCrates } from "@chessroyale/core";
 import { NOT_ON_SALE, SPEND_RETRY, buyShopCrates, createGuest, ensureSchema, grantReward, shopState, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { openCrate } from "../src/locker.ts";
 import { openBossCrate } from "../src/boss-tokens.ts";
@@ -98,8 +98,8 @@ describe("buying a crate card's crate or the bundle for coins", () => {
   it("the bundle: 3 keys and 3 crates rolled once and stored; a retry with another roll ready answers the stored crates, charging and rolling nothing", async () => {
     const price = offerPrice("bundle");
     const { sql, db, id } = await player(price * 2);
-    // Rolled: Mythic (0.01 < 5%), then Beta (0.5, then 0.9), then Winter (0.3, then 0.1).
-    const got = await buyShopCrates(sql, id, "bundle", "tap-00000001", T0, false, draws(0.01, 0.5, 0.9, 0.3, 0.1));
+    // Rolled: Mythic (0.01 < 5%), then Beta (0.5, then 0.5: the second of Winter, Beta and Spring), then Winter (0.3, then 0.1).
+    const got = await buyShopCrates(sql, id, "bundle", "tap-00000001", T0, false, draws(0.01, 0.5, 0.5, 0.3, 0.1));
     expect(got.ok && got.bought).toEqual({ crates: ["mythic", "beta-001", "winter-1"], keys: SHOP.bundle.keys });
     expect(got.ok && got.shop.coins).toBe(price);
     expect([keysOf(db, id), seriesOf(db, id, "mythic"), seriesOf(db, id, "beta-001"), seriesOf(db, id, "winter-1")]).toEqual([3, 1, 1, 1]);
@@ -126,6 +126,19 @@ describe("buying a crate card's crate or the bundle for coins", () => {
     for (const [crate, n] of [["mythic", 1], ["beta-001", 2], ["winter-1", 3]] as const)
       expect(await openCrate(sql, id, crate, {}, T0 + 2000, false, `open-0000000${n}`)).toMatchObject({ ok: true });
     expect(keysOf(db, id)).toBe(3);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("the Spring Crate (Dec 17): its card sells it, the bundle can roll it, and it opens with a key to one of its own items", async () => {
+    const { sql, db, id } = await player(offerPrice("spring") + offerPrice("bundle"));
+    expect(await buyShopCrates(sql, id, "spring", "tap-00000001", T0)).toMatchObject({ ok: true, bought: { crates: ["spring-1"], keys: 0 } });
+    // Rolled: Spring three times (0.9 is no Mythic Crate, then 0.9 is the third of Winter, Beta and Spring).
+    const got = await buyShopCrates(sql, id, "bundle", "tap-00000002", T0, false, draws(0.9, 0.9, 0.9, 0.9, 0.9, 0.9));
+    expect(got.ok && got.bought).toEqual({ crates: ["spring-1", "spring-1", "spring-1"], keys: 3 });
+    expect([keysOf(db, id), seriesOf(db, id, "spring-1")]).toEqual([3, 4]);
+    const opened = await openCrate(sql, id, "spring-1", {}, T0 + 2000, false, "open-00000001");
+    expect(opened.ok && crateDef("spring-1")!.items.includes(opened.item.def)).toBe(true);
+    expect([keysOf(db, id), seriesOf(db, id, "spring-1")]).toEqual([2, 3]);
     expect(await ledgerMismatches(sql, id)).toEqual([]);
   });
 
