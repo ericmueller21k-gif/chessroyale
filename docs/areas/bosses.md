@@ -32,6 +32,11 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   [2026-12-02-results-board-bigger.md](../decisions/2026-12-02-results-board-bigger.md); check in `e2e/boss-review.spec.ts`. Its height is
   the app's (`--app-h`), so a bar over the page (the queue's) never pushes the caption out (the layout sweep, Dec 2).
 
+- **Wrangler's hurt and victory (Dec 17; [2026-12-17-wrangler-celebrations.md](../decisions/2026-12-17-wrangler-celebrations.md)):** `hurt` (a piece of
+  his taken): a flash, his hat knocked up and dropped back askew, a squeal and a huff (`pigOof`), a glare and a snort, then he shoves it
+  straight and spins on (ends in his idle's pose). `victory` (he beat you), once: the loop overhead, his other fist pumping, two laughing
+  hops with his hat bouncing (`pigLaugh`, `pigJingle` as he lands), a spur stomp (`pigStomp`); then `victoryLoop` runs the same frames on, silent. Both inside his resting box (SIDE_REACH,
+  the bar's fit), so his size is unchanged on every screen; the taunt is no longer his victory.
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,
   "START!" done) until it's decided (`boss.result`; then a 1.5 s fade, `MUSIC.endFadeMs`, and nothing on the result screen); solo,
