@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 19:01 UTC: ride sounds redo (hold #1458)
+- Eric: shopping cart OK; carpet (sparkly), rocket (outer-space loop), skateboard (ball bearings spinning), vacuum (quiet, real) "sound like shit". Don't merge #1458 until the redo lands and Eric picks.
+- Helper session_01JuCWRw36ZgCpXGJESp4nr9 (Opus high) on `claude/ride-sounds`; two variants each on `claude/ride-sounds-variants` (variants/) for Eric to pick; A wired in.
 ## Dec 17, 19:00 UTC: 1v1 search redesign (puzzles)
 - Eric: the search screen gets a small puzzle board (100 Lichess CC0 puzzles, 1-5 hollow stars, Retry, no skip, a "Nice solve!" word on solving), pawns moved up, one row of buttons: Back, Locker/Profile, Random boss fight, Cancel ("Play a bot while you wait" box goes).
 - Helper session_01JuCWRs8C2okdKsX58NnzfV (Opus high), branch `claude/duel-search-puzzles`, body `.pr-body-duel-puzzles.md`; sends an early key-size sheet.
