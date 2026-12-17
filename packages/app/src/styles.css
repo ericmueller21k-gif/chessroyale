@@ -15056,14 +15056,14 @@ a.fd-row-link {
     aspect-ratio: 4 / 3;
   }
   /* (Dec 17 playtest: 360 × 640 still scrolled 43 px and 900 × 700 133 px.) Tighter gaps, a chat of one whole line at the least,
-     and the grid no wider than the height left for it: the rest of the page takes about 408 px. */
+     and the grid no wider than the height left for it: the rest of the page takes about 414 px. */
   .fd-page.fd-queue {
     gap: 8px;
     padding-top: calc(env(safe-area-inset-top) + 12px);
     padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
   }
   .fd-queue .fd-seats {
-    width: min(100%, calc((var(--app-h) - 408px) * 4 / 3));
+    width: min(100%, calc((var(--app-h) - 414px) * 4 / 3));
     margin-inline: auto;
   }
 
