@@ -13,7 +13,7 @@
  * allocated on a frame. On or off is remembered per device (`mapOn`, on by default).
  */
 import { TOWN_D, TOWN_W } from "./camera.ts";
-import { STREET_COLISEUM, STREET_GROUND, STREET_GROUND_KEY, STREET_HOMES, STREET_LOTS, STREET_PARK } from "./street.ts";
+import { STREET_BUILDINGS, STREET_COLISEUM, STREET_GROUND, STREET_GROUND_KEY, STREET_HOMES, STREET_LOTS, STREET_PARK } from "./street.ts";
 
 /** A box in the town's box's pixels (the chips and the test hooks' tap points keep off it). */
 export interface MapRect {
@@ -38,6 +38,12 @@ export const MAP_TOP: number = (() => {
 })();
 /** The Colosseum's band on the top edge (a thin line, Eric: "the Colosseum basically outside the map, on the edge"): its columns, and its height in squares. */
 export const MAP_BAND = { c0: STREET_COLISEUM.c0, w: STREET_COLISEUM.size, sq: 1 } as const;
+
+/**
+ * The town's shop's lot (Dec 17, Eric: "The shop does not appear on the mini map"): the storefront on Colosseum Row (rows.ts `store`),
+ * drawn as a home's block and marked on the large map with the bar's shop bag. Null in a town without it.
+ */
+export const MAP_SHOP = STREET_BUILDINGS.find((l) => l.look?.store && !l.copy) ?? null;
 
 /** The map's size in squares: the town's width, and its body's rows with the band over them. */
 export const MAP_W = TOWN_W;
@@ -93,18 +99,21 @@ export function drawMap(g: CanvasRenderingContext2D, s: number): void {
   // The homes: soft blocks over their lots.
   const rad = Math.max(1, s * 0.6);
   g.lineWidth = Math.max(0.75, s * 0.25);
-  for (const l of STREET_HOMES) {
+  for (const l of MAP_SHOP ? [...STREET_HOMES, MAP_SHOP] : STREET_HOMES) {
     const across = l.facing === "S" || l.facing === "N";
     const w = (across ? l.w : l.d) * s;
     const h = (across ? l.d : l.w) * s;
     const x = l.c0 * s;
     const y = top + (MAP_TOP - l.r0) * s - h;
     const inset = Math.max(0.5, s * 0.2);
-    roundRect(g, x + inset, y + inset, w - 2 * inset, h - 2 * inset, rad);
-    g.fillStyle = MAP_COLORS.home;
-    g.fill();
-    g.strokeStyle = MAP_COLORS.homeEdge;
-    g.stroke();
+    // (A lot across the town's east edge, the shop's, Dec 17: drawn again at the west edge, as the town wraps.)
+    for (const dx of x + w > MAP_W * s ? [0, -MAP_W * s] : [0]) {
+      roundRect(g, x + dx + inset, y + inset, w - 2 * inset, h - 2 * inset, rad);
+      g.fillStyle = MAP_COLORS.home;
+      g.fill();
+      g.strokeStyle = MAP_COLORS.homeEdge;
+      g.stroke();
+    }
   }
   // The walls: a line along each one's front line (held on the top edge past the body's top: the back wall).
   g.strokeStyle = MAP_COLORS.wall;
@@ -132,6 +141,11 @@ export function drawMap(g: CanvasRenderingContext2D, s: number): void {
 export function parkPoint(s: number, out: { x: number; y: number }): void {
   const P = STREET_PARK;
   mapPoint(P.c0 + (P.w - 1) / 2, P.r1 - (P.d - 1) / 2, s, out);
+}
+/** Where the shop's front's middle is (its lot's middle row), on a map at scale `s`. */
+export function shopPoint(s: number, out: { x: number; y: number }): void {
+  if (!MAP_SHOP) return void ((out.x = -1), (out.y = -1));
+  mapPoint(MAP_SHOP.at!.x, MAP_SHOP.r0 + (MAP_SHOP.d - 1) / 2, s, out);
 }
 export function colosseumPoint(s: number, out: { x: number; y: number }): void {
   out.x = (MAP_BAND.c0 + MAP_BAND.w / 2) * s;

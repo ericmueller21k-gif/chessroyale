@@ -316,7 +316,17 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
 - **Bot work's trust** (Nov 10): a job never goes to two devices of one party, except a second party device as a
   checker when no outside device is free (agreement counts as one answer, `"one"`; disagreement goes to the server).
   No answer is shared between lobbies: every answer serves its own job (the never-written `TOP_CACHE` was taken out on Dec 3, the
-  online audit; sharing comes back only once the server picks its own top moves, ROADMAP).
+  online audit). **The server picks its own top moves** (Dec 17): a verdict also asks `botWork.loneExtra` (3) of the quick look's moves
+  neither device listed (`verdictMovesWith`; at most 15, in groups past 8 by `serverJudgeAt`; the devices' lists are cut to 12 first, so
+  the 3 always fit) and keeps its best 8. **A token's or a
+  brilliant's verdict on one party's word** (`how` "one") gets an engine-server spot check as soon as it's settled (`spotCheck`; the
+  verdict waits for it up to `botWork.spotWaitMs`): its numbers decide, a device `JUDGES.soloBlame` points off is struck; no answer, the
+  answer stands. **One check an answer** (Dec 17, the outside review): each answer taken on one party's word is put to the engine server
+  once (`LiveMatch.checked`, by the bot work answered, `JudgeJob.src`). A verdict on bot work a lone party's sample has already sent
+  (below, "Sampled"), or another token or brilliant has, waits on that request or takes its numbers, so one answer is one search and at
+  most one strike a device. Both kinds of check count on Squads' own slice of the day (`ENGINE_SERVER.squadsShare`), and the reward hold
+  (`fairHoldMs`, 18 s) outlasts the spot wait by 3 s.
+  [decision](../decisions/2026-12-17-squads-server-top.md).
 - **Parties.** `POST /api/squads/party` makes one (a 5-character code; the invite link is `/squads/party/CODE`). Up to
   4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave or drop) sends `queue`:
   the party asks the matchmaker for seats for everyone connected under a fresh pass (again every
