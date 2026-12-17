@@ -67,3 +67,9 @@ Holds aren't visible from outside; the Durable Object test above drives them dir
 - Squads lobbies' per-account holds (a stored-format change; follow-up).
 - An account placed in two different lobbies (its first one filled meanwhile) still holds one seat in each for 20 s.
 - Party tickets.
+
+## Neon round 1 (Dec 17, db38b1128)
+- **Design calls:** replace "Squads lobbies are left out" with: "Squads holds one seat per solo player's account, in memory (`squads-do.ts` `reserveGroups`, `soloHolds`): no stored format changes; an object asleep forgets them (two holds for a moment at most). Parties are unchanged." Add: "A lobby that no longer takes players takes no ticket, its own players' included (`lobby-do.ts:751`)."
+    - **Where to look hardest:** add `lobby-do.ts:751` (the joinable guard must come before the seated check) and `squads-do.ts:421` (a covered ticket holds nothing and writes nothing; `core.reserve` is called one group at a time, same result as the batch call).
+    - **Out of scope:** drop the Squads line. Still out: an account placed in two lobbies holds one in each for 20 s; party tickets.
+    - **Tests:** 4 added, none changed or removed: `crowd-party-do.test.ts:163`, `:191`; `squads-do.test.ts:227`, `:264`.
