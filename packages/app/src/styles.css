@@ -10463,7 +10463,8 @@ body:has(.gk-command) > .dk-plus {
 .ia-mote,
 .ia-pop,
 .ia-confetti,
-.ia-puff {
+.ia-puff,
+.ia-squirt {
   opacity: 0;
 }
 /* The Candy Cane's strand: at rest its dash sits past the path's end, unseen (pathLength 100). */
@@ -10524,6 +10525,14 @@ body:has(.gk-command) > .dk-plus {
   }
   .ia-live .ia-puff {
     animation: ia-puff 7s ease-out infinite;
+  }
+  /* Rabbit in a Hat: the rabbit ducks into the hat and pops back up (7 s). */
+  .ia-live .ia-peek {
+    animation: ia-peek 7s ease-in-out infinite;
+  }
+  /* Puddles' Watering Hose: three drops squirt from the nozzle and fall away (8 s, at rest for the first 6). */
+  .ia-live .ia-squirt {
+    animation: ia-squirt 8s ease-out infinite;
   }
 }
 /* The Gift-Wrap Tube's twist (Eric, Nov 27: "like a barber shop pole"): its stripes scroll up it, one cell (TUBE_TWIST: two turns, 27.6
@@ -10682,6 +10691,41 @@ body:has(.gk-command) > .dk-plus {
   58%,
   100% {
     transform: rotate(180deg);
+  }
+}
+@keyframes ia-peek {
+  0%,
+  70%,
+  92%,
+  100% {
+    transform: translateY(0);
+  }
+  75%,
+  84% {
+    transform: translateY(8px);
+  }
+  88% {
+    transform: translateY(-1.2px);
+  }
+}
+@keyframes ia-squirt {
+  0%,
+  78% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 0.5)) scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 1.4), calc(var(--dy) * 0.3)) scale(0.8);
   }
 }
 @keyframes ia-puff {
