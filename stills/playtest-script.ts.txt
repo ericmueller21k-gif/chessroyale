@@ -1,0 +1,812 @@
+// PLAYTEST ONLY (never committed): two signed-in players play ranked 1 v 1 at every key size; stills and a layout audit per step.
+import { expect, type Browser, type Page } from "@playwright/test";
+import { RANKED_1V1, ladderRating, rankedGame, type RankedRecord } from "@chessroyale/core";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { BOARD_SEL, asSignedIn, localSql, test } from "./helpers.ts";
+
+const SIZES = JSON.parse(readFileSync(join(import.meta.dirname, "../packages/app/src/sizes/key-sizes.json"), "utf8")) as { name: string; width: number; height: number; mobile: boolean }[];
+const OUT = process.env.PT_OUT || "/tmp/pt-shots";
+mkdirSync(OUT, { recursive: true });
+
+type Theme = "light" | "dark";
+type P = { page: Page; name: string; size: (typeof SIZES)[number]; theme: Theme; id: string; tag: string };
+type Seed = { rating: number; rd: number; games: number; wins: number; losses: number; draws: number; ladder: number | null };
+
+const log = (o: unknown) => appendFileSync(join(OUT, "audit.jsonl"), JSON.stringify(o) + "\n");
+
+async function makePlayer(browser: Browser, name: string, sizeName: string, theme: Theme, custom?: { width: number; height: number; mobile: boolean }): Promise<P> {
+  const size = custom ? { name: sizeName, ...custom } : SIZES.find((s) => s.name === sizeName)!;
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1, colorScheme: theme });
+  await ctx.addInitScript((n) => {
+    try {
+      if (!localStorage.getItem("brc.name")) localStorage.setItem("brc.name", n);
+      if (!localStorage.getItem("hunchess.tutorial.dismissed")) localStorage.setItem("hunchess.tutorial.dismissed", "1");
+      if (localStorage.getItem("hunchess.crowdCoached") === null) localStorage.setItem("hunchess.crowdCoached", "99");
+      if (!localStorage.getItem("hunchess.quests.seenDay")) localStorage.setItem("hunchess.quests.seenDay", "9999999999999");
+      localStorage.setItem("hunchess.quests.noPop", "1");
+      if (!localStorage.getItem("hunchess.gamesFinished")) localStorage.setItem("hunchess.gamesFinished", "99");
+      localStorage.setItem("hunchess.events.quiet", "1");
+    } catch {
+      /* */
+    }
+  }, name);
+  const page = await ctx.newPage();
+  const tag = `${size.name.replace(/ /g, "-")}-${size.width}x${size.height}-${theme}`;
+  page.on("console", (m) => {
+    if (m.type() === "error") log({ kind: "console", who: name, tag, text: m.text().slice(0, 400), url: page.url() });
+  });
+  page.on("pageerror", (e) => log({ kind: "pageerror", who: name, tag, text: String(e).slice(0, 400), url: page.url() }));
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 40_000 });
+  const id = await asSignedIn(page, name.replace(/\W/g, "").toLowerCase());
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 40_000 });
+  return { page, name, size, theme, id, tag };
+}
+
+async function seed(p: P, r: Seed) {
+  await localSql(
+    p.page,
+    `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, streak) VALUES ('${p.id}', ${r.rating}, ${r.rd}, ${r.games}, ${r.wins}, ${r.losses}, ${r.draws}, ${r.ladder === null ? "NULL" : r.ladder}, ${Date.now()}, 0)`,
+  );
+}
+const rec = (s: Seed, now: number): RankedRecord => ({ ...s, lastAt: now });
+/** What the game should do to each (for the report: the numbers the screen must show). */
+function predict(a: Seed, b: Seed, aScore: number) {
+  const now = Date.now();
+  const A = rankedGame(rec(a, now), rec(b, now), aScore, now);
+  const B = rankedGame(rec(b, now), rec(a, now), 1 - aScore, now);
+  return { a: { points: A.change.points, before: A.change.before.label, after: A.change.after.label, ladder: A.next.ladder }, b: { points: B.change.points, before: B.change.before.label, after: B.change.after.label, ladder: B.next.ladder } };
+}
+/** A ladder for `me` such that this score against `opp` lands exactly on `target`. */
+function ladderLanding(me: Seed, opp: Seed, score: number, target: number): number {
+  const now = Date.now();
+  for (let l = target - 60; l <= target + 60; l++) if (l >= 0 && rankedGame(rec({ ...me, ladder: l }, now), rec(opp, now), score, now).next.ladder === target) return l;
+  throw new Error(`no ladder lands on ${target}`);
+}
+
+const AUDIT = (mobile: boolean) => {
+  const W = innerWidth, H = innerHeight;
+  const vis = (e: Element) => {
+    const s = getComputedStyle(e);
+    if (s.visibility === "hidden" || s.display === "none" || Number(s.opacity) === 0) return false;
+    const b = e.getBoundingClientRect();
+    return b.width > 0 && b.height > 0;
+  };
+  const nm = (e: Element) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}.${[...e.classList].slice(0, 3).join(".")}`;
+  const txt = (e: Element) => (e.textContent || e.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 40);
+  const zoomOf = (e: Element) => (e as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+  const all = [...document.querySelectorAll("body *")].filter(vis);
+  const scrollable = (e: Element | null): boolean => {
+    for (let p = e?.parentElement; p; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (/(auto|scroll)/.test(s.overflowY + s.overflowX) && (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)) return true;
+    }
+    return false;
+  };
+  const hasOwnText = (e: Element) => [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim().length > 0);
+  const docScrollY = document.documentElement.scrollHeight - H;
+  const docScrollX = document.documentElement.scrollWidth - W;
+  const off: string[] = [];
+  const clipped: string[] = [];
+  const small: string[] = [];
+  const tiny: string[] = [];
+  const cutText: string[] = [];
+  for (const e of all) {
+    const b = e.getBoundingClientRect();
+    const leaf = hasOwnText(e) || /^(img|svg|canvas|button|input)$/i.test(e.tagName);
+    if (!leaf) continue;
+    const fixedish = !scrollable(e);
+    if (fixedish && (b.right > W + 2 || b.left < -2 || (docScrollY <= 1 && (b.bottom > H + 2 || b.top < -2)))) {
+      if (off.length < 10) off.push(`${nm(e)} "${txt(e)}" [${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}]`);
+    }
+    if (hasOwnText(e)) {
+      const fs = parseFloat(getComputedStyle(e).fontSize) * zoomOf(e);
+      if (fs < 11 && tiny.length < 10 && !tiny.some((t) => t.startsWith(nm(e)))) tiny.push(`${nm(e)} ${fs.toFixed(1)}px "${txt(e)}"`);
+      const s = getComputedStyle(e);
+      if ((e.scrollWidth > e.clientWidth + 1 && /hidden|clip/.test(s.overflowX)) || (e.scrollHeight > e.clientHeight + 2 && /hidden|clip/.test(s.overflowY))) {
+        if (cutText.length < 10) cutText.push(`${nm(e)} "${txt(e)}" ${e.scrollWidth}>${e.clientWidth} / ${e.scrollHeight}>${e.clientHeight}`);
+      }
+      // clipped by an ancestor
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+        const ps = getComputedStyle(p);
+        const pb = p.getBoundingClientRect();
+        const cx = /hidden|clip/.test(ps.overflowX) && (b.right > pb.right + 2 || b.left < pb.left - 2);
+        const cy = /hidden|clip/.test(ps.overflowY) && (b.bottom > pb.bottom + 2 || b.top < pb.top - 2);
+        if (cx || cy) {
+          if (clipped.length < 10) clipped.push(`${nm(e)} "${txt(e)}" by ${nm(p)} ${cx ? "x" : ""}${cy ? "y" : ""}`);
+          break;
+        }
+        if (/(auto|scroll)/.test(ps.overflowY + ps.overflowX)) break;
+      }
+    }
+  }
+  for (const e of document.querySelectorAll("button, a[href], [role=button], [role=switch], select, input")) {
+    if (!vis(e)) continue;
+    const b = e.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
+    const min = Math.min(b.width, b.height);
+    if (min < (mobile ? 36 : 22) && small.length < 14) small.push(`${nm(e)} "${txt(e)}" ${Math.round(b.width)}x${Math.round(b.height)}${(e as HTMLButtonElement).disabled ? " (disabled)" : ""}`);
+  }
+  const box = (q: string) => {
+    const e = document.querySelector(q);
+    if (!e) return null;
+    const b = e.getBoundingClientRect();
+    return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)];
+  };
+  return {
+    docScrollX,
+    docScrollY,
+    off,
+    clipped,
+    small,
+    tiny,
+    cutText,
+    boxes: { board: box(".board-area .board-row > .board-wrap .hb-container") ?? box(".board-area .hb-container"), you: box(".dv-strip.dv-you"), them: box(".dv-strip.dv-them"), footer: box(".play-footer"), chat: box(".dv-chat"), status: box(".dv-status"), panel: box(".dv-panel") },
+  };
+};
+
+async function shot(p: P, scen: string, step: string, opts: { full?: boolean } = {}) {
+  const dir = join(OUT, scen);
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${step}--${p.tag}.png`);
+  try {
+    await p.page.screenshot({ path: file, fullPage: !!opts.full, animations: "allow" });
+    const audit = await p.page.evaluate(AUDIT, p.size.mobile);
+    log({ kind: "shot", scen, step, who: p.name, tag: p.tag, vw: p.page.viewportSize(), ...audit });
+  } catch (e) {
+    log({ kind: "shot-failed", scen, step, who: p.name, tag: p.tag, error: String(e).slice(0, 200) });
+  }
+}
+const both = (ps: P[], f: (p: P) => Promise<unknown>) => Promise.all(ps.map(f));
+
+const snap = (page: Page) =>
+  page
+    .evaluate(() => {
+      const s = (window as unknown as { duel?: { snapshot(): { phase: string; end: unknown; moves: string[]; you: string } } | null }).duel?.snapshot();
+      return s ? { phase: s.phase, end: !!s.end, moves: s.moves.length, you: s.you } : null;
+    })
+    .catch(() => null);
+
+async function inGame(ps: P[], timeout = 40_000) {
+  for (const p of ps) await expect.poll(async () => { const s = await snap(p.page); return s && !s.end ? s.phase : null; }, { timeout }).toMatch(/^(vote|overlay|play)$/);
+}
+const sideOf = async (page: Page) => (await page.locator(".dv-strip.dv-you").getAttribute("data-side")) as "w" | "b";
+async function squareAt(page: Page, square: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  const white = (await sideOf(page)) === "w";
+  const f = square.charCodeAt(0) - 97;
+  const r = Number(square[1]) - 1;
+  const col = white ? f : 7 - f;
+  const row = white ? 7 - r : r;
+  return { x: box.x + ((col + 0.5) * box.width) / 8, y: box.y + ((row + 0.5) * box.height) / 8 };
+}
+async function tapMove(page: Page, uci: string) {
+  const a = await squareAt(page, uci.slice(0, 2));
+  const b = await squareAt(page, uci.slice(2, 4));
+  await page.mouse.click(a.x, a.y);
+  await page.mouse.click(b.x, b.y);
+}
+const waitForPlay = async (...ps: P[]) => { for (const p of ps) await expect(p.page.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 }); };
+
+/** Both queue and meet; stills of the search, the versus moment, the vote, its result, the countdown and the first move. */
+async function start(a: P, b: P, scen: string, extra = "", picks: [string, string] = ["Blitz 3+2", "Blitz 3+2"]) {
+  const pool = `pt${Math.random().toString(36).slice(2, 9)}`;
+  await a.page.goto(`/1v1?nolanding&debug&pool=${pool}${extra}`);
+  await a.page.waitForTimeout(1500);
+  await shot(a, scen, "01-search");
+  await b.page.goto(`/1v1?nolanding&debug&pool=${pool}${extra}`);
+  await both([a, b], async (p) => {
+    try {
+      await p.page.locator(".dv-st-vs").waitFor({ timeout: 25_000 });
+      await p.page.waitForTimeout(900);
+      await shot(p, scen, "02-versus");
+    } catch {
+      log({ kind: "note", scen, who: p.name, tag: p.tag, text: "versus moment not seen" });
+    }
+  });
+  await inGame([a, b]);
+  await both([a, b], async (p) => { await p.page.locator(".dv-vote").waitFor({ timeout: 15_000 }).catch(() => {}); });
+  await both([a, b], (p) => shot(p, scen, "03-vote"));
+  await a.page.getByRole("button", { name: `Pick ${picks[0]}` }).click().catch((e) => log({ kind: "note", scen, text: "pick a failed " + String(e).slice(0, 120) }));
+  await a.page.waitForTimeout(500);
+  await both([a, b], (p) => shot(p, scen, "04-vote-one-picked"));
+  await b.page.getByRole("button", { name: `Pick ${picks[1]}` }).click().catch((e) => log({ kind: "note", scen, text: "pick b failed " + String(e).slice(0, 120) }));
+  await both([a, b], async (p) => {
+    await p.page.locator(".dv-label.win").waitFor({ timeout: 15_000 }).catch(() => {});
+    await shot(p, scen, "05-vote-result");
+    await p.page.locator(".dv-sx-timer").first().waitFor({ timeout: 15_000 }).catch(() => {});
+    await p.page.waitForTimeout(300);
+    await shot(p, scen, "06-countdown");
+  });
+  await waitForPlay(a, b);
+  await both([a, b], (p) => shot(p, scen, "07-first-move"));
+  const aw = (await sideOf(a.page)) === "w";
+  return aw ? { white: a, black: b } : { white: b, black: a };
+}
+
+const QUIET = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5", "d2d3", "d7d6", "b1c3", "g8f6", "h2h3", "h7h6", "a2a3", "a7a6", "c1e3", "c5b6", "d1d2", "c8d7", "e1g1", "e8g8", "f1e1", "f8e8", "a1d1", "d8e7", "e3b6", "c7b6"];
+
+async function playMoves(white: P, black: P, moves: string[], from = 0) {
+  for (let i = from; i < moves.length; i++) {
+    const p = i % 2 === 0 ? white : black;
+    await expect.poll(async () => (await snap(p.page))?.moves ?? -1, { timeout: 15_000 }).toBe(i);
+    await p.page.waitForTimeout(250);
+    await tapMove(p.page, moves[i]!);
+    await expect.poll(async () => (await snap(p.page))?.moves ?? -1, { timeout: 10_000, message: `move ${i} ${moves[i]} by ${p.name}` }).toBe(i + 1);
+  }
+  const other = moves.length % 2 === 0 ? white : black;
+  await expect.poll(async () => (await snap(other.page))?.moves ?? -1, { timeout: 10_000 }).toBe(moves.length);
+}
+
+async function menuShots(p: P, scen: string) {
+  await p.page.getByRole("button", { name: "Match options" }).click();
+  await p.page.waitForTimeout(500);
+  await shot(p, scen, "09-menu");
+  await p.page.keyboard.press("Escape");
+  await p.page.waitForTimeout(300);
+  if (await p.page.getByRole("dialog", { name: "Match options" }).count()) {
+    await p.page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Close|Back|Resume/ }).first().click().catch(() => {});
+  }
+  // The ranks pop-up from the opponent's strip.
+  const rk = p.page.locator(".dv-strip.dv-them .dv-rank-btn");
+  if (await rk.count()) {
+    await rk.click().catch(() => {});
+    await p.page.waitForTimeout(500);
+    await shot(p, scen, "09b-ranks");
+    await p.page.keyboard.press("Escape");
+    await p.page.waitForTimeout(200);
+    if (await p.page.getByRole("dialog", { name: "Ranks" }).count()) await p.page.getByRole("dialog", { name: "Ranks" }).getByRole("button", { name: "Close" }).click().catch(() => {});
+  }
+}
+
+async function resign(p: P, scen: string, word: "Resign" | "Leave" = "Resign") {
+  await p.page.getByRole("button", { name: "Match options" }).click();
+  await p.page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: new RegExp(word) }).click();
+  await p.page.waitForTimeout(400);
+  await shot(p, scen, "10-confirm");
+  await p.page.getByRole("alertdialog").getByRole("button", { name: word }).click();
+}
+
+/** The end page over time (the RP bar, a rank-up, XP, coins), then its whole page, the profile and home. */
+async function endShots(ps: P[], scen: string, times = [300, 1200, 2200, 3400, 4800, 6500, 8500, 11000, 14000, 18000]) {
+  const t0 = Date.now();
+  for (const t of times) {
+    const wait = t - (Date.now() - t0);
+    if (wait > 0) await ps[0]!.page.waitForTimeout(wait);
+    await both(ps, (p) => shot(p, scen, `11-end-t${String(t).padStart(5, "0")}`));
+  }
+  await both(ps, async (p) => {
+    // A rank-up window still open: close it by its button, then the settled page.
+    const done = p.page.getByRole("button", { name: "Done" });
+    if (await done.count()) { await done.first().click().catch(() => {}); await p.page.waitForTimeout(2500); await shot(p, scen, "12-end-after-rankup"); }
+    await p.page.waitForTimeout(3000);
+    await shot(p, scen, "13-end-settled");
+    await shot(p, scen, "13b-end-full", { full: true });
+    const texts = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-testid^=es-]")].map((e) => [e.getAttribute("data-testid"), (e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80)])));
+    const me = await p.page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((j) => ({ rank: j.ranked1v1?.rank?.label, games: j.ranked1v1?.games, recent: j.ranked1v1?.recent?.[0]?.points, peak: j.ranked1v1?.peak?.label, leaves: j.leaves })));
+    log({ kind: "end", scen, who: p.name, tag: p.tag, texts, me });
+  });
+}
+async function afterShots(ps: P[], scen: string) {
+  await both(ps, async (p) => {
+    await p.page.goto("/profile?nolanding");
+    await p.page.waitForTimeout(2500);
+    await shot(p, scen, "14-profile");
+    await shot(p, scen, "14b-profile-full", { full: true });
+    await p.page.goto("/?nolanding");
+    await p.page.waitForTimeout(2500);
+    await shot(p, scen, "15-home");
+  });
+}
+
+const base = (ladder: number, over: Partial<Seed> = {}): Seed => ({ rating: Math.round(ladderRating(ladder)), rd: 60, games: 30, wins: 15, losses: 15, draws: 0, ladder, ...over });
+
+type Game = { id: string; a: [string, Theme]; b: [string, Theme]; seeds: () => [Seed | null, Seed | null]; end: "resign" | "mate" | "flag" | "draw"; picks?: [string, string]; extra?: string; aScore: number };
+const D = RANKED_1V1.pointsPerDivision;
+const GAMES: Game[] = [
+  // A wins and crosses a division (Gold III 70 → Gold II); B, 5 RP into Gold III, loses and drops to Gold IV.
+  { id: "g1-division", a: ["small phone", "light"], b: ["desktop", "dark"], seeds: () => [base(12 * D + 70), base(12 * D + 5, { rating: Math.round(ladderRating(12 * D + 70)) })], end: "resign", aScore: 1 },
+  // A wins into a new tier (Gold I 70 → Paragon V); B, 5 RP into Paragon V, falls back to Gold I.
+  { id: "g2-tier", a: ["phone", "dark"], b: ["laptop", "light"], seeds: () => [base(14 * D + 70), base(15 * D + 5, { rating: Math.round(ladderRating(14 * D + 70)) })], end: "mate", picks: ["Bullet 1+1", "Rapid 10+5"], aScore: 1 },
+  // A lands exactly on a division's first point (Silver III 0); B lands exactly on 0 of its own division (stays).
+  { id: "g3-exact", a: ["big phone", "light"], b: ["small window", "dark"], seeds: () => {
+      const r = Math.round(ladderRating(7 * D));
+      const a0 = base(7 * D, { rating: r }), b0 = base(7 * D, { rating: r });
+      return [{ ...a0, ladder: ladderLanding(a0, b0, 1, 7 * D) }, { ...b0, ladder: ladderLanding(b0, a0, 0, 6 * D) }];
+    }, end: "flag", extra: "&clock=25", aScore: 1 },
+  // A draw (declined once, then agreed), mid-division.
+  { id: "g4-draw", a: ["tablet", "light"], b: ["tablet across", "dark"], seeds: () => [base(21 * D + 40), base(21 * D + 30, { rating: Math.round(ladderRating(21 * D + 40)) + 60 })], end: "draw", picks: ["Rapid 10+5", "Rapid 10+5"], aScore: 0.5 },
+  // The top: A, Radiant I 70, wins past the divisions' end; B, just past it, falls back to Radiant I.
+  { id: "g5-top", a: ["small phone", "dark"], b: ["desktop", "light"], seeds: () => [base(35 * D - 10), base(35 * D + 6, { rating: Math.round(ladderRating(35 * D - 10)) })], end: "resign", aScore: 1 },
+  // The placing game: A's 5th placement; B a new account's first game.
+  { id: "g6-placed", a: ["phone", "light"], b: ["laptop", "dark"], seeds: () => [{ rating: 1420, rd: 150, games: 4, wins: 2, losses: 2, draws: 0, ladder: null }, null], end: "mate", aScore: 1 },
+  // One short of the threshold (… 79), and a loss to one under it (a division down by exactly 1: … 79 of the one below).
+  { id: "g7-edge", a: ["big phone", "dark"], b: ["small window", "light"], seeds: () => {
+      const r = Math.round(ladderRating(17 * D));
+      const a0 = base(17 * D, { rating: r }), b0 = base(17 * D, { rating: r });
+      return [{ ...a0, ladder: ladderLanding(a0, b0, 1, 17 * D + 79) }, { ...b0, ladder: ladderLanding(b0, a0, 0, 17 * D - 1) }];
+    }, end: "resign", picks: ["Bullet 1+1", "Bullet 1+1"], aScore: 1 },
+  // The floor: B, Wood V 3, loses (never below Wood V 0); A, Wood V 75, crosses to Wood IV.
+  { id: "g8-floor", a: ["tablet", "dark"], b: ["tablet across", "light"], seeds: () => [base(75, { rating: 843 }), base(3, { rating: 843 })], end: "resign", aScore: 1 },
+  // A win that lands exactly on a new tier's first point (Gold I … → Paragon V 0): does the rank-up open?
+  { id: "g9-exact-tier", a: ["laptop", "dark"], b: ["phone", "light"], seeds: () => {
+      const r = Math.round(ladderRating(15 * D));
+      const a0 = base(15 * D, { rating: r }), b0 = base(15 * D - 30, { rating: r });
+      return [{ ...a0, ladder: ladderLanding(a0, b0, 1, 15 * D) }, b0];
+    }, end: "resign", aScore: 1 },
+];
+
+const SWAP = !!process.env.PT_SWAP;
+const flip = (t: Theme): Theme => (t === "light" ? "dark" : "light");
+for (const g0 of GAMES) {
+  const g = SWAP ? { ...g0, id: g0.id + "-swap", a: [g0.b[0], flip(g0.b[1])] as [string, Theme], b: [g0.a[0], flip(g0.a[1])] as [string, Theme] } : g0;
+  test(`playtest ${g.id}`, async ({ browser }) => {
+    test.setTimeout(6 * 60_000);
+    const a = await makePlayer(browser, "Ann Ranker", g.a[0], g.a[1]);
+    const b = await makePlayer(browser, "Bo Longnamewright", g.b[0], g.b[1]);
+    const [sa, sb] = g.seeds();
+    if (sa) await seed(a, sa);
+    if (sb) await seed(b, sb);
+    if (sa && sb) log({ kind: "predict", scen: g.id, seeds: [sa, sb], ...predict(sa, sb, g.aScore) });
+    await both([a, b], async (p) => { await p.page.goto("/?nolanding"); await p.page.waitForTimeout(1500); await shot(p, g.id, "00-home-before"); });
+    const { white, black } = await start(a, b, g.id, g.extra ?? "", g.picks);
+    const aWhite = white === a;
+    if (g.end === "mate") {
+      // A mates: Scholar's as White, the fool's mate as Black (after a few quiet moves there is no short forced line, so it's early).
+      const line = aWhite ? ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"] : ["f2f3", "e7e5", "g2g4", "d8h4"];
+      await playMoves(white, black, line.slice(0, 2));
+      await both([a, b], (p) => shot(p, g.id, "08-midgame"));
+      await menuShots(a, g.id);
+      await menuShots(b, g.id);
+      await playMoves(white, black, line, 2);
+    } else {
+      await playMoves(white, black, QUIET.slice(0, 12));
+      await both([a, b], (p) => shot(p, g.id, "08-midgame"));
+      await menuShots(a, g.id);
+      await menuShots(b, g.id);
+      if (g.end === "flag") {
+        // B's clock runs out: leave it B's turn.
+        const upTo = aWhite ? 13 : 14;
+        await playMoves(white, black, QUIET.slice(0, upTo), 12);
+        await b.page.waitForTimeout(8000);
+        await both([a, b], (p) => shot(p, g.id, "08c-low-clock"));
+        await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 40_000 });
+      } else {
+        await playMoves(white, black, QUIET, 12);
+        await both([a, b], (p) => shot(p, g.id, "08b-after-captures"));
+        if (g.end === "draw") {
+          // (After 26 moves it's White's turn.) White offers; Black declines; a move each; Black offers; White accepts.
+          await white.page.getByRole("button", { name: "Offer a draw" }).click();
+          await white.page.waitForTimeout(600);
+          await both([a, b], (p) => shot(p, g.id, "08d-draw-offered"));
+          await black.page.locator(".dv-draw").getByRole("button", { name: "Decline" }).click();
+          await white.page.waitForTimeout(600);
+          await both([a, b], (p) => shot(p, g.id, "08e-draw-declined"));
+          await playMoves(white, black, [...QUIET, "g1h1", "g8h8"], 26);
+          await white.page.getByRole("button", { name: "Offer a draw" }).click({ timeout: 3000 }).catch(() => {});
+          await black.page.getByRole("button", { name: "Offer a draw" }).click();
+          await white.page.waitForTimeout(600);
+          await both([a, b], (p) => shot(p, g.id, "08f-draw-offered-2"));
+          await white.page.locator(".dv-draw").getByRole("button", { name: "Accept" }).click();
+        } else {
+          await resign(b, g.id);
+        }
+      }
+    }
+    await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 30_000 });
+    await endShots([a, b], g.id);
+    await afterShots([a, b], g.id);
+  });
+}
+
+// ---------------- extras: abort, leaving in the vote, a disconnect, reloads, resizing, rotating ----------------
+
+test("extra x1-abort", async ({ browser }) => {
+  test.setTimeout(5 * 60_000);
+  const a = await makePlayer(browser, "Ann Abort", "phone", "dark");
+  const b = await makePlayer(browser, "Bo Abort", "laptop", "light");
+  await seed(a, base(12 * D + 40));
+  await seed(b, base(12 * D + 40));
+  const { white, black } = await start(a, b, "x1-abort");
+  await white.page.waitForTimeout(12_000);
+  await both([a, b], (p) => shot(p, "x1-abort", "08-first-move-running-out"));
+  await expect(white.page.locator(".dv-result-title")).toHaveText("Game aborted", { timeout: 35_000 });
+  for (const t of [500, 3000, 8000]) { await white.page.waitForTimeout(t === 500 ? 500 : t - 500); await shot(white, "x1-abort", `11-aborted-white-t${t}`); await shot(black, "x1-abort", `11-aborted-black-t${t}`); }
+  await both([white, black], (p) => shot(p, "x1-abort", "13b-end-full", { full: true }));
+  await afterShots([white, black], "x1-abort");
+});
+
+test("extra x2-leave-vote", async ({ browser }) => {
+  test.setTimeout(5 * 60_000);
+  const a = await makePlayer(browser, "Ann Leaver", "big phone", "light");
+  const b = await makePlayer(browser, "Bo Stays", "small window", "dark");
+  await seed(a, base(12 * D + 40));
+  await seed(b, base(12 * D + 40));
+  const pool = `pt${Math.random().toString(36).slice(2, 9)}`;
+  await a.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await a.page.waitForTimeout(1000);
+  await b.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await inGame([a, b]);
+  await a.page.locator(".dv-vote").waitFor({ timeout: 15_000 });
+  await a.page.getByRole("button", { name: "Match options" }).click();
+  await a.page.waitForTimeout(300);
+  await shot(a, "x2-leave-vote", "09-menu-in-vote");
+  await a.page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Leave/ }).click();
+  await a.page.waitForTimeout(300);
+  await shot(a, "x2-leave-vote", "10-confirm");
+  await a.page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+  for (const t of [600, 3000, 7000]) { await a.page.waitForTimeout(t === 600 ? 600 : t - 600); await both([a, b], (p) => shot(p, "x2-leave-vote", `11-after-leave-t${t}`)); }
+  await afterShots([a, b], "x2-leave-vote");
+});
+
+test("extra x3-disconnect", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  const a = await makePlayer(browser, "Ann Online", "tablet", "light");
+  const b = await makePlayer(browser, "Bo Dropper", "desktop", "dark");
+  await seed(a, base(12 * D + 40));
+  await seed(b, base(12 * D + 40));
+  const { white, black } = await start(a, b, "x3-disconnect", "&clock=45");
+  await playMoves(white, black, QUIET.slice(0, 8));
+  // B's network drops for 10 s (B to move or not), then comes back.
+  await b.page.context().setOffline(true);
+  for (const t of [1500, 5000, 10000]) { await a.page.waitForTimeout(t === 1500 ? 1500 : t === 5000 ? 3500 : 5000); await both([a, b], (p) => shot(p, "x3-disconnect", `08-offline-t${t}`)); }
+  await b.page.context().setOffline(false);
+  for (const t of [1000, 4000, 8000]) { await a.page.waitForTimeout(t === 1000 ? 1000 : t === 4000 ? 3000 : 4000); await both([a, b], (p) => shot(p, "x3-disconnect", `08b-online-again-t${t}`)); }
+  log({ kind: "note", scen: "x3-disconnect", text: "after reconnect: " + JSON.stringify([await snap(a.page), await snap(b.page)]) });
+  // Then B's tab closes for good: what A sees while B's clock runs out.
+  const url = b.page.url();
+  await b.page.goto("about:blank");
+  for (const t of [2000, 8000, 16000]) { await a.page.waitForTimeout(t === 2000 ? 2000 : t === 8000 ? 6000 : 8000); await shot(a, "x3-disconnect", `08c-opponent-gone-t${t}`); }
+  await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 90_000 });
+  await endShots([a], "x3-disconnect", [300, 2200, 4800, 9000, 15000]);
+  // B comes back to the game's address after it ended.
+  await b.page.goto(url);
+  await b.page.waitForTimeout(4000);
+  await shot(b, "x3-disconnect", "12-back-after-end");
+  await b.page.waitForTimeout(8000);
+  await shot(b, "x3-disconnect", "12b-back-after-end-settled");
+  await afterShots([a, b], "x3-disconnect");
+});
+
+const COMPUTERS = SIZES.filter((s) => !s.mobile);
+test("extra x4-resize-computer", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  const a = await makePlayer(browser, "Ann Resizer", "small window", "dark");
+  const b = await makePlayer(browser, "Bo Phone", "phone", "light");
+  await seed(a, base(12 * D + 70));
+  await seed(b, base(12 * D + 40));
+  const scen = "x4-resize";
+  const { white, black } = await start(a, b, scen);
+  await playMoves(white, black, QUIET.slice(0, 10));
+  // A reloads mid-game.
+  await a.page.reload();
+  await a.page.waitForTimeout(600);
+  await shot(a, scen, "08-reload-t0600");
+  await a.page.waitForTimeout(2500);
+  await shot(a, scen, "08-reload-t3100");
+  // A's window through every computer size, and odd ones, without a reload.
+  const odd = [...COMPUTERS, { name: "narrow tall", width: 700, height: 900, mobile: false }, { name: "wide short", width: 1400, height: 520, mobile: false }, { name: "tiny", width: 520, height: 480, mobile: false }, { name: "ultrawide", width: 2560, height: 1080, mobile: false }, COMPUTERS[0]!];
+  for (const [i, s] of odd.entries()) {
+    await a.page.setViewportSize({ width: s.width, height: s.height });
+    await a.page.waitForTimeout(700);
+    await shot({ ...a, tag: `resized-to-${s.name.replace(/ /g, "-")}-${s.width}x${s.height}` }, scen, `09-play-resize-${i}`);
+  }
+  // B's phone turned on its side and back.
+  await b.page.setViewportSize({ width: 844, height: 390 });
+  await b.page.waitForTimeout(800);
+  await shot({ ...b, tag: "phone-landscape-844x390" }, scen, "09-play-rotated");
+  await b.page.setViewportSize({ width: 390, height: 844 });
+  await b.page.waitForTimeout(800);
+  await shot(b, scen, "09-play-rotated-back");
+  await playMoves(white, black, QUIET.slice(0, 14), 10);
+  await resign(b, scen);
+  await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 30_000 });
+  await a.page.waitForTimeout(12_000);
+  for (const [i, s] of odd.entries()) {
+    await a.page.setViewportSize({ width: s.width, height: s.height });
+    await a.page.waitForTimeout(700);
+    await shot({ ...a, tag: `resized-to-${s.name.replace(/ /g, "-")}-${s.width}x${s.height}` }, scen, `12-end-resize-${i}`);
+  }
+  await shot(b, scen, "12-end-phone");
+  await b.page.setViewportSize({ width: 844, height: 390 });
+  await b.page.waitForTimeout(800);
+  await shot({ ...b, tag: "phone-landscape-844x390" }, scen, "12-end-rotated");
+  await b.page.setViewportSize({ width: 390, height: 844 });
+  // A reload on the end page: the new rank at once.
+  await a.page.reload();
+  await a.page.waitForTimeout(4000);
+  await shot(a, scen, "13-end-reloaded");
+  await b.page.reload();
+  await b.page.waitForTimeout(4000);
+  await shot(b, scen, "13-end-reloaded");
+});
+
+test("extra x5-rotate-tablet", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  const a = await makePlayer(browser, "Ann Tablet", "tablet", "light");
+  const b = await makePlayer(browser, "Bo Tablet", "tablet across", "dark");
+  await seed(a, base(14 * D + 70));
+  await seed(b, base(14 * D + 40));
+  const scen = "x5-rotate";
+  const turn = async (p: P, step: string) => {
+    const v = p.page.viewportSize()!;
+    await p.page.setViewportSize({ width: v.height, height: v.width });
+    await p.page.waitForTimeout(800);
+    await shot({ ...p, tag: `${p.name.replace(/ /g, "-")}-turned-to-${v.height}x${v.width}-${p.theme}` }, scen, step);
+  };
+  const pool = `pt${Math.random().toString(36).slice(2, 9)}`;
+  await a.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await a.page.waitForTimeout(1000);
+  await b.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await inGame([a, b]);
+  await both([a, b], (p) => p.page.locator(".dv-vote").waitFor({ timeout: 15_000 }));
+  // Turned during the vote.
+  await both([a, b], (p) => turn(p, "03-vote-turned"));
+  await a.page.getByRole("button", { name: "Pick Blitz 3+2" }).click();
+  await b.page.getByRole("button", { name: "Pick Blitz 3+2" }).click();
+  await both([a, b], async (p) => { await p.page.locator(".dv-sx-timer").first().waitFor({ timeout: 15_000 }).catch(() => {}); await turn(p, "06-countdown-turned"); });
+  await waitForPlay(a, b);
+  const aw = (await sideOf(a.page)) === "w";
+  const [white, black] = aw ? [a, b] : [b, a];
+  await playMoves(white, black, QUIET.slice(0, 12));
+  await both([a, b], (p) => turn(p, "08-play-turned"));
+  await both([a, b], (p) => turn(p, "08-play-turned-back"));
+  await playMoves(white, black, QUIET, 12);
+  await resign(b, scen);
+  await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 30_000 });
+  await a.page.waitForTimeout(2500);
+  // Turned while the RP bar is moving, then when settled.
+  await both([a, b], (p) => turn(p, "11-end-turned-early"));
+  await a.page.waitForTimeout(14_000);
+  await both([a, b], async (p) => { const d = p.page.getByRole("button", { name: "Done" }); if (await d.count()) await d.first().click().catch(() => {}); });
+  await a.page.waitForTimeout(4000);
+  await both([a, b], (p) => shot({ ...p, tag: `${p.name.replace(/ /g, "-")}-now-${p.page.viewportSize()!.width}x${p.page.viewportSize()!.height}-${p.theme}` }, scen, "12-end-settled-turned"));
+  await both([a, b], (p) => turn(p, "13-end-turned-back"));
+});
+
+// ---------------- round 2: scenes at odd sizes, the same pair four times, chat + promotion + an exact level-up, a dropped socket ----------------
+
+/** From the versus moment to the first move, stills prefixed `pre`. */
+async function fromVersus(a: P, b: P, scen: string, pre: string, during?: (phase: "vote" | "countdown") => Promise<void>) {
+  await both([a, b], async (p) => {
+    try {
+      await p.page.locator(".dv-st-vs").waitFor({ timeout: 25_000 });
+      await p.page.waitForTimeout(900);
+      await shot(p, scen, `${pre}-02-versus`);
+    } catch {
+      log({ kind: "note", scen, who: p.name, tag: p.tag, text: `${pre}: versus moment not seen` });
+    }
+  });
+  await inGame([a, b]);
+  await both([a, b], (p) => p.page.locator(".dv-vote").waitFor({ timeout: 15_000 }).catch(() => {}));
+  await both([a, b], (p) => shot(p, scen, `${pre}-03-vote`));
+  await during?.("vote");
+  for (const p of [a, b]) await p.page.getByRole("button", { name: "Pick Blitz 3+2" }).click({ timeout: 8000 }).catch((e) => log({ kind: "note", scen, who: p.name, text: `${pre}: pick failed ${String(e).slice(0, 100)}` }));
+  await both([a, b], (p) => p.page.locator(".dv-sx-timer").first().waitFor({ timeout: 20_000 }).catch(() => {}));
+  await during?.("countdown");
+  await waitForPlay(a, b);
+  await both([a, b], (p) => shot(p, scen, `${pre}-07-first-move`));
+  return (await sideOf(a.page)) === "w" ? { white: a, black: b } : { white: b, black: a };
+}
+const endTexts = async (p: P, scen: string, note: string) => {
+  const texts = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-testid^=es-], .dv-result-title, .dv-result-why, .dv-result-rank")].map((e) => [e.getAttribute("data-testid") ?? e.className, (e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 90)])));
+  const me = await p.page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((j) => ({ rank: j.ranked1v1?.rank?.label, games: j.ranked1v1?.games, recent: j.ranked1v1?.recent?.map((g: { points: number | null }) => g.points), xp: j.xp ?? j.user?.xp, level: j.level ?? j.user?.level })));
+  log({ kind: "end", scen, note, who: p.name, tag: p.tag, texts, me });
+};
+
+test("round2 x6-scenes", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  // The end page's scenes, loaded fresh (no resize) at the key sizes and at windows between them.
+  const sizes = [...SIZES, { name: "narrow tall window", width: 700, height: 900, mobile: false }, { name: "fold open", width: 673, height: 841, mobile: true }, { name: "small tablet", width: 600, height: 960, mobile: true }, { name: "wide short window", width: 1400, height: 520, mobile: false }, { name: "quarter laptop", width: 683, height: 384, mobile: false }, { name: "half laptop", width: 683, height: 768, mobile: false }, { name: "half desktop", width: 960, height: 1080, mobile: false }];
+  for (const scene of ["duel-win", "duel-division-up", "duel-tier-up", "duel-top-up", "duel-loss"]) {
+    for (const s of sizes) {
+      if (scene !== "duel-win" && scene !== "duel-tier-up" && !SIZES.includes(s as (typeof SIZES)[number])) continue;
+      const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, isMobile: s.mobile, hasTouch: s.mobile, deviceScaleFactor: 1, colorScheme: s.width % 2 ? "light" : "dark" });
+      await ctx.addInitScript(() => { try { localStorage.setItem("hunchess.tutorial.dismissed", "1"); } catch { /* */ } });
+      const page = await ctx.newPage();
+      const p = { page, name: scene, size: s, theme: "dark", id: "", tag: `${s.name.replace(/ /g, "-")}-${s.width}x${s.height}` } as P;
+      await page.goto(`/?scene=${scene}`);
+      await page.waitForTimeout(3500);
+      await shot(p, "x6-scenes", `${scene}-t03500`);
+      await page.waitForTimeout(9000);
+      await shot(p, "x6-scenes", `${scene}-t12500`);
+      const done = page.getByRole("button", { name: "Done" });
+      if (await done.count()) { await done.first().click().catch(() => {}); await page.waitForTimeout(6000); await shot(p, "x6-scenes", `${scene}-t20000-after-rankup`); }
+      await ctx.close();
+    }
+  }
+});
+
+test("round2 x7-pair-four-games", async ({ browser }) => {
+  test.setTimeout(12 * 60_000);
+  const scen = "x7-pair4";
+  const a = await makePlayer(browser, "Ann Again", "small phone", "light");
+  const b = await makePlayer(browser, "Bo Again", "tablet", "dark");
+  await seed(a, base(12 * D + 40));
+  await seed(b, base(12 * D + 40));
+  const pool = `pt${Math.random().toString(36).slice(2, 9)}`;
+  await a.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await a.page.waitForTimeout(1000);
+  await b.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  for (let n = 1; n <= 4; n++) {
+    const pre = `g${n}`;
+    const { white, black } = await fromVersus(a, b, scen, pre, async (phase) => {
+      // Game 2: A reloads during the vote. Game 3: B reloads during the countdown.
+      const who = n === 2 && phase === "vote" ? a : n === 3 && phase === "countdown" ? b : null;
+      if (!who) return;
+      await who.page.reload();
+      await who.page.waitForTimeout(700);
+      await shot(who, scen, `${pre}-04-reload-in-${phase}-t0700`);
+      await who.page.waitForTimeout(1800);
+      await shot(who, scen, `${pre}-04-reload-in-${phase}-t2500`);
+    });
+    await playMoves(white, black, QUIET.slice(0, 8));
+    await both([a, b], (p) => shot(p, scen, `${pre}-08-midgame`));
+    await resign(n % 2 ? b : a, scen);
+    await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 30_000 });
+    for (const t of [500, 3500, 9000]) { await a.page.waitForTimeout(t === 500 ? 500 : t === 3500 ? 3000 : 5500); await both([a, b], (p) => shot(p, scen, `${pre}-11-end-t${String(t).padStart(5, "0")}`)); }
+    await both([a, b], (p) => endTexts(p, scen, pre));
+    if (n === 4) break;
+    for (const p of [a, b]) await p.page.getByRole("button", { name: "Play again" }).click();
+  }
+  await afterShots([a, b], scen);
+});
+
+test("round2 x8-chat-promotion-level", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  const scen = "x8-chat-promo";
+  const a = await makePlayer(browser, "Ann Talker", "small phone", "light");
+  const b = await makePlayer(browser, "Bo Chatty", "desktop", "dark");
+  await seed(a, base(12 * D + 40));
+  await seed(b, base(12 * D + 40));
+  for (const p of [a, b]) { log({ kind: "note", scen, text: `chatOn ${(await p.page.request.patch("/api/me", { data: { chatOn: true } })).status()}` }); }
+  // A is 50 XP short of level 2: a win's +50 lands exactly on it.
+  log({ kind: "note", scen, text: "wallet before: " + JSON.stringify(await localSql(a.page, `SELECT * FROM wallets WHERE user_id = '${a.id}'`)) });
+  await localSql(a.page, `UPDATE wallets SET xp = 450 WHERE user_id = '${a.id}'`);
+  log({ kind: "note", scen, text: "wallet set: " + JSON.stringify(await localSql(a.page, `SELECT xp FROM wallets WHERE user_id = '${a.id}'`)) });
+  for (const p of [a, b]) await p.page.reload();
+  const pool = `pt${Math.random().toString(36).slice(2, 9)}`;
+  await a.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await a.page.waitForTimeout(1000);
+  await b.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  const { white, black } = await fromVersus(a, b, scen, "g", async (phase) => {
+    if (phase !== "countdown") return;
+    // Each says a line from their pawn.
+    await a.page.locator(".dv-sx-line", { hasText: "Good luck!" }).click({ timeout: 3000 }).catch((e) => log({ kind: "note", scen, text: "A line failed " + String(e).slice(0, 120) }));
+    await b.page.locator(".dv-sx-line", { hasText: "Have fun!" }).click({ timeout: 3000 }).catch((e) => log({ kind: "note", scen, text: "B line failed " + String(e).slice(0, 120) }));
+    await a.page.waitForTimeout(500);
+    await both([a, b], (p) => shot(p, scen, "g-06-lines-said"));
+  });
+  // Typed chat: a long message each way.
+  for (const [p, text] of [[a, "This is a long message to see how the chat wraps it on a small phone, with a verylongwordwithoutanyspacesinittoseeifitbreaks"], [b, "gl hf"]] as const) {
+    const field = p.page.locator(".dv-chat input.qtype-field, .dv-chat textarea.qtype-field").first();
+    await field.click({ timeout: 4000 }).catch((e) => log({ kind: "note", scen, who: p.name, text: "chat field " + String(e).slice(0, 120) }));
+    await field.fill(text).catch(() => {});
+    await p.page.waitForTimeout(300);
+    await shot(p, scen, "g-08a-typing");
+    await p.page.keyboard.press("Enter");
+  }
+  await a.page.waitForTimeout(800);
+  await both([a, b], (p) => shot(p, scen, "g-08b-chat-sent"));
+  const LINE = ["a2a4", "b7b5", "a4b5", "a7a6", "b5a6", "c8b7", "a6b7", "b8c6"];
+  await playMoves(white, black, LINE);
+  // The promotion: the pawn takes on a8, the picker opens.
+  await white.page.waitForTimeout(300);
+  await tapMove(white.page, "b7a8");
+  await white.page.locator(".promo").waitFor({ timeout: 5000 }).catch(() => log({ kind: "note", scen, text: "no promotion picker" }));
+  await white.page.waitForTimeout(300);
+  await shot(white, scen, "g-08c-promotion-picker");
+  await white.page.locator(".promo .promo-piece").first().click();
+  const REST = ["g8f6", "g1f3", "e7e6", "e2e3", "f8e7", "f1e2", "e8g8", "e1g1", "d7d6", "d2d3", "h7h6", "h2h3"];
+  await expect.poll(async () => (await snap(black.page))?.moves ?? -1, { timeout: 10_000 }).toBe(9);
+  await playMoves(white, black, [...LINE, "b7a8q", ...REST], 9);
+  await both([a, b], (p) => shot(p, scen, "g-08d-after-promotion"));
+  await resign(b, scen);
+  await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 30_000 });
+  await endShots([a, b], scen);
+  await both([a, b], (p) => endTexts(p, scen, "end"));
+  log({ kind: "note", scen, text: "wallet after: " + JSON.stringify(await localSql(a.page, `SELECT xp FROM wallets WHERE user_id = '${a.id}'`)) });
+  await afterShots([a, b], scen);
+});
+
+test("round2 x9-socket-drop", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  const scen = "x9-socket-drop";
+  const a = await makePlayer(browser, "Ann Steady", "phone", "light");
+  const b = await makePlayer(browser, "Bo Dropped", "laptop", "dark");
+  await seed(a, base(12 * D + 40));
+  await seed(b, base(12 * D + 40));
+  // B's game socket goes through the test, so it can be cut and kept cut.
+  let cut = false;
+  const open: { page: { close(o?: object): Promise<void> }; server: { close(o?: object): Promise<void> } }[] = [];
+  await b.page.routeWebSocket(/\/api\/1v1\/game\/[^/]+\/ws/, async (ws) => {
+    if (cut) return void ws.close();
+    const server = ws.connectToServer();
+    open.push({ page: ws, server });
+  });
+  const pool = `pt${Math.random().toString(36).slice(2, 9)}`;
+  await a.page.goto(`/1v1?nolanding&debug&pool=${pool}&clock=90`);
+  await a.page.waitForTimeout(1000);
+  await b.page.goto(`/1v1?nolanding&debug&pool=${pool}&clock=90`);
+  const { white, black } = await fromVersus(a, b, scen, "g");
+  log({ kind: "note", scen, text: `sockets routed: ${open.length}` });
+  // Played until it's B's move.
+  const n = white === b ? 8 : 9;
+  await playMoves(white, black, QUIET.slice(0, n));
+  cut = true;
+  for (const s of open.splice(0)) { await s.page.close().catch(() => {}); await s.server.close().catch(() => {}); }
+  for (const t of [1500, 5000]) { await a.page.waitForTimeout(t === 1500 ? 1500 : 3500); await both([a, b], (p) => shot(p, scen, `g-08-cut-t${String(t).padStart(5, "0")}`)); }
+  // B tries a move while cut off.
+  await tapMove(b.page, QUIET[n]!);
+  await b.page.waitForTimeout(1200);
+  await shot(b, scen, "g-08-cut-b-moved-t06500");
+  await a.page.waitForTimeout(6000);
+  await both([a, b], (p) => shot(p, scen, "g-08-cut-t12500"));
+  log({ kind: "note", scen, text: "while cut: " + JSON.stringify([await snap(a.page), await snap(b.page)]) });
+  cut = false;
+  for (const t of [1500, 5000, 10000]) { await a.page.waitForTimeout(t === 1500 ? 1500 : t === 5000 ? 3500 : 5000); await both([a, b], (p) => shot(p, scen, `g-09-back-t${String(t).padStart(5, "0")}`)); }
+  log({ kind: "note", scen, text: "after: " + JSON.stringify([await snap(a.page), await snap(b.page)]) + ` sockets ${open.length}` });
+  // The game goes on if the move got through; then A resigns.
+  await resign(a, scen).catch((e) => log({ kind: "note", scen, text: "resign failed " + String(e).slice(0, 150) }));
+  await a.page.waitForTimeout(6000);
+  await both([a, b], (p) => shot(p, scen, "g-11-end"));
+  await both([a, b], (p) => endTexts(p, scen, "end"));
+});
+
+test("round3 x10-tall-windows", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  // Computer windows taller than their board is wide: the panel's zoom comes from the window's height (board-size.css --dv-z).
+  const sizes = [{ name: "half desktop", width: 960, height: 1080 }, { name: "five by four", width: 1280, height: 1024 }, { name: "squarish", width: 1100, height: 1000 }, { name: "portrait monitor", width: 1080, height: 1920 }, { name: "half of 1440p", width: 1280, height: 1440 }, { name: "narrow computer", width: 1024, height: 900 }];
+  for (const s of sizes)
+    for (const scene of ["duel-countdown", "duel-win", "duel-loss"]) {
+      const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, isMobile: false, hasTouch: false, deviceScaleFactor: 1, colorScheme: "dark" });
+      await ctx.addInitScript(() => { try { localStorage.setItem("hunchess.tutorial.dismissed", "1"); } catch { /* */ } });
+      const page = await ctx.newPage();
+      const p = { page, name: scene, size: { ...s, mobile: false }, theme: "dark", id: "", tag: `${s.name.replace(/ /g, "-")}-${s.width}x${s.height}` } as P;
+      await page.goto(`/?scene=${scene}`);
+      await page.waitForTimeout(scene === "duel-countdown" ? 2500 : 13_000);
+      await shot(p, "x10-tall", scene);
+      const col = await page.evaluate(() => {
+        const q = (s: string) => document.querySelector(s)?.getBoundingClientRect();
+        const btn = [...document.querySelectorAll("button")].filter((b) => /^(Play again|Home|Resign|Leave|Offer a draw)$/.test((b.textContent || "").trim())).map((b) => { const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { text: b.textContent!.trim(), y: Math.round(r.top), h: Math.round(r.height), hit: !!top && (top === b || b.contains(top)) }; });
+        const colEl = document.querySelector(".dv-end-col, .dv-side, .dv-col");
+        return { board: q(".board-area .hb-container")?.height, btn, col: colEl ? { cls: colEl.className, h: Math.round(colEl.getBoundingClientRect().height), sh: colEl.scrollHeight, ch: colEl.clientHeight, oy: getComputedStyle(colEl).overflowY } : null, z: getComputedStyle(document.documentElement).getPropertyValue("--dv-z") };
+      });
+      log({ kind: "tall", scene, tag: p.tag, ...col });
+      await ctx.close();
+    }
+});
+
+test("round4 x11-exact-level", async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  const scen = "x11-exact-level";
+  const a = await makePlayer(browser, "Ann Leveler", "phone", "dark");
+  const b = await makePlayer(browser, "Bo Helper", "laptop", "light");
+  await seed(a, base(12 * D + 20));
+  await seed(b, base(12 * D + 40));
+  const pool = `pt${Math.random().toString(36).slice(2, 9)}`;
+  await a.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await a.page.waitForTimeout(1000);
+  await b.page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  for (let n = 1; n <= 2; n++) {
+    const { white, black } = await fromVersus(a, b, scen, `g${n}`);
+    await playMoves(white, black, QUIET.slice(0, 22));
+    await resign(b, scen);
+    await expect(a.page.getByTestId("es-title")).toBeVisible({ timeout: 30_000 });
+    if (n === 1) {
+      await a.page.waitForTimeout(9000);
+      await endTexts(a, scen, "g1");
+      // 50 XP short of level 2 now: the next win's +50 lands exactly on it.
+      await localSql(a.page, `UPDATE wallets SET xp = 450 WHERE user_id = '${a.id}'`);
+      log({ kind: "note", scen, text: "wallet set: " + JSON.stringify(await localSql(a.page, `SELECT xp FROM wallets WHERE user_id = '${a.id}'`)) });
+      for (const p of [a, b]) await p.page.getByRole("button", { name: "Play again" }).click();
+    } else {
+      await endShots([a], scen, [300, 2200, 4800, 6500, 8500, 11000, 14000, 18000]);
+      await endTexts(a, scen, "g2");
+      log({ kind: "note", scen, text: "wallet after: " + JSON.stringify(await localSql(a.page, `SELECT xp FROM wallets WHERE user_id = '${a.id}'`)) });
+      await afterShots([a], scen);
+    }
+  }
+});
