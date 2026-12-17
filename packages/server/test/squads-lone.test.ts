@@ -8,7 +8,7 @@ import { ENGINE_SERVER, FRONT_DOOR, JUDGES, SQUADS, SQUADS_LOBBY, XP, voteResult
 import type { MoveScore } from "@chessroyale/chess";
 import { squadsVotes } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
-import { newSquadsRecord, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
+import { newSquadsRecord, type JudgeJob, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
 import { fallbackTop, loneMovesOf, topLossGap } from "../src/squads-bots.ts";
 import { memoryDb } from "./memory-db.ts";
 import { squadsLobby } from "./squads-fixture.ts";
@@ -269,6 +269,9 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     // A check asked as the reward was queued has the container's whole timeout to answer, and the hold is still on: with room for D1's
     // count before the search and the write after it (at 12 s against 12 s, a slow answer came after the crates were paid).
     expect(SQUADS_LOBBY.fairHoldMs).toBeGreaterThanOrEqual(ENGINE_SERVER.requestMs + 3_000);
+    // (And a spot check's whole wait, which a token's verdict riding on a sample can last: the hold never ends first.)
+    expect(SQUADS_LOBBY.fairHoldMs).toBeGreaterThanOrEqual(SQUADS_LOBBY.botWork.spotWaitMs + 3_000);
+    expect(SQUADS_LOBBY.botWork.spotWaitMs).toBeGreaterThan(ENGINE_SERVER.requestMs);
     reward.queuedAt = now - ENGINE_SERVER.requestMs - 1_000;
     expect((await writeRewardQueue(sql, rec, false, false)).written).toBe(0);
     // Its sample answered: written.
@@ -382,6 +385,50 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     expect(await o.writeRewards()).toBe(true);
     expect(puts).toEqual([]);
   });
+
+  it("one check an answer (the outside review of Dec 17): a token's verdict on sampled bot work waits on the sample or takes its numbers, never a second search, and a lie strikes the device once", () => {
+    const { L, a, wide: samples } = alone(1);
+    /** A token's verdict that took the bot work a sample checks (requestJudge: the half's own work on its board, `src`). */
+    const verdictOn = (sample: string, index: number) => {
+      const src = sample.slice(0, -"~lone".length);
+      const check = L.core.record.loneChecks?.[sample];
+      const lm = L.core.allMatches().find((m) => m.key === src.split("/")[0])!;
+      const work = check ?? kept[sample]!;
+      const job: JudgeJob = { id: `${lm.key}/t/${index}`, fen: work.fen, devices: [], sentAt: L.now, answers: {}, index, notBefore: L.now + 600_000, how: "one", top: work.top, by: [...work.devices], src };
+      lm.judge = { ...(lm.judge ?? {}), [index]: job };
+      L.core.alarm();
+      return job;
+    };
+    const kept: Record<string, { fen: string; top: MoveScore[]; devices: string[] }> = {};
+    for (const r of samples.slice(0, 2)) kept[r.id] = { ...L.core.record.loneChecks![r.id]! };
+    const spots = () => L.server.filter((r) => /\/t\/9\d~spot$/.test(r.id));
+    // The sample still out: the verdict waits on it. No spot check of its own goes to the server.
+    const lie = samples[0]!.id;
+    const waiting = verdictOn(lie, 97);
+    expect(waiting.spot).toBe("asked");
+    expect(spots()).toEqual([]);
+    const server = answer(L, lie, 0.7);
+    L.core.serverAnswered(lie, server);
+    // One strike for the one answer (a second would bench the device: botWork.strikes), and the server's numbers decide the token.
+    expect(L.core.record.devices[a]!.strikes).toBe(1);
+    expect(SQUADS_LOBBY.botWork.strikes).toBe(2);
+    expect(waiting).toMatchObject({ how: "server", spot: "done" });
+    expect(waiting.top![0]!.move).toBe([...server].sort((x, y) => y.expected - x.expected)[0]!.move);
+    // A verdict made after the sample answered (the usual order: the sample goes as the bots move, the token's verdict at the reveal).
+    const after = verdictOn(lie, 98);
+    expect(after).toMatchObject({ how: "server", spot: "done", top: waiting.top });
+    // An honest sample's numbers decide too, and nobody is struck.
+    const honest = samples[1]!.id;
+    L.core.serverAnswered(honest, answer(L, honest));
+    expect(verdictOn(honest, 99)).toMatchObject({ how: "server", spot: "done" });
+    expect(spots()).toEqual([]);
+    expect(L.core.record.devices[a]!.strikes).toBe(1);
+    // (And an answered sample is never sampled again, whatever settles on its job later.)
+    const before = L.server.length;
+    const job = { id: lie.slice(0, -"~lone".length), fen: kept[lie]!.fen, top: kept[lie]!.top, by: kept[lie]!.devices, how: "one", devices: [], sentAt: 0, answers: {} };
+    (L.core as unknown as { sampleLone(job: unknown, squads: number[]): void }).sampleLone(job, [7]);
+    expect(L.server.length).toBe(before);
+  }, 60_000);
 
   it("a check of one party's word spends Squads' own slice of the day's searches, never the audits' or a match's", () => {
     expect(squadsPool("r0m1/3/0~lone")).toBe("squads");

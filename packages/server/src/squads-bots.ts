@@ -53,9 +53,10 @@ export function verdictMovesOf(answers: readonly (readonly MoveScore[])[], max: 
 }
 
 /**
- * The moves a lone answer's sample puts to the engine server (SQUADS_LOBBY.botWork.loneSample): every move the answer lists, its best
- * first (the groups' anchor past the container's 8: engine.ts serverJudgeAt), then the first `extra` moves of the server's own quick look
- * (`fallbackTop`) it left out, so a better move it hid can show.
+ * The moves a lone answer's check puts to the engine server (a lone party's sample, SQUADS_LOBBY.botWork.loneSample: SquadsCore
+ * sampleLone; a token's or a brilliant's spot check: spotCheck): every move the answer lists, its best first (the groups' anchor past
+ * the container's 8: engine.ts serverJudgeAt), then the first `extra` moves of the server's own quick look (`fallbackTop`) it left out,
+ * so a better move it hid can show.
  */
 export function loneMovesOf(fen: string, answer: readonly MoveScore[], s: SquadsSettings = SQUADS, extra: number = SQUADS_LOBBY.botWork.loneExtra): string[] {
   const listed = answer.map((m) => m.move);
@@ -97,6 +98,21 @@ export function distanceFromVerdict(answer: readonly MoveScore[], verdict: reado
     d = Math.max(d, Math.abs(a.expected - v.expected));
   }
   return shared ? d : 1;
+}
+
+/**
+ * The moves a verdict on two answers that disagree puts to the engine server: both lists alternately, best first (the first answer's best
+ * is the groups' anchor past the container's 8: engine.ts serverJudgeAt), then the first `extra` moves of the server's own quick look
+ * (`fallbackTop`) neither listed, so the verdict picks its own top moves, not only among the devices' (ROADMAP, "Launch readiness" 7; the
+ * outside review's finding 3). At most two groups' worth (`ENGINE_SERVER.movesMax` × 2 − 1: 15).
+ */
+export function verdictMovesWith(fen: string, answers: readonly (readonly MoveScore[])[], s: SquadsSettings = SQUADS, extra: number = SQUADS_LOBBY.botWork.loneExtra): string[] {
+  const listed = verdictMovesOf(answers, 2 * ENGINE_SERVER.movesMax - 1 - extra);
+  const hidden = fallbackTop(fen, listed.length + extra, s)
+    .map((m) => m.move)
+    .filter((m) => !listed.includes(m))
+    .slice(0, extra);
+  return [...listed, ...hidden];
 }
 
 // ---- The server's quick look (no devices) ----
