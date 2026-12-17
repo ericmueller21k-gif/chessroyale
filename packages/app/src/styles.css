@@ -15011,6 +15011,16 @@ a.fd-row-link {
   flex: none;
   min-width: 110px;
 }
+/* (A 360 px phone: "Keep me in the queue" whole, the Dec 17 playtest read "Keep me in the que…".) */
+@media (max-width: 379px) {
+  .fd-keep {
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .fd-exit-row .fd-exit {
+    min-width: 92px;
+  }
+}
 /*
  * A phone's queue fits a common phone (390 x 664, 375 x 667) with the count, the grid and Cancel in view: your seat is
  * one line under the grid (your pawn is the gold-ringed one), and the lobby's chat goes under Cancel, filling the rest
@@ -15045,6 +15055,23 @@ a.fd-row-link {
   .fd-seat {
     aspect-ratio: 4 / 3;
   }
+  /* (Dec 17 playtest: 360 × 640 still scrolled 43 px and 900 × 700 133 px.) Tighter gaps, a chat of one whole line at the least,
+     and the grid no wider than the height left for it: the rest of the page takes about 408 px. */
+  .fd-page.fd-queue {
+    gap: 8px;
+    padding-top: calc(env(safe-area-inset-top) + 12px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+  .fd-queue .fd-seats {
+    width: min(100%, calc((var(--app-h) - 408px) * 4 / 3));
+    margin-inline: auto;
+  }
+  .fd-queue-chat {
+    min-height: 120px;
+  }
+  .fd-queue-chat .qchat-lobby .qfeed-wrap {
+    min-height: 28px;
+  }
   .fd-seat.empty::before,
   .fd-seat.pop::before {
     width: auto;
@@ -15055,8 +15082,10 @@ a.fd-row-link {
     aspect-ratio: 1;
   }
 }
+/* (The room the rest of the page leaves, never its content's: the box doesn't grow when the quick lines open.) */
 .fd-queue-chat {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 150px;
   display: flex;
   flex-direction: column;
 }
@@ -15949,6 +15978,20 @@ button.fd-seat {
   .fd-root.framed .fd-home.queueing .fd-wait-side .fd-hero-sub {
     font-size: 13px;
   }
+  /* "View profile" on a line of its own under your name and rank, at the card's right (the Dec 17 playtest: out of the flow, it was
+     drawn over "50 v 50 · Unranked"). Its 40 px tap box overlaps the card's padding, so the card grows only by the words' line. */
+  .fd-root.framed .fd-home.queueing .fd-wait-side > .fd-hero {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .fd-root.framed .fd-home.queueing .fd-wait-side .fd-hero-profile {
+    position: static;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    min-height: 40px;
+    margin: -8px -4px -12px 0;
+    font-size: 14px;
+  }
   .fd-root.framed .fd-home .fd-queue {
     --q-grid: min(100%, calc(var(--app-h) - 320px));
   }
@@ -16061,7 +16104,7 @@ button.fd-seat {
 }
 /* The lobby's chat, under your card (it fills the rest of the column; under the lobby below 1280 px). */
 .fd-wait-chat {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 280px;
   display: flex;
   flex-direction: column;
@@ -16660,6 +16703,12 @@ img.qicon {
   flex: none;
   height: 132px;
 }
+/* (Its options and "chat off" fill the feed's and buttons' place: QuickChat.tsx holds the box's height while they show. This is
+   their room if they're already open when the page draws.) */
+.qchat-page > .qoptions,
+.qchat-page > .qoff {
+  min-height: 172px;
+}
 :root[data-theme="light"] .qchat-page {
   --qc-bg: var(--surface);
   --qc-head: var(--surface-2);
@@ -16726,14 +16775,17 @@ img.qicon {
   flex: none;
   font-size: 13px;
 }
+/* (Two lines where the header is narrow, as in a computer's queue column: the Dec 17 playtest found it cut at 280 px.) */
 .qhead-sub {
   min-width: 0;
   margin-left: 8px;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--qc-muted);
   font-size: 11px;
+  line-height: 12px;
 }
 .qchat-lobby .qhead-btn {
   color: var(--qc-muted);
@@ -16751,6 +16803,20 @@ img.qicon {
 .qchat-lobby .qfeed-wrap {
   flex: 1 1 0;
   min-height: calc(var(--lines, 2) * 23px + 5px);
+}
+/* The quick lines open inside the box, which keeps its size (the Dec 17 playtest: they grew it from 183 to 312 px on a phone and
+   pushed the page past the screen). They take the feed's room and scroll if they need more. */
+.qchat-lobby .qtype {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.qchat-lobby .qtype > .qbuttons {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.qchat-lobby:has(.qtype > .qbuttons) .qfeed-wrap {
+  min-height: 0;
 }
 /* A private lobby (screens/Lobby.tsx): a box of its own under the players. */
 .lobby-chat-box {
@@ -34502,5 +34568,93 @@ body:has(.lp) {
     bottom: var(--side-lift, 0px);
     /* (Stacked, one over the other, in the room between him and the board: a row of two reached back over his figure. Eric, Nov 27.) */
     flex-direction: column-reverse;
+  }
+}
+
+/*
+ * Tap targets on a touch screen (the Dec 17 playtest: quick chat, emoji and Send were 30 px, the power-ups 26 to 30, the
+ * scoreboard's tabs 28 tall, Team / All 22, the chat's ⋯ 26 tall and the match's gear 36). About 40 px each, and nothing above
+ * them moves: the board keeps its size and place. The headers are 40 px tall (the box under the board gives the 12 px); the
+ * power-ups and Team / All keep their look with a 40 px tap box around them; the gear's 44 px box overlaps its old margin.
+ */
+@media (hover: none) {
+  .qtype-field {
+    height: 40px;
+  }
+  .qtype-emo,
+  .qtype-quick {
+    width: 40px;
+    height: 40px;
+  }
+  .qtype-send {
+    height: 40px;
+    padding: 0 12px;
+  }
+  .qhead,
+  .qchat-lobby .qhead,
+  .mini-tower-head,
+  .qhead-back {
+    height: 40px;
+  }
+  .qhead-btn,
+  .mini-tower-head .qhead-btn,
+  .qchat-lobby .qhead-btn,
+  .qchat-split .qhead-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .mini-tower-head .mini-pick {
+    min-width: 40px;
+  }
+  .mini-tower-toggle {
+    width: 44px;
+  }
+  .screen.game .mini-tower {
+    min-height: 40px;
+  }
+  .qto {
+    overflow: visible;
+  }
+  .qto button {
+    position: relative;
+    min-width: 40px;
+  }
+  .qto button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+  .qto button:last-child {
+    border-radius: 0 6px 6px 0;
+  }
+  .qto button::after,
+  .pu-dot::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 20px);
+    bottom: calc(50% - 20px);
+    left: 0;
+    right: 0;
+  }
+  .pu-row {
+    gap: 14px;
+  }
+  .pu-dot {
+    position: relative;
+  }
+  .pu-dot::after {
+    left: calc(50% - 20px);
+    right: calc(50% - 20px);
+  }
+  .history-nav > .nav-btn {
+    height: 40px;
+  }
+  .screen.game .mm-more {
+    width: 44px;
+    min-height: 44px;
+    margin: -4px;
+  }
+}
+@media (hover: none) and (max-width: 359px) {
+  .qchat-tab .qhead .qhead-btn {
+    width: 28px;
   }
 }

@@ -539,8 +539,19 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         ? "All: Hello and Sporting lines and emoji go to both teams. Plans and reactions stay in your team."
         : null;
   const target = menu ? sender(people, menu) : null;
+  // A page's chat (the end page, watching, the cut) is as tall as its feed and buttons, so its options, a name's menu and "chat off"
+  // keep the height it had (the Dec 17 playtest: the ⋯ shrank it from 205 to 45 px and everything under it jumped). Nothing shifts.
+  const box = useRef<HTMLElement>(null);
+  const held = useRef(0);
+  const plain = !options && !chat.off && !menu;
+  useLayoutEffect(() => {
+    if (variant === "page" && plain && box.current) held.current = box.current.getBoundingClientRect().height;
+  });
+  const hold = variant === "page" && !plain && held.current ? { height: `${held.current}px` } : undefined;
   return (
     <section
+      ref={box}
+      style={hold}
       class={`qchat qchat-${variant}${chat.off ? " off" : ""}`}
       aria-label={lobby ? "Lobby chat" : "Quick chat"}
       onClick={(e) => e.stopPropagation()}
