@@ -262,7 +262,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   // and display items are its scene's, pawnshop-scene.ts. The game writes on the board wall's head, the counter's plaque and the stalls' cards.)
   shop: () =>
     // (The blacksmith walrus, the room's second keeper since Dec 17: shops.ts TOWN_SHOP.aside, scoresheets/Forge.tsx.)
-    Promise.all([chunk(import("./pawnshop-art.ts")), chunk(import("../../characters/sidekicks/walrus.ts"))]).then(([m, k]) => ({
+    Promise.all([chunk(import("./pawnshop-art.ts")), chunk(import("../../characters/walrus.ts"))]).then(([m, k]) => ({
       aside: k.SIDEKICK_WALRUS,
       n: m.SHOP_PAWNSHOP_N,
       layout: m.SHOP_PAWNSHOP_LAYOUT,

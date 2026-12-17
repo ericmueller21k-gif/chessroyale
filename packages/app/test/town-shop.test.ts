@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOARD_SKINS, SHOP, boardFrame, boardItemId, boardVars } from "@chessroyale/core";
 import { SHOP_PAWNSHOP_LAYOUT, SHOP_PAWNSHOP_N, SHOP_PAWNSHOP_SHOPPERS } from "../src/town/shops/pawnshop-art.ts";
-import { findPath, inTalkRange, makeRoom, stepsFrom, tapTarget, walkable } from "../src/town/shops/room.ts";
+import { findPath, inAsideRange, inTalkRange, makeRoom, stepsFrom, tapTarget, walkable } from "../src/town/shops/room.ts";
 import { TOWN_SHOP, roomDef } from "../src/town/shops/shops.ts";
 import { boardRows } from "../src/town/BoardKeeper.tsx";
 
@@ -10,7 +10,8 @@ import { boardRows } from "../src/town/BoardKeeper.tsx";
  * the art lays them out) and his list's rows (BoardKeeper.tsx `boardRows`: what each board's row says and offers).
  */
 const N = SHOP_PAWNSHOP_N;
-const room = makeRoom(SHOP_PAWNSHOP_LAYOUT, TOWN_SHOP.keeper, N, undefined, TOWN_SHOP.talk, null, TOWN_SHOP.talkAt ?? null);
+// (With its second keeper since Dec 17, the walrus at his forge, as the room makes it: ShopRoom.tsx.)
+const room = makeRoom(SHOP_PAWNSHOP_LAYOUT, TOWN_SHOP.keeper, N, undefined, TOWN_SHOP.talk, null, TOWN_SHOP.talkAt ?? null, !!TOWN_SHOP.talkNear, TOWN_SHOP.aside ?? null);
 
 describe("the town shop's room", () => {
   it("is the shop's door's room: the board keeper (the polar bear), his card \"Boards\", no crate, no boss to fight", () => {
@@ -24,6 +25,14 @@ describe("the town shop's room", () => {
     const d = stepsFrom(room, room.start);
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (walkable(room, c, r) && !shoppers.has(`${c},${r}`)) expect(d[r * N + c], `${c},${r}`).toBeGreaterThanOrEqual(0);
     for (const [c, r] of [[3, 3], [6, 3], [1, 2], [8, 2], [3, 6], [6, 6], [2, 6], [7, 6], [1, 8], [8, 8], [4, 2]] as const) expect(walkable(room, c, r), `${c},${r}`).toBe(false);
+  });
+
+  it("the walrus (Dec 17): his squares before his forge are solid; a tap on him walks you to the squares under him, where you talk to him", () => {
+    for (const [c, r] of [[7, 2], [8, 2], [7, 1], [8, 1]] as const) expect(walkable(room, c, r), `${c},${r}`).toBe(false);
+    const t = tapTarget(room, room.start, 8, 2);
+    expect(t.kind).toBe("aside");
+    expect(findPath(room, room.start, t.dest!)).not.toBeNull();
+    for (const c of [7, 8]) expect(inAsideRange(room, c, 3), `${c},3`).toBe(true);
   });
 
   it("you talk to him from the four squares under his counter; a tap on him walks you there", () => {

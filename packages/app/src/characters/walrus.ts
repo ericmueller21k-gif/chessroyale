@@ -11,8 +11,8 @@
  *   glowing white-hot, the sparks falling), a rest with a blink, and a breath.
  * - `wave` (once, as his card opens): the hammer raised high, a nod; `talk` (loops while his line shows): his muzzle bobs.
  */
-import type { Anim, Character, Frame, Layer, Part } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import type { Anim, Character, Frame, Layer, Part } from "./sprite.ts";
+import { lazyAnim } from "./sprite.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#2a1a14", // outline: a deep brown, softer than black
