@@ -1,6 +1,6 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { FORGE_LINES, TRACKERS, etchingDef } from "@chessroyale/core";
-import { asServerAdmin, giveItems, localSql, pageAccountId, setCoins, tapInTown, test } from "./helpers.ts";
+import { BOARD_SEL, asServerAdmin, giveItems, localSql, named, pageAccountId, setCoins, tapInTown, test } from "./helpers.ts";
 
 /**
  * Scoresheets' screens (Dec 17; docs/areas/scoresheets.md): the walrus's Forge in the town shop, as an admin (TRACKERS.enabled is off until
@@ -96,4 +96,91 @@ test("the walrus's Forge (Dec 17): greyed with why when nothing can be forged; b
   const plate = page.getByTestId("etch-plate");
   await expect(plate).toContainText("1/3");
   await expect(plate.getByTestId("etch-row")).toContainText(named);
+});
+
+/** A player in a context of their own, on home. */
+async function player(browser: Browser, name: string): Promise<Page> {
+  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  await named(page, name);
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  return page;
+}
+
+/** A move by two taps on the board, from this page's side. */
+async function tapMove(page: Page, uci: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  const white = (await page.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w";
+  const at = (sq: string) => {
+    const [f, r] = [sq.charCodeAt(0) - 97, Number(sq[1]) - 1];
+    return { x: box.x + (((white ? f : 7 - f) + 0.5) * box.width) / 8, y: box.y + (((white ? 7 - r : r) + 0.5) * box.height) / 8 };
+  };
+  for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await page.mouse.click(at(sq).x, at(sq).y);
+}
+
+test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both players; Focus mode hides the pops; a tap on their pawn shows the etching", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 41 so far. Bo wears none.
+  const ann = await player(browser, "Ann Etch");
+  const bo = await player(browser, "Bo Etch");
+  await asServerAdmin(ann, "ops");
+  const me = await pageAccountId(ann);
+  const [crown] = await giveItems(ann, [{ def: "fire-ice-crown", color: "pearl" }]);
+  await localSql(ann, `INSERT INTO equipped_items (user_id, slot, item_id) VALUES ('${me}', 'head', '${crown}')`);
+  await localSql(ann, `INSERT INTO etchings (id, item_id, etching, slot, tier, count, moves, checks, made_at) VALUES ('e2e-etch-${crown}', '${crown}', 'pieces', 0, 'gold', 41, 0, 0, ${Date.now()})`);
+
+  const pool = `ss${Math.random().toString(36).slice(2, 9)}`;
+  await ann.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(ann.locator(".dv-search")).toContainText("Finding opponent…");
+  await bo.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  for (const p of [ann, bo]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 45_000 });
+  const annWhite = (await ann.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w";
+  const [white, black] = annWhite ? [ann, bo] : [bo, ann];
+  // (Ann's strip on each screen: her own at the foot, the top one on Bo's.)
+  const annStrip = (p: Page) => p.locator(p === ann ? ".dv-strip.dv-you" : ".dv-strip.dv-them");
+  const play = async (p: Page, uci: string, n: number) => {
+    await tapMove(p, uci);
+    for (const q of [ann, bo]) await expect.poll(() => q.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[] } } }).duel?.snapshot().moves.length ?? 0)).toBe(n);
+  };
+  await play(white, "e2e4", 1);
+  await play(black, "d7d5", 2);
+  // Ann's first capture: "PIECES TAKEN 42" in her strip, on both screens; nothing in Bo's.
+  if (annWhite) await play(ann, "e4d5", 3);
+  else {
+    await play(white, "a2a3", 3);
+    await play(ann, "d5e4", 4);
+  }
+  for (const p of [ann, bo]) {
+    await expect(annStrip(p).getByTestId("etch-pop")).toHaveAttribute("aria-label", "PIECES TAKEN 42");
+    await expect(p.locator(".dv-strip").getByTestId("etch-pop")).toHaveCount(1);
+  }
+
+  // Bo turns Focus mode on (Settings → 1 V 1; stored on his device): Ann's next capture pops on her screen only.
+  await bo.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  for (const p of [ann, bo]) await expect(p.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
+  if (annWhite) {
+    await play(black, "d8d5", 4);
+    await play(ann, "b1c3", 5);
+    await play(black, "a7a6", 6);
+    await play(ann, "c3d5", 7);
+  } else {
+    await play(white, "d2d3", 5);
+    await play(ann, "e4d3", 6);
+  }
+  await expect(annStrip(ann).getByTestId("etch-pop")).toHaveAttribute("aria-label", "PIECES TAKEN 43");
+  await expect(bo.getByTestId("etch-pop")).toHaveCount(0);
+
+  // Bo taps Ann's pawn: her crown and its etching with the count now; a tap anywhere closes it, and moves nothing.
+  await annStrip(bo).getByTestId("etch-pawn").click();
+  const card = bo.getByTestId("etch-tap");
+  await expect(card).toContainText("Fire & Ice Crown");
+  await expect(card.getByTestId("etch-row")).toContainText("Pieces taken");
+  await expect(card.getByTestId("etch-row")).toContainText("43");
+  const fen = await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen);
+  const box = (await bo.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  await bo.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(card).toHaveCount(0);
+  expect(await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen)).toBe(fen);
+  // (Bo wears none: his pawn is a picture, as before.)
+  await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
 });
