@@ -34582,7 +34582,7 @@ body:has(.lp) {
  * Tap targets on a touch screen (the Dec 17 playtest: quick chat, emoji and Send were 30 px, the power-ups 26 to 30, the
  * scoreboard's tabs 28 tall, Team / All 22, the chat's ⋯ 26 tall and the match's gear 36). About 40 px each, and nothing above
  * them moves: the board keeps its size and place. The headers are 40 px tall (the box under the board gives the 12 px); the
- * power-ups and Team / All keep their look with a 40 px tap box around them; the gear's 44 px box overlaps its old margin.
+ * power-ups, Team / All and the gear keep their look and box with a 40 to 44 px tap box around them.
  */
 @media (hover: none) {
   .qtype-field {
@@ -34633,7 +34633,7 @@ body:has(.lp) {
     border-radius: 0 6px 6px 0;
   }
   .qto button::after,
-  .pu-dot::after {
+  .screen.game.crowd-50 .pu-dot::after {
     content: "";
     position: absolute;
     top: calc(50% - 20px);
@@ -34641,25 +34641,30 @@ body:has(.lp) {
     left: 0;
     right: 0;
   }
-  .pu-row {
+  /* (The power-ups' row and « » in a 50 v 50 only: the boss screens' rows are laid out to the pixel.) */
+  .screen.game.crowd-50 .pu-row {
     gap: 14px;
   }
-  .pu-dot {
+  .screen.game.crowd-50 .pu-dot {
     position: relative;
   }
-  .pu-dot::after {
+  .screen.game.crowd-50 .pu-dot::after {
     left: calc(50% - 20px);
     right: calc(50% - 20px);
   }
-  .history-nav > .nav-btn {
+  .screen.game.crowd-50 .history-nav > .nav-btn {
     height: 40px;
   }
 }
+/* (The gear keeps its 36 px box, Eric's guard in match-menu.spec.ts; its tap box reaches 4 px past it.) */
 @media (hover: none) and (max-width: 899px) {
   .screen.game .mm-more {
-    width: 44px;
-    min-height: 44px;
-    margin: -4px;
+    position: relative;
+  }
+  .screen.game .mm-more::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
   }
 }
 @media (hover: none) and (max-width: 359px) {

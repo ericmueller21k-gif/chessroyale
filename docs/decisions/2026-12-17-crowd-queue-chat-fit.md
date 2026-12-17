@@ -6,4 +6,4 @@ From the Crowd playtest (findings 1, 2, 6, 13); nothing shifts (docs/rules/eric.
   screens: 8 px gaps, the grid no wider than the height left.
 - "View profile ›" has its own line in the queue's small card.
 - Touch (`hover: none`): chat and scoreboard headers and the type bar 40 px; power-ups and Team / All in 40 px tap boxes;
-  a phone's gear 44 px. The box under the board gives the room; the board doesn't move.
+  a phone's gear a 44 px tap box around its 36 px box. The box under the board gives the room; the board doesn't move.
