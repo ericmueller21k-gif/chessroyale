@@ -6,7 +6,7 @@ import { friendsBadge, useFriends } from "../friends.ts";
 import { liveLineParts, useLive } from "../live.ts";
 import { ChessFirst, DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.tsx";
 import { GlobalChat } from "./GlobalChat.tsx";
-import { FriendsBadge, InviteToast } from "./Friends.tsx";
+import { FriendsBadge, FriendToast } from "./Friends.tsx";
 import { AwayNote } from "./AwayNote.tsx";
 import { Pic } from "../home-art/Pic.tsx";
 import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
@@ -336,8 +336,8 @@ export function FrontFrame({ children, page, nav, layer }: { children: Component
       </main>
       {/* (The global chat on every page with the column: it was home's and the town's only, so the queue, 1 v 1's search among them, had none. Nov 7.) */}
       {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={page === "town" ? "TOWN" : page === "autochess" ? "AUTO CHESS" : undefined} />}
-      {/* A new invite: front-door pages only (never over a match, nor in the queue). */}
-      {nav && page !== "queue" && <InviteToast />}
+      {/* A new invite or friend request: front-door pages only (never over a match, nor in the queue). */}
+      {nav && page !== "queue" && <FriendToast />}
       {/* Back from the town for being away (town/afk.ts): "You've been dropped from the town" on home. */}
       {page === "home" && <AwayNote />}
     </div>

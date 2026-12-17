@@ -1,12 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
-import { FRIENDS, type Activity, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
+import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
 import { account, mustSignInToPlayOnline, onAccountChange } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 import { onTradesChange, tradesWaiting } from "./trades.ts";
 
 /**
  * Friends and invites, app side (docs/decisions/2026-10-15-friends-and-invites.md): your friends list as the server keeps it
- * (GET /api/friends), the actions (each answers with the list as it is after it), the toast for a new invite, and
+ * (GET /api/friends), the actions (each answers with the list as it is after it), the toast for a new invite or request, and
  * who's blocked (the chats hide their lines). The list is fetched when your account is known, when the live line says
  * something new arrived for you (`inbox`: no extra polling), and every FRIENDS.refreshMs while a list is on screen.
  */
@@ -49,48 +49,68 @@ export function relationTo(uid: string): Relation {
   return "none";
 }
 
-// ---------------- The new invite's toast ----------------
+// ---------------- The toast: a new invite or friend request ----------------
+
+/** What the toast shows: an invite to a game, or a friend request (Eric, Dec 17: one look for both). */
+export type FriendNotice = { kind: "invite"; inv: InviteEntry } | { kind: "request"; req: FriendRequestEntry };
 
 /**
- * The invite the toast shows: the newest open one not shown yet. It waits for a page that can show it (a front-door
- * page: never over a match or the queue), and only once it's on screen does it count as shown and go after
- * FRIENDS.toastMs (InviteToast calls `toastOnScreen`). It stays in the list until it expires either way.
+ * The toast: the newest open invite not shown yet, or with none, the newest friend request not shown yet. It waits for a page that can
+ * show it (a front-door page: never over a match or the queue), and only once it's on screen does it count as shown and go after
+ * FRIENDS.toastMs (FriendToast calls `toastOnScreen`). It stays in the list until it's answered (or expires) either way.
  */
-let toast: InviteEntry | null = null;
+let toast: FriendNotice | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
-/** Invites already shown as a toast (this visit). */
+/** Invites and requests already shown as a toast (this visit). */
 const toasted = new Set<string>();
 const inviteKey = (i: InviteEntry) => `${i.from}:${i.at}`;
+const requestKey = (r: FriendRequestEntry) => `r:${r.id}:${r.at}`;
+const noticeKey = (n: FriendNotice) => (n.kind === "invite" ? inviteKey(n.inv) : requestKey(n.req));
+/** Whether the notice is still open (the invite unexpired and on your list, the request unanswered). */
+const stillOpen = (n: FriendNotice) =>
+  n.kind === "invite" ? openInvites().some((i) => inviteKey(i) === inviteKey(n.inv)) : (state?.requests ?? []).some((r) => requestKey(r) === requestKey(n.req));
 
-export const inviteToast = () => toast;
+export const friendToast = () => toast;
+/** The toast's invite, if it shows one. */
+export const inviteToast = () => (toast?.kind === "invite" ? toast.inv : null);
 
-/** The toast is on screen showing `inv`: it counts as shown (with any older open invite), and goes in FRIENDS.toastMs. */
-export function toastOnScreen(inv: InviteEntry) {
-  if (toasted.has(inviteKey(inv))) return;
-  for (const i of openInvites()) if (i.at <= inv.at) toasted.add(inviteKey(i));
-  toasted.add(inviteKey(inv));
+/** The toast is on screen showing `n`: it counts as shown (with any older one of its kind), and goes in FRIENDS.toastMs. */
+export function toastOnScreen(n: FriendNotice) {
+  if (toasted.has(noticeKey(n))) return;
+  if (n.kind === "invite") for (const i of openInvites()) if (i.at <= n.inv.at) toasted.add(inviteKey(i));
+  if (n.kind === "request") for (const r of state?.requests ?? []) if (r.at <= n.req.at) toasted.add(requestKey(r));
+  toasted.add(noticeKey(n));
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, FRIENDS.toastMs);
 }
 
+/** The toast goes (its time is up, or it was answered): the next notice waiting, if any, takes its place. */
 export function hideToast() {
-  if (toast) toasted.add(inviteKey(toast));
-  toast = null;
+  if (toast) toasted.add(noticeKey(toast));
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = null;
+  toast = nextNotice();
   emit();
+}
+
+/** The next notice to show: an open invite first (it expires), then a friend request. */
+function nextNotice(): FriendNotice | null {
+  const inv = openInvites().find((i) => !toasted.has(inviteKey(i)));
+  if (inv) return { kind: "invite", inv };
+  const req = (state?.requests ?? []).find((r) => !toasted.has(requestKey(r)));
+  return req ? { kind: "request", req } : null;
 }
 
 function apply(next: FriendsState) {
   state = next;
   status = "on";
   blockedIds = new Set(next.blocked.map((b) => b.id));
-  // The newest open invite not shown yet (the rest wait in the list); the one on screen stays while it's open.
-  const showing = toast && toastTimer && openInvites().some((i) => inviteKey(i) === inviteKey(toast!));
+  // The newest notice not shown yet (the rest wait in the list); the one on screen stays while it's open.
+  const showing = toast && toastTimer && stillOpen(toast);
   if (!showing) {
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = null;
-    toast = openInvites().find((i) => !toasted.has(inviteKey(i))) ?? null;
+    toast = nextNotice();
   }
   emit();
 }
@@ -215,7 +235,7 @@ export const unblockPlayer = (id: string) => act("unblock", { id });
 export const saveFriendSettings = (patch: { invites?: FriendsState["settings"]["invites"]; showOnline?: boolean; dnd?: boolean }) => act("settings", patch);
 /** Declines an invite to you: off your list (and the toast). */
 export function dismissInvite(inv: InviteEntry) {
-  if (toast && inviteKey(toast) === inviteKey(inv)) hideToast();
+  if (toast?.kind === "invite" && inviteKey(toast.inv) === inviteKey(inv)) hideToast();
   return act("dismiss", { id: inv.from });
 }
 
