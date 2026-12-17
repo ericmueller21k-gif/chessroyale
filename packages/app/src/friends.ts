@@ -110,6 +110,11 @@ let inFlight = false;
 let again = false;
 /** When the list last came back (a list opening again soon after doesn't fetch it again). */
 let loadedAt = 0;
+/**
+ * Actions sent (a setting saved, a request answered): a list asked for before one of them may come back after its answer, older
+ * than it, so it's dropped and asked for again (Dec 17: Settings' "No one" turned back to "Everyone" by a load that was already out).
+ */
+let acted = 0;
 
 /** Fetches the list now (once at a time: a call while one is out asks again when it's back). */
 export async function loadFriends(): Promise<void> {
@@ -120,9 +125,11 @@ export async function loadFriends(): Promise<void> {
   }
   inFlight = true;
   const asked = forAccount;
+  const since = acted;
   try {
     const res = await fetch("/api/friends", { credentials: "same-origin" });
-    if (res.ok && asked === forAccount) {
+    if (since !== acted) again = true;
+    else if (res.ok && asked === forAccount) {
       takeAnswer((await res.json()) as FriendsAnswer);
       loadedAt = Date.now();
     }
@@ -195,6 +202,7 @@ onLive(() => {
 // ---------------- Actions ----------------
 
 async function act(action: string, body: object): Promise<void> {
+  acted++;
   const res = await fetch(`/api/friends/${action}`, {
     method: "POST",
     credentials: "same-origin",
