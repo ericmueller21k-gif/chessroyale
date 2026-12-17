@@ -11,7 +11,7 @@ changes odds or money. The two worth doing before merge are 1 (a player sees it 
 - Typecheck: `npm run typecheck`, exit 0.
 - Unit tests, from the root config: core `crates`, `shop`, `spring-magic`, `scoresheets`, `weekly-cup`, `trades`; server `crate-buy`,
   `admin-copies`, `bonus-crate`, `mythic-crate`, `looks-from-locker`, `residents`; app `handbook`, `internal-handbook`,
-  `town-frame-report`, `locker-pick`. 15 files, 303 tests, all pass.
+  `town-frame-report`, `locker-pick`. 16 files, 328 tests, all pass.
 - One note: run from `packages/core` with its own config, `crates.test.ts:484` (100,000 boss-crate opens) timed out once at 5 s under load.
   It takes the same time on `origin/main` (4.8 s vs 4.4 s here, alone), so it isn't from this PR. The root config passes it.
 - CI on the head: `unit`, `chess` and the e2e `plan` were still queued when I looked. No e2e run here, per the brief.
