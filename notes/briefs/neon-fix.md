@@ -4,6 +4,8 @@ You are a fresh helper for the HunChess director. One PR, one branch. Read in or
 1. `CLAUDE.md` and `.claude/LESSONS.md` on your branch; `notes/briefs/tonight-common.md` (branch `claude/director-notes`).
 2. The PR's review packet `notes/review/<packet>.md` and the reviewer's findings `notes/review/neon-<pr>.md` (both on `claude/director-notes`: `git fetch origin claude/director-notes && git show FETCH_HEAD:notes/review/...`).
 
+**Scope (Eric, Dec 17): fix only your PR's lines in `notes/review/triage.md`.** Every other finding: one line in the answer file, "Follow-up: real / not real, why"; don't build it.
+
 The findings come from Gemini ("Neon"), relayed by Eric. Each is a claim to check against the code, not a fact.
 - For each finding: read the code it names, decide real / not real / partly. Fix what is real, on the PR's branch, with a focused test.
   For what is not real, write why with evidence (file:line, a doc link, a test that shows it).

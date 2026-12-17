@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 17:15Z: scope cut to the biggest fixes
+Eric: fix only the biggest things. notes/review/triage.md lists each PR's must-fix lines; brief updated; #1449 helper told. Mediums/lows become follow-up lines.
+
 ## Dec 17, 17:05Z: Neon batch 3 saved (all nine reviewed)
 neon-1452..1455.md, neon-summary.md. Fix queue, one Fable xhigh at a time: #1449 (running) → #1451 → #1453 → #1454 → #1452+#1455 together (one helper: shared Squads pool, fairHoldMs vs requestMs/spotWaitMs, ~lone/~spot dedupe, fallbackTop slots; #1452 merged first, then main merged into #1455) → #1447 → #1450. Neon's merge order: 1450, 1447, 1449, 1448, 1451, 1454, 1453, 1452, 1455.
 
