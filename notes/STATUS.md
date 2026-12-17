@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:33 UTC
+- Eric's Moo & Moon room: a barn aisle from its middle, 3 cow stalls each side (not Wrangler's horses), hay-bale seats, the board on a big hay stack, a cowbell from the rafters; intro: Moon (the star) pops out, smacks the cowbell, it rings, the board beams down UFO style. Chub & Chirp and Sawyer: our call. Relayed to session_01JuCWRvmyUFrEcK4Ys3zm1X; start 3 build helpers from its PLAN.md.
+- #1463 resized (5980cedb); sheets sent to Eric. Friend notices Part 1 sheets sent.
+
 ## Dec 17, 20:31 UTC
 - Merged #1459 (cc6fb32e, 0 flaky). Pushed afb72e49 to #1461 (town-street-load sidekick count 14/16 -> 16/18 for the penguin's two files); town-ranked.spec:97 desktop flaked once on #1461's prior run (search dialog empty 5 s), watch the rerun.
 - Boss audit done (claude/boss-audit-stills 85a1cbc2, REPORT.md); stills sent to Eric. Build helpers started:
