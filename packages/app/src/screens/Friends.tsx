@@ -4,7 +4,7 @@ import { FdButton, BackButton } from "../components/FrontDoor.tsx";
 import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
-import { answerFriend, cancelFriendRequest, findPlayers, inviteMode, keepSearch, keptSearch, openInvites, unblockPlayer, useFriends } from "../friends.ts";
+import { answerFriend, cancelFriendRequest, findPlayers, inviteMode, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
 import { openProfile } from "../profile-nav.ts";
 import { watchLive } from "../live.ts";
 
@@ -35,6 +35,8 @@ export function FriendsScreen({
   // (The live line asks every few seconds while the page is open, as home's does: its inbox count is how a new request or invite
   // reaches this list, and its ?doing= keeps you "On the home screen" for your friends. Fix round, Nov 11.)
   useEffect(() => watchLive(), []);
+  // (Its invites and requests are in the list here, so none shows as a toast on this page, and each counts as seen. Dec 17.)
+  useEffect(() => noticesSeen(), [state]);
   useEffect(() => {
     if (location.pathname !== "/friends") history.replaceState(history.state, "", `/friends${location.search}${location.hash}`);
   }, []);

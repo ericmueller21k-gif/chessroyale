@@ -402,7 +402,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     Eric, Nov 16; requests too since Dec 17, [decision](../decisions/2026-12-17-friend-notices.md)), on top, pushing nothing, for
     `FRIENDS.toastMs`: "<Name> invited you" over "to a Crowd lobby", or "<Name> wants to be friends" over "Friend request"; Decline and
     Accept (into the lobby or party, off your list; or friends). A phone's is under its top bar, the town's included; a computer's is in
-    the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once.
+    the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once. None
+    shows on the friends page: its list has them with their buttons, so they count as seen there (`noticesSeen`).
   - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
     "Show when I'm online". Do Not Disturb: no invites or friend requests reach you, nor show, earlier ones too; senders get the
     "No one" words. While it's on, every join code of a private lobby or party you're in (the lobby's heading and big code, the

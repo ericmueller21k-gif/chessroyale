@@ -211,10 +211,12 @@ test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up
     expect(t.y).toBeGreaterThanOrEqual(live.y + live.height);
   } else expect(t.y).toBeGreaterThanOrEqual(((b) => b.y + b.height)((await bo.page.locator(".fd-top").boundingBox())!));
 
-  // Bo: the request on his friends page; he accepts. Ann is online, on a front-door page.
+  // Bo: the request on his friends page, where no toast shows (the list has it, with its buttons); he accepts. Ann is online, on a
+  // front-door page.
   await openFriends(bo.page);
   const request = bo.page.locator("#fr-requests ~ .fr-list .fr-row", { hasText: `Ann Seek ${tag}` });
   await expect(request).toContainText("wants to be friends", NEWS);
+  await expect(toast).toHaveCount(0);
   await request.getByRole("button", { name: "Accept" }).click();
   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
   await expect(bo.page.locator("#fp-online")).toHaveText("ONLINE · 1");
@@ -351,8 +353,10 @@ test("50 v 50 Party (Eric, Nov 16): seven + seats; a + opens the friends sheet; 
   const box = (await toast.boundingBox())!;
   const vw = bo.page.viewportSize()!.width;
   expect(vw - (box.x + box.width)).toBeLessThan(24);
-  // (A computer: at the very top. A phone: under its top bar, never over its buttons: the fix round of #747.)
-  expect(box.y).toBeLessThan(isComputer() ? 40 : 90);
+  // (A computer: in the right column, under its FRIENDS › and live line (Dec 17). A phone: under its top bar, never over its buttons:
+  // the fix round of #747.)
+  if (isComputer()) expect(box.y).toBeGreaterThanOrEqual(((b) => b.y + b.height)((await bo.page.locator(".rc-online").boundingBox())!));
+  expect(box.y).toBeLessThan(isComputer() ? 200 : 90);
   const over = await bo.page.evaluate(([x, y, w, h]) => [...document.querySelectorAll(".fd-top button")].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.right > x && r.left < x + w && r.bottom > y && r.top < y + h; }).map((b) => b.getAttribute("aria-label") ?? b.textContent), [box.x, box.y, box.width, box.height] as const);
   expect(over).toEqual([]);
   // (On top: what's at its middle is the notice itself, never the page under it.)

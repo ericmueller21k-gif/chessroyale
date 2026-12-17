@@ -336,8 +336,9 @@ export function FrontFrame({ children, page, nav, layer }: { children: Component
       </main>
       {/* (The global chat on every page with the column: it was home's and the town's only, so the queue, 1 v 1's search among them, had none. Nov 7.) */}
       {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={page === "town" ? "TOWN" : page === "autochess" ? "AUTO CHESS" : undefined} />}
-      {/* A new invite or friend request: front-door pages only (never over a match, nor in the queue). */}
-      {nav && page !== "queue" && <FriendToast />}
+      {/* A new invite or friend request: front-door pages only (never over a match, nor in the queue; nor on the friends page, whose
+          list shows them). */}
+      {nav && page !== "queue" && page !== "friends" && <FriendToast />}
       {/* Back from the town for being away (town/afk.ts): "You've been dropped from the town" on home. */}
       {page === "home" && <AwayNote />}
     </div>

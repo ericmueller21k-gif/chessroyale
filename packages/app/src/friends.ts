@@ -93,6 +93,20 @@ export function hideToast() {
   emit();
 }
 
+/**
+ * The friends page is open: every open invite and request is in its list with its buttons, so none shows as a toast there and each
+ * counts as seen (Eric's director, Dec 17: the toast covered the page's search box on a phone).
+ */
+export function noticesSeen() {
+  for (const i of openInvites()) toasted.add(inviteKey(i));
+  for (const r of state?.requests ?? []) toasted.add(requestKey(r));
+  if (!toast) return;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = null;
+  toast = null;
+  emit();
+}
+
 /** The next notice to show: an open invite first (it expires), then a friend request. */
 function nextNotice(): FriendNotice | null {
   const inv = openInvites().find((i) => !toasted.has(inviteKey(i)));
