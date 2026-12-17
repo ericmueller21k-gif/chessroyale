@@ -50,7 +50,7 @@
   "full": [
     "package.json",
     "package-lock.json",
-    "packages/server/src/e2e-sql.ts", "packages/server/src/purchases.ts", "packages/server/src/identity.ts",
+    "packages/server/src/e2e-sql.ts", "packages/server/src/security-headers.ts", "packages/server/src/purchases.ts", "packages/server/src/identity.ts",
     "packages/*/package.json",
     "tsconfig.base.json",
     "e2e/tsconfig.json",
@@ -1055,6 +1055,9 @@
         "packages/app/src/components/DuelRankPill.tsx",
         "packages/app/src/components/CountryFlag.tsx",
         "packages/app/src/components/DuelStage.tsx",
+        "packages/app/src/components/SearchPuzzle.tsx",
+        "packages/app/src/search-puzzles.ts",
+        "packages/app/src/search-puzzles.json",
         "packages/app/src/components/DuelVote.tsx",
         "packages/app/src/components/VoteZoneHits.tsx",
         "packages/app/src/components/RankEmblem.tsx",

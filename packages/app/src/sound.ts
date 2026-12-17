@@ -1020,6 +1020,8 @@ export type SoundName =
   | "sawyerBigSaw"
   | "sawyerHop"
   | "sawyerRejoin"
+  | "sawyerKick"
+  | "sawyerCheer"
   // Wrangler (a raid boss, the cowboy pig): synthesised, see characters/pig-sounds.ts.
   | "pigWhirl"
   | "pigThrow"
@@ -1038,6 +1040,7 @@ export type SoundName =
   | "pigClatter"
   | "pigJingle"
   | "pigPop"
+  | "pigOof"
   // The Hidden Boss (admins only, for now): synthesised, see characters/recluse-sounds.ts.
   | "recluseFlip"
   | "recluseShut"
@@ -1550,6 +1553,8 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   sawyerBigSaw: sawyer("bigsaw"),
   sawyerHop: sawyer("hop"),
   sawyerRejoin: sawyer("rejoin"),
+  sawyerKick: sawyer("kick"),
+  sawyerCheer: sawyer("cheer"),
   pigWhirl: pig("whirl"),
   pigThrow: pig("throw"),
   pigCatch: pig("catch"),
@@ -1566,6 +1571,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   pigClatter: pig("clatter"),
   pigJingle: pig("jingle"),
   pigPop: pig("pop"),
+  pigOof: pig("oof"),
   recluseFlip: recluse("flip"),
   recluseShut: recluse("shut"),
   recluseRustle: recluse("rustle"),
@@ -1966,6 +1972,8 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   sawyerBigSaw: [["sawyer", "bigsaw"]],
   sawyerHop: [["sawyer", "hop"]],
   sawyerRejoin: [["sawyer", "rejoin"]],
+  sawyerKick: [["sawyer", "kick"]],
+  sawyerCheer: [["sawyer", "cheer"]],
   pigWhirl: [["pig", "whirl"]],
   pigThrow: [["pig", "throw"]],
   pigCatch: [["pig", "catch"]],
@@ -1982,6 +1990,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   pigClatter: [["pig", "clatter"]],
   pigJingle: [["pig", "jingle"]],
   pigPop: [["pig", "pop"]],
+  pigOof: [["pig", "oof"]],
   recluseFlip: [["recluse", "flip"]],
   recluseShut: [["recluse", "shut"]],
   recluseRustle: [["recluse", "rustle"]],
