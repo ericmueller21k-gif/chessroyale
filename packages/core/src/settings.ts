@@ -5306,6 +5306,31 @@ export const TRADES = {
 } as const;
 
 /**
+ * Scoresheets (item trackers; Eric, Dec 14-17; notes/briefs/item-trackers.md "THE DESIGN NOW"; core scoresheets.ts,
+ * docs/areas/scoresheets.md): etchings on a copy that count what you do in games. One buy, the Forge from the town shop's blacksmith
+ * walrus, gives a random tier; a crate opening of a forgeable item may come with one. Built behind `enabled` (off: only admins).
+ */
+export const TRACKERS = {
+  /** The switch. Off: only admin accounts buy and use forges and see etchings counted; crate openings roll none for anyone else. */
+  enabled: false,
+  /** The Forge's one price, in coins (earned coins first, as every coin buy). */
+  forgePrice: 500,
+  /** The Forge's tier odds, out of 100 (a paid random reward: shown wherever it's sold, as crates' odds are). Also a crate etching's. */
+  tierOdds: { silver: 60, gold: 28, platinum: 10, transcendent: 2 },
+  /** The chance a crate opening's forgeable item comes with an etching of its own (the item's crate slot; tier by `tierOdds`). */
+  crateChance: 0.25,
+  /** Slots an item shows: the crate's one and two forged singles, or a forged Transcendent taking all three (so up to 4/3 with a crate one). */
+  slots: 3,
+  /** A copy a forge was used on waits this long from then before it can be traded (coins bought with money can't leave through it). */
+  forgedTradeDays: 30,
+  /**
+   * How long each game's counts stay listed by game (etching_games), so a person's ban can take back what the banned player's games
+   * added; after this they're folded into each etching's total and can't be taken back. Longer than a review takes (the lock reads 30 days).
+   */
+  voidDays: 90,
+} as const;
+
+/**
  * Quick chat in matches and in the lobby before them (preset phrases and emoji only; see DECISIONS.md, "Quick chat
  * in matches" and "Lobby chat"). The server enforces the limits; the app mirrors them to gray out its buttons.
  */
