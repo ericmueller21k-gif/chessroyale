@@ -1872,6 +1872,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 06:28Z — Scoresheets part 4 merged; #1445 testing
+
+- #1444 merged as 4fff07df (1441/0/0, delta review can merge). Main run + deploy watched. All 4 Scoresheets parts are on main; `TRACKERS.enabled` still off (admins only) until Eric tries it.
+- #1445 (Eric: the forge reveal as one centered column with a big shimmering tier; the walrus's Forge tag over his head): main merged in, head 9a6eb215, CI running. Light lane.
+- Accepted: 5-row quests card scrolls on phones; toast names the Forge Crate even when switched off.
+
 ## Dec 17 05:46Z — #1444 review in; fix round running
 
 - Review (archived): no High; Medium = quests card overflow (mostly predates, "Got it" scrolls below the fold); Lows: ledger guard, switch-off hides the 'once' row, test switch stuck row, two pop-ups (accepted), Forge farming via throwaway (accepted). Nits.
