@@ -8,7 +8,7 @@ import { unlockAudio } from "./components/Countdown.tsx";
 import { RaceTower } from "./components/RaceTower.tsx";
 import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
-import { bossAlone, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
+import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
 import { exitFor, exitMatch, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
@@ -3233,8 +3233,9 @@ export function App() {
   // board is in the same place when the game begins).
   const tower = ["vote", "play", "scoring", "reveal", "spectating", "final", "watching", "boss", "phaseChange", "simul"].includes(match.phase.kind) && match.standings().length > 0;
   // (Boss alone has no scoreboard at all, Eric, Oct 25: alone, there's nobody to rank; its moves are beside the board. Its
-  // column stays, empty, so the board and the boss keep their places, and Babur's pump its room left of him.)
-  const noTower = !!match.boss && bossAlone(match);
+  // column stays, empty, so the board and the boss keep their places, and Babur's pump its room left of him. A Boss Battle
+  // party's battle the same (aloneFrame; Eric, Dec 17): the boss is the same size with teammates or without.)
+  const noTower = !!match.boss && aloneFrame(match);
   if (!tower)
     return (
       <>

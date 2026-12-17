@@ -28242,6 +28242,46 @@ body.mo-on .mm-scrim {
   color: var(--fd-dim, #8f95a0);
   cursor: default;
 }
+/* A Boss Battle party's battle (`dk-team`; Eric, Dec 17: the boss, your pawn and the God King the same size with teammates or without):
+   the teammates stand behind your pawn, one each side and a little higher, as the stage's back platforms stand behind yours, each half
+   your pawn's size, your pawn drawn over their inner edges. They're in your pawn's own box, so they go where it goes and grow with it
+   at every size; nothing else moves or shrinks for them. (A tower party's floor and the Hidden Boss's room keep `dk-party`.) */
+.boss-dock.dk-team > .you-pawn > .you-pawn-bob {
+  z-index: 1;
+}
+.you-pawn > .dk-mates {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--feet) + var(--pw) * 0.12);
+  width: calc(var(--pw) * 0.96);
+  margin-left: calc(var(--pw) * -0.48);
+  justify-content: space-between;
+  gap: 0;
+  z-index: 0;
+}
+.you-pawn > .dk-mates > .dk-mate {
+  width: calc(var(--pw) * 0.42);
+  height: calc(var(--pw) * 0.5);
+}
+.you-pawn > .dk-mates .dk-mate-art {
+  bottom: calc(var(--pw) * -0.05);
+  width: calc(var(--pw) * 0.5);
+  height: calc(var(--pw) * 0.5);
+  margin-left: calc(var(--pw) * -0.25);
+}
+/* (Your own seat's disc under your pawn's base, a little wider than it at any size.) */
+.boss-dock.dk-team > .you-pawn > .pt-disc {
+  bottom: calc(var(--feet) - var(--pw) * 0.045);
+  width: calc(var(--pw) * 0.8);
+  height: calc(var(--pw) * 0.09);
+  margin-left: calc(var(--pw) * -0.4);
+}
+.you-pawn > .dk-mates .dk-mate .pt-disc {
+  bottom: calc(var(--pw) * -0.02);
+  width: calc(var(--pw) * 0.34);
+  height: calc(var(--pw) * 0.07);
+  margin-left: calc(var(--pw) * -0.17);
+}
 /* A phone's strip: under your pawn and the God King, in the room below them (the panel's row: nothing grows). */
 @media (max-width: 899px) and (min-height: 520px) {
   .boss-dock.dk-strip.dk-pawn > .dk-mates {
@@ -28304,6 +28344,26 @@ body.mo-on .mm-scrim {
   }
   .screen.game > .boss-dock.dk-party > .gk-unit.fallen.has-power > .gk-bubble {
     bottom: calc(100% + 8px);
+  }
+  /* (A Boss Battle party's battle, `dk-team`: its figures as Boss alone's, so its chat sits under the moves, 12 px between, its foot
+     12 px over the God King's frame as the moves' is alone (200 px times his size over the board's foot), never beside the figures.) */
+  .screen.game:has(> .boss-dock.dk-team) > .under-board {
+    grid-row: 3;
+    align-self: start;
+    margin-left: 0;
+    translate: calc(13px - 28px - (var(--gk-column) - var(--board-px, 456px)) / 2) 0;
+    --gk-zone: calc(200px * var(--king-k, 1) + 12px);
+    height: calc(var(--board-px, 456px) - var(--mv-h) - 12px - var(--gk-zone));
+    min-height: 0;
+  }
+  /* (900 to 1099 px: its scoreboard and chat box fills that room, its own content never making it taller.) */
+  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) {
+    contain: size;
+  }
+  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) > * {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
   }
   .screen.game > .boss-dock.dk-party > .you-pawn {
     --pw: 92px;
