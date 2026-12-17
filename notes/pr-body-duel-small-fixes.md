@@ -16,8 +16,7 @@ Branch `claude/duel-small-fixes`. Lane: **targeted** (index.html is a shared fou
 - **F14** On a board under 420 px (all phones), the 8 quick lines are two rows of four on your third and second ranks, two squares
   each, one line at 12 px (were 33 × 33 px with 8 px words).
 - **F15** Versus moment: each name has two lines' room, its words at the foot, its size at most a tenth of its column, so names
-  and pills are level at every size (16 letters fit on one line now).
-No new text.
+  and pills are level at every size (16 letters fit on one line now). No new text.
 
 ## Changed checks (old → new)
 - `home-layout.spec.ts` "a phone held sideways…": 844 × 390 covered in both projects → covered on the phone project; on the
