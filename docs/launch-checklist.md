@@ -22,7 +22,7 @@ The launch-day list, in order. Each item links to where it's done. Items marked 
 - [ ] **(session)** Check each known blocker in [ROADMAP.md, "Launch readiness," item 7](../ROADMAP.md) against its own decision file. The engine container's Stockfish 17.1 against the browsers' 19 is still on the list.
 - [ ] **(session)** Write the D1 restore steps and run the staging restore drill (ROADMAP item 6). Neither exists yet. See `RUNBOOK.md`, Gaps, items 1 and 9.
 - [ ] **(session)** Go through every switch in "The launch switches" below and write down, in the launch PR, what each one is set to and why.
-- [ ] **(Eric)** Check the four Cloudflare settings in "Cloudflare settings for hunchess.com" below.
+- [x] **(Eric)** Check the four Cloudflare settings in "Cloudflare settings for hunchess.com" below. Done December 17, 2026.
 
 ## The launch switches
 
@@ -50,10 +50,10 @@ These are all the switches in the code that are set one way for the beta and may
 
 **(Eric)** These four settings are in the Cloudflare dashboard, under the hunchess.com site. Each one makes Cloudflare add a script of its own to the game's pages. The security headers in PR #1451 allow only the game's own scripts, so with any of these on, the added script is blocked and `/admin/ops` fills with `csp` rows. Turn all four off, and search the dashboard for a setting's name if its menu has moved.
 
-- [ ] Bot Fight Mode and JavaScript Detections are off.
-- [ ] Web Analytics' automatic setup is off.
-- [ ] Email Address Obfuscation is off.
-- [ ] Rocket Loader is off.
+- [x] Bot Fight Mode and JavaScript Detections are off.
+- [x] Web Analytics' automatic setup is off.
+- [x] Email Address Obfuscation is off.
+- [x] Rocket Loader is off.
 
 ## The hour before
 
