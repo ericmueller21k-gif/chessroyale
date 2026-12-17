@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:23 UTC
+- Helper session_01JuCWRuAp6rGXxe2FimjgKJ (Opus xhigh, boss lane): the Stranger in solo has the ults the player unlocked in the tower (floor 10/20/30), each once per game, random order. Branch claude/stranger-solo-ults.
+
 ## Dec 17, 20:22 UTC
 - #1460 merged (f9b6dba6, 1442 passed 0 flaky); watcher main-1460.txt.
 - Helper session_01JuCWRtki1hCfpRJhzmrtZ2 (Opus xhigh): Job 1 solo boss shrinks with bot teammates (claude/solo-boss-size); Job 2 solo party = up to 2 bots with skill sliders, friends only in the Battle Tower + one line pointing there (claude/solo-bot-party).
