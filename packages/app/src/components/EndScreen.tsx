@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, divisionTitle, levelOf, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { bossKit, placeFacing } from "../characters/kits.ts";
+import { overShots } from "./BossCharacter.tsx";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { pawnLook } from "../looks.ts";
 import { questRowsBy, questsForYou, questsMovedBy, type QuestMoved } from "../quests.ts";
@@ -90,14 +91,13 @@ function Figure({ name, result, scale }: { name: string; result: EndTone; scale:
   if (!kit) return <BossPortrait boss={{ name, icon: "" }} class="es-portrait" label={name} />;
   const ch = kit.ch;
   const idle = kit.anims.idle ?? "idle";
-  // (A win: their defeat; a loss: their victory, gloating; a draw: smug, or standing.)
-  const beat = result === "win" ? kit.anims.defeat : result === "loss" ? kit.anims.victory : kit.anims.smug;
-  const anim = beat && ch.anims[beat] ? beat : idle;
+  // (A win: their defeat; a loss: their victory, gloating; a draw: smug, or standing. The battle's end screen's rule: overShots.)
+  const { anim, then } = overShots(kit, result === "win" ? "crowd" : result === "loss" ? "boss" : "draw");
   const b = drawnBox(name, ch, idle);
   const { mirror } = placeFacing(kit, ch, "results");
   return (
     <span class={`es-fig${mirror ? " es-mirror" : ""}`} style={{ width: `${(b.right - b.left) * scale}px`, height: `${(b.bottom - b.top) * scale}px` }}>
-      <SpriteAnim ch={ch} anim={anim} then={anim} since={since} class="es-fig-cv" style={{ width: `${ch.w * scale}px`, height: `${ch.h * scale}px`, left: `${-b.left * scale}px`, top: `${-b.top * scale}px` }} />
+      <SpriteAnim ch={ch} anim={anim} then={then} since={since} class="es-fig-cv" style={{ width: `${ch.w * scale}px`, height: `${ch.h * scale}px`, left: `${-b.left * scale}px`, top: `${-b.top * scale}px` }} />
     </span>
   );
 }

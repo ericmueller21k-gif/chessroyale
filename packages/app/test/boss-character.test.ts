@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fenAfter } from "@chessroyale/chess";
-import { bossBeat, hash, material, mood, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
+import { bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
 import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
-import { showing } from "../src/components/BossCharacter.tsx";
+import { overShots, showing } from "../src/components/BossCharacter.tsx";
+import { spriteFrameAt } from "../src/components/BossEffect.tsx";
 import { BOSS_ROSTER, bossInfo } from "@chessroyale/core";
 
 const kit = bossKit("Boingo the Clown")!;
@@ -168,5 +169,27 @@ describe("every boss Eric meets has his three moments (Eric, Nov 28: a strike, a
     expect(kit.ch.anims[rattled]).toBeDefined();
     // (A phone's bar draws `bar` when he has one: the same names there.)
     if (kit.bar) for (const n of [anim("defeat"), kit.loops?.defeat ?? anim("defeat"), rattled]) expect(kit.bar.anims[n], n).toBeDefined();
+  });
+});
+
+// (Dec 17: a tower floor's end screen read only the kit's names for its beats, so 15 of 21 bosses stood idle after every floor.)
+describe("every boss's tower-floor end screen plays the battle's end beat: his defeat when you win, his victory when he wins", () => {
+  it.each(Object.keys(BOSS_KITS))("%s", (name) => {
+    const kit = BOSS_KITS[name]!;
+    const idle = kit.anims.idle ?? "idle";
+    for (const result of ["crowd", "boss", "draw"] as const) {
+      const { anim, then } = overShots(kit, result);
+      if (result !== "draw") expect(anim, result).not.toBe(idle);
+      // The tower floor's figure (SpriteAnim: `anim` once, then `then`) shows what the battle's end screen (`showing`) shows, frame by frame.
+      const beat = { ...overBeat(result), key: "k" };
+      const since = 1_000_000;
+      for (const t of [0, 100, 400, 1000, 2500, 6000, 60_000]) {
+        const a = spriteFrameAt(kit.ch, anim, then, since + t, since);
+        const b = showing(kit, beat, since + t, since);
+        // (A loop's frame runs by the clock on the battle's screen and from the start on the floor's: the same loop, its own phase.)
+        const looped = kit.ch.anims[b.anim]!.loop;
+        expect({ anim: a.anim, frame: looped ? 0 : a.frame }, `${result} at ${t}`).toEqual({ anim: b.anim, frame: looped ? 0 : b.frame });
+      }
+    }
   });
 });
