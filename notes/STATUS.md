@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 17:52Z: #1449 MERGED
+53d9ea54 (Eric approved). #1448 live (main b55c6820: 1441 passed, 0 flaky). Watching main for 53d9ea54. Note: merges need Eric's OK per command (auto-mode classifier).
+
 ## Dec 17, 17:49Z: bloat sweep fired (trig_01GQsE6zLT4vfk2jzjcyLALD)
 Queued: the read-only auditor (medium) starts when the xhigh slot frees, after the Neon fix rounds (#1453 running → #1454 → #1452+#1455 → #1447). Report to notes/pipeline-audit-2026-12-17.md with the Trend table.
 
