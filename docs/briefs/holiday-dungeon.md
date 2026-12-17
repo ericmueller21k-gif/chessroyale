@@ -95,6 +95,16 @@ numbers to fill the gaps (all in settings, so Eric can tune them):
   nothing reloads and the phone isn't drawing two things. If that turns out risky, reloading the dungeon is acceptable (Eric: "it's
   not gonna be bigger than the town"), as long as you come back on the same tile. Say which in the plan.
 
+### Santa's prize: the Claus Crate (Eric, Dec 17)
+
+Beating Santa gives the **Claus Crate**, at most one per account, ever. The director's helper builds the crate itself (`claude/claus-crate`):
+its odds (Santa's Sleigh 10%, a Mythic 20%, a Legendary 70%) and a server function `grantClausCrate(account, matchId)` that grants it once.
+Your part is the match: Eric, "make sure that those matches should probably get run on our server ... just so we can verify no cheating
+... we can worry about the costs later." So **Santa's match is refereed by the server**, not the device's word: the server holds the seed,
+checks every move under his rules, chooses Santa's moves itself, and runs the fair-play check on your moves (`packages/anticheat`) before it
+calls `grantClausCrate`. A flagged win holds the crate for review. Plan this in the Santa PRs (full lane), and say how Santa's moves are chosen on
+the server at his strength (the engine server, `docs/areas/engine.md`).
+
 ## 4. The two-board match (rounds 3 and 6): its own PR, can run in parallel
 
 A new kind of match: **you play two minions at once, on two boards**. Eric suggests a second session builds this alongside the
