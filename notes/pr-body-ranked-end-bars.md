@@ -17,8 +17,7 @@ Branch `claude/ranked-end-bars`. Fixes the Dec 17 ranked playtest's F02, F03, F0
 - Crowd and Squads: a top-tier player's rank before a game stays that tier (`modeRankChange`), so the rank-up no longer opens after
   every game, as it did before this.
 
-**How:** `packages/app/src/end-bars.ts` (new, pure) plans each count's stretches and crossings, XP's levels included. `EndScreen.tsx`
-draws them, and every crossing sets the name, emblem, number and bar in one frame.
+**How:** `packages/app/src/end-bars.ts` (new, pure) plans each count's stretches and crossings (XP's too); `EndScreen.tsx` draws them.
 
 **Checks changed (old → new):** none removed or edited. Added: `packages/app/test/end-bars.test.ts` (16, with a sweep over the ladder),
 a case in `ranked-leaves.test.ts`, and the test "into and out of a top tier…" in `e2e/ranked-tiers.spec.ts` (a division lost frame by
@@ -26,11 +25,8 @@ frame, Transcendent in and out, the unranked spot's words and height, a computer
 `duel-division-down`, `duel-unranked`.
 
 **Tests run:** typecheck clean; unit `end-bars`, `ranked-leaves`, `scenes`, `duel` pass; e2e `ranked-tiers.spec.ts` "a new tier opens
-the rank-up" and the new test, phone and desktop: 4 passed. A per-frame recording of each rank scene at 390: name and number agree on
-every frame.
-
-Stills: branch `claude/ranked-end-bars-stills` (9d4274ae5): key-size sheets of the unranked page (light and dark), into and out of
-Transcendent and a division lost, and the phone end page of every rank scene.
+the rank-up" and the new test, phone and desktop: 4 passed. Recorded per frame at 390, every rank scene's name and number agree.
+Stills: `claude/ranked-end-bars-stills` (9d4274ae5), the key-size sheets and the phone end page of every rank scene.
 
 Lane: targeted (`EndScreen.tsx` is a shared foundation, so the PR's e2e runs every spec). Decision: `docs/decisions/2026-12-17-ranked-end-bars.md`.
 
