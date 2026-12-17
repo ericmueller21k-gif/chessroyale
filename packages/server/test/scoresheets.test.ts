@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { FORGE_LINES, TRACKERS, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, shortOfCoins, tierEtchings, tradeDay } from "@chessroyale/core";
+import { FORGE_CRATE_ID, FORGE_LINES, TRACKERS, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, forgeCrateItems, forgeable, itemDef, shortOfCoins, tierEtchings, tradeDay } from "@chessroyale/core";
 import { createGuest, ensureSchema, grantReward, publicProfile, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, cond, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { lockerState, openCrate } from "../src/locker.ts";
-import { buyForge, useForge } from "../src/scoresheets.ts";
+import { NO_FORGE_CRATE, buyForge, openForgeCrate, seenForgeCrate, useForge } from "../src/scoresheets.ts";
 import { countStatements, etchingsOf, foldEtchings, forgesOf, voidEtchings, wornEtchingsOf } from "../src/scoresheets-store.ts";
 import { duelEntrant } from "../src/ranked.ts";
 import { confirmTrade, oneTrade, openTrade, setOffer, setReady, type TradeCtx } from "../src/trades.ts";
@@ -371,6 +371,72 @@ describe("the screens' reads (part 2, Dec 17): the picker's blocks, a profile's 
     if (!t.ok) throw new Error(t.message);
     expect((await oneTrade(sql, ann, t.trade.id, T0, true))!.etchings).toEqual({ [theirs]: await on(sql, bo, theirs) });
     expect((await oneTrade(sql, ann, t.trade.id, T0, false))!.etchings).toBeUndefined();
+  });
+});
+
+describe("the Forge Crate (the Item Forger quest's, part 4)", () => {
+  const ctx = (now = T0): TradeCtx => ({ now, sessionAt: now - 7 * DAY, isAdmin: () => true });
+  /** Ann with the Forge Crate, as the quest's claim gives it (through the ledger). */
+  async function holder() {
+    const w = await world();
+    const ann = w.ids[0]!;
+    await applyOp(w.sql, (await ledgerAccount(w.sql, ann))!, { id: "test-forge-crate", reason: "test", now: T0, legs: [leg.forgeCrateIn(ann, T0)] });
+    return { ...w, ann, bo: w.ids[1]! };
+  }
+
+  it("opens once, no spin: one forgeable Legendary or Mythic item (never a ride), a copy never tradeable; again, the same copy", async () => {
+    const { sql, ann } = await holder();
+    expect((await lockerState(sql, ann, true)).scoresheets?.crate).toEqual({ status: "ready", notice: true });
+    const r = await openForgeCrate(sql, ann, T0 + 1, true, { rng: () => 0.5 });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.again).toBe(false);
+    expect(forgeCrateItems()).toContain(r.item.def);
+    const d = itemDef(r.item.def)!;
+    expect(["legendary", "mythic"]).toContain(d.tier);
+    expect(d.slot).not.toBe("ride");
+    const row = await sql.first<{ crate: string; no_trade: number; fischer: number }>("SELECT crate, no_trade, fischer FROM items WHERE id = ?", r.item.id);
+    expect(row).toEqual({ crate: FORGE_CRATE_ID, no_trade: 1, fischer: 0 });
+    expect(forgeable(r.item.def, { id: r.item.id, crate: row!.crate, fischer: false })).toBe(true);
+    expect((await lockerState(sql, ann, true)).scoresheets?.blocks[r.item.id]).toBeUndefined();
+    // (Again: the same copy, nothing more.)
+    const again = await openForgeCrate(sql, ann, T0 + 2, true, { rng: () => 0.1 });
+    expect(again).toEqual({ ...r, again: true });
+    expect((await sql.all("SELECT id FROM items WHERE user_id = ?", ann)).length).toBe(1);
+    expect((await lockerState(sql, ann, true)).scoresheets?.crate).toEqual({ status: "opened", notice: true, item: r.item.id });
+    expect(await ledgerMismatches(sql, ann)).toEqual([]);
+  });
+
+  it("two opens at once give one copy; the crate opening's etching roll (when it may roll one) goes in its crate slot", async () => {
+    const { sql, ann } = await holder();
+    const both = await Promise.all([openForgeCrate(sql, ann, T0, true, { etch: true, rng: () => 0 }), openForgeCrate(sql, ann, T0, true, { etch: true, rng: () => 0 })]);
+    expect((await sql.all("SELECT id FROM items WHERE user_id = ?", ann)).length).toBe(1);
+    const r = both[0]!;
+    if (!r.ok) throw new Error(r.message);
+    expect(both[1]).toMatchObject({ ok: true, item: r.item });
+    expect(r.etching).toEqual({ etching: tierEtchings("silver")[0]!.id, tier: "silver" });
+    expect((await on(sql, ann, r.item.id)).map((e) => [e.slot, e.tier])).toEqual([[0, "silver"]]);
+    expect(await ledgerMismatches(sql, ann)).toEqual([]);
+  });
+
+  it("refused with none, and where scoresheets aren't open to the account; its pop-up closes for good", async () => {
+    const { sql, ann, bo } = await holder();
+    expect(await openForgeCrate(sql, bo, T0, true)).toEqual({ ok: false, status: 400, message: NO_FORGE_CRATE });
+    expect(await openForgeCrate(sql, ann, T0, false)).toEqual({ ok: false, status: 403, message: FORGE_LINES.off });
+    await seenForgeCrate(sql, ann, T0 + 5);
+    expect((await lockerState(sql, ann, true)).scoresheets?.crate).toEqual({ status: "ready", notice: false });
+  });
+
+  it("its copy is never tradeable: a trade refuses it, however long it's held", async () => {
+    const { sql, ann, bo } = await holder();
+    await sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?), (?, ?, ?)", ann, bo, T0, bo, ann, T0);
+    const r = await openForgeCrate(sql, ann, T0 - 60 * DAY, true);
+    if (!r.ok) throw new Error(r.message);
+    const t = await openTrade(sql, ann, bo, ctx());
+    if (!t.ok) throw new Error(t.message);
+    expect(await setOffer(sql, ann, t.trade.id, { version: t.trade.version, give: [r.item.id], get: [] }, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.neverLine });
+    const t2 = await openTrade(sql, bo, ann, ctx());
+    if (!t2.ok) throw new Error(t2.message);
+    expect(await setOffer(sql, bo, t2.trade.id, { version: t2.trade.version, give: [], get: [r.item.id] }, ctx())).toMatchObject({ ok: false });
   });
 });
 

@@ -164,8 +164,10 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
   // (Moved quests held back by the gap: the button's opening slides them.)
   const waiting = useRef<Record<string, number> | null>(null);
   const live = useRef(true);
-  // (Whether this fetch's answer has had its one chance to open the overlay by itself.)
+  // (Whether this fetch's answer has had its one chance to open the overlay by itself; `settled`, the same as state, for home's pop-ups
+  // that wait for it: the Item Forger's, Dec 17.)
   const decided = useRef(false);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     live.current = true;
     decided.current = false;
@@ -203,6 +205,7 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
     // (Held back (queueing, another notice, the gap): the old counts stay, so the next opening slides them.)
     if (!pop || (free && !waits)) rememberShown(user, a);
     else if (waits) waiting.current = moved;
+    setSettled(true);
   }, [answer, wait]);
   const reroll = useCallback((id: string) => {
     const got = (a: QuestsAnswer) => {
@@ -230,7 +233,7 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
     }
     setOpen(true);
   }, [answer]);
-  return { answer: answer?.a ?? null, receivedAt: answer?.at ?? 0, open: open && !!answer, from, show, close, reroll };
+  return { answer: answer?.a ?? null, receivedAt: answer?.at ?? 0, open: open && !!answer, from, show, close, reroll, settled };
 }
 
 /**

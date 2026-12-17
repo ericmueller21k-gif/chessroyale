@@ -1,7 +1,7 @@
 import { isAdminCopy } from "./admin-copies.ts";
-import { CRATE_RIDES, isHunchess, itemDef, type ItemSlot } from "./crates.ts";
+import { CRATE_RIDES, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, rollItemColor, type CrateRoll, type ItemSlot } from "./crates.ts";
 import type { Rng } from "./rng.ts";
-import { TRACKERS, WEEKLY_CUP } from "./settings.ts";
+import { FORGE_CRATE_ID, TRACKERS, WEEKLY_CUP } from "./settings.ts";
 import { WELCOME_CRATE_ID } from "./welcome.ts";
 
 /**
@@ -198,6 +198,32 @@ export function rollCrateEtching(rng: Rng, def: string, copy: ForgeCopy): { tier
   const tier = rollForgeTier(rng);
   const etching = rollEtching(rng, tier)!;
   return { tier, etching };
+}
+
+// ---------------- The Forge Crate (the Item Forger quest's, Dec 17) ----------------
+
+/**
+ * What the Forge Crate can hold (Eric, Dec 16 night: "a special crate that contains an item that is etchable ... it's literally any available
+ * one ... No riders in that crate"): every Legendary and Mythic item the crates give (the Mythic Crate's list: the series crates' Legendary
+ * and Mythic items), each as likely, never a ride and never one that can't be forged. The Mythic Crate's secret prize (the Banana Suit)
+ * stays its own (director's call, Dec 17: docs/decisions/2026-12-17-item-forger-quest.md).
+ */
+export function forgeCrateItems(): string[] {
+  const secret = MYTHIC_CRATE.prize?.item;
+  return MYTHIC_CRATE.items.filter((def) => {
+    const d = itemDef(def);
+    return !!d && def !== secret && d.slot !== "ride" && !CRATE_RIDES.includes(def) && forgeable(def, { id: "forge-crate-copy", crate: FORGE_CRATE_ID, fischer: false });
+  });
+}
+
+/** The Forge Crate's item: one of forgeCrateItems evenly, its color by ITEM_COLORS' odds (a second for a two-color item), its purity by the bands. */
+export function rollForgeCrate(rng: Rng): CrateRoll {
+  const pool = forgeCrateItems();
+  const def = evenly(rng, pool);
+  const color = rollItemColor(rng);
+  const roll: CrateRoll = { fischer: false, def, color, blemish: rollBlemish(rng), seed: Math.floor(rng() * 2 ** 31) };
+  if (itemDef(def)?.colors === 2) roll.color2 = rollItemColor(rng);
+  return roll;
 }
 
 /** A tier's share of the Forge (and of a crate etching's tier), out of 1. */

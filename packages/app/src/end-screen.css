@@ -905,6 +905,11 @@
   width: 26px;
   height: 26px;
 }
+/* (The Item Forger's picture, Dec 17: the Forge's dull sword, upright, as tall as a piece here.) */
+.es-q-pic .qo-forge {
+  width: 9px;
+  height: 27px;
+}
 .es-q-text {
   text-align: left;
   display: flex;

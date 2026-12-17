@@ -7,23 +7,26 @@ import { xpDayStart } from "./xp.ts";
  * them, counts each game and pays them (server/quests.ts); the overlay draws what it answers (components/QuestsOverlay.tsx).
  */
 
-/** A quest row's picture: a boss's portrait (a boss quest: a live boss, by name), Squads' pawns, or a piece of the board's set. */
-export type QuestIcon = { kind: "boss"; boss: string } | { kind: "squad" } | { kind: "board"; piece: "knight" | "rook" | "queen" | "pawn" };
+/**
+ * A quest row's picture: a boss's portrait (a boss quest: a live boss, by name), Squads' pawns, a piece of the board's set, or (the Item
+ * Forger, Dec 17) the Forge's dull sword.
+ */
+export type QuestIcon = { kind: "boss"; boss: string } | { kind: "squad" } | { kind: "board"; piece: "knight" | "rook" | "queen" | "pawn" } | { kind: "forge" };
 
 /** One quest as the overlay shows it. */
 export interface QuestView {
   /** This quest's own id (a reroll names it). */
   id: string;
-  /** Daily (two a day, up to three waiting) or the weekly. */
-  period: "daily" | "weekly";
+  /** Daily (two a day, up to three waiting), the weekly, or the Item Forger (Dec 17: held until it's done, shown first among the dailies). */
+  period: "daily" | "weekly" | "once";
   name: string;
   /** What to do, in plain words ("Play 2 Squads games"). */
   goal: string;
   progress: number;
   target: number;
   icon: QuestIcon;
-  /** What finishing it pays (granted the moment it's done, by the server). */
-  reward: { xp: number; crates?: number; keys?: number };
+  /** What finishing it pays (granted the moment it's done, by the server). The Item Forger's: a Forge and the Forge Crate. */
+  reward: { xp: number; crates?: number; keys?: number; forges?: number; forgeCrates?: number };
   /** Its free reroll is there today (an unfinished daily that no reroll dealt today; each daily has its own, Nov 10). */
   canReroll: boolean;
 }
@@ -56,9 +59,9 @@ export interface QuestGame {
   ms: number;
 }
 
-/** A pool's quest by id (daily or weekly), or null: not one (any more). */
+/** A pool's quest by id (daily or weekly, or the Item Forger), or null: not one (any more). */
 export function questDef(id: string): QuestDef | null {
-  return QUESTS.daily.find((q) => q.id === id) ?? QUESTS.weekly.find((q) => q.id === id) ?? null;
+  return QUESTS.daily.find((q) => q.id === id) ?? QUESTS.weekly.find((q) => q.id === id) ?? (id === QUESTS.forger.id ? QUESTS.forger : null);
 }
 
 /**
@@ -156,6 +159,9 @@ export interface QuestPaid {
   boost?: number;
   /** A daily's drop: the Crate Bonus's level-ups it added (LEVEL_CRATE_BONUS.levels). Absent: none. */
   crateBonus?: number;
+  /** The Item Forger's (Dec 17): the Forge and the Forge Crate it gave. Absent: none. */
+  forges?: number;
+  forgeCrates?: number;
 }
 
 /** The XP box's part for a game's quests ("Quest +300", "Quests +600"). */

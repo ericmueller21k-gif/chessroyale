@@ -253,6 +253,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   win only when its win XP went in), so each quest pays once. Its XP is a part of the box ("Quest +300") and can level you up; the quests are in
   the result's rewards (`XpRewards.quests`). Nothing while `PAUSE_REWARDS` is on. Deleting removes
   them; the download has them (store `quests`). The screens: [hub.md](hub.md) (the overlay opens by itself at most once per 12 hours after a close, `QUESTS.autoOpenGapHours`, Nov 24).
+  **The Item Forger** (Dec 17, `QUESTS.forger`, behind `TRACKERS.enabled`): a quest of its own (`quests.period` 'once') every account
+  gets once, first among the dailies until it's done; it pays a Forge and the Forge Crate besides its XP: [scoresheets.md](scoresheets.md).
 - **Squads' placements** (unranked): a result with mode "squads" (placement 1, 2, 3 or 5 of 8 squads) and its reward: crates (Winter
   Crates since Nov 9, in `series_crates`; before, counted in `wallets.crates`; `grantReward`). Its
   coins since Nov 25 are play coins and the placement's bonus, with its XP (above).

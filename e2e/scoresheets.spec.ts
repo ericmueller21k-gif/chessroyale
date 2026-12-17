@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { FORGE_LINES, TRACKERS, etchingDef } from "@chessroyale/core";
-import { BOARD_SEL, asServerAdmin, giveItems, localSql, named, pageAccountId, setCoins, tapInTown, test, watchFor } from "./helpers.ts";
+import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef } from "@chessroyale/core";
+import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 
 /**
  * Scoresheets' screens (Dec 17; docs/areas/scoresheets.md): the walrus's Forge in the town shop, as an admin (TRACKERS.enabled is off until
@@ -96,6 +96,66 @@ test("the walrus's Forge (Dec 17): greyed with why when nothing can be forged; b
   const plate = page.getByTestId("etch-plate");
   await expect(plate).toContainText("1/3");
   await expect(plate.getByTestId("etch-row")).toContainText(named);
+});
+
+test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest complete!\" sends you to the town shop; the Forge Crate opens straight to its item, which can't be traded", { tag: "@phone-only" }, async ({ browser, page }, testInfo) => {
+  test.setTimeout(5 * 60_000);
+  await oneXpDay(6, testInfo);
+  await page.goto("/?nolanding");
+  const me = await pageAccountId(page);
+  await asServerAdmin(page, "ops");
+  // 4 of 5 (the test switch), then a won Boss alone game counted as 12 minutes finishes it.
+  await page.goto("/?debug&pace=quick&win=1&boss=gingerbread&xpgame=12&quests=item-forger:4,warm-up,regular");
+  const names = async () => ((await (await page.request.get("/api/quests")).json()) as { quests: { name: string; progress: number }[] }).quests.map((q) => `${q.name} ${q.progress}`);
+  await expect.poll(names, { timeout: 20_000 }).toEqual([`${QUESTS.forger.name} 4`, "Warm Up 0", "Regular 0"]);
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+  await submitMove(page, "h5f7");
+  await expect(page.locator(".results h1")).toHaveText("Victory!", { timeout: 120_000 });
+  const toast = page.getByTestId("reward-box");
+  await expect(toast).toContainText(`Quest done: ${QUESTS.forger.name} · +1 Forge · +1 Forge Crate`, { timeout: 30_000 });
+  await toast.getByRole("button", { name: "▶ OK" }).click();
+  // Paid once, stored: the forge (from the quest, its tier stored) and the Forge Crate.
+  const [forge] = await localSql<{ tier: string; source: string }>(page, `SELECT tier, source FROM forges WHERE user_id = '${me}'`);
+  expect(forge?.source).toBe("quest");
+  expect(["silver", "gold", "platinum", "transcendent"]).toContain(forge?.tier);
+
+  // Home: the pop-up says what you got and sends you to the blacksmith.
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  const done = page.getByTestId("forger-done");
+  await expect(done).toBeVisible({ timeout: 20_000 });
+  for (const words of ["Quest complete!", `+${QUESTS.forger.xp} XP`, "A Forge", "A Forge Crate", "Take your Forge to the blacksmith in the town shop."]) await expect(done).toContainText(words);
+  await done.getByRole("button", { name: "▶ Go there" }).click();
+  await expect(page.locator("canvas.town-shop-canvas")).toHaveAttribute("data-room", "shop", { timeout: 90_000 });
+  const [seen] = await localSql<{ seen_at: number | null }>(page, `SELECT seen_at FROM forge_crates WHERE user_id = '${me}'`);
+  expect(seen?.seen_at).not.toBeNull();
+
+  // The Forge Crate under Ready to open: no spin, its one item straight on the reveal card, not tradeable.
+  await page.goto("/shop?nolanding");
+  await page.getByRole("tab", { name: "Crates", exact: true }).click();
+  await page.locator(`.forge-crate-row[data-crate="${FORGE_CRATE_ID}"]`).click();
+  const open = page.getByTestId("forge-crate-open");
+  await expect(open.locator(".reveal-card")).toBeVisible({ timeout: 20_000 });
+  await expect(open.locator(".not-tradeable")).toBeVisible();
+  await expect(open.locator(".reveal-desc")).toHaveText("From your Forge Crate. You can forge it at the blacksmith.");
+  const [copy] = await localSql<{ id: string; crate: string; no_trade: number }>(page, `SELECT id, crate, no_trade FROM items WHERE user_id = '${me}' AND crate = '${FORGE_CRATE_ID}'`);
+  expect(copy?.no_trade).toBe(1);
+  await open.getByRole("button", { name: "▶ Done" }).click();
+  await expect(page.locator(`.forge-crate-row[data-crate="${FORGE_CRATE_ID}"]`)).toHaveCount(0);
+
+  // A friend's trade refuses it.
+  const ctx = await browser.newContext();
+  const bo = await ctx.newPage();
+  await bo.goto("/?nolanding");
+  const boId = await pageAccountId(bo);
+  await asServerAdmin(bo, "chat");
+  await localSql(page, `INSERT INTO friends (user_id, friend_id, since) VALUES ('${me}', '${boId}', 1), ('${boId}', '${me}', 1)`);
+  await localSql(page, `UPDATE sessions SET created_at = created_at - ${7 * 86_400_000} WHERE user_id IN ('${me}', '${boId}')`);
+  const t = (await (await page.request.post("/api/trades", { data: { with: boId } })).json()) as { trade: { id: string; version: number } };
+  const offer = await page.request.put(`/api/trades/${t.trade.id}`, { data: { version: t.trade.version, give: [copy!.id], get: [] } });
+  expect(offer.status()).toBeGreaterThanOrEqual(400);
+  expect(((await offer.json()) as { message: string }).message).toBe(TRADE_LINES.neverLine);
+  await ctx.close();
 });
 
 /** A player in a context of their own, on home. */

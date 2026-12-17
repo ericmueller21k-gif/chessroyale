@@ -1,4 +1,5 @@
 import {
+  FORGE_CRATE_ID,
   FORGE_LINES,
   TRACKERS,
   forgeBlock,
@@ -7,14 +8,17 @@ import {
   isEtchTier,
   placeForge,
   rollEtching,
+  rollForgeCrate,
   rollForgeTier,
   shortOfCoins,
+  type CrateRoll,
   type EtchTier,
+  type ItemInstance,
   type Rng,
 } from "@chessroyale/core";
 import { SPEND_RETRY, type Sql } from "./accounts.ts";
 import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type LedgerAccount } from "./ledger.ts";
-import { openingRng } from "./locker.ts";
+import { etchingOf, openEtching, openedItem, openingRng, type OpenedEtching } from "./locker.ts";
 import { applySpend, coinState } from "./purchases.ts";
 import { etchingInsert, etchingsOf, etchingsOn, etchingsRemoved, forgesOf, trackersOpen, type EtchingView, type ForgeView } from "./scoresheets-store.ts";
 
@@ -171,4 +175,58 @@ export async function useForge(
   const answer = await usedForge(sql, user.id, forgeId);
   if (answer) return answer;
   return { ok: false, status: 409, message: op === "refused" && (await firstLeg(sql, useKey(forgeId))) === null ? FORGE_LINES.changed : SPEND_RETRY };
+}
+
+// ---------------- The Forge Crate (the Item Forger quest's, part 4) ----------------
+
+/** Why the Forge Crate couldn't be opened. */
+export const NO_FORGE_CRATE = "You have no Forge Crate to open.";
+
+/** The Forge Crate's open key: one per account, ever (its ledger id). */
+const crateOpenKey = (account: string) => `forge-crate-open:${account}`;
+
+/**
+ * Opens your Forge Crate (once; Eric, Dec 16 night: "it doesn't even need ... a shuffle thing"): one item, evenly from every forgeable
+ * Legendary and Mythic item that isn't a ride (core rollForgeCrate), the server's roll, into your locker as a copy never tradeable
+ * (`items.no_trade`) and forgeable (its crate FORGE_CRATE_ID). With a crate opening's etching roll (`etch`: as every crate open's,
+ * TRACKERS.crateChance; the API decides it as for crates). One ledger op (`forge-crate-open:<ledger id>`), applied only while it's
+ * unopened. Again with it opened: the copy it gave, as stored (`again`). Behind TRACKERS.enabled (off: admins only).
+ */
+export async function openForgeCrate(
+  sql: Sql,
+  userId: string,
+  now: number,
+  admin = false,
+  opts: { etch?: boolean; rng?: Rng } = {},
+): Promise<{ ok: true; roll: CrateRoll; item: ItemInstance; etching?: OpenedEtching; again: boolean } | { ok: false; status: number; message: string }> {
+  if (!trackersOpen(admin)) return { ok: false, status: 403, message: FORGE_LINES.off };
+  const me = await ledgerAccount(sql, userId);
+  if (!me) return { ok: false, status: 400, message: NO_FORGE_CRATE };
+  const op = crateOpenKey(me.account);
+  const row = await sql.first<{ opened_at: number | null }>("SELECT opened_at FROM forge_crates WHERE user_id = ?", userId);
+  if (!row) return { ok: false, status: 400, message: NO_FORGE_CRATE };
+  let again = row.opened_at !== null;
+  if (!again) {
+    const rng = opts.rng ?? openingRng();
+    const roll = rollForgeCrate(rng);
+    const id = newId(9);
+    const etch = etchingOf(rng, { etch: opts.etch === true }, roll, id, FORGE_CRATE_ID);
+    const done = await applyOp(sql, me, {
+      id: op,
+      reason: "forge crate open",
+      now,
+      when: cond("EXISTS (SELECT 1 FROM forge_crates WHERE user_id = ? AND opened_at IS NULL)", userId),
+      legs: [leg.forgeCrateOut(userId, { id, def: roll.def }, now), leg.item(userId, { ...roll, id, noTrade: true }, FORGE_CRATE_ID, now)],
+      ...openEtching(etch, id, now),
+    });
+    again = done !== "applied";
+  }
+  // (Every attempt answers the copy as stored: this one's, or the first's.)
+  const opened = await openedItem(sql, userId, op);
+  return opened ? { ok: true, ...opened, again } : { ok: false, status: 400, message: NO_FORGE_CRATE };
+}
+
+/** The Item Forger's "Quest complete!" pop-up closed, for good (it shows once). */
+export async function seenForgeCrate(sql: Sql, userId: string, now: number): Promise<void> {
+  await sql.run("UPDATE forge_crates SET seen_at = ? WHERE user_id = ? AND seen_at IS NULL", now, userId);
 }

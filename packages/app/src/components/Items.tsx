@@ -2168,6 +2168,63 @@ export function MythicCrateArt() {
   );
 }
 
+/**
+ * The Forge Crate (Dec 17; the Item Forger quest's: core FORGE_CRATE_NAME): the Mythic Crate's shape in forge iron, its gold frame and
+ * corners, on its front a sword point down in an ember's glow and "FORGE" under it. Drawn on the 100 × 100 square, as every crate.
+ */
+export function ForgeCrateArt() {
+  return (
+    <span class="item-art crate-art forge-crate-art">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="fc-crate-body" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4b4f58" />
+            <stop offset="1" stop-color="#16171b" />
+          </linearGradient>
+          <linearGradient id="fc-crate-gold" x1="0" y1="0" x2="1" y2="1">
+            <GoldStops />
+          </linearGradient>
+          <radialGradient id="fc-crate-ember" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#fdba74" stop-opacity="0.95" />
+            <stop offset="0.55" stop-color="#f97316" stop-opacity="0.55" />
+            <stop offset="1" stop-color="#7c2d12" stop-opacity="0" />
+          </radialGradient>
+          <clipPath id="fc-crate-clip">
+            <rect x="4" y="20" width="92" height="68" rx="4" />
+          </clipPath>
+        </defs>
+        <rect x="8" y="30" width="84" height="58" rx="4" fill="url(#fc-crate-body)" {...LINE} />
+        <rect x="4" y="20" width="92" height="14" rx="4" fill="#26272c" {...LINE} />
+        <g fill="none" stroke="url(#fc-crate-gold)" {...lw(2.4)}>
+          <path d="M6 27 H94" />
+          <rect x="12" y="36" width="76" height="47" rx="3" />
+        </g>
+        <circle cx="50" cy="56" r="17" fill="url(#fc-crate-ember)" />
+        {/* (The sword, point down: its pommel, the guard, the blade.) */}
+        <g stroke="#1d1d1f" stroke-linejoin="round" {...lw(1.4)}>
+          <circle cx="50" cy="40.5" r="2.6" fill="url(#fc-crate-gold)" />
+          <rect x="48" y="42.5" width="4" height="6" rx="1" fill="#3f3f46" />
+          <rect x="40" y="48" width="20" height="3.6" rx="1.4" fill="url(#fc-crate-gold)" />
+          <path d="M46.6 51.6 H53.4 V66 L50 72 L46.6 66 Z" fill="#e5e7eb" />
+        </g>
+        <path d="M50 52.5 V69" stroke="#9ca3af" {...lw(1)} />
+        <text x="50" y="80" text-anchor="middle" font-size="8.5" font-weight="900" letter-spacing="2.2" fill="#f2c14e" font-family="ui-monospace, Menlo, Consolas, monospace">
+          FORGE
+        </text>
+        <g fill="url(#fc-crate-gold)" stroke="#1d1d1f" {...lw(1.4)}>
+          <path d="M8 76 V88 H20 V84 H12 V76 Z" />
+          <path d="M92 76 V88 H80 V84 H88 V76 Z" />
+          <path d="M4 30 V20 H16 V24 H8 V30 Z" />
+          <path d="M96 30 V20 H84 V24 H92 V30 Z" />
+        </g>
+        <g clip-path="url(#fc-crate-clip)">
+          <path class="hc-crate-glint" d="M-30 100 L0 100 L40 10 L10 10 Z" fill="#fde7c8" opacity="0" />
+        </g>
+      </svg>
+    </span>
+  );
+}
+
 /** A mystery crate (the bundle's): the HunChess crate's black and gold, its front a gold "?" seal, drawn on the 100 × 100 square. */
 function MysteryCrate({ at }: { at: string }) {
   return (
