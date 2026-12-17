@@ -419,8 +419,12 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   to the engine server (`sampleLone`: the answer's moves, its best first, and `loneExtra` (3) of the quick look's it left out, searched in
   groups past 8 by `serverJudgeAt`). `JUDGES.soloBlame` points or more off (`topLossGap`, losses from each list's own best): a strike, no
   crates for the squads it moved (`loneLie`; a queued reward loses them too, its person sent `placed` again with no reason), and a watch
-  case on the device's account (`loneWhy`, `recordJudgeStrikes`). A reward waits for its squad's sample up to `fairHoldMs`. Tests:
-  `squads-lone.test.ts`. [decision](../decisions/2026-12-17-squads-lone-sample.md).
+  case on the device's account (`loneWhy`, by account: `writeLoneStrikes` writes each as it's found and takes it out, on its own, never
+  with the owner's reward row, which may be long written if they resigned). A reward waits for its squad's sample up to `fairHoldMs`
+  (18 s: longer than the engine server's `requestMs`, 12 s, so a slow answer still comes before the crates are paid). The checks count on
+  Squads' own slice of the day's searches (`ENGINE_SERVER.squadsShare`, a tenth, the row `<day>:squads`; `squadsPool`), never the 50 v
+  50 judges' audits' and never a match's; that slice spent, a check goes unanswered and the answer stands (`squads.checksSpent`). Tests:
+  `squads-lone.test.ts`, `engine-server.test.ts`. [decision](../decisions/2026-12-17-squads-lone-sample.md).
 - **Test controls** (Eric). Admins (ADMIN_EMAILS), or anyone where the Worker variable SQUADS_TEST is "1" (local and
   e2e, never production), while `SQUADS_LOBBY.testControls` is on (`squadsTestAllowed`): `nextRound` in a lobby (the
   rules' `endByMaterial` on the earliest round's matches, the next round 3 s later; in the votes: they close), and a

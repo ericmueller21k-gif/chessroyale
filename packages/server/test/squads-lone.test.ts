@@ -4,18 +4,18 @@
  * play-coins.test.ts, m2), and a placement's crates have a daily cap (SQUADS_LOBBY.rewardsPerDay), checked as the reward is written.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FRONT_DOOR, JUDGES, SQUADS, SQUADS_LOBBY, XP, voteResultMs } from "@chessroyale/core";
+import { ENGINE_SERVER, FRONT_DOOR, JUDGES, SQUADS, SQUADS_LOBBY, XP, voteResultMs } from "@chessroyale/core";
 import type { MoveScore } from "@chessroyale/chess";
 import { squadsVotes } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
-import { type SquadsReward } from "../src/squads-lobby.ts";
+import { newSquadsRecord, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
 import { fallbackTop, loneMovesOf, topLossGap } from "../src/squads-bots.ts";
 import { memoryDb } from "./memory-db.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the Squads room imports it.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
-const { writeReward, writeRewardQueue } = await import("../src/squads-do.ts");
+const { SquadsLobby, loneStrikesWaiting, squadsPool, writeLoneStrikes, writeReward, writeRewardQueue } = await import("../src/squads-do.ts");
 
 const VOTES_MS = FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000 + squadsVotes().length * (SQUADS.voteSeconds * 1000 + voteResultMs(SQUADS));
 
@@ -211,7 +211,8 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     L.core.serverAnswered(samples[1]!.id, answer(L, samples[1]!.id, JUDGES.soloBlame / 100 + 0.01));
     expect(L.core.record.devices[a]!.strikes).toBe(1);
     expect(L.core.record.loneLie?.[mine]).toMatch(/points off the engine server's/);
-    expect(L.core.record.loneWhy?.[a]).toHaveLength(1);
+    // (Kept by her account, to go on its fair-play record on its own: writeLoneStrikes.)
+    expect(L.core.record.loneWhy).toEqual({ ua: [expect.stringMatching(/~lone: one party's answer alone, \d+ points off the engine server's$/)] });
     expect(L.core.record.rewardQueue.find((r) => r.playerId === a)!.crates).toBe(0);
     expect((L.core as unknown as { rewardFor(id: string, p: 1): { crates: number } }).rewardFor(a, 1).crates).toBe(0);
     const told = L.last(a, "placed")!;
@@ -246,7 +247,7 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     expect([...L.core.record.loneChecks![req.id]!.devices].sort()).toEqual([...party].sort());
     L.core.serverAnswered(req.id, answer(L as never, req.id, 0.7));
     for (const id of party) expect(L.core.record.devices[id]!.strikes).toBe(1);
-    for (const id of party) expect(L.core.record.loneWhy?.[id]).toHaveLength(1);
+    for (const account of ["u0", "u1"]) expect(L.core.record.loneWhy?.[account]).toHaveLength(1);
   }, 60_000);
 
   it("topLossGap: losses from each list's own best; a better move the answer left out shows on its best", () => {
@@ -256,22 +257,137 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     expect(topLossGap(mine, [{ move: "c", expected: 0.9 }, { move: "a", expected: 0.2 }, { move: "b", expected: 0.19 }])).toBeCloseTo(70);
   });
 
-  it("the reward writer holds a squad's reward while its sample is out (up to fairHoldMs), and a failed sample's reason opens a watch case", async () => {
-    const { sql, db } = memoryDb();
+  it("the reward writer holds a squad's reward while its sample is out, up to fairHoldMs, which outlasts the engine server's own timeout (the outside review of Dec 17)", async () => {
+    const { sql } = memoryDb();
     await ensureSchema(sql);
     const ann = await signInWithIdentity(sql, (await createGuest(sql, Date.now(), "Ann")).user, "email", "ann@example.com", {}, Date.now());
     const now = Date.now();
     const reward: SquadsReward = { playerId: "p1", userId: ann.id, squadId: 2, placement: 1, coins: 0, crates: 1, recorded: true, queuedAt: now };
-    const rec = { code: "SQUAD", createdAt: now - 60_000, rewardQueue: [reward], loneChecks: { "x~lone": { fen: "", top: [], devices: ["p1"], squads: [2] } }, loneWhy: { p1: ["x~lone: one party's answer alone, 80 points off the engine server's"] } };
+    const out = { "x~lone": { fen: "", top: [], devices: ["p1"], squads: [2] } };
+    const rec = { code: "SQUAD", createdAt: now - 60_000, rewardQueue: [reward], loneChecks: { ...out } };
     expect((await writeRewardQueue(sql, rec, false, false)).written).toBe(0);
-    // Its sample answered: written, and the watch case is there.
+    // A check asked as the reward was queued has the container's whole timeout to answer, and the hold is still on: with room for D1's
+    // count before the search and the write after it (at 12 s against 12 s, a slow answer came after the crates were paid).
+    expect(SQUADS_LOBBY.fairHoldMs).toBeGreaterThanOrEqual(ENGINE_SERVER.requestMs + 3_000);
+    reward.queuedAt = now - ENGINE_SERVER.requestMs - 1_000;
+    expect((await writeRewardQueue(sql, rec, false, false)).written).toBe(0);
+    // Its sample answered: written.
     rec.loneChecks = {} as typeof rec.loneChecks;
     expect((await writeRewardQueue(sql, rec, false, false)).written).toBe(1);
-    const log = db.prepare("SELECT by, reason FROM fairplay_log WHERE user_id = ?").all(ann.id) as { by: string; reason: string }[];
-    expect(log.some((l) => l.by === "judges" && l.reason.includes("points off the engine server's"))).toBe(true);
     // (The hold has an end: a sample still out fairHoldMs after the reward was queued doesn't hold it.)
     const late: SquadsReward = { ...reward, queuedAt: now - SQUADS_LOBBY.fairHoldMs - 1 };
-    const rec2 = { code: "SQUA2", createdAt: now - 60_000, rewardQueue: [late], loneChecks: { "y~lone": { fen: "", top: [], devices: ["p1"], squads: [2] } } };
+    const rec2 = { code: "SQUA2", createdAt: now - 60_000, rewardQueue: [late], loneChecks: { ...out } };
     expect((await writeRewardQueue(sql, rec2, false, false)).written).toBe(1);
+  });
+
+  it("a failed sample's watch case is written on its own: the device's owner resigned early and their row went in long before (the outside review of Dec 17)", async () => {
+    const { L, a, wide: samples, mine } = alone(1);
+    const { sql, db } = memoryDb();
+    await ensureSchema(sql);
+    const ann = await signInWithIdentity(sql, (await createGuest(sql, Date.now(), "Ann")).user, "email", "ann@example.com", {}, Date.now());
+    L.core.record.accounts[a] = ann.id;
+    const log = () => (db.prepare("SELECT by, reason FROM fairplay_log WHERE user_id = ? ORDER BY rowid").all(ann.id) as { by: string; reason: string }[]).filter((l) => l.by === "judges");
+    // She resigns with samples still out; her row is written (no sample holds it past fairHoldMs), and leaves the queue.
+    L.core.message(a, { t: "leave" });
+    const rec = L.core.record;
+    const row = rec.rewardQueue.find((r) => r.playerId === a)!;
+    expect(row).toMatchObject({ resigned: true, squadId: mine });
+    row.queuedAt = L.now - SQUADS_LOBBY.fairHoldMs - 1;
+    expect((await writeRewardQueue(sql, rec, false, false)).written).toBe(1);
+    expect(rec.rewardQueue).toEqual([]);
+    expect(log()).toEqual([]);
+    expect(loneStrikesWaiting(rec)).toBe(false);
+    // The engine server's answer comes after: a gross lie. No row of hers is left to carry it, and the watch case is opened all the same.
+    L.core.serverAnswered(samples[0]!.id, answer(L, samples[0]!.id, 0.7));
+    expect(rec.devices[a]!.strikes).toBe(1);
+    expect(loneStrikesWaiting(rec)).toBe(true);
+    expect(await writeLoneStrikes(sql, rec, Date.now())).toBe(1);
+    expect(log()).toHaveLength(1);
+    expect(log()[0]!.reason).toMatch(/^judge strikes in match .*~lone: one party's answer alone, \d+ points off the engine server's$/);
+    expect((db.prepare("SELECT status FROM fairplay_cases WHERE user_id = ?").get(ann.id) as { status: string }).status).toBe("watch");
+    // Written once: taken out of the record, and a write again of the same notes (a restart before the record was stored) adds nothing.
+    expect(loneStrikesWaiting(rec)).toBe(false);
+    expect(await writeLoneStrikes(sql, rec, Date.now())).toBe(0);
+    const why = log()[0]!.reason.slice(log()[0]!.reason.indexOf(": ") + 2);
+    rec.loneWhy = { [ann.id]: [why] };
+    expect(await writeLoneStrikes(sql, rec, Date.now())).toBe(1);
+    expect(log()).toHaveLength(1);
+    // A second lie found later: its own note.
+    L.core.serverAnswered(samples[1]!.id, answer(L, samples[1]!.id, 0.7));
+    expect(await writeLoneStrikes(sql, rec, Date.now())).toBe(1);
+    expect(log()).toHaveLength(2);
+  }, 60_000);
+
+  it("a strike note whose write fails stays for the next try, and one added during a write isn't lost", async () => {
+    const note = (n: number) => `r0m0/${n}/0~lone: one party's answer alone, 80 points off the engine server's`;
+    const rec = { code: "SQUAD", createdAt: 1, loneWhy: { ua: [note(1)], ub: [note(2)] } as Record<string, string[]> };
+    const wrote: string[] = [];
+    let fail = true;
+    // (recordJudgeStrikes reads the log for the reason first: failing there, or adding ua's second note while its first is being written.)
+    const sql = {
+      first: async (_q: string, user: string) => {
+        if (user === "ub" && fail) throw new Error("D1 is down");
+        if (user === "ua" && !wrote.includes("ua")) rec.loneWhy.ua!.push(note(3));
+        wrote.push(user);
+        return { x: 1 };
+      },
+    } as unknown as Sql;
+    await expect(writeLoneStrikes(sql, rec, 0)).rejects.toThrow("D1 is down");
+    // ua's first note went, its second (added meanwhile) and ub's wait.
+    expect(rec.loneWhy).toEqual({ ua: [note(3)], ub: [note(2)] });
+    fail = false;
+    expect(await writeLoneStrikes(sql, rec, 0)).toBe(2);
+    expect(loneStrikesWaiting(rec)).toBe(false);
+  });
+
+  it("the lobby's object writes the notes with no reward waiting; while their write fails it isn't done, tries again, and never holds a reward up", async () => {
+    const { sql, d1, db } = memoryDb();
+    await ensureSchema(sql);
+    const ann = await signInWithIdentity(sql, (await createGuest(sql, Date.now(), "Ann")).user, "email", "ann@example.com", {}, Date.now());
+    const di = (await createGuest(sql, Date.now(), "Di")).user;
+    const judged = () => (db.prepare("SELECT reason FROM fairplay_log WHERE user_id = ? AND by = 'judges'").all(ann.id) as { reason: string }[]).length;
+    let down = true;
+    // (D1 failing for the fair-play record only: recordJudgeStrikes reads the log for the reason first.)
+    const DB = { ...d1, prepare: (q: string) => (down && q.includes("by = 'judges'") ? (() => { throw new Error("D1 is down"); })() : d1.prepare(q)) } as unknown as D1Database;
+    const puts: string[][] = [];
+    let loading: Promise<unknown> = Promise.resolve();
+    const ctx = {
+      storage: { get: async () => undefined, put: async (k: Record<string, unknown>) => void puts.push(Object.keys(k)), setAlarm: async () => undefined, deleteAlarm: async () => undefined },
+      getWebSockets: () => [],
+      waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined),
+      blockConcurrencyWhile: (fn: () => Promise<unknown>) => (loading = fn()),
+    };
+    const obj = new SquadsLobby(ctx as unknown as DurableObjectState, { DB } as never);
+    await loading;
+    const o = obj as unknown as { record: SquadsRecord | null; writeRewards(): Promise<boolean> };
+    const rec = newSquadsRecord("SQUAD", Date.now(), 7, { auto: true });
+    rec.loneWhy = { [ann.id]: ["r0m0/1/0~lone: one party's answer alone, 80 points off the engine server's"] };
+    rec.rewardQueue = [{ playerId: "p9", userId: di.id, squadId: 3, placement: 5, coins: 0, crates: 0, recorded: true }];
+    o.record = rec;
+    // The note's write fails: not done (the lobby stays, and tries again), but Di's reward went in all the same.
+    expect(await o.writeRewards()).toBe(false);
+    expect(rec.rewardQueue).toEqual([]);
+    expect((db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(di.id) as { n: number }).n).toBe(1);
+    expect(loneStrikesWaiting(rec)).toBe(true);
+    expect(judged()).toBe(0);
+    // The next try, with no reward waiting at all: written, taken out, and the record stored without it.
+    down = false;
+    puts.length = 0;
+    expect(await o.writeRewards()).toBe(true);
+    expect(judged()).toBe(1);
+    expect(loneStrikesWaiting(rec)).toBe(false);
+    expect(puts).toEqual([["lobby"]]);
+    // (Nothing waiting: nothing read or written.)
+    puts.length = 0;
+    expect(await o.writeRewards()).toBe(true);
+    expect(puts).toEqual([]);
+  });
+
+  it("a check of one party's word spends Squads' own slice of the day's searches, never the audits' or a match's", () => {
+    expect(squadsPool("r0m1/3/0~lone")).toBe("squads");
+    expect(squadsPool("r0m1/t/2~spot")).toBe("squads");
+    // (A verdict on two devices' dispute, and a late answer's: a match's, as before.)
+    expect(squadsPool("r0m1/3/0")).toBe("match");
+    expect(squadsPool("r0m1/3/0~late")).toBe("match");
   });
 });

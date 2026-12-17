@@ -194,7 +194,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   still with the judge (`fairOpen`, `writeRewardQueue`), so a match's last half goes in with it. **A lone party's bot work** (Dec 17,
   [2026-12-17-squads-lone-sample.md](../decisions/2026-12-17-squads-lone-sample.md)): a share is sampled on the engine server, and an
   answer `JUDGES.soloBlame` points or more off strikes the device, takes its squads' crates and opens a watch case by "judges" on its
-  account (`loneWhy`, with its result: [squads.md](squads.md), "One party's word").
+  account (`loneWhy`, written on its own by `writeLoneStrikes`, so a resigner's is recorded too: [squads.md](squads.md), "One party's
+  word").
 - **Someone who resigns mid-match** (or is gone too long) has their match's signals recorded with their result as
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.

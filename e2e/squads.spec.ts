@@ -181,7 +181,8 @@ test("fair play (Dec 2): a real lobby's picks are judged on another player's dev
   ann.send({ t: "leave" });
   const me = (await (await fetch(`${base}/api/me`, { headers: { cookie: ca ?? "" } })).json()) as { user: { id: string } };
   const rows = () => localSql<{ lobby: string; mode: string; moves: string }>(page, "SELECT lobby, mode, moves FROM fairplay_matches WHERE user_id = ?", me.user.id);
-  await expect.poll(async () => (await rows()).length, { timeout: 20_000 }).toBe(1);
+  // (Past the hold itself, 18 s since Dec 17, with room: a device that never answered would have her row wait that long.)
+  await expect.poll(async () => (await rows()).length, { timeout: 30_000 }).toBe(1);
   const [row] = await rows();
   const moves = JSON.parse(row!.moves) as FairMove[];
   expect([row!.lobby, row!.mode]).toEqual([lobby, "squads"]);

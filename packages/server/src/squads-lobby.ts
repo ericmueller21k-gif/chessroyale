@@ -438,7 +438,11 @@ export interface SquadsRecord {
   loneChecks?: Record<string, { fen: string; top: MoveScore[]; devices: string[]; squads: number[] }>;
   /** Squads whose lone party's answer the sample found JUDGES.soloBlame points or more off: no crates (rewardFor), the first reason. */
   loneLie?: Record<number, string>;
-  /** Each device's failed samples (at most 5), for its account's fair-play record with its result (squads-do.ts writeReward). */
+  /**
+   * Failed samples' reasons waiting to go on their devices' accounts' fair-play records, by account (at most 5 each): written on their
+   * own as they come and taken out once written (squads-do.ts writeLoneStrikes), never with the owner's reward row, which may have gone
+   * in long before (they resigned early: the outside review of Dec 17).
+   */
   loneWhy?: Record<string, string[]>;
   /** People whose placement reward the daily cap took (SQUADS_LOBBY.rewardsPerDay: its write found today's spent), told so. */
   capped?: Record<string, true>;
@@ -2609,7 +2613,8 @@ export class SquadsCore {
    * The engine server's numbers for a sampled lone answer (sampleLone): JUDGES.soloBlame points or more off them (topLossGap, as the
    * judges count) is a gross lie: each device it rested on gets a strike (botWork.strikes: no more work), the squads that rested on it get no crates
    * (`loneLie`: rewardFor, and any reward of theirs still queued), and it goes on the device's account's fair-play record (`loneWhy`, a
-   * watch case: a person looks). Under the line, or no answer: nothing (the squads stay paid as Eric's rule says).
+   * watch case: a person looks; written on its own, whatever became of the owner's reward row). Under the line, or no answer: nothing
+   * (the squads stay paid as Eric's rule says).
    */
   private loneVerdict(id: string, moves: MoveScore[] | null) {
     const check = this.r.loneChecks?.[id];
@@ -2622,7 +2627,10 @@ export class SquadsCore {
     const why = `${id}: one party's answer alone, ${Math.round(off)} points off the engine server's`;
     for (const d of check.devices) {
       this.strike(d, why);
-      const notes = ((this.r.loneWhy ??= {})[d] ??= []);
+      // (A device with no account has no record to write to.)
+      const account = this.r.accounts[d];
+      if (!account) continue;
+      const notes = ((this.r.loneWhy ??= {})[account] ??= []);
       if (notes.length < 5) notes.push(why);
     }
     for (const sq of check.squads) {

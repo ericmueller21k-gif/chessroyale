@@ -41,7 +41,7 @@ import { createGuest, createSession, ensureSchema, signInWithIdentity } from "..
 import { SESSION_COOKIE } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
 import { JUDGE_BODY_MAX } from "../src/fairplay-duel.ts";
-import { checksCap, countRecluseNoResult, engineHealth, serverAllMovesAt, serverJudgeAt, serverScoreAt, soloCap } from "../src/engine.ts";
+import { checksCap, countRecluseNoResult, engineHealth, serverAllMovesAt, serverJudgeAt, serverScoreAt, soloCap, squadsCap } from "../src/engine.ts";
 failing.max = ENGINE_SERVER.movesMax;
 import { containerSearch } from "../src/fairplay-engine.ts";
 
@@ -344,6 +344,41 @@ describe("the judges' checks' own slice of the day (the review of #1194, M1)", (
     expect(sent).toHaveLength(1);
     // The health view counts both against the day's budget.
     expect((await engineHealth(env, Date.now())).searches).toBe(rest + 1 + checksCap(3000) + 1);
+  });
+
+  it("Squads' checks of one party's word have their own slice (the outside review of Dec 17): a day of lone Squads lobbies never spends the audits', and the audits spent don't stop them", async () => {
+    const { d1, db, usage } = await accountsDb();
+    const env = { ENGINE: {} as never, DB: d1 };
+    const day = new Date().toISOString().slice(0, 10);
+    expect(squadsCap(3000)).toBe(Math.floor(3000 * ENGINE_SERVER.squadsShare));
+    expect(squadsCap(3000)).toBeGreaterThan(0);
+    // Every Squads check of the day asked, and many more (the reviewer's 34 lone lobbies of 30 samples): each on Squads' row alone.
+    for (let i = 0; i < squadsCap(3000); i++) expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "squads")).not.toBeNull();
+    let refused = 0;
+    for (let i = 0; i < 50; i++) expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "squads", () => void refused++)).toBeNull();
+    expect(refused).toBe(50);
+    expect(sent).toHaveLength(squadsCap(3000));
+    expect(usage(`${day}:squads`)).toBe(squadsCap(3000) + 50);
+    // (Never the audits' row, never the day's.)
+    expect(usage(`${day}:audit`)).toBe(0);
+    expect(usage(day)).toBe(0);
+    // 50 v 50's audits have their whole slice still, and a verdict the rest of the day.
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit")).not.toBeNull();
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"])).not.toBeNull();
+    expect(usage(`${day}:audit`)).toBe(1);
+    // The other way: the audits' slice and the rest of the day spent, a Squads check still searches while its own slice lasts.
+    db.prepare("UPDATE engine_usage SET searches = ? WHERE day = ?").run(checksCap(3000), `${day}:audit`);
+    db.prepare("UPDATE engine_usage SET searches = ? WHERE day = ?").run(3000, day);
+    db.prepare("UPDATE engine_usage SET searches = 0 WHERE day = ?").run(`${day}:squads`);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit")).toBeNull();
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"])).toBeNull();
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "squads")).not.toBeNull();
+    // The three slices together are the day's budget, never more: the rest of the day gives up Squads' slice.
+    db.prepare("UPDATE engine_usage SET searches = ? WHERE day = ?").run(3000 - checksCap(3000) - squadsCap(3000) - 1, day);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"])).not.toBeNull();
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"])).toBeNull();
+    // (The health view counts all three rows.)
+    expect((await engineHealth(env, Date.now())).searches).toBe(3000 - checksCap(3000) - squadsCap(3000) + 1 + checksCap(3000) + 1 + 1);
   });
 });
 
