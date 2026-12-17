@@ -902,3 +902,56 @@ test("the world engine piles up nothing off the screen (Dec 8, neon's second aud
   expect(back.parts, `the parts waiting back at the park (${JSON.stringify(back)})`).toBeLessThanOrEqual(16);
   expect(errors).toEqual([]);
 });
+
+test("your pawn and its ride drawn sharp on the street when drawn a little smaller than their pixels (Eric, Dec 17: \"why the fuck is my guy showing up blurry again?\"): his 2000 px window zoomed out draws them 0.94 times, and they're nearest, never filtered (town/sharp.ts SHARP_DOWN)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a computer's window at a pixel ratio of 1");
+  // (Eric's PC: a window 2000 px wide, its height less the browser's bars, at a pixel ratio of 1. Zoomed out, a figure is drawn 0.94
+  // times its picture's pixels; until Dec 17 the street's GPU filtered it from just under its size, and it blurred.)
+  await page.setViewportSize({ width: 2000, height: 1000 });
+  await page.goto("/town?sky=day&snow=0&ride=riding-chirp");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  // (The grey between your pawn's black outline and its white fill across each row, on the screen and in the picture it was drawn
+  // from (battle-tower.spec.ts `sharpness`, the rooms' check), and how many screen pixels a pixel of it took. Nearest, each of its
+  // pixels is copied whole or left out, so the grey is never wider than its own; filtered, a ramp is laid between each pixel and the
+  // next, about a pixel wider.)
+  const read = () =>
+    page.evaluate(async () => {
+      const y = (window as unknown as { __townYouPic: () => { img: HTMLCanvasElement; px: number } | null }).__townYouPic();
+      const box = (window as unknown as { __townRide: () => { you: { ride: string | null; box: { on: boolean; x0: number; y0: number; x1: number; y1: number } } } }).__townRide().you;
+      if (!y || !box.box.on) return null;
+      return { px: y.px, ride: box.ride, box: box.box };
+    });
+  await expect.poll(async () => (await read())?.ride ?? null, { timeout: 20_000 }).toBe("riding-chirp");
+  // (The zoom's glide done: the figure's size steady.)
+  await expect.poll(async () => { const a = (await read())?.px; await page.waitForTimeout(300); return a !== undefined && a === (await read())?.px; }, { timeout: 10_000 }).toBe(true);
+  const r = (await read())!;
+  expect(r.px, "zoomed out at 2000 x 1000, your figure is drawn a little smaller than its pixels").toBeGreaterThan(0.5);
+  expect(r.px).toBeLessThan(1);
+  const left = await canvas(page).evaluate((c) => c.getBoundingClientRect().left);
+  const shot = (await page.screenshot({ clip: { x: left + r.box.x0, y: r.box.y0, width: r.box.x1 - r.box.x0, height: r.box.y1 - r.box.y0 } })).toString("base64");
+  const s = await page.evaluate(async (b64) => {
+    const greys = (d: Uint8ClampedArray, W: number, H: number) => {
+      const out: number[] = [];
+      for (let j = 0; j < H; j++) {
+        let dark = -1;
+        let light = -1;
+        for (let i = 0; i < W; i++) {
+          const o = (j * W + i) * 4;
+          const [R, G, B, A] = [d[o]!, d[o + 1]!, d[o + 2]!, d[o + 3]!];
+          if (A < 250 || Math.abs(R - G) > 9 || Math.abs(G - B) > 9) dark = light = -1;
+          else if (R < 50) ((light >= 0 && out.push(i - light - 1)), (dark = i), (light = -1));
+          else if (R > 235) ((dark >= 0 && out.push(i - dark - 1)), (light = i), (dark = -1));
+        }
+      }
+      return out.length ? out.reduce((a, b) => a + b, 0) / out.length : NaN;
+    };
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const g = new OffscreenCanvas(bmp.width, bmp.height).getContext("2d")!;
+    g.drawImage(bmp, 0, 0);
+    const pic = (window as unknown as { __townYouPic: () => { img: HTMLCanvasElement } }).__townYouPic().img;
+    return { drawn: greys(g.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height), own: greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height) };
+  }, shot);
+  expect(s.drawn, "your pawn's outline on the street").not.toBeNaN();
+  expect(s.drawn, `the grey between your pawn's outline and its fill, drawn ${r.px.toFixed(2)} times its pixels, is never wider than its own (${s.own.toFixed(2)}): never filtered`).toBeLessThanOrEqual(s.own * 1.05);
+});
