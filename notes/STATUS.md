@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 09:50Z: ALL SIX ITEMS BUILT (#1447-#1455), none merged; morning: send Eric notes/review/*, Neon reviews, a fresh helper fixes.
+
 ## Dec 17, 07:17Z: tonight's launch work (Eric picked items 1-6)
 - Merged: #1445 (Forge reveal + walrus tag; main run on ae7df42e being watched), #1446 (language-fit rule).
 - **Nothing merges tonight.** Each item: own branch, own PR (draft), CI green, a review packet for Eric's outside reviewer "Neon"
@@ -1884,7 +1886,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
      (was: load test 1,000 on staging (Opus high; load-test-1000.md; up/run/down, one run, Eric OK'd a small cost).
   4. DONE: security headers → PR #1451 (draft, full-e2e, hold); packet notes/review/3-*. Open for Eric: iOS 15 loses device engines (no 'wasm-unsafe-eval' in Safari 15) vs 'unsafe-eval'; check Bot Fight Mode / Web Analytics injection before merge.
      (was: security headers (Opus xhigh; security-headers.md).
-  5. RUNNING: fair-play gaps (Opus xhigh; fairplay-gaps.md; audit first, up to four branches claude/fp-*).
+  5. DONE: fair-play gaps → #1452 lone word, #1453 host faults, #1454 queue per account, #1455 Squads server top (drafts, full-e2e, hold). #1452+#1455 conflict in 3 files (resolution in packets). Bullet 3 (measured speed) was already done Dec 3 (#1194): mark ROADMAP. Packets notes/review/6-*.
+     (was: fair-play gaps (Opus xhigh; fairplay-gaps.md; audit first, up to four branches claude/fp-*).
 - #1448 run on 0e31fc68: 1440 passed, 0 failed, 1 FLAKY unrelated: e2e/xp.spec.ts:467 (phone), "a tap anywhere but a button skips…" expected +170 got +470 (xp.spec.ts:483). Looks like leftover XP state, not the trade code. Fix at its cause before #1448 merges (rule: merge on 0 flaky).
 - full-e2e label on: trade-reversal, throwaway-emails, security-headers, fp-*.
 
