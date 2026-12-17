@@ -1355,3 +1355,44 @@ test("challenging Boingo in the town (Nov 6): into his Funhouse, the default int
   await backAt(page, stood);
   expect(errors).toEqual([]);
 });
+
+test("challenging Puddles in the town (Dec 17): his own intro in his garden (his line, a seed tossed onto the circle, it sprouts, a bud pops and his table is there, his attack, the flash and the wipe), the battle", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const project = test.info().project.name;
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  await page.goto("/town");
+  await expect(town(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const { confirm } = await toConfirm(page, "gardener", "Puddles");
+  await confirm.getByRole("button", { name: "Fight" }).click();
+  await expect(room(page)).toHaveAttribute("data-room", "gardener", { timeout: 20_000 });
+  const frames: Buffer[] = [];
+  let grabbing = !!SHOTS && project === "phone";
+  const grabbed = (async () => {
+    while (grabbing) frames.push(await page.screenshot({ scale: "css" }));
+  })();
+  type Garden = Intro & { plant: { anim: string; frame: number } | null; seed: boolean };
+  const now = async () => (await intro(page)) as Garden | null;
+  const step = async () => (await now())?.step ?? "";
+  await expect.poll(step, { message: "on their marks: his line", timeout: 15_000, intervals: [50] }).toBe("line");
+  const atLine = (await now())!;
+  expect(atLine).toMatchObject({ layout: "across", line: true, table: false, seed: false, plant: null, facing: { you: -1, boss: 1 } });
+  // The seed tossed onto the circle, its plop, the sprout and the bud; no table until the bud pops.
+  await expect.poll(async () => (await now())?.seed, { message: "the seed flies", intervals: [50] }).toBe(true);
+  await expect.poll(async () => (await now())?.plant?.anim, { message: "the sprout", intervals: [50] }).toBe("sprout");
+  expect((await now())!.table).toBe(false);
+  await expect.poll(async () => (await now())?.plant?.anim, { message: "the bud", intervals: [50] }).toBe("bud");
+  await expect.poll(async () => (await now())?.table, { message: "the table grows from the bud's pop", intervals: [50] }).toBe(true);
+  await clearOfStools(page, atLine.you[1]);
+  // His attack, swung in place; then the default flash and wipe, the battle under it.
+  await expect.poll(step, { message: "he swings", intervals: [50] }).toBe("swing");
+  expect(await now()).toMatchObject({ attack: true, line: false, table: true, plant: null });
+  await expect(page.locator("canvas.boss-wipe")).toHaveAttribute("data-boss", "gardener", { timeout: 10_000 });
+  await expect(page.locator("canvas.boss-wipe")).toHaveAttribute("data-covered", "1");
+  grabbing = false;
+  await grabbed;
+  for (const [i, f] of frames.entries()) writeFileSync(`${SHOTS}/puddles-gif-${String(i).padStart(3, "0")}.png`, f);
+  await expect(page.locator(BOARD_SEL.wrap).first()).toBeVisible({ timeout: 60_000 });
+  expect(errors).toEqual([]);
+});
