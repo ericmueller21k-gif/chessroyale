@@ -82,7 +82,7 @@ const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(
 
 // ---------------- 1 v 1 ----------------
 
-type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch";
+type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive";
 
 /**
  * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
@@ -100,14 +100,15 @@ const ETCHED: Record<"w" | "b", WornEtching[]> = {
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const before = move ? rankView({ games: 40, ladder: move.from }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
-  const etch = step === "etch";
+  const etch = step === "etch" || step === "etchLive";
   const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
   const them: DuelSide = { uid: null, name: "Knightowl", look: etch ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
   const over = step === "win" || step === "loss";
   // (The scoresheets' scene: 3 plies, then all 7 once its listeners hear, so both captures are new to the screen and pop.)
   let played = 3;
   const listeners = new Set<() => void>();
-  if (etch) setTimeout(() => ((played = ETCH_GAME.length), listeners.forEach((l) => l())), 300);
+  // (Live, for the frame budget: the captures 2 s in, the pops then playing out as in a game.)
+  if (etch) setTimeout(() => ((played = ETCH_GAME.length), listeners.forEach((l) => l())), step === "etchLive" ? 2000 : 300);
   const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
   const moves = () => etchMoves() ?? (over ? (step === "win" ? UCI : UCI.slice(0, 6)) : []);
   const sans = () => (etch ? ETCH_SAN.slice(0, played) : over ? (step === "win" ? SAN : SAN.slice(0, 6)) : []);
@@ -448,6 +449,7 @@ export const VIEWS: Record<string, () => VNode> = {
   // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.
   duelEtchPop: () => <DuelScene step="etch" />,
   duelEtchTap: () => <DuelScene step="etch" tap />,
+  duelEtchPopLive: () => <DuelScene step="etchLive" />,
   duelWin: () => <DuelScene step="win" />,
   duelLoss: () => <DuelScene step="loss" />,
   duelDivisionUp: () => <DuelScene step="win" move={RANK_MOVES.division} />,

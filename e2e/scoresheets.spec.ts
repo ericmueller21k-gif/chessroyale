@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FORGE_LINES, TRACKERS, etchingDef } from "@chessroyale/core";
-import { BOARD_SEL, asServerAdmin, giveItems, localSql, named, pageAccountId, setCoins, tapInTown, test } from "./helpers.ts";
+import { BOARD_SEL, asServerAdmin, giveItems, localSql, named, pageAccountId, setCoins, tapInTown, test, watchFor } from "./helpers.ts";
 
 /**
  * Scoresheets' screens (Dec 17; docs/areas/scoresheets.md): the walrus's Forge in the town shop, as an admin (TRACKERS.enabled is off until
@@ -136,8 +136,11 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   for (const p of [ann, bo]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 45_000 });
   const annWhite = (await ann.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w";
   const [white, black] = annWhite ? [ann, bo] : [bo, ann];
-  // (Ann's strip on each screen: her own at the foot, the top one on Bo's.)
+  // (Ann's strip on each screen: her own at the foot, the top one on Bo's. A pop shows for TRACKERS.popMs: watched for from before the
+  // move, so a slow runner never misses one by looking a beat late.)
   const annStrip = (p: Page) => p.locator(p === ann ? ".dv-strip.dv-you" : ".dv-strip.dv-them");
+  const popIn = (p: Page, whose: "ann" | "bo", total?: number) =>
+    `${(p === ann) === (whose === "ann") ? ".dv-strip.dv-you" : ".dv-strip.dv-them"} [data-testid="etch-pop"]${total ? `[aria-label="PIECES TAKEN ${total}"]` : ""}`;
   const play = async (p: Page, uci: string, n: number) => {
     await tapMove(p, uci);
     for (const q of [ann, bo]) await expect.poll(() => q.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[] } } }).duel?.snapshot().moves.length ?? 0)).toBe(n);
@@ -145,19 +148,19 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   await play(white, "e2e4", 1);
   await play(black, "d7d5", 2);
   // Ann's first capture: "PIECES TAKEN 42" in her strip, on both screens; nothing in Bo's.
+  const first = await Promise.all([ann, bo].map((p) => watchFor(p, { hers: { selector: popIn(p, "ann", 42) }, his: { selector: popIn(p, "bo") } })));
   if (annWhite) await play(ann, "e4d5", 3);
   else {
     await play(white, "a2a3", 3);
     await play(ann, "d5e4", 4);
   }
-  for (const p of [ann, bo]) {
-    await expect(annStrip(p).getByTestId("etch-pop")).toHaveAttribute("aria-label", "PIECES TAKEN 42");
-    await expect(p.locator(".dv-strip").getByTestId("etch-pop")).toHaveCount(1);
-  }
+  for (const w of first) await expect.poll(() => w.seen(), { message: "Ann's pop, in her strip only" }).toEqual({ hers: true, his: false });
 
   // Bo turns Focus mode on (Settings → 1 V 1; stored on his device): Ann's next capture pops on her screen only.
   await bo.evaluate(() => localStorage.setItem("brc.focusMode", "1"));
+  // (The first pop gone from both screens first, then watched for again.)
   for (const p of [ann, bo]) await expect(p.getByTestId("etch-pop")).toHaveCount(0, { timeout: 10_000 });
+  const [onAnn, onBo] = await Promise.all([watchFor(ann, { pop: { selector: popIn(ann, "ann", 43) } }), watchFor(bo, { pop: { selector: '[data-testid="etch-pop"]' } })]);
   if (annWhite) {
     await play(black, "d8d5", 4);
     await play(ann, "b1c3", 5);
@@ -167,8 +170,10 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
     await play(white, "d2d3", 5);
     await play(ann, "e4d3", 6);
   }
-  await expect(annStrip(ann).getByTestId("etch-pop")).toHaveAttribute("aria-label", "PIECES TAKEN 43");
-  await expect(bo.getByTestId("etch-pop")).toHaveCount(0);
+  await expect.poll(() => onAnn.seen()).toEqual({ pop: true });
+  // (A beat for Bo's screen to have drawn the move: no pop came.)
+  await bo.waitForTimeout(500);
+  expect(await onBo.seen()).toEqual({ pop: false });
 
   // Bo taps Ann's pawn: her crown and its etching with the count now; a tap anywhere closes it, and moves nothing.
   await annStrip(bo).getByTestId("etch-pawn").click();

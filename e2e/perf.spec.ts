@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { ITEM_DEFS, RECLUSE_PHASE2, adminCopy } from "@chessroyale/core";
+import { ITEM_DEFS, RECLUSE_PHASE2, TRACKERS, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
 import { BOARD_SEL, asAdmin, giveItems, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
@@ -1148,4 +1148,22 @@ test("the Forge on a slow phone (Dec 17): the sword's moment (the rank-up's ligh
   console.log(`The forge's anvil (slowed phone): ${f(a)}`);
   expect(a.p95, "95th percentile frame (ms)").toBeLessThan(50);
   expect(a.slow, "share of dropped frames").toBeLessThan(0.15);
+});
+
+test("the 1 v 1's scoresheet pops on a slow phone (Dec 17): a move read and both strips' pops fading in, holding and out stay within budget", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(2 * 60_000);
+  await page.addInitScript(instrument);
+  const cdp = await page.context().newCDPSession(page);
+  // (The scene's game: 3 plies, then 4 more 2 s in, a capture each side: both strips pop, as in a game.)
+  await page.goto("/?scene=duel-etch-pop-live");
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.locator(".dv-strip").first().waitFor({ timeout: 60_000 });
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await expect(page.getByTestId("etch-pop")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByTestId("etch-pop")).toHaveCount(0, { timeout: TRACKERS.popMs + 5_000 });
+  const s = frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  console.log(`The 1 v 1's pops (slowed phone): ${f(s)}`);
+  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
+  expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
 });

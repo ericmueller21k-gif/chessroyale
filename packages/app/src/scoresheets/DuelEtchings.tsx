@@ -148,7 +148,8 @@ export function EtchPopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void 
  * strip (`from`: the strip's box), under it at the top of the board, over it at the foot. A tap anywhere closes it (and does nothing else).
  */
 export function EtchTapCard({ name, look, list, from, onClose }: { name: string; look: ItemLook | null; list: ReturnType<DuelEtchings["now"]>; from: DOMRect; onClose: () => void }) {
-  useEffect(() => {
+  // (Its listeners in a layout effect, there as soon as it is: .claude/LESSONS.md, "Escapes lost as a pop-up opened".)
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const gone = () => onClose();
     addEventListener("keydown", key);
