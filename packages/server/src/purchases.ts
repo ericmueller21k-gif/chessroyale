@@ -117,6 +117,8 @@ export const PURCHASES_SCHEMA = [
   // Refund everything's counted row holds `claimall:<ref>` (its count's key, once); NULL for the rest. Deleting the account keeps each row
   // as the shared "deleted" account's with only its day and no op_id (refundsErase), as the refunds it records are kept; a row whose batch
   // comes after the delete is written that way (adminLogRow). (Its op_id needs no COLUMNS entry: the table never shipped without it.)
+  // `reason` (Dec 17, PURCHASES_COLUMNS: a trade's reversal, trade-reversal.ts): why, in the admin's own words, for admins alone. It is
+  // never in `detail` and never in "Download my data" (purchasesDownload), and a kept row loses it (refundsErase). NULL for the rest.
   `CREATE TABLE IF NOT EXISTS payments_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at INTEGER NOT NULL,
@@ -175,6 +177,8 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
   { table: "users", column: "buy_notice_off", type: "INTEGER" },
   // The chargeback message (PR 9; the design's section 4): the chargebacks it has been shown for. It shows once while `chargebacks` is more.
   { table: "users", column: "chargeback_seen", type: "INTEGER NOT NULL DEFAULT 0" },
+  // An admin's own words for why (Dec 17: a trade's reversal), read by admins alone: see payments_log above.
+  { table: "payments_log", column: "reason", type: "TEXT" },
 ];
 
 /** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
@@ -770,7 +774,9 @@ export const purchasesDownload = async (sql: Sql, userId: string) => ({
     userId,
   ),
   refunds: await sql.all("SELECT session_id, kind, cents, coins, stripe_ref, status, comment, created_at FROM refunds WHERE user_id = ? ORDER BY created_at, op_id", userId),
-  // (What an admin did to the account's payments, PR 10: what and when, never which admin, as chat moderation's download leaves out who.)
+  // (What an admin did to the account's payments, PR 10: what and when, never which admin, as chat moderation's download leaves out who.
+  // Never `reason` either (Dec 17): an admin's own words for why, which may say what someone else told support. The privacy policy says
+  // the reasons behind moderators' decisions come from a person, by email.)
   adminActions: await sql.all("SELECT at, action, detail FROM payments_log WHERE user_id = ? ORDER BY at, id", userId),
 });
 
@@ -788,8 +794,9 @@ export const refundsErase = (userId: string, keptAs: string): Stmt[] => [
     userId,
   ),
   // (The admins' actions on its payments (PR 10) stay as `keptAs`'s too, with only their day: a refund's exact time is its ledger op's.
-  // Their op_id goes: Refund everything's holds a ledger ref. Their details carry no time of day: payments-admin.ts writes only days.)
-  stmt("UPDATE payments_log SET user_id = ?, at = at - at % 86400000, op_id = NULL WHERE user_id = ?", keptAs, userId),
+  // Their op_id goes: Refund everything's holds a ledger ref. Their details carry no time of day: payments-admin.ts writes only days.
+  // The admin's own words for why go too (Dec 17, `reason`): free text that may be about the person deleting.)
+  stmt("UPDATE payments_log SET user_id = ?, at = at - at % 86400000, op_id = NULL, reason = NULL WHERE user_id = ?", keptAs, userId),
 ];
 
 /** The shared deleted account (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
@@ -823,13 +830,14 @@ export async function eraseOldSales(sql: Sql, now: number): Promise<void> {
  * row again and say what happened in the end. The batch itself checks that the account is still there: one deleted since the action read
  * it (a delete between the read and this batch) gets its row as refundsErase leaves a kept one, the shared deleted account's with only the
  * day and no op_id (PR 10's delta review, finding 1). A row that is the deleted account's already (a kept sale's Refund in full) is written
- * as it is.
+ * as it is. `reason` (Dec 17): the admin's own words for why, kept apart from `detail` because only admins read it ("Download my data"
+ * gives `detail`, never this); a row written for an account deleted meanwhile has none, as refundsErase leaves a kept one.
  */
-export function adminLogRow(by: string, userId: string, action: string, detail: string, now: number, guard: Cond, opId: Cond = cond("NULL")): Stmt {
+export function adminLogRow(by: string, userId: string, action: string, detail: string, now: number, guard: Cond, opId: Cond = cond("NULL"), reason: string | null = null): Stmt {
   const live = userId === DELETED ? cond("1") : cond("EXISTS (SELECT 1 FROM users WHERE id = ?)", userId);
   return stmt(
-    `INSERT INTO payments_log (at, by, user_id, action, detail, op_id)
-     SELECT CASE WHEN live THEN ? ELSE ? END, ?, CASE WHEN live THEN ? ELSE ? END, ?, ?, CASE WHEN live THEN ${opId.sql} END
+    `INSERT INTO payments_log (at, by, user_id, action, detail, op_id, reason)
+     SELECT CASE WHEN live THEN ? ELSE ? END, ?, CASE WHEN live THEN ? ELSE ? END, ?, ?, CASE WHEN live THEN ${opId.sql} END, CASE WHEN live AND ? <> ? THEN ? END
      FROM (SELECT ${live.sql} AS live) WHERE ${guard.sql}`,
     now,
     now - (now % DAY_MS),
@@ -839,6 +847,9 @@ export function adminLogRow(by: string, userId: string, action: string, detail: 
     action,
     detail,
     ...opId.params,
+    userId,
+    DELETED,
+    reason,
     ...live.params,
     ...guard.params,
   );

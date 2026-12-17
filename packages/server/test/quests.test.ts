@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { QUESTS, XP, questDef, questWeekStart, xpDayStart } from "@chessroyale/core";
+import { QUESTS, XP, pickQuests, questDef, questWeekStart, xpDayStart } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -118,6 +118,60 @@ describe("resets and the carry-over cap", () => {
     // (The finished quest itself is gone; a new quest of the same kind may be dealt on a later day.)
     expect(d4.map((q) => q.id)).not.toContain(warmUp);
     expect(d4.slice(0, 2).map((q) => q.name)).toEqual(["Squad Up", "Fifty-Fifty"]);
+  });
+
+  it("the test switch's hold (its route's, Dec 17): a list set just before the XP day turns stays as set after it, so a game that ends then is dealt no other quest and pays none (CI's +470 for +170)", async () => {
+    const { sql } = await world();
+    // The XP day turns at `turn`. A test sets its quests a second before (two dailies no solo boss game can finish, and the weekly),
+    // and its won Boss Battle ends ten seconds after: e2e/xp.spec.ts's game, in CI's run 50003687151 at 08:00 UTC on Dec 17.
+    const turn = xpDayStart(T0) + DAY;
+    const list: [string, number?][] = [["squad-up"], ["fifty-fifty"], ["regular"]];
+    // An account whose new day, with those two dailies waiting, deals "Win a Boss Battle" (one account in six: the deal is seeded by
+    // the account and the day).
+    const id = Array.from({ length: 200 }, (_, i) => `turn-${i}`).find((u) => pickQuests(QUESTS.daily, ["squad-up", "fifty-fifty"], 1, `${u}:${turn}`)[0]?.id === "boss-hunter")!;
+    expect(id).toBeTruthy();
+    await fixedAccount(sql, id, "turn@example.com");
+    const bossWin = (key: string, now: number) => grantXp(sql, id, game(key, "soloBoss", { won: true }, { cap: "solo", now }));
+    const names = async (now: number) => (await quests(sql, id, now)).map((q) => q.name);
+
+    // Held, as the route sets it: the same three quests after the day turns, and the game pays its minutes and its win only.
+    expect(await setTestQuests(sql, id, list.map(([kind]) => ({ kind, progress: 0 })), turn - 1_000, true)).toBe(true);
+    const held = (await bossWin("solo:heldheldheldheldhe", turn + 10_000))!;
+    expect(held.parts).toEqual([{ label: "12 min", xp: 120 }, { label: "Win", xp: 50 }]);
+    expect(await names(turn + 11_000)).toEqual(["Squad Up", "Fifty-Fifty", "Regular"]);
+    expect(await names(turn + 30 * DAY)).toEqual(["Squad Up", "Fifty-Fifty", "Regular"]);
+    expect((await progress(sql, id, turn + 11_000)).Regular).toBe("1/10");
+
+    // Not held (as a player's quests are, and as the switch was): the new day deals the third daily, and the win pays its 300 XP too.
+    await set(sql, id, list, turn - 1_000);
+    const dealt = (await bossWin("solo:dealtdealtdealtdea", turn + 20_000))!;
+    expect(dealt.parts).toEqual([{ label: "12 min", xp: 120 }, { label: "Win", xp: 50 }, { label: "Quest", xp: 300 }]);
+    expect(await names(turn + 21_000)).toEqual(["Squad Up", "Fifty-Fifty", "Boss Hunter", "Regular"]);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("a deal that read the account before the test switch's list was set, and writes after it, deals nothing over the held list (a test reads its quests while the app sets them)", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const list = [{ kind: "warm-up", progress: 2 }, { kind: "squad-up", progress: 0 }, { kind: "regular", progress: 9 }];
+    // The day's first read finds nothing dealt; the switch's batch lands before the deal's own.
+    let raced = 0;
+    const racing: Sql = {
+      run: (q, ...p) => sql.run(q, ...p),
+      first: (q, ...p) => sql.first(q, ...p),
+      all: (q, ...p) => sql.all(q, ...p),
+      batch: async (statements) => {
+        if (!raced++) expect(await setTestQuests(sql, ann.id, list, T0, true)).toBe(true);
+        await sql.batch(statements);
+      },
+    };
+    await ensureQuests(racing, ann.id, T0);
+    expect(raced).toBe(1);
+    const shown = async (now: number) => (await quests(sql, ann.id, now)).map((q) => `${q.name} ${q.progress}`);
+    expect(await shown(T0)).toEqual(["Warm Up 2", "Squad Up 0", "Regular 9"]);
+    // Still held: a later day or week deals nothing either.
+    expect(await shown(T0 + 9 * DAY)).toEqual(["Warm Up 2", "Squad Up 0", "Regular 9"]);
+    expect((await sql.all("SELECT id FROM quests WHERE user_id = ? AND period <> 'once'", ann.id)).length).toBe(3);
   });
 
   it("the weekly resets on Monday at 08:00 UTC, finished or not, and doesn't carry", async () => {
@@ -433,6 +487,8 @@ describe("the API", () => {
       ["Warm Up", 2],
       ["Regular", 0],
     ]);
+    // (Held, Dec 17: the route's list stays as set whatever the day; a later XP day or week deals nothing over it.)
+    for (const later of [DAY, 8 * DAY]) expect((await questsAnswer(sql, ann.id, Date.now() + later)).quests.map((q) => q.name)).toEqual(["Warm Up", "Regular"]);
     // (A quest's drop, Nov 26: none | boost | bonus; anything else is refused.)
     expect((await call(d1, cookie, "/api/quests/test", { quests: [{ kind: "warm-up", drop: "boost" }] }, { TEST_SWITCHES: "1" })).status).toBe(200);
     expect((await call(d1, cookie, "/api/quests/test", { quests: [{ kind: "warm-up", drop: "gold" }] }, { TEST_SWITCHES: "1" })).status).toBe(400);
