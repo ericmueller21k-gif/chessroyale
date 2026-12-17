@@ -11,6 +11,6 @@ party alone with bots is paid its placement crates (Eric, Nov 10) on its own app
   out (`loneExtra`), so a hidden better move shows.
 - `JUDGES.soloBlame` (60) points or more off, as the judges count: a strike on each device it rested on, no crates for the squads it
   moved (a queued reward too; no reason shown), and a watch case on each device's account. Under the line, or no answer: nothing.
-- A reward waits for its squad's sample at most `fairHoldMs` (12 s), as it waits for fair play's picks.
+- A reward waits for its squad's sample at most `fairHoldMs` (12 s).
 
-Cost: about 0.03 cents a search, under 30 a lone lobby (an estimate).
+Cost: about 0.03 cents a search, under 30 a lone lobby (an estimate), on the checks' row of the day (the audits'), never the match row.
