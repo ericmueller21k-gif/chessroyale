@@ -115,7 +115,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board
     (the bot game: the same, with the bot's pawn);
   - **sizes on PLAY's search:** the stage is the window's height: the pawns at most 17% of it (240 px), the board the room left between
-    them and the row (at most 560 px), the row the same four on every device; its versus moment keeps that frame (the line in the
+    them and the row (at most 900 px; right under the pawns, the room left over above the row), the row the same four on every device; its versus moment keeps that frame (the line in the
     puzzle's place, the row greyed), so the pawns never move. A town table's stage keeps the sizes below;
   - **sizes:** each side half the width (the pawn's box a little wider, into the gutter and the gap), never so tall
     that the stage with "Expanding search" and Cancel leaves the screen, at most 320 px (a computer). The space under

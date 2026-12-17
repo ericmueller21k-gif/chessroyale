@@ -23965,17 +23965,18 @@ button.sq-tiny {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* (Right under the pawns: the board grows into the height, and what's left goes under it, above the row.) */
+  justify-content: flex-start;
   gap: 6px;
 }
 .dv-pz-board {
   flex: none;
-  width: min(100cqw, 100cqh - 38px, 560px);
+  width: min(100cqw, 100cqh - 38px, 900px);
 }
 /* (Its line as wide as the board, and never too narrow for the stars and Retry: wider than a really small phone's board.) */
 .dv-pz-head {
   flex: none;
-  width: min(100cqw, max(100cqh - 38px, 250px), 560px);
+  width: min(100cqw, max(100cqh - 38px, 250px), 900px);
 }
 .dv-pz-head {
   display: flex;
@@ -23990,11 +23991,16 @@ button.sq-tiny {
   color: var(--fd-sub);
   white-space: nowrap;
 }
+/* Filled stars solid gold; hollow ones the same star, its outline only. */
 .dv-pz-stars {
   margin-left: 4px;
-  font-size: 15px;
-  letter-spacing: 1px;
+  font-size: 17px;
+  letter-spacing: 2px;
   color: var(--fd-gold-text);
+}
+.dv-pz-hollow {
+  color: transparent;
+  -webkit-text-stroke: 1.3px var(--fd-gold-text);
 }
 .dv-pz-retry {
   display: inline-flex;

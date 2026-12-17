@@ -49,7 +49,7 @@ export function SearchPuzzle({ initial, initialWord }: { initial?: PuzzleState; 
           Difficulty{" "}
           <span class="dv-pz-stars" aria-hidden="true">
             {"★".repeat(stars)}
-            <span class="dv-pz-hollow">{"☆".repeat(5 - stars)}</span>
+            <span class="dv-pz-hollow">{"★".repeat(5 - stars)}</span>
           </span>
         </span>
         <button type="button" class="dv-pz-retry" onClick={retry}>
