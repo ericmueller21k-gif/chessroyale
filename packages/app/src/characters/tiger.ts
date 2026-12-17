@@ -1112,7 +1112,7 @@ const hoops: Anim = lazyAnim(() => ({
   ],
 }));
 
-export const TIGER_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "hop", "place", "cheer", "bigCheer", "wince", "hoops"] as const;
+export const TIGER_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "victoryLoop", "hop", "place", "cheer", "bigCheer", "wince", "hoops"] as const;
 
 export const TIGER: Character = {
   id: "tiger",

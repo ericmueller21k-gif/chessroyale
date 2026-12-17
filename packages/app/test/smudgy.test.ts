@@ -58,7 +58,7 @@ describe("Smudgy (code-drawn pixel art)", () => {
     expect(length(SMUDGY, "camouflage")).toBe(1040);
     expect(length(SMUDGY, "repaint")).toBeGreaterThanOrEqual(1250);
     expect(length(SMUDGY, "repaint")).toBeLessThanOrEqual(1400);
-    for (const n of ["thinking", "smug", "rattled", "victory"]) expect(A[n]!.loop, n).toBe(true);
+    for (const n of ["thinking", "smug", "rattled", "victoryLoop"]) expect(A[n]!.loop, n).toBe(true);
   });
 
   it("leaves a cue frame for every bit of board art", () => {
