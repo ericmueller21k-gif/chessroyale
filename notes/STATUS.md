@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 21:07 ranked playtest (claude/playtest-ranked-stills f226f981, stills/REPORT.md)
+- 18 findings. Fix helpers: ranked-end-bars F02/F03/F07/F13/F17 (session_01JuCWRs94cxEWqUq1N4U51H, xhigh); duel-reconnect F04 (session_01JuCWRu5YqbvAvPV5Nt48SN, xhigh); end-page-sizes F01/F05/F11/F18 (session_01JuCWRsC4xBtPpoN6VzF8LZ); duel-small-fixes F06/F08-F10/F12/F14/F15 (session_01JuCWRvvMzygfQkw6ab5t1U). F16 left (Eric's Dec 13 call). Not settled: long chat messages over 80 chars refused with no counter.
+
 ## Dec 17, 21:05
 - Merged #1462 (flake helper: town-looks:930 is main's), #1463, #1458, #1461; all 0 flaky. Opened #1471 (Boingo intro).
 - Intro review done: blockers = committed .pr-body files on #1467/#1468 (my intro briefs said branch root: write `notes/pr-body-<name>.md` per rules-common in future briefs). Fix+chain helper session_01JuCWRuCWJbyFr4ViwJgMUJ (boingo → babur → puddles); merge #1471, #1467, #1468 in that order.
