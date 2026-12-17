@@ -543,8 +543,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   Magic Carpet, Skateboard, Rocket) joined on Dec 17 as loops (Eric: "every riding thing has a sound";
   [2026-12-17-ride-sounds-every.md](../decisions/2026-12-17-ride-sounds-every.md)). Four were remade the same day after Eric listened:
   the Magic Carpet is a sparkly cloud of high bells and glitter over a soft pad, the Rocket a retro spaceship's engine throbbing
-  "wow, wow" twice a second, the Skateboard a smooth roll with its bearings whirring (no cracks), and the Robo Vac a quiet, steady
-  vacuum drone, 4 dB under the others. Each has a second take (B) for Eric to compare (`ride-sounds.ts --variants`); the game plays A.
+  "wow, wow" twice a second, the Skateboard a bright whir of bearings over a light roll, and the Robo Vac an airy suction rush and
+  motor whine, 4 dB under the others. Each has two takes (`ride-sounds.ts --variants`); Eric's picks: "vacuum and skateboard B, rocket A, Magic Carpet A."
   `packages/app/public/sounds/rides/CREDITS.md` describes every ride's sound. **No ride can ship silent:** every ride is in
   `RIDE_ITEM_DEFS` (crates.ts), whose ids are `RideId`, and `RIDE_SOUND.rides` must have an entry for each one, or the typecheck
   fails. A new ride gets its sound in the same change. The test holds every ride's file under the loudest Eric has OK'd, with nothing

@@ -648,7 +648,8 @@ function shoppingCart(r: number): Buf {
 }
 
 // ---- The crate riders' remakes (Eric, Dec 17, after hearing the first takes: "The skateboard, rocket, carpet, and vacuum all sound
-// like shit"). Two takes of each, A and B: A plays in the game, B is kept to compare (`ride-sounds.ts --variants`).
+// like shit"). Two takes of each, A and B, both kept (`ride-sounds.ts --variants`). Eric's picks, Dec 17: "vacuum and skateboard B,
+// rocket A, Magic Carpet A."
 
 /**
  * A steady sound 1 s long, filtered so it runs into itself with no tick at the wrap: `x` three times over through `filt` (so the filter
@@ -1032,20 +1033,20 @@ const MAKERS: Record<
   "log-roller": { kind: "loop", make: logRoller },
   "pen-pony": { kind: "steps", lengthS: 0.14, count: 4, make: penPony },
   "shopping-cart": { kind: "loop", make: shoppingCart },
-  "robot-vacuum": { kind: "loop", trimDb: 4, make: robotVacuum },
+  "robot-vacuum": { kind: "loop", trimDb: 4, make: robotVacuumB },
   "magic-carpet": { kind: "loop", make: magicCarpet },
-  skateboard: { kind: "loop", make: skateboard },
+  skateboard: { kind: "loop", make: skateboardB },
   rocket: { kind: "loop", make: rocketRide },
 };
 
-/** The second takes (B) of the Dec 17 remakes, for Eric to compare with the game's (A): `ride-sounds.ts --variants`. */
-const TAKE_B: Record<string, (r: number) => Buf> = {
-  "robot-vacuum": robotVacuumB,
-  "magic-carpet": magicCarpetB,
-  skateboard: skateboardB,
-  rocket: rocketB,
+/** Both takes of the Dec 17 remakes (the game plays the one MAKERS names: B for the vacuum and the skateboard, A for the others). */
+const TAKES: Record<string, Record<"A" | "B", (r: number) => Buf>> = {
+  "robot-vacuum": { A: robotVacuum, B: robotVacuumB },
+  "magic-carpet": { A: magicCarpet, B: magicCarpetB },
+  skateboard: { A: skateboard, B: skateboardB },
+  rocket: { A: rocketRide, B: rocketB },
 };
-export const TAKE_B_RIDES = Object.keys(TAKE_B);
+export const TAKE_B_RIDES = Object.keys(TAKES);
 
 // ---- Level.
 
@@ -1115,7 +1116,7 @@ export function rideSynth(
   id: string,
   rate: number,
   stepS = 0.09,
-  take: "A" | "B" = "A",
+  take?: "A" | "B",
 ): {
   kind: "loop" | "steps";
   lengthS: number;
@@ -1124,7 +1125,7 @@ export function rideSynth(
 } | null {
   const m = MAKERS[id];
   if (!m) return null;
-  const raw = (take === "B" ? TAKE_B[id]! : m.make)(rate);
+  const raw = (take ? TAKES[id]![take] : m.make)(rate);
   const lengthS = m.lengthS ?? 1.2;
   // (Leveled by what's heard: a loop's 1 s, or a walk of 12 squares.)
   const heard =
