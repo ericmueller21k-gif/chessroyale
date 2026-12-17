@@ -656,11 +656,6 @@ export const CHALLENGE_FEEL = {
    * however many landed); held covered at least `holdMinMs` (longer while the match loads); a brush stroke sweeps it away across the
    * screen over `wipeMs`, its band of paint `strokeW` of the screen wide. Never stuck: every phase goes by the clock.
    */
-  /**
-   * Boingo's intro (Dec 17, shops/intros/clown.ts): his nose's honks `honkAt` ms into his line (its "Honk honk!"); the table, dropped
-   * onto his mat, bounces `bounceUp` squares and back over `bounceMs`, twice, a boing each landing.
-   */
-  boingo: { honkAt: [1300, 1650], bounceUp: [0.55, 0.18], bounceMs: [320, 200] },
   smudgy: {
     lineMs: 2500,
     grabMs: 300,
@@ -669,6 +664,11 @@ export const CHALLENGE_FEEL = {
     afterMs: 300,
     splat: { coverMs: 1200, firstGapMs: 150, lastGapMs: 12, perSplat: 2, minR: 0.06, maxR: 0.2, holdMinMs: 250, wipeMs: 500, strokeW: 0.12, splatSounds: 6 },
   },
+  /**
+   * Boingo's intro (Dec 17, shops/intros/clown.ts): his nose's honks `honkAt` ms into his line (its "Honk honk!"); the table, dropped
+   * onto his mat, bounces `bounceUp` squares and back over `bounceMs`, twice, a boing each landing.
+   */
+  boingo: { honkAt: [1300, 1650], bounceUp: [0.55, 0.18], bounceMs: [320, 200] },
   folio: {
     lineMs: 2200,
     backMs: 400,
