@@ -194,7 +194,7 @@ function seenFor(uid: string): Seen | null {
  * Marks the event's pop-up seen for this account on this device (Eric, Dec 17: "that pop-up should never appear again unless you click
  * on it"): it never opens by itself for that event again. `byItself`: it opened by itself now, which starts the week before it may again.
  */
-export function markPopSeen(eventId: string, byItself = true, now = Date.now()) {
+export function markPopSeen(eventId: string, byItself = true, now = serverNow()) {
   const uid = account().profile?.user.id;
   if (!uid) return;
   try {
@@ -232,12 +232,12 @@ export function unseenEvent(l: CupList | null = list, now = serverNow()): string
  * its own"): an unseen event (above), at least `WEEKLY_CUP.popGapDays` since it last opened by itself for this account on this device.
  * Home decides the moment (never over the walkthrough, a search or another notice).
  */
-export function popDue(l: CupList | null, now = serverNow(), at = Date.now()): string | null {
+export function popDue(l: CupList | null, now = serverNow()): string | null {
   if (eventsQuiet()) return null;
   const id = unseenEvent(l, now);
   if (!id) return null;
   const last = seenFor(account().profile?.user.id ?? "")?.at ?? 0;
-  const gone = at - last;
+  const gone = now - last;
   // (A clock set back before the last opening doesn't hold it.)
   return gone >= 0 && gone < WEEKLY_CUP.popGapDays * 86_400_000 ? null : id;
 }
