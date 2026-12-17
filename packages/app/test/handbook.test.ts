@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { TRADES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
+import { TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
-import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
+import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections, scoresheets } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
 import { OLD_FAQ_IDS, PAGE_PATHS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
 import { powersLine } from "../src/power-words.ts";
@@ -431,5 +431,18 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
     } finally {
       T.enabled = false;
     }
+  });
+});
+
+describe("Scoresheets and the Forge (Dec 17): shown once TRACKERS.enabled is on; its numbers come from the settings", () => {
+  it("says the forge's price, the tiers' odds, which items can be forged, the slots and a crate's chance", () => {
+    const body = plainText(parse(scoresheets().body));
+    expect(body).toContain(`${TRACKERS.forgePrice} coins`);
+    expect(body).toContain(`Silver ${TRACKERS.tierOdds.silver}%`);
+    expect(body).toContain(`Transcendent ${TRACKERS.tierOdds.transcendent}%`);
+    expect(body).toContain(FORGE_LINES.block.tier);
+    expect(body).toContain(`${TRACKERS.slots} slots`);
+    expect(body).toContain(`${TRACKERS.crateChance * 100}% chance`);
+    expect(handbookSections().some((s) => s.id === "scoresheets")).toBe(TRACKERS.enabled);
   });
 });

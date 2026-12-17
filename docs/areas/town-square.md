@@ -1074,7 +1074,10 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 - **The room** (Dec 12, `RoomId` "shop", shops.ts `TOWN_SHOP`; art `shops/pawnshop-art.ts`, 10 x 10 like the tower's lobby; scene `pawnshop-scene.ts`:
   side walls, two still shoppers and the display items, all painted as it loads): the board keeper, a little fuzzy polar bear (`pawnkeeper`), behind
   his counter; his card ("Boards", opens at the counter's four squares) is his list (`town/BoardKeeper.tsx`, preview `BoardPreview.tsx`, a chunk of
-  its own); the stalls are "Coming soon", the rest display only. Boards: [shop.md](shop.md). [2026-12-12-town-shop-boards.md](../decisions/2026-12-12-town-shop-boards.md)
+  its own); the King's stall is "Coming soon", the rest display only. Boards: [shop.md](shop.md). [2026-12-12-town-shop-boards.md](../decisions/2026-12-12-town-shop-boards.md)
+  Since Dec 17 the seasonal stall's corner is the walrus's forge (the `forge` piece, its fire four frames), and the walrus
+  (`characters/walrus.ts`) is the room's second keeper (`TOWN_SHOP.aside`, "Forge", on squares 7-8 of row 2, talked to from row 3): his card is
+  the Forge window ([scoresheets.md](scoresheets.md)).
 - Test hooks: `__townAt("shop")`, `__shopShop()`. e2e `town-street.spec.ts` ("the shop on Colosseum Row"), `board-colors.spec.ts` ("the town shop's board keeper"). [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
 
 ## Chandy's Swamp (Nov 16; an admin's town only, as Chandy is admins first)

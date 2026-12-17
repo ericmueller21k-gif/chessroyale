@@ -16,6 +16,12 @@
  * - Something built but not yet on for players is marked "Being tested"; something only planned, "Planned".
  */
 import {
+  TRACKERS,
+  ETCH_TIERS,
+  ETCH_TIER_NAMES,
+  FORGE_LINES,
+  tierChance,
+  tierEtchings,
   RANK_PROTECTION,
   TOWER_SHOP,
   QUICK_CHAT,
@@ -1406,6 +1412,34 @@ After each game the result screen's XP box fills from your old XP to the new, wi
   };
 }
 
+/**
+ * Scoresheets and the Forge (Dec 17; docs/areas/scoresheets.md): every etching by tier, the Forge's price and odds, the slots, a crate's
+ * etching and what counts, every number from TRACKERS and core's catalogue.
+ */
+function scoresheets(): FaqSection {
+  const T = TRACKERS;
+  const p = (x: number) => `${Number((x * 100).toFixed(2))}%`;
+  const tiers = ETCH_TIERS.map((t) => `- **${ETCH_TIER_NAMES[t]}, ${p(tierChance(t))}** (${tierEtchings(t).length}): ${tierEtchings(t).map((e) => e.name).join(", ")}.`).join("\n");
+  return {
+    id: "scoresheets",
+    title: "Scoresheets and the Forge",
+    body: `
+${T.enabled ? "" : "> Being tested: not open to players yet.\n"}
+**An etching on a copy counts one thing its owner does in games while wearing it.** The item's card shows its scoresheet: its etchings, each with its count; a Transcendent one keeps three counts (its piece's captures, its moves and the checks it gave). Counts stay with the copy through trades.
+
+- **The Forge:** the walrus blacksmith in the town shop sells one for ${T.forgePrice} coins (earned coins first). Its tier is rolled when you buy it; the etching itself is rolled when you use it on a copy, evenly from that tier's pool, never one the copy already has. A forge you don't use waits in your inventory ("Gold Forge") and is never tradeable. Not sold for coins where crates can't be (Belgium): a paid random reward.
+- **The tiers and every etching:**
+${tiers}
+- **Which copies:** ${FORGE_LINES.block.tier} Never the Welcome Crate's items or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
+- **Slots:** ${T.slots} a copy. Forged singles take one each, up to two beside the crate's; a forged Transcendent takes all ${T.slots} and replaces every forged etching; a single over a forged Transcendent replaces it; on two forged singles you pick which to replace. A replaced etching's counts are gone. The crate's own etching is never replaced, so a copy can show 4/3.
+- **A crate's etching:** a forgeable item from a crate has a ${p(T.crateChance)} chance of its own, its tier by the Forge's odds. It's the one shown in games.
+- **What counts:** only games our server recorded, against other people, outside private lobbies, not resting on one device's word: ranked 1 v 1 and Weekly Cup games (each move of yours and a win), 50 v 50, online raids and Classic (your picks the crowd played, a win, a boss beaten), and Squads (your own moves, a win). Never solo, bots, the Battle Tower, Boss Battle parties or the test ladder. Only the copies worn when the result is written count.
+- **A ban** takes back what the banned player's games added in the last ${T.voidDays} days, on whatever copy they're on now.
+- **Trading:** a copy a forge was used on waits ${T.forgedTradeDays} days from then before it can be traded.
+`,
+  };
+}
+
 function fairPlay(): FaqSection {
   return {
     id: "fair-play",
@@ -1457,7 +1491,7 @@ function privacyAndTerms(): FaqSection {
 
 /** The FAQ's sections, in order, built from `src` (the game's settings unless a test says otherwise). */
 export function faqSections(src: FaqSources = FAQ_DEFAULTS): FaqSection[] {
-  return [modes(src), scoring(src), bossBrain(src), bossPowers(src), godKing(src), xpAndLevels(src), crates(src), fairPlay(), privacyAndTerms(), credits(src)];
+  return [modes(src), scoring(src), bossBrain(src), bossPowers(src), godKing(src), xpAndLevels(src), crates(src), scoresheets(), fairPlay(), privacyAndTerms(), credits(src)];
 }
 
 /** The line under the title. */

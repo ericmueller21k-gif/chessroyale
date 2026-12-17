@@ -51,6 +51,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Scenes `trade`, `trade-final`, `trade-gift` (scenes.ts) for the sizes page and `key-sizes.mjs`.
   **Reversing a trade** (the Handbook and the terms promise we can put items back and ban the taker): no admin tool yet, so it's done by
   hand in the database (move the copies back, ban the account); the tool is on the list before launch.
+- **Scoresheets' screens** (Dec 17, part 2): the Locker's tile carries a corner mark on a copy with etchings, which never stacks; its preview
+  shows the Scoresheet plate; a crate's reveal shows its etching; each crate's odds panel has an "Etchings" row. [scoresheets.md](scoresheets.md)
 - **Scoresheets** (Dec 17, part 1 of 4, behind `TRACKERS.enabled`: admins only; [scoresheets.md](scoresheets.md)): etchings on a copy
   that count what its owner does in games. The Forge (`POST /api/shop/forge`, 500 coins, earned first, a random tier) and its use
   (`POST /api/locker/forge`); a crate or boss crate opening's forgeable item (Legendary, Mythic, rides, top-spin wins; never Welcome or

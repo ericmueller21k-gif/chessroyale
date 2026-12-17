@@ -3,7 +3,7 @@ import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { BonusRoll, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
@@ -832,6 +832,82 @@ export interface Locker {
    * earned yet), whether a one-time notice is due, and the latest one's ride. Missing from an older server.
    */
   welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string };
+  /**
+   * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
+   * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that
+   * can't; an admin copy is never listed).
+   */
+  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[]; blocks: Record<string, ForgeBlock> };
+}
+
+/** One etching on a copy (server scoresheets-store.ts EtchingView): which, its tier, its slot (0 the crate's own) and its counts. */
+export interface EtchingView {
+  id: string;
+  etching: string;
+  tier: EtchTier;
+  slot: number;
+  count: number;
+  moves: number;
+  checks: number;
+  madeAt: number;
+}
+/** A Forge you hold, unused (server ForgeView). */
+export interface ForgeView {
+  id: string;
+  tier: EtchTier;
+  gotAt: number;
+}
+
+/** Your locker's scoresheets with these changes (a forge bought or used), shown at once. */
+function setScoresheets(change: (s: NonNullable<Locker["scoresheets"]>) => NonNullable<Locker["scoresheets"]>): void {
+  const p = state.profile;
+  const now = p?.locker?.scoresheets;
+  if (p?.locker && now) set({ profile: { ...p, locker: { ...p.locker, scoresheets: change(now) } } });
+}
+
+/**
+ * Buys a Forge from the walrus (Dec 17; server scoresheets.ts buyForge): once per request id, kept for a buy whose answer never came, as the
+ * Shop's buys are (buyInShop). Answers the forge (its tier); your coins and forges are yours at once. Throws the server's line.
+ */
+export async function buyForge(): Promise<ForgeView> {
+  const request = asked.get("forge") ?? newRequestId();
+  asked.set("forge", request);
+  try {
+    const r = await postOnce<{ forge: ForgeView; forges: ForgeView[]; coins: number }>("/api/shop/forge", {}, request);
+    asked.delete("forge");
+    const p = state.profile;
+    if (p?.shop) set({ profile: { ...p, shop: { ...p.shop, coins: r.coins } } });
+    setScoresheets((s) => ({ ...s, forges: r.forges }));
+    return r.forge;
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    const lost = status === undefined || status < 400 || status >= 500;
+    if (!lost) asked.delete("forge");
+    if (lost || status === 402) void refreshProfile().catch(() => undefined);
+    throw lost && status !== 0 && status !== 503 ? Object.assign(new Error(KEY_LOST_LINE), { lost: true }) : e;
+  }
+}
+
+/**
+ * Uses a forge of yours on a copy of yours (Dec 17; server scoresheets.ts useForge): `replace`, the etchings on it you agreed to lose ([]
+ * for none). A retry answers the same etching (the server's, as stored). Answers the new etching; the copy's etchings and your forges are
+ * yours at once. Throws the server's line.
+ */
+export async function forgeItem(forge: string, item: string, replace: readonly string[]): Promise<EtchingView> {
+  const r = await postOnce<{ etching: EtchingView; item: string; etchings: EtchingView[]; forges: ForgeView[] }>("/api/locker/forge", { forge, item, replace });
+  setScoresheets((s) => ({ ...s, etchings: { ...s.etchings, [r.item]: r.etchings }, forges: r.forges }));
+  return r.etching;
+}
+
+/** Your copies' etchings as just read (the end page's read): your locker has them at once. */
+export function noteEtchings(etchings: Record<string, EtchingView[]>): void {
+  setScoresheets((s) => ({ ...s, etchings }));
+}
+
+/** The etchings on your copies as they stand now (Dec 17; GET /api/scoresheets: one read), by copy. The end page's "what this game added". */
+export async function fetchEtchings(): Promise<Record<string, EtchingView[]>> {
+  const r = await api<{ etchings?: Record<string, EtchingView[]> }>("/api/scoresheets");
+  return r.etchings ?? {};
 }
 
 /** Closes the "You earned a Welcome Crate!" notice for good (the server keeps that it was seen). */
@@ -1021,7 +1097,9 @@ export async function refreshProfile(): Promise<void> {
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */
 export type OpenForce = { fischer?: boolean; shiny?: boolean; bonus?: true | string };
 /** A crate's opening, as the server answers it: the item, and (Nov 24) the bonus crate it gave, if any. */
-export type Opened = { roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll };
+export type Opened = { roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; etching?: OpenedEtching };
+/** A crate opening's etching (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
+export type OpenedEtching = { etching: string; tier: EtchTier };
 
 /**
  * Opens a crate on the server, once (postOnce: a retry answers the same item and bonus). `force`: the test switches (?fischer=1,
@@ -1031,7 +1109,7 @@ export type Opened = { roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll };
 export async function openCrate(crate: string, force: OpenForce = {}): Promise<Opened> {
   const r = await postOnce<Opened & { locker: Locker }>("/api/locker/open", { crate, ...force });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
-  return { roll: r.roll, item: r.item, ...(r.bonus ? { bonus: r.bonus } : {}) };
+  return { roll: r.roll, item: r.item, ...(r.bonus ? { bonus: r.bonus } : {}), ...(r.etching ? { etching: r.etching } : {}) };
 }
 
 /** Opens a Coin Boost Crate you hold (Nov 26; free, no key: COIN_BOOST.minutes of boost on), once (postOnce). Your locker comes back. */
@@ -1523,6 +1601,8 @@ export interface PublicProfile {
   /** Their icon: a drawing (a PNG data URL), an older account's emoji, or the default pawn "♟" (missing from an older server). */
   icon?: string;
   look: ItemLook;
+  /** The etchings on what they wear, by slot (Dec 17, scoresheets: only slots with any; missing where they aren't open, or none). */
+  etchings?: Partial<Record<ItemSlot, EtchingView[]>>;
   /** Their default pawn color (missing from an older server: white). */
   pawn?: PawnColor;
   joinedAt: number;

@@ -1,5 +1,5 @@
 import { TRADES, tradeWaiting, type TradeHolds, type TradeItem, type TradePulse, type TradeView, type TraderHold } from "@chessroyale/core";
-import { account, api, onAccountChange } from "./account.ts";
+import { account, api, onAccountChange, type EtchingView } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 
 /**
@@ -80,7 +80,7 @@ onLive(() => {
 // ---------------- The trade page's calls (each answers the trade as it is after it, or throws the server's line) ----------------
 
 /** One trade, whole: yours and theirs, your copies' holds, their tradeable copies, and whether trading is paused. */
-export type TradeRead = { trade: TradeView; holds: TradeHolds; theirs: TradeItem[]; paused?: boolean };
+export type TradeRead = { trade: TradeView; holds: TradeHolds; theirs: TradeItem[]; paused?: boolean; /** The etchings on the trade's copies and theirs (Dec 17, scoresheets), by copy. */ etchings?: Record<string, EtchingView[]> };
 
 const send = async (path: string, method: string, body?: unknown): Promise<{ trade: TradeView; done?: boolean }> => {
   try {

@@ -21,7 +21,11 @@ import { BackButton } from "./FrontDoor.tsx";
 import { ItemArt } from "./Items.tsx";
 import { PageLayer } from "./PageLayer.tsx";
 import { colorName } from "../screens/Crates.tsx";
-import { account, refreshProfile } from "../account.ts";
+import { account, refreshProfile, type EtchingView } from "../account.ts";
+import { EtchPlate, SheetMark } from "../scoresheets/etchings.tsx";
+
+/** Etchings by copy (Dec 17, scoresheets). */
+type Etchings = Readonly<Record<string, EtchingView[]>>;
 import { play } from "../sound.ts";
 import { cancelTrade, changeOffer, confirmTrade, myTradeHold, readTrade, setTradeReady, tradePulse, type TradeRead } from "../trades.ts";
 import "../trade.css";
@@ -50,10 +54,10 @@ export function heldLabel(id: string, holds: TradeHolds): string | null {
 }
 
 /** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in. */
-function Cell({ it, held, inTrade, onTap, disabled }: { it: TradeItem | ItemInstance; held?: string | null; inTrade?: boolean; onTap?: () => void; disabled?: boolean }) {
+function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | ItemInstance; held?: string | null; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
   const d = itemDef(it.def);
   const finish = showsPurity(it.def) ? `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%` : "HunChess gold and black";
-  const label = `${itemName(it)}, ${finish}${held ? `. ${held}.` : inTrade ? ". In the trade." : ""}`;
+  const label = `${itemName(it)}, ${finish}${etched ? ", with a scoresheet" : ""}${held ? `. ${held}.` : inTrade ? ". In the trade." : ""}`;
   return (
     <div class="locker-cell trade-cell">
       <button
@@ -72,17 +76,18 @@ function Cell({ it, held, inTrade, onTap, disabled }: { it: TradeItem | ItemInst
         <span class="small">{showsPurity(it.def) ? colorName(it) : "HunChess"}</span>
         <span class="small muted">{showsPurity(it.def) ? `${purity(it.blemish).toFixed(1)}%` : ""}</span>
         {held && <span class="trade-held-line">{held}</span>}
+        {etched && <SheetMark />}
       </button>
     </div>
   );
 }
 
 /** A side's fixed slots: its copies, then empty ones up to TRADES.maxItems. */
-function Slots({ items }: { items: readonly TradeItem[] }) {
+function Slots({ items, etchings }: { items: readonly TradeItem[]; etchings: Etchings }) {
   return (
     <div class="trade-slots">
       {items.map((it) => (
-        <Cell key={it.id} it={it} />
+        <Cell key={it.id} it={it} etched={!!etchings[it.id]?.length} />
       ))}
       {Array.from({ length: Math.max(0, TRADES.maxItems - items.length) }, (_, i) => (
         <div key={`e${i}`} class="trade-slot" />
@@ -94,7 +99,7 @@ function Slots({ items }: { items: readonly TradeItem[] }) {
 const Chip = ({ on }: { on: boolean }) => <span class={`trade-ready${on ? " on" : ""}`}>{on ? "✓ Ready" : "Not ready"}</span>;
 
 /** A list of copies on the final screen: each one's picture, name, color and purity. */
-function FinalList({ items }: { items: readonly TradeItem[] }) {
+function FinalList({ items, etchings }: { items: readonly TradeItem[]; etchings: Etchings }) {
   return (
     <ul class="trade-final-list">
       {items.map((it) => (
@@ -105,6 +110,8 @@ function FinalList({ items }: { items: readonly TradeItem[] }) {
           <span>
             <b>{itemName(it)}</b>
             <span class="muted">{showsPurity(it.def) ? `${colorName(it)} · ${purity(it.blemish).toFixed(1)}%` : "HunChess gold and black"}</span>
+            {/* (Its Scoresheet, Dec 17: the etchings go with the copy, counts and all.) */}
+            <EtchPlate list={etchings[it.id]} />
           </span>
         </li>
       ))}
@@ -123,6 +130,8 @@ export interface TradePageProps {
   busy: boolean;
   /** A refusal or a done line, floating over the page. */
   note: string | null;
+  /** The etchings on every copy shown (yours, the trade's, theirs: Dec 17, scoresheets), by copy; none: {}. */
+  etchings?: Etchings;
   /** Cancel asked once: the second tap cancels. */
   cancelAsked: boolean;
   onToggle: (id: string) => void;
@@ -139,6 +148,7 @@ export interface TradePageProps {
 /** The trade page as drawn from a trade (the layer feeds it; the sizes page's scenes give it a made-up one). */
 export function TradePage(p: TradePageProps) {
   const { trade: t } = p;
+  const etch = p.etchings ?? {};
   const name = t.with.name;
   const open = t.status === "open";
   const giving = new Set(t.give.map((i) => i.id));
@@ -170,7 +180,7 @@ export function TradePage(p: TradePageProps) {
             <b>YOU GIVE</b>
             <Chip on={t.ready.me} />
           </div>
-          <Slots items={t.give} />
+          <Slots items={t.give} etchings={etch} />
         </section>
         <section class="trade-side" aria-label={`${name} gives`}>
           <div class="trade-side-head">
@@ -182,7 +192,7 @@ export function TradePage(p: TradePageProps) {
               <div class="trade-nothing">{name} gets your items as a gift.</div>
             </div>
           ) : (
-            <Slots items={t.get} />
+            <Slots items={t.get} etchings={etch} />
           )}
         </section>
       </div>
@@ -192,7 +202,7 @@ export function TradePage(p: TradePageProps) {
         {p.mine.map((it) => {
           const inTrade = giving.has(it.id);
           const held = inTrade ? null : heldLabel(it.id, p.holds);
-          return <Cell key={it.id} it={it} held={held} inTrade={inTrade} disabled={stopped || p.busy || !!held || (!inTrade && full)} onTap={() => p.onToggle(it.id)} />;
+          return <Cell key={it.id} it={it} held={held} inTrade={inTrade} etched={!!etch[it.id]?.length} disabled={stopped || p.busy || !!held || (!inTrade && full)} onTap={() => p.onToggle(it.id)} />;
         })}
         {!p.mine.length && <p class="trade-empty muted">Your locker is empty. Items you get from crates show up here.</p>}
       </div>
@@ -222,6 +232,7 @@ export function TradePage(p: TradePageProps) {
 /** "Check your trade": exactly what each of you gets, that trades are final, and Confirm (or the trade done). */
 function FinalSheet(p: TradePageProps & { gift: boolean; received: boolean }) {
   const t = p.trade;
+  const etch = p.etchings ?? {};
   const name = t.with.name;
   const done = t.status === "done";
   const title = done ? TRADE_LINES.done : p.received ? `A gift from ${name}` : p.gift ? "Send this gift?" : "Check your trade";
@@ -235,13 +246,13 @@ function FinalSheet(p: TradePageProps & { gift: boolean; received: boolean }) {
         {!p.gift && (
           <>
             <h3>YOU GET</h3>
-            <FinalList items={t.get} />
+            <FinalList items={t.get} etchings={etch} />
           </>
         )}
         {!p.received && (
           <>
             <h3>{name.toUpperCase()} GETS</h3>
-            <FinalList items={t.give} />
+            <FinalList items={t.give} etchings={etch} />
           </>
         )}
         {done ? (
@@ -389,6 +400,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
           trade={t}
           holds={read.holds}
           mine={mine}
+          etchings={{ ...(account().profile?.locker?.scoresheets?.etchings ?? {}), ...(read.etchings ?? {}) }}
           hold={hold}
           paused={!!read.paused}
           busy={busy}

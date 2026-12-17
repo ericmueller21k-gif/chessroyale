@@ -15,6 +15,7 @@ import { QuestPicture } from "./QuestsOverlay.tsx";
 import { BarRow, fmt, rankColor, unit, type TrackRefs } from "./RankBar.tsx";
 import { RankUp } from "./RankUp.tsx";
 import { RewardBox } from "./RewardBox.tsx";
+import { EndScoresheets, useScoresheetsMoved } from "../scoresheets/EndScoresheets.tsx";
 import { pixelCentered } from "../pixel-type.ts";
 import { play, questSound, warmSounds, xpPing } from "../sound.ts";
 // (Its stylesheet, end-screen.css, is imported in main.tsx after styles.css: home draws its rank row (RankBar.tsx) from it, so it loads with the
@@ -265,7 +266,7 @@ function Track({ plan, refs, emblem }: { plan: TrackPlan; refs: TrackRefs; emble
  * `day` (ranked 1 v 1's end page, Eric, Nov 25: never "No quests moved this game"): every quest you have, the dailies then the weekly
  * (a box of QUESTS.maxDailies + 1 rows, always), each at its count; the ones this game moved lit (`es-q-lit`) and sliding to theirs.
  */
-function QuestRows({ moves, box, line, day = false }: { moves: readonly (QuestMoved & { moved?: boolean })[] | null; box: RefObject<HTMLDivElement>; line: string; day?: boolean }) {
+function QuestRows({ moves, box, line, day = false, foot }: { moves: readonly (QuestMoved & { moved?: boolean })[] | null; box: RefObject<HTMLDivElement>; line: string; day?: boolean; /** At the box's foot (Dec 17): the "Item scoresheets ›" line. */ foot?: ComponentChildren }) {
   const one = !moves || moves.length === 0;
   return (
     <div class={`es-quests${one ? " es-quests-one" : ""}`} ref={box} data-testid="es-quests">
@@ -309,6 +310,7 @@ function QuestRows({ moves, box, line, day = false }: { moves: readonly (QuestMo
           );
         })
       )}
+      {foot}
     </div>
   );
 }
@@ -738,6 +740,8 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
   const already = useRef<boolean | null>(null);
   if (xp !== undefined && already.current === null) already.current = !!xp && xpFilled(xp);
   const counted = !!xp && !xp.none;
+  // (Scoresheets, Dec 17: the copies you wear this game counted on, asked once its XP has come, as the quests are.)
+  const sheets = useScoresheetsMoved(counted ? xp : null);
   // The quests this game moved: asked once its XP has come (the server counted them in the same batch).
   const [moves, setMoves] = useState<(QuestMoved & { moved?: boolean })[] | null>(null);
   const yours = questsForYou();
@@ -820,7 +824,7 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
         <Track plan={xpP} refs={xpRefs} />
       </div>
       <CoinStrip xp={xp} none={none} api={coins} />
-      <QuestRows moves={moves} box={qBox} line={questLine} day={day} />
+      <QuestRows moves={moves} box={qBox} line={questLine} day={day} foot={<EndScoresheets moved={sheets} />} />
       {/* (What the bars and rows don't show, once the sequence has ended: a level's or the daily reward's crates and keys.) */}
       {ended && counted && xp!.rewards && <RewardBox xp={xp!} endScreen />}
       {up && <RankUp from={up.from} to={up.to} onClose={closeUp} />}

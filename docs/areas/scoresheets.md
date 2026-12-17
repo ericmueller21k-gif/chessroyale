@@ -1,13 +1,33 @@
 # Scoresheets: etchings, the Forge and counting
 
-Lane: the director (part 1 of 4: core and stored data, Dec 17; screens, the in-game pop and the quest come in parts 2 to 4). The design:
-branch `claude/director-notes`, `notes/briefs/item-trackers.md` ("THE DESIGN NOW" and after). Decision:
-[2026-12-17-scoresheets-core.md](../decisions/2026-12-17-scoresheets-core.md).
+Lane: the director (part 1 of 4: core and stored data, Dec 17; part 2: the screens, Dec 17; the in-game pop and the quest come in parts 3
+and 4). The design: branch `claude/director-notes`, `notes/briefs/item-trackers.md` ("THE DESIGN NOW" and after). Decisions:
+[2026-12-17-scoresheets-core.md](../decisions/2026-12-17-scoresheets-core.md),
+[2026-12-17-scoresheets-screens.md](../decisions/2026-12-17-scoresheets-screens.md).
 
 ## How it works today
 
 - **Behind `TRACKERS.enabled`** (false): only admins buy and use forges, and only admins' crate openings roll an etching. Counting runs
-  for everyone, but only an etched copy counts, so while it's off only admins' copies do. Nothing a player sees yet (no screens).
+  for everyone, but only an etched copy counts, so while it's off only admins' copies do. Players see the walrus and his window, its
+  Forge button greyed ("The forge isn't open yet."); every other screen shows etchings only where they exist (admins' copies).
+- **The screens** (part 2, Dec 17; the approved mockups):
+  - **The walrus** (`characters/walrus.ts`, the town shop's second keeper, `shops.ts` `TOWN_SHOP.aside`) at his forge in the seasonal stall's
+    corner (`pawnshop-art.ts`, the `forge` piece). His card (`town/board-cards.tsx` `aside`) is **the Forge window**
+    (`scoresheets/Forge.tsx` `ForgeWindow`): his line, which items can be forged (italic), your unused forges (Use), the tiers' odds and the
+    Forge button with its price at the bottom, greyed in place with the reason under it (no account, not open, nothing forgeable, short of
+    coins). The server's refusals (Belgium, the shop resting) show on that line.
+  - **The flow** (`ForgeFlow`): a bought forge's sword (`SwordMoment`: the rank-up's window and light, end-screen.css `ru-*`; the sword is
+    `scoresheets/forge-swords.ts`, the Checkered Blade), then on the crate opening's layer the picker (each stored copy its own tile, greyed
+    with why: the locker's `scoresheets.blocks`), the replace step on a full item (core `planForge`: pick one, or a confirm naming what
+    goes), the anvil (`FORGE_MS` 2.3 s: the clang, the tier's sting) and the reveal card naming the etching. Later or Escape before the
+    forging keeps the forge.
+  - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "SCORESHEET 3/3", the crate's one "In game"): the Locker's preview,
+    each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). **Tiles:** the corner mark
+    (`SheetMark`) in the Locker and trades; a copy with etchings never stacks in the Locker.
+  - **The end page** (`scoresheets/EndScoresheets.tsx`): "Item scoresheets ›" at the quest box's foot when a worn copy counted this game; its
+    popup lists each with its +N. From `GET /api/scoresheets` once the XP has come, against the counts last read.
+  - **Crate openings:** the reveal card shows an opening's etching; the odds panels have an "Etchings" row (`crateEtchingOddsLine()`).
+  - **The Handbook** has "Scoresheets and the Forge" once the switch is on; the internal handbook has the whole catalogue.
 - **Etchings** (core `scoresheets.ts`, `ETCHINGS`, 52): 18 singles (Silver 6, Gold 7, Platinum 5), 30 "X taken with Y" (Silver 13, Gold
   11, Platinum 6: a big piece taken by a small one is rarer), and 4 Transcendent (Queen's Guard, Rook's Rampart, Knight Errant, Bishop's
   Mitre), each counting its piece's captures, moves and the checks it gives. Ids are stored on copies: never rename one.
@@ -57,6 +77,9 @@ branch `claude/director-notes`, `notes/briefs/item-trackers.md` ("THE DESIGN NOW
 | The Forge's buy and use | `packages/server/src/scoresheets.ts`; routes in `api.ts` |
 | Counting per mode | `packages/server/src/scoresheets-count.ts`; `ranked.ts`, `lobby.ts`/`lobby-do.ts`, `squads-lobby.ts`/`squads-do.ts`; `accounts.ts` `recordResult` |
 | The forge's ledger legs | `packages/server/src/ledger.ts` (`leg.forgeIn`, `leg.forgeOut`) |
+| The screens: the Forge window and flow, the sword, the plate and rows, the end page's line, the scenes | `packages/app/src/scoresheets/` (`Forge.tsx`, `forge-swords.ts`, `etchings.tsx`, `EndScoresheets.tsx`, `scenes.tsx`, `forge.css`, `scoresheets.css`) |
+| The walrus and his forge | `packages/app/src/characters/walrus.ts`; `town/shops/pawnshop-art.ts` (`forge`), `shops.ts` (`TOWN_SHOP.aside`) |
+| The screens' reads | server `locker.ts` (`scoresheets.blocks`), `accounts.ts` (`publicProfile` `etchings`), `trades.ts` (`oneTrade` `etchings`), `api.ts` (`GET /api/scoresheets`) |
 
 ## Settings
 
@@ -72,4 +95,6 @@ branch `claude/director-notes`, `notes/briefs/item-trackers.md` ("THE DESIGN NOW
 Unit: `packages/core/test/scoresheets.test.ts` (the catalogue, one test per exclusion, rolls, slots, counting, which games count,
 trades' holds), `packages/chess/test/etch-moves.test.ts` (real PGNs: the Opera Game, Teed vs Delmar, the Saavedra study; en passant,
 promotions, king captures, discovered and double checks, castling), `packages/server/test/scoresheets.test.ts` (buy, use, crate
-etching, trades, counts, the ban, the fold, deleting), `scoresheets-count.test.ts` (each mode's counting and its rules). No e2e yet.
+etching, trades, counts, the ban, the fold, deleting, the screens' reads), `scoresheets-count.test.ts` (each mode's counting and its rules),
+`packages/app/test/town-shop.test.ts` (the walrus's squares). E2E: `e2e/scoresheets.spec.ts` (the window greyed with why; a forge bought
+and used; the Locker's mark and plate); `e2e/perf.spec.ts` "the Forge on a slow phone" (@perf). Scenes: `forge-*` and `scoresheet-*`.

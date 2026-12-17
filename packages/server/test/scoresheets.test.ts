@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { FORGE_LINES, TRACKERS, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, shortOfCoins, tierEtchings, tradeDay } from "@chessroyale/core";
-import { createGuest, ensureSchema, grantReward, type Sql } from "../src/accounts.ts";
+import { createGuest, ensureSchema, grantReward, publicProfile, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, cond, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { lockerState, openCrate } from "../src/locker.ts";
@@ -331,3 +331,44 @@ describe("counts by game: written once, a ban's take-back, the fold, a deleted c
 });
 
 vi.setConfig({ testTimeout: 20_000 });
+
+describe("the screens' reads (part 2, Dec 17): the picker's blocks, a profile's worn etchings, a trade's etchings", () => {
+  it("the locker names why each stored copy can't be forged (only those; never an admin copy), and only where scoresheets are open", async () => {
+    const { sql, ids } = await world();
+    const [ann] = ids as [string];
+    const cane = await copy(sql, ann);
+    const hat = await copy(sql, ann, "santa-hat");
+    const ride = await copy(sql, ann, "moon-ride-hunchess", WELCOME_CRATE_ID);
+    const cup = await copy(sql, ann, "candy-cane", WEEKLY_CUP.chestCrate);
+    const l = await lockerState(sql, ann, true);
+    expect(l.scoresheets?.blocks).toEqual({ [hat]: "tier", [ride]: "welcome", [cup]: "cup" });
+    expect(Object.keys(l.scoresheets!.blocks)).not.toContain(cane);
+    // (The items answered as ever: no crate or top spin on them.)
+    expect(Object.keys(l.items.find((i) => i.id === cane)!).sort()).toEqual(["blemish", "color", "def", "id", "seed"]);
+    expect((await lockerState(sql, ann, false)).scoresheets).toBeUndefined();
+  });
+  it("a profile answers the etchings on what they wear, by slot, where scoresheets are open to them; nothing for a slot without any", async () => {
+    const { sql, ids } = await world();
+    const [ann] = ids as [string];
+    const cane = await copy(sql, ann);
+    const hat = await copy(sql, ann, "santa-hat");
+    await useForge(sql, { id: ann }, { forge: await forgeOf(sql, ann, "gold"), item: cane, replace: [] }, T0, true, () => 0);
+    await sql.run("INSERT INTO equipped_items (user_id, slot, item_id) VALUES (?, 'weapon', ?), (?, 'head', ?)", ann, cane, ann, hat);
+    const admin = (u: { email: string | null }) => u.email === "ann@example.com";
+    const p = await publicProfile(sql, ann, T0, admin);
+    expect(Object.keys(p!.etchings ?? {})).toEqual(["weapon"]);
+    expect(p!.etchings!.weapon).toEqual(await on(sql, ann, cane));
+    expect((await publicProfile(sql, ann, T0))!.etchings).toBeUndefined();
+  });
+  it("one trade answers the etchings on its copies and theirs you can ask for, only where scoresheets are open to you", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?), (?, ?, ?)", ann, bo, T0, bo, ann, T0);
+    const theirs = await copy(sql, bo);
+    await useForge(sql, { id: bo }, { forge: await forgeOf(sql, bo, "silver", T0 - 40 * DAY), item: theirs, replace: [] }, T0 - 40 * DAY, true, () => 0);
+    const t = await openTrade(sql, ann, bo, { now: T0, sessionAt: T0 - 7 * DAY, isAdmin: () => true });
+    if (!t.ok) throw new Error(t.message);
+    expect((await oneTrade(sql, ann, t.trade.id, T0, true))!.etchings).toEqual({ [theirs]: await on(sql, bo, theirs) });
+    expect((await oneTrade(sql, ann, t.trade.id, T0, false))!.etchings).toBeUndefined();
+  });
+});
