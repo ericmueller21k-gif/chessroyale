@@ -544,7 +544,7 @@
       "specs": ["e2e/timber.spec.ts", "e2e/boss-smoke.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "Sawyer's Woodshed (Dec 17: his room, Timber's lodge recolored, Chip on the workbench, his tape-measure intro and spinning blades' wipe)": {
-      "paths": ["e2e/sawyer-home.spec.ts", "packages/app/src/town/shops/sawyer-*.ts", "packages/app/src/town/shops/intros/sawyer.ts"],
+      "paths": ["e2e/sawyer-home.spec.ts", "packages/app/src/town/shops/sawyer-*.ts", "packages/app/src/town/shops/timber-art.ts", "packages/app/src/town/shops/timber-intro-art.ts", "packages/app/src/town/shops/intros/sawyer.ts"],
       "specs": ["e2e/sawyer-home.spec.ts"]
     },
     "Folio (folio)": {
