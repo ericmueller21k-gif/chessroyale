@@ -1546,7 +1546,7 @@ pure function of the state's numbers and the clock, and draw it on a timer set f
 
 **His challenge intro, as data** (Nov 7; town-square.md, "Challenging a boss"): one file, `town/shops/intros/<boss>.ts`, no edits to
 challenge.ts, intro.ts or ShopRoom.tsx. Start from the closest (`alfil.ts` props only, `bigboy.ts` a drop, `timber.ts` his own moves,
-a carry and a fog, `smudgy.ts` a cast from the walk in and a second line). `defineIntro({ props, mover?, table?, palette?, storm? |
+a carry and a fog, `smudgy.ts` a cast from the walk in and a second line, `clown.ts` the table dropped and bounced in: a prop with the table's own picture, as only a prop with art lifts). `defineIntro({ props, mover?, table?, palette?, storm? |
 splatter?, noAttack?, stands?, clear?, cast?, beats, view? })`: each prop its art (`ch`), where (`at` places, or moved by its acts
 from the table), its scale (`room` or `boss` pixels), `off` per animation, `over` to draw over everyone; "table", "board" and "stools"
 are the room's. Each beat `{ step, ms, acts }`; each act `{ actor, at?, play?, loop?, frame?, flip?, show? | hide? | for?, move?: { from?,
