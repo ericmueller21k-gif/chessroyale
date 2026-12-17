@@ -159,7 +159,8 @@ export function etchingsRemoved(ids: readonly string[], item: string, ours: Cond
  * A game's counts for one player, for the batch that writes the game's result (`guard`: the result's own write, so the counts go in only
  * with it): a row per etching on a copy they wear now and own that the game added to (`counts`: core gameEtchings', by etching id). Keyed
  * by the etching and the game (`game`: the match's own key), so a result written twice counts once. One statement, whatever is worn.
- * Nothing while the player is in fair play's lock (anticheat_pool.locked_at) or banned (the proposal: "not during fair play's lock").
+ * Nothing for a banned player. A player in fair play's pool or lock counts as anyone (the director, Dec 17: the lock is silent, and counts
+ * that stopped would tell them; a person's ban takes them back, voidEtchings).
  */
 export function countStatements(userId: string, game: string, at: number, counts: Record<string, EtchCounts>, guard?: Cond): Stmt[] {
   const add = Object.fromEntries(Object.entries(counts).map(([k, c]) => [k, [c.count, c.moves, c.checks]]));
@@ -170,7 +171,6 @@ export function countStatements(userId: string, game: string, at: number, counts
        SELECT e.id, ?, ?, ?, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]')
        FROM equipped_items w JOIN items i ON i.id = w.item_id AND i.user_id = w.user_id JOIN etchings e ON e.item_id = i.id JOIN json_each(?) j ON j.key = e.etching
        WHERE w.user_id = ? AND (${guard?.sql ?? "1"})
-         AND NOT EXISTS (SELECT 1 FROM anticheat_pool p WHERE p.user_id = w.user_id AND p.locked_at IS NOT NULL)
          AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = w.user_id AND c.status = 'banned')
        ON CONFLICT (etching_id, game) DO NOTHING`,
       game,

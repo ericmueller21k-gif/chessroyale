@@ -21,7 +21,7 @@ vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRech
 /**
  * Scoresheets' counting at a match's end (Dec 17; docs/areas/scoresheets.md): a 1 v 1's sides from the game's own moves in the game's
  * own write, once; a crowd's picks the crowd played and a Squads player's own moves, kept as they're played and counted with the
- * result; which games count; the lock; a person's ban taking them back.
+ * result; which games count; the lock counting as anyone's (no tell); a person's ban taking them back.
  */
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
@@ -87,16 +87,21 @@ describe("a 1 v 1 (ranked, and the Weekly Cup)", () => {
     await recordEventGame(sql, g);
     expect(await counts(sql, a, ann)).toEqual({ mates: [1, 0, 0] });
   });
-  it("nothing while the player is in fair play's lock; a person's ban takes back what their games added, wherever the copy is", async () => {
+  it("a player in fair play's lock counts as anyone (no tell); a person's ban takes back what their games added, wherever the copy is; nothing after it", async () => {
     const { sql, a, b } = await setup();
     const ann = await wearing(sql, a, ["mates"]);
     const bob = await wearing(sql, b, ["queens-by-rook"]);
     await sql.run("INSERT INTO anticheat_pool (user_id, since, again, locked_at) VALUES (?, ?, 0, ?)", a, T0 - MIN, T0 - MIN);
     await recordDuel(sql, duel(a, b));
+    expect(await counts(sql, a, ann)).toEqual({ mates: [1, 0, 0] });
+    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [1, 0, 0] });
+    await setCase(sql, a, "banned", "admin:someone@example.com", "engine", T0 + 10 * MIN);
     expect(await counts(sql, a, ann)).toEqual({ mates: [0, 0, 0] });
     expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [1, 0, 0] });
-    await setCase(sql, b, "banned", "admin:someone@example.com", "engine", T0 + 10 * MIN);
-    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [0, 0, 0] });
+    // (Banned: a game finished after the ban counts nothing for them; their opponent's still counts.)
+    await recordDuel(sql, duel(a, b, { endedAt: T0 + 20 * MIN }));
+    expect(await counts(sql, a, ann)).toEqual({ mates: [0, 0, 0] });
+    expect(await counts(sql, b, bob)).toEqual({ "queens-by-rook": [2, 0, 0] });
   });
 });
 

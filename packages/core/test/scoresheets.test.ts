@@ -219,14 +219,14 @@ describe("counting from moves", () => {
 });
 
 describe("which games count", () => {
-  it("only server-recorded games against people, not private, not on one device's word, not in the lock", () => {
+  it("only server-recorded games against people, not private, not on one device's word, not banned; the lock counts (no tell)", () => {
     const ok = { serverRecorded: true, againstPeople: true };
     expect(gameCounts(ok)).toBe(true);
     expect(gameCounts({ ...ok, serverRecorded: false })).toBe(false);
     expect(gameCounts({ ...ok, againstPeople: false })).toBe(false);
     expect(gameCounts({ ...ok, privateLobby: true })).toBe(false);
     expect(gameCounts({ ...ok, oneDevice: true })).toBe(false);
-    expect(gameCounts({ ...ok, locked: true })).toBe(false);
+    expect(gameCounts({ ...ok, banned: true })).toBe(false);
   });
 });
 

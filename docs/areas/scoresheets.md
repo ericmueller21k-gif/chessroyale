@@ -35,7 +35,8 @@ branch `claude/director-notes`, `notes/briefs/item-trackers.md` ("THE DESIGN NOW
     device's word, with another account in it.
   - Squads: each person's own moves (a relay's, a pair's pick that played, a vote's voters for the move played) and a win (1st), with
     their reward's row (squads-do.ts `squadsEtch`), on the same rules.
-  - Never: solo, bots, the Battle Tower, Boss Battle parties, private lobbies, the test ladder, an account in fair play's lock or banned.
+  - Never: solo, bots, the Battle Tower, Boss Battle parties, private lobbies, the test ladder, a banned account. Fair play's pool and lock
+    count as anyone's (the director, Dec 17: the lock is silent; a ban takes the counts back).
 - **A person's ban** (fairplay.ts `setCase`) takes back what the banned player's listed games added, wherever those copies are now
   (`voidEtchings`). Games are listed `TRACKERS.voidDays` (90); the 15-minute schedule then folds them into the etching's totals
   (`foldEtchings`).

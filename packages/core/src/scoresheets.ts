@@ -415,7 +415,8 @@ export function gameEtchings(s: GameStats): Record<string, EtchCounts> {
 
 /**
  * Whether a game counts toward etchings (the proposal's "What counts as your capture"): only a game the server recorded, against real
- * people, that rested on no one device's word, outside a private lobby, by a signed-in account not in fair play's lock. Bots, solo games,
+ * people, that rested on no one device's word, outside a private lobby, by an account that isn't banned. Fair play's pool and lock count as
+ * anyone's (the director, Dec 17: no tell; a person's ban takes the counts back). Bots, solo games,
  * the Battle Tower, friends' lobbies and one-device games never count (two friends could feed each other captures; a device's word is
  * its own).
  */
@@ -428,10 +429,10 @@ export interface CountFacts {
   privateLobby?: boolean;
   /** It rested on one device's word (unvouched; it pays as solo): never. */
   oneDevice?: boolean;
-  /** The player is in fair play's lock. */
-  locked?: boolean;
+  /** The player is banned. */
+  banned?: boolean;
 }
-export const gameCounts = (f: CountFacts): boolean => f.serverRecorded && f.againstPeople && !f.privateLobby && !f.oneDevice && !f.locked;
+export const gameCounts = (f: CountFacts): boolean => f.serverRecorded && f.againstPeople && !f.privateLobby && !f.oneDevice && !f.banned;
 
 // ---------------- Lines ----------------
 
