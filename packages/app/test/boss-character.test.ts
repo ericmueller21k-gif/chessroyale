@@ -155,6 +155,21 @@ describe("his animations and sounds", () => {
     }
   });
 
+  // (Dec 17 review: the loop took its phase from the clock, so the figure jumped from the victory's last frame to any frame of the loop.)
+  it.each(Object.entries(BOSS_KITS).filter(([, b]) => b.loops?.victory))("%s: his victory loop starts at its first frame as the one-shot ends", (_name, base) => {
+    const kits: BossKit[] = [base, ...(base.powered ? [poweredKit(base)] : []), ...(base.stageOf ? [1, 2, 3, 4, 5].map((s) => stagedKit(base, s)) : [])];
+    const beat = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+    for (const k of kits) {
+      const shot = k.ch.anims[beatShot(k, beat)]!;
+      if (shot.loop || !k.ch.anims[k.loops!.victory!]) continue;
+      const shotMs = shot.frames.reduce((t, f) => t + f.ms, 0);
+      for (const since of [1_000_000, 1_000_660, 1_234_567]) {
+        expect(showing(k, beat, since + shotMs - 1, since).anim).toBe(beatShot(k, beat));
+        expect(showing(k, beat, since + shotMs, since), `since ${since}`).toMatchObject({ anim: k.loops!.victory, frame: 0 });
+      }
+    }
+  });
+
   it("never sounds louder than a piece's move", () => {
     for (const name of CLOWN_SOUNDS) {
       const s = clownSound(name, 44100);

@@ -257,8 +257,13 @@ export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "
   const name = loopAnim(kit, beat.loop);
   const loop = kit.ch.anims[name]!;
   const total = length(loop);
-  const cycle = Math.floor(now / total);
-  const frame = frameAt(loop, now - cycle * total);
+  // (A kit's own loop for the beat after its one-shot (a silent victoryLoop, Big Boy's defeatLoop) starts at its frame 0 when the
+  // one-shot ends, so the figure goes on from the shot's last frame without a jump; counted from `since`, the same on every device. Idle
+  // and every other loop keep the clock's phase: two devices in it agree whenever the beat began.)
+  const after = shot && !shot.loop && beat.loop !== "idle" && name === kit.loops?.[beat.loop];
+  const t = after ? now - since - length(shot) : now;
+  const cycle = Math.floor(t / total);
+  const frame = frameAt(loop, t - cycle * total);
   return { anim: name, frame, tag: `${loopName}:${cycle}:${frame}` };
 }
 

@@ -932,7 +932,9 @@ below):
   clock, lines are picked by a hash of the moment. No new protocol for a boss's looks (Hollow's `lights`, a field of
   his view, is the one exception: below). **A victory's sounds play once (Dec 17):** every `victory` is a one-shot with its cues
   (sprite.ts `cuedOnce`), its kit resting in `loops.victory: "victoryLoop"`, the same frames looping silent (`silentLoop`); a loop with cues
-  replayed them, and a haptic, every cycle. Guard: boss-character.test.ts, every kit. [decision](../decisions/2026-12-17-silent-victory-loops.md)
+  replayed them, and a haptic, every cycle. A kit's own loop after its beat's one-shot (`victoryLoop`, a `defeatLoop`) counts its phase from
+  the one-shot's end, so it starts at frame 0 with no jump; idle and the other loops keep the clock's. Guards: boss-character.test.ts, every
+  kit. [decision](../decisions/2026-12-17-silent-victory-loops.md)
 - **Hollow's ten bulbs in Boss alone** (Eric, Nov 5; [decision](../decisions/2026-11-05-hollow-bulbs.md)): his strand of ten
   (`lifeStrand`, his lights' colors) in the boss bar's free room (`HOLLOW_UI.barProp`); a wrong move into the dark puts one
   out (`out<n>`, `hollowFizz`), the dock says "Bulb out · 9 left" and he taunts (`HOLLOW_LINES.misplay`, `hollowTaunt`, also in a
