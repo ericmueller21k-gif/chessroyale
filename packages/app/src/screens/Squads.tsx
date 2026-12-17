@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
-import { squadsVotes, type NetSquadsLobby } from "@chessroyale/chess/squads";
+import { squadsVotes, type NetSquadsLobby, type SquadsPlacement } from "@chessroyale/chess/squads";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
 import { Bracket, Member, SquadTag, StandingsPanel, StandingsStrip, useNow } from "../components/SquadsParts.tsx";
@@ -43,17 +43,30 @@ import { squadsExit, type SquadsActions } from "./squads-exit.ts";
 function SquadsResigned({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
   const r = client.resigned;
   const sq = client.mySquad;
+  const test = !!client.lobby?.test;
+  const bot = sq ? ` A bot plays your seat for the ${squadName(sq.id)}.` : "";
+  // (Nothing moves when the server's answer comes, about a second in (the playtest's item 15, Dec 17: the buttons moved 13 to 16 px): the
+  // record's line holds its room from the first frame, the longest it can be, under "Leaving the lobby…", and "It counts as a loss." is
+  // there hidden until it applies.)
+  const record = (x: { placement: SquadsPlacement; players: number }) => (test ? "Test lobby: nothing goes on your record." : `On your record: ${placementText(x.placement)} of ${x.players} squads.`);
   return (
     <div class="screen results sq-results sq-resigned es-screen">
       <EndHeadline title="You resigned" line="" tone="loss" />
-      <p class="muted left-line">
-        {!r ? "Leaving the lobby…" : client.lobby?.test ? "Test lobby: nothing goes on your record." : `On your record: ${placementText(r.placement)} of ${r.players} squads.`}
-        {sq ? ` A bot plays your seat for the ${squadName(sq.id)}.` : ""}
+      <p class="muted left-line sq-resigned-line">
+        <span class={r ? undefined : "sq-hold"}>
+          {record(r ?? { placement: 5, players: SQUADS.squadCount })}
+          {bot}
+        </span>
+        {!r && (
+          <span>
+            Leaving the lobby…{bot}
+          </span>
+        )}
       </p>
       <div class="trophy resigned" aria-hidden="true">
         <FlagIcon size={56} />
       </div>
-      {r && !client.lobby?.test && <p class="team-result bad">It counts as a loss.</p>}
+      {!test && <p class={`team-result bad${r ? "" : " sq-hold"}`}>It counts as a loss.</p>}
       {/* (Stacked, Play again's place on top: `.es-screen .actions` lays them out bottom-up.) */}
       <div class="actions">
         <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
@@ -414,6 +427,17 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
           }}
         />
       )}
+      {/* (Stacked, Play again on top, as on every end screen: `.es-screen .actions` lays them out bottom-up. Right under your rewards,
+          above the table of every squad, the bracket and the tokens (Dec 17, the playtest's item 8: last, they were 290 to 800 px below
+          the screen), as the 50 v 50's Play again sits above its table of everyone.) */}
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
+          Home
+        </button>
+        <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
+          {actions.party ? "Back to your party" : "Play again"}
+        </button>
+      </div>
       <ol class="sq-places">
         {order.map((id) => {
           const sq = lobby.squads.find((s) => s.id === id)!;
@@ -434,15 +458,6 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
       </ol>
       <MyTokens client={client} />
       <Bracket lobby={lobby} mine={mine} />
-      {/* (Stacked, Play again on top, as on every end screen: `.es-screen .actions` lays them out bottom-up.) */}
-      <div class="actions">
-        <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
-          Home
-        </button>
-        <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
-          {actions.party ? "Back to your party" : "Play again"}
-        </button>
-      </div>
     </div>
   );
 }

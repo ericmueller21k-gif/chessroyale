@@ -22063,6 +22063,16 @@ button.sq-tiny {
 .sq-results {
   gap: 12px;
 }
+/* "You resigned" (Dec 17): its record's line and the stand-in under it share one cell, and what's still to come holds its room. */
+.sq-resigned-line {
+  display: grid;
+}
+.sq-resigned-line > * {
+  grid-area: 1 / 1;
+}
+.sq-resigned .sq-hold {
+  visibility: hidden;
+}
 .sq-places {
   list-style: none;
   margin: 0;
