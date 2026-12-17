@@ -170,3 +170,6 @@ with a string predicate, which the page evaluates: refused as `'unsafe-eval'`) a
 fetching a `data:` address: refused by `connect-src`). Fixed in a81bc81c: a function predicate keyed by moment, and a Blob built from
 `atob`. Both specs pass locally. Worth checking: no game code fetches a `data:` address or evaluates strings (a grep of
 `packages/app/src` found none).
+
+## Neon round 1 (Dec 17, db4736726)
+The one app page the Worker hands on (a path under /admin/ that isn't an admin page) gets its headers from the Worker (`appFile`, `packages/server/src/security-headers.ts:120`), hashed by the same `scriptHashes` the build uses, and is fetched without conditions so it is never a 304. It no longer relies on `_headers` being applied to `env.ASSETS.fetch()`. Tests: 10 → 18 unit tests; `e2e/front-door.spec.ts` gains one.

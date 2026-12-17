@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 17:42Z: #1451 round done
+db4736726 (appFile: Worker sets app policy on ASSETS pages, no 304s). Answers neon-1451-answer.md. Next: #1453 helper.
+
 ## Dec 17, 17:25Z: #1448 MERGED
 b55c6820 (Eric approved the merge command). Watch main's run and the deploy. Also: xp.spec:467 flake fix is now on main.
 
