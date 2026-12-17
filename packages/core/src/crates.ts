@@ -456,7 +456,8 @@ export const CRATES: readonly CrateDef[] = [
     // Spring Crate #1 (Eric, Dec 17): the only place its items come from (`only`). Winter's strip and Transcendent odds, and Winter's
     // count per tier with three Legendary and three Mythic items (3, 2, 2, 4, 3, 3).
     id: "spring-1",
-    name: "Spring Crate #1",
+    // (Eric's name is "Spring Crate #1"; the " · " is where every crate's name splits from its series: crateName, the reveal.)
+    name: "Spring Crate · #1",
     blurb: "Easter eggs, a magician's tricks and a garden hose",
     look: "spring",
     only: true,

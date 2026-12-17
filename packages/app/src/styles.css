@@ -7108,14 +7108,14 @@ body:has(.gk-command) > .dk-plus {
 .shop-cards-room {
   container: shop-cards / inline-size;
 }
-/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
-   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
-   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+/* (Six a row on a computer where the cards' room is 540 px or more (five until the Spring Crate's card, Dec 17), the key's card with the
+   crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Its art, words,
+   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   @container shop-cards (min-width: 540px) {
     .shop-cards {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
     }
     .shop-cards .shop-card {
       padding: 24px 5px 10px;
