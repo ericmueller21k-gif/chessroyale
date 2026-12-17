@@ -21686,10 +21686,10 @@ button.sq-tiny {
     }
   }
 }
-/* (A small phone's Mercenary final: 230 px, room for a two-line shield note too; Lock in and Block 40 px tall.) */
+/* (A small phone's Mercenary final: 204 px at 640, room for three Copy buttons and a two-line shield note too; Lock in and Block 40 px.) */
 @media (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
-    width: min(100%, calc(var(--app-h) - 410px));
+    width: min(100%, calc(var(--app-h) - 436px));
   }
   .sq-game.sq-final:has(.mc-kitline) .sq-duty.vote > :is(.sq-lockin, .sq-block-btn) {
     min-height: 40px;

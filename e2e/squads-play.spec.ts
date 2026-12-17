@@ -197,8 +197,9 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
   // Lock in, every Copy button and every name tag whole and on screen (Dec 17, the vote's fit): on a small phone (360 × 640, where the
   // page can't scroll: the final's board smaller) and in a computer's 280 px panel (the tablet across: the list over the button).
   // Mercenary's coins line on screen under them too (Dec 17: 13 px below a small phone's foot, 13 below a tablet's); every squad's name
-  // in the strip whole (900 × 700: two rows of four); the free pill on one line with its widest text ("free 17.5" wrapped on a 360 phone).
-  for (const [width, height] of [[360, 640], [768, 1024], [900, 700], [1024, 768]] as const) {
+  // in the strip whole; the free pill on one line with its widest text ("free 17.5" wrapped on a 360 phone). (900 × 700, a computer's
+  // window, in "a small window" below: this context is a phone's.)
+  for (const [width, height] of [[360, 640], [768, 1024], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
     await expect
       .poll(() =>
@@ -414,6 +415,8 @@ test("a small window (900 px): the squads strip keeps its place from the bracket
   const tops = (await page.evaluate(() => ((window as any).__stopStrip(), (window as any).__stripTops))) as number[];
   expect(tops.length).toBeGreaterThan(20);
   expect(Math.max(...tops) - Math.min(...tops), tops.join()).toBeLessThanOrEqual(1);
+  // Every squad's name whole in it (Dec 17: five of eight were cut over the 280 px panel; two rows of four now).
+  await fits(page);
 });
 
 /** A second player's browser, the same kind of device as the project's. */

@@ -657,7 +657,9 @@ door's look; every class is `sq-`.
   - **The final:** "Vote with your squad"; teammates' picks live as blue arrows with their names where they land
     (`PickTags`; on the two files by each edge a tag is held to the board's edge), each with Copy in the panel; lock in.
     The pick list, then Lock in under it, in Pairs too (beside it only where the panel is 480 px or wider, a tablet upright: a
-    container query); a phone's duty card is the panel's first; a really small phone's final board is `--app-h` − 372 px (Dec 17). The reveal: every pick as a ghost with its voters' names, then
+    container query); a phone's duty card is the panel's first; a really small phone's final board is `--app-h` − 372 px (Dec 17). A Mercenary final on a phone or tablet
+    also fits its coins' line: the board `--app-h` − 392 px (− 436 at 650 px tall and under), Lock in and Block side by side in a one-column
+    card, Block under Lock in in a wide one (Dec 17). The strip is two rows of four from 900 to 1099 px wide, names 11 px. The reveal: every pick as a ghost with its voters' names, then
     the most picked lands ("Nf3 plays · 3 of 4 votes"), or a reel between the tied moves lands on the coin's.
   - **Blocks** (`components/SquadsBlocks.tsx`): Block (with the squad's points) in the panel while your squad's move
     there isn't settled; their pieces that can be blocked are ringed with their cost; tap one, then a dot where it
