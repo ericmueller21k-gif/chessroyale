@@ -43,6 +43,8 @@ export const PRIVACY_RELAYS: readonly string[] = [
   "8alias.com",
   "8shield.net",
   "dralias.com",
+  // IronVest (once Blur) masked email: a relay like the rest, though the upstream list names it (Dec 17, the director).
+  "opayq.com",
 ];
 const relays = new Set(PRIVACY_RELAYS);
 
