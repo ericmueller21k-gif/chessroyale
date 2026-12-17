@@ -65,6 +65,22 @@ test("two signed-in friends trade: an offer, both Ready, both confirm, each copy
   expect(await lockerNames(ann.page)).toContain("Candy Cane, Cobalt");
   expect(await lockerNames(ann.page)).not.toContain("Santa Hat, Sage");
 
+  // An admin reverses it (Dec 17; the Payments tab's trade page, from Bo's account page): each copy back to its giver, asked first and
+  // with why, once. (The admin pages want a sign-in from the last ADMIN.sessionHours: Ann's session is put back to now.)
+  await localSql(ann.page, `UPDATE sessions SET created_at = ${Date.now()} WHERE user_id = '${ann.id}'`);
+  await ann.page.goto(`/admin/payments/account/${bo.id}`);
+  await ann.page.locator(`#trades + .card a[href="/admin/payments/trade/${id}"]`).click();
+  await expect(ann.page.getByText("Goes back to Ann Trade")).toBeVisible();
+  await expect(ann.page.getByText("Goes back to Bo Trade")).toBeVisible();
+  await ann.page.getByLabel("Why you're reversing it").fill("A test of the reversal");
+  ann.page.once("dialog", (d) => void d.accept());
+  await ann.page.getByRole("button", { name: "Reverse trade" }).click();
+  await expect(ann.page.getByText("Reversed the trade: 2 copies went back to their givers.")).toBeVisible();
+  await expect(ann.page.getByRole("button", { name: "Reverse trade" })).toBeDisabled();
+  expect(await lockerNames(ann.page)).toContain("Santa Hat, Sage");
+  expect(await lockerNames(bo.page)).toContain("Candy Cane, Cobalt");
+  expect(await lockerNames(bo.page)).not.toContain("Santa Hat, Sage");
+
   // Cy, signed in but not an admin, can't trade while the switch is off.
   const cy = await player(browser, "Cy Trade");
   await asSignedIn(cy.page, "cy-trade");

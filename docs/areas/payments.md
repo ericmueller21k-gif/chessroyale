@@ -115,7 +115,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   "ended", Buy taps while held), Closures (when, why, and the minute before which it can be reopened), and the latest actions. **Find** (`findAccount`): an
   order number, a checkout session, a payment intent, a refund's or dispute's Stripe id, an email, an account id or profile link; the
   account's page has its coins (bought, earned), counts, hold, closing, every purchase (with its order number, session and payment intent),
-  refunds and chargebacks, and its log. A deleted account's kept sale is shown alone. **Actions**, each a POST from the page only (the
+  refunds and chargebacks, its trades (Dec 17: the newest 50, each with its page and Reverse; [shop.md](shop.md), "Reversing a trade"), and
+  its log. A deleted account's kept sale is shown alone. **Actions**, each a POST from the page only (the
   origin checked, as fair play's), asked first (`data-confirm`: the browser's confirm, with what it does), then back with what happened;
   each greyed with why when it doesn't apply, and each does nothing a second time: **Refund everything** (`refundEverything`: every purchase
   still `paid` or `part_refunded` refunded in full through support's own claim, at any age, spent coins too, below zero if they must; it
@@ -304,7 +305,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | `PAUSE_PAYMENTS` (the part `payments`, its line) | `packages/core/src/pauses.ts`, read by `packages/server/src/kill-switches.ts` |
 | The `purchase` kind: `leg.purchase`, `spendLegs`, `takeBackLegs` (a refund's or chargeback's coins), `leg.shopItemOut` (an item return), `HOLDINGS` and the erase | `packages/server/src/ledger.ts` |
 | Support's refund by order number (`POST /api/admin/payments/refund`; logged through `refundOrder`) | `packages/server/src/ops-admin.ts` |
-| The admins' Payments tab (`/admin/payments`): the lists, `findAccount`, `refundAll`, `refundOrder`, `liftHold`, `reopen`, `reopenRefusal`, Download and Erase (`dataActions`, `dataRefusal`, `adminDownload`, `eraseAccount`; fair play's case page shows `dataActions` too: admin.ts), the log | `packages/server/src/payments-admin.ts` (Refund everything's rule: purchases.ts `refundEverything`, `claimable`, `claimPurchase`) |
+| The admins' Payments tab (`/admin/payments`): the lists, `findAccount`, `refundAll`, `refundOrder`, `liftHold`, `reopen`, `reopenRefusal`, Download and Erase (`dataActions`, `dataRefusal`, `adminDownload`, `eraseAccount`; fair play's case page shows `dataActions` too: admin.ts), the log; an account's Trades and a trade's page with Reverse (Dec 17: `tradeRows`, `tradePage`; the rule and the move in `trade-reversal.ts`, [shop.md](shop.md) "Reversing a trade") | `packages/server/src/payments-admin.ts` (Refund everything's rule: purchases.ts `refundEverything`, `claimable`, `claimPurchase`) |
 | A closed account erased after its 90 days (`eraseClosed`), and an erase by someone other than the player (`EraseBy`, `deleteAccount`'s `erasedBy`) | `packages/server/src/account-data.ts`; the Worker's schedule: `index.ts` `scheduled` |
 | A closed account seen as a deleted one: the profile (`publicProfile`), friends (`friendsState`, `friendsOnline`, `target`, `searchSql`), the ladders (`LEFT_OUT`), 1 v 1 games (`rankedSummary`, `rankedDownload`) | `accounts.ts`, `friends.ts`, `ranked-schema.ts`, `ranked.ts` |
 | The admin pages' tab bar and the forms' confirm (`adminPage`'s `tab`, `ADMIN_TABS`, `data-confirm`) | `packages/server/src/admin.ts` |

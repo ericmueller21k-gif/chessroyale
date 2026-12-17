@@ -49,8 +49,17 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   asks `GET /api/trades/ID/pulse` every `TRADES.pollMs` and reads the trade again only when it moved; each change tells the other's app at
   once (the live line's inbox). The Handbook's **Trades** section and the terms' lines show once `TRADES.enabled` is on (only what's live).
   Scenes `trade`, `trade-final`, `trade-gift` (scenes.ts) for the sizes page and `key-sizes.mjs`.
-  **Reversing a trade** (the Handbook and the terms promise we can put items back and ban the taker): no admin tool yet, so it's done by
-  hand in the database (move the copies back, ban the account); the tool is on the list before launch.
+  **Reversing a trade** (Dec 17; the Handbook and the terms promise we can put items back and ban the taker;
+  [2026-12-17-trade-reversal.md](../decisions/2026-12-17-trade-reversal.md); server `trade-reversal.ts`): an admin tool on the Payments tab
+  ([payments.md](payments.md)). Each account's page there lists its trades (the newest 50), each with its page,
+  `/admin/payments/trade/<id>`: both sides (each with their Fair play case, where Ban is: reversing bans nobody), each copy with its
+  etchings, who gave it, who got it, who has it now and what Reverse does. A copy goes back to its giver when the account that got it still
+  holds it; the rest stay, with why (deleted since; with its giver already; with someone else now, with a link to the later trade to reverse
+  first; its giver's account deleted). Reverse needs a reason, asks first, and moves every copy that goes back in one ledger op
+  (`trade-reversal:<trade>:<request id>`, `moveCopiesStatements`, guarded on each copy's holder: the same form twice moves once, a second
+  press moves nothing more), takes worn copies off and out of open trades, and logs the admin, what moved and why on both accounts
+  (`payments_log`, action `reverse trade`). Greyed with why when nothing can go back or the trade never went through. Returned copies wait
+  `TRADES.receivedDays` to trade again. Trades carry no coins, so none move back.
 - **Scoresheets' screens** (Dec 17, part 2): the Locker's tile carries a corner mark on a copy with etchings, which never stacks; its preview
   shows the Scoresheet plate; a crate's reveal shows its etching; each crate's odds panel has an "Etchings" row. [scoresheets.md](scoresheets.md)
 - **Scoresheets** (Dec 17, part 1 of 4, behind `TRACKERS.enabled`: admins only; [scoresheets.md](scoresheets.md)): etchings on a copy
@@ -533,6 +542,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 | Boingo's claw machine (the play, its log `claw_plays`; the app's machine, flow and sounds) | `packages/server/src/claw.ts`; `packages/app/src/claw/` (`index.ts`: `openClawMachine`; `flow.ts`; `ClawMachine.tsx`; `sounds.ts`) |
 | Scoresheets: etchings, the Forge, a crate's etching, counting | `packages/core/src/scoresheets.ts`; `packages/server/src/scoresheets.ts`, `scoresheets-store.ts`, `scoresheets-count.ts`: [scoresheets.md](scoresheets.md) |
 | Friend trades: the rules and lines (`copyTradeableAt`, `traderHold`, `readOffer`, `TRADE_LINES`, `crateBuyingHere`); the storage, guards and moves (`openTrade`, `setOffer`, `setReady`, `confirmTrade`, `moveStatements`, `pruneTrades`, `tradeErase`); the copies' move (`moveCopiesStatements`); the routes | `packages/core/src/trades.ts`; `packages/server/src/trades.ts`; `ledger.ts`; `trades-api.ts` |
+| Reversing a trade (admins): the preview and the rule (`reversalPlan`), Reverse (`reverseTrade`), its lines (`REVERSAL_LINES`); the trade page and the account page's Trades (`tradePage`, `tradeRows`) | `packages/server/src/trade-reversal.ts`; `payments-admin.ts`; `trades.ts` (`takeOutOfOpenTrades`) |
 | Admins' copies of every item (never stored) | `packages/core/src/admin-copies.ts`; added in `locker.ts` and `accounts.ts` (`shopState`) |
 | Bots' outfits | `packages/core/src/bot-looks.ts`, `packages/app/src/looks.ts` |
 | The icon builder | `packages/app/src/components/PixelIcon.tsx`, `icon-pixels.ts`; server check `isPixelIcon` in `accounts.ts` |
@@ -555,6 +565,11 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   way in, closed accounts; holds on copies after a purchase and after a trade, the starter and admin copies; expiry, pruning, one open trade a
   pair, cancel, deleting an account and its download; Belgium's refusals), e2e `e2e/trades.spec.ts` (two signed-in admin friends trade through
   the API, each copy in the other's locker; a non-admin refused while it's off).
+- Reversing a trade (Dec 17): unit `trades.test.ts`, "reversing a trade (Dec 17)" (both ways in one op, worn copies, the ledger and the
+  daily check clean, the log on both accounts; the same form twice, a new press, two presses at once; partial: deleted, moved on, then the
+  later trade reversed first; a forged copy with its etchings, out of an open trade, a banned taker; refusals and a deleted giver);
+  `payments-admin.test.ts`, "a trade's page (Dec 17)" (admins only, the preview, Reverse from the page once, greyed after, the account
+  pages); e2e `trades.spec.ts`'s first test ends with an admin reversing the trade from the Payments tab.
 - The bonus crate (Nov 24): unit `packages/core/test/bonus-crate.test.ts` (the pool, built from the lists, its exclusions; 25% and
   evenness over seeded rolls; the key; the switch), `packages/server/test/bonus-crate.test.ts` (one op's legs; series and boss crates;
   2,000 seeded openings at about 25%; crypto's own; a bonus crate never rolls and opens last; retries and opens at once; a guest's
