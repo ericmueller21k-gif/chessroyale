@@ -26,6 +26,7 @@ import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
 import { BATTLE_TOWER, BOARD_SKINS, COUNTRY_CODES, GUEST_LINES, boardItemId, boardOfItem, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
 import { Glyph } from "../components/Glyph.tsx";
+import { focusMode, setFocusMode } from "../scoresheets/focus.ts";
 
 /** A setting you switch on or off: a title, what it does, and the switch. */
 function Toggle({ title, checked, disabled, onChange, children }: { title: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children?: ComponentChildren }) {
@@ -381,6 +382,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
   useEffect(() => onPrefsChange(() => rerender((n) => n + 1)), []);
   const [anim, setAnim] = useState(crowdAnimations);
   const [trail, setTrail] = useState(crowdTrail);
+  const [focus, setFocus] = useState(focusMode);
   const [chatOn, setChatOn] = useState(() => !chatOff());
   // Chat's opt-in (chat-on.ts): the account's, read again when it changes.
   const [typedOn, setTyped] = useState(chatOnNow);
@@ -493,6 +495,17 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
       <section class="fd-section">
         <h2 class="fd-label">1 V 1</h2>
         <FlagChoice flag={profile?.flag} />
+        {/* (Scoresheets, part 3, Dec 17: off unless switched on, per device; scoresheets/DuelEtchings.tsx.) */}
+        <Toggle
+          title="Focus mode"
+          checked={focus}
+          onChange={(on) => {
+            setFocus(on);
+            setFocusMode(on);
+          }}
+        >
+          Turns off the scoresheet counts that pop up by a player's clock when a move adds to them. You can still tap a player's pawn to see their scoresheet.
+        </Toggle>
       </section>
 
       <section class="fd-section">

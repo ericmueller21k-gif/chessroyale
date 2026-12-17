@@ -33,6 +33,8 @@ export const SCENES: readonly Scene[] = [
   { id: "handbook", name: "Handbook", path: "/handbook" },
   { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
   { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
+  { id: "duel-etch-pop", name: "1 v 1: scoresheet pops in both strips (a capture each)", view: "duelEtchPop" },
+  { id: "duel-etch-tap", name: "1 v 1: their pawn tapped, their scoresheet's card", view: "duelEtchTap" },
   { id: "duel-win", name: "1 v 1: end page, a win", view: "duelWin" },
   { id: "duel-loss", name: "1 v 1: end page, a loss", view: "duelLoss" },
   { id: "duel-division-up", name: "1 v 1: end page, a division up (Gold III to Gold II)", view: "duelDivisionUp" },
