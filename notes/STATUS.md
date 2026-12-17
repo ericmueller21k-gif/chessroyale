@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 19:15Z: Eric's batch (he asked to run many at once and push when done)
+Running: blur (session_01JuCWRuJYvrc8qN3hbWHUkb, claude/town-pawn-sharp), ride sounds (session_01JuCWRuSnXQzgUjJZhRJbD6, claude/ride-sounds), shop front sign + penguin pawn + minimap (session_01JuCWRvRYeFjE4gM8S9SDbH, claude/shop-front-penguin), #1452+#1455 (session_01JuCWRvh4oQLjX7a3PKgaXj, Fable xhigh), RP full bar + Paragon jump with no rank-up (session_01JuCWRsoWv2Dy2jPwVRCsEw, claude/rp-full-bar), 1v1 search screen scale + Cancel cut off (session_01JuCWRs5YnbGfw7dwbffZBq, claude/duel-search-scale). Me: Forge reveal's one-line "what it counts" (claude/forge-etching-line, laptop fit at zoom 1.4). #1456 town flake PR open.
+
 ## Dec 17, 19:02Z: town flake fixed → #1456
 55d8cfe99 (hookSeat skipped a stool a bot was only walking over; sim 22/6000 → 0/25000). Not CSP. PR #1456 (targeted). Once merged, #1451 and #1453 can merge (their runs had only this flake). Blur helper running; #1452+#1455 after it.
 
