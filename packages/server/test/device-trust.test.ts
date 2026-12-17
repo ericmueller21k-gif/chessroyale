@@ -224,6 +224,64 @@ describe("the host's scores are checked as a judge's are (the review's lying-hos
   });
 });
 
+describe("a host whose scores don't hold together is counted (ROADMAP, Launch readiness 7; PR #601's review, minor 4)", () => {
+  /** Plays rounds: both pick their first legal move, and whoever is asked to score sends `bad` boards when `bad(host)` says so. */
+  function rounds(n: number, bad: (host: string, round: number) => boolean) {
+    const L = lobby({ roundsPerStage: 6, firstStageRounds: 6 });
+    L.core.connect(undefined, "Cheat", "computer", false, 1500);
+    L.core.connect(undefined, "Friend", "phone", false, 1500);
+    L.core.message("p1", { t: "start" });
+    const hosts: string[] = [];
+    for (let round = 1; round <= n; round++) {
+      for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(250);
+      for (const id of ["p1", "p2"]) {
+        const r = L.last(id, "round")!;
+        L.core.message(id, { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+      }
+      const host = L.core.record.hostId!;
+      hosts.push(host);
+      const req = L.last(host, "scoreRequest")!;
+      const boards: BoardScore[] = req.jobs.map((j) => {
+        const legal = legalMoves(j.fen);
+        const expectedAfter = Object.fromEntries(legal.map((m) => [m, 0.5]));
+        return { boardId: j.boardId, bestMove: bad(host, round) ? "a1a1" : legal[0]!, bestExpected: 0.5, expectedAfter, botPicks: Object.fromEntries(j.bots.map((b) => [b.id, legal[0]!])), botThinkMs: {} };
+      });
+      L.core.message(host, { t: "scores", key: req.key, boards });
+      expect(L.core.record.phase).not.toBe("scoring");
+    }
+    return { L, hosts };
+  }
+
+  it("honest scores: never counted, the computer hosts every round", () => {
+    const { L, hosts } = rounds(4, () => false);
+    expect(hosts).toEqual(["p1", "p1", "p1", "p1"]);
+    expect(L.core.record.hostFaults).toBeUndefined();
+  });
+
+  it(`after ${JUDGES.hostFaultRounds} rounds of scores that don't hold together, the next goes to another device; the rounds are noted`, () => {
+    const { L, hosts } = rounds(JUDGES.hostFaultRounds + 2, (host) => host === "p1");
+    expect(hosts).toEqual([...Array(JUDGES.hostFaultRounds).fill("p1"), "p2", "p2"]);
+    expect(L.core.record.hostFaults?.p1).toHaveLength(JUDGES.hostFaultRounds);
+    expect(L.core.record.hostFaults?.p1?.[0]).toMatch(/the host's scores for boards? .* didn't hold together/);
+    expect(L.core.record.hostFaults?.p2).toBeUndefined();
+  });
+
+  it("a board left out counts too; one passed over still hosts when it's the only device left", () => {
+    const L = lobby({ roundsPerStage: 6, firstStageRounds: 6 });
+    L.core.connect(undefined, "Cheat", "computer", false, 1500);
+    L.core.message("p1", { t: "start" });
+    for (let round = 1; round <= JUDGES.hostFaultRounds + 1; round++) {
+      for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(250);
+      const r = L.last("p1", "round")!;
+      L.core.message("p1", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+      expect(L.core.record.hostId).toBe("p1");
+      L.core.message("p1", { t: "scores", key: L.last("p1", "scoreRequest")!.key, boards: [] });
+      expect(L.core.record.phase).not.toBe("scoring");
+    }
+    expect(L.core.record.hostFaults?.p1?.length).toBe(JUDGES.hostFaultRounds + 1);
+  });
+});
+
 describe("message fields", () => {
   it("botPlan: only this round's picking bots, each with a move allowed on the board", () => {
     const L = setup({ ...modeSettings("crowd", { augments: true }) });

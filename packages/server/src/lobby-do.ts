@@ -15,7 +15,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -1194,8 +1194,10 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   if (moves.length) await soft("fairPlay", recordFairPlay(c.sql, p.userId, { lobby: rec.code, mode: c.mode, moves, since }, p.at, c.mail), null);
   // Their strikes as a judge (a failed audit, an answer alone far off the engine server's, …) on their fair-play record: a watch case
   // (the outside review of Dec 3, issue 3). Once per match.
-  const strikes = rec.judges?.devices[p.playerId]?.why;
-  if (strikes?.length) await soft("judgeStrikes", recordJudgeStrikes(c.sql, p.userId, `${rec.code}:${since}`, strikes, p.at), undefined);
+  // (And, as a host passed over for scores that didn't hold together, those rounds: LobbyRecord.hostFaults, JUDGES.hostFaultRounds.)
+  const faults = rec.hostFaults?.[p.playerId] ?? [];
+  const strikes = [...(rec.judges?.devices[p.playerId]?.why ?? []), ...(faults.length >= JUDGES.hostFaultRounds ? faults : [])];
+  if (strikes.length) await soft("judgeStrikes", recordJudgeStrikes(c.sql, p.userId, `${rec.code}:${since}`, strikes, p.at), undefined);
   // (No result (the Hidden Boss's phase 2 couldn't go on: his move never came from the engine server): fair play from before it, and
   // nothing else: no XP, no result row (no win or loss, no rank), no Welcome Crate, no token. Eric, Nov 13: "nothing counts".)
   if (p.result.noResult) return;

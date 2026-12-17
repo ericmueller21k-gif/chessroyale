@@ -137,7 +137,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   that judges a 50 v 50, Classic or raid round and is struck (a failed audit, its answer alone `soloBlame` off the engine server's, a
   dispute it lost, a report that doesn't hold together) has each strike kept with why, and written with the match's results to its account
   as a watch case by "judges" (`recordJudgeStrikes`, once a match; never more than a watch, never for a resident: "judges" is one of the
-  automatic sources). Before, a strike was a log line that reset each match.
+  automatic sources). Before, a strike was a log line that reset each match. A **host passed over** for `JUDGES.hostFaultRounds` rounds of
+  scores that don't hold together has those rounds written the same way (Dec 17, [2026-12-17-host-faults.md](../decisions/2026-12-17-host-faults.md)).
 - **Judges' checks replayed after the fact** (Dec 4, verify after; [2026-12-04-judge-verify-after.md](../decisions/2026-12-04-judge-verify-after.md)):
   once the day's checks on the engine server are spent, an audit or an answer used alone no longer fails closed. The job scores on the
   devices' numbers, and the check waits in D1 (`judge_replays`, `judge-replays.ts`) for the residents' host, which replays it with the

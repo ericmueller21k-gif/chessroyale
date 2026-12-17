@@ -112,7 +112,8 @@ decisions. In this order:
    - a Squads job that pays something (a token refund, a brilliant) settled `"one"` (one device, or two of one
      party agreeing) gets a server spot check, as the main lobby's lone answers do (PR #601 delta review, minor 3);
    - a host whose boards fail `hostBoardOk` (every pick scored the same) is counted: after one or two, another device
-     hosts and fair play is told (PR #601 review, minor 4);
+     hosts and fair play is told (PR #601 review, minor 4): done (Dec 17): at `JUDGES.hostFaultRounds` (2) rounds another device hosts, and the rounds go on its fair-play record
+     (docs/decisions/2026-12-17-host-faults.md);
    - the matchmaker's reservations per account, not per ticket: an account that queued twice holds two, one never
      filled (a bot takes it) (PR #601 review, minor 8);
    - a lone device's word where a reward rides on it (Squads' bots with one human; the main lobby's host under two

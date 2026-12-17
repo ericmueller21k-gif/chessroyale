@@ -688,6 +688,12 @@ export interface LobbyRecord {
    */
   unvouched?: string;
   /**
+   * Rounds whose host's scores didn't hold together (hostBoardOk), by its seat, one note each (at most 5): at JUDGES.hostFaultRounds it's
+   * passed over as host while another device can host (hostOut), and the notes go on its account's fair-play record (lobby-do.ts
+   * writeResult). Docs: docs/decisions/2026-12-17-host-faults.md.
+   */
+  hostFaults?: Record<string, string[]>;
+  /**
    * Scoresheets (Dec 17; scoresheets-count.ts noteCrowdRound): each person's stats from their picks the crowd played, as each round is
    * played, by player id; their result's write adds their win and boss beaten and counts it on their worn etchings (lobby-do.ts). Kept only
    * in a lobby that may count (`etchLobby`). `etchV` goes up with each round that adds to it: the Durable Object stores `etch` apart, under
@@ -1355,9 +1361,10 @@ export class LobbyCore {
    */
   private pickHost(exclude?: string): string | null {
     const here = this.r.humans.filter((h) => h.connected && h.id !== exclude && this.canAnswer(h.id));
-    const trusted = (h: Human) => !this.benched(h.id);
-    // (Trusted people first, then trusted residents, then anyone: with no resident here, as ever, the trusted, else anyone.)
-    const tiers = [here.filter((h) => trusted(h) && !h.resident), here.filter((h) => trusted(h) && h.resident), here.filter((h) => !h.resident), here];
+    const trusted = (h: Human) => !this.benched(h.id) && !this.hostOut(h.id);
+    // (Trusted people first, then trusted residents, then anyone whose scores held together, then anyone: with no resident here, as
+    // ever, the trusted, else anyone. A host passed over for its scores (hostOut) hosts only when it's the only device left.)
+    const tiers = [here.filter((h) => trusted(h) && !h.resident), here.filter((h) => trusted(h) && h.resident), here.filter((h) => !h.resident && !this.hostOut(h.id)), here];
     const candidates = tiers.find((t) => t.length) ?? [];
     // (Computers first, then tablets fast enough (computerLike), then phones.)
     const computer = candidates.find((h) => h.device === "computer") ?? candidates.find((h) => this.computerLike(h.id));
@@ -1381,8 +1388,13 @@ export class LobbyCore {
   private hostNow(): string | null {
     const h = this.r.hostId;
     const passedOver = !!this.human(h ?? "")?.resident && this.r.humans.some((p) => p.connected && !p.resident && !this.benched(p.id));
-    if (h && this.human(h)?.connected && !this.benched(h) && !passedOver && this.canAnswer(h)) return h;
+    if (h && this.human(h)?.connected && !this.benched(h) && !this.hostOut(h) && !passedOver && this.canAnswer(h)) return h;
     return this.pickHost();
+  }
+
+  /** A host whose scores didn't hold together JUDGES.hostFaultRounds rounds (LobbyRecord.hostFaults): another device hosts while one can. */
+  private hostOut(id: string): boolean {
+    return (this.r.hostFaults?.[id]?.length ?? 0) >= this.jcfg.hostFaultRounds;
   }
 
   /**
@@ -3913,7 +3925,22 @@ export class LobbyCore {
     if (this.r.phase !== "scoring" || playerId !== this.r.hostId || this.r.scoreRequest?.key !== key || this.r.judges?.tasks) return;
     // (One device scored the round, its bots' picks too: the match pays as a solo game does.)
     this.unvouch("the host scored a round alone");
+    this.noteHostFaults(playerId, boards);
     this.applyScores(boards);
+  }
+
+  /**
+   * The host's boards that don't hold together (hostBoardOk; one left out counts too), each scored as nobody could (applyScores): the
+   * round is noted against the host (LobbyRecord.hostFaults). At JUDGES.hostFaultRounds the next round goes to another device (hostNow),
+   * and the notes reach its account's fair-play record with its result (lobby-do.ts writeResult): a watch case, a person looks.
+   */
+  private noteHostFaults(host: string, boards: readonly BoardScore[]) {
+    const byBoard = new Map(boards.map((b) => [b.boardId, b]));
+    const bad = this.r.scoreRequest!.jobs.filter((job) => !hostBoardOk(job, byBoard.get(job.boardId))).map((job) => job.boardId);
+    if (!bad.length) return;
+    const notes = ((this.r.hostFaults ??= {})[host] ??= []);
+    if (notes.length < 5) notes.push(`round ${this.r.scoreRequest!.key}: the host's scores for board${bad.length > 1 ? "s" : ""} ${bad.join(", ")} didn't hold together`);
+    if (notes.length === this.jcfg.hostFaultRounds) console.log(`lobby ${this.r.code}: host ${host} (${this.nameOf(host)}) passed over: ${notes.length} rounds of scores that don't hold together`);
   }
 
   /** Something in this match stood on one device's word alone (LobbyRecord.unvouched): noted once, with the first reason. */

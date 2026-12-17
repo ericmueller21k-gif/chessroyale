@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { DEFAULT_SETTINGS, MATCH_SAVE, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
 import { legalMoves, type BoardScore, type ServerMessage } from "@chessroyale/chess";
 import { grantWelcomeCrate } from "../src/welcome.ts";
 import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
@@ -193,6 +193,20 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     expect(w.rec.saveQueue).toHaveLength(10);
     for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
     expect({ results: w.count("results"), fair: w.count("fairplay_matches"), ledger: w.count("ledger") }).toEqual(rows);
+  }, 60_000);
+
+  it("a host passed over for scores that didn't hold together (JUDGES.hostFaultRounds): its rounds go on its record, a watch case; one round alone doesn't", async () => {
+    const w = await world(3);
+    const [host, once] = w.ids as [string, string];
+    const note = (n: number) => `round r${n}: the host's scores for board 0 didn't hold together`;
+    w.rec.hostFaults = { [host]: Array.from({ length: JUDGES.hostFaultRounds }, (_, i) => note(i + 1)), [once]: [note(9)] };
+    w.lobby.queueResults(w.core, w.rec);
+    for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
+    const caseOf = (uid: string) => w.db.prepare("SELECT status FROM fairplay_cases WHERE user_id = ?").get(uid) as { status: string } | undefined;
+    const lines = (uid: string) => w.db.prepare("SELECT action, by, reason FROM fairplay_log WHERE user_id = ? AND by = 'judges'").all(uid) as { action: string; reason: string }[];
+    expect(caseOf(w.rec.accounts![host]!)?.status).toBe("watch");
+    expect(lines(w.rec.accounts![host]!)).toEqual([{ action: "watch", by: "judges", reason: expect.stringContaining(note(JUDGES.hostFaultRounds)) }]);
+    expect(caseOf(w.rec.accounts![once]!)).toBeUndefined();
   }, 60_000);
 
   it("a judge's strikes go on its account's fair-play record with the results: a watch case by \"judges\", once (the outside review of Dec 3, issue 3)", async () => {
