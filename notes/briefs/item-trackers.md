@@ -159,3 +159,9 @@ Eric: "Forge should be at the bottom, like the button you actually press... the 
 available then again it's greyed out with a little reason why... we'll just add somewhere in the handbook like which items... it'll go
 right below the top explanation thing, but just put it in kind of like more italic... lighter color... smaller text."
 (Sent to the sword designs helper, same job.)
+
+## Eric (Dec 17): the sword
+He saw the Checkered Blade (design C) and likes it: "This is a great design." One change: the pommel becomes the king piece's crown,
+upside down (the cross pointing down), since the queen's crown didn't read clearly. "make it look more like the head of the king
+piece... make it an upside down king piece instead... By piece, I mean like just the crown of the king." Design C is the likely pick;
+the flow video uses it. (Sent to the sword designs helper.)
