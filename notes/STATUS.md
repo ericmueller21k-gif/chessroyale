@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:20 Dec 17
+- #1485 review: bots' picks hit server recheck (cost), bot wins count for bossWin quests, Hidden Boss + bots skips phase 2, guard setup edit unlisted. Fix helper session_01JuCWRroQBP6rhtFSDG9o5S (xhigh). Needs Eric's OK on boss-party.spec:144 setup (asked with #1487).
+
 ## 22:18 Dec 17
 - #1487 flake fixes (town-looks:930 warmLoop, boss-powers Freeze line, town-ranked chunk preload). HOLD for Eric's OK: boss-powers.spec guards his banner rule (only the setup move changed). Asked Eric.
 - #1470 green 259/0 flaky: merge right after #1484.
