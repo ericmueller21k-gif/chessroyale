@@ -1661,6 +1661,21 @@ clock, so the beats in between were never drawn, and the timer that ends the scr
 none under a 6x slowed CPU or four busy loops beside the browser), so the specs now time the frames and excuse a missed beat only when a
 stretch with no frame covers its whole window (`docs/decisions/2026-12-13-scene-stalls.md`).
 
+## Eric's pawn blurred on the plaza, zoomed out (Dec 17, 2026)
+
+On Dec 17 Eric asked why his pawn was blurry again. On the plaza his pawn, its parrot and its shopping cart were soft while the plinths and
+tiles were crisp. This was the third blurred figure in nine days, so the first suspect was another drawer leaving smoothing on, as the shop's
+shoppers had on Dec 13. The pixels said otherwise: the shop's figures read nearest at every pixel ratio. On the street, the figure was being
+filtered by the GPU itself. The town's figures are drawn smoothed when they're smaller than their own pixels, and the GPU decides that on its
+own at exactly 1x. Eric's 2000 px window draws his ride's frame 1.33x at the normal zoom but 0.94x to 1.01x zoomed out, depending on the
+window's height. Filtering a picture at nearly its own size blurs it by about a pixel. The Dec 9 test that guarded the rule skipped every
+scale under 1.05, which was exactly where it failed. **The fix:** figures are drawn nearest down to half their pixels, through one constant
+that the rooms and the street's shader both read (`town/sharp.ts` `SHARP_DOWN`), and the street has a check at 0.94x.
+Eric's second still was the town shop, where his pawn on its shopping cart was soft beside the crisp shoppers. That was a second cause,
+baked in where the ride's frames are made: the pawn's picture was placed on its seat at a fraction of a pixel with smoothing on, so every
+frame held it blurred by half a pixel before the screen enlarged it. An upright pawn now lands on whole pixels and is copied as it is.
+docs/decisions/2026-12-17-figures-sharp-down-to-half.md.
+
 ## Three flakes on Dec 17: two loads on first use, and a freeze the rules couldn't give (Dec 17, 2026)
 
 PR runs on Dec 17 passed three tests only on their retry. **The town's item loop** (`e2e/town-looks.spec.ts`, the Gift-Wrap Tube): the

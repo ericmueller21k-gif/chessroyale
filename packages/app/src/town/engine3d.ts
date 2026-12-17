@@ -28,6 +28,7 @@ import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type H
 import { ZZZ_ZS, zAt, zzzGlyph, type ZAt } from "./zzz.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import { CHAT_BOX } from "./chat.ts";
+import { ShopPenguin, newPenguinPose, PENGUIN_BODY_PX } from "./shop-penguin.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
 import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
@@ -339,6 +340,10 @@ export class Town3D {
   private readonly sidekicks = new Map<SidekickSheet, { frames: Record<SpriteAnim, Frames>; squares: number; top: Record<SpriteAnim, number> }>();
   private readonly pawns = new Map<string, HTMLCanvasElement>();
   private readonly bossDrawn: Drawn[];
+  /** The shop's sign pawn pacing out front (shop-penguin.ts; null: no shop in this town), and where he was last drawn (tests). */
+  private readonly penguin: ShopPenguin | null;
+  readonly penguinPose = newPenguinPose();
+  penguinDrawn = false;
   private personDrawn: Drawn[] = [];
   private sky: SkyWeights = { dawn: 0, day: 1, dusk: 0, night: 0 };
   private snowOn = false;
@@ -385,6 +390,9 @@ export class Town3D {
   readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
   /** (Tests, `__townYou`) Your item's loop frame the last frame drew over your pawn, or null: its still alone. */
   youDrawn: HTMLCanvasElement | null = null;
+  /** (Tests, `__townYouPic`) The picture your figure was drawn from in the last frame (your ride's frame, or your pawn), and how many
+   *  device pixels a pixel of it took (town/sharp.ts: nearest from SHARP_DOWN up); null: not drawn. */
+  youPic: { img: HTMLCanvasElement; px: number } | null = null;
   /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
   ringShown = false;
   /**
@@ -459,6 +467,9 @@ export class Town3D {
       return framesOf(pics, (k) => `${ch.id}#${k}`, times(ch.id, 1));
     });
     this.bossDrawn = town.bosses.map(newDrawn);
+    const ps = SHOP_PLACE;
+    const pf = TOWN_FEEL;
+    this.penguin = ps ? new ShopPenguin(ps.x - ps.half + pf.penguinIn, ps.x + ps.half - pf.penguinIn, ps.door.r - pf.penguinOut, SIDEKICK_SHEETS.shoppenguin.ms.wave.reduce((a, b) => a + b, 0)) : null;
     for (const sheet of Object.values(SIDEKICK_SHEETS) as SidekickSheet[]) {
       const id = sheetName(sheet);
       const frames = {} as Record<SpriteAnim, Frames>;
@@ -827,6 +838,7 @@ export class Town3D {
     if (this.personDrawn.length !== people.length) this.personDrawn = people.map(newDrawn);
     this.youRide.anim = "";
     this.youDrawn = null;
+    this.youPic = null;
     this.youI = -1;
     for (let i = 0; i < people.length; i++) {
       const p = people[i]!;
@@ -892,6 +904,7 @@ export class Town3D {
           fig.flip = rv.facing === "side" && facing < 0;
           this.shade(rd.shadow, fig.w, fig.z);
           this.putFig(d, rv.top);
+          if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height };
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
             const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
@@ -919,6 +932,7 @@ export class Town3D {
       fig.ay = (pad + PAWN_FOOT) / k;
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
+      if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height };
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;
@@ -949,6 +963,7 @@ export class Town3D {
         d.hz = (sv.footY - sv.top) * ((sq * sv.h) / 100);
       }
     }
+    this.drawPenguin(now);
     REC?.mark(P.people);
     this.labels(now);
     this.looksNow = looks;
@@ -959,6 +974,41 @@ export class Town3D {
     REC?.mark(P.chips);
     e.draw(dt);
     REC?.mark(P.submit);
+  }
+
+  /**
+   * (`draw`) The shop's sign pawn (Dec 17; shop-penguin.ts): his sheet's frame for where his pacing has him, at a pawn's size (his body,
+   * foot to head, as tall as a sidekick's: `sidekickSquares`), from his right- or left-facing sheet, with a pawn's shadows. Scenery: no
+   * tag, no card, no taps.
+   */
+  private drawPenguin(now: number): void {
+    this.penguinDrawn = false;
+    const pg = this.penguin;
+    if (!pg) return;
+    const p = pg.at(now, this.penguinPose);
+    // (Facing left, his own sheet, never his picture mirrored: his sign would read backward.)
+    const sheet = p.facing < 0 ? SIDEKICK_SHEETS.shoppenguinleft : SIDEKICK_SHEETS.shoppenguin;
+    const sp = this.sidekicks.get(sheet);
+    if (!sp) return;
+    if (this.pastFog(p.x, p.y)) return;
+    const pic = frameAt(sp.frames[p.anim], p.t, p.anim === "wave");
+    if (!pic) return;
+    const f = TOWN_FEEL;
+    const fig = this.fig;
+    this.figPage(pic);
+    fig.x = p.x;
+    fig.y = p.y;
+    fig.z = 0;
+    fig.h = (f.sidekickSquares * sheet.h) / PENGUIN_BODY_PX;
+    fig.w = (fig.h * sheet.w) / sheet.h;
+    fig.ax = sheet.foot[0] / sheet.w;
+    fig.ay = sheet.foot[1] / sheet.h;
+    fig.flip = false;
+    fig.alpha = this.edgeFade(p.x, p.y, 0.5) * this.closeUp.nearFade(p.x, p.y);
+    if (fig.alpha <= 0.004) return;
+    this.shade(f.sidekickShadow, (f.sidekickSquares * 33) / PENGUIN_BODY_PX, 0);
+    this.engine.figure(fig);
+    this.penguinDrawn = true;
   }
 
   /**
@@ -1839,6 +1889,8 @@ export class Town3D {
     skyline: number;
     roofs: ({ x: number; y: number } | null)[];
     people: ({ x0: number; y0: number; x1: number; y1: number; bot: boolean } | null)[];
+    /** The shop's sign pawn as the last frame drew him (null: not drawn): his foot, his way, his animation and how far into it. */
+    penguin: { x: number; y: number; facing: number; anim: string; t: number } | null;
   } {
     // (Each home's roof top over its front's middle, a little under its top, on the screen; each person's drawn box. Dec 7, the
     // audit's taps: a roof drawn up in the sky, a bot behind a building.)
@@ -1850,7 +1902,7 @@ export class Town3D {
       return this.project(b.fx, b.fy, top * 0.9, q) ? q : null;
     });
     const people = this.personDrawn.map((d, i) => (d.on ? { x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, bot: !!this.town.people[i]?.bot } : null));
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, waiting: this.engine.waiting(), skyline: this.engine.skyline ?? 0, roofs, people };
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, waiting: this.engine.waiting(), skyline: this.engine.skyline ?? 0, roofs, people, penguin: this.penguinDrawn ? { ...this.penguinPose } : null };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {

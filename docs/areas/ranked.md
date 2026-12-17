@@ -86,12 +86,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   app asks afresh. Cancel takes the ticket out (one still on its way back with the first ask is canceled when it
   comes); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
   never connected to it and weren't yet told of it (pressed before the code reached them), else their own Abort or Resign ("Leaving
-  early", below). From the start of PLAY's search the stage has its
-  box (Dec 3, the first-hour review; [2026-12-03-first-50v50.md](../decisions/2026-12-03-first-50v50.md)): "Your search keeps going if you
-  play a bot." with Keep waiting (greyed) and **Play a bot while you wait**; after `fewPlayersSeconds` (45) it says "Expanding the search"
-  and Keep waiting applies, the box never moving. The bot game keeps the search running (App's `botWhileWaiting`; no bar over the game):
-  a game found ends it with the found sound, its Play again is another bot game, its Home goes home with the search on. A town table's
-  search keeps the box at the widening only, with Play a bot (unranked), which ends the search.
+  early", below). PLAY's search has no box since Dec 17 (Dec 3's "Play a bot while you wait" and Keep waiting went): after
+  `fewPlayersSeconds` (45) its line says "Expanding the search…", and its row offers a random boss fight instead (the stage, below). A town
+  table's search keeps the box at the widening only, with Play a bot (unranked), which ends the search.
 - **Colors** (Eric, Nov 25; [2026-11-25-duel-color-balance.md](../decisions/2026-11-25-duel-color-balance.md)): as a pair is seated, core's
   `firstGetsWhite` from each player's colors in their last ranked games (`recentColors`, read with the ticket): never a third in a row on one
   color when the other can take it (both stuck: the longer run switches), then more Black over the last `colors.recentGames` (10), then
@@ -102,14 +99,24 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   styles `dv-st-`; why: [docs/decisions/2026-10-16-ranked-1v1-versus-screen.md](../decisions/2026-10-16-ranked-1v1-versus-screen.md)).
   The search and the versus moment are one screen, in the home screen's frame (the side menu stays on a computer; its
   pages browse with the search going, below; during the versus moment they leave the game):
-  - **searching:** "‹ Home" at the top left (browse, still searching: below), "1 v 1 / Classic chess" at the top; your big dressed pawn drops onto a platform on the left (gold
-    rim), your name and rank under it; on the right an empty platform, a faint pawn's outline breathing and rings
-    rising off it, "Finding opponent…" and the time waited under it; Cancel at the bottom, and "Expanding search right
-    now" above it when it comes;
+  - **searching** (PLAY's; Eric, Dec 17: [2026-12-17-duel-search-puzzles.md](../decisions/2026-12-17-duel-search-puzzles.md)): "1 v 1 /
+    Classic chess" at the top; your dressed pawn drops onto a platform on the left (gold rim), your name and rank under it; on the right
+    an empty platform, a faint pawn's outline breathing and rings rising off it, "Finding opponent…" and the time waited under it
+    ("Expanding the search…" after `fewPlayersSeconds`: the search widens by itself, no Keep waiting). Under them a puzzle board
+    (`components/SearchPuzzle.tsx`, `search-puzzles.ts`, `SEARCH_PUZZLES`): 100 Lichess puzzles (CC0, `search-puzzles.json`), their
+    difficulty in 1 to 5 filled and hollow stars and Retry over the board; the other side's moves play themselves, a wrong move shows red
+    and is taken back, no skip; solved, a word in the board's middle, then the next (at random, unsolved on this device first). At the
+    bottom one row: Back (home, still searching: below), Locker (your locker, still searching), Random boss fight (a solo boss battle
+    against a random boss on this device, the search going on; not kept or recorded, and a found game ends it with the found sound; its
+    result's Home is the stage again, Play again another), Cancel. At a town table the stage is the older one: Cancel, and at the widening
+    the "Expanding the search" box (Keep waiting, or a bot);
   - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"); as the
     versus moment starts the opponent's pawn drops onto it (0.42 s), their name and rank rise in under it, "VS" pops in
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board
     (the bot game: the same, with the bot's pawn);
+  - **sizes on PLAY's search:** the stage is the window's height: the pawns at most 22% of it (300 px), the board right under them at
+    most 76% of the width, the room's height and 440 px (Eric, Dec 17: smaller), with a buffer of 36 to 40 px over the row, the row the same four on every device; its versus moment keeps that frame (the line in the
+    puzzle's place, the row greyed), so the pawns never move. A town table's stage keeps the sizes below;
   - **sizes:** each side half the width (the pawn's box a little wider, into the gutter and the gap), never so tall
     that the stage with "Expanding search" and Cancel leaves the screen, at most 320 px (a computer). The space under
     the stage is always as tall as "Expanding search" and Cancel together, and the names' space as tall as the
@@ -120,7 +127,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   every queue's since Nov 10: `search.ts`, `components/SearchBar.tsx`, styles `dq-`; home's rows: [hub.md](hub.md); why:
   [docs/decisions/2026-10-16-1v1-browse-while-queued.md](../decisions/2026-10-16-1v1-browse-while-queued.md),
   [2026-11-10-search-on-home.md](../decisions/2026-11-10-search-on-home.md)):
-  - **away from the stage:** "‹ Home" on the search stage (or a computer's side menu) goes home and keeps the search
+  - **away from the stage:** Back (or Locker) in the search stage's row (or a computer's side menu) goes home and keeps the search
     going: the queue is the app's (`DuelQueue` in App.tsx), not the screen's, so it keeps asking (and its ticket stays
     known) wherever you are. No confirm. Cancel on the stage still leaves the queue;
   - **home's rows** show it ("Searching · 1 v 1", "Ranked · near your level"; Cancel, Lobby (the stage), Start with bots

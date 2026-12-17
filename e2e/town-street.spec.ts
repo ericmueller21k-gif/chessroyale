@@ -416,11 +416,30 @@ test("the Hidden Boss's walk-up: its door, the hall, up two flights to his room,
  * the clerk's card ("Clerk") starts your climb (Start, "End run" greyed with no run: PR 11b, the tower's flow is battle-tower.spec.ts),
  * and Go out at the glass doors brings you back to the street. `STILLS=<dir>` writes the stills for the PR.
  */
-test("the shop on Colosseum Row (Dec 2): a tap on its front walks you to its door square (0, 39) and its card says \"Shop\" with Go in; Go in takes you into its room, the board keeper's (Dec 12)", async ({ page }) => {
+test("the shop on Colosseum Row (Dec 2): the large map marks it and its sign pawn paces out front (Dec 17); a tap on its front walks you to its door square (0, 39) and its card says \"Shop\" with Go in; Go in takes you into its room, the board keeper's (Dec 12)", async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  // (Dec 17) Out front: the minimap's large map marks the shop (its bag), and the sign pawn is drawn pacing the shop's width.
+  await page.locator(".tm-small").click();
+  await expect(page.locator(".tm-big [data-icon=shop]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window as unknown as { __townGlide?: (to: readonly [number, number]) => void }).__townGlide?.([0, 39]));
+  type Pg = { x: number; y: number } | null;
+  const penguin = () => page.evaluate(() => ((window as unknown as { __town3d?: () => { penguin: Pg } | null }).__town3d?.()?.penguin ?? null) as Pg);
+  await expect.poll(penguin, { message: "the sign pawn is drawn out front", timeout: 20_000 }).not.toBeNull();
+  const off = (x: number) => ((((x - 54) % 54) + 81) % 54) - 27;
+  const xs = new Set<number>();
+  await expect
+    .poll(async () => {
+      const p = (await penguin())!;
+      expect(Math.abs(off(p.x)), "within the shop's width, about its door").toBeLessThan(2.4);
+      expect(Math.abs(p.y - 39), "on its sidewalk").toBeLessThan(0.5);
+      xs.add(Math.round(p.x * 20));
+      return xs.size;
+    }, { message: "he paces", timeout: 15_000, intervals: [250] })
+    .toBeGreaterThan(3);
   const card = await tapInTown(page, "shop", "shop", page.getByRole("dialog", { name: "Shop", exact: true }), { glide: [0, 39] });
   expect(await you(page)).toEqual([0, 39]);
   await expect(card.getByRole("heading")).toHaveText("Shop");
