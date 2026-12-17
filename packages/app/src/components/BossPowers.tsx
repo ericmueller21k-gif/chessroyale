@@ -442,7 +442,7 @@ export function PowerMoment({ boss: inView, moment, now: wall, orientation, side
  * for the next one (Eric, Oct 11: several a battle). A boss capped at a few a battle that keeps its meter shown (Timber: two,
  * Nov 2) has it empty and dimmed after the last, for the rest of the battle.
  */
-export function RageMeter({ boss }: { boss: BossView }): ComponentChildren {
+export function RageMeter({ boss, floor = false }: { boss: BossView; /** A Battle Tower floor: its words say "floor" (no ultimate there, none more on it). */ floor?: boolean }): ComponentChildren {
   const p = boss.powers;
   const bar = useRef<HTMLElement>(null);
   const show = !!p && p.rage !== null && !boss.result;
@@ -481,16 +481,20 @@ export function RageMeter({ boss }: { boss: BossView }): ComponentChildren {
   }, [drain?.start, pct, show]);
   if (!show) return null;
   const glow = pct >= BOSS_POWERS.rageGlowFrom * 100;
+  // (Off the tower, a battle with no ultimate or its last come (the Stranger's in Boss Battle, Dec 17: the ones your climbs have won) says
+  // "this battle".)
+  const offWords = floor ? "Rage: no ultimate in the Battle Tower" : "Rage: no ultimate this battle";
+  const cappedWords = floor ? "Rage: no more ultimates on this floor" : "Rage: no more ultimates this battle";
   return (
     <span
       class={`rage-meter${glow ? " glow" : ""}${p!.warned ? " warned" : ""}${now ? " now" : ""}${paused ? " paused" : ""}`}
       role="meter"
       data-ult-off={off ? "" : undefined}
-      aria-label={off ? "Rage: no ultimate in the Battle Tower" : spent ? (capped ? "Rage: no more ultimates on this floor" : "Rage: no more ultimates this battle") : locked ? "Rage: unlocks at 5 upgrades" : paused ? "Rage: empty while the ultimate lasts" : `Rage ${pct}%`}
+      aria-label={off ? offWords : spent ? (capped ? cappedWords : "Rage: no more ultimates this battle") : locked ? "Rage: unlocks at 5 upgrades" : paused ? "Rage: empty while the ultimate lasts" : `Rage ${pct}%`}
       aria-valuenow={pct}
       aria-valuemin={0}
       aria-valuemax={100}
-      title={off ? "Rage: no ultimate in the Battle Tower" : spent ? (capped ? "Rage: no more ultimates on this floor" : "Rage: no more ultimates this battle") : locked ? "Rage: unlocks at 5 upgrades" : paused ? "Rage: empty until the boss's ultimate is over" : "Rage: when it's full, the boss's ultimate is coming"}
+      title={off ? offWords : spent ? (capped ? cappedWords : "Rage: no more ultimates this battle") : locked ? "Rage: unlocks at 5 upgrades" : paused ? "Rage: empty until the boss's ultimate is over" : "Rage: when it's full, the boss's ultimate is coming"}
     >
       {/* (No width transition while it slides down: a transition would override the slide.) */}
       <i ref={bar} style={drain ? { width: `${pct}%`, transition: "none" } : { width: `${pct}%` }} />

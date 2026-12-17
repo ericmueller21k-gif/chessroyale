@@ -72,6 +72,7 @@ import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, unlimitedSwitch } from "./test-switches.ts";
+import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
 import { noteFloorGame, noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGameId, soloTestGame, type SoloGameWatch } from "./xp.ts";
@@ -276,6 +277,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
           bossDifficulty: matchBoss || bossTierFromUrl() ? 0 : difficultyElo(),
           // Boss alone: the difficulty's Maia rating, the boss's moves picked at it (BOSS_DIFFICULTY's `maia`).
           bossAloneMaia: matchBoss || bossTierFromUrl() ? 0 : difficultyMaia(),
+          // The Stranger (Eric, Dec 17): the ultimates your tower climbs have won, each once (?ults=0 to 3, a test switch: how many).
+          ...(strangerUltsNow() ? { strangerUlts: strangerUltsNow()!.length } : {}),
         }
       : // Testing: ?augments=0, no pre-game votes (a team final at the default clock).
         modeSettings(mode === "classic" ? "classic" : "crowd", { augments: q.get("augments") !== "0" })),
