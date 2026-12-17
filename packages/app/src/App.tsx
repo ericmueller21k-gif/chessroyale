@@ -188,6 +188,9 @@ function soloResult(solo: SoloMatch, phase: Results) {
  * A solo game as xp.ts watches it for your SOLO_ABANDON.minMoves-th own move: its loss row's facts as its result would give them;
  * its result from the moment it's decided (to keep on the device before any end moment plays); the page going (SoloMatch.endOnHide).
  */
+/** The random boss fights played while the 1 v 1 search goes on (App's bossWaitRef): nothing of them is recorded. */
+const waitingBattles = new WeakSet<object>();
+
 const soloWatch = (m: SoloMatch): SoloGameWatch => ({
   get moves() {
     return m.moves;
@@ -729,7 +732,7 @@ export function App() {
   });
   // A solo match's result goes on your profile (online results are saved by the server).
   useEffect(() => {
-    if (!(isSolo(match)) || match.phase.kind !== "results" || savedResult.current === match) return;
+    if (!(isSolo(match)) || match.phase.kind !== "results" || savedResult.current === match || waitingBattles.has(match)) return;
     savedResult.current = match;
     const solo = match;
     const result = soloResult(solo, match.phase);
@@ -876,18 +879,25 @@ export function App() {
     setDuelAwayState(v);
   };
   /**
-   * A bot game while the 1 v 1 search goes on (Dec 3, the first-hour review: the stage's "Play a bot while you wait"): the search keeps
-   * running (no bar over the game: it would push the board down as it came); a game found ends the bot game (nothing of a bot game is
-   * recorded) with the found sound. The bot game's Play again is another, the search still going; its Home goes home with the search on.
+   * A random boss fight while the 1 v 1 search goes on (Eric, Dec 17: the stage's "Random boss fight", in place of Dec 3's "Play a bot
+   * while you wait"): a solo boss battle on this device against a random boss; the search keeps running (no bar over the battle: it would
+   * push the board down as it came). A game found ends the battle with the found sound, and nothing of the battle is recorded, so an
+   * interrupted one is never a loss. Its result's Home goes back to the search's stage; its Play again is another random boss.
    */
-  const botWaitRef = useRef(false);
+  const bossWaitRef = useRef(false);
   /** Into a ranked game (from the queue, or a link to it). Found while you browse: a sound and a buzz, then the stage. */
   const joinDuel = (code: string) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
       nav.home();
-    } else if (botWaitRef.current) searchFoundAlert();
-    botWaitRef.current = false;
+    } else if (bossWaitRef.current) {
+      searchFoundAlert();
+      setMatch((cur) => {
+        cur?.dispose();
+        return null;
+      });
+    }
+    bossWaitRef.current = false;
     setDuelAway(false);
     const d = new NetDuel(code.toUpperCase());
     setDuel((old) => {
@@ -900,7 +910,7 @@ export function App() {
   };
   /** Out of the 1 v 1 queue or game: home. */
   const leaveDuel = () => {
-    botWaitRef.current = false;
+    bossWaitRef.current = false;
     duelTown.current = null;
     setTownSearch(null);
     duelQueue?.cancel();
@@ -988,26 +998,16 @@ export function App() {
     });
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
   };
-  /** "Play a bot while you wait" (the search stage, Dec 3): the bot game, the search still running. */
-  const botWhileWaiting = () => {
-    const q = duelQueue;
-    if (!q || q.state.kind !== "searching") return botDuel();
-    const rating = q.botRating ?? account().profile?.rating ?? 1500;
-    botWaitRef.current = true;
-    setDuelAway(false);
-    setDuel((old) => {
-      old?.dispose();
-      return new BotDuel(rating);
-    });
+  /** "Random boss fight" (the search stage, Dec 17): a solo boss battle against a random boss, the search still running (bossWaitRef). */
+  const bossWhileWaiting = () => {
+    if (duelQueue?.state.kind !== "searching") return;
+    bossWaitRef.current = true;
+    void startSolo("raid", { waiting: true });
   };
-  /** A bot game over a search still running (botWhileWaiting). */
-  const botOverSearch = duel instanceof BotDuel && botWaitRef.current && duelQueue?.state.kind === "searching";
-  /** Out of that bot game home, the search going on (its Home). */
-  const botHomeSearching = () => {
-    botWaitRef.current = false;
-    duel?.dispose();
-    setDuel(null);
+  /** "Locker" (the search stage, Dec 17): your things, the search going on (the bar brings you back), as Back does for home. */
+  const lockerWhileWaiting = () => {
     duelGoAway();
+    setShowShop("locker");
   };
   setRanked1v1Starter(() => startDuel());
 
@@ -1385,9 +1385,10 @@ export function App() {
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
   }, [!!profile]);
-  // Another way into a match while the search goes on (an invite's lobby, a party's): the search ends, no ghost bar.
+  // Another way into a match while the search goes on (an invite's lobby, a party's): the search ends, no ghost bar. (Not the stage's
+  // random boss fight, which is played while the search goes on: bossWaitRef.)
   useEffect(() => {
-    if ((match || squads) && duelQueue && !duel) dropDuelSearch();
+    if ((match || squads) && duelQueue && !duel && !(match && waitingBattles.has(match))) dropDuelSearch();
   }, [match, squads]);
 
   // ---------------- Searching while you browse: 50 v 50's and Squads' lobbies (search.ts; Eric, Nov 10) ----------------
@@ -1856,15 +1857,16 @@ export function App() {
    * bots first, and a raid has 49 of them in the crowd with a boss matched to you. Boss alone: you against the boss
    * picked from the menu, at once.
    */
-  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random" } = {}) => {
+  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean } = {}) => {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
       return setError(pausedLine("solo"));
     }
     unlockAudio();
-    // (A solo boss battle kept on this device (step 2): "Forfeit your game in progress?" first, never recorded as left unasked.)
-    if (!(await askForfeitFirst(account().profile?.user.id))) return;
+    // (A solo boss battle kept on this device (step 2): "Forfeit your game in progress?" first, never recorded as left unasked. Not for a
+    // random boss fight while the 1 v 1 search goes on (`waiting`): it isn't kept or recorded, so the kept one stays.)
+    if (!opts.waiting && !(await askForfeitFirst(account().profile?.user.id))) return;
     setLoading(true);
     // (Solo's code, its opening library and the match's screens, each fetched once: usually here already, play was near. One that won't
     // load says so, never a screen stuck loading: Nov 25.)
@@ -1875,12 +1877,22 @@ export function App() {
     }
     const { SoloMatch } = soloCode;
     setLoading(false);
+    // (A game found, or the search ended, while it loaded: no battle.)
+    if (opts.waiting && !bossWaitRef.current) return;
     const fill = !!opts.fill;
     // (`botLevel`: home's Bot level box, the bots' average rating: Settings.botLevel.)
     // (The Hidden Boss starts as the child where his forms say so (RECLUSE_FORMS); ?form=adult, a test switch, starts at his adult form,
     // and so does ?phase=2, which jumps to his phase change from the man. Online, the server's settings say: lobby-options.ts.)
     const child = testParams().get("form") !== "adult" && testParams().get("phase") !== "2";
-    const m = new SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}) }, practiceOn(), fill);
+    // (`waiting`: a random boss, never the Hidden Boss.)
+    const random = opts.waiting ? { bossId: "", bossHidden: false } : {};
+    const m = new SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random }, practiceOn(), fill);
+    // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)
+    if (opts.waiting) {
+      waitingBattles.add(m);
+      use(m);
+      return void m.start();
+    }
     // A boss battle (Boss alone, a Solo raid): the server notes its start, to time it for a boss token (boss-tokens.ts).
     // (`town`: a boss challenged from the town: the server announces it in the town's chat, and how it ended.)
     if (m.settings.raid) noteSoloBattle(m, opts.town);
@@ -2291,6 +2303,8 @@ export function App() {
   );
 
   const leave = () => {
+    // (A random boss fight's end: back to the search's stage, the search going on.)
+    bossWaitRef.current = false;
     // On purpose: opening the app again doesn't bring you back to this match.
     setCurrentMatch(null);
     // Leaving a lobby before it starts (Cancel in the queue) frees the seat.
@@ -2678,13 +2692,13 @@ export function App() {
           frame={(stage) => homeFrame(stage, undefined, false)}
           gameFrame={(board) => <GameFrame nav={duelNav}>{board}</GameFrame>}
           onCancel={leaveDuel}
-          onBot={botWhileWaiting}
+          onBot={botDuel}
           onAway={duelGoAway}
-          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : botOverSearch ? botHomeSearching : leaveDuel}
+          onLocker={lockerWhileWaiting}
+          onBoss={bossWhileWaiting}
+          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : leaveDuel}
           onAgain={
-            botOverSearch
-              ? botWhileWaiting
-              : duel?.snapshot().event
+            duel?.snapshot().event
               ? () => {
                   // (A Weekly Cup game's Back to the event: its page.)
                   const id = duel!.snapshot().event!.id;
@@ -3235,7 +3249,8 @@ export function App() {
       leave();
     },
     // (Solo again as it was: through the queue screen, or Boss alone straight in.)
-    again: () => (isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, { fill: match.players.length > 0, ...(match.settings.botLevel !== undefined ? { botLevel: match.settings.botLevel } : {}) }) : leave()),
+    // (A random boss fight while the search goes on: another, if it's still going.)
+    again: () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, { fill: match.players.length > 0, ...(match.settings.botLevel !== undefined ? { botLevel: match.settings.botLevel } : {}) }) : leave()),
     homeText: townReturn.current ? "Back to town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the

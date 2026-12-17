@@ -433,8 +433,10 @@ export class NetDuel implements DuelSession {
         this.outcome = msg.outcome;
         // (Fair play's check: this device scores the finished game's positions in the background; duel-judge.ts.)
         if (msg.outcome.judge && this.view) judgeDuel(msg.outcome.judge, this.view.moves);
-        // (A dodge or a leave changed your standing with ranked's leave rules: home's note and line read it from your profile.)
-        if (msg.outcome.conduct) void refreshProfile().catch(() => undefined);
+        // (Your own game recorded: your profile again, so your rank, XP and coins (home, the search's pill, the profile, the next end
+        // page's still rank) are the server's at once, not the copy from before the game (Eric, Dec 17: Paragon V on the end page, "Gold I
+        // – 24" on the search until a reload). A dodge's or a leave's mark (ranked's leave rules) comes with it.)
+        if (!this.watch) void refreshProfile().catch(() => undefined);
         break;
       case "chat":
         this.chat.onLine(msg.line);
