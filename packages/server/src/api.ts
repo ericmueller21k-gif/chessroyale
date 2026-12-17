@@ -17,6 +17,7 @@ import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate
 import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
 import { requestId } from "./ledger.ts";
+import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
@@ -628,6 +629,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
     if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
     if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher, url.hostname))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
+    // (A throwaway address no account has yet (Dec 17): no code, so no account or new way in by it. An account that has one keeps signing
+    // in with it. After the caller's limit and Turnstile, so nobody can ask about addresses faster than they could ask for codes.
+    // throwaway-emails.ts; docs/decisions/2026-12-17-throwaway-emails.md.)
+    if (await newThrowaway(sql, address)) return json({ message: THROWAWAY_LINE }, 400);
     const started = await startEmailCode(sql, address, now, codeKey(env)!);
     if (!started.ok) return json({ message: started.message }, 429);
     // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
@@ -686,6 +691,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (await closedSignIn(sql, "email", address)) {
       await spendEmailCode(sql, address);
       return json({ message: BUY_LINES.closed }, 403);
+    }
+    // (A throwaway address no account has, with a code sent before the start refused them (Dec 17): nothing is made, and the code is spent.)
+    if (await newThrowaway(sql, address)) {
+      await spendEmailCode(sql, address);
+      return json({ message: THROWAWAY_LINE }, 400);
     }
     if (!finish) return askAgeFirst();
     if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, answered, now));
@@ -1316,7 +1326,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (path === "/api/quests/test" && request.method === "POST") {
       if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not allowed" }, 403);
       const b = (await jsonBody(request)) as { quests?: unknown } | null;
-      return (await setTestQuests(sql, current.id, b?.quests, now)) ? json(await questsAnswer(sql, current.id, now, paused, trackersOpen(admin))) : json({ message: "Bad quests" }, 400);
+      // (Held, Dec 17: a test's list stays as set whatever the day, so a game that ends after the XP day turns isn't dealt another quest.)
+      return (await setTestQuests(sql, current.id, b?.quests, now, true)) ? json(await questsAnswer(sql, current.id, now, paused, trackersOpen(admin))) : json({ message: "Bad quests" }, 400);
     }
   }
 
