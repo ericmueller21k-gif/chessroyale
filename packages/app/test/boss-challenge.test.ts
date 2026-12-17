@@ -76,9 +76,9 @@ describe("the challenge's flow", () => {
     expect(run(["fight", "atDoor", "cancel", "fight"])).toBe("toDoor");
   });
 
-  it("every boss whose home has an inside has an intro (Alfil, Big Boy, Timber, Hollow, Wrangler, Grex, Ginger, Dash, Folio, Smudgy, Don Dough and Birdie their own, Babur, Puddles and Boingo the default); every other boss is challenged as before (the Boss raid screen)", () => {
+  it("every boss whose home has an inside has an intro (Alfil, Big Boy, Timber, Hollow, Wrangler, Grex, Ginger, Dash, Folio, Smudgy, Don Dough, Birdie and Sawyer their own, Babur, Puddles and Boingo the default); every other boss is challenged as before (the Boss raid screen)", () => {
     const withIntro = ALL_HOMES.filter((h) => introOf(h.id)).map((h) => h.id).sort();
-    expect(withIntro).toEqual(["alfil", "bigboy", "birdie", "chandy", "clown", "dash", "folio", "gardener", "gingerbread", "grex", "hollow", "pig", "smudgy", "tiger", "timber", "zebra"]);
+    expect(withIntro).toEqual(["alfil", "bigboy", "birdie", "chandy", "clown", "dash", "folio", "gardener", "gingerbread", "grex", "hollow", "pig", "sawyer", "smudgy", "tiger", "timber", "zebra"]);
     // (Every shop's boss but the Battle Tower's lobby, Nov 19: no boss, its clerk's Talk opens the tower's screen.)
     expect(withIntro).toEqual(Object.keys(SHOPS).filter((k) => k !== "tower").sort());
     expect(introOf("alfil")).toMatchObject({ custom: true, line: "I'll show you the power of the old piece." });
@@ -86,6 +86,8 @@ describe("the challenge's flow", () => {
     expect(introOf("gardener")).toMatchObject({ custom: false, name: "Puddles", line: "Wipe your feet. Then let's see what grows." });
     expect(introOf("bigboy")).toMatchObject({ custom: true, name: "Big Boy", line: "My blocks! My board! Big boy go first!" });
     expect(introOf("timber")).toMatchObject({ custom: true, name: "Timber", line: "Hard hats on. We're building today.", layout: "across", cues: { storm: "timberSwoosh" } });
+    // (Sawyer, Dec 17: his own, the tape measure and his rev; his spinning blades' wipe.)
+    expect(introOf("sawyer")).toMatchObject({ custom: true, name: "Sawyer", line: "Measure twice, cut once.", layout: "across", cues: { tape: "sawyerTape", rev: "sawyerRev", storm: "sawyerBigSaw" } });
     // (Dash, Nov 5: his own, round 3, his dashes and the clock rush; his line his entrance's first; you both walk on to where you stand.)
     expect(introOf("dash")).toMatchObject({ custom: true, name: "Dash", line: "Yo yo yo! Dash in the building, fam!", layout: "across", seated: true, cues: { pop: "pop", storm: "dashWhirr" } });
     // (Hollow, Nov 3: his own, the dark; his line one of his entrance's, then a channel line; you both walk on to your seats.)

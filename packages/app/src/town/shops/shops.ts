@@ -153,7 +153,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   timber: { home: "timber", boss: "Timber", crate: "Timber's Boss Crate", kid: "timber", at: [9.5, 2], keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: ["log-roller"], roof: "lodge", chatTone: "day" },
   // Sawyer's Woodshed (Dec 17): Timber's lodge as a weathered shed (sawyer-art.ts). Chip stands on the workbench's top, on its row, as
   // Wrangler's rooster does (`lift`). No Boss Crate of his yet: Chip's Talk says a line. The day tone.
-  sawyer: { home: "sawyer", boss: "Sawyer", crate: null, says: ["Chip keeps the shop! Sawyer's out back, sharpening.", "No crates yet. Chip is building one. It's a little crooked.", "Hard hats on in here. Chip's is too big."], kid: "sawyer", at: [9.5, 3], lift: 27, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "lodge", chatTone: "day" },
+  sawyer: { home: "sawyer", boss: "Sawyer", crate: null, says: ["Chip keeps the shop! Sawyer's out back, sharpening.", "No crates yet. Chip is building one. It's a little crooked.", "Hard hats on in here. Chip's is too big."], kid: "sawyer", at: [9.5, 3], lift: 26, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "lodge", chatTone: "day" },
   // Tick stands behind the 30 px sneaker counter, on its squares as Rivet does, but drawn half a square further back and west
   // (`at`): a low tortoise, his head out front at his right, which on row 2 behind the counter's middle hid under its shoe boxes and
   // top; from there his head and the clock on his shell show over it. A light room (pale terrazzo, white walls, sunny windows): the

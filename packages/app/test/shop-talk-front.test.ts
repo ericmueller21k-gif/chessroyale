@@ -12,6 +12,7 @@ import * as puddles from "../src/town/shops/puddles-art.ts";
 import * as alfil from "../src/town/shops/alfil-art.ts";
 import * as bigboy from "../src/town/shops/bigboy-art.ts";
 import * as timber from "../src/town/shops/timber-art.ts";
+import * as sawyer from "../src/town/shops/sawyer-art.ts";
 import * as blitz from "../src/town/shops/blitz-art.ts";
 import * as hollow from "../src/town/shops/hollow-art.ts";
 import * as pig from "../src/town/shops/pig-art.ts";
@@ -39,6 +40,7 @@ const ARTS: Record<string, Art> = {
   alfil: { layout: alfil.SHOP_ALFIL_LAYOUT },
   bigboy: { layout: bigboy.SHOP_BIGBOY_LAYOUT },
   timber: { layout: timber.SHOP_TIMBER_LAYOUT },
+  sawyer: { layout: sawyer.SHOP_SAWYER_LAYOUT },
   dash: { layout: blitz.SHOP_BLITZ_LAYOUT },
   hollow: { layout: hollow.SHOP_HOLLOW_LAYOUT, floor: hollow.SHOP_HOLLOW_FLOOR },
   pig: { layout: pig.SHOP_PIG_LAYOUT },

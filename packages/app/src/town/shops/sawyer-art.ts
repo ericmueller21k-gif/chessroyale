@@ -85,7 +85,7 @@ const board = (c: Character, up: number, tin = false) => repaint(recolor(c), (x,
 /** The emblem's middle in each of its four tiles' own pixels (its middle is the corner they share). */
 const EMBLEM_MID: Readonly<Record<string, readonly [number, number]>> = { "emblem-nw": [T, T], "emblem-ne": [0, T], "emblem-sw": [T, 0], "emblem-se": [0, 0] };
 /**
- * A circular saw blade `r` across its teeth (24 of them): steel lit from the top left, a red collar, the arbor hole, four slots; turned
+ * A circular saw blade `r` across its teeth (24 of them): steel lit from the top left, a steel flange ringed in red round the arbor hole, four slots; turned
  * `turn` radians clockwise (the light stays put: the wipe's blades spin, intros/sawyer.ts). Keys: s S T (steel), R r (red), k, v.
  */
 export function bladeAt(dx: number, dy: number, r: number, turn = 0): string | null {
@@ -95,9 +95,10 @@ export function bladeAt(dx: number, dy: number, r: number, turn = 0): string | n
   const edge = r - 3 + 3 * (1 - (tooth - Math.floor(tooth))); // each tooth's slope, its point leading
   if (d > edge) return null;
   if (d > r - 3.6) return "T"; // the teeth's set
-  if (d < r * 0.12 + 1) return "k"; // the arbor hole
-  if (d < r * 0.3) return dx + dy < 0 ? "R" : "r"; // the red collar
-  if (d < r * 0.3 + 1) return "T";
+  if (d < r * 0.08 + 1) return "k"; // the arbor hole
+  if (d < r * 0.2) return dx + dy < 0 ? "s" : "S"; // the steel flange
+  if (d < r * 0.2 + 1) return "T";
+  if (d < r * 0.2 + 2.2) return dx + dy < 0 ? "R" : "r"; // a thin ring of his red
   // Four slots, curling out from the collar.
   const s = ((a + d * 0.06 + Math.PI * 2) % (Math.PI / 2)) / (Math.PI / 2);
   if (d > r * 0.45 && d < r * 0.75 && s < 0.06) return "T";
