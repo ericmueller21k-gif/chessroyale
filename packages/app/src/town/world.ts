@@ -106,7 +106,7 @@ export interface Table {
  * STREET_BUILDINGS[lot]).
  */
 export interface Prop {
-  kind: "tree" | "bench" | "fountain" | "table" | "lamp" | "hedge" | "bush" | "bed" | "shed" | "front" | "piece" | "statue";
+  kind: "tree" | "bench" | "fountain" | "table" | "lamp" | "hedge" | "bush" | "bed" | "shed" | "front" | "piece" | "statue" | "sign";
   /** Its square (the fountain's: its front left one). */
   c: number;
   r: number;
@@ -196,6 +196,19 @@ export const SHOP_PLACE: ShopPlace | null = (() => {
     r0: l.r0,
     r1: l.r0 + l.d - 1,
   };
+})();
+/**
+ * The shop's sidewalk sign (Dec 17, Eric: "a sign out front ... it says like big sale"; houses/sale-sign.ts): an A-frame on the sidewalk
+ * before the shop's front, west of its door, between the door and the street lamp. Walked round, as a lamp is. Its index in PROPS (-1:
+ * no shop in this town).
+ */
+export const SALE_SIGN_PROP: number = (() => {
+  const s = SHOP_PLACE;
+  if (!s) return -1;
+  const x = s.x - s.half + TOWN_FEEL.saleSignIn;
+  const sq = { c: wrapI(Math.round(x)), r: s.door.r };
+  parkSolid[sq.r * TOWN_W + sq.c] = 1;
+  return props.push({ kind: "sign", ...sq, x: ((x % TOWN_W) + TOWN_W) % TOWN_W, y: s.door.r + TOWN_FEEL.saleSignBack, v: 0, table: -1 }) - 1;
 })();
 /** Whether a tap on square (c, r) means the shop: a square of its lot under its front, or its door's row across its width. */
 export function onShop(c: number, r: number): boolean {

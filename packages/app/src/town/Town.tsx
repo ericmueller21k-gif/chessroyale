@@ -4354,7 +4354,9 @@ function startTown(
     walkHome: (id: string) => {
       const home = HOMES.find((h) => h.id === id);
       // (Eric, Nov 27: "if I click on it, it should bring me to the park": the park's middle, as a tap on it in the town walks you.)
-      const target: Target | null = id === "park" ? { kind: "square", c: Math.round(PARK.c0 + (PARK.w - 1) / 2), r: Math.round(PARK.r1 - (PARK.d - 1) / 2) } : home ? { kind: "home", home } : null;
+      // (Dec 17: the shop's bag, to its door square, as a tap on its front walks you; no card here either.)
+      const target: Target | null =
+        id === "park" ? { kind: "square", c: Math.round(PARK.c0 + (PARK.w - 1) / 2), r: Math.round(PARK.r1 - (PARK.d - 1) / 2) } : id === "shop" && SHOP_PLACE ? { kind: "square", ...SHOP_PLACE.door } : home ? { kind: "home", home } : null;
       if (!target || away) return;
       const dest = destFor(town, town.you.walker, target);
       if (!dest) return;

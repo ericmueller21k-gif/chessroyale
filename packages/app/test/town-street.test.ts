@@ -10,7 +10,7 @@ const { ROW_SIDES } = await import("../src/town/rows.ts");
 const { TOWN_FEEL } = await import("../src/town/feel.ts");
 const { ALL_HOMES, APRON, ARENA, BOARD_GROUND, WALL, COLISEUM, GARDEN, GRASS, HOMES, LAMPS, LOT, PARK, PAVING, PROPS, START, STATUES, TABLES, TOWN_BOTS, bossWalks, createTown, destFor, groundAt, homeDoor, inSquare, inWander, plotAt, stepsFrom, tick, walkable } =
   await import("../src/town/world.ts");
-const { hasTownBoss } = await import("../src/town/world.ts");
+const { hasTownBoss, SALE_SIGN_PROP } = await import("../src/town/world.ts");
 
 /**
  * The street town, round 2: the layout (Nov 5; docs/decisions/2026-11-05-street-town-layout.md). Everything where the plan says
@@ -91,7 +91,9 @@ describe("the street town's layout is the plan's (Nov 5)", () => {
       const b = STREET_BUILDINGS[p.lot!]!;
       expect([p.x, p.y], b.name).toEqual([b.at!.x, b.at!.y]);
     }
-    const others = PROPS.filter((p) => p.kind !== "front").map((p) => ({ kind: p.kind, x: p.x, y: p.y, v: p.v }));
+    // (Besides the plan's, the shop's sidewalk sign, Dec 17: world.ts SALE_SIGN_PROP.)
+    expect(PROPS.filter((p) => p.kind === "sign")).toEqual([PROPS[SALE_SIGN_PROP]]);
+    const others = PROPS.filter((p) => p.kind !== "front" && p.kind !== "sign").map((p) => ({ kind: p.kind, x: p.x, y: p.y, v: p.v }));
     const under = (p: { kind: string; x: number; y: number }) => p.kind !== "lamp" && ROW_GROUND[wrapI(Math.round(p.y)) * N + wrapI(Math.round(p.x))] === 1;
     expect(others).toEqual(PLAN.props.filter((p) => !under(p)));
     expect(LAMPS).toHaveLength(PLAN.props.filter((p) => p.kind === "lamp").length);
@@ -120,6 +122,8 @@ describe("the street town's layout is the plan's (Nov 5)", () => {
     const solid = new Set<string>();
     for (const p of PLAN.props) if (["tree", "bench", "lamp", "table", "shed"].includes(p.kind)) solid.add(at(Math.round(p.x), Math.round(p.y)));
     for (const f of PLAN.park.fountain) solid.add(at(f.c, f.r));
+    // (And the shop's sidewalk sign, walked round as a lamp is: Dec 17.)
+    solid.add(at(PROPS[SALE_SIGN_PROP]!.c, PROPS[SALE_SIGN_PROP]!.r));
     let n = 0;
     for (let r = 0; r < N; r++)
       for (let c = 0; c < N; c++) {
