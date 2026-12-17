@@ -1880,7 +1880,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Queue (one Opus xhigh at a time; Haiku beside):
   1. RUNNING session_01JuCWRuEX6ngAoFKXCHtdQw (Opus xhigh): trade reversal (claude/trade-reversal) then throwaway emails
      (claude/throwaway-emails). Brief launch-safety-1.md.
-  2. RUNNING session_01JuCWRt6ZLDp85CWGXnLVe7 (Haiku xhigh): RUNBOOK.md + docs/launch-checklist.md (claude/runbook).
+  2. DONE: runbook → PR #1447 (draft, hold), packet notes/review/4-runbook.md. Session archived.
   3. NEXT: load test 1,000 on staging (Opus high; load-test-1000.md; up/run/down, one run, Eric OK'd a small cost).
   4. Then security headers (Opus xhigh; security-headers.md).
   5. Then fair-play gaps (Opus xhigh; fairplay-gaps.md; audit first, up to four branches claude/fp-*).
