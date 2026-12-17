@@ -1057,6 +1057,8 @@ below):
   and a tower floor on a computer (a mouse) from 900 px take the 1100 px layout:** the boss's column (`.tower-space`, 170 px), the boss
   at his real size and your pawn and the God King sized as there (`SIDES`, `sidesOn`; the scoped block at the end of styles.css), the
   column beside the board at its least (190 px) and the board the rest (900 × 700: 336 → 400 px; 1024 × 768: 464 → 528 px). A raid there and a tablet on its side keep the 1× rules below.
+  Under 1024 px there's no side menu (Dec 17), so the boss's column is 230 px there, the menu's 60 px with it: the board and figures as before,
+  and Chandy and the Stranger (side-size.ts `overMenu`) whole in the window (board-size.css).
   docs/decisions/2026-12-08-tower-side-panel.md.
   With no eval bar (every player's board: the board takes its 24 px) he stands 24 px further out (`--bs-out`), as far
   from the board as beside the bar, so no boss's drawing goes under the board; Folio, the widest toward the board, stands

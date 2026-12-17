@@ -181,6 +181,17 @@
     --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h)), 340px);
   }
 }
+/* Under 1024 px there is no side menu (GAME_MENU, Dec 17), so Boss alone's empty column keeps the 60 px the menu had beside it (230 px):
+   the board and the figures are where they were (404 px at 900 × 700), and a boss wider than his column (Chandy, the Stranger:
+   side-size.ts `overMenu`) lies over its spare room instead of past the window's edge. */
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .tower-space {
+    flex-basis: 230px;
+  }
+  .arena:has(> .tower-space) .screen.game {
+    --scr: min(var(--win-w) - 230px - 20px, max(1000px, var(--scr-need)));
+  }
+}
 
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
  * docs/decisions/2026-11-26-crowd-frame.md; Nov 25's flush line: 2026-11-25-crowd-desktop-flush.md) ----
@@ -360,12 +371,18 @@
     font-size: 12px;
   }
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
-    grid-template-columns: 26px minmax(0, 1fr) 46px 38px 38px 36px 14px;
+    grid-template-columns: 28px minmax(0, 1fr) 46px 38px 38px 36px 14px;
     column-gap: 3px;
     padding-right: 6px;
   }
+  /* (The streak's fire on the rank square's corner reaches 4 px into the gap after it (styles.css, .t-pos .streak-fire), so that gap stays
+     4 px, the name's cell 1 px further right; and a two-digit rank keeps clear of the fire's left edge in the 28 px square.) */
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-name {
+    margin-left: 1px;
     padding-left: 4px;
+  }
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-pos.streak {
+    padding-right: 9px;
   }
   .screen.game.crowd-50 > .poll {
     gap: 3px;
