@@ -24,7 +24,7 @@ import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
-import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
+import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type ItemLoop, type YouArt } from "./render.ts";
 import { ZZZ_ZS, zAt, zzzGlyph, type ZAt } from "./zzz.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import { CHAT_BOX } from "./chat.ts";
@@ -656,6 +656,21 @@ export class Town3D {
     return false;
   }
   private readonly queued = new WeakSet<object>();
+  /**
+   * (Dec 17) An item's loop goes up whole, with its wearer's still: every frame queued at once, so under the loading card (`warmUp`) all
+   * of them are on the GPU before the town shows, and later each frame is there when the clock first picks it. One at a time, as the
+   * clock reached it, each frame's first turn drew the still alone (e2e town-looks, "an item that plays in the town", on a slow runner).
+   */
+  private readonly warmedLoops = new WeakSet<ItemLoop>();
+  private warmLoop(lp: ItemLoop): void {
+    if (this.warmedLoops.has(lp)) return;
+    this.warmedLoops.add(lp);
+    for (const fr of lp.frames) {
+      if (this.engine.has(fr) || this.queued.has(fr)) continue;
+      this.queued.add(fr);
+      this.warming.push(fr);
+    }
+  }
   /** (Tests) The pictures of looks and rides put on the GPU between frames since the town opened (`ready`, `between`). */
   looksUp = 0;
   private warmRider(rd: Rider): void {
@@ -905,6 +920,7 @@ export class Town3D {
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
+      if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;
       const patch = loop && this.ready(loop) ? loop : null;
       if (p.you) this.youDrawn = patch;
