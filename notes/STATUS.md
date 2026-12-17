@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 18:50Z: Cloudflare toggles done
+Eric turned off Bot Fight Mode/JS Detections, Web Analytics RUM, Email Address Obfuscation, Rocket Loader (Speed Brain stays off). Checklist ticked on claude/runbook. Town flake also hit #1453 (no CSP): not CSP; helper told to fix on main.
+
 ## Dec 17, 18:40Z: #1450 MERGED
 0be9cd44 (report + load scripts). Watching main. #1453/#1454/#1447 CI running.
 
