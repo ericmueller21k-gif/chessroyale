@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RANKED_1V1, rankView, votedControl } from "@chessroyale/core";
+import { DUEL_LINK, RANKED_1V1, rankView, votedControl } from "@chessroyale/core";
 import type { DuelEnd } from "@chessroyale/chess/duel";
 
 /**
@@ -293,6 +293,148 @@ interface NetDuelInside {
   send(m: unknown): void;
   move(uci: string): void;
 }
+
+describe("a dropped socket and your move waiting on the server (the Dec 17 playtest's F04)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const AFTER_E4_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+  /** White to move after 1. e4 e5, the clocks running since `turnAt` (this device's time: no `now` on these messages, so no offset). */
+  const play = (turnAt: number, patch: object = {}) => ({
+    code: "ABCDE", phase: "play", players: { w: { uid: "a", name: "Ann", look: null, rank: rankView(null) }, b: { uid: "b", name: "Bo", look: null, rank: rankView(null) } },
+    versusAt: 0, voteAt: 0, voteEndsAt: 0, picks: { w: null, b: null }, control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 }, startsAt: 0,
+    fen: AFTER_E4_E5, moves: ["e2e4", "e7e5"], sans: ["e4", "e5"],
+    clocks: { w: 60_000, b: 70_000 }, turnAt, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: true, b: true }, connected: { w: true, b: true }, end: null,
+    ...patch,
+  });
+
+  it("your move is drawn at once but the server still has you to move: your clock runs on and the board takes no other move; its answer plays it with the server's numbers", async () => {
+    const { NetDuel, clockAt, linkShown } = await import("../src/duel.ts");
+    const sent: unknown[] = [];
+    const d = new NetDuel("ABCDE") as unknown as NetDuelInside & { snapshot(): import("../src/duel.ts").DuelSnapshot };
+    d.send = (m: unknown) => void sent.push(m);
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    d.onMessage({ t: "welcome", you: "w", game: play(990_000, { drawOffer: "b" }), v: 1 });
+    d.move("g1f3");
+    expect(sent).toEqual([{ t: "move", uci: "g1f3", ply: 2 }]);
+    let s = d.snapshot();
+    // Drawn: the knight on f3, its squares the last move's, Bo's offer lapsed with it (as the server will say).
+    expect(s.fen).toBe("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2");
+    expect(s.lastMove).toBe("g1f3");
+    expect(s.drawOffer).toBeNull();
+    // Not played: the moves, the turn and the clocks are the server's, so your clock is still the one running (it stopped at the tap before).
+    expect(s.moves).toEqual(["e2e4", "e7e5"]);
+    expect(s.pending).toEqual({ move: "g1f3", at: 1_000_000 });
+    expect(clockAt(s, "w", 1_005_000)).toBe(60_000 - 15_000);
+    expect(clockAt(s, "b", 1_005_000)).toBe(70_000);
+    // A quick answer shows nothing more; one slower than pendingShowMs shows it waiting ("Sending your move…", the premove color).
+    expect(linkShown(s, 1_000_000 + DUEL_LINK.pendingShowMs - 1)).toEqual({ down: false, waiting: false, line: null });
+    expect(linkShown(s, 1_000_000 + DUEL_LINK.pendingShowMs)).toEqual({ down: false, waiting: true, line: "Sending your move…" });
+    // One move at a time: another before the answer is never sent.
+    d.move("b1c3");
+    expect(sent).toHaveLength(1);
+    // The server's answer: played, with its own clocks (Bo's running from the server's turnAt).
+    d.onMessage({ t: "move", ply: 2, uci: "g1f3", san: "Nf3", fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2", clocks: { w: 46_000, b: 70_000 }, turnAt: 1_000_300, running: true, firstMoveBy: null, drawOffer: null, canOffer: { w: true, b: true } });
+    s = d.snapshot();
+    expect(s.pending).toBeUndefined();
+    expect(s.moves).toEqual(["e2e4", "e7e5", "g1f3"]);
+    expect(s.sans).toEqual(["e4", "e5", "Nf3"]);
+    expect(clockAt(s, "w", 1_005_000)).toBe(46_000);
+    expect(clockAt(s, "b", 1_005_000)).toBe(70_000 - 4_700);
+    expect(linkShown(s, 1_005_000).line).toBeNull();
+  });
+
+  it("a refused move puts the board back to the server's game; a game that ends meanwhile drops the waiting move", async () => {
+    const { NetDuel } = await import("../src/duel.ts");
+    const d = new NetDuel("ABCDE") as unknown as NetDuelInside & { snapshot(): import("../src/duel.ts").DuelSnapshot };
+    d.send = () => undefined;
+    d.onMessage({ t: "welcome", you: "w", game: play(Date.now()), v: 1 });
+    d.move("g1f3");
+    expect(d.snapshot().lastMove).toBe("g1f3");
+    d.onMessage({ t: "moveNo", reason: "late", game: play(Date.now()) });
+    expect(d.snapshot()).toMatchObject({ fen: AFTER_E4_E5, lastMove: "e7e5", moves: ["e2e4", "e7e5"] });
+    expect(d.snapshot().pending).toBeUndefined();
+    d.move("g1f3");
+    // (White flagged before the move reached the server.)
+    d.onMessage({ t: "game", game: play(Date.now(), { phase: "over", running: false, end: { result: "0-1", reason: "timeout", by: "w", at: Date.now() } }) });
+    expect(d.snapshot()).toMatchObject({ fen: AFTER_E4_E5, lastMove: "e7e5" });
+    expect(d.snapshot().pending).toBeUndefined();
+  });
+
+  it("a dropped socket says \"Reconnecting…\" at once; a move made meanwhile waits, drawn as waiting; back, it goes on the new socket; the tries again are at most reconnectMaxMs apart", async () => {
+    type Sock = { url: string; readyState: number; sent: unknown[]; onopen?: () => void; onmessage?: (e: { data: string }) => void; onclose?: (e: { code: number; reason: string }) => void };
+    const made: Sock[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static OPEN = 1;
+        readyState = 0;
+        sent: unknown[] = [];
+        constructor(readonly url: string) {
+          made.push(this as never);
+        }
+        send(m: string) {
+          this.sent.push(JSON.parse(m));
+        }
+        close() {}
+      },
+    );
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ open: true, phase: "play" }))));
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const { NetDuel, linkShown } = await import("../src/duel.ts");
+    const d = new NetDuel("ABCDE");
+    const open = (ws: Sock, moves: string[] = ["e2e4", "e7e5"]) => {
+      ws.readyState = 1;
+      ws.onopen!();
+      ws.onmessage!({ data: JSON.stringify({ t: "welcome", you: "w", game: play(990_000, { moves, fen: AFTER_E4_E5 }), v: 1 }) });
+    };
+    d.connect();
+    // (Before the first welcome: the stage, not "Reconnecting…".)
+    expect(d.snapshot().reconnecting).toBeUndefined();
+    open(made[0]!);
+    expect(d.snapshot().reconnecting).toBeUndefined();
+    // Dropped: said at once, nothing else changed.
+    made[0]!.readyState = 3;
+    made[0]!.onclose!({ code: 1006, reason: "" });
+    expect(d.snapshot().reconnecting).toBe(true);
+    expect(linkShown(d.snapshot(), Date.now())).toEqual({ down: true, waiting: false, line: "Reconnecting…" });
+    // A move made while cut off: drawn as waiting at once (not after pendingShowMs), never sent to the closed socket.
+    d.move("g1f3");
+    expect(made[0]!.sent).toEqual([{ t: "hello", v: 1 }]);
+    expect(linkShown(d.snapshot(), Date.now())).toEqual({ down: true, waiting: true, line: "Reconnecting…" });
+    // Back (0.5 s later): the hello, then the move again on the new socket, and no more "Reconnecting…".
+    await vi.advanceTimersByTimeAsync(500);
+    expect(made).toHaveLength(2);
+    open(made[1]!);
+    expect(made[1]!.sent).toEqual([{ t: "hello", v: 1 }, { t: "move", uci: "g1f3", ply: 2 }]);
+    expect(d.snapshot().reconnecting).toBeUndefined();
+    expect(d.snapshot().pending?.move).toBe("g1f3");
+    // Down for longer (each try refused before it opens: the game asked about, then tried again): the tries never wait more than
+    // reconnectMaxMs (8 s in other modes).
+    let at = Date.now();
+    for (let i = 0; i < 6; i++) {
+      made.at(-1)!.onclose!({ code: 1006, reason: "" });
+      const n = made.length;
+      await vi.advanceTimersByTimeAsync(DUEL_LINK.reconnectMaxMs);
+      expect(made.length, `try ${i + 2} within reconnectMaxMs`).toBe(n + 1);
+      expect(Date.now() - at).toBeLessThanOrEqual(DUEL_LINK.reconnectMaxMs);
+      at = Date.now();
+    }
+    expect(d.snapshot().reconnecting).toBe(true);
+    // Back after the move was played meanwhile (it reached the server before the drop): nothing sent again, nothing waiting.
+    open(made.at(-1)!, ["e2e4", "e7e5", "g1f3"]);
+    expect(made.at(-1)!.sent).toEqual([{ t: "hello", v: 1 }]);
+    expect(d.snapshot().pending).toBeUndefined();
+    // Over: nothing shown about the link.
+    expect(linkShown({ reconnecting: true, pending: { move: "g1f3", at: 0 }, end: { result: "1-0", reason: "resign", by: "b", at: 0 } }, Date.now())).toEqual({ down: false, waiting: false, line: null });
+    d.dispose();
+  });
+});
 
 describe("the 1 v 1 screens' words and clocks", () => {
   it("a clock runs only for the side to move, once the clocks run", async () => {

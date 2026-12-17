@@ -1,13 +1,14 @@
 /**
  * Sawyer's sounds, synthesized (no files, no licenses): his reciprocating saw (a motor's buzz pulsing with the blade's
  * strokes, the rasp of its teeth in wood), its rev, a swing, the wood cracking as his pawn splits, duct tape pulled
- * over a cut, the big board saw running up the board, a landing thump and the halves knocking back together. Nothing
+ * over a cut, the big board saw running up the board, a landing thump and the halves knocking back together; hurt, the
+ * saw kicking back and choking; winning, two proud revs. Nothing
  * bright: no chimes, no dings (the saw's whine is filtered down to a buzz). Each is a pure function of the sample rate
  * (its noise is seeded), so a test can measure it: every one stays quieter than a piece's move (peak and loudness).
  */
 import { bandpass, lowpass, noise, osc, render, rng, saw, sine, soft, type Voice, soundCache } from "./synth.ts";
 
-export type SawyerSound = "rev" | "swing" | "cut" | "crack" | "tape" | "bigsaw" | "hop" | "rejoin";
+export type SawyerSound = "rev" | "swing" | "cut" | "crack" | "tape" | "bigsaw" | "hop" | "rejoin" | "kick" | "cheer";
 
 /** Noise with its highs rolled off twice: a soft rumble or breath, never a hiss. */
 const murk = (rate: number, cut: number, seed: number): Voice => lowpass(rate, cut, lowpass(rate, cut, noise(seed)));
@@ -90,10 +91,25 @@ const SOUNDS: Record<SawyerSound, (rate: number) => Float32Array> = {
     const scrape = bandpass(rate, () => 520, 1.8, murk(rate, 2200, 383));
     return render(rate, 0.5, (t) => (t < 0.12 ? Math.sin((Math.PI * t) / 0.12) * 2 * scrape(t) : 0) + 1.2 * a(t));
   },
+  // Hurt: the saw kicks back in his hands (a hard clunk), the motor jerks up and then chokes, sputtering out in slowing coughs.
+  kick: (rate) => {
+    const clunk = knock(rate, 0.004, 140, 0.045, 389);
+    const v = sawing(rate, (t) => 150 - 110 * Math.min(1, t / 0.55), (t) => 26 - 18 * Math.min(1, t / 0.55), 1200, 397, 0.5);
+    // The coughs: the motor catching and dying, each a little further apart.
+    const cough = (t: number) => (t < 0.1 ? 1 : Math.max(0, Math.sin(2 * Math.PI * (t - 0.1) * (11 - 9 * Math.min(1, (t - 0.1) / 0.5)))) ** 2);
+    return render(rate, 0.66, (t) => 1.4 * clunk(t) + Math.min(1, t / 0.015) * Math.max(0, 1 - t / 0.66) * cough(t) * v(t));
+  },
+  // Winning: two proud revs, vroom, VROOM, the second higher and held, then let go.
+  cheer: (rate) => {
+    const motor = (t: number) => (t < 0.34 ? 60 + 70 * Math.min(1, t / 0.2) : 70 + 110 * Math.min(1, (t - 0.34) / 0.25) - 40 * Math.max(0, t - 0.92) / 0.2);
+    const v = sawing(rate, motor, (t) => (t < 0.34 ? 18 : 30), 1350, 401, 0.4);
+    const env = (t: number) => (t < 0.34 ? Math.min(1, t / 0.04) * (t < 0.26 ? 1 : 1 - 0.75 * (t - 0.26) / 0.08) : Math.min(1, 0.25 + (t - 0.34) / 0.06) * (t < 0.92 ? 1 : Math.max(0, 1 - (t - 0.92) / 0.2)));
+    return render(rate, 1.12, (t) => env(t) * v(t));
+  },
 };
 
 /** Trims each to sit a little under a move's loudness, as the other bosses' do; a soft ceiling keeps the peaks well under its. */
-const LEVEL: Record<SawyerSound, number> = { rev: 0.148, swing: 0.195, cut: 0.126, crack: 0.28, tape: 0.24, bigsaw: 0.116, hop: 0.22, rejoin: 0.23 };
+const LEVEL: Record<SawyerSound, number> = { rev: 0.148, swing: 0.195, cut: 0.126, crack: 0.28, tape: 0.24, bigsaw: 0.116, hop: 0.22, rejoin: 0.23, kick: 0.15, cheer: 0.14 };
 
 const cache = soundCache("sawyer");
 /** The samples for one of his sounds at a sample rate (made once, then reused). Each sits under a move's mean loudness, its peaks under half a move's. */

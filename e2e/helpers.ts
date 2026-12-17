@@ -201,7 +201,7 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
   };
 }
 
-export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
+export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; cspHolds: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
   tutorialSeen: [true, { option: true }],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
@@ -256,6 +256,19 @@ export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; tut
       });
       await use();
       expect(missed, "a room asked the engine's layer (world/pen.ts) for something it doesn't draw").toEqual([]);
+    },
+    { auto: true },
+  ],
+  // (Dec 17) The site's Content-Security-Policy (packages/server/src/security-headers.ts; the build's _headers) holds in every test:
+  // nothing the page loads, runs or connects to is refused. A browser says so only in its console, so nothing else would fail.
+  cspHolds: [
+    async ({ page }, use) => {
+      const refused: string[] = [];
+      page.on("console", (m) => {
+        if (m.type() === "error" && m.text().includes("Content Security Policy")) refused.push(m.text());
+      });
+      await use();
+      expect(refused, "the page broke the site's Content-Security-Policy (packages/server/src/security-headers.ts)").toEqual([]);
     },
     { auto: true },
   ],
