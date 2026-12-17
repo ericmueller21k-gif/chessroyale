@@ -1,4 +1,5 @@
 import {
+  CLAUS_CRATE,
   CRATE_SLOT,
   ITEM_SLOTS,
   forgeBlock,
@@ -246,7 +247,8 @@ const newItemId = () => [...crypto.getRandomValues(new Uint8Array(9))].map((b) =
 
 /**
  * Opens a series crate you hold (Nov 9, XP phase 2: for everyone, admins too, it takes one of that crate and one crate key; Eric: "get
- * rid of all that. Make it actually ready to go"). `force` (?fischer, ?shiny): the API passes it only where TEST_SWITCHES is "1".
+ * rid of all that. Make it actually ready to go"; a `keyless` crate, the Claus Crate since Dec 17, takes no key). `force` (?fischer,
+ * ?shiny): the API passes it only where TEST_SWITCHES is "1".
  * `admin`: as lockerState's (and the bonus's pool). One ledger op: the crate and the key out, the item in, and (Nov 24) the bonus crate
  * and its key in when the roll gives one, applied only if the crate and the key are there (checked in the same transaction), keyed by
  * the app's request id for the open (`open:<ledger id>:<request>`): a retry of it opens nothing more, rolls nothing more and answers the
@@ -288,32 +290,52 @@ export async function openCrate(
     const id = newItemId();
     const etch = etchingOf(rng, opts, roll, id, crate.id);
     const op = keyed ?? `open:${id}`;
+    const holds = cond("EXISTS (SELECT 1 FROM series_crates WHERE user_id = ? AND crate = ? AND n >= 1)", userId, take);
     const done = await applyOp(sql, me, {
       id: op,
       reason: "crate open",
       now,
-      when: cond(
-        "EXISTS (SELECT 1 FROM series_crates WHERE user_id = ? AND crate = ? AND n >= 1) AND EXISTS (SELECT 1 FROM wallets WHERE user_id = ? AND crate_keys >= 1)",
-        userId,
-        take,
-        userId,
-      ),
+      when: crate.keyless ? holds : cond(`${holds.sql} AND EXISTS (SELECT 1 FROM wallets WHERE user_id = ? AND crate_keys >= 1)`, ...holds.params, userId),
       legs: [
         leg.item(userId, { ...roll, id }, crate.id, now),
         leg.seriesCrates(userId, take, -1, id),
-        leg.keys(userId, -1, id),
+        ...(crate.keyless ? [] : [leg.keys(userId, -1, id)]),
         ...(bonus ? bonusLegs(userId, bonus, id, newItemId(), now) : []),
       ],
       ...openEtching(etch, id, now),
     });
-    if (done !== "refused") return (await answer(op)) ?? { ok: false, message: needToOpen(crate.name) };
+    if (done !== "refused") return (await answer(op)) ?? { ok: false, message: needToOpen(crate.name, crate.keyless) };
   }
   // (A retry of an open made already, of your last crate: its item.)
-  return (keyed ? await answer(keyed) : null) ?? { ok: false, message: needToOpen(crate.name) };
+  return (keyed ? await answer(keyed) : null) ?? { ok: false, message: needToOpen(crate.name, crate.keyless) };
 }
 
-/** Why a series crate couldn't be opened: "You need a Winter Crate and a crate key to open it." */
-export const needToOpen = (name: string) => `You need a ${name.split(" · ")[0]} and a crate key to open it.`;
+/** Why a series crate couldn't be opened: "You need a Winter Crate and a crate key to open it." ("You have no Claus Crate to open.": no key needed.) */
+export const needToOpen = (name: string, keyless = false) =>
+  keyless ? `You have no ${name.split(" · ")[0]} to open.` : `You need a ${name.split(" · ")[0]} and a crate key to open it.`;
+
+/**
+ * Santa's prize (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account ... It just shows up if you beat him, and then it'll show
+ * in your inventory"; docs/decisions/2026-12-17-claus-crate.md): puts one Claus Crate (core CLAUS_CRATE) in the account's inventory, unopened,
+ * at most once per account, ever. Its one ledger op is keyed by the account alone (opKeys.clausCrate), so the ledger's primary key lets it in
+ * once: a retry, a second win or two calls at once grant nothing more. `matchId`: the won match, kept as the grant's source. Answers whether
+ * this call granted it (false: the account had it already, or there's no such account).
+ *
+ * Only the server calls it: no route gives it. The Holiday Dungeon's Santa match, refereed by the server with its fair-play check, will call
+ * it on a win (that PR wires it; a flagged win holds it for review). Admins' test grants give the crate too, as any series crate, and never
+ * count as this one.
+ */
+export async function grantClausCrate(sql: Sql, userId: string, matchId: string, now = Date.now()): Promise<{ granted: boolean }> {
+  const me = await ledgerAccount(sql, userId);
+  if (!me) return { granted: false };
+  const done = await applyOp(sql, me, {
+    id: keyFor(opKeys.clausCrate, me),
+    reason: "claus crate",
+    now,
+    legs: [leg.seriesCrates(userId, CLAUS_CRATE.id, 1, matchId)],
+  });
+  return { granted: done === "applied" };
+}
 
 /** An opening's etching as stored (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
 export interface OpenedEtching {

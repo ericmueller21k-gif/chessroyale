@@ -143,6 +143,11 @@ export const opKeys = {
   squadsReward: (code: string, createdAt: number): OpKey => (a) => `squads:${code}:${createdAt}:${a}`,
   /** An action the app sent with its request id: `boss-crate`, `open`, `grant`, `claw`, `pick`, `boost-open` (Nov 26). */
   request: (kind: string, request: string): OpKey => (a) => `${kind}:${a}:${request}`,
+  /**
+   * The Claus Crate, Santa's prize (Dec 17; locker.ts grantClausCrate): one per account, ever, so its key is the account's alone (no match,
+   * no request): the ledger's primary key lets it in once, whatever retries or wins come after.
+   */
+  clausCrate: ((a) => `claus-crate:${a}`) as OpKey,
 };
 
 /** One leg of an op: its ledger row, and the balance write that goes with it (written only if the op applies: `ours`). */

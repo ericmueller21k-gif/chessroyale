@@ -5175,6 +5175,18 @@ export const MYTHIC_CRATE_ODDS = {
 } as const;
 
 /**
+ * The Claus Crate (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account"; docs/decisions/2026-12-17-claus-crate.md; core's
+ * `CLAUS_CRATE`): beating Santa in the Holiday Dungeon gives it, at most one per account ever (the server's `grantClausCrate`). Every opening
+ * is a Transcendent spin, out of 100: Santa's Sleigh, a Mythic item, or a Legendary item (Eric: "the sleigh 10%, a mythic 20%, and then 70%
+ * it's a legendary item"), each tier's items sharing its part evenly. It opens with no crate key, and it's never sold or listed unowned.
+ */
+export const CLAUS_CRATE_ODDS = {
+  sleigh: 10,
+  mythic: 20,
+  legendary: 70,
+} as const;
+
+/**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
  * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); the crate cards and the bundle since Dec 13 (core's
  * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) still says "Buying opens soon".
@@ -5386,8 +5398,12 @@ export const TRADES = {
   openPerAccount: 10,
   /** How long a finished trade's record is kept (a stolen account's case is looked into by hand: it covers a late card dispute too). */
   keepDays: 400,
-  /** Crates whose items never trade (the Welcome Crate's ride is everyone's starter, always left out: core trades.ts NEVER_CRATES). */
-  lockedCrates: [] as readonly string[],
+  /**
+   * Crates whose items never trade (the Welcome Crate's ride is everyone's starter, always left out: core trades.ts NEVER_CRATES). The
+   * Claus Crate's (Dec 17): Santa's prize is one per account, so its sleigh and gifts stay with the account that beat him, and a farm of
+   * accounts can't pool them into one (docs/decisions/2026-12-17-claus-crate.md).
+   */
+  lockedCrates: ["claus-1"] as readonly string[],
   /** Countries (Cloudflare's code) where coins don't buy crates or crate keys (Belgium: paid crates with tradeable items are gambling there). */
   noCrateBuying: ["BE"] as readonly string[],
   /** How often an open trade window asks for the other side's changes. */
@@ -6376,6 +6392,8 @@ export const RIDE_SOUND = {
     skateboard: { kind: "loop", rate: 1 },
     /** Rocket: a retro spaceship's engine: a deep synth drone throbbing "wow, wow" twice a second, a thin warble over it (remade Dec 17). */
     rocket: { kind: "loop", rate: 1 },
+    /** Santa's Sleigh (Dec 17): the Candy Cane Sled's jingle bells (its file a copy of the sled's), as the sleigh is the sled's rig. */
+    "santas-sleigh": { kind: "loop", rate: 1, bright: true },
     // (Keyed by `RideId`, every ride in crates.ts: a ride with no sound here, or a sound for no ride, fails the typecheck (Dec 17).)
   } satisfies Readonly<Record<RideId, RideSound>> as Readonly<Record<string, RideSound>>,
 } as const;

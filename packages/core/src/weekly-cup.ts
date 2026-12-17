@@ -552,11 +552,12 @@ export function entryRefusal(f: EntryFacts, s: Cup = WEEKLY_CUP): string | null 
 /**
  * The rides the secret chest can give (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, normal colors): every
  * ride in its usual colors, never a HunChess colorway, never an admins-first boss's ride while its boss is admins first (as the
- * Welcome Crate's list: welcomeRide), and never a crate rider (`CRATE_RIDES`: Eric, Dec 5, they come "only from a boss crate").
+ * Welcome Crate's list: welcomeRide), never a crate rider (`CRATE_RIDES`: Eric, Dec 5, they come "only from a boss crate"), and never a
+ * ride that comes from one crate only (`only`: Santa's Sleigh, the Claus Crate's, Dec 17).
  */
 export function cupChestRides(): string[] {
   return ITEM_DEFS.filter(
-    (d) => d.slot === "ride" && !isHunchess(d.id) && !CRATE_RIDES.includes(d.id) && !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.id)?.boss ?? "" }),
+    (d) => d.slot === "ride" && !isHunchess(d.id) && !CRATE_RIDES.includes(d.id) && !d.only && !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.id)?.boss ?? "" }),
   ).map((d) => d.id);
 }
 

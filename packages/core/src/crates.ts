@@ -1,5 +1,5 @@
 import { mulberry32, type Rng } from "./rng.ts";
-import { BOSS_CRATE_RIDERS, MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK } from "./settings.ts";
+import { BOSS_CRATE_RIDERS, CLAUS_CRATE_ODDS, MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK } from "./settings.ts";
 
 /**
  * Crates: cosmetic items in stacked layers of rarity. Every drop rolls three things independently:
@@ -141,6 +141,11 @@ export interface ItemDef {
    * cells and size, in the HunChess gold-and-black colorway). Never tradeable, never listed, no purity shown.
    */
   hunchess?: string;
+  /**
+   * The one crate it comes from, in no other crate or pool (Dec 17: Santa's Sleigh, the Claus Crate's): no HunChess colorway (so never the
+   * Welcome Crate's), never the Weekly Cup chest's, the Mythic Crate's or the Forge Crate's.
+   */
+  only?: string;
 }
 
 /** Whether an item is drawn behind the piece. */
@@ -187,6 +192,9 @@ const RIDE_ITEM_DEFS = [
   { id: "magic-carpet", name: "Magic Carpet", tier: "mythic", slot: "ride", colors: 2, description: "Hand-woven, tassels and all, in two colors. Flies anywhere; still won't let you skip a square." },
   { id: "skateboard", name: "Skateboard", tier: "mythic", slot: "ride", description: "Kickflips not included. The pawn insists it can ollie a bishop." },
   { id: "rocket", name: "Rocket", tier: "mythic", slot: "ride", colors: 2, description: "Body in one color, fins and nose in another. Goes to the moon, one square at a time." },
+  // (Dec 17, Eric: "we'll just make a secret one ... a variation ... his Santa's sleigh": the Candy Cane Sled's rig, drawn as Santa's sleigh,
+  // its body the item's color. Only from the Claus Crate (`only`): docs/decisions/2026-12-17-claus-crate.md.)
+  { id: "santas-sleigh", name: "Santa's Sleigh", tier: "mythic", slot: "ride", only: "claus-1", description: "Santa's own sleigh, with gold runners and trim. The reindeer stayed home, so it runs on holiday cheer." },
 ] as const satisfies readonly (ItemDef & { slot: "ride" })[];
 /** A ride's id (RIDE_ITEM_DEFS): RIDE_SOUND has one entry for each. */
 export type RideId = (typeof RIDE_ITEM_DEFS)[number]["id"];
@@ -261,9 +269,9 @@ export const HUNCHESS_SUFFIX = "-hunchess";
  * The HunChess colorway of every ride (Eric, Nov 6: "a special HunChess-colored random rider"; docs/decisions/2026-11-06-welcome-crate.md):
  * an item of its own (`<ride>-hunchess`), drawn from its ride's drawing in gold and black (the app's `components/rides/hunchess.tsx`),
  * only ever from the Welcome Crate (welcome.ts), in no other crate. A new boss ride gets its colorway here with no change; the crate riders
- * (`CRATE_RIDES`, Nov 27) have none.
+ * (`CRATE_RIDES`, Nov 27) have none, and neither has a ride that comes from one crate only (`only`: Santa's Sleigh, Dec 17).
  */
-export const HUNCHESS_RIDES: readonly ItemDef[] = BASE_ITEM_DEFS.filter((d) => d.slot === "ride" && !CRATE_RIDES.includes(d.id)).map((d) => ({
+export const HUNCHESS_RIDES: readonly ItemDef[] = BASE_ITEM_DEFS.filter((d) => d.slot === "ride" && !CRATE_RIDES.includes(d.id) && !d.only).map((d) => ({
   id: d.id + HUNCHESS_SUFFIX,
   name: `HunChess ${d.name}`,
   tier: d.tier,
@@ -292,7 +300,7 @@ export type PresentTier = "common" | "uncommon" | "rare" | "epic";
 export type FischerTier = "legendary" | "mythic";
 
 /** How a crate looks in the app: its own box on the crate page, and the box each tier comes in on the strip. */
-export type CrateLook = "winter" | "beta" | "hunchess" | "mythic";
+export type CrateLook = "winter" | "beta" | "hunchess" | "mythic" | "claus";
 
 export interface CrateDef {
   id: string;
@@ -314,11 +322,13 @@ export interface CrateDef {
   fischer: readonly { tier: FischerTier; weight: number }[];
   /**
    * A secret prize (the Mythic Crate's Banana Suit, Nov 27): one of its Legendary or Mythic items, with this weight out of Fischer
-   * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. No other crate has one.
+   * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. (And the Claus Crate's Santa's Sleigh, Dec 17.)
    */
   prize?: { item: string; weight: number };
   /** The rides its rider tile (RIDER on the strip) gives, one evenly (a boss crate's: CRATE_RIDES). Not in `items`. */
   riders?: readonly string[];
+  /** Opens with no crate key (Dec 17: the Claus Crate, Santa's prize, which is won and never bought). */
+  keyless?: true;
 }
 
 export const CRATES: readonly CrateDef[] = [
@@ -469,8 +479,39 @@ export const MYTHIC_CRATE: CrateDef = {
   prize: { item: "banana-suit", weight: MYTHIC_CRATE_ODDS.bananaSuit },
 };
 
-/** A series crate by its id (one held opens with a crate key): the Crates tab's (CRATES), or the Mythic Crate. */
-export const crateDef = (id: string) => CRATES.find((c) => c.id === id) ?? (id === MYTHIC_CRATE.id ? MYTHIC_CRATE : undefined);
+/**
+ * The Claus Crate (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account ... it won't show up in like your unowned crates";
+ * docs/decisions/2026-12-17-claus-crate.md): beating Santa in the Holiday Dungeon gives it, one per account ever (the server's
+ * grantClausCrate). Every opening is a Transcendent spin (CLAUS_CRATE_ODDS): Santa's Sleigh 10, a Mythic item 20, a Legendary item 70, each
+ * tier's items sharing its part evenly. Its items: the Winter Crate's Legendary and Mythic ones (Eric: "keep ... whatever's in our current
+ * ... winter one"), the other Christmas Legendary and Mythic item in the game (the Candy Cane Sled, Ginger's ride, in its ordinary colors:
+ * rollCrate gives a boss ride an exclusive color only from its own boss crate), and the sleigh, its prize. Held in `series_crates` as the
+ * Mythic Crate is and opened by the same open, but with no key (`keyless`), and in no list a player sees unowned: not in CRATES (so no
+ * daily reward, level crate, bonus crate or Shop card gives it), never sold.
+ */
+export const CLAUS_CRATE_ITEMS: readonly string[] = [
+  ...CRATES.find((c) => c.id === "winter-1")!.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier)),
+  "ginger-sled",
+  "santas-sleigh",
+];
+export const CLAUS_CRATE: CrateDef = {
+  id: "claus-1",
+  name: "Claus Crate",
+  blurb: "Santa's own prize, with Legendary and Mythic gifts and his sleigh",
+  look: "claus",
+  strip: [{ tier: FISCHER, weight: 100 }],
+  items: CLAUS_CRATE_ITEMS,
+  fischer: [
+    { tier: "legendary", weight: CLAUS_CRATE_ODDS.legendary },
+    { tier: "mythic", weight: CLAUS_CRATE_ODDS.mythic + CLAUS_CRATE_ODDS.sleigh },
+  ],
+  prize: { item: "santas-sleigh", weight: CLAUS_CRATE_ODDS.sleigh },
+  keyless: true,
+};
+
+/** A series crate by its id (one held opens with a crate key, but the Claus Crate): the Crates tab's (CRATES), the Mythic Crate or the Claus Crate. */
+export const crateDef = (id: string) =>
+  CRATES.find((c) => c.id === id) ?? (id === MYTHIC_CRATE.id ? MYTHIC_CRATE : id === CLAUS_CRATE.id ? CLAUS_CRATE : undefined);
 
 /** Whether a locker holds any outfit (the Outfit slot is secret until you own one: Eric, Nov 10). */
 export const ownsOutfit = (items: readonly { def: string }[]) => items.some((i) => itemDef(i.def)?.slot === "outfit");
