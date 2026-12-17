@@ -11,7 +11,7 @@ import { play, type SoundName } from "../sound.ts";
 import { KING_LINES, blunderLabel, blunderWords, chancesWords, kingSay, lastStandLine, replyWords } from "../godKing.ts";
 import { MiniBoard } from "./MiniBoard.tsx";
 import { KingAttack } from "./KingAttack.tsx";
-import { bossKit } from "../characters/kits.ts";
+import { bossKitOf } from "../characters/kits.ts";
 import type { BossView } from "../game.ts";
 import { Glyph } from "./Glyph.tsx";
 
@@ -82,8 +82,8 @@ export function LastStand({ side, orientation, fen, move, startAt, boss }: { sid
   const t = now - startAt;
   const seed = fen + move;
   const hits = useMemo(() => lastStandHits(seed), [seed]);
-  // The boss's attack instead of the anonymous blows (its kit has one).
-  const attack = !!boss && !!bossKit(boss.name)?.kingAttack;
+  // The boss's attack instead of the anonymous blows (its kit has one, in the form he's in: the Hidden Boss's child has none).
+  const attack = !!boss && !!bossKitOf(boss)?.kingAttack;
   const line = lastStandLine(seed);
   const turn = useContext(BoardTurn);
   const to = squareXY(move.slice(2, 4), orientation, turn);

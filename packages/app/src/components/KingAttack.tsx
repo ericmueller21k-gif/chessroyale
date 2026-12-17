@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useMemo } from "preact/hooks";
 import { BoardTurn, viewSquare } from "../board-view.ts";
 import { KING_ATTACK, kingAttackHits, lastStandHits, mateAttackDue } from "@chessroyale/chess";
-import { bossKit, kingAttacks, liveKingAttack, type KingAttackKit } from "../characters/kits.ts";
+import { bossKit, bossKitOf, kingAttacks, liveKingAttack, type KingAttackKit } from "../characters/kits.ts";
 import { partSize } from "../characters/sprite.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { EFFECTS, type SquareItem } from "../characters/power-art.ts";
@@ -148,7 +148,7 @@ export function kingAttackPlace(ka: KingAttackKit, col: number, row: number): { 
  */
 const mated = { key: "", due: false };
 export function mateAttack(boss: BossView | null | undefined): boolean {
-  if (!boss || !bossKit(boss.name)?.kingAttack) return false;
+  if (!boss || !bossKitOf(boss)?.kingAttack) return false;
   const key = `${boss.id}:${boss.crowdSide}:${boss.board.fen}`;
   if (mated.key !== key) {
     mated.key = key;
@@ -177,7 +177,7 @@ export function KingAttack({
   seed,
   king,
 }: {
-  boss: Pick<BossView, "name" | "id" | "startMove" | "board" | "powers">;
+  boss: Pick<BossView, "name" | "form" | "id" | "startMove" | "board" | "powers">;
   square: string;
   orientation: "white" | "black";
   startAt: number;
@@ -187,7 +187,8 @@ export function KingAttack({
   /** At a mate: the crowd's king (its color), drawn here in place of the real one. */
   king?: "w" | "b";
 }) {
-  const kit = bossKit(boss.name);
+  // (The form he's in: the Hidden Boss's child has no attack of his own, so the default slashes.)
+  const kit = bossKitOf(boss);
   // (As his figure is drawn now: Moo's Full Moon and Armored Birdie powered up, Chandy's rifle at its stage.)
   const ka = kit && liveKingAttack(kit, boss, now, "bossMove");
   const t = now - startAt;

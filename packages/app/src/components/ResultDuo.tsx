@@ -3,7 +3,7 @@ import { KING_ATTACK } from "@chessroyale/chess";
 import type { GameView } from "../game.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { bodyHeight } from "../characters/body.ts";
-import { bossKit, liveKingAttack, placeFacing } from "../characters/kits.ts";
+import { bossKitOf, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { pawnLook } from "../looks.ts";
 import { BossCharacter, bossStage, resultFigures } from "./BossCharacter.tsx";
@@ -30,7 +30,8 @@ export const RESULT_ATTACK_MS = KING_ATTACK.leaveAt - KING_ATTACK.landAt;
 
 export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; result: "crowd" | "boss" | "draw"; hopAt?: number }) {
   const boss = match.boss!;
-  const kit = bossKit(boss.name);
+  // (The kit of the form he's in: the Hidden Boss's child has no attack, so none on his loss screen.)
+  const kit = bossKitOf(boss);
   // (Once per screen: decided as it first draws.)
   const [at] = useState(() => Date.now() + ATTACK_DELAY_MS);
   // (As his figure is drawn here: Armored Birdie's, Chandy's at his rifle's stage. Decided once per screen.)
@@ -59,7 +60,8 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   // his idle too. Chandy's victory reaches far less right than his fall, so the row needn't keep room for a figure he never shows: Dec 5.
   // A hand-kept list here missed a draw's smug look, Wrangler's taunt, whose lasso came 12.5 px from your pawn: Dec 5.)
   const shows = kit ? [...new Set([kit.anims.idle ?? "idle", ...resultFigures(kit, result)])] : [];
-  const fig = kit ? drawnBox(boss.name, kit.ch, shows) : null;
+  // (Keyed by the figure, not only the name: the Hidden Boss's child and the man are measured apart.)
+  const fig = kit ? drawnBox(`${boss.name}|${kit.ch.id}`, kit.ch, shows) : null;
   const turn = !!kit && placeFacing(kit, kit.ch, "results").mirror;
   const reach = kit && fig ? (turn ? kit.ch.foot[0] - fig.left : fig.right - kit.ch.foot[0]) : 0;
   // (And how far left of them, his props included (Chandy's rifle, Wrangler's rope): the row stands his whole drawing in its half, end-screen.css.)
@@ -80,7 +82,7 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
         {/* (`--rd-below`: his frame's rows under his feet, which hang under his box; the end screen keeps room for them under the row.) */}
         {/* (`--rd-top`: the first drawn row of his idle in his frame: the end screen's box starts at his head, not at the frame's empty top,
             Nov 25. His frame stays anchored at his feet.) */}
-        <div class="rd-boss" style={{ "--rd-top": kit ? drawnBox(boss.name, kit.ch, kit.anims.idle ?? "idle").top : 0 }}>
+        <div class="rd-boss" style={{ "--rd-top": kit ? drawnBox(`${boss.name}|${kit.ch.id}`, kit.ch, kit.anims.idle ?? "idle").top : 0 }}>
           <BossCharacter match={match} place="results" />
           {attacking && (
             <span

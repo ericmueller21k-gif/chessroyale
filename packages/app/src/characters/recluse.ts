@@ -1403,6 +1403,8 @@ const anims = (bust: boolean): Record<string, Anim> => ({
   consult: lazyAnim(() => ({ loop: false, frames: build(CONSULT(1), bust) })),
   stare: lazyAnim(() => ({ loop: false, frames: build(STARE(), bust) })),
   laugh: lazyAnim(() => ({ loop: false, frames: build(LAUGH(), bust) })),
+  // (Winning, on the result screen: the laugh again and again, silent. Its sounds come once, in `laugh`: Dec 17.)
+  laughLoop: lazyAnim(() => ({ loop: true, frames: build(LAUGH().map(({ extra: _, ...s }) => s), bust) })),
   spellbook: lazyAnim(() => ({ loop: false, frames: build(SPELLBOOK(1), bust) })),
   spellLoop: lazyAnim(() => ({ loop: true, frames: build(SPELL_LOOP(), bust) })),
   spellClose: lazyAnim(() => ({ loop: false, frames: build(SPELL_CLOSE(1), bust) })),
@@ -1490,7 +1492,7 @@ export const RECLUSE_BUST: Character = {
  * head, not 30 px over where it stood (Nov 14: 82 px on a computer). Measured from the frames: test/recluse-child.test.ts.
  */
 export const RECLUSE_HEADS: Readonly<Record<string, number>> = {
-  idle: 130, consult: 129, stare: 129, laugh: 132, spellbook: 136, spellLoop: 135, spellClose: 135, slam: 130, collapse: 129, collapseLoop: 99,
+  idle: 130, consult: 129, stare: 129, laugh: 132, laughLoop: 132, spellbook: 136, spellLoop: 135, spellClose: 135, slam: 130, collapse: 129, collapseLoop: 99,
   kneel: 101, revive: 135, idle2: 135, consult2: 134, stare2: 134, laugh2: 137, spellbook2: 136, spellLoop2: 135, spellClose2: 135, slam2: 135,
   seize: 103, seizeLoop: 103, seized: 103, rage: 130, leap: 131, drop: 131, chantRaise: 134, chant: 135, pickup: 135, leap2: 136,
 };

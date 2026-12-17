@@ -134,6 +134,23 @@ describe("his animations and sounds", () => {
     expect(showing(kit, idle, 5_000_123, 0)).toEqual(showing(kit, idle, 5_000_123, 4_000_000));
   });
 
+  it("Big Boy's, Chandy's and the Hidden Boss's victories (Dec 17): their sounds once from the first frame, then a silent loop", () => {
+    const won = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+    const since = 1_000_000;
+    for (const name of ["Big Boy", "Chandy", "Hidden Boss"]) {
+      const k = BOSS_KITS[name]!;
+      const shot = k.ch.anims[k.anims.victory!]!;
+      expect(shot.loop, name).toBeFalsy();
+      expect(shot.frames.some((f) => f.cue), name).toBe(true);
+      expect(showing(k, won, since, since), name).toMatchObject({ anim: k.anims.victory, frame: 0 });
+      const loop = k.loops!.victory!;
+      const len = shot.frames.reduce((t, f) => t + f.ms, 0);
+      expect(showing(k, won, since + len + 1, since).anim, name).toBe(loop);
+      // (Every rifle stage's twin too: Chandy's `victoryLoop_s1` to `_s5`.)
+      for (const [a, an] of Object.entries(k.ch.anims)) if (a === loop || a.startsWith(`${loop}_s`)) expect(an.frames.filter((f) => f.cue), `${name} ${a}`).toEqual([]);
+    }
+  });
+
   it("never sounds louder than a piece's move", () => {
     for (const name of CLOWN_SOUNDS) {
       const s = clownSound(name, 44100);

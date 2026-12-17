@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { KING_ATTACK, KING_ATTACKERS, LAST_STAND, kingAttackHits, lastStandAttackHits } from "@chessroyale/chess";
-import { BOSS_KITS, bossKit, kingAttacks, liveKingAttack } from "../src/characters/kits.ts";
-import { CHANDY_MUZZLES, chandyMuzzle } from "../src/characters/king-strikes.ts";
+import { readFileSync } from "node:fs";
+import { BOSS_KITS, bossKit, bossKitOf, kingAttacks, liveKingAttack } from "../src/characters/kits.ts";
+import { CHANDY_MUZZLES, RECLUSE_ATTACK, chandyMuzzle } from "../src/characters/king-strikes.ts";
 import { HOLLOW, HOLLOW_ATTACK, HOLLOW_LINES } from "../src/characters/hollow.ts";
 import { ALFIL_LINES } from "../src/characters/alfil.ts";
 import { GOD_KING } from "../src/characters/god-king.ts";
@@ -64,6 +65,18 @@ describe("the kit's kingAttack", () => {
     // (Every roster boss: the God King's save never falls back to the default slashes.)
     const met = BOSS_ROSTER.filter((b) => b.kit).map((b) => b.id);
     expect(met.filter((id) => !withAttack.includes(id))).toEqual([]);
+  });
+
+  it("the Hidden Boss's child form has no attack of his own (the Last Stand's default slashes, none on his loss screen): read by the form he's in", () => {
+    expect(bossKitOf({ name: "Hidden Boss" })?.kingAttack?.ch).toBe(RECLUSE_ATTACK);
+    expect(bossKitOf({ name: "Hidden Boss", form: "child" })?.kingAttack).toBeUndefined();
+    // (Dec 17 review: the Last Stand, the board's attack and the result screen read the adult's kit by name, so the man slammed his book in
+    // the child's fight. Each reads the kit by the form now.)
+    for (const file of ["LastStand.tsx", "KingAttack.tsx", "ResultDuo.tsx"]) {
+      const src = readFileSync(new URL(`../src/components/${file}`, import.meta.url), "utf8");
+      expect(src, file).not.toMatch(/bossKit\(boss\.name\)/);
+      expect(src, file).toMatch(/bossKitOf\(boss\)/);
+    }
   });
 
   it("Chandy's muzzle reach at each rifle stage, numbers so the app's load paints nothing, is his firing pose's", () => {
