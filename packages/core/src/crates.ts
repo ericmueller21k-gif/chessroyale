@@ -148,6 +148,49 @@ export const behindPiece = (def: string) => itemDef(def)?.layer === "back";
 /** Whether a face item is drawn above a hat (its `faceLayer`). */
 export const aboveHat = (def: string) => itemDef(def)?.faceLayer === "above";
 
+/**
+ * Every ride (the items a pawn rides). Their ids are `RideId`, and RIDE_SOUND (settings.ts) is keyed by it, so a ride with no moving
+ * sound fails the typecheck (Eric, Dec 17: "every riding thing has a sound"; docs/decisions/2026-12-17-ride-sounds-every.md). A ride is
+ * added here, never in BASE_ITEM_DEFS itself: its type takes no other ride.
+ */
+const RIDE_ITEM_DEFS = [
+  // Rides (Oct 31, Eric): your pawn rides one round the town square. In no crate yet (the crate comes later); for now only
+  // admins have them. The saddle (Riding Chirp) and the moon (Moon's Ride) take the item's color. Nov 1 (Eric: "load them and
+  // test the feel"): every boss's ride, the same way (docs/decisions/2026-11-01-rides-v2.md); names and lines are the drawings'.
+  { id: "riding-chirp", name: "Riding Chirp", tier: "mythic", slot: "ride", description: "Chirp, Chub's trusty grasshopper. Goes one square per hop, and chirps about it the whole way." },
+  { id: "moon-ride", name: "Moon's Ride", tier: "mythic", slot: "ride", description: "A sleepy crescent that gives rides on its way to bed. Mind the horns; it never minds anything." },
+  // (Nov 28, Eric: the bulb "looks really cheap"; now a small cloud of his dark smoke, its id kept: players own it.)
+  { id: "hollow-bulb", name: "Hollow's Smog", tier: "mythic", slot: "ride", colors: 2, description: "A scrap of Hollow's own dark, rolled up and tamed. It goes where you go and leaves a little gloom behind." },
+  { id: "smudgy-brush", name: "Brush Ride", tier: "mythic", slot: "ride", description: "Smudgy's spare brush. It flies fine; it just won't stop signing its work in the air." },
+  { id: "alfil-howdah", name: "Alfil's Howdah", tier: "mythic", slot: "ride", description: "A baby mammoth with a tiny throne on its back. It plods, you reign, nobody hurries." },
+  { id: "balloon-pup", name: "Balloon Pup", tier: "mythic", slot: "ride", description: "A very good boy, twisted from one very long balloon. Do not bring a pin to the park." },
+  { id: "bigboy-buggy", name: "Big Boy's Buggy", tier: "mythic", slot: "ride", description: "Naptime on wheels. Big Boy swears he's too old for it, but it's his." },
+  { id: "boingo-pogo", name: "Boingo's Pogo", tier: "mythic", slot: "ride", description: "A clown's pogo stick with a frilly seat. Every square is a BOING; your opponent's nerves are not included." },
+  { id: "folio-crane", name: "Paper Crane", tier: "mythic", slot: "ride", description: "Folded from a page of someone's very serious notes. Flies fine, as long as nobody tries to read it." },
+  { id: "ginger-sled", name: "Candy Cane Sled", tier: "mythic", slot: "ride", description: "Gingerbread hull, candy-cane runners. Steering is optional; nibbling the gumdrops is not." },
+  { id: "jefferson-giraffe", name: "Giraffe Gallop", tier: "mythic", slot: "ride", description: "A young giraffe with a hot head, a hotter mane and no idea what a speed limit is. Mind the horns: they're lit." },
+  { id: "puddles-mower", name: "Puddles's Mower", tier: "mythic", slot: "ride", description: "Top speed: a brisk stroll. Puddles insists that's plenty for the lawn and for the war." },
+  { id: "sawyer-dozer", name: "Sawyer's Dozer", tier: "mythic", slot: "ride", description: "Pushes dirt, pushes luck, never pushes the brake. Hard hat not included." },
+  { id: "rodeo-bull", name: "Rodeo Bull", tier: "mythic", slot: "ride", description: "Eight seconds is the record. He's never once let anyone off early." },
+  { id: "cheetah-shoes", name: "Cheetah Shoes", tier: "mythic", slot: "ride", description: "Spotted, laced and twice as fast. Dash says the spots are just for show; the speed is not." },
+  { id: "log-roller", name: "The Log Roller", tier: "mythic", slot: "ride", description: "Timber's favorite commute. Keep your feet moving and never, ever look down." },
+  // (Nov 4: Wrangler's, one of the pen knights in his barn, saddled; in his crate from the start. Its line is the drawing's.)
+  { id: "pen-pony", name: "Pen Pony", tier: "mythic", slot: "ride", description: "One of Wrangler's pen knights, saddled up. It won't go straight, but it hops like nobody's business." },
+  // (Nov 23: Birdie's, his little yellow diesel, long and low, its body the item's color (Yellow is his train's); in his crate from the
+  // start. Its line is the drawing's.)
+  { id: "birdie-train", name: "Birdie's Train", tier: "mythic", slot: "ride", description: "A little yellow diesel that always runs on time. The tracks are imaginary; the punctuality is not." },
+  // Crate riders (Nov 27; Eric, Nov 9-10: "a few riders that have nothing to do with the bosses"; "I want 5 riders... crate
+  // exclusives"; he liked the shopping cart): since Dec 5 only from boss crates' rider tile (CRATE_RIDES), no HunChess colorway.
+  // docs/decisions/2026-11-27-crate-riders.md, 2026-12-05-boss-crate-riders.md. Their names and lines are the drawings'.
+  { id: "shopping-cart", name: "Shopping Cart", tier: "mythic", slot: "ride", description: "One wheel has a mind of its own. The other three have given up arguing." },
+  { id: "robot-vacuum", name: "Robo Vac", tier: "mythic", slot: "ride", description: "Cleans the board as it goes. Has mapped every square and still bumps into the king." },
+  { id: "magic-carpet", name: "Magic Carpet", tier: "mythic", slot: "ride", colors: 2, description: "Hand-woven, tassels and all, in two colors. Flies anywhere; still won't let you skip a square." },
+  { id: "skateboard", name: "Skateboard", tier: "mythic", slot: "ride", description: "Kickflips not included. The pawn insists it can ollie a bishop." },
+  { id: "rocket", name: "Rocket", tier: "mythic", slot: "ride", colors: 2, description: "Body in one color, fins and nose in another. Goes to the moon, one square at a time." },
+] as const satisfies readonly (ItemDef & { slot: "ride" })[];
+/** A ride's id (RIDE_ITEM_DEFS): RIDE_SOUND has one entry for each. */
+export type RideId = (typeof RIDE_ITEM_DEFS)[number]["id"];
+
 /** Every item but the HunChess colorways (which are made from its rides, below). */
 const BASE_ITEM_DEFS: readonly ItemDef[] = [
   // Winter Crate · Series 1.
@@ -197,43 +240,12 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: "katana", name: "Katana", tier: "rare", slot: "weapon", description: "Folded a thousand times. Still can't cut through a fortress." },
   { id: "ninja-hood", name: "Ninja Hood", tier: "epic", slot: "head", description: "Only the eyes show, and they're calculating." },
   { id: "ninja-gi", name: "Ninja Gi", tier: "epic", slot: "skin", description: "A wrap-front gi. The belt is black; you've earned it." },
-  // Rides (Oct 31, Eric): your pawn rides one round the town square. In no crate yet (the crate comes later); for now only
-  // admins have them. The saddle (Riding Chirp) and the moon (Moon's Ride) take the item's color. Nov 1 (Eric: "load them and
-  // test the feel"): every boss's ride, the same way (docs/decisions/2026-11-01-rides-v2.md); names and lines are the drawings'.
-  { id: "riding-chirp", name: "Riding Chirp", tier: "mythic", slot: "ride", description: "Chirp, Chub's trusty grasshopper. Goes one square per hop, and chirps about it the whole way." },
-  { id: "moon-ride", name: "Moon's Ride", tier: "mythic", slot: "ride", description: "A sleepy crescent that gives rides on its way to bed. Mind the horns; it never minds anything." },
-  // (Nov 28, Eric: the bulb "looks really cheap"; now a small cloud of his dark smoke, its id kept: players own it.)
-  { id: "hollow-bulb", name: "Hollow's Smog", tier: "mythic", slot: "ride", colors: 2, description: "A scrap of Hollow's own dark, rolled up and tamed. It goes where you go and leaves a little gloom behind." },
-  { id: "smudgy-brush", name: "Brush Ride", tier: "mythic", slot: "ride", description: "Smudgy's spare brush. It flies fine; it just won't stop signing its work in the air." },
-  { id: "alfil-howdah", name: "Alfil's Howdah", tier: "mythic", slot: "ride", description: "A baby mammoth with a tiny throne on its back. It plods, you reign, nobody hurries." },
-  { id: "balloon-pup", name: "Balloon Pup", tier: "mythic", slot: "ride", description: "A very good boy, twisted from one very long balloon. Do not bring a pin to the park." },
-  { id: "bigboy-buggy", name: "Big Boy's Buggy", tier: "mythic", slot: "ride", description: "Naptime on wheels. Big Boy swears he's too old for it, but it's his." },
-  { id: "boingo-pogo", name: "Boingo's Pogo", tier: "mythic", slot: "ride", description: "A clown's pogo stick with a frilly seat. Every square is a BOING; your opponent's nerves are not included." },
-  { id: "folio-crane", name: "Paper Crane", tier: "mythic", slot: "ride", description: "Folded from a page of someone's very serious notes. Flies fine, as long as nobody tries to read it." },
-  { id: "ginger-sled", name: "Candy Cane Sled", tier: "mythic", slot: "ride", description: "Gingerbread hull, candy-cane runners. Steering is optional; nibbling the gumdrops is not." },
-  { id: "jefferson-giraffe", name: "Giraffe Gallop", tier: "mythic", slot: "ride", description: "A young giraffe with a hot head, a hotter mane and no idea what a speed limit is. Mind the horns: they're lit." },
-  { id: "puddles-mower", name: "Puddles's Mower", tier: "mythic", slot: "ride", description: "Top speed: a brisk stroll. Puddles insists that's plenty for the lawn and for the war." },
-  { id: "sawyer-dozer", name: "Sawyer's Dozer", tier: "mythic", slot: "ride", description: "Pushes dirt, pushes luck, never pushes the brake. Hard hat not included." },
-  { id: "rodeo-bull", name: "Rodeo Bull", tier: "mythic", slot: "ride", description: "Eight seconds is the record. He's never once let anyone off early." },
-  { id: "cheetah-shoes", name: "Cheetah Shoes", tier: "mythic", slot: "ride", description: "Spotted, laced and twice as fast. Dash says the spots are just for show; the speed is not." },
-  { id: "log-roller", name: "The Log Roller", tier: "mythic", slot: "ride", description: "Timber's favorite commute. Keep your feet moving and never, ever look down." },
-  // (Nov 4: Wrangler's, one of the pen knights in his barn, saddled; in his crate from the start. Its line is the drawing's.)
-  { id: "pen-pony", name: "Pen Pony", tier: "mythic", slot: "ride", description: "One of Wrangler's pen knights, saddled up. It won't go straight, but it hops like nobody's business." },
-  // (Nov 23: Birdie's, his little yellow diesel, long and low, its body the item's color (Yellow is his train's); in his crate from the
-  // start. Its line is the drawing's.)
-  { id: "birdie-train", name: "Birdie's Train", tier: "mythic", slot: "ride", description: "A little yellow diesel that always runs on time. The tracks are imaginary; the punctuality is not." },
-  // Crate riders (Nov 27; Eric, Nov 9-10: "a few riders that have nothing to do with the bosses"; "I want 5 riders... crate
-  // exclusives"; he liked the shopping cart): since Dec 5 only from boss crates' rider tile (CRATE_RIDES), no HunChess colorway.
-  // docs/decisions/2026-11-27-crate-riders.md, 2026-12-05-boss-crate-riders.md. Their names and lines are the drawings'.
-  { id: "shopping-cart", name: "Shopping Cart", tier: "mythic", slot: "ride", description: "One wheel has a mind of its own. The other three have given up arguing." },
-  { id: "robot-vacuum", name: "Robo Vac", tier: "mythic", slot: "ride", description: "Cleans the board as it goes. Has mapped every square and still bumps into the king." },
-  { id: "magic-carpet", name: "Magic Carpet", tier: "mythic", slot: "ride", colors: 2, description: "Hand-woven, tassels and all, in two colors. Flies anywhere; still won't let you skip a square." },
-  { id: "skateboard", name: "Skateboard", tier: "mythic", slot: "ride", description: "Kickflips not included. The pawn insists it can ollie a bishop." },
-  { id: "rocket", name: "Rocket", tier: "mythic", slot: "ride", colors: 2, description: "Body in one color, fins and nose in another. Goes to the moon, one square at a time." },
+  ...RIDE_ITEM_DEFS,
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.
   { id: "banana-suit", name: "Banana Suit", tier: "mythic", slot: "outfit", description: "Fully committed to the bit. Opponents keep slipping up." },
-];
+  // (No ride is written here: each is in RIDE_ITEM_DEFS, so it has a RideId and a sound. This type takes only theirs.)
+] satisfies readonly ((ItemDef & { slot: Exclude<ItemSlot, "ride"> }) | (typeof RIDE_ITEM_DEFS)[number])[];
 
 /**
  * The crate riders (Nov 27; Eric, Nov 10: "crate exclusives"): rides with no boss. Since Dec 5 (Eric: "the five non-boss rides come only

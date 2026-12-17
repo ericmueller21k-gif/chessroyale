@@ -20,7 +20,8 @@ import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/
 import { DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
-import { clockAt, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
+import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
+import { clockAt, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { account } from "../account.ts";
 import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -28,8 +29,8 @@ import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
 
 /**
- * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, with Cancel and after
- * RANKED_1V1.fewPlayersSeconds the "Expanding the search" choice, then the versus moment on the same stage),
+ * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, from PLAY with its puzzle board and
+ * row of buttons, at a town table with Cancel and the "Expanding the search" choice; then the versus moment on the same stage),
  * and the game, whose board loads once and stays put from the vote to the result. Classes are `dv-`.
  */
 
@@ -69,70 +70,89 @@ function youOnStage(): StageSide {
 }
 
 /**
- * The search: your pawn on its platform, the other platform empty and waiting ("Finding opponent…" and the time),
- * Cancel; after RANKED_1V1.fewPlayersSeconds, "Expanding the search" (Keep waiting, or a bot). (A function
- * returning the stage, not a component of its own: the search and the versus moment must be the same `DuelStage`, so
- * Preact keeps it, and your pawn on it, from one to the other.)
+ * PLAY's search while you wait (Eric, Dec 17): the puzzle board, then one row of buttons. Back (home, the search going on), Locker (your
+ * things, the search going on), Random boss fight (a solo boss battle on this device, the search going on; a found game takes over), and
+ * Cancel. `puzzle`: the scenes' still in the puzzle's place.
  */
-function searchStage(queue: DuelQueue, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null, whileWaiting: boolean) {
+export interface SearchWait {
+  onLocker: () => void;
+  onBoss: () => void;
+  puzzle?: ComponentChildren;
+}
+
+/** The row of buttons under the puzzle (the versus moment: the same row, greyed, so nothing moves as the opponent arrives). */
+function WaitRow({ onBack, onLocker, onBoss, onCancel }: { onBack?: () => void; onLocker?: () => void; onBoss?: () => void; onCancel?: () => void }) {
+  const off = !onCancel;
+  return (
+    <div class="dv-wait-row" role="group" aria-label="While you wait">
+      <button type="button" class="btn btn-secondary dv-back" disabled={off} onClick={onBack} aria-label="Back: keep searching while you look around">
+        <span aria-hidden="true">‹</span> Back
+      </button>
+      <button type="button" class="btn btn-secondary dv-locker" disabled={off} onClick={onLocker} aria-label="Locker: keep searching while you look at your things">
+        Locker
+      </button>
+      <button type="button" class="btn btn-primary dv-boss" disabled={off} onClick={onBoss}>
+        Random boss fight
+      </button>
+      <button type="button" class="btn btn-secondary dv-cancel" disabled={off} onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The search: your pawn on its platform, the other platform empty and waiting ("Finding opponent…" and the time). From PLAY (`wait`):
+ * the puzzle board and the row of buttons under it, and after RANKED_1V1.fewPlayersSeconds the line reads "Expanding the search…" (the
+ * search widens by itself). At a town table: Cancel, and at that time the "Expanding the search" box (Keep waiting, or a bot). (A function
+ * returning the stage, not a component of its own: the search and the versus moment must be the same `DuelStage`, so Preact keeps it, and
+ * your pawn on it, from one to the other.) `you`: the scenes' made-up player (scene-views.tsx duelSearch).
+ */
+export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null, wait: SearchWait | null, you: StageSide = youOnStage()) {
   const s = queue.state;
   const waited = s.kind === "searching" ? Math.max(0, now - s.since) : 0;
   const delayLeft = s.kind === "searching" && s.delayUntil ? Math.max(0, s.delayUntil - now) : 0;
   return (
     <DuelStage
       label="Finding opponent"
-      you={youOnStage()}
+      you={you}
       them={null}
-      head={
-        <>
-          {/* Home, still searching (Eric, Oct 16: "a back button or they can view inventory"): the bar comes with you. (Not over the town,
-              from a table: Cancel is the way back, still seated. Nov 27.) */}
-          {onAway && (
-            <button type="button" class="dv-st-home" onClick={onAway} aria-label="Home: keep searching while you look around">
-              <span aria-hidden="true">‹</span> Home
-            </button>
-          )}
-          {stageHead()}
-        </>
-      }
+      puzzle={!!wait}
+      head={stageHead()}
       waiting={
         <>
           {/* The delayed queue (ranked's leave rules, L1): its countdown in the line's place, then the search as ever. */}
-          <span class="dv-st-finding">{delayLeft > 0 ? `Delayed queue · ${clockShown(delayLeft)}` : "Finding opponent…"}</span>
+          <span class="dv-st-finding">{delayLeft > 0 ? `Delayed queue · ${clockShown(delayLeft)}` : wait && few ? "Expanding the search…" : "Finding opponent…"}</span>
           <span class="dv-wait">{clockShown(waited)}</span>
         </>
       }
     >
-      {/* (PLAY's search, Dec 3, the first-hour review: the box is there from the start, "Play a bot while you wait" keeping the search
-          going, and Keep waiting greyed until the search widens, so nothing moves when it does. At a town table, the box at the widening.) */}
-      {whileWaiting ? (
-        <div class="dv-few dv-few-wait" role="status">
-          <strong>{few ? "Expanding the search" : "Your search keeps going if you play a bot."}</strong>
-          <div class="dv-few-actions">
-            <button type="button" class="btn btn-secondary" disabled={!few} onClick={onKeep}>
-              Keep waiting
-            </button>
-            <button type="button" class="btn btn-primary" onClick={onBot}>
-              Play a bot while you wait
-            </button>
-          </div>
-        </div>
-      ) : few && (
-        <div class="dv-few" role="status">
-          <strong>Expanding the search</strong>
-          <div class="dv-few-actions">
-            <button type="button" class="btn btn-secondary" onClick={onKeep}>
-              Keep waiting
-            </button>
-            <button type="button" class="btn btn-primary" onClick={onBot}>
-              Play a bot (unranked)
-            </button>
-          </div>
-        </div>
+      {wait ? (
+        <>
+          {wait.puzzle ?? <SearchPuzzle />}
+          <WaitRow onBack={onAway ?? undefined} onLocker={wait.onLocker} onBoss={wait.onBoss} onCancel={onCancel} />
+        </>
+      ) : (
+        <>
+          {/* (At a town table, the box at the widening.) */}
+          {few && (
+            <div class="dv-few" role="status">
+              <strong>Expanding the search</strong>
+              <div class="dv-few-actions">
+                <button type="button" class="btn btn-secondary" onClick={onKeep}>
+                  Keep waiting
+                </button>
+                <button type="button" class="btn btn-primary" onClick={onBot}>
+                  Play a bot (unranked)
+                </button>
+              </div>
+            </div>
+          )}
+          <button type="button" class="btn btn-secondary dv-cancel" onClick={onCancel}>
+            Cancel
+          </button>
+        </>
       )}
-      <button type="button" class="btn btn-secondary dv-cancel" onClick={onCancel}>
-        Cancel
-      </button>
     </DuelStage>
   );
 }
@@ -142,10 +162,16 @@ function searchStage(queue: DuelQueue, now: number, few: boolean, onKeep: () => 
  * the empty platform with their name and rank. While the game object waits for both players (`waiting`), the
  * platform is still empty: their pawn arrives as the versus moment starts, so it holds for the whole of it.
  */
-export function versusStage(snap: DuelSnapshot) {
+export function versusStage(snap: DuelSnapshot, puzzle = false) {
   const you = snap.you;
   const side = (c: Color): StageSide => ({ name: snap.players[c].name, look: snap.players[c].look, rank: c === you ? yourRankShown(snap.players[c].rank) : snap.players[c].rank });
   const there = snap.phase === "versus";
+  const line = (
+    <p class={`dv-st-line${there ? "" : " dv-st-hold"}`}>
+      You play {SIDE_NAME[you]}
+      {snap.event && snap.voteAt !== null ? `. Round ${snap.event.round} starts at ${clockTime(snap.voteAt)}.` : ""}
+    </p>
+  );
   return (
     <DuelStage
       label={there ? "Opponent found" : "Opponent found…"}
@@ -153,11 +179,17 @@ export function versusStage(snap: DuelSnapshot) {
       them={there ? side(other(you)) : null}
       head={stageHead()}
       waiting={<span class="dv-st-finding">Opponent found…</span>}
+      puzzle={puzzle}
     >
-      <p class={`dv-st-line${there ? "" : " dv-st-hold"}`}>
-        You play {SIDE_NAME[you]}
-        {snap.event && snap.voteAt !== null ? `. Round ${snap.event.round} starts at ${clockTime(snap.voteAt)}.` : ""}
-      </p>
+      {/* (From PLAY's search: the line in the puzzle's place and the row greyed, so the pawns stay where they were.) */}
+      {puzzle ? (
+        <>
+          <div class="dv-pz dv-pz-found">{line}</div>
+          <WaitRow />
+        </>
+      ) : (
+        line
+      )}
     </DuelStage>
   );
 }
@@ -310,6 +342,8 @@ export function DuelFront({
   onCancel,
   onBot,
   onAway,
+  onLocker = () => undefined,
+  onBoss = () => undefined,
   onHome,
   onAgain,
   town = false,
@@ -323,6 +357,9 @@ export function DuelFront({
   onBot: () => void;
   /** Home (or anywhere else) while the search goes on: the bar on every screen brings you back. */
   onAway: () => void;
+  /** PLAY's search (Dec 17): your locker, and a random boss fight, the search going on (SearchWait). Not at a town table. */
+  onLocker?: () => void;
+  onBoss?: () => void;
   onHome: () => void;
   onAgain: () => void;
   /**
@@ -337,6 +374,8 @@ export function DuelFront({
   const now = useSession(src, live, session ? 100 : 500);
   // ("Keep waiting" is the queue's: it holds while you browse and come back. This redraws for it.)
   const [, redraw] = useState(0);
+  // (PLAY's search was on this stage: its versus moment keeps the search's frame, so the pawns stay put as the opponent arrives.)
+  const searched = useRef(false);
   if (!session) {
     const q = queue!;
     const s = q.state;
@@ -350,12 +389,14 @@ export function DuelFront({
           </button>
         </div>,
       );
-    const few = !q.keepWaiting && s.kind === "searching" && now >= q.fewAt;
+    // (PLAY's search: "Expanding the search…" from then on, as it widens by itself. A town table's: the box, until Keep waiting.)
+    const few = (town ? !q.keepWaiting : true) && s.kind === "searching" && now >= q.fewAt;
     const keep = () => {
       q.keepWaiting = true;
       redraw((n) => n + 1);
     };
-    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, !town));
+    searched.current = !town;
+    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, town ? null : { onLocker, onBoss }));
   }
   const snap = session.snapshot();
   if (snap.gone && !snap.end)
@@ -368,7 +409,7 @@ export function DuelFront({
         </button>
       </div>
     );
-  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap));
+  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current));
   const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? "Back to town" : "Home"} />;
   return gameFrame ? gameFrame(board) : board;
 }
@@ -477,9 +518,15 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     isYou: (id) => id === you,
     who: (id) => (id === "w" || id === "b" ? { uid: snap.players[id].uid ?? undefined, isBot: !!snap.players[id].bot, team: null } : undefined),
   };
+  // (A dropped socket, or your move waiting on the server (F04, Dec 17): the status line says so in its own place, so nothing moves; the
+  // move shows in the premove color, and the board takes no other until the server answers.)
+  const link = linkShown(snap, now);
+  const waitMarks = link.waiting && snap.pending ? { [snap.pending.move.slice(0, 2)]: "premove", [snap.pending.move.slice(2, 4)]: "premove" } : undefined;
   const status = over || snap.loading
     ? null
-    : snap.phase === "vote"
+    : link.line
+      ? link.line
+      : snap.phase === "vote"
       ? "Drag your pawn: Bullet, Blitz or Rapid"
       : snap.phase === "overlay"
         ? // (The vote's result and the countdown, Dec 13: the line says the control the vote gave, as its zone flashes.)
@@ -496,7 +543,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
   const board = (
-    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn} onMove={(m) => session.move(m)} premove={premove}>
+    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
       {snap.loading && (
         <BrainLoadingCard
@@ -538,8 +585,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   if (wide) {
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
     const chip = !over && (
-      <span class={`dv-status dv-chip${myTurn ? " mine" : ""}`} role="status">
-        {snap.phase === "vote" ? "Drag your pawn to vote" : (status ?? "")}
+      <span class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
+        {snap.phase === "vote" && !link.line ? "Drag your pawn to vote" : (status ?? "")}
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
@@ -608,7 +655,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
             never moves. Through the vote's result and the countdown the line says the control; Offer a draw shows greyed until play, as on a
             computer.) */}
         {!over && (
-          <p class={`dv-status${myTurn ? " mine" : ""}`} role="status">
+          <p class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
             {status ?? " "}
           </p>
         )}

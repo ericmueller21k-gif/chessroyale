@@ -76,7 +76,10 @@ async function into(page: Page, screen: Screen) {
     await expect.poll(() => phase(page), { timeout: 120_000 }).toMatch(screen === "vote" ? /^vote$/ : /^(play|watching)$/);
   } else if (screen === "duel") {
     await page.goto(`/1v1?nolanding&pool=wide-${Date.now()}-${Math.random().toString(36).slice(2, 7)}&fewAfter=2`);
-    await page.locator(".dv-few").getByRole("button", { name: "Play a bot while you wait" }).click();
+    // (A bot game: the search's Back, then home's row Start with bots and its Yes. The stage's own bot button went on Dec 17.)
+    await page.locator(".dv-search").getByRole("button", { name: /^Back/ }).click();
+    await page.locator(".fd-search-acts").getByRole("button", { name: /^Start with bots/ }).click();
+    await page.locator(".fd-search-acts").getByRole("button", { name: /^Yes/ }).click();
     await expect(page.locator(".dv-status")).toContainText(/first move|Your move|Their move/, { timeout: 30_000 });
   } else {
     await page.goto("/squads/test/pairs?nolanding&debug&clock=90,0,3,0");
