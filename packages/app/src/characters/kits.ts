@@ -549,10 +549,9 @@ export const BOSS_KITS: Record<string, BossKit> = {
       tug: "lasso",
       ready: "ready",
     },
-    // (Beaten: sat down hard in the dirt, out cold, stars round his head. Winning: his victory loops itself, a fist pump, hopping.)
-    loops: { defeat: "defeatLoop" },
+    // (Beaten: sat down hard in the dirt, out cold, stars around his head. Winning: a fist pump, hopping, then the same, silent.)
+    loops: { defeat: "defeatLoop", victory: "victoryLoop" },
     sounds: {
-  
       oof: "pigOof",
       jingle: "pigJingle",
       whirl: "pigWhirl",
