@@ -243,7 +243,7 @@ const CARDS: readonly { id: Exclude<Offer, "bundle">; name: string; line: string
   { id: "gift", name: "Winter Crate", line: "A crate with special rewards.", Art: WinterCrateArt },
   { id: "beta", name: "Beta Crate", line: "A crate for early supporters.", Art: BetaCrateArt },
   // (Dec 17, Eric's Spring Crate #1: the sixth card, before the key.)
-  { id: "spring", name: "Spring Crate", line: "A crate of Easter and spring items.", Art: SpringCrateArt },
+  { id: "spring", name: "Spring Crate", line: "A crate of Easter, magic and garden items.", Art: SpringCrateArt },
   { id: "key", name: "Crate Key", line: "Opens one crate.", Art: KeyArt },
 ];
 const POP = {
