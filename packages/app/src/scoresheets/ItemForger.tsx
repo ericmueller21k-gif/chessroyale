@@ -10,7 +10,7 @@ import "./item-forger.css";
 /**
  * The Item Forger's finish (Dec 17, scoresheets part 4; the approved mockup's "Quest complete!"): what the quest gave (its XP, a Forge and
  * the Forge Crate, each with its picture), where to take the Forge ("Take your Forge to the blacksmith in the town shop.") and two buttons:
- * **Go there** (Chess Town opens straight in the town shop, by the walrus: town/spot.ts `goToRoom`) and **Later**. Either, Escape or a tap
+ * **Go there** (Chess Town opens and walks you into the town shop, where the walrus is: town/spot.ts `goToRoom`) and **Later**. Either, Escape or a tap
  * outside closes it for good (the server keeps that it was seen: `forge_crates.seen_at`). Home shows it (Home.tsx): after the quests card
  * closes in the same visit, or by itself as home's one pop-up of a visit.
  */
@@ -65,7 +65,7 @@ export function ItemForgerDone({ onGo }: { onGo: () => void }) {
             ref={go}
             onClick={() => {
               close();
-              goToRoom("shop", true);
+              goToRoom("shop");
               onGo();
             }}
           >

@@ -126,7 +126,7 @@ test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest com
   await expect(done).toBeVisible({ timeout: 20_000 });
   for (const words of ["Quest complete!", `+${QUESTS.forger.xp} XP`, "A Forge", "A Forge Crate", "Take your Forge to the blacksmith in the town shop."]) await expect(done).toContainText(words);
   await done.getByRole("button", { name: "▶ Go there" }).click();
-  await expect(page.locator("canvas.town-shop-canvas")).toHaveAttribute("data-room", "shop", { timeout: 60_000 });
+  await expect(page.locator("canvas.town-shop-canvas")).toHaveAttribute("data-room", "shop", { timeout: 90_000 });
   const [seen] = await localSql<{ seen_at: number | null }>(page, `SELECT seen_at FROM forge_crates WHERE user_id = '${me}'`);
   expect(seen?.seen_at).not.toBeNull();
 

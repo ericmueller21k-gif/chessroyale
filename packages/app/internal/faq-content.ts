@@ -1439,7 +1439,7 @@ ${tiers}
 - **A ban** takes back what the banned player's games added in the last ${T.voidDays} days, on whatever copy they're on now.
 - **Trading:** a copy a forge was used on waits ${T.forgedTradeDays} days from then before it can be traded.
 - **The Item Forger quest:** every account holds it until it's done, first among its daily quests (never rerolled, never dealt again): "${QUESTS.forger.goal}", any finished game counting as for every "play" quest. It pays ${QUESTS.forger.xp} XP, a Forge (its tier by the odds above, rolled and stored as it's paid; never tradeable) and the ${FORGE_CRATE_NAME}, all in the finishing game's one ledger op; no coins (a script could farm them on new accounts). Then a pop-up on home says what you got, with Go there (the town shop, by the walrus) and Later.
-- **The ${FORGE_CRATE_NAME}:** one item, every forgeable Legendary and Mythic item of the crates (${forgeCrateItems().length} now) as likely, never a ride and never the Mythic Crate's secret prize; opened with no spin, with a crate's ${p(T.crateChance)} etching roll. Its copy is never tradeable but can be forged.
+- **The ${FORGE_CRATE_NAME}:** one item, every forgeable Legendary and Mythic item of the crates (${forgeCrateItems().length} now) as likely, never a ride and never the Banana Suit (the Mythic Crate's own prize); opened with no spin, with a crate's ${p(T.crateChance)} etching roll. Its copy is never tradeable but can be forged.
 `,
   };
 }

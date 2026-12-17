@@ -913,12 +913,7 @@ export function TownScreen({
    * front of its clerk, Eric, Nov 27; his card from a tap on him since Dec 9), the street not loaded until you go out. The same way in
    * as back from a tower floor (`enterRoom`'s "straight").
    */
-  const openSpot = (id: HomeId, aside = false) => {
-    const line = `Opening the ${HOMES.find((h) => h.id === id)?.name ?? "room"}…`;
-    // (By its second keeper, Dec 17: on the first square of his talk spot, the town shop's walrus for the Item Forger's "Go there".)
-    const by = aside ? roomDef(id)?.aside?.talkAt?.[0] : undefined;
-    return enterRoom(id, "front", by ? { by: "straight", line, at: { c: by.c, r: by.r } } : { by: "straight", line, atKeeper: true });
-  };
+  const openSpot = (id: HomeId) => enterRoom(id, "front", { by: "straight", line: `Opening the ${HOMES.find((h) => h.id === id)?.name ?? "room"}…`, atKeeper: true });
   /** A building the town opened straight into didn't load: the street after all (loaded now, its card up meanwhile), you at its door. */
   const streetInstead = async () => {
     roomBar.current = null;
@@ -1215,10 +1210,10 @@ export function TownScreen({
     // Straight into a building, the street not loaded until you go out to it (Nov 27, Eric: "it needs its own unique load"; startTown's
     // `defer`): back from a tower floor (its floor room, or the lobby), or the last town spot (spot.ts) when nothing else says where the
     // town opens you (a table's seat, where you stood for a challenge, a deploy's reload). You stand at its door for when you go out.
-    // (Or a "take me there", Dec 17: the Item Forger's "Go there" opens the town shop by the walrus. Any building of the town's.)
-    const asked = tower || seat || stand || back ? null : takeGoTo();
-    const goTo = asked && HOMES.some((h) => h.id === asked.home) ? asked : null;
-    const spotIn = tower || seat || stand || back ? null : (goTo?.home ?? readSpot(spotKeyNow(), canStartIn));
+    // (Or a "take me there", Dec 17: the Item Forger's "Go there", to the town shop. The town opens on the street and you walk in at the
+    // shop's door once it's drawn, as its card's "Go in" does: a kept spot doesn't open meanwhile.)
+    const goShop = !(tower || seat || stand || back) && takeGoTo() === "shop";
+    const spotIn = tower || seat || stand || back || goShop ? null : readSpot(spotKeyNow(), canStartIn);
     const direct = !!tower || !!spotIn;
     const door = direct ? HOMES.find((h) => h.id === (spotIn ?? "tower"))?.door : undefined;
     if (direct) fadeTo(1, 0);
@@ -1240,6 +1235,7 @@ export function TownScreen({
         // (Back after that reload: the room or challenge your tap was opening opens, as the tap would, once the town is drawn.)
         const i = back?.open ? HOMES.findIndex((h) => h.id === back.open!.home) : -1;
         if (i >= 0) requestAnimationFrame(() => (back!.open!.challenge ? fight(i) : ctl.current?.goIn(i)));
+        else if (goShop) requestAnimationFrame(() => ctl.current?.goShop((x, y) => void goIn("shop", x, y)));
         return;
       }
       showLoad(share, line);
@@ -1263,7 +1259,7 @@ export function TownScreen({
         if (loadNote.current) loadNote.current.textContent = "\u00a0";
         roomBar.current = new LoadBar(LOAD_ROOM, (share, line) => showLoad(share, line));
       }
-      requestAnimationFrame(() => void (tower ? towerBack(tower) : openSpot(spotIn as HomeId, !!goTo?.aside)));
+      requestAnimationFrame(() => void (tower ? towerBack(tower) : openSpot(spotIn as HomeId)));
     }
     // (Opened already squeezed: no frames until it's wider.)
     t.squeeze(narrowNow.current);

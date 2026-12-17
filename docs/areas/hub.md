@@ -52,6 +52,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   every button keeps 40 px) and a computer's **Daily Quests** in its side menu, between Play with friends and Shop & crates (`nav.quests`: home with the
   overlay open, via `intent`; in Chess Town the same card over the town, `QuestsLayer`, from the side menu or, on a phone, the town bar's own Quests (the town bar has home's Quests, Shop & crates and Friends since Nov 22), [town-square.md](town-square.md); Eric, Nov 10, [decision](../decisions/2026-11-10-desktop-quests.md); nothing on the card); for everyone, greyed ("Sign in
   for quests") for a guest where sign-in is set up. A game that finishes a quest says so in its result's toast ("Quest done: Boss Hunter +300 XP").
+  The Item Forger (Dec 17, scoresheets part 4) is the first row among the dailies, its reroll greyed; once it's done, home's "Quest
+  complete!" pop-up opens after the card closes (or by itself as the visit's one pop-up): [scoresheets.md](scoresheets.md).
   Guards: `e2e/home-layout.spec.ts`, "quests (Nov 9, phase 3 …)", and `e2e/quests.spec.ts`, phone and computer.
 
 - **Home's pop-ups wait for a first game (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
