@@ -298,6 +298,18 @@ test("a new tier opens the rank-up over the end page and closes back to it; a di
   await expect(up).toHaveCount(0);
   await expect(emblem()).toHaveAttribute("data-emblem", "gold-d2");
 
+  // Exactly 80 (Eric, Dec 17: Gold II 57, +23): the division is crossed, flash and bounce, and the bar shows the next one at 0, never
+  // "80 / 80"; exactly a tier's end (Gold I 57, +23) opens the rank-up.
+  await page.goto("/?scene=duel-division-exact");
+  await expect(page.locator(".es-plate-emblem.es-bounce")).toHaveCount(1, { timeout: 30_000 });
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  await expect(page.getByTestId("es-track-rp").getByTestId("es-who-rp")).toHaveText("Gold I");
+  await expect(page.getByTestId("es-track-rp").getByTestId("es-now-rp")).toHaveText("0 / 80 RP");
+  await expect(emblem()).toHaveAttribute("data-emblem", "gold-d1");
+  await page.goto("/?scene=duel-tier-exact");
+  await expect(up).toBeVisible({ timeout: 30_000 });
+  await expect(up.locator(".ru-new")).toHaveAttribute("data-emblem", "paragon-d5");
+
   // A new tier (Gold I 60, +25): the bar fills, then the rank-up opens over the page, which keeps its place and waits under it.
   await page.goto("/?scene=duel-tier-up");
   const plate = page.getByTestId("es-plate");
