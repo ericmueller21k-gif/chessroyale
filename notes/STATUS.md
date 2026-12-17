@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:34 Dec 17
+- #1481 fix helper reported 2f2682a1 (B1-B4 fixed; Chandy's raised rifle removed, slung everywhere) but unit boss-bar-same fails for the Hidden Boss (laughLoop frames); sent back to it. Wait for its next report.
+- Found on main: 14 bosses loop cued victory sounds forever; Hidden Boss loss row 228 px pushes Home off at 360. Helper session_01JuCWRtRvf4zCwMsgAQmYJA, claude/silent-victory-loops, with a guard unit test.
+- #1479 has 3 failures (votes stack, crowd-scoring fire, boss-side 900x700 guard): all sent to session_01JuCWRtJnJMm7oC1rvBJXhS.
+
 ## 22:30 Dec 17
 - #1490 crowd queue+chat opened (322cd0e8); helper archived.
 - Green, waiting only on #1484: #1470 (259), #1473 (472), #1480 (244), all 0 flaky.
