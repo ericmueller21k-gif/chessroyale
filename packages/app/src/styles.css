@@ -24678,8 +24678,10 @@ button.sq-tiny {
        window) the window's height overstated the room, and Play again, Home and Download PGN ran under the board's foot. The panel's
        height in its own pixels is the column's less the gear's and the strip's rows (84 px), over its zoom; the content measures 125 px
        (133 with room for other fonts) + `--es-b` × the scale, `--es-b` growing 44 a quest row (the Item scoresheets line counts as one):
-       below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line).) */
-    --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), 1px));
+       below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line). Nor
+       more than the laptop's 0.92 times the column's width over its 340 px (`--es-wide`): in a 320 px column "+18 RP" ran past the edge.) */
+    --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
+    --es-wide: calc(0.92px * tan(atan2(100cqw / var(--dv-k), 340px)));
     --es-fit: max(0.55px, calc(((100cqh - 84px) / var(--dv-k) - 133px) / var(--es-b)));
     --es-b: calc(372 + 44 * max(1, var(--es-rows, 1) + var(--es-foot, 0)));
   }
