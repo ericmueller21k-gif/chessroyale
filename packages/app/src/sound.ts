@@ -1038,6 +1038,7 @@ export type SoundName =
   | "pigClatter"
   | "pigJingle"
   | "pigPop"
+  | "pigOof"
   // The Hidden Boss (admins only, for now): synthesised, see characters/recluse-sounds.ts.
   | "recluseFlip"
   | "recluseShut"
@@ -1565,6 +1566,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   pigClatter: pig("clatter"),
   pigJingle: pig("jingle"),
   pigPop: pig("pop"),
+  pigOof: pig("oof"),
   recluseFlip: recluse("flip"),
   recluseShut: recluse("shut"),
   recluseRustle: recluse("rustle"),
@@ -1980,6 +1982,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   pigClatter: [["pig", "clatter"]],
   pigJingle: [["pig", "jingle"]],
   pigPop: [["pig", "pop"]],
+  pigOof: [["pig", "oof"]],
   recluseFlip: [["recluse", "flip"]],
   recluseShut: [["recluse", "shut"]],
   recluseRustle: [["recluse", "rustle"]],
