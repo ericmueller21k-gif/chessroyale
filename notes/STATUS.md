@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 18:52 UTC: quests/events pop-ups helper
+- Eric: quests pop up too often; open by itself at most every 48 h, a green dot on the Quests button for progress (phone and computer); events pop up once a week and never again by themselves once closed.
+- Helper session_01JuCWRvv5diJr8Jvv7qt5jL (Opus high), branch `claude/quests-pop-less`, PR body `.pr-body-quests-pop.md`. Push when done (Eric: "When it's done, you can just push it").
 ## Dec 17, 19:25Z: #1447 + #1454 MERGED; #1457 opened
 #1447 515a603d, #1454 13b6febb (both green, 0 flaky; #1454 delta checked). Watching main 13b6febb. #1457 Forge line (light lane). RP helper also has: stale 1v1 rank after a game (search screen showed Gold I 24 after Paragon until reload).
 
