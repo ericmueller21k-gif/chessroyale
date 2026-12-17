@@ -275,6 +275,31 @@ describe("squads lobby: playing a half", () => {
     void lm;
   }, 60_000);
 
+  it("scoresheets: a seat taken back mid-half never gets the move its bot locked in that half (the delta review of #1441)", () => {
+    const { L, party } = relayStart(0);
+    // (A lobby whose games count toward etchings: matchmade, no test: squadsRankedLobby.)
+    L.core.record.auto = true;
+    L.core.record.test = undefined;
+    const gone = party[0]!;
+    const seat = () => L.core.record.squads.flatMap((sq) => sq.players).find((x) => x.id === gone)!;
+    for (const p of party.slice(1)) L.players.add(p);
+    L.core.disconnect(gone);
+    L.runUntil(() => seat().replacedByBot, 30 * 60_000, "the bot takeover");
+    // (The others wait, so a half stays open after the bot locks in the seat's move.)
+    for (const p of party.slice(1)) L.players.delete(p);
+    L.runUntil(() => L.core.allMatches().some((m) => m.state === "half" && !!m.half?.inputs.locked[gone] && !!m.half.byBot?.includes(gone)), 30 * 60_000, "the bot's lock-in");
+    const lm = L.core.allMatches().find((m) => m.state === "half" && !!m.half?.byBot?.includes(gone))!;
+    const seq = lm.half!.seq;
+    expect(L.core.record.etch?.[gone]).toBeUndefined();
+    L.core.connect(L.last(gone, "welcome")!.token, { v: SQUADS_PROTOCOL });
+    L.core.message(gone, { t: "reclaim" });
+    expect(seat().replacedByBot).toBe(false);
+    L.runUntil(() => lm.state !== "half" || lm.half?.seq !== seq, 30 * 60_000, "the half's end");
+    // The half played the bot's move for the seat: the person gets none of it.
+    expect(L.all(party[1]!, "half").some((h) => h.key === lm.key && h.seq === seq && h.events.some((e) => e.kind === "relay" && e.player === gone && !e.missed))).toBe(true);
+    expect(L.core.record.etch?.[gone]).toBeUndefined();
+  }, 60_000);
+
   it("leaving during the bracket: a bot takes the seat at once; the person is gone", () => {
     const { L, party } = relayStart(0);
     L.core.message(party[2]!, { t: "leave" });

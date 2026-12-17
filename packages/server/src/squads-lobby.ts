@@ -283,6 +283,11 @@ export interface HalfRecord {
   work: Record<number, WorkJob>;
   /** Fair play: the moves each person chose this half, each with when they first chose it (ms after the half began). */
   picked?: Record<string, Record<string, number>>;
+  /**
+   * Scoresheets: the seats whose move a bot locked in this half. A seat reclaimed before the half resolves is no longer `replacedByBot`,
+   * but its bot's move is still the bot's, never its person's (the delta review of #1441).
+   */
+  byBot?: string[];
 }
 
 export interface LiveMatch {
@@ -1784,6 +1789,7 @@ export class SquadsCore {
     const r = choose(m, half.inputs, bot, move, this.s);
     if ("error" in r) return;
     half.inputs = lockIn(r.inputs, bot);
+    (half.byBot ??= []).push(bot);
     half.at[bot] = elapsed;
     this.touch(lm);
     this.sendChoices(lm, d.duty);
@@ -1813,7 +1819,8 @@ export class SquadsCore {
     const replaced = this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot && !was.has(p.id)).map((p) => p.id));
     // Scoresheets (Dec 17): each person's own moves this half, from the boards as the half began, in a lobby that may count. Never a seat a
     // bot played this half (`was`: a no-show's or a leaver's stays in `humans`, its bot under the seat's id; the review of #1441, M1).
-    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, squadsEtchPeople(this.r, was));
+    // (Nor one whose move a bot locked in this half and the person took back since: `byBot`.)
+    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, squadsEtchPeople(this.r, new Set([...was, ...(half.byBot ?? [])])));
     lm.m = out.match;
     lm.half = null;
     lm.state = "show";

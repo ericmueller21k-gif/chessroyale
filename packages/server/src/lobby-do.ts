@@ -569,6 +569,7 @@ export class Lobby extends DurableObject<Env> {
       this.icons.clear();
       this.lastStored.clear();
       this.fairStored = 0;
+      this.etchStored = 0;
       this.reservations = [];
       this.reported = null;
       await this.ctx.storage.deleteAlarm();
@@ -687,6 +688,7 @@ export class Lobby extends DurableObject<Env> {
     if (auto?.engine) this.record.engine = true;
     this.lastStored.clear();
     this.fairStored = 0;
+    this.etchStored = 0;
     this.reservations = [];
     if (keepMs) this.record.keepMs = keepMs;
     const core = this.core(code);
