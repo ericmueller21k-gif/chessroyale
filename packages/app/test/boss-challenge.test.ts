@@ -82,7 +82,7 @@ describe("the challenge's flow", () => {
     // (Every shop's boss but the Battle Tower's lobby, Nov 19: no boss, its clerk's Talk opens the tower's screen.)
     expect(withIntro).toEqual(Object.keys(SHOPS).filter((k) => k !== "tower").sort());
     expect(introOf("alfil")).toMatchObject({ custom: true, line: "I'll show you the power of the old piece." });
-    expect(introOf("tiger")).toMatchObject({ custom: false, name: "Babur", line: "Fine. One more show. Then I'm on break." });
+    expect(introOf("tiger")).toMatchObject({ custom: true, name: "Babur", line: "Fine. One more show. Then I'm on break." });
     expect(introOf("gardener")).toMatchObject({ custom: false, name: "Puddles", line: "Wipe your feet. Then let's see what grows." });
     expect(introOf("bigboy")).toMatchObject({ custom: true, name: "Big Boy", line: "My blocks! My board! Big boy go first!" });
     expect(introOf("timber")).toMatchObject({ custom: true, name: "Timber", line: "Hard hats on. We're building today.", layout: "across", cues: { storm: "timberSwoosh" } });
@@ -919,13 +919,39 @@ describe("the default intro (Babur's and Puddles')", () => {
   });
 
   it("the cues: the app's pop as the table appears and the boss's own whoosh as the screen flashes", () => {
-    expect(introOf("tiger")!.cues).toEqual({ table: "pop", wipe: "tigerWhoosh" });
     expect(introOf("gardener")!.cues).toEqual({ table: "pop", wipe: "gardenerWhoosh" });
   });
 
   it("Babur's and Puddles' kits have their attacks", async () => {
     const { bossKit } = await import("../src/characters/kits.ts");
     for (const id of ["tiger", "gardener"] as const) expect(bossKit(introOf(id)!.name)?.kingAttack, id).toBeDefined();
+  });
+
+  // (Dec 17: Babur's own, shops/intros/tiger.ts: his pump where the table goes blows a queen up till it pops, and the table is there.)
+  it("Babur's own: his yawned hello with his line, the pump blows a queen up, it pops and the table is there, his attack, his flame on the wipe", async () => {
+    const { TIGER_INTRO } = await import("../src/town/shops/intros/tiger.ts");
+    const { timelineAt, timelineBeats, timelineCues } = await import("../src/town/shops/timeline.ts");
+    const tl = TIGER_INTRO.timeline;
+    expect(introOf("tiger")!.cues).toEqual({ hello: "tigerHello", pump: "tigerPump", squeak: "tigerSqueak", pop: "tigerPop", wipe: "tigerFlame" });
+    const beats = timelineBeats(tl);
+    expect(beats.map((b) => b.step)).toEqual(["face", "line", "pause", "pump", "ready", "pop", "table", "swing", "done"]);
+    const at = (step: string) => beats.find((b) => b.step === step)!;
+    const cues = timelineCues(tl);
+    expect(cues.find((c) => c.cue === "hello")?.at).toBe(at("line").at);
+    // (The bare pump from the walk in, at the boss's scale; no table till the pop.)
+    expect(timelineAt(tl, 0).cast.pump).toMatchObject({ on: true, anim: "bare" });
+    expect(TIGER_INTRO.props.pump!.scale).toBe("boss");
+    expect(timelineAt(tl, at("pop").at - 1).cast.table?.on ?? false).toBe(false);
+    // (The pop's flash: its sound, the table, board and stools in, the hop back; the pump gone as the flash ends.)
+    const pop = cues.find((c) => c.cue === "pop")!.at;
+    expect(pop).toBeGreaterThan(at("pop").at);
+    for (const k of ["table", "board", "stools"]) expect(timelineAt(tl, pop).cast[k]?.on, k).toBe(true);
+    expect(timelineAt(tl, pop).cast.pump?.on).toBe(true);
+    expect(timelineAt(tl, at("pop").end).cast.pump?.on).toBe(false);
+    expect(timelineAt(tl, at("table").at).cast.you?.to).toBe("clear");
+    // (Each grow's pump stroke, three of them, between the line and the pop.)
+    expect(cues.filter((c) => c.cue === "pump" && c.at > at("pump").at && c.at < pop)).toHaveLength(3);
+    expect(TIGER_INTRO.noAttack).toBeUndefined();
   });
 });
 
