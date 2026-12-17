@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 21:50
+- Opened #1477 (solo boss size), #1478 (Sawyer room, on #1476), #1479 (crowd match layout; side menu now from 1024 px in every mode; tablet board 694→594, told Eric it's reversible), #1480 (boss resign/timeout shows victory). #1466 stripped of .pr-body, rerunning.
+- Check-in trig_01NkSeQLUunVx8i5raSDaxz2 at 22:34. Runners very congested (every PR queued).
+
 ## Dec 17, 21:35
 - Opened #1474 (crowd end page), #1475 (Wrangler celebrations), #1476 (Chub & Chirp room). Stripped .pr-body from #1470, #1475, #1476 (helpers' old briefs).
 - Talk fallback: Chub's (#1476, __shopKeeperSay) is the one; Sawyer and Moo told to merge it in. Merge #1476 before their rooms.
