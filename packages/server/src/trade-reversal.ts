@@ -1,4 +1,4 @@
-import { ETCH_TIER_NAMES, ITEM_COLORS, etchingDef, itemName } from "@chessroyale/core";
+import { ETCH_TIER_NAMES, etchingDef, itemColorName, itemName } from "@chessroyale/core";
 import { DELETED_ID, DELETED_NAME, type Sql } from "./accounts.ts";
 import { cond, firstLeg, ledgerAccount, moveCopiesStatements, newId, opOutcome, requestId, type LedgerAccount } from "./ledger.ts";
 import { adminLogRow } from "./purchases.ts";
@@ -149,7 +149,7 @@ const sideOf = (id: string, rows: readonly SideRow[]): ReversalSide => {
   const u = id === DELETED_ID ? undefined : rows.find((r) => r.id === id);
   return u ? { id, name: u.name, gone: false, closed: u.closed_at !== null, banned: u.banned === 1 } : { id, name: DELETED_NAME, gone: true, closed: false, banned: false };
 };
-const colorName = (id: string) => ITEM_COLORS.find((c) => c.id === id)?.name ?? id;
+const colorName = itemColorName;
 /** "Santa Hat (Sage)". */
 export const copyLabel = (c: Pick<ReversalCopy, "name" | "colorName">) => `${c.name} (${c.colorName})`;
 /** "Pawns taken, Silver" for an etching. */

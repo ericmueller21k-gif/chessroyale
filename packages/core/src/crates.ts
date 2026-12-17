@@ -101,6 +101,8 @@ export function ownColorsLine(crate: { items: readonly string[] }): string | nul
 
 export const itemColor = (id: string): { id: string; name: string; hex: string; hex2?: string; stops?: readonly string[]; stars?: true } =>
   ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? CARROT_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
+/** A stored color's name for an admin's page ("Sage", "Rainbow", the carrot's "Orange"); an id nothing knows stays as it is. */
+export const itemColorName = (id: string): string => [...ITEM_COLORS, ...EXCLUSIVE_COLORS, ...CARROT_COLORS].find((c) => c.id === id)?.name ?? id;
 
 /**
  * Items whose second color isn't stored but drawn from the item's own seed: the Gift-Wrap Tube's second stripe color
@@ -281,7 +283,7 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: "umbrella", name: "Umbrella", tier: "epic", slot: "weapon", colors: 2, description: "For April showers, in two colors. It has never once been opened indoors." },
   { id: "easter-basket", name: "Easter Basket", tier: "legendary", slot: "weapon", colors: 2, description: "A basket full of painted eggs, the body in one color and the handle in another. Finders keepers." },
   { id: "carrot-sword", name: "Carrot Sword", tier: "legendary", slot: "weapon", description: "Freshly pulled and very pointy. Nearly always orange; now and then yellow or purple." },
-  { id: "easter-bunny-hood", name: "Easter Bunny Hood", tier: "mythic", slot: "head", description: "A fuzzy white egg of a hood with big floppy ears. Your face pops out of the middle." },
+  { id: "easter-bunny-hood", name: "Easter Bunny Hood", tier: "mythic", slot: "head", description: "A fuzzy white egg of a hood with big bunny ears. Your face pops out of the middle." },
   // The magician and the garden (docs/decisions/2026-12-17-spring-crate-magic.md).
   { id: "bow-tie", name: "Bow Tie", tier: "common", slot: "face", faceLayer: "below", description: "Every magician needs one. It's a clip-on, but that secret is safe." },
   { id: "sun-hat", name: "Sun Hat", tier: "uncommon", slot: "head", description: "A wide straw brim for long afternoons in the garden. The daisy came with it." },
@@ -857,6 +859,8 @@ export const mountOf = (look: ItemLook | null | undefined) => look?.outfit ?? lo
 
 /** One of ITEM_COLORS by id, or red: the colors any item can roll. */
 const ordinaryColor = (id: string) => (ITEM_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!).id;
+/** A boss ride's first color: an ordinary or an exclusive one. (Never the carrot's: the review, Dec 17.) */
+const rideColor = (id: string) => (ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!).id;
 
 /** Keeps only well-formed slots (a look from another player, or from storage). */
 export function cleanLook(raw: unknown): ItemLook {
@@ -872,7 +876,7 @@ export function cleanLook(raw: unknown): ItemLook {
     // an unknown color, goes to red. The review, Dec 5: a modified client could otherwise show a Rainbow hat to a whole match.)
     // (An item with colors of its own, the Carrot sword: one of those, or its first.)
     const own = ownColors(d.id);
-    const color = own ? (own.find((c) => c.id === v.color) ?? own[0]!).id : BOSS_CRATES.some((c) => c.ride === d.id) ? itemColor(String(v.color)).id : ordinaryColor(String(v.color));
+    const color = own ? (own.find((c) => c.id === v.color) ?? own[0]!).id : BOSS_CRATES.some((c) => c.ride === d.id) ? rideColor(String(v.color)) : ordinaryColor(String(v.color));
     const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
     if (d.colors === 2) item.color2 = ordinaryColor(String(v.color2 ?? v.color));
     out[slot] = item;

@@ -53,6 +53,7 @@ import {
   hunchessBase,
   rollWelcome,
   CARROT_COLORS,
+  itemColorName,
   SPRING_CRATE,
   adminCopy,
   forgeCrateItems,
@@ -545,6 +546,9 @@ describe("boss crates", () => {
     expect(cleanLook({ ride: { def: "balloon-pup", color: "galaxy", blemish: 30, seed: 1 } }).ride?.color).toBe("galaxy");
     expect(cleanLook({ ride: { def: "balloon-pup", color: "aurora", blemish: 30, seed: 1 } }).ride?.color).toBe("aurora");
     expect(cleanLook({ ride: { def: "balloon-pup", color: "plaid", blemish: 30, seed: 1 } }).ride?.color).toBe("red");
+    // (A boss ride takes no carrot color: the review, Dec 17.)
+    for (const c of CARROT_COLORS) expect(cleanLook({ ride: { def: "balloon-pup", color: c.id, blemish: 30, seed: 1 } }).ride?.color, c.id).toBe("red");
+    expect(["sage", "rainbow", "carrot-orange", "carrot-purple", "plaid"].map(itemColorName)).toEqual(["Sage", "Rainbow", "Orange", "Purple", "plaid"]);
     // (Only a boss ride's first color: a hat in Rainbow is red, and Hollow's Smog keeps Galaxy with an ordinary second color. The review, Dec 5.)
     expect(cleanLook({ head: { def: "party-hat", color: "rainbow", blemish: 30, seed: 1 } }).head?.color).toBe("red");
     expect(cleanLook({ ride: { def: "hollow-bulb", color: "galaxy", color2: "rainbow", blemish: 30, seed: 1 } }).ride).toMatchObject({ color: "galaxy", color2: "red" });
