@@ -23948,7 +23948,7 @@ button.sq-tiny {
 }
 .dv-puzzling .dv-st-pair,
 .fd-root.framed .dv-puzzling .dv-st-pair {
-  --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.17, 200px);
+  --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.17, 240px);
 }
 /* (A name on one line, cut with "…"; a rank on up to two.) */
 .dv-puzzling .dv-st-id {
@@ -23981,7 +23981,7 @@ button.sq-tiny {
 .dv-pz-head,
 .dv-pz-board {
   flex: none;
-  width: min(100cqw, 100cqh - 38px, 520px);
+  width: min(100cqw, 100cqh - 38px, 560px);
 }
 .dv-pz-head {
   display: flex;
