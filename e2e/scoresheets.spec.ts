@@ -62,8 +62,8 @@ test("the walrus's Forge (Dec 17): greyed with why when nothing can be forged; b
   await sword.click();
   await expect(sword).toHaveAttribute("data-shown", "");
   await expect(page.getByTestId("forge-sword-name")).toHaveText(/^(SILVER|GOLD|PLATINUM|TRANSCENDENT) FORGE$/);
-  const [{ coins }] = await localSql<{ coins: number }>(page, `SELECT coins FROM wallets WHERE user_id = '${me}'`);
-  expect(coins).toBe(1000 - TRACKERS.forgePrice);
+  const [wallet] = await localSql<{ coins: number }>(page, `SELECT coins FROM wallets WHERE user_id = '${me}'`);
+  expect(wallet?.coins).toBe(1000 - TRACKERS.forgePrice);
   await page.getByTestId("forge-sword-next").click();
 
   // The picker: the crown lit, the Santa Hat greyed in place with why (and no admin copies).
