@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FRONT_DOOR, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
+import { ENGINE_SERVER, FRONT_DOOR, JUDGES, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
+import type { MoveScore } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, blackDraws, dutyOf, halfDuties, squadsLegalMoves, squadsVotes, type NetSquadsMatch } from "@chessroyale/chess/squads";
-import { parseTestClock, partiesFit, squadsClosing, squadsTestAllowed, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
-import { fallbackTop } from "../src/squads-bots.ts";
+import { parseTestClock, partiesFit, squadsClosing, squadsTestAllowed, testLobbyOptions, type JudgeJob, type LiveMatch } from "../src/squads-lobby.ts";
+import { fallbackTop, loneMovesOf, verdictMovesWith } from "../src/squads-bots.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
 /**
@@ -694,13 +695,174 @@ describe("squads lobby: bots' engine work on players' devices", () => {
     L.core.message(ids[0]!, { t: "botTop", id: job.id, top: good });
     L.core.message(ids[1]!, { t: "botTop", id: job.id, top: bad });
     const req = L.server.find((r) => r.id === job.id)!;
-    expect(req.moves.length).toBeLessThanOrEqual(8);
+    // (Both lists and the server's own quick look's moves, at most two of the container's groups: engine.ts serverJudgeAt.)
+    expect(req.moves.length).toBeLessThanOrEqual(2 * ENGINE_SERVER.movesMax - 1);
     expect(req.moves).toContain(good[0]!.move);
     expect(req.moves).toContain(bad[0]!.move);
     L.core.serverAnswered(job.id, good.filter((m) => req.moves.includes(m.move)));
     expect(jobOf(L, job.id)?.how).toBe("server");
     expect(L.core.record.devices[ids[1]!]!.strikes).toBe(1);
     expect(L.core.record.devices[ids[0]!]!.strikes).toBe(0);
+  });
+
+  it("the engine server picks its own top moves: a verdict also asks the quick look's moves neither device listed, and can name one (ROADMAP, Launch readiness 7)", () => {
+    const { L, ids, jobs } = withDevices(2, { server: true });
+    const job = jobs(ids[0]!)[0]!;
+    // Both devices leave out the quick look's best move (two lists of the rest, disagreeing).
+    const all = fallbackTop(job.fen, 40);
+    const rest = all.slice(1, 1 + job.n);
+    L.core.message(ids[0]!, { t: "botTop", id: job.id, top: rest });
+    L.core.message(ids[1]!, { t: "botTop", id: job.id, top: rest.map((m, i) => ({ ...m, expected: i === 0 ? Math.min(1, m.expected + 0.2) : m.expected })) });
+    const req = L.server.find((r) => r.id === job.id)!;
+    expect(req.moves[0]).toBe(rest[0]!.move);
+    expect(req.moves).toContain(all[0]!.move);
+    expect(req.moves.filter((m) => !rest.some((x) => x.move === m)).length).toBe(SQUADS_LOBBY.botWork.loneExtra);
+    // The server finds the left-out move best: the verdict (the bots' top moves) leads with it.
+    L.core.serverAnswered(job.id, req.moves.map((move) => ({ move, expected: move === all[0]!.move ? 0.9 : 0.4 })));
+    expect(jobOf(L, job.id)).toMatchObject({ how: "server" });
+    expect(jobOf(L, job.id)!.top![0]!.move).toBe(all[0]!.move);
+  });
+
+  it("two devices that list 8 different moves each can't crowd the server's own out: its 3 quick-look moves always fit in the 15 asked (the outside review of Dec 17)", () => {
+    // (33 legal moves: room for two lists that share nothing and leave the quick look's best out.)
+    const fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+    const extra = SQUADS_LOBBY.botWork.loneExtra;
+    const cap = 2 * ENGINE_SERVER.movesMax - 1;
+    const look = fallbackTop(fen, 40);
+    const own = look.slice(0, extra).map((m) => m.move);
+    const junk = look.slice(extra);
+    const a = junk.slice(0, 8);
+    const b = junk.slice(8, 16);
+    expect(a.some((m) => b.some((x) => x.move === m.move))).toBe(false);
+    const asked = verdictMovesWith(fen, [a, b]);
+    // The first answer's best leads (the groups' anchor); the devices' lists are cut to make room, never the server's own moves.
+    expect(asked).toHaveLength(cap);
+    expect(asked[0]).toBe(a[0]!.move);
+    expect(asked.slice(-extra)).toEqual(own);
+    expect(asked.slice(0, cap - extra).every((m) => [...a, ...b].some((x) => x.move === m))).toBe(true);
+    expect(new Set(asked).size).toBe(cap);
+    // Listing the server's own moves last (past the cut) doesn't keep them out either: they're asked all the same.
+    const hiding = verdictMovesWith(fen, [[...a.slice(0, 6), look[0]!, look[1]!], [...b.slice(0, 7), look[2]!]]);
+    expect(hiding).toHaveLength(cap);
+    for (const m of own) expect(hiding).toContain(m);
+    // (However many the devices list, and whatever they list: the quick look's best are always asked, within the cap.)
+    for (const lists of [[a, a], [a.slice(0, 1), b], [look.slice(0, 8), look.slice(8, 16)], [junk.slice(0, 8), junk.slice(8, 16), junk.slice(16, 24)]]) {
+      const moves = verdictMovesWith(fen, lists);
+      expect(moves.length).toBeLessThanOrEqual(cap);
+      for (const m of own) expect(moves).toContain(m);
+    }
+  });
+
+  describe("a token's or a brilliant's verdict on one party's word is spot-checked on the engine server (PR #601's delta review, minor 3)", () => {
+    /** A token's verdict job, settled on device D0's word alone (D1 still searching), its reveal over in `revealMs`, in a live match. */
+    function lone(server = true, revealMs = 0) {
+      const { L, ids } = withDevices(2, { server });
+      const lm = L.core.allMatches().find((m) => m.half)!;
+      const fen = lm.m.boards[0]!.fen;
+      const top = fallbackTop(fen, SQUADS.bots.candidates);
+      const job: JudgeJob = { id: `${lm.key}/t/99`, fen, devices: [ids[0]!, ids[1]!], sentAt: L.now, answers: { [ids[0]!]: top }, index: 99, notBefore: L.now + revealMs, how: "one", top, by: [ids[0]!], late: [ids[1]!] };
+      (lm.judge ??= {})[99] = job;
+      L.core.alarm();
+      return { L, ids, lm, job, top, req: L.server.find((r) => r.id === `${job.id}~spot`) };
+    }
+    /** The server's numbers: the answer's moves as listed, and the first move it left out `better` above its best. */
+    const numbers = (req: { moves: string[] }, top: MoveScore[], better: number): MoveScore[] => {
+      const left = req.moves.find((m) => !top.some((t) => t.move === m))!;
+      const low = Math.min(...top.map((m) => m.expected));
+      return [...top.map((m) => ({ move: m.move, expected: m.expected - low })), { move: left, expected: top[0]!.expected - low + better }];
+    };
+
+    it("its verdict waits for the check (the answer's moves and the quick look's); the server's numbers decide; a gross lie strikes the device", () => {
+      const { L, ids, lm, job, top, req } = lone();
+      expect(req).toBeDefined();
+      expect(req!.moves).toEqual(loneMovesOf(job.fen, top));
+      expect(req!.moves.length).toBe(top.length + SQUADS_LOBBY.botWork.loneExtra);
+      expect(lm.judge?.[99]).toBe(job);
+      L.core.serverAnswered(`${job.id}~spot`, numbers(req!, top, JUDGES.soloBlame / 100 + 0.05));
+      expect(job.how).toBe("server");
+      expect(job.top![0]!.move).not.toBe(top[0]!.move);
+      expect(L.core.record.devices[ids[0]!]!.strikes).toBe(1);
+      expect(L.core.record.devices[ids[1]!]!.strikes).toBe(0);
+      // Given now (the reveal is over): the job is done. The device still searching has nothing left to compare with.
+      expect(lm.judge?.[99]).toBeUndefined();
+      expect(job.late).toBeUndefined();
+      L.core.message(ids[1]!, { t: "botTop", id: job.id, top: [...top].reverse() });
+      expect(L.server.filter((r) => r.id.startsWith(job.id)).map((r) => r.id)).toEqual([`${job.id}~spot`]);
+    });
+
+    it("asked as soon as it's settled: an answer during the reveal adds no wait; the verdict still waits for the reveal", () => {
+      const { L, lm, job, top, req } = lone(true, 3_000);
+      expect(req).toBeDefined();
+      L.core.serverAnswered(`${job.id}~spot`, numbers(req!, top, 0));
+      expect(job.how).toBe("server");
+      expect(lm.judge?.[99]).toBe(job);
+      // (D1's answer now, while the verdict waits: nothing to compare it with, no late check.)
+      L.core.message(job.devices[1]!, { t: "botTop", id: job.id, top: [...top].reverse() });
+      expect(L.server.filter((r) => r.id.startsWith(job.id)).map((r) => r.id)).toEqual([`${job.id}~spot`]);
+      L.advance(3_000);
+      expect(lm.judge?.[99]).toBeUndefined();
+    });
+
+    it("within the line: the server's numbers still decide, nobody struck", () => {
+      const { L, ids, job, top, req } = lone();
+      L.core.serverAnswered(`${job.id}~spot`, numbers(req!, top, JUDGES.soloBlame / 100 - 0.05));
+      expect(job.how).toBe("server");
+      expect(L.core.record.devices[ids[0]!]!.strikes).toBe(0);
+    });
+
+    it("verdicts that took the same bot work share one check: asked once, and a gross lie strikes its device once (the outside review of Dec 17)", () => {
+      const { L, ids } = withDevices(2, { server: true });
+      const lm = L.core.allMatches().find((m) => m.half)!;
+      const fen = lm.m.boards[0]!.fen;
+      const top = fallbackTop(fen, SQUADS.bots.candidates);
+      // (Two tokens judged from one board's bot work, `src`: an answer of D0's alone.)
+      const src = `${lm.key}/999/0`;
+      const verdict = (index: number): JudgeJob => ({ id: `${lm.key}/t/${index}`, fen, devices: [], sentAt: L.now, answers: {}, index, notBefore: L.now + 5_000, how: "one", top, by: [ids[0]!], src });
+      const [a, b] = [verdict(98), verdict(99)];
+      lm.judge = { ...(lm.judge ?? {}), 98: a, 99: b };
+      L.core.alarm();
+      const spots = () => L.server.filter((r) => r.id.endsWith("~spot"));
+      expect(spots().map((r) => r.id)).toEqual([`${a.id}~spot`]);
+      expect([a.spot, b.spot]).toEqual(["asked", "asked"]);
+      L.core.serverAnswered(`${a.id}~spot`, numbers(spots()[0]!, top, JUDGES.soloBlame / 100 + 0.05));
+      expect(L.core.record.devices[ids[0]!]!.strikes).toBe(1);
+      for (const job of [a, b]) expect(job).toMatchObject({ how: "server", spot: "done" });
+      expect(b.top).toEqual(a.top);
+      expect(a.top![0]!.move).not.toBe(top[0]!.move);
+      // A third verdict on that answer, after the check is in: the server's numbers at once, nothing asked, nobody struck again.
+      const c = verdict(100);
+      lm.judge = { ...(lm.judge ?? {}), 100: c };
+      L.core.alarm();
+      expect(c).toMatchObject({ how: "server", spot: "done", top: a.top });
+      expect(spots()).toHaveLength(1);
+      // (And the same answer heard twice counts once.)
+      L.core.serverAnswered(`${a.id}~spot`, numbers(spots()[0]!, top, JUDGES.soloBlame / 100 + 0.05));
+      expect(L.core.record.devices[ids[0]!]!.strikes).toBe(1);
+      expect(L.core.record.devices[ids[0]!]!.strikes).toBeLessThan(SQUADS_LOBBY.botWork.strikes);
+    });
+
+    it("a check that got no answer isn't asked again: the next verdict on that answer is given on the device's numbers", () => {
+      const { L, lm, job, top } = lone(true, 5_000);
+      L.core.serverAnswered(`${job.id}~spot`, null);
+      expect(job).toMatchObject({ how: "one", spot: "done" });
+      const next: JudgeJob = { ...job, id: `${lm.key}/t/100`, index: 100, src: job.id, spot: undefined, spotAt: undefined };
+      lm.judge = { ...(lm.judge ?? {}), 100: next };
+      L.core.alarm();
+      expect(next).toMatchObject({ how: "one", spot: "done", top });
+      expect(L.server.filter((r) => r.id.endsWith("~spot")).map((r) => r.id)).toEqual([`${job.id}~spot`]);
+    });
+
+    it("no answer within spotWaitMs: the device's answer stands; no engine server: nothing asked, given at once", () => {
+      const { L, lm, job } = lone();
+      L.advance(SQUADS_LOBBY.botWork.spotWaitMs - 1_000);
+      expect(lm.judge?.[99]).toBe(job);
+      L.advance(2_000);
+      expect(lm.judge?.[99]).toBeUndefined();
+      expect(job.how).toBe("one");
+      const off = lone(false);
+      expect(off.req).toBeUndefined();
+      expect(off.lm.judge?.[99]).toBeUndefined();
+    });
   });
 
   it("with no engine server, a third device referees; an answer that doesn't hold together is a strike, two and no more work", () => {

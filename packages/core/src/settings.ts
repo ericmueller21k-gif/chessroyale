@@ -4285,6 +4285,8 @@ export interface JudgeConfig {
   auditShare: number;
   pairAudits: number;
   uncheckedJobs: number;
+  hostFaultRounds: number;
+  hostAsks: number;
   owedTries: number;
   serverRestMs: number;
   graceMs: number;
@@ -4371,6 +4373,23 @@ export const JUDGES: JudgeConfig = {
    * of 60 before, docs/decisions/2026-12-03-judges-delta2-fixes.md).
    */
   uncheckedJobs: 2,
+  /**
+   * A host whose scores don't hold together (lobby.ts hostBoardOk: a board left out, an illegal or unscored move, a number that isn't a
+   * chance) has that board's picks all scored the same. After this many rounds of it, another device hosts while one can (hostOut), and
+   * the rounds go on its account's fair-play record with its result, a watch case (ROADMAP, "Launch readiness" 7; PR #601's review,
+   * minor 4). 2: an honest app never sends one, but one bad round (a power's moves a new app version scores differently) shouldn't move
+   * hosting; a second costs everyone one more flat round. docs/decisions/2026-12-17-host-faults.md.
+   */
+  hostFaultRounds: 2,
+  /**
+   * How many times one round's score request is asked of a host, each with its own window (lobby.ts scoreTimeout, 15 s), when the
+   * device asked doesn't answer; then the round is scored as nobody could, every pick the same. 3: two devices that don't answer still
+   * leave a third its turn (or the first a second one, its searches done by then), and a lobby where no device can score waits 45 s a
+   * round at most; before, two such devices handed the request back and forth forever. A device that didn't answer is asked after
+   * the others from then on (LobbyRecord.hostMissed), so it costs one window, once. docs/decisions/2026-12-17-host-faults.md,
+   * "Neon round 1".
+   */
+  hostAsks: 3,
   /**
    * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
    * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked
@@ -4907,10 +4926,13 @@ export const SQUADS_LOBBY = {
   rewardRetryHours: 24,
   /**
    * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
-   * last half, judged on players' devices) at most this long after it's queued (ms): 3 × botWork.answerMs, one or two devices' round
-   * trips. Its XP and coins arrive up to this much later.
+   * last half, judged on players' devices) at most this long after it's queued (ms). Its XP and coins arrive up to this much later.
+   * A squad's reward waits as long for the engine server's check of a lone party's answer it rested on (botWork.loneSample), so the
+   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) and a spot check's whole wait
+   * (botWork.spotWaitMs, 15 s), each by 3 s for D1's count and the write (the outside review of Dec 17: at 12 s a slow check answered
+   * after the crates were paid; squads-lone.test.ts holds the order). Was 12 s (3 × botWork.answerMs) until Dec 17.
    */
-  fairHoldMs: 12_000,
+  fairHoldMs: 18_000,
   /**
    * The daily cap (the outside review of Nov 10, finding 5): at most this many lobbies a UTC day pay an account their placement's
    * crates; the next that day pay none (XP and coins as usual: PLAY_COINS), and the placement says so.
@@ -4944,6 +4966,27 @@ export const SQUADS_LOBBY = {
     strikes: 2,
     fallbackMarginMs: 1_500,
     fallbackScale: 0.6,
+    /**
+     * A lone party's word (ROADMAP, "Launch readiness" 7: a lone device's word where a reward rides on it): this share of the bot work
+     * settled on one party's answer with no other party's device up (the squads it moves are `unvouched`, and still paid their crates,
+     * Eric, Nov 10) is also searched on the engine server (its moves and the server's quick look's, at `serverNodes`). Drawn from the
+     * lobby's own seed and the job, so an app can't tell which. JUDGES.soloBlame points or more off it: a strike, no crates for the
+     * squads it moved, and a watch case (docs/decisions/2026-12-17-squads-lone-sample.md). About 0.03 cents a search; 0 turns it off.
+     */
+    loneSample: 0.15,
+    /**
+     * The engine server picks its own top moves too (ROADMAP, "Launch readiness" 7; the outside review's finding 3): a verdict on two
+     * answers that disagree, a spot check of a lone answer and a lone party's sample each ask this many of the server's quick look's
+     * moves (squads-bots.ts fallbackTop) that no answer listed, so its numbers can name a better move the devices left out. Past the
+     * container's 8 moves the search goes in groups that share the first answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
+     */
+    loneExtra: 3,
+    /**
+     * A same-move token's or a brilliant's verdict settled on one party's word (`how` "one") waits for the engine server's spot check
+     * (its numbers then decide, and a device JUDGES.soloBlame points or more off is struck), at most this long after it was asked; with
+     * no answer by then, the device's answer stands (docs/decisions/2026-12-17-squads-server-top.md).
+     */
+    spotWaitMs: 15_000,
   },
   /**
    * The test controls (Eric): "Next round" in a match, and a test lobby that starts at round 2 or the final (with its
@@ -5863,6 +5906,14 @@ export const ENGINE_SERVER = {
    */
   auditShare: 1 / 3,
   /**
+   * Squads' checks of one party's word (a lone party's samples, SQUADS_LOBBY.botWork.loneSample, and its spot checks; the outside review
+   * of Dec 17): this share of the day's ENGINE_DAILY_SEARCHES is theirs alone (engine.ts squadsCap, the row "<day>:squads"), taken from
+   * the rest of the day and never from the judges' checks. Lone Squads lobbies can't starve 50 v 50's audits (about 34 of them spent the
+   * audits' whole day when they shared its row), and the audits can't starve these. Past it a check goes unanswered and the answer
+   * stands, as with no engine server. 3,000 a day: 300 checks, about 10 to 20 lone lobbies' (an estimate).
+   */
+  squadsShare: 1 / 10,
+  /**
    * A search group's second try (a container still waking, serverAllMovesAt) goes only with at least this much of the try's time
    * left. A timeout can fire a moment before the clock reads the deadline; without this it sent a pointless 1 ms search (Nov 14).
    */
@@ -6715,9 +6766,11 @@ export const QUESTS = {
    * Hours after the quests overlay is closed (Got it, ×, Escape, a tap outside) before it may open by itself again, either way (the
    * day's first visit, a game that moved a quest), per account on this device; the Quests button opens it any time. Eric, Nov 24: "once
    * you hit got it, it shouldn't appear again. Let's put it on a 12-hour timer so it only reappears for every person every 12 hours unless
-   * they manually go to the quest button".
+   * they manually go to the quest button". Eric, Dec 17: "every 48 hours it can pop up again ... it's always popping up when I'm done with
+   * games": 48, counted from its last opening by itself or its last close, and a game that moves a quest no longer opens it (a green
+   * dot on the Quests button says so instead).
    */
-  autoOpenGapHours: 12,
+  autoOpenGapHours: 48,
   show: { startMs: 450, slideMs: 750, gapMs: 250, finishMs: 1100, tickGapMs: 70 },
   daily: [
     { id: "boss-hunter", name: "Boss Hunter", goal: "Win a Boss Battle", target: 1, counts: "bossWin", weight: 1, xp: 300, crates: 1, icon: { kind: "boss" } },
@@ -8595,6 +8648,12 @@ export const WEEKLY_CUP = {
    *  the last `checkInMinutes` before the start. Late join until round `lateJoinThrough` is paired (its missed rounds count 0). */
   signUpOpensAfterHours: 6,
   checkInMinutes: 15,
+  /**
+   * Days between the Events pop-up's openings by itself (Eric, Dec 17: "the events thing can pop up once a week on its own, but that
+   * pop-up should never appear again unless you click on it"), per account on this device. An event you've seen, by itself or a tap,
+   * never opens it by itself again.
+   */
+  popGapDays: 7,
   lateJoinThrough: 3,
   /** Each side must move within this long of its first turn, or it loses the game (a forfeit). Draw offers from this move on. */
   firstMoveSeconds: 30,

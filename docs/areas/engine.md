@@ -58,7 +58,13 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   device. A verdict that strikes nobody draws the bots' picks from its own numbers
   (`verdictBots`), never from a device's list (its delta review 4, m1). Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
   prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
-  0 to 1, every pick and bot scored), and one that doesn't hold together scores every pick the same. The values of a
+  0 to 1, every pick and bot scored), and one that doesn't hold together (or left out) scores every pick the same. Each round with one is
+  noted against the host (`LobbyRecord.hostFaults`); at `JUDGES.hostFaultRounds` (2) another device hosts while one can (`hostOut`, read by
+  `hostNow` and `pickHost`), and the notes go on its account's fair-play record with its result, a watch case by "judges" (Dec 17,
+  [decision](../decisions/2026-12-17-host-faults.md)). A host that doesn't answer a round's score request in its window (`SCORE_TIMEOUT_MS`,
+  15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most, then every pick scores the same; it's asked
+  to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
+  before). Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or, in a friends' lobby or one
   with no engine server set up, two judges' dispute had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
@@ -72,7 +78,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
   round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
   both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
-  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **Once that slice is spent, they're
+  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); Squads' checks of one party's word have theirs (`squadsShare`, a tenth,
+  the row `<day>:squads`, `squadsCap`: Dec 17, so lone Squads lobbies never spend the audits'); every other search shares the rest. **Once the audits' slice is spent, they're
   replayed after the fact** (Dec 4, verify after; [the decision](../decisions/2026-12-04-judge-verify-after.md)): an audit drawn, refused
   or owed, and an answer used alone, go on a D1 queue (`LobbyCore.verifyAfter`, `LobbyIO.replay`, `judge-replays.ts`) while the job
   scores on the devices' numbers; nobody is marked or benched for the spent day. The residents' host replays each with the engine

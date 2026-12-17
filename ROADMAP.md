@@ -107,17 +107,21 @@ decisions. In this order:
      (docs/decisions/2026-11-10-judge-pairing.md);
    - Squads' engine server picks its own top moves (a `topMoves` search, or `fallbackTop`'s candidates added to the
      verdict's moves), not only scores the devices' list; then its answers fill `TOP_CACHE` again, and the main lobby's
-     re-check gets the same (outside review finding 3; PR #601 review, major 2);
+     re-check gets the same (outside review finding 3; PR #601 review, major 2): done for its verdicts (Dec 17: the quick look's moves added,
+     docs/decisions/2026-12-17-squads-server-top.md); `TOP_CACHE` and the main lobby's re-check are left for later;
    - a lone host's values checked for truth, not only shape (`hostBoardOk`): a server sample of its boards;
    - a Squads job that pays something (a token refund, a brilliant) settled `"one"` (one device, or two of one
-     party agreeing) gets a server spot check, as the main lobby's lone answers do (PR #601 delta review, minor 3);
+     party agreeing) gets a server spot check, as the main lobby's lone answers do (PR #601 delta review, minor 3): done (Dec 17, docs/decisions/2026-12-17-squads-server-top.md);
    - a host whose boards fail `hostBoardOk` (every pick scored the same) is counted: after one or two, another device
-     hosts and fair play is told (PR #601 review, minor 4);
+     hosts and fair play is told (PR #601 review, minor 4): done (Dec 17): at `JUDGES.hostFaultRounds` (2) rounds another device hosts, and the rounds go on its fair-play record
+     (docs/decisions/2026-12-17-host-faults.md);
    - the matchmaker's reservations per account, not per ticket: an account that queued twice holds two, one never
      filled (a bot takes it) (PR #601 review, minor 8): done for 50 v 50s, raids and Squads' solo players (Dec 17;
      docs/decisions/2026-12-17-holds-per-account.md);
    - a lone device's word where a reward rides on it (Squads' bots with one human; the main lobby's host under two
-     judges): a server sample, or no extra reward (outside review, finding 5);
+     judges): a server sample, or no extra reward (outside review, finding 5): done. The main lobby's host scoring alone pays as a
+     solo game (Nov 10) and a lone judge's answer goes to the engine server (Dec 3); Squads samples a lone party's bot work on the
+     engine server, and a gross lie costs its squads their crates (Dec 17, docs/decisions/2026-12-17-squads-lone-sample.md);
    - close the test accounts' token path: `npx tsx scripts/cheater-demo.ts --delete` first (the demo's accounts and
      their fair-play files), then `TEST_ACCOUNTS_CLIENT_ID` back to `""` in `wrangler.jsonc` and deployed (no token
      can make or sign in to accounts on the live site; docs/decisions/2026-11-10-cheater-demo.md; PR #622 review,

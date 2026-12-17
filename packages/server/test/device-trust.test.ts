@@ -30,7 +30,7 @@ function lobby(settings: Partial<Settings>) {
     now += ms;
     if (core.nextAlarm && core.nextAlarm <= now) core.alarm();
   };
-  return { core, last, advance, inbox };
+  return { core, last, advance, inbox, get now() { return now; } };
 }
 
 describe("one seat per account (the review's many-seats proof, turned around)", () => {
@@ -224,6 +224,174 @@ describe("the host's scores are checked as a judge's are (the review's lying-hos
   });
 });
 
+describe("a host whose scores don't hold together is counted (ROADMAP, Launch readiness 7; PR #601's review, minor 4)", () => {
+  /** Plays rounds: both pick their first legal move, and whoever is asked to score sends `bad` boards when `bad(host)` says so. */
+  function rounds(n: number, bad: (host: string, round: number) => boolean) {
+    const L = lobby({ roundsPerStage: 6, firstStageRounds: 6 });
+    L.core.connect(undefined, "Cheat", "computer", false, 1500);
+    L.core.connect(undefined, "Friend", "phone", false, 1500);
+    L.core.message("p1", { t: "start" });
+    const hosts: string[] = [];
+    for (let round = 1; round <= n; round++) {
+      for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(250);
+      for (const id of ["p1", "p2"]) {
+        const r = L.last(id, "round")!;
+        L.core.message(id, { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+      }
+      const host = L.core.record.hostId!;
+      hosts.push(host);
+      const req = L.last(host, "scoreRequest")!;
+      const boards: BoardScore[] = req.jobs.map((j) => {
+        const legal = legalMoves(j.fen);
+        const expectedAfter = Object.fromEntries(legal.map((m) => [m, 0.5]));
+        return { boardId: j.boardId, bestMove: bad(host, round) ? "a1a1" : legal[0]!, bestExpected: 0.5, expectedAfter, botPicks: Object.fromEntries(j.bots.map((b) => [b.id, legal[0]!])), botThinkMs: {} };
+      });
+      L.core.message(host, { t: "scores", key: req.key, boards });
+      expect(L.core.record.phase).not.toBe("scoring");
+    }
+    return { L, hosts };
+  }
+
+  it("honest scores: never counted, the computer hosts every round", () => {
+    const { L, hosts } = rounds(4, () => false);
+    expect(hosts).toEqual(["p1", "p1", "p1", "p1"]);
+    expect(L.core.record.hostFaults).toBeUndefined();
+  });
+
+  it(`after ${JUDGES.hostFaultRounds} rounds of scores that don't hold together, the next goes to another device; the rounds are noted`, () => {
+    const { L, hosts } = rounds(JUDGES.hostFaultRounds + 2, (host) => host === "p1");
+    expect(hosts).toEqual([...Array(JUDGES.hostFaultRounds).fill("p1"), "p2", "p2"]);
+    expect(L.core.record.hostFaults?.p1).toHaveLength(JUDGES.hostFaultRounds);
+    expect(L.core.record.hostFaults?.p1?.[0]).toMatch(/the host's scores for boards? .* didn't hold together/);
+    expect(L.core.record.hostFaults?.p2).toBeUndefined();
+  });
+
+  it("a board left out counts too; one passed over still hosts when it's the only device left", () => {
+    const L = lobby({ roundsPerStage: 6, firstStageRounds: 6 });
+    L.core.connect(undefined, "Cheat", "computer", false, 1500);
+    L.core.message("p1", { t: "start" });
+    for (let round = 1; round <= JUDGES.hostFaultRounds + 1; round++) {
+      for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(250);
+      const r = L.last("p1", "round")!;
+      L.core.message("p1", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+      expect(L.core.record.hostId).toBe("p1");
+      L.core.message("p1", { t: "scores", key: L.last("p1", "scoreRequest")!.key, boards: [] });
+      expect(L.core.record.phase).not.toBe("scoring");
+    }
+    expect(L.core.record.hostFaults?.p1?.length).toBe(JUDGES.hostFaultRounds + 1);
+  });
+
+  it("every app is told when another device hosts (the lobby's message): each works by its hostId (app net.ts isHost)", () => {
+    // (Before: the scores went to the new host and nobody was told, so the old host went on skipping the cross-check of scores that
+    // were no longer its own, and the new one never scouted Wrangler's showdown.)
+    const { L } = rounds(JUDGES.hostFaultRounds + 1, (host) => host === "p1");
+    expect(L.core.record.hostId).toBe("p2");
+    for (const id of ["p1", "p2"]) expect(L.last(id, "lobby")!.hostId).toBe("p2");
+  });
+});
+
+describe("a host that doesn't answer a round's score request (the outside review of #1453, Dec 17)", () => {
+  const WINDOW = 15_000;
+  type Seat = "computer" | "phone" | "resident";
+  /**
+   * A match of these seats (p1, p2, …). `round()` plays one: everyone picks, then whoever is asked to score answers honestly, unless
+   * `silent` says its device never answers this round. It gives who was asked, in order, and how long the scoring took.
+   */
+  function match(seats: Seat[], silent: (id: string, round: number) => boolean) {
+    const L = lobby({ roundsPerStage: 8, firstStageRounds: 8 });
+    const ids = seats.map((_, i) => `p${i + 1}`);
+    seats.forEach((seat, i) => (seat === "resident" ? L.core.connect(undefined, `R${i}`, "computer", false, null, undefined, undefined, null, null, false, {}, false, true) : L.core.connect(undefined, `P${i}`, seat, false, 1500)));
+    L.core.message("p1", { t: "start" });
+    let n = 0;
+    const round = () => {
+      n++;
+      for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(250);
+      for (const id of ids) {
+        const r = L.last(id, "round")!;
+        L.core.message(id, { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+      }
+      expect(L.core.record.phase).toBe("scoring");
+      const asked: string[] = [];
+      const from = L.now;
+      while (L.core.record.phase === "scoring" && L.now - from < 20 * WINDOW) {
+        const host = L.core.record.hostId!;
+        if (asked.at(-1) !== host) asked.push(host);
+        if (silent(host, n)) {
+          L.advance(1000);
+          continue;
+        }
+        const req = L.last(host, "scoreRequest")!;
+        const boards: BoardScore[] = req.jobs.map((j) => {
+          const legal = legalMoves(j.fen);
+          return { boardId: j.boardId, bestMove: legal[0]!, bestExpected: 0.5, expectedAfter: Object.fromEntries(legal.map((m) => [m, 0.5])), botPicks: Object.fromEntries(j.bots.map((b) => [b.id, legal[0]!])), botThinkMs: {} };
+        });
+        L.core.message(host, { t: "scores", key: req.key, boards });
+      }
+      // (The round was scored: before, two devices that never answer handed it back and forth forever.)
+      expect(L.core.record.phase).not.toBe("scoring");
+      return { asked, ms: L.now - from };
+    };
+    return { L, round };
+  }
+
+  it("costs everyone one window, once: another device hosts from then on, every app is told, and nothing goes on its fair-play record", () => {
+    const { L, round } = match(["computer", "phone"], (id) => id === "p1");
+    expect(round()).toEqual({ asked: ["p1", "p2"], ms: WINDOW });
+    for (const id of ["p1", "p2"]) expect(L.last(id, "lobby")!.hostId).toBe("p2");
+    for (let i = 0; i < 3; i++) expect(round()).toEqual({ asked: ["p2"], ms: 0 });
+    // (Only hostFaults reaches fair play, lobby-do.ts writeResult: a device can be slow, asleep or without an engine.)
+    expect(L.core.record.hostMissed).toEqual(["p1"]);
+    expect(L.core.record.hostFaults).toBeUndefined();
+    expect(L.core.record.judges?.devices.p1?.why ?? []).toEqual([]);
+  });
+
+  it("isn't asked first again where hosting is chosen each round: the only person here, beside a resident", () => {
+    // (Before: a resident gives hosting back to a person's device every round, so the person's silent device was asked first each
+    // round, a window lost every time.)
+    const { round } = match(["phone", "resident"], (id) => id === "p1");
+    expect(round()).toEqual({ asked: ["p1", "p2"], ms: WINDOW });
+    for (let i = 0; i < 3; i++) expect(round()).toEqual({ asked: ["p2"], ms: 0 });
+  });
+
+  it("two that don't answer can't hand the round back and forth: the device that hasn't missed is asked next, and scores", () => {
+    // (Before: the two computers took turns forever, the phone was never asked and the round never ended.)
+    const { round } = match(["computer", "computer", "phone"], (id) => id !== "p3");
+    expect(round()).toEqual({ asked: ["p1", "p2", "p3"], ms: 2 * WINDOW });
+    expect(round()).toEqual({ asked: ["p3"], ms: 0 });
+  });
+
+  it("no device answers: the round is scored as nobody could after JUDGES.hostAsks windows at most, every round", () => {
+    expect(JUDGES.hostAsks).toBe(3);
+    const two = match(["computer", "computer"], () => true);
+    for (let i = 0; i < 2; i++) expect(two.round()).toEqual({ asked: ["p1", "p2", "p1"], ms: 3 * WINDOW });
+    const many = match(["computer", "computer", "phone", "phone", "phone"], () => true);
+    expect(many.round()).toEqual({ asked: ["p1", "p2", "p3"], ms: 3 * WINDOW });
+    // (Alone, as ever: one window, then every pick the same.)
+    const alone = match(["computer"], () => true);
+    expect(alone.round()).toEqual({ asked: ["p1"], ms: WINDOW });
+  });
+
+  it("the boss's moves are hosted as ever: a score request missed moves only who scores", () => {
+    const { L, round } = match(["computer", "phone"], (id) => id === "p1");
+    round();
+    // (Between rounds no score request is open: the computer isn't passed over for the host's other work.)
+    L.core.disconnect("p2");
+    expect(L.core.record.hostId).toBe("p1");
+    L.core.connect(L.core.record.humans[1]!.token, undefined);
+    expect(round()).toEqual({ asked: ["p2"], ms: 0 });
+  });
+
+  it("a device that answers the next time it's asked hosts again: one slow round isn't held against it for the match", () => {
+    // P1 misses round 1 and P2 hosts. P2 misses round 3: P1, the only other device, is asked, answers, and is the host in good standing.
+    const { L, round } = match(["computer", "phone"], (id, n) => (id === "p1" && n === 1) || (id === "p2" && n === 3));
+    expect(round().asked).toEqual(["p1", "p2"]);
+    expect(round().asked).toEqual(["p2"]);
+    expect(round()).toEqual({ asked: ["p2", "p1"], ms: WINDOW });
+    expect(L.core.record.hostMissed).toEqual(["p2"]);
+    expect(round()).toEqual({ asked: ["p1"], ms: 0 });
+  });
+});
+
 describe("message fields", () => {
   it("botPlan: only this round's picking bots, each with a move allowed on the board", () => {
     const L = setup({ ...modeSettings("crowd", { augments: true }) });
@@ -321,11 +489,12 @@ describe("Squads: seats and the shared answers", () => {
     C.L.core.message(C.ids[0]!, { t: "botTop", id: C.lead.id, top: a });
     C.L.core.message(C.ids[1]!, { t: "botTop", id: C.lead.id, top: b });
     const req = C.L.server.find((r) => r.id === C.lead.id)!;
-    // The server only scores the devices' moves (the ROADMAP's next step: its own top moves) ...
-    expect(req.moves.some((m) => real.includes(m))).toBe(false);
-    C.L.core.serverAnswered(C.lead.id, req.moves.map((move, i) => ({ move, expected: 0.3 - i * 0.01 })));
+    // The server picks its own top moves too (Dec 17, ROADMAP "Launch readiness" 7: its quick look's best that neither device listed) ...
+    expect(req.moves.some((m) => real.includes(m))).toBe(true);
+    C.L.core.serverAnswered(C.lead.id, req.moves.map((move, i) => ({ move, expected: real.includes(move) ? 0.8 : 0.3 - i * 0.01 })));
     expect(C.lead.how).toBe("server");
-    // ... so its verdict settles this job and goes no further: another lobby asks its own devices.
+    expect(real).toContain(C.lead.top![0]!.move);
+    // ... and its verdict settles this job and goes no further: another lobby asks its own devices.
     const D = firstTurn();
     const same = D.L.core.allMatches().flatMap((m) => Object.values(m.half?.work ?? {})).filter((j) => j.fen === C.lead.fen);
     expect(same.length).toBeGreaterThan(0);

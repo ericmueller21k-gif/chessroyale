@@ -126,7 +126,7 @@ import {
 } from "@chessroyale/chess/squads";
 import { seatName } from "./text-filter.ts";
 import { noteSquadsHalf } from "./scoresheets-count.ts";
-import { cleanTop, distanceFromVerdict, fallbackTop, topsAgree, verdictMovesOf } from "./squads-bots.ts";
+import { cleanTop, distanceFromVerdict, fallbackTop, loneMovesOf, topLossGap, topsAgree, verdictMovesOf, verdictMovesWith } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
 import type { ModeSeat } from "./lobby.ts";
 
@@ -222,6 +222,12 @@ export interface WorkJob {
   firstAt?: number;
   /** Two answers disagreed: the engine server asked (or unable), or a third device asked to referee. */
   server?: "asked" | "failed";
+  /**
+   * A token's or a brilliant's verdict settled on one party's word ("one"): the engine server's spot check, asked (when: `spotAt`) or
+   * done (spotCheck, spotAnswered). Its verdict waits for it, at most SQUADS_LOBBY.botWork.spotWaitMs.
+   */
+  spot?: "asked" | "done";
+  spotAt?: number;
   referee?: string;
   refereeAt?: number;
   top?: MoveScore[];
@@ -266,6 +272,11 @@ export interface JudgeJob extends WorkJob {
   notBefore: number;
   /** Mercenary: a move that may be brilliant (not a token): judged the same way, coins if it was. */
   brilliant?: BrilliantCandidate;
+  /**
+   * The bot work whose answer it took (the half's own on its board; the job that one followed, if it did), so the engine server checks
+   * that answer once, whoever asks (LiveMatch.checked). Missing: its own devices answered it, and its check is its own.
+   */
+  src?: string;
 }
 
 /** The half being played in a match. */
@@ -306,6 +317,13 @@ export interface LiveMatch {
   arm?: { chooser: Side; until: number; colour: Colour | null };
   /** Same-move tokens waiting for the judge, by their index in the match's tokenLog (a finished match's too). */
   judge?: Record<number, JudgeJob>;
+  /**
+   * One check on the engine server for each answer taken on one party's word (the outside review of Dec 17: a lone party's sample and a
+   * token's or brilliant's spot check of the same bot work were two searches of one position, and two strikes for one answer), by the
+   * job that was answered (this match's bot work, or a judge job its own devices answered): the request out for it (`out`, its id), or,
+   * once that has answered, the server's numbers (`top`, its best bots.candidates; null: no answer). Never asked a second time.
+   */
+  checked?: Record<string, { out?: string; top?: MoveScore[] | null }>;
   /** Mercenary: moves waiting for the judge to say if they were brilliant, by number (`brilliantSeq` counts them). */
   brilliant?: Record<number, JudgeJob>;
   brilliantSeq?: number;
@@ -430,6 +448,20 @@ export interface SquadsRecord {
    * (or, with no engine server, the `referee` device's answer).
    */
   lateChecks?: Record<string, { fen: string; tops: Record<string, MoveScore[]>; referee?: string; fair?: true }>;
+  /**
+   * A lone party's word sampled (SQUADS_LOBBY.botWork.loneSample; sampleLone): each sample out (by `<job>~lone`) with the answer it
+   * checks, the devices it rested on (one, or two of one party that agreed) and the squads that rest on it, until the engine server
+   * answers (loneVerdict).
+   */
+  loneChecks?: Record<string, { fen: string; top: MoveScore[]; devices: string[]; squads: number[] }>;
+  /** Squads whose lone party's answer the sample found JUDGES.soloBlame points or more off: no crates (rewardFor), the first reason. */
+  loneLie?: Record<number, string>;
+  /**
+   * Failed samples' reasons waiting to go on their devices' accounts' fair-play records, by account (at most 5 each): written on their
+   * own as they come and taken out once written (squads-do.ts writeLoneStrikes), never with the owner's reward row, which may have gone
+   * in long before (they resigned early: the outside review of Dec 17).
+   */
+  loneWhy?: Record<string, string[]>;
   /** People whose placement reward the daily cap took (SQUADS_LOBBY.rewardsPerDay: its write found today's spent), told so. */
   capped?: Record<string, true>;
   /**
@@ -1857,7 +1889,7 @@ export class SquadsCore {
     const own = half?.work[use.board];
     const judge = (lm.judge ??= {});
     if (own?.top && own.how && own.how !== "fallback" && own.fen === use.fen) {
-      judge[index] = { ...base, devices: [], top: own.top, how: own.how };
+      judge[index] = { ...base, devices: [], top: own.top, how: own.how, src: own.follows ?? own.id, ...(own.by ? { by: own.by } : {}) };
       return;
     }
     const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(lm.m.sides[use.side].seats));
@@ -1882,7 +1914,7 @@ export class SquadsCore {
     const own = half?.work[cand.board];
     const jobs = (lm.brilliant ??= {});
     if (own?.top && own.how && own.how !== "fallback" && own.fen === cand.fen) {
-      jobs[n] = { ...base, devices: [], top: own.top, how: own.how };
+      jobs[n] = { ...base, devices: [], top: own.top, how: own.how, src: own.follows ?? own.id, ...(own.by ? { by: own.by } : {}) };
       return;
     }
     if (!cand.finders.some((p) => !this.botPlays(p))) return;
@@ -1906,7 +1938,7 @@ export class SquadsCore {
       if (job.refereeAt !== undefined) out.push(job.refereeAt + SQUADS_LOBBY.botWork.answerMs);
     };
     for (const job of [...Object.values(lm.judge ?? {}), ...Object.values(lm.brilliant ?? {})]) {
-      if (job.how) out.push(job.notBefore);
+      if (job.how) out.push(job.spot === "asked" ? Math.max(job.notBefore, job.spotAt! + SQUADS_LOBBY.botWork.spotWaitMs) : job.notBefore);
       else answers(job);
     }
     // (Fair play's work: its answers only, no reveal to wait for.)
@@ -1922,7 +1954,11 @@ export class SquadsCore {
     let changed = false;
     for (const job of Object.values(lm.judge ?? {})) {
       if (!job.how && this.settle(lm, job)) changed = true;
-      if (!job.how || now < job.notBefore) continue;
+      if (!job.how) continue;
+      // (Asked as soon as it's settled, so the check usually comes in during the reveal and the verdict waits no longer.)
+      const spot = this.spotCheck(job, now);
+      if (spot === "asked" || spot === "known") changed = true;
+      if (spot === "asked" || spot === "waiting" || now < job.notBefore) continue;
       const use = lm.m.tokenLog[job.index];
       delete lm.judge![job.index];
       changed = true;
@@ -1935,7 +1971,10 @@ export class SquadsCore {
     // Mercenary: brilliant moves, once the show is over: coins for the squad, and everyone hears who found it.
     for (const job of Object.values(lm.brilliant ?? {})) {
       if (!job.how && this.settle(lm, job)) changed = true;
-      if (!job.how || now < job.notBefore) continue;
+      if (!job.how) continue;
+      const spot = this.spotCheck(job, now);
+      if (spot === "asked" || spot === "known") changed = true;
+      if (spot === "asked" || spot === "waiting" || now < job.notBefore) continue;
       delete lm.brilliant![job.index];
       changed = true;
       const cand = job.brilliant;
@@ -1955,6 +1994,102 @@ export class SquadsCore {
     if (lm.fair && this.fairDue(lm)) changed = true;
     if (changed) this.touch(lm);
     return changed;
+  }
+
+  /**
+   * A token's or a brilliant's verdict that pays something, settled on one party's word (`how` "one": one device, or two of one party
+   * agreeing), is spot-checked on the engine server before it's given, as the main lobby's lone answers are (ROADMAP, "Launch readiness"
+   * 7; PR #601's delta review, minor 3): the answer's moves and the quick look's it left out (loneMovesOf). One check an answer (the
+   * outside review of Dec 17; LiveMatch.checked): bot work a lone party's sample has already put to the server, or another token's or
+   * brilliant's check has, isn't asked again: this verdict waits on that request while it's out, or takes its numbers at once
+   * ("known"). The verdict waits while this answers "asked" (just now) or "waiting" (out, under SQUADS_LOBBY.botWork.spotWaitMs).
+   * False: go on (none due, done, no engine server, or no answer in time: the answer stands).
+   */
+  private spotCheck(job: JudgeJob, now: number): "asked" | "waiting" | "known" | false {
+    if (job.how !== "one" || !job.top || job.spot === "done") return false;
+    if (job.spot === "asked") return now < job.spotAt! + SQUADS_LOBBY.botWork.spotWaitMs ? "waiting" : false;
+    const src = job.src ?? job.id;
+    const known = this.wordCheck(src);
+    if (known && !known.out) {
+      this.spotDone(job, known.top ?? null);
+      return "known";
+    }
+    if (!known && (!this.io.serverEngine || !this.io.serverTop)) return false;
+    job.spot = "asked";
+    job.spotAt = now;
+    // (Out already for this answer: it waits on that request.)
+    if (known) return "asked";
+    const id = `${job.id}~spot`;
+    this.noteWordCheck(src, { out: id });
+    this.io.serverTop!({ id, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: SQUADS_LOBBY.botWork.serverNodes });
+    return "asked";
+  }
+
+  /**
+   * The engine server's spot check of a lone answer (spotCheck): its numbers decide the verdict of every token or brilliant waiting on
+   * that answer (`how` "server"), and each device the answer rested on (`by`) gets one strike if it is JUDGES.soloBlame points or more
+   * off them (topLossGap, as the judges count). No answer: the device's answer stands. An answer nobody waits for any more (past
+   * spotWaitMs, their verdicts given) counts as none.
+   */
+  private spotAnswered(id: string, moves: MoveScore[] | null) {
+    const src = this.wordCheckOut(id);
+    if (!src) return;
+    const first = this.spotWaiting(src)[0]?.job;
+    const server = first?.top && moves?.length ? cleanTop(first.fen, [...moves].sort((a, b) => b.expected - a.expected), moves.length) : null;
+    if (first?.top && server) {
+      const off = topLossGap(first.top, server);
+      if (off >= JUDGES.soloBlame) for (const d of first.by ?? []) this.strike(d, `${first.id}: one party's answer alone, ${Math.round(off)} points off the engine server's spot check`);
+    }
+    this.wordChecked(src, server);
+  }
+
+  /** The one check of an answer taken on one party's word, by the job that was answered (LiveMatch.checked, kept with that job's match). */
+  private wordCheck(src: string): { out?: string; top?: MoveScore[] | null } | undefined {
+    return this.matches.get(src.split("/")[0]!)?.checked?.[src];
+  }
+
+  private noteWordCheck(src: string, state: { out?: string; top?: MoveScore[] | null }) {
+    const lm = this.matches.get(src.split("/")[0]!);
+    if (!lm) return;
+    (lm.checked ??= {})[src] = state;
+    this.touch(lm);
+  }
+
+  /** The job whose check is out under this request's id (none: it has answered already, or was never asked). */
+  private wordCheckOut(id: string): string | undefined {
+    for (const lm of this.allMatches()) for (const [src, c] of Object.entries(lm.checked ?? {})) if (c.out === id) return src;
+    return undefined;
+  }
+
+  /** Every token's or brilliant's verdict waiting on the check of this answer. */
+  private spotWaiting(src: string): { lm: LiveMatch; job: JudgeJob }[] {
+    return this.allMatches().flatMap((lm) =>
+      [...Object.values(lm.judge ?? {}), ...Object.values(lm.brilliant ?? {})].filter((job) => job.spot === "asked" && (job.src ?? job.id) === src).map((job) => ({ lm, job })),
+    );
+  }
+
+  /**
+   * The engine server has answered the one check of an answer taken on one party's word (null: no answer): kept with its job's match, so
+   * nothing asks again, and every token's or brilliant's verdict waiting on that answer has its check (spotDone).
+   */
+  private wordChecked(src: string, server: MoveScore[] | null) {
+    const top = server ? server.slice(0, this.s.bots.candidates) : null;
+    this.noteWordCheck(src, { top });
+    for (const { lm, job } of this.spotWaiting(src)) {
+      this.spotDone(job, top);
+      this.touch(lm);
+    }
+  }
+
+  /** A verdict's check is in: the server's numbers decide it (`how` "server"); none (null): the device's answer stands. */
+  private spotDone(job: JudgeJob, top: MoveScore[] | null) {
+    job.spot = "done";
+    if (!top) return;
+    job.top = top;
+    job.how = "server";
+    // (The server's numbers decide now: a device still searching has nothing left to compare its answer with (lateTop would take these
+    // for the first device's).)
+    delete job.late;
   }
 
   // ---------------- Fair play (docs/decisions/2026-12-02-squads-fairplay.md) ----------------
@@ -2240,7 +2375,10 @@ export class SquadsCore {
     // (Nothing past the daily cap: the outside review of Nov 10. A party alone with bots is paid as any (Eric, Nov 10: "If you play with just
     // all bots, you still get rewards from that"): the daily cap bounds what its own devices could farm.)
     const why = this.r.capped?.[id] ? ("daily" as const) : null;
-    const pays = playing && !testing && !why;
+    // (Its squad rested on a lone party's answer the engine server's sample found grossly off (loneVerdict): no crates, and no reason
+    // given, as a cheat's app learns nothing from it.)
+    const lied = !!this.r.loneLie?.[this.squadOf(id)?.id ?? -1];
+    const pays = playing && !testing && !why && !lied;
     return { coins: 0, crates: pays ? r.crates : 0, recorded: !testing && !!this.r.accounts[id], ...(playing && !testing && why && r.crates ? { why } : {}) };
   }
 
@@ -2560,7 +2698,78 @@ export class SquadsCore {
     const by = new Set(job.devices.filter((d) => job.answers[d]).map(party));
     const others = Object.keys(this.r.devices).filter((id) => this.deviceUp(id) && !by.has(party(id)));
     if (others.length) return;
-    for (const side of lm.m.sides) if (side.seats.some((id) => by.has(party(id)))) this.unvouchSquad(side.squadId, "only its own party's devices moved its match's bots");
+    const squads: number[] = [];
+    for (const side of lm.m.sides)
+      if (side.seats.some((id) => by.has(party(id)))) {
+        this.unvouchSquad(side.squadId, "only its own party's devices moved its match's bots");
+        squads.push(side.squadId);
+      }
+    this.sampleLone(job, squads);
+  }
+
+  /**
+   * A lone party's word, sampled (ROADMAP, "Launch readiness" 7; docs/decisions/2026-12-17-squads-lone-sample.md): a share of the bot work
+   * settled on one party's answer alone (SQUADS_LOBBY.botWork.loneSample, drawn from the lobby's seed and the job's id, so an app can't
+   * tell which) goes to the engine server too: the answer's moves and the server's quick look's (loneMovesOf). The bots have already
+   * played it; the sample only decides whether the squads it moved keep their crates (loneVerdict). A job another match follows (the
+   * same start) is sampled once: a later match resting on it joins the sample while it's out. Never in a test lobby (nothing pays),
+   * without an engine server, or for a job settled any other way.
+   */
+  private sampleLone(job: WorkJob, squads: readonly number[]) {
+    const cfg = SQUADS_LOBBY.botWork;
+    const devices = job.by ?? [];
+    if (!squads.length || !job.top || !devices.length || job.how !== "one" || this.r.test || this.r.testUsed || !this.io.serverEngine || !this.io.serverTop) return;
+    const id = `${job.id}~lone`;
+    const out = this.r.loneChecks?.[id];
+    if (out) {
+      for (const sq of squads) if (!out.squads.includes(sq)) out.squads.push(sq);
+      return;
+    }
+    // (One check an answer: never a second sample of it, nor one of an answer a token's or brilliant's spot check has put to the server.)
+    if (this.wordCheck(job.id)) return;
+    if (squads.every((sq) => this.r.loneLie?.[sq]) || squadsRng(this.r.seed, "lone", job.id)() >= cfg.loneSample) return;
+    (this.r.loneChecks ??= {})[id] = { fen: job.fen, top: job.top, devices: [...devices], squads: [...squads] };
+    this.noteWordCheck(job.id, { out: id });
+    this.io.serverTop({ id, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: cfg.serverNodes });
+  }
+
+  /**
+   * The engine server's numbers for a sampled lone answer (sampleLone): JUDGES.soloBlame points or more off them (topLossGap, as the
+   * judges count) is a gross lie: each device it rested on gets a strike (botWork.strikes: no more work), the squads that rested on it get no crates
+   * (`loneLie`: rewardFor, and any reward of theirs still queued), and it goes on the device's account's fair-play record (`loneWhy`, a
+   * watch case: a person looks; written on its own, whatever became of the owner's reward row). Under the line, or no answer: nothing
+   * (the squads stay paid as Eric's rule says).
+   */
+  private loneVerdict(id: string, moves: MoveScore[] | null) {
+    const check = this.r.loneChecks?.[id];
+    if (!check) return;
+    delete this.r.loneChecks![id];
+    const server = moves?.length ? cleanTop(check.fen, [...moves].sort((a, b) => b.expected - a.expected), moves.length) : null;
+    // (The one check of this answer: a token's or a brilliant's verdict resting on the same bot work takes these numbers, and the strike
+    // below is the only one for it: spotCheck.)
+    this.wordChecked(id.slice(0, -"~lone".length), server);
+    if (!server) return;
+    const off = topLossGap(check.top, server);
+    if (off < JUDGES.soloBlame) return;
+    const why = `${id}: one party's answer alone, ${Math.round(off)} points off the engine server's`;
+    for (const d of check.devices) {
+      this.strike(d, why);
+      // (A device with no account has no record to write to.)
+      const account = this.r.accounts[d];
+      if (!account) continue;
+      const notes = ((this.r.loneWhy ??= {})[account] ??= []);
+      if (notes.length < 5) notes.push(why);
+    }
+    for (const sq of check.squads) {
+      (this.r.loneLie ??= {})[sq] ??= why;
+      // (A placement already decided: its reward, if not written yet, loses its crates, and its people are told the new reward.)
+      for (const r of this.r.rewardQueue)
+        if (r.squadId === sq && !r.rankOnly && r.crates) {
+          r.crates = 0;
+          const placement = this.r.placed[sq];
+          if (placement) this.send(r.playerId, { t: "placed", squadId: sq, placement, ...this.rewardFor(r.playerId, placement) });
+        }
+    }
   }
 
   /** A squad rests on its own party's word (`unvouched`): noted once, with the first reason. */
@@ -2750,7 +2959,8 @@ export class SquadsCore {
       }
       if (!job.server && this.io.serverEngine && this.io.serverTop) {
         job.server = "asked";
-        this.io.serverTop({ id: job.id, fen: job.fen, moves: verdictMovesOf([a.top, b.top]), nodes: cfg.serverNodes });
+        // (Both answers' moves and the server's quick look's neither listed: its verdict picks its own top moves.)
+        this.io.serverTop({ id: job.id, fen: job.fen, moves: verdictMovesWith(job.fen, [a.top, b.top], this.s), nodes: cfg.serverNodes });
         return false;
       }
       if (job.server === "asked") return false;
@@ -2838,10 +3048,19 @@ export class SquadsCore {
       this.lateVerdict(id, moves);
       return this.pump();
     }
+    if (id.endsWith("~lone")) {
+      this.loneVerdict(id, moves);
+      return this.pump();
+    }
+    if (id.endsWith("~spot")) {
+      this.spotAnswered(id, moves);
+      return this.pump();
+    }
     const found = this.jobById(id);
     if (!found || found.job.how) return this.pump();
     const { lm, job } = found;
-    const verdict = moves ? cleanTop(job.fen, [...moves].sort((a, b) => b.expected - a.expected), 8) ?? null : null;
+    // (Its best 8: it was asked more than the devices listed, the quick look's too, so it may answer more: verdictMovesWith.)
+    const verdict = moves ? cleanTop(job.fen, [...moves].sort((a, b) => b.expected - a.expected).slice(0, 8), 8) ?? null : null;
     if (!verdict) {
       job.server = "failed";
       this.settle(lm, job);

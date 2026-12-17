@@ -20,6 +20,7 @@ import {
   FORGE_LINES,
   TRACKERS,
   etchingDef,
+  etchingWhat,
   forgeName,
   frameClass,
   isAdminCopy,
@@ -386,13 +387,20 @@ function AnvilArt() {
  * ETCHING"), the etching as its row will look, the item, its name and what it is, and Done.
  */
 function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: () => void }) {
-  const grand = etchingDef(e.etching)?.stat.kind === "grand";
+  const def = etchingDef(e.etching);
+  const grand = def?.stat.kind === "grand";
   return (
     <div class={`fg-reveal fg-reveal-${e.tier}`} style={{ "--tier": TIER_COLOR[e.tier], "--etch": TIER_COLOR[e.tier] }} data-testid="forge-reveal">
       <h2 class="fg-reveal-tier">{tierName(e.tier).toUpperCase()} ETCHING</h2>
       <div class="fg-reveal-etch" data-testid="forge-reveal-name">
         <EtchRow e={e} />
       </div>
+      {/* What it counts, in one line under its row (Eric, Dec 17). */}
+      {def && (
+        <span class="fg-reveal-what" data-testid="forge-reveal-what">
+          {etchingWhat(def.stat)}
+        </span>
+      )}
       <span class="reveal-art fg-reveal-art">
         <ItemArt def={it.def} finish={{ ...it, color2: it.color2 ?? undefined }} />
       </span>

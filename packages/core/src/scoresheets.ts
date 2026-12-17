@@ -115,6 +115,38 @@ const GRAND: readonly EtchingDef[] = [
 /** Every etching there is (52): the forge's pool and a crate's. Ids are stored on copies: never rename one. */
 export const ETCHINGS: readonly EtchingDef[] = [...SINGLES, ...TAKEN_WITH, ...GRAND];
 export const etchingDef = (id: string): EtchingDef | undefined => ETCHINGS.find((e) => e.id === id);
+
+const plural = (p: Taken | "any") => (p === "any" ? "pieces" : `${p}s`);
+/**
+ * What an etching counts, in one line under its row on the Forge's reveal (Eric, Dec 17: "counts the number of knights captured while
+ * wearing this item or something"). Kept short enough for one line on a phone.
+ */
+export function etchingWhat(stat: EtchStat): string {
+  switch (stat.kind) {
+    case "taken":
+      return `Counts the ${plural(stat.piece)} you take while wearing it.`;
+    case "by":
+      return stat.piece === "king" ? "Counts your king's captures while wearing it." : `Counts your ${stat.piece}s' captures while wearing it.`;
+    case "takenWith":
+      return stat.by === "king"
+        ? `Counts ${stat.taken}s your king takes while wearing it.`
+        : `Counts ${stat.taken}s your ${stat.by}s take while wearing it.`;
+    case "wins":
+      return "Counts the games you win while wearing it.";
+    case "mates":
+      return "Counts your checkmates while wearing it.";
+    case "promotions":
+      return "Counts your promotions while wearing it.";
+    case "underpromotions":
+      return "Counts your underpromotions while wearing it.";
+    case "enPassant":
+      return "Counts your en passant captures while wearing it.";
+    case "bosses":
+      return "Counts the bosses you beat while wearing it.";
+    case "grand":
+      return `Counts your ${stat.piece}'s captures, moves and checks.`;
+  }
+}
 /** A tier's pool (within a tier, each as likely). */
 export const tierEtchings = (tier: EtchTier): EtchingDef[] => ETCHINGS.filter((e) => e.tier === tier);
 /** Whether an etching is a Transcendent one (it takes all three forged slots and keeps three counts). */

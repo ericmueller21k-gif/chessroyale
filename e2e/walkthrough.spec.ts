@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, type TestInfo } from "@playwright/test";
-import { pageAccountId, test } from "./helpers.ts";
+import { asSignedIn, pageAccountId, test } from "./helpers.ts";
 
 /**
  * The first-time walkthrough over the home screen (13 slides: PLAY, the three RANKED modes, the rest of the home spots, the
@@ -248,11 +248,13 @@ test("Go to your inventory closes it and opens the shop's Crates tab with the We
 test.describe("one overlay at a time (Eric, Dec 8: the walkthrough and Daily Quests opened together)", () => {
   test.use({ questsSeen: false });
 
-  test("Eric's window, 2000 × 1090, a fresh guest whose game moved a quest: the walkthrough shows alone, the page never scrolls sideways on any slide, and Daily Quests opens once it's closed", async ({ page }, testInfo) => {
+  test("Eric's window, 2000 × 1090, a fresh player's first visit of the day, a quest a game moved: the walkthrough shows alone, the page never scrolls sideways on any slide, and Daily Quests opens once it's closed", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "a computer's window");
     await page.setViewportSize({ width: 2000, height: 1090 });
     // (A quest the last game moved: the server's count is 1, this device last showed 0.)
     await page.goto("/?quests=fifty-fifty,winner,regular:1");
+    // (Signed in, so the day's first visit opens Daily Quests by itself: a moved quest alone no longer does, Dec 17.)
+    await asSignedIn(page, "wtquests");
     const user = await pageAccountId(page);
     type Answer = { quests: { id: string; name: string }[] };
     const answer = async () => (await (await page.request.get("/api/quests")).json()) as Answer;
@@ -289,7 +291,7 @@ test.describe("one overlay at a time (Eric, Dec 8: the walkthrough and Daily Que
     expect(await sideways()).toEqual(flat);
     await ok(page).click();
     await expect(dialogOf(page)).toHaveCount(0);
-    // (Closed: the quests it held back open by themselves, the moved one with them.)
+    // (Closed: the quests it held back (the day's first visit) open by themselves, the moved one with them.)
     await expect(quests).toBeVisible();
     await expect(quests.locator(".qo-row")).toHaveCount(3);
     expect(await sideways()).toEqual(flat);

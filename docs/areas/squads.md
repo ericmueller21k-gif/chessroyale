@@ -316,7 +316,17 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
 - **Bot work's trust** (Nov 10): a job never goes to two devices of one party, except a second party device as a
   checker when no outside device is free (agreement counts as one answer, `"one"`; disagreement goes to the server).
   No answer is shared between lobbies: every answer serves its own job (the never-written `TOP_CACHE` was taken out on Dec 3, the
-  online audit; sharing comes back only once the server picks its own top moves, ROADMAP).
+  online audit). **The server picks its own top moves** (Dec 17): a verdict also asks `botWork.loneExtra` (3) of the quick look's moves
+  neither device listed (`verdictMovesWith`; at most 15, in groups past 8 by `serverJudgeAt`; the devices' lists are cut to 12 first, so
+  the 3 always fit) and keeps its best 8. **A token's or a
+  brilliant's verdict on one party's word** (`how` "one") gets an engine-server spot check as soon as it's settled (`spotCheck`; the
+  verdict waits for it up to `botWork.spotWaitMs`): its numbers decide, a device `JUDGES.soloBlame` points off is struck; no answer, the
+  answer stands. **One check an answer** (Dec 17, the outside review): each answer taken on one party's word is put to the engine server
+  once (`LiveMatch.checked`, by the bot work answered, `JudgeJob.src`). A verdict on bot work a lone party's sample has already sent
+  (below, "Sampled"), or another token or brilliant has, waits on that request or takes its numbers, so one answer is one search and at
+  most one strike a device. Both kinds of check count on Squads' own slice of the day (`ENGINE_SERVER.squadsShare`), and the reward hold
+  (`fairHoldMs`, 18 s) outlasts the spot wait by 3 s.
+  [decision](../decisions/2026-12-17-squads-server-top.md).
 - **Parties.** `POST /api/squads/party` makes one (a 5-character code; the invite link is `/squads/party/CODE`). Up to
   4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave or drop) sends `queue`:
   the party asks the matchmaker for seats for everyone connected under a fresh pass (again every
@@ -419,6 +429,16 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   (the minutes XP paid, no placement bonus: `XpGame.soloCoins`; the review's m2: the old 5-a-day coin cap that bounded it is gone); a late answer is still compared (the server's verdict strikes the one further; no server: a referee device of another party, as in time); at most `SQUADS_LOBBY.rewardsPerDay` (5)
   paying lobbies a UTC day per account pay crates (checked as it's written; past it the placement is sent again with none; its coins
   still pay). The placement says why (`placed.why` "daily", `NO_REWARD` in Squads.tsx: "No crates: …"). docs/decisions/2026-11-10-boss-and-lone-devices.md.
+  **Sampled (Dec 17):** `botWork.loneSample` (0.15) of the jobs settled that way, drawn from the lobby's seed and the job's id, also go
+  to the engine server (`sampleLone`: the answer's moves, its best first, and `loneExtra` (3) of the quick look's it left out, searched in
+  groups past 8 by `serverJudgeAt`). `JUDGES.soloBlame` points or more off (`topLossGap`, losses from each list's own best): a strike, no
+  crates for the squads it moved (`loneLie`; a queued reward loses them too, its person sent `placed` again with no reason), and a watch
+  case on the device's account (`loneWhy`, by account: `writeLoneStrikes` writes each as it's found and takes it out, on its own, never
+  with the owner's reward row, which may be long written if they resigned). A reward waits for its squad's sample up to `fairHoldMs`
+  (18 s: longer than the engine server's `requestMs`, 12 s, so a slow answer still comes before the crates are paid). The checks count on
+  Squads' own slice of the day's searches (`ENGINE_SERVER.squadsShare`, a tenth, the row `<day>:squads`; `squadsPool`), never the 50 v
+  50 judges' audits' and never a match's; that slice spent, a check goes unanswered and the answer stands (`squads.checksSpent`). Tests:
+  `squads-lone.test.ts`, `engine-server.test.ts`. [decision](../decisions/2026-12-17-squads-lone-sample.md).
 - **Test controls** (Eric). Admins (ADMIN_EMAILS), or anyone where the Worker variable SQUADS_TEST is "1" (local and
   e2e, never production), while `SQUADS_LOBBY.testControls` is on (`squadsTestAllowed`): `nextRound` in a lobby (the
   rules' `endByMaterial` on the earliest round's matches, the next round 3 s later; in the votes: they close), and a

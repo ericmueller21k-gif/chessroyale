@@ -137,7 +137,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   that judges a 50 v 50, Classic or raid round and is struck (a failed audit, its answer alone `soloBlame` off the engine server's, a
   dispute it lost, a report that doesn't hold together) has each strike kept with why, and written with the match's results to its account
   as a watch case by "judges" (`recordJudgeStrikes`, once a match; never more than a watch, never for a resident: "judges" is one of the
-  automatic sources). Before, a strike was a log line that reset each match.
+  automatic sources). Before, a strike was a log line that reset each match. A **host passed over** for `JUDGES.hostFaultRounds` rounds of
+  scores that don't hold together has those rounds written the same way (Dec 17, [2026-12-17-host-faults.md](../decisions/2026-12-17-host-faults.md)).
 - **Judges' checks replayed after the fact** (Dec 4, verify after; [2026-12-04-judge-verify-after.md](../decisions/2026-12-04-judge-verify-after.md)):
   once the day's checks on the engine server are spent, an audit or an answer used alone no longer fails closed. The job scores on the
   devices' numbers, and the check waits in D1 (`judge_replays`, `judge-replays.ts`) for the residents' host, which replays it with the
@@ -191,7 +192,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   local and e2e only, everyone else is recorded), and a lobby a test control touched. Squads has no premoves. The picks are kept in
   the lobby's record under their own storage key, "fair" (written only when picks were added or taken out), and go in with each
   result (`writeReward`, once a lobby), then leave the record. A result waits up to `SQUADS_LOBBY.fairHoldMs` for its person's picks
-  still with the judge (`fairOpen`, `writeRewardQueue`), so a match's last half goes in with it.
+  still with the judge (`fairOpen`, `writeRewardQueue`), so a match's last half goes in with it. **A lone party's bot work** (Dec 17,
+  [2026-12-17-squads-lone-sample.md](../decisions/2026-12-17-squads-lone-sample.md)): a share is sampled on the engine server, and an
+  answer `JUDGES.soloBlame` points or more off strikes the device, takes its squads' crates and opens a watch case by "judges" on its
+  account (`loneWhy`, written on its own by `writeLoneStrikes`, so a resigner's is recorded too: [squads.md](squads.md), "One party's
+  word").
 - **Someone who resigns mid-match** (or is gone too long) has their match's signals recorded with their result as
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.
