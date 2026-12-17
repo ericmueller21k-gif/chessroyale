@@ -1,5 +1,6 @@
 PR: https://github.com/ericmueller21k-gif/chessroyale/pull/1448 (draft, not merged; full-e2e). Repo is public.
 The decision note was shortened after this packet was written (head moved one commit, docs only); the full design calls are below.
+Neon round 1 (Dec 17): head `27b546666`. Three design calls changed or were added, marked below; the answers are in `notes/review/neon-1448-answer.md`.
 
 # Reverse a trade (admin)
 
@@ -39,12 +40,21 @@ All in `docs/decisions/2026-12-17-trade-reversal.md`.
   admin reverse the trade again after reversing a later trade that had moved a copy on. Safety against moving twice comes from the guard
   on each copy's current holder, not from the key.
 - **No coins:** trades only ever move locker copies, so the preview and the op have none.
-- **No schema change:** the trade's row keeps `status = 'done'`; "reversed" is read from the log rows (`payments_log`, action
-  `reverse trade`, detail starting `trade <id>:`). Adding a status would need a table rebuild (a CHECK constraint).
+- **No status column; one nullable column for the reason (changed in Neon round 1, Dec 17).** The trade's row keeps `status = 'done'`;
+  "reversed" is read from the log rows (`payments_log`, action `reverse trade`, detail starting `trade <id>:`). Adding a status would need
+  a table rebuild (a CHECK constraint). The admin's reason has its own nullable column, `payments_log.reason`, added by the schema's column
+  list (`PURCHASES_COLUMNS` in `packages/server/src/purchases.ts`: one `ALTER TABLE payments_log ADD COLUMN reason TEXT` on a database from
+  before it).
 - **Returned copies wait `TRADES.receivedDays` (7)** before trading again, because the move sets `items.got_at` like any trade.
   Intentional: a just-recovered account shouldn't send them straight on.
-- **The reason is required (5 to 300 characters)** and is stored in both accounts' log rows, so it also appears in each account's "Download
-  my data". The page says so under the button.
+- **The reason is required (5 to 300 characters) and is the admins' alone (changed in Neon round 1, Dec 17).** It is stored in
+  `payments_log.reason` on both accounts' rows and shown on the admin pages. It is never in `detail`, so neither account's "Download my
+  data" has it: the file says what moved and when. The privacy policy already says the reasons behind moderators' decisions come from a
+  person, by email. A deleted account's kept row loses it. The box's label says "(only admins see this)".
+- **A one-sided reversal is allowed, counted and warned of (new in Neon round 1, Dec 17).** The rule is unchanged (return what can come
+  back). The page and its confirm now give each side's count ("Ann gets back 0 of 1; 1 can't come back now. Bo gets back 1 of 1.") and a
+  warning when one side can't get a copy back while the other still gets its own (`sideTallies`, `oneSided` in
+  `packages/server/src/trade-reversal.ts`). Returning only one side's copies would be a new product rule: not built.
 
 ## Where to look hardest
 
