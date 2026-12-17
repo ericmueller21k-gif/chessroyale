@@ -17,3 +17,4 @@ export * from "./tower-items.ts";
 export * from "./tower-dice.ts";
 export * from "./tower-uses.ts";
 export * from "./tower-best.ts";
+export * from "./etch-moves.ts";

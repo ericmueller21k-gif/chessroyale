@@ -1,0 +1,247 @@
+import { describe, expect, it } from "vitest";
+import {
+  ADMIN_COPY_PREFIX,
+  CRATE_SLOT,
+  ETCHINGS,
+  ETCH_TIERS,
+  HUNCHESS_RIDES,
+  TRACKERS,
+  TRADES,
+  WEEKLY_CUP,
+  WELCOME_CRATE_ID,
+  copyTradeableAt,
+  crateEtchingOddsLine,
+  emptyStats,
+  etchingChance,
+  etchingCounts,
+  forgeBlock,
+  forgeable,
+  gameCounts,
+  gameEtchings,
+  gameStats,
+  isGrand,
+  mulberry32,
+  placeForge,
+  planForge,
+  rollCrateEtching,
+  rollEtching,
+  rollForgeTier,
+  slotsUsed,
+  tierChance,
+  tierEtchings,
+  type EtchMove,
+  type SlotEtching,
+} from "../src/index.ts";
+
+const DAY = 86_400_000;
+
+describe("the catalogue (the design, Dec 16)", () => {
+  it("has the 18 singles, the 30 'X taken with Y' by the brief's spread, and the 4 Transcendent, each with a unique id and a name", () => {
+    expect(ETCHINGS).toHaveLength(52);
+    expect(new Set(ETCHINGS.map((e) => e.id)).size).toBe(52);
+    expect(new Set(ETCHINGS.map((e) => e.name)).size).toBe(52);
+    const singles = ETCHINGS.filter((e) => e.stat.kind !== "takenWith" && e.stat.kind !== "grand");
+    expect(singles).toHaveLength(18);
+    const count = (tier: string, kind: string) => ETCHINGS.filter((e) => e.tier === tier && (kind === "takenWith" ? e.stat.kind === "takenWith" : e.stat.kind !== "takenWith")).length;
+    // Singles: Silver 6, Gold 7, Platinum 5; "taken with": Silver 13, Gold 11, Platinum 6.
+    expect([count("silver", "single"), count("gold", "single"), count("platinum", "single")]).toEqual([6, 7, 5]);
+    expect([count("silver", "takenWith"), count("gold", "takenWith"), count("platinum", "takenWith")]).toEqual([13, 11, 6]);
+    expect(tierEtchings("transcendent").map((e) => e.name)).toEqual(["Queen's Guard", "Rook's Rampart", "Knight Errant", "Bishop's Mitre"]);
+    expect(ETCHINGS.find((e) => e.id === "rooks-by-knight")!.name).toBe("Rooks taken with a knight");
+    expect(ETCHINGS.find((e) => e.id === "queens-by-king")!.name).toBe("Queens taken with the king");
+  });
+  it("every pair of a piece taken (pawn to queen) and a piece taking (pawn to king) is one 'taken with', once", () => {
+    const pairs = ETCHINGS.flatMap((e) => (e.stat.kind === "takenWith" ? [`${e.stat.taken}:${e.stat.by}`] : []));
+    expect(new Set(pairs).size).toBe(30);
+  });
+});
+
+describe("forgeable (one test per exclusion, then the tier rule)", () => {
+  const copy = { id: "abc123", crate: "winter-1" };
+  it("a Legendary or Mythic item from a crate can be forged", () => {
+    expect(forgeable("candy-cane", copy)).toBe(true);
+    expect(forgeable("fire-ice-crown", copy)).toBe(true);
+  });
+  it("an admin copy can't (never stored)", () => {
+    expect(forgeBlock("candy-cane", { id: `${ADMIN_COPY_PREFIX}candy-cane`, crate: "" })).toBe("admin");
+  });
+  it("a resident's copy can't", () => {
+    expect(forgeBlock("candy-cane", { ...copy, resident: true })).toBe("resident");
+  });
+  it("the Welcome Crate's items can't (its crate)", () => {
+    expect(forgeBlock("balloon-pup", { id: "x1", crate: WELCOME_CRATE_ID })).toBe("welcome");
+  });
+  it("a HunChess (gold) ride can't, wherever it came from", () => {
+    expect(forgeBlock(HUNCHESS_RIDES[0]!.id, { id: "x2", crate: "admin-grant" })).toBe("welcome");
+  });
+  it("the Weekly Cup chest's item can't", () => {
+    expect(forgeBlock("balloon-pup", { id: "x3", crate: WEEKLY_CUP.chestCrate })).toBe("cup");
+  });
+  it("a Common to Epic item can't (the tier rule)", () => {
+    expect(forgeBlock("santa-hat", copy)).toBe("tier");
+    expect(forgeBlock("snowman", copy)).toBe("tier");
+  });
+  it("riders and boss rides can (all Mythic), and a top-spin win counts as one", () => {
+    expect(forgeable("shopping-cart", { id: "r1", crate: "boss-tiger" })).toBe(true);
+    expect(forgeable("balloon-pup", { id: "r2", crate: "boss-tiger" })).toBe(true);
+    expect(forgeBlock("santa-hat", { ...copy, fischer: true })).toBeNull();
+  });
+  it("an unknown item can't", () => {
+    expect(forgeable("no-such-item", copy)).toBe(false);
+  });
+});
+
+describe("rolls", () => {
+  it("a forge's tier follows TRACKERS.tierOdds over many seeded rolls", () => {
+    const rng = mulberry32(7);
+    const n = 100_000;
+    const got: Record<string, number> = {};
+    for (let i = 0; i < n; i++) {
+      const t = rollForgeTier(rng);
+      got[t] = (got[t] ?? 0) + 1;
+    }
+    for (const t of ETCH_TIERS) expect(Math.abs(got[t]! / n - tierChance(t))).toBeLessThan(0.006);
+    expect(tierChance("transcendent")).toBe(0.02);
+  });
+  it("an etching is even within its tier and never one the copy already has", () => {
+    const rng = mulberry32(3);
+    const pool = tierEtchings("platinum").map((e) => e.id);
+    const exclude = pool.slice(0, 3);
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const e = rollEtching(rng, "platinum", exclude)!;
+      expect(exclude).not.toContain(e);
+      expect(pool).toContain(e);
+      seen.add(e);
+    }
+    expect(seen.size).toBe(pool.length - 3);
+    expect(rollEtching(rng, "transcendent", tierEtchings("transcendent").map((e) => e.id))).toBeNull();
+  });
+  it("a crate etching comes about TRACKERS.crateChance of the time on a forgeable item, never on another", () => {
+    const rng = mulberry32(11);
+    let got = 0;
+    const n = 40_000;
+    for (let i = 0; i < n; i++) if (rollCrateEtching(rng, "fire-ice-crown", { id: "c", crate: "winter-1" })) got++;
+    expect(Math.abs(got / n - TRACKERS.crateChance)).toBeLessThan(0.01);
+    for (let i = 0; i < 2000; i++) expect(rollCrateEtching(rng, "santa-hat", { id: "c", crate: "winter-1" })).toBeNull();
+    for (let i = 0; i < 2000; i++) expect(rollCrateEtching(rng, "balloon-pup", { id: "c", crate: WELCOME_CRATE_ID })).toBeNull();
+  });
+  it("each etching's chance adds up to 1, and the odds line comes from the settings", () => {
+    expect(ETCHINGS.reduce((s, e) => s + etchingChance(e.id), 0)).toBeCloseTo(1, 9);
+    expect(crateEtchingOddsLine()).toBe(
+      "Legendary and Mythic items, riders and top-spin items have a 25% chance of coming with an etching: Silver 60%, Gold 28%, Platinum 10%, Transcendent 2%.",
+    );
+  });
+});
+
+describe("slots (Eric, Dec 16)", () => {
+  const e = (id: string, etching: string, slot: number): SlotEtching => ({ id, etching, slot });
+  const crate = e("c", "wins", CRATE_SLOT);
+  it("a single goes into a free forged slot, then the second", () => {
+    expect(planForge([], "silver")).toEqual({ kind: "free", slot: 1 });
+    expect(planForge([crate], "gold")).toEqual({ kind: "free", slot: 1 });
+    expect(planForge([crate, e("a", "pawns", 1)], "gold")).toEqual({ kind: "free", slot: 2 });
+    expect(planForge([e("b", "pawns", 2)], "gold")).toEqual({ kind: "free", slot: 1 });
+  });
+  it("on a full item (two forged singles) the player names which to replace; the crate's is never offered", () => {
+    const on = [crate, e("a", "pawns", 1), e("b", "rooks", 2)];
+    expect(planForge(on, "platinum")).toEqual({ kind: "pick", options: ["a", "b"] });
+    expect(placeForge(on, "platinum", [])).toEqual({ ok: false, why: "pick" });
+    expect(placeForge(on, "platinum", ["b"])).toEqual({ ok: true, slot: 2, replaces: ["b"] });
+    expect(placeForge(on, "platinum", ["c"])).toEqual({ ok: false, why: "changed" });
+    expect(placeForge(on, "platinum", ["a", "b"])).toEqual({ ok: false, why: "changed" });
+  });
+  it("a Transcendent takes all three slots: it replaces both forged singles (or one), and goes on an empty item freely", () => {
+    expect(planForge([crate], "transcendent")).toEqual({ kind: "free", slot: 1 });
+    const on = [crate, e("a", "pawns", 1), e("b", "rooks", 2)];
+    expect(planForge(on, "transcendent")).toEqual({ kind: "replace", replaces: ["a", "b"], slot: 1 });
+    expect(placeForge(on, "transcendent", ["b", "a"])).toEqual({ ok: true, slot: 1, replaces: ["a", "b"] });
+    expect(placeForge(on, "transcendent", ["a"])).toEqual({ ok: false, why: "changed" });
+    // (A name repeated can't stand in for one the plan replaces: the review of #1441, L2.)
+    expect(placeForge(on, "transcendent", ["a", "a"])).toEqual({ ok: false, why: "changed" });
+    expect(placeForge([e("t", "queens-guard", 1)], "silver", ["t", "t"])).toEqual({ ok: false, why: "changed" });
+    expect(placeForge([e("b", "rooks", 2)], "transcendent", ["b"])).toEqual({ ok: true, slot: 1, replaces: ["b"] });
+  });
+  it("a single over a forged Transcendent replaces it; a Transcendent over one replaces it", () => {
+    const on = [crate, e("t", "queens-guard", 1)];
+    expect(planForge(on, "silver")).toEqual({ kind: "replace", replaces: ["t"], slot: 1 });
+    expect(placeForge(on, "silver", [])).toEqual({ ok: false, why: "changed" });
+    expect(placeForge(on, "silver", ["t"])).toEqual({ ok: true, slot: 1, replaces: ["t"] });
+    expect(planForge(on, "transcendent")).toEqual({ kind: "replace", replaces: ["t"], slot: 1 });
+  });
+  it("a free slot takes no replace list (a made-up one is refused)", () => {
+    expect(placeForge([crate], "gold", ["c"])).toEqual({ ok: false, why: "changed" });
+  });
+  it("the crate's etching makes 4/3 possible with a forged Transcendent", () => {
+    expect(slotsUsed([crate, e("t", "queens-guard", 1)])).toBe(4);
+    expect(slotsUsed([crate, e("a", "pawns", 1), e("b", "rooks", 2)])).toBe(3);
+    expect(slotsUsed([e("t", "queens-guard", 1)])).toBe(3);
+    // (A crate's Transcendent still counts one: it's the item's own.)
+    expect(slotsUsed([e("c", "knight-errant", CRATE_SLOT), e("a", "pawns", 1)])).toBe(2);
+    expect(isGrand("knight-errant")).toBe(true);
+  });
+});
+
+describe("counting from moves", () => {
+  const m = (x: EtchMove) => x;
+  it("captures by what was taken and what took it, en passant, promotions and underpromotions, checks by piece, mates", () => {
+    const s = gameStats(
+      [
+        m({ piece: "n", captured: "r" }),
+        m({ piece: "p", captured: "p", enPassant: true }),
+        m({ piece: "p", captured: "n", promotion: "q", checkers: ["q"] }),
+        m({ piece: "p", promotion: "n" }),
+        m({ piece: "k", captured: "q" }),
+        m({ piece: "k", castle: true, checkers: ["r"] }),
+        m({ piece: "b", checkers: ["b", "q"], mate: true }),
+      ],
+      { won: true },
+    );
+    expect(s.taken).toEqual({ pawn: 1, knight: 1, bishop: 0, rook: 1, queen: 1 });
+    expect(s.by).toEqual({ pawn: 2, knight: 1, bishop: 0, rook: 0, queen: 0, king: 1 });
+    expect(s.takenWith).toEqual({ "rook:knight": 1, "pawn:pawn": 1, "knight:pawn": 1, "queen:king": 1 });
+    expect(s.moves).toEqual({ pawn: 3, knight: 1, bishop: 1, rook: 1, queen: 0, king: 2 });
+    expect(s.checks).toEqual({ pawn: 0, knight: 0, bishop: 1, rook: 1, queen: 2, king: 0 });
+    expect([s.enPassant, s.promotions, s.underpromotions, s.mates, s.wins, s.bosses]).toEqual([1, 2, 1, 1, 1, 0]);
+    const add = gameEtchings(s);
+    expect(add["pieces"]).toEqual({ count: 4, moves: 0, checks: 0 });
+    expect(add["rooks-by-knight"]).toEqual({ count: 1, moves: 0, checks: 0 });
+    expect(add["queens-by-king"]).toEqual({ count: 1, moves: 0, checks: 0 });
+    expect(add["queens-guard"]).toEqual({ count: 0, moves: 0, checks: 2 });
+    expect(add["rooks-rampart"]).toEqual({ count: 0, moves: 1, checks: 1 });
+    expect(add["knight-errant"]).toEqual({ count: 1, moves: 1, checks: 0 });
+    expect(add["by-king"]).toEqual({ count: 1, moves: 0, checks: 0 });
+    expect(add["underpromotions"]).toEqual({ count: 1, moves: 0, checks: 0 });
+    expect(add["bosses"]).toBeUndefined();
+  });
+  it("a boss beaten counts only Bosses beaten; nothing counts nothing", () => {
+    expect(etchingCounts("bosses", gameStats([], { bossBeaten: true }))).toEqual({ count: 1, moves: 0, checks: 0 });
+    expect(gameEtchings(emptyStats())).toEqual({});
+    expect(etchingCounts("no-such", emptyStats())).toEqual({ count: 0, moves: 0, checks: 0 });
+  });
+});
+
+describe("which games count", () => {
+  it("only server-recorded games against people, not private, not on one device's word, not banned; the lock counts (no tell)", () => {
+    const ok = { serverRecorded: true, againstPeople: true };
+    expect(gameCounts(ok)).toBe(true);
+    expect(gameCounts({ ...ok, serverRecorded: false })).toBe(false);
+    expect(gameCounts({ ...ok, againstPeople: false })).toBe(false);
+    expect(gameCounts({ ...ok, privateLobby: true })).toBe(false);
+    expect(gameCounts({ ...ok, oneDevice: true })).toBe(false);
+    expect(gameCounts({ ...ok, banned: true })).toBe(false);
+  });
+});
+
+describe("trades: a forged copy waits, a no-trade copy never goes (copyTradeableAt)", () => {
+  const base = { id: "i1", def: "candy-cane", crate: "winter-1", createdAt: 1_000, gotAt: null };
+  it("waits TRACKERS.forgedTradeDays from its last forge, the longer of that and any other wait", () => {
+    expect(copyTradeableAt(base, [])).toBe(0);
+    expect(copyTradeableAt({ ...base, forgedAt: 5 * DAY }, [])).toBe(5 * DAY + TRACKERS.forgedTradeDays * DAY);
+    expect(copyTradeableAt({ ...base, gotAt: 50 * DAY, forgedAt: 5 * DAY }, [])).toBe(50 * DAY + TRADES.receivedDays * DAY);
+    expect(copyTradeableAt({ ...base, forgedAt: null }, [500])).toBe(500 + TRADES.boughtDays * DAY);
+  });
+  it("a copy marked no_trade is never tradeable", () => {
+    expect(copyTradeableAt({ ...base, noTrade: true }, [])).toBeNull();
+  });
+});

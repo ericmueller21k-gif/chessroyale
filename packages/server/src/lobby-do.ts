@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
-import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
+import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
 import { payTickets, useTowerItem } from "./tower-shop.ts";
 import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
@@ -15,7 +15,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -84,6 +84,8 @@ export class Lobby extends DurableObject<Env> {
    * its own key "fair" and only when a round added to it, so a pick or a chat line never rewrites it.
    */
   private fairStored = 0;
+  /** Scoresheets: the record's `etch` (each person's counted picks) as last stored, by its count (`etchV`); stored as `fair` is. */
+  private etchStored = 0;
   /** Chat moderation: when each account's chat standing was last read (in memory: a wake reads it again). */
   private chatChecked = new Map<string, number>();
   /** Results being written now (writeResults), and when to try again after a failed write (0: no failure). */
@@ -112,6 +114,11 @@ export class Lobby extends DurableObject<Env> {
       if (this.record && fair) {
         this.record.fair = fair;
         this.fairStored = this.record.fairV ?? 0;
+      }
+      const etch = await ctx.storage.get<LobbyRecord["etch"]>("etch");
+      if (this.record && etch) {
+        this.record.etch = etch;
+        this.etchStored = this.record.etchV ?? 0;
       }
       // (A try of the Hidden Boss's was out as the object stopped (a deploy): its answer went with it, so the lobby wakes now and tries
       // again (bosses/recluse.ts hisTryOut, lost), rather than at the try's 20 s worst case. Dec 7.)
@@ -467,31 +474,34 @@ export class Lobby extends DurableObject<Env> {
   }
 
   /**
-   * Stores the record: everything but `last` and `fair` under "lobby", `last` under "last" when any of it changed,
-   * and `fair` under "fair" when a round added to it.
+   * Stores the record: everything but `last`, `fair` and `etch` under "lobby", `last` under "last" when any of it changed,
+   * `fair` under "fair" when a round added to it, and `etch` (scoresheets' counted picks) under "etch" the same.
    */
   private async store(rec: LobbyRecord) {
-    const { last, fair, ...rest } = rec;
+    const { last, fair, etch, ...rest } = rec;
     const entries = Object.entries(last ?? {});
     const changed = entries.length !== this.lastStored.size || entries.some(([id, msg]) => this.lastStored.get(id) !== msg);
     const fairChanged = (rec.fairV ?? 0) !== this.fairStored;
+    const etchChanged = (rec.etchV ?? 0) !== this.etchStored;
     await this.ctx.storage.put({
       lobby: { ...rest, last: {} },
       ...(changed ? { last: last ?? {} } : {}),
       ...(fairChanged ? { fair: fair ?? {} } : {}),
+      ...(etchChanged ? { etch: etch ?? {} } : {}),
     });
     if (changed) this.lastStored = new Map(entries);
     if (fairChanged) this.fairStored = rec.fairV ?? 0;
+    if (etchChanged) this.etchStored = rec.etchV ?? 0;
     countCall(changed ? "lobby.persistWithLast" : "lobby.persist");
   }
 
   /**
-   * The record as store() writes it under "lobby", to tell whether an event changed it: `last` and `fair` are compared apart, and
+   * The record as store() writes it under "lobby", to tell whether an event changed it: `last`, `fair` and `etch` are compared apart, and
    * `activeAt` (when anyone last sent anything) is left out, since every message moves it. It stays current in memory and is stored
    * with the next change; the closing alarm reads it from memory and sets itself again (lobbyClosing).
    */
   private shape(rec: LobbyRecord): string {
-    const { last: _last, fair: _fair, activeAt: _activeAt, ...rest } = rec;
+    const { last: _last, fair: _fair, etch: _etch, activeAt: _activeAt, ...rest } = rec;
     return JSON.stringify(rest);
   }
 
@@ -502,7 +512,7 @@ export class Lobby extends DurableObject<Env> {
   private unchanged(core: LobbyCore, before: string): boolean {
     if (this.serverQueue.length || this.phase2Queue.length || this.built.get(core) !== this.stores) return false;
     const rec = core.save();
-    if ((rec.fairV ?? 0) !== this.fairStored) return false;
+    if ((rec.fairV ?? 0) !== this.fairStored || (rec.etchV ?? 0) !== this.etchStored) return false;
     const last = Object.entries(rec.last ?? {});
     if (last.length !== this.lastStored.size || last.some(([id, m]) => this.lastStored.get(id) !== m)) return false;
     return this.shape(rec) === before;
@@ -559,6 +569,7 @@ export class Lobby extends DurableObject<Env> {
       this.icons.clear();
       this.lastStored.clear();
       this.fairStored = 0;
+      this.etchStored = 0;
       this.reservations = [];
       this.reported = null;
       await this.ctx.storage.deleteAlarm();
@@ -677,6 +688,7 @@ export class Lobby extends DurableObject<Env> {
     if (auto?.engine) this.record.engine = true;
     this.lastStored.clear();
     this.fairStored = 0;
+    this.etchStored = 0;
     this.reservations = [];
     if (keepMs) this.record.keepMs = keepMs;
     const core = this.core(code);
@@ -1049,6 +1061,22 @@ export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tow
   return owners.size <= 1 ? "alone" : null;
 }
 
+/**
+ * Scoresheets (Dec 17; docs/areas/scoresheets.md): one person's counts for a lobby's match, or undefined when it doesn't count: a lobby
+ * that may count (lobby.ts etchLobby: matchmade, no party, no test switch), not resting on one device's word (`unvouched`), with another
+ * account in it (a person alone with bots, a raid on your own: soloPayRoom's rule), and no result for nobody (the Hidden Boss's phase 2).
+ * Their picks the crowd played (LobbyRecord.etch), their win (their team's, or first place), and a raid won is a boss beaten too. Keyed
+ * by the lobby and when it was made, as its results.
+ */
+export function lobbyEtch(rec: LobbyRecord, p: Pick<PendingResult, "playerId" | "result">): ResultEtch | undefined {
+  if (!etchLobby(rec) || rec.unvouched || p.result.noResult || soloPayRoom(rec)) return undefined;
+  const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
+  if (new Set(sat.map((id) => rec.accounts?.[id] ?? id)).size < 2) return undefined;
+  const won = !p.result.abandoned && (p.result.teamWon === true || (p.result.teamWon === null && p.result.placement === 1));
+  const counts = gameEtchings(withResult(rec.etch?.[p.playerId] ?? emptyStats(), { won, bossBeaten: won && !!rec.overrides?.raid }));
+  return Object.keys(counts).length ? { game: `${rec.code}:${rec.createdAt}`, counts } : undefined;
+}
+
 /** What writing a lobby's results needs besides the record (Lobby.writeSome). */
 export interface SaveContext {
   sql: Sql;
@@ -1190,8 +1218,13 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
   // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
   // the same batch, and the plain insert then writes nothing. The review of #1111, S1.)
-  const ranked = entrants && me ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held }).then(() => true), false) : false;
-  if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since });
+  // Scoresheets (Dec 17): what their picks the crowd played added to their worn etchings, in the result's own batch (lobbyEtch).
+  const etch = lobbyEtch(rec, p);
+  const ranked =
+    entrants && me
+      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held, ...(etch ? { etch } : {}) }).then(() => true), false)
+      : false;
+  if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since }, undefined, etch);
   // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.
   if (p.battle) {
     const b = bossBattleStmt(p.userId, onlineBossBattle(rec, p), p.at);

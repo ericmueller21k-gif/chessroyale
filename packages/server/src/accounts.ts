@@ -10,6 +10,7 @@ import { funnelStmt } from "./funnel.ts";
 import { countD1 } from "./ops.ts";
 import {
   BOSS_TIERS,
+  type EtchCounts,
   HIDDEN_ROOM,
   recluseFormsBeaten,
   bossDef,
@@ -81,6 +82,7 @@ import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
 import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
+import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA, countStatements } from "./scoresheets-store.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
@@ -282,6 +284,8 @@ const SCHEMA = [
   ...RECLUSE_STATS_SCHEMA,
   // Friend trades (Dec 16): each trade and the copies in it (trades.ts).
   ...TRADES_SCHEMA,
+  // Scoresheets (Dec 17): the etchings on copies, each counted game's counts, and the forges (scoresheets-store.ts).
+  ...SCORESHEETS_SCHEMA,
 ];
 
 /**
@@ -444,6 +448,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "fairplay_bosses", column: "helps", type: "INTEGER" },
   // Friend trades' (trades.ts, Dec 16): when a trade brought a copy (items.got_at), when a way in was last added (users.way_in_at).
   ...TRADES_COLUMNS,
+  // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
+  ...SCORESHEETS_COLUMNS,
 ];
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
@@ -1339,7 +1345,17 @@ export interface ResultRankPart {
   party?: string | null;
 }
 
-export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }, rank?: ResultRankPart): Promise<void> {
+/**
+ * Scoresheets' part of an online result (Dec 17; scoresheets-store.ts countStatements; never from an app): the game's key and what it added
+ * to each kind of etching. Written in the result's own batch, after its row and only once that row is in (as this write's: its lobby and
+ * time), on the copies the player wears and owns then.
+ */
+export interface ResultEtch {
+  game: string;
+  counts: Record<string, EtchCounts>;
+}
+
+export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }, rank?: ResultRankPart, etch?: ResultEtch): Promise<void> {
   const rating = typeof r.rating === "number" && Number.isFinite(r.rating) ? Math.round(r.rating) : null;
   const cuts = count(r.cuts);
   const strikes = count(r.strikes);
@@ -1420,6 +1436,10 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     ),
     // Only a ranked match moves your ranking (and not while fair play holds your results).
     ...(rated ? [stmt(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId)] : []),
+    // Scoresheets (Dec 17): an online result's counts, only once its row is in (this write's lobby and time).
+    ...(etch && lobby !== null && since !== null
+      ? countStatements(userId, etch.game, now, etch.counts, cond("EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at = ?)", userId, lobby, now))
+      : []),
   ]);
 }
 

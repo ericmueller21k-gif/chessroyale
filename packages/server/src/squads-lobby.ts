@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
 import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
@@ -125,6 +125,7 @@ import {
   type Wallet,
 } from "@chessroyale/chess/squads";
 import { seatName } from "./text-filter.ts";
+import { noteSquadsHalf } from "./scoresheets-count.ts";
 import { cleanTop, distanceFromVerdict, fallbackTop, topsAgree, verdictMovesOf } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
 import type { ModeSeat } from "./lobby.ts";
@@ -282,6 +283,11 @@ export interface HalfRecord {
   work: Record<number, WorkJob>;
   /** Fair play: the moves each person chose this half, each with when they first chose it (ms after the half began). */
   picked?: Record<string, Record<string, number>>;
+  /**
+   * Scoresheets: the seats whose move a bot locked in this half. A seat reclaimed before the half resolves is no longer `replacedByBot`,
+   * but its bot's move is still the bot's, never its person's (the delta review of #1441).
+   */
+  byBot?: string[];
 }
 
 export interface LiveMatch {
@@ -436,6 +442,12 @@ export interface SquadsRecord {
   /** XP (Nov 9): when the bracket began, and each person's own moves (halves they acted in) and when their last one went in. */
   bracketAt?: number;
   played?: Record<string, { moves: number; at: number }>;
+  /**
+   * Scoresheets (Dec 17; scoresheets-count.ts noteSquadsHalf): each person's stats from the moves that were theirs, as each half is played,
+   * by player id, in a lobby that may count (squadsRankedLobby's: matchmade, no test). Their reward's write adds their win and counts it
+   * on their worn etchings (squads-do.ts squadsEtch).
+   */
+  etch?: Record<string, GameStats>;
   /** The last time a person did anything here (when an idle or abandoned lobby closes). */
   activeAt: number;
   endedAt?: number;
@@ -460,6 +472,16 @@ export interface SquadsRecord {
  * seats: squads-do.ts.)
  */
 export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
+
+/**
+ * Scoresheets (Dec 17): whose moves a half may credit: a person in the lobby, never a seat a bot played this half (`botSeats`: the seats
+ * handed to bots before it; a no-show's or a leaver's stays in `humans` and its bot plays under the seat's id, so idling would farm them:
+ * the review of #1441, M1).
+ */
+export const squadsEtchPeople =
+  (rec: Pick<SquadsRecord, "humans">, botSeats: ReadonlySet<string>) =>
+  (id: string): boolean =>
+    rec.humans.some((h) => h.id === id) && !botSeats.has(id);
 
 /** A kept seat as a record for the others' expected results (each person's own is read fresh when their result is written). */
 const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt });
@@ -1767,6 +1789,7 @@ export class SquadsCore {
     const r = choose(m, half.inputs, bot, move, this.s);
     if ("error" in r) return;
     half.inputs = lockIn(r.inputs, bot);
+    (half.byBot ??= []).push(bot);
     half.at[bot] = elapsed;
     this.touch(lm);
     this.sendChoices(lm, d.duty);
@@ -1794,6 +1817,10 @@ export class SquadsCore {
     }
     if (present.size) this.r.squads = this.r.squads.map((sq) => ({ ...sq, players: sq.players.map((p) => (present.has(p.id) ? { ...p, misses: p.misses + 1 } : p)) }));
     const replaced = this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot && !was.has(p.id)).map((p) => p.id));
+    // Scoresheets (Dec 17): each person's own moves this half, from the boards as the half began, in a lobby that may count. Never a seat a
+    // bot played this half (`was`: a no-show's or a leaver's stays in `humans`, its bot under the seat's id; the review of #1441, M1).
+    // (Nor one whose move a bot locked in this half and the person took back since: `byBot`.)
+    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, squadsEtchPeople(this.r, new Set([...was, ...(half.byBot ?? [])])));
     lm.m = out.match;
     lm.half = null;
     lm.state = "show";

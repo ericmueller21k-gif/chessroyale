@@ -18,6 +18,7 @@ export * from "./shop.ts";
 export * from "./boards.ts";
 export * from "./payments.ts";
 export * from "./trades.ts";
+export * from "./scoresheets.ts";
 export * from "./chat.ts";
 export * from "./crates.ts";
 export * from "./welcome.ts";

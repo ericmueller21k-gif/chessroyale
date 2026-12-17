@@ -7,7 +7,7 @@ import type { BossLobby } from "./bosses/base.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
-import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
@@ -98,6 +98,7 @@ import {
   helpsBy,
 } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
+import { noteCrowdRound } from "./scoresheets-count.ts";
 import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart } from "./recluse-stats.ts";
 
 /**
@@ -687,6 +688,14 @@ export interface LobbyRecord {
    */
   unvouched?: string;
   /**
+   * Scoresheets (Dec 17; scoresheets-count.ts noteCrowdRound): each person's stats from their picks the crowd played, as each round is
+   * played, by player id; their result's write adds their win and boss beaten and counts it on their worn etchings (lobby-do.ts). Kept only
+   * in a lobby that may count (`etchLobby`). `etchV` goes up with each round that adds to it: the Durable Object stores `etch` apart, under
+   * its own key, only when it changes (as `fair`; the review of #1441, L1).
+   */
+  etch?: Record<string, GameStats>;
+  etchV?: number;
+  /**
    * In a public match, the judges whose job the engine server couldn't check, each with the first reason (player id → why): the pair of
    * an audit it couldn't make (failing or resting after a failure), and the devices of a job settled on one answer it couldn't check
    * (useAlone). Not for the day's checks being spent: those jobs are replayed after the fact (LobbyCore.verifyAfter, Dec 4). Their job fails closed (the review of #1194, S3 and M1): their own results pay as a solo game's
@@ -845,6 +854,14 @@ export interface PartyLobby {
    */
   tower?: { fight: string; told?: string[]; used?: number[] };
 }
+
+/**
+ * A lobby whose games may count toward etchings (Dec 17; the proposal's "What counts as your capture"; core gameCounts): matchmade (not a
+ * private lobby: two friends could feed each other captures), not a Boss Battle party's, a tower party floor's or the Hidden Boss's room
+ * (`party`), not one a test switch made. Whether the match then rested on one device's word, or had one person alone, is the result's
+ * write's to read (lobby-do.ts lobbyEtch).
+ */
+export const etchLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean => !!rec.auto && !rec.party && !rec.overrides?.tested;
 
 /**
  * A lobby whose 50 v 50 counts for the mode rank: matchmade (not a private lobby), a 50 v 50 (not a raid), not a Boss Battle party's,
@@ -3953,6 +3970,8 @@ export class LobbyCore {
     const report = runner.finishRound(results, think, new Set(Object.keys(round.powerUps ?? {})), this.r.party ? (round.teamMs ?? 0) : undefined);
     this.noteFeats(report);
     this.noteFair(report, lastMoves, alone);
+    // Scoresheets (Dec 17): each person whose pick the crowd played has it counted, in a lobby whose games may count.
+    if (etchLobby(this.r) && noteCrowdRound((this.r.etch ??= {}), report.boards, (id) => !!this.human(id))) this.r.etchV = (this.r.etchV ?? 0) + 1;
     this.r.scoreRequest = null;
     // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again. Asked once the
     // round's scores are in, so one never queues on the container ahead of the round's own audit: payOwed.)

@@ -1,4 +1,5 @@
 import {
+  TRACKERS,
   TRADES,
   TRADE_LINES,
   adminCopies,
@@ -134,6 +135,9 @@ interface CopyRow {
   fischer: number;
   created_at: number;
   got_at: number | null;
+  /** Scoresheets (Dec 17): when a forge was last used on it, and never tradeable (the Forge Crate's). */
+  forged_at: number | null;
+  no_trade: number | null;
 }
 
 const party = (sql: Sql, id: string) =>
@@ -151,13 +155,13 @@ const paidTimes = async (sql: Sql, userId: string) =>
 const copies = (sql: Sql, ids: readonly string[]) =>
   ids.length
     ? sql.all<CopyRow>(
-        "SELECT id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at FROM items WHERE id IN (SELECT value FROM json_each(?))",
+        "SELECT id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at, forged_at, no_trade FROM items WHERE id IN (SELECT value FROM json_each(?))",
         JSON.stringify(ids),
       )
     : Promise.resolve([] as CopyRow[]);
 const lockerOf = (sql: Sql, userId: string) =>
-  sql.all<CopyRow>("SELECT id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at FROM items WHERE user_id = ?", userId);
-const asCopy = (r: CopyRow) => ({ id: r.id, def: r.def, crate: r.crate, createdAt: r.created_at, gotAt: r.got_at });
+  sql.all<CopyRow>("SELECT id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at, forged_at, no_trade FROM items WHERE user_id = ?", userId);
+const asCopy = (r: CopyRow) => ({ id: r.id, def: r.def, crate: r.crate, createdAt: r.created_at, gotAt: r.got_at, forgedAt: r.forged_at, noTrade: r.no_trade === 1 });
 const asItem = (r: { id: string; def: string; color: string; color2?: string | null; blemish: number; seed: number; fischer?: number }): TradeItem => ({
   id: r.id,
   def: r.def,
@@ -475,8 +479,11 @@ export function moveStatements(
     sql: `EXISTS (SELECT 1 FROM trades WHERE id = ? AND status = 'open' AND updated_at > ? AND version = ? AND a_ready = ? AND b_ready = ? AND ${o}_ok = ?)
       AND EXISTS (SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?)
       AND (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND closed_at IS NULL) = 2
-      AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status = 'banned')`,
-    params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, t.a, t.b],
+      AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status = 'banned')
+      AND NOT EXISTS (SELECT 1 FROM items WHERE id IN (SELECT value FROM json_each(?)) AND (no_trade = 1 OR forged_at > ?))`,
+    // (Scoresheets, Dec 17: no copy marked never tradeable, and none a forge was used on in the last TRACKERS.forgedTradeDays, read in the
+    // move itself, so a forge used on a copy between the confirmations' check and the move can't send it on at once.)
+    params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, t.a, t.b, ids, now - TRACKERS.forgedTradeDays * DAY],
   };
   const also = (ours: { sql: string; params: unknown[] }): Stmt[] => [
     stmt(`UPDATE trades SET status = 'done', a_ok = version, b_ok = version, ended_at = ?, updated_at = ?, nonce = ? WHERE id = ? AND ${ours.sql}`, now, now, nonce, t.id, ...ours.params),

@@ -49,6 +49,7 @@ import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./
 import { handleFriendsApi } from "./friends-api.ts";
 import { handleTradesApi } from "./trades-api.ts";
 import { pruneTrades } from "./trades.ts";
+import { foldEtchings } from "./scoresheets-store.ts";
 import { handleLadder } from "./ladder.ts";
 import { countCall, countRoute, opsStats, routeOf } from "./ops.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
@@ -171,6 +172,8 @@ export default {
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
         // Friend trades: open ones nobody changed in TRADES.openHours end, records past TRADES.keepDays go (trades.ts).
         await pruneTrades(sql, Date.now()).catch(failed("trades"));
+        // Scoresheets: games listed past TRACKERS.voidDays folded into their etchings' counts (scoresheets-store.ts).
+        await foldEtchings(sql, Date.now()).catch(failed("etchings"));
         // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
         // player in a fair-play review).
         await purgeDuelGames(sql, Date.now()).catch(failed("duels"));

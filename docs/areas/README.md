@@ -24,6 +24,7 @@ and `docs/history/`.
 | Chat: quick chat, lobby chat, global chat | [chat.md](chat.md) | `social` |
 | The shop, crates, the locker and the icon builder | [shop.md](shop.md) | `item-builder` |
 | Payments: buying coins (packs, purchases, earned-first spending, refunds; Stripe later) | [payments.md](payments.md) | the director |
+| Scoresheets: etchings on items, the Forge, counting at a match's end (part 1: no screens yet) | [scoresheets.md](scoresheets.md) | the director |
 | The engine and the judge (scoring, many judges, the engine server) | [engine.md](engine.md) | `engine` |
 | Fair play | [fairplay.md](fairplay.md) | `fairplay` |
 | Ops: hosting, deploy, capacity, limits | [ops.md](ops.md) | `ops` |
