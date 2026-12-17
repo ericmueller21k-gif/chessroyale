@@ -1,5 +1,7 @@
 import { countFunnel } from "./funnel.ts";
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
+import { buyForge, useForge } from "./scoresheets.ts";
+import { trackersOpen } from "./scoresheets-store.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
 import { cachedUserId, firstSighting, forgetToken, forgetUser, inboxOf, markSeen, rememberInbox } from "./presence.ts";
@@ -33,7 +35,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -896,8 +898,37 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // The shop. GET /api/shop: your coins, items and what's equipped. POST /api/shop/buy {item}, /api/shop/equip {item}.
   if (path === "/api/shop" && request.method === "GET") return json(await shopState(sql, current.id, admin));
   // (The shop resting, a kill switch: nothing new from it. Equipping what you have still works.)
-  if ((path === "/api/shop/buy" || path === "/api/shop/key" || path === "/api/shop/crate" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
+  if (
+    (path === "/api/shop/buy" ||
+      path === "/api/shop/key" ||
+      path === "/api/shop/crate" ||
+      path === "/api/locker/open" ||
+      path === "/api/locker/boost" ||
+      path === "/api/shop/boss-crate" ||
+      path === "/api/shop/claw" ||
+      path === "/api/shop/forge" ||
+      path === "/api/locker/forge") &&
+    request.method === "POST" &&
+    isPaused(env, "shop")
+  )
     return pausedResponse("shop");
+  // POST /api/shop/forge {request}: buys a Forge from the walrus (Dec 17, scoresheets.ts buyForge): TRACKERS.forgePrice coins, earned first,
+  // its tier rolled and stored with the buy, once per request id. Answers {forge, forges, coins}; short of coins, a 402 with the line; no
+  // copy a forge can go on, a 409. Behind TRACKERS.enabled (off: admins only). Not where crates can't be bought with coins (Belgium:
+  // a paid random reward, as crates are).
+  if (path === "/api/shop/forge" && request.method === "POST") {
+    if (!crateBuyingHere(countryOf(request))) return json({ message: FORGE_LINES.noCrateBuying }, 403);
+    const b = (await jsonBody(request)) as { request?: unknown } | null;
+    const r = await buyForge(sql, current, requestId(b?.request), now, admin);
+    return r.ok ? json({ forge: r.forge, forges: r.forges, coins: r.coins }) : json({ message: r.message }, r.status);
+  }
+  // POST /api/locker/forge {forge, item, replace}: uses a forge of yours on a copy of yours (Dec 17, scoresheets.ts useForge), once per forge.
+  // `replace`: the etchings on it you agreed to lose ([] for none). Answers {etching, item, etchings, forges}; refused, its line.
+  if (path === "/api/locker/forge" && request.method === "POST") {
+    const b = ((await jsonBody(request)) ?? {}) as { forge?: unknown; item?: unknown; replace?: unknown };
+    const r = await useForge(sql, current, b, now, admin);
+    return r.ok ? json({ etching: r.etching, item: r.item, etchings: r.etchings, forges: r.forges }) : json({ message: r.message }, r.status);
+  }
   // POST /api/shop/claw {boss, request, seed?}: Boingo's claw machine (Nov 6; claw.ts, playClaw): one of the boss's tokens in, and a
   // chance (CLAW.winChance) at its Boss Crate, into your inventory unopened. The server rolls it now, in one transaction with the
   // token and the crate; `request` is the app's id for the play, so a retry answers the first play and spends nothing again.
@@ -1065,7 +1096,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // items for good).
   if (path === "/api/locker" && request.method === "GET") return json(await lockerState(sql, current.id, admin));
   if (path === "/api/locker/open" && request.method === "POST") {
-    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown };
     const testing = (env as AdminEnv).TEST_SWITCHES === "1";
     const force = testing ? { fischer: b.fischer === true, shiny: b.shiny === true } : {};
     // The bonus crate (Nov 24; core bonus-crate.ts): the server's roll on every opening. Where TEST_SWITCHES is "1" (local, e2e,
@@ -1084,10 +1115,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return w.ok ? json({ ...w, locker: await lockerState(sql, current.id, admin) }) : json({ message: w.message }, 400);
     }
     const once = requestId(b.request);
+    // Scoresheets (Dec 17): a forgeable item's own etching, TRACKERS.crateChance, where they're open to the account (TRACKERS.enabled, or an
+    // admin while it's off) and it isn't a resident's; where TEST_SWITCHES is "1", only when the test asks (`etch: true`), as the bonus.
+    const etch = trackersOpen(admin) && current.resident !== 1 && (!testing || b.etch === true);
     const r =
       typeof b.crate === "string" && bossCrateDef(b.crate)
-        ? await openBossCrate(sql, current.id, b.crate, now, admin, once, { bonus })
-        : await openCrate(sql, current.id, b.crate, force, now, admin, once, { bonus });
+        ? await openBossCrate(sql, current.id, b.crate, now, admin, once, { bonus, etch })
+        : await openCrate(sql, current.id, b.crate, force, now, admin, once, { bonus, etch });
     return r.ok ? json(r) : json({ message: r.message }, 400);
   }
   // POST /api/locker/boost {request}: opens a Coin Boost Crate you hold (Nov 26; coin-boost.ts openBoostCrate): free, no key, one crate

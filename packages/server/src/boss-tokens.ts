@@ -19,7 +19,7 @@ import {
 } from "@chessroyale/core";
 import { checkSoloLog } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
-import { bonusOf, lockerState, openedItem, openingRng, type LockerState, type OpenOptions } from "./locker.ts";
+import { bonusOf, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type OpenedEtching } from "./locker.ts";
 import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
 
 /**
@@ -316,7 +316,7 @@ export async function openBossCrate(
   admin = false,
   request: string | null = null,
   opts: OpenOptions = {},
-): Promise<{ ok: true; roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; locker: LockerState } | { ok: false; message: string }> {
+): Promise<{ ok: true; roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; etching?: OpenedEtching; locker: LockerState } | { ok: false; message: string }> {
   const crate = typeof crateId === "string" ? bossCrateDef(crateId) : undefined;
   if (!crate) return { ok: false, message: "No such crate." };
   let me: LedgerAccount | null = request ? await ledgerAccount(sql, userId) : null;
@@ -345,6 +345,7 @@ export async function openBossCrate(
     const roll = rollCrate(rng, crate);
     const bonus = held.crate === crate.id ? bonusOf(rng, opts.bonus, admin) : null;
     const item = randomHex(9);
+    const etch = etchingOf(rng, opts, roll, item, crate.id);
     const op = keyed ?? `open:${held.id}`;
     const done = await applyOp(sql, me, {
       id: op,
@@ -356,6 +357,7 @@ export async function openBossCrate(
         leg.item(userId, { ...roll, id: item }, crate.id, now),
         ...(bonus ? bonusLegs(userId, bonus, item, randomHex(9), now) : []),
       ],
+      ...openEtching(etch, item, now),
     });
     // This open's item, or (the same open sent twice at once) the other one's.
     if (done === "applied" || (done === "replay" && keyed)) return (await opened(op)) ?? { ok: false, message: noneToOpen(crate.name) };

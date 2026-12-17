@@ -34,6 +34,7 @@ import { DELETED_ID, getUser, identityHashes, stmt, type Sql, type Stmt, type Us
 import { caseOf } from "./fairplay.ts";
 import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
+import { scoresheetsDownload, scoresheetsErase } from "./scoresheets-store.ts";
 import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
 import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
 import { barCutoff, closedBefore, closedIdentityRows, countRows, purchasesDownload, refundsErase } from "./purchases.ts";
@@ -133,11 +134,21 @@ export const ACCOUNT_STORES: AccountStore[] = [
     name: "locker",
     tables: ["items", "equipped_items"],
     export: async (sql, u) => ({
-      items: await all(sql, "SELECT id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at FROM items WHERE user_id = ? ORDER BY created_at", u.id),
+      items: await all(sql, "SELECT id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at, no_trade, forged_at FROM items WHERE user_id = ? ORDER BY created_at", u.id),
       equipped: await all(sql, "SELECT slot, item_id FROM equipped_items WHERE user_id = ?", u.id),
     }),
     // (The items go with the ledger's store, below.)
     erase: (u) => [stmt("DELETE FROM equipped_items WHERE user_id = ?", u.id)],
+  },
+  {
+    // Scoresheets (scoresheets-store.ts, Dec 17): the etchings on the player's copies (which, the slot, the counts), the forges they got
+    // (the tier, when, and when and on which copy they used it) and what their own games added, by game, while it's kept
+    // (TRACKERS.voidDays). Deleting: the etchings go with the copies (before the ledger's erase deletes them), and what their games added
+    // to copies others hold now stays there, naming nobody. The forges go with the ledger's store, below.
+    name: "scoresheets",
+    tables: ["etchings", "etching_games", "forges"],
+    export: (sql, u) => scoresheetsDownload(sql, u.id),
+    erase: (u) => scoresheetsErase(u.id, DELETED_ID),
   },
   {
     // Friend trades (trades.ts, Dec 16): each trade the player was in, still kept (TRADES.keepDays after it ended), with whom, how it

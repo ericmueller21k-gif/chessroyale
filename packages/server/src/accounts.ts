@@ -81,6 +81,7 @@ import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
 import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
+import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA } from "./scoresheets-store.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
@@ -282,6 +283,8 @@ const SCHEMA = [
   ...RECLUSE_STATS_SCHEMA,
   // Friend trades (Dec 16): each trade and the copies in it (trades.ts).
   ...TRADES_SCHEMA,
+  // Scoresheets (Dec 17): the etchings on copies, each counted game's counts, and the forges (scoresheets-store.ts).
+  ...SCORESHEETS_SCHEMA,
 ];
 
 /**
@@ -444,6 +447,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "fairplay_bosses", column: "helps", type: "INTEGER" },
   // Friend trades' (trades.ts, Dec 16): when a trade brought a copy (items.got_at), when a way in was last added (users.way_in_at).
   ...TRADES_COLUMNS,
+  // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
+  ...SCORESHEETS_COLUMNS,
 ];
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,

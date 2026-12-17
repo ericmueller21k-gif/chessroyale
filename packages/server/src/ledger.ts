@@ -87,7 +87,9 @@ export type AssetKind =
   // (The Battle Tower's Tickets, Dec 5: the wallet's `tickets`, earned per floor won and spent at the seal's shop; and the tower items you
   // carry, by item (`tower_items`), bought with them: tower-shop.ts.)
   | "tickets"
-  | "tower_item";
+  | "tower_item"
+  // (Scoresheets, Dec 17: scoresheets-store.ts. A Forge you hold, unused, by its row's id: a buy's, or later a quest's. Its use takes it.)
+  | "forge";
 
 /** A condition in SQL with its parameters. */
 export interface Cond {
@@ -179,7 +181,11 @@ function walletLeg(kind: keyof typeof WALLET_COLUMN, user: string, delta: number
 }
 
 /** A new item's row (an `items` row: its roll, the crate it came from). */
-export type NewItem = Pick<CrateRoll, "def" | "color" | "color2" | "blemish" | "seed" | "fischer"> & { id: string };
+export type NewItem = Pick<CrateRoll, "def" | "color" | "color2" | "blemish" | "seed" | "fischer"> & {
+  id: string;
+  /** Never tradeable (items.no_trade, Dec 17: the Forge Crate's copy; core trades.ts copyTradeableAt). */
+  noTrade?: boolean;
+};
 
 /** The legs there are. Each says what changes and writes that change. */
 export const leg = {
@@ -259,7 +265,7 @@ export const leg = {
     source: crate,
     writes: (o) => [
       stmt(
-        `INSERT INTO items (id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${o.sql}`,
+        `INSERT INTO items (id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, no_trade) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${o.sql}`,
         it.id,
         user,
         it.def,
@@ -270,6 +276,7 @@ export const leg = {
         crate,
         it.fischer ? 1 : 0,
         now,
+        it.noTrade ? 1 : null,
         ...o.params,
       ),
     ],
@@ -341,6 +348,31 @@ export const leg = {
         milestone,
         ...o.params,
       ),
+    ],
+  }),
+  /**
+   * A Forge into your inventory (Dec 17, scoresheets-store.ts: a `forges` row, `id` its own, its tier rolled before the op and stored here,
+   * so every attempt of the buy writes the same and a retry reads it). `source`: "buy" (the walrus, for coins) or "quest".
+   */
+  forgeIn: (user: string, id: string, tier: string, source: "buy" | "quest" | "grant", now: number): Leg => ({
+    kind: "forge",
+    asset: id,
+    delta: 1,
+    source,
+    writes: (o) => [stmt(`INSERT INTO forges (id, user_id, tier, source, got_at) SELECT ?, ?, ?, ?, ? WHERE ${o.sql}`, id, user, tier, source, now, ...o.params)],
+  }),
+  /**
+   * A Forge used on a copy of yours (Dec 17): the forge marked used (kept: where it went and the etching it made), and the copy's
+   * `forged_at` set, from which a trade waits TRACKERS.forgedTradeDays (core trades.ts). The etching itself goes in with the op's `also`.
+   */
+  forgeOut: (user: string, id: string, item: string, etching: string, now: number): Leg => ({
+    kind: "forge",
+    asset: id,
+    delta: -1,
+    source: item,
+    writes: (o) => [
+      stmt(`UPDATE forges SET used_at = ?, item_id = ?, etching_id = ? WHERE id = ? AND user_id = ? AND used_at IS NULL AND ${o.sql}`, now, item, etching, id, user, ...o.params),
+      stmt(`UPDATE items SET forged_at = ? WHERE id = ? AND user_id = ? AND ${o.sql}`, now, item, user, ...o.params),
     ],
   }),
 };
@@ -548,6 +580,9 @@ export async function deleteItems(sql: Sql, a: LedgerAccount, ids: readonly stri
       a.account,
     ),
     stmt(`DELETE FROM equipped_items WHERE user_id = ? AND ${ours("equipped_items.item_id")}`, a.user, nonce),
+    // (Its etchings go with it, counts and all: Dec 17, scoresheets. Their games' rows first, while the etchings still name the copy.)
+    stmt(`DELETE FROM etching_games WHERE etching_id IN (SELECT e.id FROM etchings e WHERE ${ours("e.item_id")})`, nonce),
+    stmt(`DELETE FROM etchings WHERE ${ours("etchings.item_id")}`, nonce),
     stmt(`DELETE FROM items WHERE user_id = ? AND ${ours("items.id")}`, a.user, nonce),
   ]);
 }
@@ -629,6 +664,8 @@ const HOLDINGS: readonly { kind: AssetKind; rows: string }[] = [
   // (The Battle Tower's Tickets and the items you carry, Dec 5: tower-shop.ts.)
   { kind: "tickets", rows: "SELECT user_id, '' AS asset, tickets AS n FROM wallets" },
   { kind: "tower_item", rows: "SELECT user_id, item AS asset, n FROM tower_items" },
+  // (A Forge held, unused, Dec 17: scoresheets-store.ts.)
+  { kind: "forge", rows: "SELECT user_id, id AS asset, 1 AS n FROM forges WHERE used_at IS NULL" },
 ];
 /** One account's balances (`?1`, its id), as rows (kind, asset, n), a table at a time. */
 const BALANCES = HOLDINGS.map((h) => `SELECT '${h.kind}' AS kind, asset, n FROM (${h.rows}) WHERE user_id = ?1`);
@@ -681,7 +718,7 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
       keptAs,
       userId,
     ),
-    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "tower_items", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
+    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "tower_items", "welcome_crates", "event_chests", "forges", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
   ];
 }
 

@@ -1,4 +1,5 @@
 import {
+  CRATE_SLOT,
   ITEM_SLOTS,
   adminCopies,
   adminCopyDef,
@@ -8,8 +9,10 @@ import {
   mulberry32,
   rollBonus,
   rollCrate,
+  rollCrateEtching,
   type BonusRoll,
   type CrateRoll,
+  type EtchTier,
   type ItemInstance,
   type ItemLook,
   type ItemSlot,
@@ -18,7 +21,8 @@ import {
 import type { Sql } from "./accounts.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
-import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, keyFor, leg, ledgerAccount, openedBonus, opKeys } from "./ledger.ts";
+import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, keyFor, leg, ledgerAccount, openedBonus, opKeys, type Cond } from "./ledger.ts";
+import { etchingInsert, etchingsOf, forgesOf, trackersOpen, type EtchingView, type ForgeView } from "./scoresheets-store.ts";
 import { seriesFromWallet, seriesHoldings } from "./rewards.ts";
 
 /**
@@ -86,6 +90,11 @@ export interface LockerState {
   bonusCrates: Record<string, number>;
   /** The HunChess Welcome Crate (Nov 6): earned or not, opened or not, its one-time notice, the finished games so far (welcome.ts). */
   welcome: WelcomeState;
+  /**
+   * Scoresheets (Dec 17; scoresheets-store.ts), only where they're open to the account (TRACKERS.enabled, or an admin while it's off):
+   * the etchings on its copies, by copy (only copies with one), and its unused forges.
+   */
+  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[] };
 }
 
 /** A player's locker. `admin`: theirs is an admin's, so it has an admin copy of every item they don't own. */
@@ -113,15 +122,33 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     look[r.slot] = { def: it.def, color: it.color, blemish: it.blemish, seed: it.seed, ...(it.color2 ? { color2: it.color2 } : {}) };
   }
   for (const it of items) if (!it.color2) delete it.color2;
-  const [{ seriesCrates, seriesBonus, bossPicks, boostCrates, boostMinutes, crateBonus }, { tokens, keys }, boss, welcome] = await Promise.all([
+  const [{ seriesCrates, seriesBonus, bossPicks, boostCrates, boostMinutes, crateBonus }, { tokens, keys }, boss, welcome, etchings, forges] = await Promise.all([
     seriesHoldings(sql, userId),
     tokenHoldings(sql, userId),
     bossCrateStock(sql, userId),
     welcomeState(sql, userId),
+    trackersOpen(admin) ? etchingsOf(sql, userId) : null,
+    trackersOpen(admin) ? forgesOf(sql, userId) : null,
   ]);
   const crates = Object.values(seriesCrates).reduce((s, n) => s + n, 0);
   const bonusCrates = { ...seriesBonus, ...boss.bonus };
-  return { items, equipped, look, crates, seriesCrates, keys, bossPicks, boostCrates, boostMinutes, crateBonus, tokens, bossCrates: boss.all, bonusCrates, welcome };
+  return {
+    items,
+    equipped,
+    look,
+    crates,
+    seriesCrates,
+    keys,
+    bossPicks,
+    boostCrates,
+    boostMinutes,
+    crateBonus,
+    tokens,
+    bossCrates: boss.all,
+    bonusCrates,
+    welcome,
+    ...(etchings && forges ? { scoresheets: { etchings, forges } } : {}),
+  };
 }
 
 /**
@@ -179,7 +206,21 @@ export type BonusMode = "roll" | "off" | { force: true | string };
 export interface OpenOptions {
   bonus?: BonusMode;
   rng?: Rng;
+  /**
+   * Scoresheets (Dec 17): whether the opening may roll the item its own etching (TRACKERS.crateChance for a forgeable item: core
+   * rollCrateEtching). The API: where scoresheets are open to the account (TRACKERS.enabled, or an admin while it's off) and it isn't a
+   * resident's; where TEST_SWITCHES is "1", only when the test asks. A direct call (a test's) rolls none unless it asks.
+   */
+  etch?: boolean;
 }
+
+/** An opening's etching (the item's own, its crate slot), rolled after its item and bonus from the same stream; null: none. */
+export function etchingOf(rng: Rng, opts: OpenOptions, roll: CrateRoll, item: string, crate: string): { tier: EtchTier; etching: string } | null {
+  return opts.etch ? rollCrateEtching(rng, roll.def, { id: item, crate, fischer: roll.fischer }) : null;
+}
+/** An opening's etching row, for its op (`also`): with the item, only if the op applies. */
+export const openEtching = (e: { tier: EtchTier; etching: string } | null, item: string, now: number) =>
+  e ? { also: (ours: Cond) => [etchingInsert({ id: newItemId(), item, etching: e.etching, slot: CRATE_SLOT, tier: e.tier, now }, ours)] } : {};
 /** The bonus an opening gives, from its own roll (`rng`, already used for the item). */
 export function bonusOf(rng: Rng, mode: BonusMode = "off", admin = false): BonusRoll | null {
   if (mode === "off") return null;
@@ -208,7 +249,7 @@ export async function openCrate(
   admin = false,
   request: string | null = null,
   opts: OpenOptions = {},
-): Promise<{ ok: true; roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; locker: LockerState } | { ok: false; message: string }> {
+): Promise<{ ok: true; roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; etching?: OpenedEtching; locker: LockerState } | { ok: false; message: string }> {
   const crate = typeof crateId === "string" ? crateDef(crateId) : undefined;
   if (!crate) return { ok: false, message: "No such crate." };
   const me = await ledgerAccount(sql, userId);
@@ -231,6 +272,7 @@ export async function openCrate(
     const roll = rollCrate(rng, crate, force);
     const bonus = take === crate.id ? bonusOf(rng, opts.bonus, admin) : null;
     const id = newItemId();
+    const etch = etchingOf(rng, opts, roll, id, crate.id);
     const op = keyed ?? `open:${id}`;
     const done = await applyOp(sql, me, {
       id: op,
@@ -248,6 +290,7 @@ export async function openCrate(
         leg.keys(userId, -1, id),
         ...(bonus ? bonusLegs(userId, bonus, id, newItemId(), now) : []),
       ],
+      ...openEtching(etch, id, now),
     });
     if (done !== "refused") return (await answer(op)) ?? { ok: false, message: needToOpen(crate.name) };
   }
@@ -258,14 +301,21 @@ export async function openCrate(
 /** Why a series crate couldn't be opened: "You need a Winter Crate and a crate key to open it." */
 export const needToOpen = (name: string) => `You need a ${name.split(" · ")[0]} and a crate key to open it.`;
 
+/** An opening's etching as stored (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
+export interface OpenedEtching {
+  etching: string;
+  tier: EtchTier;
+}
+
 /**
- * The item an open (op `opId`) put in your locker, as stored, and the bonus crate it gave (Nov 24: from the ledger, as stored): every
- * attempt at the open answers this. Null: none, or the item gone since.
+ * The item an open (op `opId`) put in your locker, as stored, and the bonus crate it gave (Nov 24: from the ledger, as stored), and its
+ * etching (Dec 17: the item's crate slot, as stored): every attempt at the open answers this. Null: none, or the item gone since.
  */
-export async function openedItem(sql: Sql, userId: string, opId: string): Promise<{ roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll } | null> {
+export async function openedItem(sql: Sql, userId: string, opId: string): Promise<{ roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; etching?: OpenedEtching } | null> {
   const [r, bonus] = await Promise.all([
-    sql.first<ItemInstance & { fischer: number }>(
-      `SELECT i.id, i.def, i.color, i.color2, i.blemish, i.seed, i.fischer FROM ledger l JOIN items i ON i.id = l.asset_id AND i.user_id = ?
+    sql.first<ItemInstance & { fischer: number; etching: string | null; tier: EtchTier | null }>(
+      `SELECT i.id, i.def, i.color, i.color2, i.blemish, i.seed, i.fischer, e.etching, e.tier FROM ledger l JOIN items i ON i.id = l.asset_id AND i.user_id = ?
+       LEFT JOIN etchings e ON e.item_id = i.id AND e.slot = ${CRATE_SLOT}
        WHERE l.op_id = ? AND l.asset_kind = 'item' AND l.delta > 0 LIMIT 1`,
       userId,
       opId,
@@ -274,7 +324,7 @@ export async function openedItem(sql: Sql, userId: string, opId: string): Promis
   ]);
   if (!r) return null;
   const look = { def: r.def, color: r.color, ...(r.color2 ? { color2: r.color2 } : {}), blemish: r.blemish, seed: r.seed };
-  return { roll: { fischer: r.fischer === 1, ...look }, item: { id: r.id, ...look }, ...(bonus ? { bonus } : {}) };
+  return { roll: { fischer: r.fischer === 1, ...look }, item: { id: r.id, ...look }, ...(bonus ? { bonus } : {}), ...(r.etching && r.tier ? { etching: { etching: r.etching, tier: r.tier } } : {}) };
 }
 
 /**
