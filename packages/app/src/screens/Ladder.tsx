@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { PageLoading } from "../components/PageLoading.tsx";
 import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
@@ -16,12 +17,9 @@ import "../ladder.css";
  * list, the only part that scrolls: the top LADDER.size, one scroll, place (the top three a medal), their head, name and rank (the
  * tier's color), the emblem, W – L and win %; on a computer also games and streak. At the foot, always: your own row (your exact
  * place, wherever it is), or how many placement games are left, or Sign in. A row's tap opens that player's profile (yours too, as
- * others see it), whose Back comes to the same list at the same place (ladder.ts cameBack). While it loads: greyed rows in the rows'
- * places, so nothing moves when they come. Classes start with `ld-`.
+ * others see it), whose Back comes to the same list at the same place (ladder.ts cameBack). While it loads: the loading view in the
+ * list's box (PageLoading), which keeps its size. Classes start with `ld-`.
  */
-
-/** Greyed rows while the list loads (enough to fill a tall phone). */
-const GHOST_ROWS = 10;
 
 export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => void }) {
   // (Back from a profile a row opened: how far down the list was, and the answer it showed if that's under a minute old, else asked again.)
@@ -135,7 +133,7 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
             </button>
           </div>
         ) : (
-          Array.from({ length: GHOST_ROWS }, (_, i) => <div key={i} class="ld-row ld-ghost" aria-hidden="true" />)
+          <PageLoading />
         )}
       </div>
       <div class="ld-mine" aria-label="Your place">

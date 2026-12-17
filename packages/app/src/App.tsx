@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
@@ -46,7 +47,7 @@ import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } f
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
-import { EventPage, PastPage } from "./events/EventsUI.tsx";
+import { EventLoading, EventPage, PastPage } from "./events/EventsUI.tsx";
 import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
@@ -110,8 +111,14 @@ const DuelWatch = game.screen("DuelWatch");
  * bosses' art it shares with the match's screens, so it isn't one long task (match-load.ts).
  */
 const solo = lazyGroup(() => import("./match-load.ts").then((load) => load?.loadSolo()));
-const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen");
-const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen");
+// (Until their chunk is here, the loading view in the page's own column: Eric, Dec 17.)
+const pageLoading = (
+  <div class="screen">
+    <PageLoading />
+  </div>
+);
+const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen", pageLoading);
+const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen", pageLoading);
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
 const isSolo = (m: unknown): m is SoloMatch => !!(m as { isSolo?: boolean } | null)?.isSolo;
 
@@ -3001,8 +3008,10 @@ export function App() {
           <PastPage onBack={() => pageBack(nav.home)} onOpen={(pid) => openEvent(pid)} />
         ) : id ? (
           <EventPage key={id} id={id} onBack={() => pageBack(nav.home)} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} onRules={() => nav.handbook("weekly-cup-rules")} />
-        ) : (
+        ) : eventsList ? (
           <div class="fd-page ld ev-page" />
+        ) : (
+          <EventLoading onBack={() => pageBack(nav.home)} />
         )}
       </FrontFrame>
     );

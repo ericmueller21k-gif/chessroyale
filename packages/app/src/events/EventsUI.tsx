@@ -4,6 +4,7 @@
  * payouts), the event's page (sign up, who's in, check-in, your game, the standings and the round's games, the end and its prizes), Past
  * winners, and home's note for a prize won (with the chest's opening). They draw the server's answers (events.ts) and call back.
  */
+import { PageLoading } from "../components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {
@@ -786,6 +787,20 @@ function waitLine(
     : `Every game is over. Round ${ev.round + 1} starts in about ${next} minutes.`;
 }
 
+/** The Weekly Cup's page while it loads (its own, or the list that says which event is on): its head, and the loading view under it. */
+export function EventLoading({ onBack }: { onBack: () => void }) {
+  return (
+    <div class="fd-page ld ev-page">
+      <header class="fd-page-head ld-head">
+        <BackButton onClick={onBack} />
+        <h1>{WEEKLY_CUP.name}</h1>
+        <span class="fd-head-spacer" />
+      </header>
+      <PageLoading />
+    </div>
+  );
+}
+
 /**
  * The event's page (/events/ID): before it starts, the countdown, Sign up (or Check in, or You're in · Unregister), the prizes, how it
  * works and who's in; while it runs, your game (Play your game), the standings and the round's games with Watch (a phone: two tabs of one
@@ -861,19 +876,16 @@ export function EventPage({
       <span class="fd-head-spacer" />
     </header>
   );
+  if (!page && !failed) return <EventLoading onBack={onBack} />;
   if (!page)
     return (
       <div class="fd-page ld ev-page">
         {head}
         <div class="ev-body">
           <section class="ev-hero">
-            {failed ? (
-              <button type="button" class="fd-btn" onClick={() => void load()}>
-                Retry
-              </button>
-            ) : (
-              <span class="ev-note">Loading…</span>
-            )}
+            <button type="button" class="fd-btn" onClick={() => void load()}>
+              Retry
+            </button>
           </section>
         </div>
       </div>
@@ -1321,7 +1333,7 @@ export function PastPage({
       <div class="ev-body">
         <div class="ev-list">
           {past === null ? (
-            <p class="ev-note">Loading…</p>
+            <PageLoading />
           ) : past.length ? (
             past.map((p) => (
               <button

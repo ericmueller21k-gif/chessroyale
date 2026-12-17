@@ -34331,3 +34331,35 @@ body:has(.lp) {
     flex-direction: column-reverse;
   }
 }
+
+/* -- The loading view (components/PageLoading.tsx, Eric, Dec 17): the logo and "Loading…" centered in a page's content area, on the
+   page's own background (no fill of its own), hidden for its first moments so a fast load never flashes it. -- */
+.page-loading {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px 16px;
+  background: none;
+  text-align: center;
+  visibility: hidden;
+}
+.page-loading.shown {
+  visibility: visible;
+}
+.page-loading .fd-logo {
+  font-size: clamp(28px, 7vw, 40px);
+}
+.page-loading-line {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fd-sub);
+}
+/* (A list that holds it fills its column, so the view is centered in the content area: the Weekly Cup's Past winners.) */
+.ev-list:has(> .page-loading) {
+  flex: 1;
+}
