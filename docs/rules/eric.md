@@ -106,6 +106,14 @@ removed (old → new) and says whether any of them guards a rule here.
   the phone and the computer: the card's left and right edges are the XP card's, within 1 px.
   - Decision: [2026-12-13-end-card-width.md](../decisions/2026-12-13-end-card-width.md).
 
+- **Every language fits the English box (Eric, Dec 17, set before languages are built).** A translation never makes anything longer
+  than the English it replaces, in any spot: when words would run longer, they're reworded to fit the same space. Shorter is fine (a
+  little more room). Nothing on a screen moves, wraps to a new line or grows when the language changes. Eric: "they can't move like when
+  the words change ... we have to change the actual wording in order so it fits the same text space that it does now ... it can't ever be
+  longer than what it is now in different spots, and if it's shorter, that's fine."
+  - Guard: none yet. The languages build adds one: every screen's text in each language measured against its English box, at every key
+    size, and a test that fails on any that's wider or taller.
+
 ## Home
 
 - **The options panel is always there.** On first load nothing is selected: the mode row (50 v 50 / 1 v 1 / Squads) shows
