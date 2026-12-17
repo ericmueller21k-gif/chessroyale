@@ -1872,6 +1872,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 19:45 UTC: open PRs and what each waits on
+- #1458 ride sounds: Eric's A/B picks for carpet, rocket, skateboard, vacuum (variants on claude/ride-sounds-variants; switch = MAKERS `make` → B recipe, re-render).
+- #1462 town pawn sharp: Eric's OK to reword the eric.md sharp rule ("nearest down to half"). Don't merge before.
+- #1463 duel search puzzles: Eric's OK for the desktop-board column-rule guard reaching the bot game via home's "Start with bots" (assertions unchanged). Don't merge before.
+- #1459 rp-full-bar, #1460 quests pop-less, #1461 shop front penguin: merge on green.
+- #1451, #1453, #1455: merge on green (#1452 merged aa9fd1f8).
+- All helpers archived. Briefs now point at rules-common (caps).
 ## Dec 17, 19:01 UTC: ride sounds redo (hold #1458)
 - Eric: shopping cart OK; carpet (sparkly), rocket (outer-space loop), skateboard (ball bearings spinning), vacuum (quiet, real) "sound like shit". Don't merge #1458 until the redo lands and Eric picks.
 - Helper session_01JuCWRw36ZgCpXGJESp4nr9 (Opus high) on `claude/ride-sounds`; two variants each on `claude/ride-sounds-variants` (variants/) for Eric to pick; A wired in.
