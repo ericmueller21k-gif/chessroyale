@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 21:28 Squads playtest (claude/playtest-squads-stills 2ca0f4e9)
+- 18 findings. Fixers: squads-vote-fit 1/3/7/11/17/18 (session_01JuCWRv16ENfTL32cwycbPy), squads-frame 2/4/6/10/16 (session_01JuCWRtPmwFMmRttSeDtN9U), squads-room-end 5/8/9/14/15 (session_01JuCWRvdyWUmfqJt2BZWpaP); 12/13 added to crowd-queue-chat.
+
 ## Dec 17, 21:27
 - Merged #1451 (43e1d109). Opened #1472 (loading view), #1473 (duel reconnect F04). Review helper session_01JuCWRtQDxtUKzvzvBJTC66 on #1465 + #1470 (#1470 green, 0 flaky).
 - Follow-up: duel socket that stays open but silently dead is not detected (no heartbeat forcing reconnect).
