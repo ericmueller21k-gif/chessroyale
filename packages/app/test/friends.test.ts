@@ -64,6 +64,11 @@ describe("friends in the app", () => {
     // The friend request waiting takes its place in the same toast (Eric, Dec 17: one look for both), with the same clock.
     expect(friendToast()).toEqual({ kind: "request", req: friends.requests[0] });
     toastOnScreen(friendToast()!);
+    // A new invite takes a showing request's place at once (an invite expires; the request stays in the list).
+    friends = { ...friends, invites: [{ ...friends.invites[0]!, at: NOW + 1 }, ...friends.invites] };
+    await loadFriends();
+    expect(inviteToast()?.at).toBe(NOW + 1);
+    toastOnScreen(friendToast()!);
     vi.advanceTimersByTime(FRIENDS.toastMs);
     expect(friendToast()).toBeNull();
     vi.useRealTimers();

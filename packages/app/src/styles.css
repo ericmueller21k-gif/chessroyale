@@ -23257,6 +23257,15 @@ button.sq-tiny {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   border: 1px solid var(--fd-line);
 }
+@media (min-width: 1024px) {
+  /* (A computer: in the right column, over the top of the global chat, under the column's fixed top (the town's tools, FRIENDS › and the
+     live line end at 143 px), so none of those is covered; the column's width, so nothing in the middle is either. Dec 17.) */
+  .fd-root.framed .fr-toast {
+    top: 153px;
+    right: 13px;
+    width: calc(var(--fd-rail) - 26px);
+  }
+}
 @media (max-width: 1023px) {
   /* (A phone: under the top bar, as the page's other notices (.fd-notice), so its buttons stay in reach. The fix round of #747.) */
   .fr-toast {

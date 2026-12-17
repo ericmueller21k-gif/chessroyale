@@ -197,6 +197,20 @@ test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up
   await expect(page).toHaveURL(/\/friends\?nolanding$/);
   await expect(search).toHaveValue(`bo findme ${tag.toLowerCase()}`);
 
+  // Bo's home: the request in an invite's toast, in its one place (Eric, Dec 17): a phone's under the top bar; a computer's in the right
+  // column, under FRIENDS › and the live line, so it covers neither them nor the middle.
+  const toast = bo.page.locator(".fr-toast");
+  await expect(toast).toContainText(`Ann Seek ${tag} wants to be friends`, NEWS);
+  await expect(toast).toContainText("Friend request");
+  const t = (await toast.boundingBox())!;
+  if (isComputer()) {
+    const col = (await bo.page.locator(".fd-right").boundingBox())!;
+    const live = (await bo.page.locator(".rc-online").boundingBox())!;
+    expect(t.x).toBeGreaterThanOrEqual(col.x);
+    expect(t.x + t.width).toBeLessThanOrEqual(col.x + col.width);
+    expect(t.y).toBeGreaterThanOrEqual(live.y + live.height);
+  } else expect(t.y).toBeGreaterThanOrEqual(((b) => b.y + b.height)((await bo.page.locator(".fd-top").boundingBox())!));
+
   // Bo: the request on his friends page; he accepts. Ann is online, on a front-door page.
   await openFriends(bo.page);
   const request = bo.page.locator("#fr-requests ~ .fr-list .fr-row", { hasText: `Ann Seek ${tag}` });

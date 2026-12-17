@@ -398,9 +398,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     server is asked whether they'd take an invite, then a lobby (or, with Squads picked, a party) is made in the home
     screen's mode and they're invited into it. Not during a match. A lobby and a party have "Invite friends" (a sheet
     of your friends) under their link.
-  - **A new invite** shows in a small box at the top right of a front-door page (never over a match or the queue; Eric, Nov 16; a
-    phone's under its top bar), on top, pushing nothing, for `FRIENDS.toastMs`: "<Name> invited you", Accept (into the lobby or
-    party; off your list) or Decline.
+  - **A new invite or friend request** shows in one small box at the top right of a front-door page (never over a match or the queue;
+    Eric, Nov 16; requests too since Dec 17, [decision](../decisions/2026-12-17-friend-notices.md)), on top, pushing nothing, for
+    `FRIENDS.toastMs`: "<Name> invited you" over "to a Crowd lobby", or "<Name> wants to be friends" over "Friend request"; Decline and
+    Accept (into the lobby or party, off your list; or friends). A phone's is under its top bar, the town's included; a computer's is in
+    the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once.
   - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
     "Show when I'm online". Do Not Disturb: no invites or friend requests reach you, nor show, earlier ones too; senders get the
     "No one" words. While it's on, every join code of a private lobby or party you're in (the lobby's heading and big code, the
@@ -417,7 +419,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (`fbot-` ids) to the asking admin's own list, or removes them. Their online, busy, `doing` and "Last online" come from
     `friend-bot-schedule.ts` (the time and the bot's id: a seeded schedule, nothing written, no live hub) in `presenceRows`, `friendsState`
     and `publicProfile`. Tests: `packages/server/test/friend-bots.test.ts`; `e2e/friends.spec.ts`, "friend bots".
-  - **The toast waits** for a front-door page: an invite that arrives during a match or in the queue shows when you're
+  - **The toast waits** for a front-door page: an invite or request that arrives during a match or in the queue shows when you're
     back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen.
 - **Light and dark:** follows the device until you pick (Settings); same layout and accents in both.
 - **Gone from Settings (Eric, Oct 15):** "Relaxed pace" (each mode plays its own pace; `?pace=quick` is a test switch)

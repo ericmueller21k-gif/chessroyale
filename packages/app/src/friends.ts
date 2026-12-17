@@ -105,8 +105,10 @@ function apply(next: FriendsState) {
   state = next;
   status = "on";
   blockedIds = new Set(next.blocked.map((b) => b.id));
-  // The newest notice not shown yet (the rest wait in the list); the one on screen stays while it's open.
-  const showing = toast && toastTimer && stillOpen(toast);
+  // The newest notice not shown yet (the rest wait in the list); the one on screen stays while it's open, but a new invite takes a
+  // request's place at once (an invite expires; the request stays on the friends page).
+  const newInvite = openInvites().some((i) => !toasted.has(inviteKey(i)));
+  const showing = toast && toastTimer && stillOpen(toast) && !(toast.kind === "request" && newInvite);
   if (!showing) {
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = null;
