@@ -64,6 +64,7 @@ Each playbook lists the signs, the steps in order, and what to tell Eric. Stop t
 4. Check the variables. A version carries its own variables, so a rollback also undoes any `PAUSE_` switch or banner set after that version. Check `/api/status` once the rollback is live.
 5. If the residents' host is on, pause the residents with `PAUSE_RESIDENTS` = `1`. The host runs the newest program from `main`, which may not match the older server (`DEPLOY.md`, "Rolling back a bad deploy").
 6. Tell Eric. A rollback lasts only until the next deploy from `main`, so the bad change has to be reverted or fixed on `main` before anything else merges (`docs/areas/ops.md`, "Rolling back").
+7. Don't expect every player to see the rollback at once. A tab that's already open keeps the version it loaded until the service worker updates it. `docs/areas/ops.md`, "A deploy and the tabs already open," says how and when (and `.claude/LESSONS.md`, "A deploy that took an open tab's files").
 
 Eric can also roll back from the dashboard: Workers & Pages, chessroyale, Deployments, the version's menu, then Rollback (`DEPLOY.md`).
 
