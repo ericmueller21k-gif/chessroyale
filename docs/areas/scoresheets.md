@@ -21,7 +21,7 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
   - **The flow** (`ForgeFlow`): a bought forge's sword (`SwordMoment`: the rank-up's window and light, end-screen.css `ru-*`; the sword is
     `scoresheets/forge-swords.ts`, the Checkered Blade), then on the crate opening's layer the picker (each stored copy its own tile, greyed
     with why: the locker's `scoresheets.blocks`), the replace step on a full item (core `planForge`: pick one, or a confirm naming what
-    goes), the anvil (`FORGE_MS` 2.3 s: the clang, the tier's sting) and the reveal (Eric, Dec 17: no card, one centered column: the tier big with a light sweeping across it, the etching's row, the item, its name and description, Done). Later or Escape before the
+    goes), the anvil (`FORGE_MS` 2.3 s: the clang, the tier's sting) and the reveal (Eric, Dec 17: no card, one centered column: the tier big with a light sweeping across it, the etching's row, under it one line of what it counts (`etchingWhat`, Dec 17), the item, its name and description, Done; 1.4 zoom on a 740-820 px tall computer window, else 1.5). Later or Escape before the
     forging keeps the forge.
   - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "SCORESHEET 3/3", the crate's one "In game"): the Locker's preview,
     each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). **Tiles:** the corner mark
