@@ -44,11 +44,14 @@ export async function e2eWorker(url: URL, env: E2eSqlEnv & { ASSETS?: Fetcher })
   if (url.pathname !== "/api/e2e/sw.js" || !env.ASSETS || !e2eSqlAllowed(env.E2E_SQL, url.searchParams.get("key"))) return null;
   const version = url.searchParams.get("version") ?? "";
   if (!/^brc-[0-9a-f]{12}$/.test(version)) return Response.json({ message: "No version" }, { status: 400 });
-  const sw = await (await env.ASSETS.fetch(new URL("/sw.js", url))).text();
+  const real = await env.ASSETS.fetch(new URL("/sw.js", url));
+  const sw = await real.text();
   const files = (JSON.parse(/const FILES = (\[.*?\]);/s.exec(sw)?.[1] ?? "[]") as string[]).filter((f) => !f.startsWith("/assets/"));
   const gone =
     "const NET = fetch;\n" +
     'self.fetch = (r, o) => (/^\\/assets\\/.*\\.(js|css)$/.test(new URL(typeof r === "string" ? r : r.url, location.href).pathname) ? Promise.resolve(new Response("", { status: 404 })) : NET(r, o));\n';
   const body = gone + sw.replace(/const VERSION = "[^"]*";/, `const VERSION = "${version}";`).replace(/const FILES = \[.*?\];/s, `const FILES = ${JSON.stringify(files)};`);
-  return new Response(body, { headers: { "content-type": "text/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-store" } });
+  // (Its policy is the real worker's, from the build's _headers: the Worker's own (security-headers.ts `secured`) would let it fetch nothing.)
+  const csp = real.headers.get("content-security-policy");
+  return new Response(body, { headers: { "content-type": "text/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-store", ...(csp ? { "content-security-policy": csp } : {}) } });
 }

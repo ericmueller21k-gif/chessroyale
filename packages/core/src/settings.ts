@@ -4053,6 +4053,23 @@ export const APP_CACHE = {
 } as const;
 
 /**
+ * The security headers every response carries (Dec 17; server/src/security-headers.ts, docs/areas/ops.md "Security headers"): the app's
+ * pages and files through the `_headers` file the build writes, the Worker's own answers through `secured`.
+ */
+export const SECURITY_HEADERS = {
+  /**
+   * How long a browser keeps to HTTPS for this site and every subdomain (Strict-Transport-Security, seconds): one year. Never `preload`
+   * here: that list is one-way and Eric's to choose.
+   */
+  hstsMaxAgeSeconds: 31_536_000,
+  /**
+   * The hosts the game's sockets connect to, named in the policy beside 'self': Safari hasn't always counted a wss: socket to the page's
+   * own host as 'self' (WebKit bug 201591). Other hosts (a local server, staging) rely on 'self' alone.
+   */
+  socketHosts: ["hunchess.com", "www.hunchess.com"],
+} as const;
+
+/**
  * The front door (home, queue, profiles): the live line's timing and the queue's show. (A rating's own names, RATING_RANKS
  * "Novice … Transcendent", were retired on Oct 28, 2026: the rank shown everywhere is ranked 1 v 1's tier, RANKED_1V1.)
  * See DECISIONS.md, "The front door".

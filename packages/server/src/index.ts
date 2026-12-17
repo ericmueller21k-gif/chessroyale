@@ -10,6 +10,7 @@ import { forgetKept, handleEventsApi } from "./events-api.ts";
 import { eventsCron } from "./events-cron.ts";
 import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
+import { secured } from "./security-headers.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -119,15 +120,20 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 
 export default {
-  /** Every request: an error anywhere in it is logged and counted (problems.ts), and the answer is a plain 500. */
+  /**
+   * Every request: an error anywhere in it is logged and counted (problems.ts), and the answer is a plain 500. Every answer but a socket's
+   * carries the security headers (security-headers.ts `secured`; Dec 17).
+   */
   async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
+    let res: Response;
     try {
-      return await handle(request, rawEnv, ctx);
+      res = await handle(request, rawEnv, ctx);
     } catch (e) {
       const url = new URL(request.url);
       serverError(rawEnv, { kind: "fetch", route: routeOf(request.method, url.pathname), code: codeInPath(url.pathname) }, e, (p) => ctx.waitUntil(p));
-      return json({ message: "Something went wrong. Try again." }, 500);
+      res = json({ message: "Something went wrong. Try again." }, 500);
     }
+    return res.status === 101 || res.webSocket ? res : secured(res);
   },
 
   /**
