@@ -16,8 +16,8 @@ import { SquadsMatchScreen } from "./SquadsMatch.tsx";
 import { TokenBreakdown } from "../components/SquadsBlocks.tsx";
 import { MercenaryShop } from "../components/MercenaryShop.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
-import { SIDE_PANEL } from "../components/SquadsParts.tsx";
-import { CROWD_FRAME, FlagIcon, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { SQ_FRAME } from "../components/SquadsParts.tsx";
+import { FlagIcon, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -175,8 +175,8 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
     }),
     [lobby, client.myId],
   );
-  // (A computer's frame, Nov 26: the column under the cards is the lobby's votes, to the board's foot.)
-  const framed = useMedia(CROWD_FRAME);
+  // (A computer's frame, Nov 26: the column under the cards is the lobby's votes, to the board's foot. Squads' own query, Dec 17.)
+  const framed = useMedia(SQ_FRAME);
   const view: VoteView = { ...vote, votes: vote.votes.map((v) => ({ playerId: v.playerId, option: v.option, at: v.at, side: "w" as const, ...(v.joined ? { joined: true as const } : {}) })) };
   return (
     <VoteScreen
@@ -193,7 +193,7 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
           </button>
         ) : undefined
       }
-      frame
+      frame={framed || undefined}
       below={
         <>
           <StandingsStrip client={client} onLeave={onLeave} exit={exit} />
@@ -445,7 +445,7 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
 
 /** The phases after the waiting room, framed: the standings beside them on a computer. */
 export function SquadsScreen({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
-  const side = useMedia(SIDE_PANEL);
+  const side = useMedia(SQ_FRAME);
   const lobby = client.lobby;
   if (!lobby) return <div class="screen center"><p class="muted">Connecting…</p></div>;
   // You resigned (or are resigning): your record and what next, whatever the lobby does meanwhile.

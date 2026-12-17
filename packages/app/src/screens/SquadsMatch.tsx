@@ -6,11 +6,11 @@ import { matchClockLine, minutesName, tokenLines, type Colour, type Side, type S
 import { Board, type Arrow } from "../components/Board.tsx";
 import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
-import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } from "../components/MatchMenu.tsx";
+import { COMPUTER_LAYOUT, MatchMenu, SwitchRow, type MatchExit } from "../components/MatchMenu.tsx";
 import { SlotIdle } from "../components/SlotIdle.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { ShadeMoves, type ShadeMove } from "../components/ShadeMoves.tsx";
-import { ClockText, Member, SquadTag, SquadsBoards, StandingsStrip, Watchers, shownTurn, useNow } from "../components/SquadsParts.tsx";
+import { ClockText, Member, SQ_FRAME, SquadTag, SquadsBoards, StandingsStrip, Watchers, shownTurn, useNow } from "../components/SquadsParts.tsx";
 import { testParams } from "../test-switches.ts";
 import { BlockArrows, BlockPicker, ChipIcon, LockIcon, PickTags, SquadResources, TokenBreakdown, squareAt } from "../components/SquadsBlocks.tsx";
 import { Coins, ItemIcon, KitIcons } from "../components/MercenaryShop.tsx";
@@ -652,7 +652,7 @@ function MatchView({
   }, [banner?.at]);
   const sideTag = (s: Side) => <SquadTag id={m.sides[s].squadId} you={s === mySide} />;
   const computer = useMedia(COMPUTER_LAYOUT);
-  const framed = useMedia(CROWD_FRAME);
+  const framed = useMedia(SQ_FRAME);
   const turnBox = m.format === "relay" ? <TurnOrderBox client={client} m={m} board={boardId} computer={computer} onRow={canShow ? onShow : null} shownPly={history.browsing ? history.ply : null} /> : null;
   return (
     <div class={`screen game sq-game sq-${m.format}${m.round === 2 ? " sq-is-final" : ""}`}>

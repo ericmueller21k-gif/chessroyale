@@ -34,8 +34,16 @@ import { Glyph } from "./Glyph.tsx";
  * of the whole table), every board in the lobby as tiny boards, and the bracket.
  */
 
-/** Where the standings are a side panel (a computer); below it, a strip (a phone). The stylesheet's line too. */
-export const SIDE_PANEL = "(min-width: 1100px) and (min-height: 600px)";
+/**
+ * Squads' frame on a computer (board-size.css, "Squads' frame", the same query): the standings a column beside the board, the board by
+ * the window's height less 92 px. Elsewhere the standings are a strip (a phone, a tablet upright, a window under it). It starts only where
+ * its board is at least the layout under it gives (Dec 17: at 1100 × 700 the frame's was 320 px and the 1099 px window's 448): the frame's
+ * board is the window's width less 776 px, the other's its height less 250, so from the height plus 534 px (526 and the frame's 8 px
+ * step). A tablet on its side, laid out as the laptop (tablet-across.ts), keeps the frame. docs/decisions/2026-12-17-squads-frame-start.md.
+ */
+export const SQ_FRAME =
+  "(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 534px)), " +
+  "(min-width: 1100px) and (min-height: 600px) and (pointer: coarse) and (orientation: landscape) and (min-width: 1366px)";
 
 /** Now, every `ms` (the clocks: ten times a second, without redrawing the whole screen). */
 export function useNow(ms = 100, active = true): number {
@@ -182,7 +190,7 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
   const [open, setOpen] = useState(false);
   const lobby = client.lobby;
   // (Not where the side panel shows them: every Squads screen is in the arena, which has it there.)
-  const hidden = useMedia(SIDE_PANEL);
+  const hidden = useMedia(SQ_FRAME);
   const clocks = useClocks(client, !hidden);
   if (hidden || !lobby || !lobby.squads.length) return null;
   const mine = client.mySquad?.id ?? null;
