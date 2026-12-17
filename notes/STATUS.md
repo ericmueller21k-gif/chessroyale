@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:10 UTC (2)
+- Eric's ride picks: vacuum B, skateboard B, rocket A, carpet A. Helper session_01JuCWRrvezRc7bMphQ6TTz9 switching #1458; merge on green after.
+- Eric on #1463: board smaller (~75-80%), pawns a bit bigger, a clear buffer above the button row. Helper session_01JuCWRuYbXwjcvPpimRCffq; send Eric its key-size sheet, then merge on green.
+
 ## Dec 17, 20:10 UTC
 - Eric OK'd #1462 (eric.md sharp rule reworded, nearest down to half) and #1463 (desktop-board guard reaching the 1v1 bot game). Both merge on green, 0 flaky.
 - #1464 opened: friends list-load race (the #1451 flake). #1451 merges after it.
