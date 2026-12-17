@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { fenAfter } from "@chessroyale/chess";
 import { bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
-import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
-import { overShots, showing } from "../src/components/BossCharacter.tsx";
+import { BOSS_KITS, bossKit, placeFacing } from "../src/characters/kits.ts";
+import { overShots, resultFigures, showing } from "../src/components/BossCharacter.tsx";
+import { lineupRoom } from "../src/components/EndScreen.tsx";
+import { drawnBox } from "../src/screens/TowerBar.tsx";
 import { spriteFrameAt } from "../src/components/BossEffect.tsx";
-import { BOSS_ROSTER, bossInfo } from "@chessroyale/core";
+import { BOSS_ROSTER, END_SCREEN, bossInfo } from "@chessroyale/core";
 
 const kit = bossKit("Boingo the Clown")!;
 const state = (moves: string[], over: Partial<BeatState> = {}): BeatState => ({
@@ -191,5 +193,45 @@ describe("every boss's tower-floor end screen plays the battle's end beat: his d
         expect({ anim: a.anim, frame: looped ? 0 : a.frame }, `${result} at ${t}`).toEqual({ anim: b.anim, frame: looped ? 0 : b.frame });
       }
     }
+  });
+});
+
+// (Dec 17: those end beats reach past the idle the lineup places him by: Ginger's victory 37 px up into the XP line, Don Dough's 39 px right.)
+describe("a tower floor's lineup keeps room for every frame its bosses' end beats draw, around the place and size their idles give them", () => {
+  (globalThis as { ImageData?: unknown }).ImageData ??= class {
+    constructor(
+      readonly data: Uint8ClampedArray,
+      readonly width: number,
+      readonly height: number,
+    ) {}
+  };
+  const box = { w: 220, h: 104 }; // (EndScreen.tsx `LINEUP`: his idle stands centered on its floor, fit to END_SCREEN.frontBoss.)
+  it.each(Object.keys(BOSS_KITS))("%s in front", (name) => {
+    const kit = BOSS_KITS[name]!;
+    const idleName = kit.anims.idle ?? "idle";
+    const idle = drawnBox(name, kit.ch, idleName);
+    const s = Math.min(END_SCREEN.bossMaxScale, END_SCREEN.frontBoss.w / (idle.right - idle.left), END_SCREEN.frontBoss.h / (idle.bottom - idle.top));
+    const turned = placeFacing(kit, kit.ch, "results").mirror;
+    for (const [tone, over] of [["win", "crowd"], ["loss", "boss"], ["draw", "draw"]] as const) {
+      const room = lineupRoom([name], tone);
+      // (Every frame he shows: the idle's box placed at its spot, each drawn pixel's column turned about it as `.es-mirror` turns him.)
+      const left = box.w / 2 - ((idle.right - idle.left) * s) / 2;
+      const top = box.h - (idle.bottom - idle.top) * s;
+      for (const a of resultFigures(kit, over)) {
+        const f = drawnBox(name, kit.ch, a);
+        const [l, r] = turned ? [idle.right + idle.left - f.right, idle.right + idle.left - f.left] : [f.left, f.right];
+        expect(left + (l - idle.left) * s, `${tone} ${a} left`).toBeGreaterThanOrEqual(-room.left);
+        expect(left + (r - idle.left) * s, `${tone} ${a} right`).toBeLessThanOrEqual(box.w + room.right);
+        expect(top + (f.top - idle.top) * s, `${tone} ${a} top`).toBeGreaterThanOrEqual(-room.top);
+        expect(top + (f.bottom - idle.top) * s, `${tone} ${a} bottom`).toBeLessThanOrEqual(box.h + room.bottom);
+      }
+      // (Only room: nothing his beat doesn't reach. His idle alone needs none, so a boss whose beat stays inside it keeps the lineup's box.)
+      if (resultFigures(kit, over).every((a) => a === idleName)) expect(room, tone).toEqual({ top: 0, bottom: 0, left: 0, right: 0 });
+    }
+  });
+  it("the two that reach farthest get it: Ginger's victory over the lineup, Don Dough's too, his two behind him included", () => {
+    expect(lineupRoom(["Ginger"], "loss").top).toBeGreaterThanOrEqual(30);
+    expect(lineupRoom(["Don Dough", "Tiger", "Timber"], "loss").top).toBeGreaterThanOrEqual(lineupRoom(["Don Dough"], "loss").top);
+    expect(lineupRoom(["Don Dough"], "loss").top).toBeGreaterThanOrEqual(24);
   });
 });
