@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:13 Dec 17
+- Eric: snowy Chess Town button on home (day/dusk/night looks) only while town SNOW is on (Nov 30-Feb 27). Helper session_01JuCWRuxkqGLSPqS7bRz6hs, branch claude/home-town-snow.
+
 ## 22:12 Dec 17
 - Solo bot party (Job 2) opened as #1485 (contains #1477; merge #1477 first). Calls: rating-calibrated bot pick (not Maia: too slow on phones), picked boss kept, sliders greyed, 600-2400. Review helper session_01JuCWRv27kW3ZFVrEALT9uD (read-only). Server boss-party routes left unused: follow-up.
 - Tower end anims #1465 fixed (56d3d328, helper archived), body patched; rerun after #1484.
