@@ -161,8 +161,8 @@ Coin packs aren't on sale on `main`, because `PAYMENTS.live` is `false` (`packag
 Players can trade only when `TRADES.enabled` is on (`packages/core/src/settings.ts`, line 5283). It's off on `main`, so only admins can trade today. Check that setting first. A trade report may mean the setting has changed, or that the trade was between admins.
 
 1. Rest trades with `PAUSE_TRADES` = `1`. Every change to a trade answers that trading is resting, "Trading is resting for a bit. Back soon." Open trades can still be looked at, and nothing moves (`packages/server/src/trades-api.ts`, line 57; `docs/areas/ops.md`, "Kill switches").
-2. Get the details from the player: the other account, the time, and the items. `main` has no admin page or route that lists trades (see Gaps), so the lookup is a database query that Eric runs.
-3. Don't change trade records by hand. No code on `main` moves items back after a trade, so a bad trade stays as it is until Eric decides what to do (see Gaps).
+2. Get the details from the player: the other account, the time, and the items. Find the account on `/admin/payments`. Its page lists the account's newest 50 trades, each with a link to the trade's own page (`packages/server/src/payments-admin.ts`, `tradeRows`, `tradePage`).
+3. Don't change trade records by hand. To undo a bad trade, open the trade's page and use Reverse, with a reason. The page says what each side gets back and warns when one side can't get a copy back. If later trades moved the items on, it names the newest one, which must be reversed first. Returned items wait 7 days to trade again (`TRADES.receivedDays`). Reversing is an admin action, so Eric approves it (`docs/areas/shop.md`, "Reversing a trade").
 4. Tell Eric the accounts, the time and the items, and that trades are paused.
 5. Delete `PAUSE_TRADES` once the cause is clear.
 
@@ -237,8 +237,8 @@ These are needed by the playbooks above and aren't on `main`. Each one is a real
 
 1. **D1 restore.** No restore script, no written steps and no staging drill. `ROADMAP.md`, "Launch readiness," item 6.
 2. **Gradual and canary deploys.** Not built. A deploy replaces the live version at once, with no split between versions. `wrangler.jsonc` has no gradual rollout setting. `ROADMAP.md`, item 6.
-3. **Trade reversal.** No code on `main` moves items back after a bad trade.
-4. **Trade lookup.** No admin page or route lists trades. `packages/server/src/admin.ts`, `ops-admin.ts` and `payments-admin.ts` don't have one.
+3. **Trade reversal.** Built (Dec 17, #1448): see "A scam trade" above.
+4. **Trade lookup.** Built with it: an account's page on `/admin/payments` lists its trades.
 5. **Ending one account's sessions without a ban.** Only the owner's "Sign out everywhere" calls `endAllSessions` (`packages/server/src/api.ts`, line 1452).
 6. **A written support process.** `support@hunchess.com` takes appeals and ban emails. Nothing on `main` says who reads it, how fast, or what they answer.
 7. **A monitoring token for AI sessions.** `ROADMAP.md`, "Only Eric can do," asks Eric for a read-only Cloudflare token. The repository can't show whether one exists.
