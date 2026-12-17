@@ -883,7 +883,7 @@ below):
   docs/decisions/2026-10-24-boss-bar-same.md): one bar, 99 px tall, and one figure box (58 px wide, the bar's content tall) for
   every boss, its feet on one baseline. **Each boss as tall as the bar** (Eric, Nov 12: "every boss as tall as their container… the
   height, minus a few pixels… just shove over his name and stuff"; docs/decisions/2026-11-12-boss-card-height.md): `barScale` (kits.ts)
-  is the largest hundredth at which every frame it rests in (its loops but the victory, the last frame of each one-shot) reaches no
+  is the largest hundredth at which every frame it rests in (its loops but the victory and its `victoryLoop`, the last frame of each one-shot) reaches no
   higher than `BAR_TOP_GAP` (3 px) under the bar's top, in its own proportions; `barShift`, the least sideways shift that keeps it 2 px
   inside the bar's left edge; `barName`, the least move right of the name column that keeps it 2 px clear. All three are measured from
   the art (`packages/app/test/bar-fit.ts`; `npx tsx scripts/bar-fit.ts` prints them after a change to a drawing or to the gap).
@@ -930,7 +930,9 @@ below):
 - **Same for everyone online:** what a boss does and says on screen comes only from the shared match state
   (`boss-beats.ts`): one-shot animations play once per moment from when the device first saw it, loops run by the
   clock, lines are picked by a hash of the moment. No new protocol for a boss's looks (Hollow's `lights`, a field of
-  his view, is the one exception: below).
+  his view, is the one exception: below). **A victory's sounds play once (Dec 17):** every `victory` is a one-shot with its cues
+  (sprite.ts `cuedOnce`), its kit resting in `loops.victory: "victoryLoop"`, the same frames looping silent (`silentLoop`); a loop with cues
+  replayed them, and a haptic, every cycle. Guard: boss-character.test.ts, every kit. [decision](../decisions/2026-12-17-silent-victory-loops.md)
 - **Hollow's ten bulbs in Boss alone** (Eric, Nov 5; [decision](../decisions/2026-11-05-hollow-bulbs.md)): his strand of ten
   (`lifeStrand`, his lights' colors) in the boss bar's free room (`HOLLOW_UI.barProp`); a wrong move into the dark puts one
   out (`out<n>`, `hollowFizz`), the dock says "Bulb out · 9 left" and he taunts (`HOLLOW_LINES.misplay`, `hollowTaunt`, also in a
