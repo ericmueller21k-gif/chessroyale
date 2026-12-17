@@ -399,10 +399,14 @@ export async function questStatements(
   return [...out, ...ops.flatMap(opStatements)];
 }
 
-/** The quests a game completed, as the ledger has them (their legs name the game): a replay answers the same. */
+/**
+ * The quests a game completed, as the ledger has them (their XP legs name the game; every leg of those ops is read, the Item Forger's
+ * Forge and Forge Crate too, Dec 17): a replay answers the same.
+ */
 export async function questsPaidBy(sql: Sql, me: LedgerAccount, game: string): Promise<QuestPaid[]> {
   const rows = await sql.all<{ op_id: string; asset_kind: string; n: number }>(
-    "SELECT op_id, asset_kind, SUM(delta) AS n FROM ledger WHERE account = ? AND source_id = ? AND reason = 'quest' GROUP BY op_id, asset_kind ORDER BY op_id",
+    `SELECT op_id, asset_kind, SUM(delta) AS n FROM ledger WHERE account = ?1 AND reason = 'quest'
+     AND op_id IN (SELECT op_id FROM ledger WHERE account = ?1 AND source_id = ?2 AND reason = 'quest') GROUP BY op_id, asset_kind ORDER BY op_id`,
     me.account,
     game,
   );

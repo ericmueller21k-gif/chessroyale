@@ -244,7 +244,9 @@ export function readRewards(x: unknown): XpRewards | undefined {
         if (typeof v.quest !== "string" || typeof v.name !== "string") return [];
         // (A daily's drop, Nov 26: kept only when there was one.)
         const drop = { ...(whole(v.boost) ? { boost: whole(v.boost) } : {}), ...(whole(v.crateBonus) ? { crateBonus: whole(v.crateBonus) } : {}) };
-        return [{ quest: v.quest, name: v.name, xp: whole(v.xp), crates: whole(v.crates), keys: whole(v.keys), ...drop }];
+        // (The Item Forger's, Dec 17.)
+        const forge = { ...(whole(v.forges) ? { forges: whole(v.forges) } : {}), ...(whole(v.forgeCrates) ? { forgeCrates: whole(v.forgeCrates) } : {}) };
+        return [{ quest: v.quest, name: v.name, xp: whole(v.xp), crates: whole(v.crates), keys: whole(v.keys), ...drop, ...forge }];
       })
     : [];
   if (quests.length) r.quests = quests;

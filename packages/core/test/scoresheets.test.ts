@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_COPY_PREFIX,
+  CRATE_RIDES,
   CRATE_SLOT,
+  FORGE_CRATE_ID,
+  MYTHIC_CRATE,
+  forgeCrateItems,
+  itemDef,
+  rollForgeCrate,
   ETCHINGS,
   ETCH_TIERS,
   HUNCHESS_RIDES,
@@ -243,5 +249,39 @@ describe("trades: a forged copy waits, a no-trade copy never goes (copyTradeable
   });
   it("a copy marked no_trade is never tradeable", () => {
     expect(copyTradeableAt({ ...base, noTrade: true }, [])).toBeNull();
+  });
+});
+
+describe("the Forge Crate (the Item Forger quest's, part 4)", () => {
+  it("holds every forgeable Legendary and Mythic item the crates give, never a ride, a Welcome item or the Mythic Crate's secret prize", () => {
+    const pool = forgeCrateItems();
+    expect(pool.length).toBeGreaterThan(5);
+    for (const def of pool) {
+      const d = itemDef(def)!;
+      expect(["legendary", "mythic"]).toContain(d.tier);
+      expect(d.slot).not.toBe("ride");
+      expect(CRATE_RIDES).not.toContain(def);
+      expect(forgeable(def, { id: "x", crate: FORGE_CRATE_ID, fischer: false })).toBe(true);
+    }
+    expect(pool).not.toContain(MYTHIC_CRATE.prize!.item);
+    expect(new Set(pool).size).toBe(pool.length);
+    // (Every Legendary and Mythic of the crates is in it but the secret prize and rides.)
+    expect(MYTHIC_CRATE.items.filter((d) => !pool.includes(d)).every((d) => d === MYTHIC_CRATE.prize!.item || itemDef(d)!.slot === "ride")).toBe(true);
+  });
+  it("its roll: one of them evenly, a color (and a second for a two-color item), a purity and a seed; never the top spin", () => {
+    const pool = forgeCrateItems();
+    const seen = new Map<string, number>();
+    const rng = mulberry32(7);
+    for (let i = 0; i < pool.length * 400; i++) {
+      const r = rollForgeCrate(rng);
+      expect(r.fischer).toBe(false);
+      expect(r.blemish).toBeGreaterThanOrEqual(0);
+      expect(!!r.color2).toBe(itemDef(r.def)!.colors === 2);
+      seen.set(r.def, (seen.get(r.def) ?? 0) + 1);
+    }
+    expect([...seen.keys()].sort()).toEqual([...pool].sort());
+    for (const n of seen.values()) expect(n).toBeGreaterThan(300);
+    expect(rollForgeCrate(() => 0).def).toBe(pool[0]);
+    expect(rollForgeCrate(() => 0.9999).def).toBe(pool[pool.length - 1]);
   });
 });

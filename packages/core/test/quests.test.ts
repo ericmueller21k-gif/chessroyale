@@ -74,3 +74,14 @@ describe("quests' rules", () => {
     expect(rewardLines(r, "Winter Crate · Series 1").quests).toEqual(["Quest done: Regular +1,500\u00a0XP · +1 Winter Crate · +1 crate key"]);
   });
 });
+
+describe("the Item Forger (Dec 17, scoresheets part 4)", () => {
+  it("Play 5 games, any finished game; 250 XP, a Forge and the Forge Crate; never dealt from the pools; its line names them", () => {
+    expect(QUESTS.forger).toMatchObject({ id: "item-forger", name: "Item Forger", goal: "Play 5 games", target: 5, counts: "any", xp: 250, forges: 1, forgeCrates: 1, icon: { kind: "forge" } });
+    expect(questDef("item-forger")).toBe(QUESTS.forger);
+    expect([...QUESTS.daily, ...QUESTS.weekly].some((q) => q.id === QUESTS.forger.id)).toBe(false);
+    expect(questCounts(QUESTS.forger.counts, { mode: "squads", won: false, ms: 60_000 })).toBe(true);
+    const r = readRewards({ crate: "winter-1", daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [], quests: [{ quest: "item-forger", name: "Item Forger", xp: 250, crates: 0, keys: 0, forges: 1, forgeCrates: 1 }] });
+    expect(rewardLines(r!, "Winter Crate").quests).toEqual(["Quest done: Item Forger +250\u00a0XP · +1 Forge · +1 Forge Crate"]);
+  });
+});
