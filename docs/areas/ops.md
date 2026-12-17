@@ -1,6 +1,6 @@
 # Ops: hosting, deploy, capacity and limits
 
-Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
+Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbooks and the launch-day list are in `RUNBOOK.md` and `docs/launch-checklist.md`.
 
 ## How it works today
 
