@@ -117,6 +117,7 @@ import type { ItemLook } from "@chessroyale/core";
 import type { BotGameAsk } from "./TownPage.tsx";
 import "./town.css";
 import { chunk, setPlace, takePlace } from "../stale.ts";
+import { game } from "../lazy-game.ts";
 import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 
 const CHIPS = TOWN_FEEL.maxChips;
@@ -1310,6 +1311,13 @@ export function TownScreen({
   useLayoutEffect(() => {
     if (card) ctl.current?.placeCard();
   }, [card]);
+  // A table's card: play is next (its Casual or Ranked), so the match's screens load now, as home's play buttons have them (lazy-game.ts,
+  // docs/decisions/2026-11-17-match-chunk-on-intent.md). Loaded only on Ranked's tap, its search over the town stood empty until they
+  // were in: seconds on a busy runner (e2e town-ranked, Dec 17).
+  const tableCard = card?.kind === "table";
+  useEffect(() => {
+    if (tableCard) void game.preload();
+  }, [tableCard]);
   // A person's card (a bot's; a real player's), or the bot waiting at a table's (a bot from BOTS: its name and rating).
   const person = card?.kind === "person" ? (people?.[card.i] ?? null) : null;
   const bot = person ? person.bot : card?.kind === "table" && card.bot !== undefined ? people?.[card.bot]?.bot : null;
