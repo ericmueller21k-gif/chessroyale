@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 15:57Z: Neon round 1
+Neon's findings saved: notes/review/neon-1448/1449/1451.md (+neon-readme). Fable helper session_01JuCWRvr2oRU2HLo8RB83PR fixing #1448 (xhigh; also the xp.spec.ts:467 flake). Next, one at a time: #1449, then #1451. Waiting on Neon for packets 4, 5, 6a–6d. Nothing merged.
+
 ## Dec 17, 10:40Z: all nine PRs green (#1448 has 1 unrelated flaky: xp.spec:467). Packets SENT to Eric (notes/review/README.md is the index). Safety trigger disabled. Waiting on Eric/Neon's findings → a fresh Fable helper fixes. Nothing merged.
 
 ## Dec 17, 09:50Z: ALL SIX ITEMS BUILT (#1447-#1455), none merged; morning: send Eric notes/review/*, Neon reviews, a fresh helper fixes.
