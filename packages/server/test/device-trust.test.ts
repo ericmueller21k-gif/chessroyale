@@ -321,11 +321,12 @@ describe("Squads: seats and the shared answers", () => {
     C.L.core.message(C.ids[0]!, { t: "botTop", id: C.lead.id, top: a });
     C.L.core.message(C.ids[1]!, { t: "botTop", id: C.lead.id, top: b });
     const req = C.L.server.find((r) => r.id === C.lead.id)!;
-    // The server only scores the devices' moves (the ROADMAP's next step: its own top moves) ...
-    expect(req.moves.some((m) => real.includes(m))).toBe(false);
-    C.L.core.serverAnswered(C.lead.id, req.moves.map((move, i) => ({ move, expected: 0.3 - i * 0.01 })));
+    // The server picks its own top moves too (Dec 17, ROADMAP "Launch readiness" 7: its quick look's best that neither device listed) ...
+    expect(req.moves.some((m) => real.includes(m))).toBe(true);
+    C.L.core.serverAnswered(C.lead.id, req.moves.map((move, i) => ({ move, expected: real.includes(move) ? 0.8 : 0.3 - i * 0.01 })));
     expect(C.lead.how).toBe("server");
-    // ... so its verdict settles this job and goes no further: another lobby asks its own devices.
+    expect(real).toContain(C.lead.top![0]!.move);
+    // ... and its verdict settles this job and goes no further: another lobby asks its own devices.
     const D = firstTurn();
     const same = D.L.core.allMatches().flatMap((m) => Object.values(m.half?.work ?? {})).filter((j) => j.fen === C.lead.fen);
     expect(same.length).toBeGreaterThan(0);

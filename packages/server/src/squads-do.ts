@@ -19,7 +19,7 @@ import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin } from "./admin.ts";
-import { serverScoreAt } from "./engine.ts";
+import { serverJudgeAt } from "./engine.ts";
 import { countCall } from "./ops.ts";
 import { LiveReporter } from "./live.ts";
 import { liveHub } from "./live-hub.ts";
@@ -309,10 +309,13 @@ export class SquadsLobby extends DurableObject<Env> {
     return { failed: !!done.failure, waiting: !done.failure && rec.rewardQueue.length > 0 };
   }
 
-  /** The engine server's verdict on bot work two devices disagreed about. */
+  /**
+   * The engine server's verdict on bot work two devices disagreed about, or its numbers for a lone party's answer sampled (more than the
+   * container's 8 moves: searched in groups that share the first, the answer's best, and merged: engine.ts serverJudgeAt).
+   */
   private async serve(req: SquadsServerRequest) {
     const t = Date.now();
-    const moves = await serverScoreAt(this.env, req.fen, req.moves, req.nodes).catch(() => null);
+    const moves = await serverJudgeAt(this.env, req.fen, req.moves, req.nodes, "match").catch(() => null);
     console.log(`squads engine verdict: ${req.id} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
     if (!this.record) return;
     const core = this.core();

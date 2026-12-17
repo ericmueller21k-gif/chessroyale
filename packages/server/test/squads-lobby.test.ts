@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FRONT_DOOR, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
+import { ENGINE_SERVER, FRONT_DOOR, JUDGES, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
+import type { MoveScore } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, blackDraws, dutyOf, halfDuties, squadsLegalMoves, squadsVotes, type NetSquadsMatch } from "@chessroyale/chess/squads";
-import { parseTestClock, partiesFit, squadsClosing, squadsTestAllowed, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
-import { fallbackTop } from "../src/squads-bots.ts";
+import { parseTestClock, partiesFit, squadsClosing, squadsTestAllowed, testLobbyOptions, type JudgeJob, type LiveMatch } from "../src/squads-lobby.ts";
+import { fallbackTop, loneMovesOf } from "../src/squads-bots.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
 /**
@@ -694,13 +695,86 @@ describe("squads lobby: bots' engine work on players' devices", () => {
     L.core.message(ids[0]!, { t: "botTop", id: job.id, top: good });
     L.core.message(ids[1]!, { t: "botTop", id: job.id, top: bad });
     const req = L.server.find((r) => r.id === job.id)!;
-    expect(req.moves.length).toBeLessThanOrEqual(8);
+    // (Both lists and the server's own quick look's moves, at most two of the container's groups: engine.ts serverJudgeAt.)
+    expect(req.moves.length).toBeLessThanOrEqual(2 * ENGINE_SERVER.movesMax - 1);
     expect(req.moves).toContain(good[0]!.move);
     expect(req.moves).toContain(bad[0]!.move);
     L.core.serverAnswered(job.id, good.filter((m) => req.moves.includes(m.move)));
     expect(jobOf(L, job.id)?.how).toBe("server");
     expect(L.core.record.devices[ids[1]!]!.strikes).toBe(1);
     expect(L.core.record.devices[ids[0]!]!.strikes).toBe(0);
+  });
+
+  it("the engine server picks its own top moves: a verdict also asks the quick look's moves neither device listed, and can name one (ROADMAP, Launch readiness 7)", () => {
+    const { L, ids, jobs } = withDevices(2, { server: true });
+    const job = jobs(ids[0]!)[0]!;
+    // Both devices leave out the quick look's best move (two lists of the rest, disagreeing).
+    const all = fallbackTop(job.fen, 40);
+    const rest = all.slice(1, 1 + job.n);
+    L.core.message(ids[0]!, { t: "botTop", id: job.id, top: rest });
+    L.core.message(ids[1]!, { t: "botTop", id: job.id, top: rest.map((m, i) => ({ ...m, expected: i === 0 ? Math.min(1, m.expected + 0.2) : m.expected })) });
+    const req = L.server.find((r) => r.id === job.id)!;
+    expect(req.moves[0]).toBe(rest[0]!.move);
+    expect(req.moves).toContain(all[0]!.move);
+    expect(req.moves.filter((m) => !rest.some((x) => x.move === m)).length).toBe(SQUADS_LOBBY.botWork.loneExtra);
+    // The server finds the left-out move best: the verdict (the bots' top moves) leads with it.
+    L.core.serverAnswered(job.id, req.moves.map((move) => ({ move, expected: move === all[0]!.move ? 0.9 : 0.4 })));
+    expect(jobOf(L, job.id)).toMatchObject({ how: "server" });
+    expect(jobOf(L, job.id)!.top![0]!.move).toBe(all[0]!.move);
+  });
+
+  describe("a token's or a brilliant's verdict on one party's word is spot-checked on the engine server (PR #601's delta review, minor 3)", () => {
+    /** A token's verdict job, settled on device D0's word alone, due now in a live match. */
+    function lone(server = true) {
+      const { L, ids } = withDevices(2, { server });
+      const lm = L.core.allMatches().find((m) => m.half)!;
+      const fen = lm.m.boards[0]!.fen;
+      const top = fallbackTop(fen, SQUADS.bots.candidates);
+      const job: JudgeJob = { id: `${lm.key}/t/99`, fen, devices: [], sentAt: L.now, answers: {}, index: 99, notBefore: L.now, how: "one", top, by: [ids[0]!] };
+      (lm.judge ??= {})[99] = job;
+      L.core.alarm();
+      return { L, ids, lm, job, top, req: L.server.find((r) => r.id === `${job.id}~spot`) };
+    }
+    /** The server's numbers: the answer's moves as listed, and the first move it left out `better` above its best. */
+    const numbers = (req: { moves: string[] }, top: MoveScore[], better: number): MoveScore[] => {
+      const left = req.moves.find((m) => !top.some((t) => t.move === m))!;
+      const low = Math.min(...top.map((m) => m.expected));
+      return [...top.map((m) => ({ move: m.move, expected: m.expected - low })), { move: left, expected: top[0]!.expected - low + better }];
+    };
+
+    it("its verdict waits for the check (the answer's moves and the quick look's); the server's numbers decide; a gross lie strikes the device", () => {
+      const { L, ids, lm, job, top, req } = lone();
+      expect(req).toBeDefined();
+      expect(req!.moves).toEqual(loneMovesOf(job.fen, top));
+      expect(req!.moves.length).toBe(top.length + SQUADS_LOBBY.botWork.loneExtra);
+      expect(lm.judge?.[99]).toBe(job);
+      L.core.serverAnswered(`${job.id}~spot`, numbers(req!, top, JUDGES.soloBlame / 100 + 0.05));
+      expect(job.how).toBe("server");
+      expect(job.top![0]!.move).not.toBe(top[0]!.move);
+      expect(L.core.record.devices[ids[0]!]!.strikes).toBe(1);
+      expect(L.core.record.devices[ids[1]!]!.strikes).toBe(0);
+      // Given now (the reveal is over): the job is done.
+      expect(lm.judge?.[99]).toBeUndefined();
+    });
+
+    it("within the line: the server's numbers still decide, nobody struck", () => {
+      const { L, ids, job, top, req } = lone();
+      L.core.serverAnswered(`${job.id}~spot`, numbers(req!, top, JUDGES.soloBlame / 100 - 0.05));
+      expect(job.how).toBe("server");
+      expect(L.core.record.devices[ids[0]!]!.strikes).toBe(0);
+    });
+
+    it("no answer within spotWaitMs: the device's answer stands; no engine server: nothing asked, given at once", () => {
+      const { L, lm, job } = lone();
+      L.advance(SQUADS_LOBBY.botWork.spotWaitMs - 1_000);
+      expect(lm.judge?.[99]).toBe(job);
+      L.advance(2_000);
+      expect(lm.judge?.[99]).toBeUndefined();
+      expect(job.how).toBe("one");
+      const off = lone(false);
+      expect(off.req).toBeUndefined();
+      expect(off.lm.judge?.[99]).toBeUndefined();
+    });
   });
 
   it("with no engine server, a third device referees; an answer that doesn't hold together is a strike, two and no more work", () => {

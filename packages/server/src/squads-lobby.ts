@@ -126,7 +126,7 @@ import {
 } from "@chessroyale/chess/squads";
 import { seatName } from "./text-filter.ts";
 import { noteSquadsHalf } from "./scoresheets-count.ts";
-import { cleanTop, distanceFromVerdict, fallbackTop, topsAgree, verdictMovesOf } from "./squads-bots.ts";
+import { cleanTop, distanceFromVerdict, fallbackTop, loneMovesOf, topLossGap, topsAgree, verdictMovesOf, verdictMovesWith } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
 import type { ModeSeat } from "./lobby.ts";
 
@@ -222,6 +222,12 @@ export interface WorkJob {
   firstAt?: number;
   /** Two answers disagreed: the engine server asked (or unable), or a third device asked to referee. */
   server?: "asked" | "failed";
+  /**
+   * A token's or a brilliant's verdict settled on one party's word ("one"): the engine server's spot check, asked (when: `spotAt`) or
+   * done (spotCheck, spotAnswered). Its verdict waits for it, at most SQUADS_LOBBY.botWork.spotWaitMs.
+   */
+  spot?: "asked" | "done";
+  spotAt?: number;
   referee?: string;
   refereeAt?: number;
   top?: MoveScore[];
@@ -1857,7 +1863,7 @@ export class SquadsCore {
     const own = half?.work[use.board];
     const judge = (lm.judge ??= {});
     if (own?.top && own.how && own.how !== "fallback" && own.fen === use.fen) {
-      judge[index] = { ...base, devices: [], top: own.top, how: own.how };
+      judge[index] = { ...base, devices: [], top: own.top, how: own.how, ...(own.by ? { by: own.by } : {}) };
       return;
     }
     const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(lm.m.sides[use.side].seats));
@@ -1882,7 +1888,7 @@ export class SquadsCore {
     const own = half?.work[cand.board];
     const jobs = (lm.brilliant ??= {});
     if (own?.top && own.how && own.how !== "fallback" && own.fen === cand.fen) {
-      jobs[n] = { ...base, devices: [], top: own.top, how: own.how };
+      jobs[n] = { ...base, devices: [], top: own.top, how: own.how, ...(own.by ? { by: own.by } : {}) };
       return;
     }
     if (!cand.finders.some((p) => !this.botPlays(p))) return;
@@ -1906,7 +1912,7 @@ export class SquadsCore {
       if (job.refereeAt !== undefined) out.push(job.refereeAt + SQUADS_LOBBY.botWork.answerMs);
     };
     for (const job of [...Object.values(lm.judge ?? {}), ...Object.values(lm.brilliant ?? {})]) {
-      if (job.how) out.push(job.notBefore);
+      if (job.how) out.push(job.spot === "asked" ? Math.max(job.notBefore, job.spotAt! + SQUADS_LOBBY.botWork.spotWaitMs) : job.notBefore);
       else answers(job);
     }
     // (Fair play's work: its answers only, no reveal to wait for.)
@@ -1923,6 +1929,9 @@ export class SquadsCore {
     for (const job of Object.values(lm.judge ?? {})) {
       if (!job.how && this.settle(lm, job)) changed = true;
       if (!job.how || now < job.notBefore) continue;
+      const spot = this.spotCheck(job, now);
+      if (spot === "asked") changed = true;
+      if (spot) continue;
       const use = lm.m.tokenLog[job.index];
       delete lm.judge![job.index];
       changed = true;
@@ -1936,6 +1945,9 @@ export class SquadsCore {
     for (const job of Object.values(lm.brilliant ?? {})) {
       if (!job.how && this.settle(lm, job)) changed = true;
       if (!job.how || now < job.notBefore) continue;
+      const spot = this.spotCheck(job, now);
+      if (spot === "asked") changed = true;
+      if (spot) continue;
       delete lm.brilliant![job.index];
       changed = true;
       const cand = job.brilliant;
@@ -1955,6 +1967,40 @@ export class SquadsCore {
     if (lm.fair && this.fairDue(lm)) changed = true;
     if (changed) this.touch(lm);
     return changed;
+  }
+
+  /**
+   * A token's or a brilliant's verdict that pays something, settled on one party's word (`how` "one": one device, or two of one party
+   * agreeing), is spot-checked on the engine server before it's given, as the main lobby's lone answers are (ROADMAP, "Launch readiness"
+   * 7; PR #601's delta review, minor 3): the answer's moves and the quick look's it left out (loneMovesOf). The verdict waits while this
+   * answers "asked" (just now) or "waiting" (out, under SQUADS_LOBBY.botWork.spotWaitMs). False: go on (none due, done, no engine server,
+   * or no answer in time: the answer stands).
+   */
+  private spotCheck(job: JudgeJob, now: number): "asked" | "waiting" | false {
+    if (job.how !== "one" || !job.top || job.spot === "done") return false;
+    if (job.spot === "asked") return now < job.spotAt! + SQUADS_LOBBY.botWork.spotWaitMs ? "waiting" : false;
+    if (!this.io.serverEngine || !this.io.serverTop) return false;
+    job.spot = "asked";
+    job.spotAt = now;
+    this.io.serverTop({ id: `${job.id}~spot`, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: SQUADS_LOBBY.botWork.serverNodes });
+    return "asked";
+  }
+
+  /**
+   * The engine server's spot check of a lone answer (spotCheck): its numbers decide the verdict (`how` "server"), and each device the job
+   * rested on (`by`) gets a strike if the answer is JUDGES.soloBlame points or more off them (topLossGap, as the judges count). No answer:
+   * the device's answer stands.
+   */
+  private spotAnswered(id: string, moves: MoveScore[] | null) {
+    const job = this.jobById(id.slice(0, -"~spot".length))?.job as JudgeJob | undefined;
+    if (!job || job.spot !== "asked" || !job.top) return;
+    job.spot = "done";
+    const server = moves?.length ? cleanTop(job.fen, [...moves].sort((a, b) => b.expected - a.expected), moves.length) : null;
+    if (!server) return;
+    const off = topLossGap(job.top, server);
+    if (off >= JUDGES.soloBlame) for (const d of job.by ?? []) this.strike(d, `${job.id}: one party's answer alone, ${Math.round(off)} points off the engine server's spot check`);
+    job.top = server.slice(0, this.s.bots.candidates);
+    job.how = "server";
   }
 
   // ---------------- Fair play (docs/decisions/2026-12-02-squads-fairplay.md) ----------------
@@ -2750,7 +2796,8 @@ export class SquadsCore {
       }
       if (!job.server && this.io.serverEngine && this.io.serverTop) {
         job.server = "asked";
-        this.io.serverTop({ id: job.id, fen: job.fen, moves: verdictMovesOf([a.top, b.top]), nodes: cfg.serverNodes });
+        // (Both answers' moves and the server's quick look's neither listed: its verdict picks its own top moves.)
+        this.io.serverTop({ id: job.id, fen: job.fen, moves: verdictMovesWith(job.fen, [a.top, b.top], this.s), nodes: cfg.serverNodes });
         return false;
       }
       if (job.server === "asked") return false;
@@ -2838,10 +2885,15 @@ export class SquadsCore {
       this.lateVerdict(id, moves);
       return this.pump();
     }
+    if (id.endsWith("~spot")) {
+      this.spotAnswered(id, moves);
+      return this.pump();
+    }
     const found = this.jobById(id);
     if (!found || found.job.how) return this.pump();
     const { lm, job } = found;
-    const verdict = moves ? cleanTop(job.fen, [...moves].sort((a, b) => b.expected - a.expected), 8) ?? null : null;
+    // (Its best 8: it was asked more than the devices listed, the quick look's too, so it may answer more: verdictMovesWith.)
+    const verdict = moves ? cleanTop(job.fen, [...moves].sort((a, b) => b.expected - a.expected).slice(0, 8), 8) ?? null : null;
     if (!verdict) {
       job.server = "failed";
       this.settle(lm, job);

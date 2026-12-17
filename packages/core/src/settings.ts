@@ -4927,6 +4927,19 @@ export const SQUADS_LOBBY = {
     strikes: 2,
     fallbackMarginMs: 1_500,
     fallbackScale: 0.6,
+    /**
+     * The engine server picks its own top moves too (ROADMAP, "Launch readiness" 7; the outside review's finding 3): a verdict on two
+     * answers that disagree, and a spot check of a lone answer, ask this many of the server's quick look's moves (squads-bots.ts
+     * fallbackTop) that no answer listed, so its numbers can name a better move the devices left out. Past the container's 8 moves the
+     * search goes in groups that share the first answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
+     */
+    loneExtra: 3,
+    /**
+     * A same-move token's or a brilliant's verdict settled on one party's word (`how` "one") waits for the engine server's spot check
+     * (its numbers then decide, and a device JUDGES.soloBlame points or more off is struck), at most this long after it was asked; with
+     * no answer by then, the device's answer stands (docs/decisions/2026-12-17-squads-server-top.md).
+     */
+    spotWaitMs: 15_000,
   },
   /**
    * The test controls (Eric): "Next round" in a match, and a test lobby that starts at round 2 or the final (with its
