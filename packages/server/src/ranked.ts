@@ -13,7 +13,7 @@ import { marksOf, rankOf } from "./ranked-schema.ts";
 export { marksOf, rankedLeaves } from "./ranked-schema.ts";
 import { seatName } from "./text-filter.ts";
 import { cond } from "./ledger.ts";
-import { countStatements } from "./scoresheets-store.ts";
+import { countStatements, wornCrateEtchings } from "./scoresheets-store.ts";
 import { duelCounts } from "./scoresheets-count.ts";
 
 /** A 1 v 1's key for its etchings' counts (scoresheets-store.ts etching_games.game). */
@@ -81,12 +81,20 @@ export async function duelEntrant(
   const flag = flagsOf(sql, [user.id])
     .then((f) => f.get(user.id) ?? null)
     .catch(() => null);
-  const look = await lockerState(sql, user.id, admin)
-    .then((l) => l.look)
-    .catch(() => ({}));
+  // (Scoresheets, part 3, Dec 17: the crate etching on each worn copy, from the same read, where scoresheets are open to the account.)
+  const { look, etchings } = await lockerState(sql, user.id, admin)
+    .then((l) => ({ look: l.look, etchings: wornCrateEtchings(l.equipped, l.scoresheets?.etchings) }))
+    .catch(() => ({ look: {}, etchings: [] }));
   const { rating, rd } = ratingNow(record, now);
   const shown = await flag;
-  const player: DuelPlayerView = { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record), ...(shown ? { flag: shown } : {}) };
+  const player: DuelPlayerView = {
+    uid: user.id,
+    name: seatName(user.name, "Player"),
+    look,
+    rank: await rankOf(sql, record),
+    ...(shown ? { flag: shown } : {}),
+    ...(etchings.length ? { etchings } : {}),
+  };
   return { player, rating, rd: Math.round(rd), games: record.games, colors: await colors };
 }
 
