@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:48 UTC
+- #1465 opened (claude/tower-end-anims a5977a0c): tower floor end screen plays each boss's own defeat/victory (overShots). Merge on green 0 flaky.
+- Friend notices Part 2 pushed (claude/friend-notices 4bad77ef); asked the helper to drop the toast on the friends page too; open the PR after its push (body: notes/pr-body-friend-notices.md).
+
 ## Dec 17, 20:47 UTC
 - #1462 green but 2 flaky (town-looks:930 phone, boss-powers:141 phone); held. Flake helper session_01JuCWRuDyM7stNUKQvHPtb2 on claude/flake-fixes-dec17 (also town-ranked:97 from #1461); it says first whether #1462's shader causes town-looks:930.
 
