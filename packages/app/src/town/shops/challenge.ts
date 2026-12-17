@@ -158,6 +158,15 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
       storm: "timberSwoosh",
     },
   },
+  // (Dec 17: his own, shops/intros/sawyer.ts: his tape measure run out from his mark to yours as he says his line, snapped back; his rev,
+  // the table's pop where the tape lay; his spinning blades' wipe. His line is the boss rooms' plan's.)
+  sawyer: {
+    name: "Sawyer",
+    line: "Measure twice, cut once.",
+    layout: "across",
+    custom: true,
+    cues: { tape: "sawyerTape", rev: "sawyerRev", table: "pop", storm: "sawyerBigSaw" },
+  },
   // (Nov 5, round 3: his own, Eric's design (Nov 3): you both walk to your spots and he says his line; he bolts off four times in a
   // trail of dust and races back each time to toss something onto the spot: the shoe-box table, the board, the pieces with a pop,
   // both stools; his brag; the clock rush. docs/decisions/2026-11-05-dash-intro.md. His line is his entrance's first
