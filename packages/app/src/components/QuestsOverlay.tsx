@@ -2,7 +2,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { QUESTS, type QuestIcon, type QuestView, type StreakView } from "@chessroyale/core";
 import { questSound, warmQuestSounds } from "../sound.ts";
-import { KeyArt, WinterCrateArt } from "./Items.tsx";
+import { ForgeCrateArt, KeyArt, WinterCrateArt } from "./Items.tsx";
+import { SwordArt } from "../scoresheets/sword-art.tsx";
 import { questCountdowns, useQuests } from "../quests.ts";
 import { StreakNote, StreakTrack, yourStreak } from "./StreakTrack.tsx";
 import { refreshProfile } from "../account.ts";
@@ -92,9 +93,10 @@ export const QuestsBarIcon = () => (
   </svg>
 );
 
-/** The quest's picture, in its tile. */
+/** The quest's picture, in its tile (the Item Forger's, Dec 17: the Forge's dull sword, upright). */
 export function QuestPicture({ icon }: { icon: QuestIcon }) {
   if (icon.kind === "boss") return <BossPortrait boss={{ name: icon.boss, icon: "" }} class="qo-boss" label="" />;
+  if (icon.kind === "forge") return <SwordArt look="dull" cls="qo-forge" />;
   if (icon.kind === "squad")
     return (
       <span class="hb-pieces qo-pieces qo-squad" aria-hidden="true">
@@ -110,11 +112,13 @@ export function QuestPicture({ icon }: { icon: QuestIcon }) {
   );
 }
 
-/** A reward: the XP in gold, then the crate and the key as the shop draws them. */
+/** A reward: the XP in gold, then the crate and the key as the shop draws them (the Item Forger's: the Forge's sword and the Forge Crate). */
 function Reward({ reward }: { reward: QuestView["reward"] }) {
   const parts = [`${count(reward.xp)} XP`];
   if (reward.crates) parts.push(`${reward.crates} ${reward.crates === 1 ? "crate" : "crates"}`);
   if (reward.keys) parts.push(`${reward.keys} ${reward.keys === 1 ? "key" : "keys"}`);
+  if (reward.forges) parts.push(reward.forges === 1 ? "a Forge" : `${reward.forges} Forges`);
+  if (reward.forgeCrates) parts.push(reward.forgeCrates === 1 ? "a Forge Crate" : `${reward.forgeCrates} Forge Crates`);
   return (
     <div class="qo-reward" aria-label={`Reward: ${parts.join(", ")}`}>
       <span class="qo-reward-tag" aria-hidden="true">
@@ -123,7 +127,7 @@ function Reward({ reward }: { reward: QuestView["reward"] }) {
       <span class="qo-xp" aria-hidden="true">
         +{count(reward.xp)} XP
       </span>
-      {(reward.crates || reward.keys) && (
+      {(reward.crates || reward.keys || reward.forges || reward.forgeCrates) && (
         <span class="qo-things" aria-hidden="true">
           {!!reward.crates && (
             <span class="qo-thing">
@@ -135,6 +139,18 @@ function Reward({ reward }: { reward: QuestView["reward"] }) {
             <span class="qo-thing">
               <KeyArt />
               <small>{reward.keys === 1 ? "Key" : `${reward.keys} Keys`}</small>
+            </span>
+          )}
+          {!!reward.forges && (
+            <span class="qo-thing qo-thing-sword">
+              <SwordArt look="dull" />
+              <small>{reward.forges === 1 ? "Forge" : `${reward.forges} Forges`}</small>
+            </span>
+          )}
+          {!!reward.forgeCrates && (
+            <span class="qo-thing">
+              <ForgeCrateArt />
+              <small>{reward.forgeCrates === 1 ? "Forge Crate" : `${reward.forgeCrates} Forge Crates`}</small>
             </span>
           )}
         </span>
@@ -213,14 +229,15 @@ function QuestRow({ q, onReroll, from, go = false, onShown }: { q: QuestView; on
       <div class="qo-text">
         <div class="qo-name-line">
           <strong class="qo-name">{q.name}</strong>
-          {/* (Dailies only; always there, greyed when it can't be used: this daily's reroll spent today, or the quest done. Nothing hidden.) */}
-          {q.period === "daily" && (
+          {/* (Dailies only; always there, greyed when it can't be used: this daily's reroll spent today, or the quest done. Nothing hidden.
+              The Item Forger's, Dec 17: always greyed, since it can't be swapped.) */}
+          {q.period !== "weekly" && (
             <button
               type="button"
               class="qo-reroll"
               disabled={!canReroll}
-              aria-label={q.progress >= q.target ? "Reroll (quest done)" : canReroll ? `Reroll ${q.name} (1 free today)` : "Reroll (used today)"}
-              title={q.progress >= q.target ? "Done" : canReroll ? "Swap this quest (1 free a day per quest)" : "This quest's free reroll is used today"}
+              aria-label={q.period === "once" ? "Reroll (this quest can't be swapped)" : q.progress >= q.target ? "Reroll (quest done)" : canReroll ? `Reroll ${q.name} (1 free today)` : "Reroll (used today)"}
+              title={q.period === "once" ? "This quest can't be swapped" : q.progress >= q.target ? "Done" : canReroll ? "Swap this quest (1 free a day per quest)" : "This quest's free reroll is used today"}
               onClick={() => canReroll && onReroll(q.id)}
             >
               <RerollIcon />
@@ -279,7 +296,8 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [onClose]);
-  const dailies = quests.filter((q) => q.period === "daily");
+  // (The Item Forger first among the dailies, Dec 17: the server answers it first.)
+  const dailies = quests.filter((q) => q.period !== "weekly");
   const weekly = quests.filter((q) => q.period === "weekly");
   return (
     <div class="qo-back" onClick={(e) => e.target === e.currentTarget && onClose()}>

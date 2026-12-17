@@ -63,3 +63,19 @@ export function keepSpot(key: string, home: string | null, now = Date.now(), sto
     // (No storage: the town opens on the plaza, as before.)
   }
 }
+
+/**
+ * A one-time "take me there" (Dec 17, scoresheets part 4: the Item Forger's "Go there"): the next town load opens straight inside this
+ * building (as a kept spot does: the street not loaded until you go out), standing by its second keeper (`aside`: the town shop's walrus)
+ * or its keeper. Held in memory for this page only, and taken by the first town load after it.
+ */
+let goTo: { home: string; aside: boolean } | null = null;
+export function goToRoom(home: string, aside = false): void {
+  goTo = { home, aside };
+}
+/** The "take me there" asked for, once (then it's gone). */
+export function takeGoTo(): { home: string; aside: boolean } | null {
+  const g = goTo;
+  goTo = null;
+  return g;
+}

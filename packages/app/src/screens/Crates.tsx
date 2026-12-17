@@ -68,6 +68,8 @@ import {
   crateBonusLine,
   TRACKERS,
   FORGE_EXCLUDED_CRATES,
+  FORGE_CRATE_ID,
+  FORGE_CRATE_NAME,
   crateEtchingOddsLine,
   type BonusRoll,
   type BossCrateDef,
@@ -81,9 +83,9 @@ import {
   type PawnColor,
   type PresentTier,
 } from "@chessroyale/core";
-import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, pickBossCrate, setPawnColor, type EtchingView, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
+import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
-import { Avatar, BetaCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
+import { Avatar, BetaCrateArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
 import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -244,6 +246,8 @@ export function CratesPanel() {
   const [showUnowned, setShowUnowned] = useState(readShowUnowned);
   // (The coin boost, Nov 26: its crate's dialog over the page.)
   const [boostOpen, setBoostOpen] = useState(false);
+  // (The Forge Crate, Dec 17: its straight reveal over the page, once opened.)
+  const [forgeOpen, setForgeOpen] = useState(false);
   if (picking) return <BossPickPage onBack={() => setPicking(false)} />;
   if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} onBack={() => setOpen(null)} />;
   if (welcomeOpen !== null) {
@@ -268,7 +272,9 @@ export function CratesPanel() {
   const boostRow = <BoostCrateRow held={boostCrates} onOpen={() => setBoostOpen(true)} />;
   // ("Nothing to open" counts only what opens: a Welcome Crate held below level 5, or a series crate with no key, is listed but can't;
   // reviews of #1012, N4 and D3.)
-  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !(heldSeries.length && keysOf(locker)) && !heldBoss.length && !picks && !boostCrates;
+  // (The Item Forger quest's Forge Crate, Dec 17: under Ready to open while you hold it; once opened it's gone.)
+  const forgeCrate = locker?.scoresheets?.crate?.status === "ready";
+  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !(heldSeries.length && keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate;
   const welcomeRow = (row: WelcomeRowView) => <WelcomeRow key={`w${row.n}`} row={row} onOpen={() => setWelcomeOpen(row.n)} />;
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
@@ -298,6 +304,7 @@ export function CratesPanel() {
         {picks > 0 && pickRow}
         {heldSeries.map(seriesRow)}
         {boostCrates > 0 && boostRow}
+        {forgeCrate && <ForgeCrateRow onOpen={() => setForgeOpen(true)} />}
         {heldBoss.map(bossRow)}
         {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
       </section>
@@ -319,6 +326,7 @@ export function CratesPanel() {
         {moreBoss.map(bossRow)}
       </section>
       {boostOpen && <BoostCrateDialog held={boostCrates} minutes={locker?.boostMinutes ?? 0} onClose={() => setBoostOpen(false)} />}
+      {forgeOpen && <ForgeCrateOpening onClose={() => setForgeOpen(false)} />}
       {/* (Admins only, at the very bottom: the page above it is what every player sees. Eric, Nov 25.) */}
       {profile?.admin && <AdminGrants />}
     </div>
@@ -1063,6 +1071,75 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
   );
 }
 
+// ---------------- The Forge Crate (the Item Forger quest's, Dec 17) ----------------
+
+/** The Forge Crate's copy, on its reveal card: where it's from and what it's for. */
+const FORGE_CRATE_LINE = "From your Forge Crate. You can forge it at the blacksmith.";
+
+/** The Forge Crate's row under Ready to open (Dec 17): its art, its name, what it holds, and that it needs no key. */
+function ForgeCrateRow({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" class="ff-window crate-row forge-crate-row" data-crate={FORGE_CRATE_ID} onClick={onOpen}>
+      <span class="crate-row-art">
+        <ForgeCrateArt />
+      </span>
+      <span class="crate-row-text">
+        <strong>{FORGE_CRATE_NAME}</strong>
+        <span class="crate-row-blurb">One Legendary or Mythic item you can forge</span>
+        <span class="crate-row-held">You have 1 · No key needed</span>
+      </span>
+      <span class="ff-cursor" aria-hidden="true">
+        ▶
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Opening the Forge Crate (Eric, Dec 16 night: "I don't think it needs like a shuffle thing for it"): the server's one item straight on the
+ * crate opening's layer as its reveal card, with "Not tradeable" and where it's from. Wear, or Done; Open another greyed (there's one).
+ * A refusal says the server's line with OK.
+ */
+export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {
+  const [got, setGot] = useState<ForgeCrateOpened | null>(scene ?? null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (scene) return;
+    openTap();
+    let live = true;
+    // (`?etch` asks for its etching roll where the server's test switches are on, as a crate's opening does.)
+    void openForgeCrate(crateSwitchesHere() && testParams().has("etch"))
+      .then((r) => live && setGot(r))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Couldn't open it."));
+    return () => {
+      live = false;
+    };
+  }, []);
+  // (As a crate opening's still reveal: its head (the name, "Opening…" or the server's line), then the card on the stage's room.)
+  return (
+    <OpenLayer label={FORGE_CRATE_NAME}>
+      <div class="cox-head">
+        <h2 class="ff-title">{FORGE_CRATE_NAME}</h2>
+        <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
+          {error ?? (got ? "" : "Opening…")}
+        </p>
+      </div>
+      <div class="cox-room" data-testid="forge-crate-open">
+        <div class="cox-stages">
+          {got && <Reveal item={got.item} etching={got.etching} again={false} forge onAgain={onClose} onClose={onClose} />}
+          {error && (
+            <div class="reveal-actions">
+              <button type="button" class="ff-button small" onClick={onClose}>
+                ▶ OK
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </OpenLayer>
+  );
+}
+
 // ---------------- Opening ----------------
 
 export type Tile =
@@ -1577,7 +1654,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-function Reveal({ item, etching, again = true, quiet = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function Reveal({ item, etching, again = true, quiet = false, forge = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const t = tierInfo(d.tier);
   const cls = revealClass(item);
@@ -1590,7 +1667,7 @@ function Reveal({ item, etching, again = true, quiet = false, onAgain, onClose, 
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1599,7 +1676,7 @@ function Reveal({ item, etching, again = true, quiet = false, onAgain, onClose, 
  * The reveal's words and buttons, under its picture: the item, its tier, color, purity and (if so) its shine; Wear, Open another, Done.
  * `quiet`: its buttons inert (the bonus card over it, and a beat after: CrateOpening). (Its opening clears the unseen record: CrateOpening.)
  */
-function RevealDetails({ item, etching, again, quiet, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1615,7 +1692,7 @@ function RevealDetails({ item, etching, again, quiet, onAgain, onClose, onWear }
         {shiny && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
       </span>
       {shiny && <span class="reveal-shiny">Shiny!</span>}
-      {hc && <NotTradeable />}
+      {(hc || forge) && <NotTradeable />}
       {/* (Scoresheets, Dec 17: the item's own etching from its crate, on scoresheet paper, at 0.) */}
       {etching && (
         <div class="reveal-etch" data-testid="reveal-etching">
@@ -1623,7 +1700,8 @@ function RevealDetails({ item, etching, again, quiet, onAgain, onClose, onWear }
           <EtchRow e={{ etching: etching.etching, tier: etching.tier, slot: 0, count: 0, moves: 0, checks: 0 }} />
         </div>
       )}
-      <span class="reveal-desc">{d.description}</span>
+      {/* (The Forge Crate's copy, Dec 17: where it's from and what it's for, in place of the item's own line.) */}
+      <span class="reveal-desc">{forge ? FORGE_CRATE_LINE : d.description}</span>
       <div class={`reveal-actions${quiet ? " quiet" : ""}`} inert={quiet}>
         <button
           type="button"

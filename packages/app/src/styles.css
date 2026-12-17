@@ -30862,6 +30862,37 @@ body.mo-on .mm-scrim {
     margin-top: 0;
   }
 }
+/* The Item Forger (Dec 17, scoresheets part 4; QuestsOverlay.tsx): its picture is the Forge's dull sword, upright in the row's tile, and
+   its rewards the sword ("Forge") and the Forge Crate, each the size of a reward's crate (the sword its height, a third as wide). */
+.qo-pic .qo-forge {
+  width: 15px;
+  height: 44px;
+}
+.qo-thing-sword .fg-sword {
+  width: 12px;
+  height: 36px;
+  margin: -2px 0 -3px;
+}
+@container qo-card (max-width: 320px) {
+  .qo-pic .qo-forge {
+    width: 13px;
+    height: 38px;
+  }
+  .qo-thing-sword .fg-sword {
+    width: 10px;
+    height: 30px;
+  }
+}
+@media (max-height: 760px) {
+  .qo-card.qo-quests .qo-pic .qo-forge {
+    width: 12px;
+    height: 36px;
+  }
+  .qo-card.qo-quests .qo-thing-sword .fg-sword {
+    width: 9px;
+    height: 26px;
+  }
+}
 /* ---------------- The friends page (Nov 11; screens/Friends.tsx) ----------------
  * A page with Back (it replaced the Nov 9 pop-up): the search box, Private lobby, then the lists. The search's results open in a
  * box of their own over the page, always the same size, so nothing on the page moves as they come (Eric's rule: nothing shifts). */

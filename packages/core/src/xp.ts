@@ -1,8 +1,7 @@
 import type { PlayCoins } from "./play-coins.ts";
 import type { QuestPaid } from "./quests.ts";
-import { COIN_BOOST, END_SCREEN, XP } from "./settings.ts";
+import { COIN_BOOST, END_SCREEN, FORGE_CRATE_NAME, XP } from "./settings.ts";
 import { BOOST_CRATE_NAME, CRATE_BONUS_NAME } from "./coin-boost.ts";
-import { FORGE_CRATE_NAME } from "./scoresheets.ts";
 
 /**
  * XP and levels: the rules (XP in settings.ts; docs/decisions/2026-11-09-xp-rules.md). Pure: the server decides a game's XP with

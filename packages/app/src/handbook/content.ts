@@ -634,6 +634,7 @@ export function scoresheets(): HandbookSection {
 - **When you open one of these items from a crate, it has a ${pct(T.crateChance, 0)} chance of coming with its own etching.** That one is shown in your games and is never replaced.
 - **Only online games against other people count,** and games in private lobbies don't.
 - **An item you forge can be traded again ${n(T.forgedTradeDays, "day")} after.**
+- **The Item Forger quest gives you a forge and the Forge Crate for playing ${n(QUESTS.forger.target, "game")}, and the item in that crate can be forged but never traded.**
 `,
   };
 }

@@ -1,7 +1,7 @@
 import { isAdminCopy } from "./admin-copies.ts";
 import { CRATE_RIDES, ITEM_COLORS, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
 import type { Rng } from "./rng.ts";
-import { TRACKERS, WEEKLY_CUP } from "./settings.ts";
+import { FORGE_CRATE_ID, TRACKERS, WEEKLY_CUP } from "./settings.ts";
 import { WELCOME_CRATE_ID } from "./welcome.ts";
 
 /**
@@ -202,10 +202,6 @@ export function rollCrateEtching(rng: Rng, def: string, copy: ForgeCopy): { tier
 
 /** A tier's share of the Forge (and of a crate etching's tier), out of 1. */
 // ---------------- The Forge Crate (the Item Forger quest's, Dec 17) ----------------
-
-/** The Forge Crate's id: its copies' `items.crate` (forgeable: it isn't one of FORGE_EXCLUDED_CRATES), never trade (`items.no_trade`). */
-export const FORGE_CRATE_ID = "forge-crate";
-export const FORGE_CRATE_NAME = "Forge Crate";
 
 /**
  * What the Forge Crate can hold (Eric, Dec 16 night: "a special crate that contains an item that is etchable ... it's literally any available

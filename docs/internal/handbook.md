@@ -771,6 +771,8 @@ An etching on a copy counts one thing its owner does in games while wearing it. 
 - What counts: only games our server recorded, against other people, outside private lobbies, not resting on one device's word: ranked 1 v 1 and Weekly Cup games (each move of yours and a win), 50 v 50, online raids and Classic (your picks the crowd played, a win, a boss beaten), and Squads (your own moves, a win). Never solo, bots, the Battle Tower, Boss Battle parties or the test ladder. Only the copies worn when the result is written count.
 - A ban takes back what the banned player's games added in the last 90 days, on whatever copy they're on now.
 - Trading: a copy a forge was used on waits 30 days from then before it can be traded.
+- The Item Forger quest: every account holds it until it's done, first among its daily quests (never rerolled, never dealt again): "Play 5 games", any finished game counting as for every "play" quest. It pays 250 XP, a Forge (its tier by the odds above, rolled and stored as it's paid; never tradeable) and the Forge Crate, all in the finishing game's one ledger op; no coins (a script could farm them on new accounts). Then a pop-up on home says what you got, with Go there (the town shop, by the walrus) and Later.
+- The Forge Crate: one item, every forgeable Legendary and Mythic item of the crates (7 now) as likely, never a ride and never the Mythic Crate's secret prize; opened with no spin, with a crate's 25% etching roll. Its copy is never tradeable but can be forged.
 
 
 9. FAIR PLAY

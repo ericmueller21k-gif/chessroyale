@@ -6719,6 +6719,13 @@ export const QUESTS = {
 } as const;
 
 /**
+ * The Forge Crate (Dec 17; the Item Forger's; core scoresheets.ts forgeCrateItems, rollForgeCrate): its id, its copies' `items.crate`
+ * (forgeable: it isn't one of FORGE_EXCLUDED_CRATES; never traded: `items.no_trade`), and its name.
+ */
+export const FORGE_CRATE_ID = "forge-crate";
+export const FORGE_CRATE_NAME = "Forge Crate";
+
+/**
  * Boingo's claw machine (Eric, Nov 6; docs/decisions/2026-11-06-claw-machine.md): one boss token in, a chance at that boss's Boss
  * Crate. Decided by the server as the coin goes in (server/claw.ts): `winChance` of the time the crate goes into your inventory,
  * unopened. The claw's ride on screen only shows that answer: the stop tap never changes it. At 0.25 a crate costs 4 tokens on

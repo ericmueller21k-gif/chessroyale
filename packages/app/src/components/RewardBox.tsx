@@ -36,8 +36,8 @@ const CRATE_ART: Record<CrateLook, () => JSX.Element> = { winter: WinterCrateArt
  * don't: the crates and keys (a level's, the daily reward's, a quest's) and a boss crate to choose. Nothing of those: no toast.
  */
 function forEndScreen(r: XpRewards): XpRewards | null {
-  // (A quest's drop too, Nov 26: the rows don't show it.)
-  const quests = (r.quests ?? []).filter((q) => q.crates > 0 || q.keys > 0 || !!q.boost || !!q.crateBonus);
+  // (A quest's drop too, Nov 26: the rows don't show it. The Item Forger's Forge and Forge Crate too, Dec 17.)
+  const quests = (r.quests ?? []).filter((q) => q.crates > 0 || q.keys > 0 || !!q.boost || !!q.crateBonus || !!q.forges || !!q.forgeCrates);
   const out: XpRewards = { ...r, quests: quests.length ? quests : undefined };
   if (!out.quests) delete out.quests;
   return out.daily > 0 || out.crates > 0 || out.keys > 0 || out.bossPicks > 0 || !!out.quests || !!out.wait || !!out.streak ? out : null;
