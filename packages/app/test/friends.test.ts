@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ACTIVITIES, ACTIVITY_LINES, FRIENDS, type Activity, type FriendsState } from "@chessroyale/core";
 import type { NetChatLine } from "@chessroyale/chess";
 import { loadAccount } from "../src/account.ts";
-import { friendsBadge, friendsStatus, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
+import { friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
 import { GlobalChatStore } from "../src/global-chat.ts";
 import { MatchChat } from "../src/chat.ts";
 
@@ -24,6 +24,8 @@ let friends: FriendsState = {
 const posted: { path: string; body: Record<string, unknown> }[] = [];
 /** "invite" answers: refused (they take no invites) or fine. */
 let refuseInvites = false;
+/** Holds the next list load until released, answering with the list as it was when asked (a slow load still out). */
+let holdLoad: Promise<void> | null = null;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
   const path = String(url);
@@ -31,6 +33,14 @@ vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
   if (path === "/api/auth/config") return json({ accounts: true, google: false, email: false });
   if (path.startsWith("/api/me")) return json({ user: { id: "me", name: "Me", icon: "♟", signedIn: false, email: null, google: false }, stats: {}, rating: null, recent: [] });
   if (path === "/api/friends/invite" && refuseInvites) return json({ message: "This player isn't taking invites right now." }, 403);
+  if (path === "/api/friends/settings") friends = { ...friends, settings: { ...friends.settings, ...(JSON.parse(String(init?.body)) as object) } };
+  if (path === "/api/friends" && holdLoad) {
+    const was = friends;
+    const wait = holdLoad;
+    holdLoad = null;
+    await wait;
+    return json({ state: was });
+  }
   return json({ state: friends });
 });
 
@@ -62,6 +72,19 @@ describe("friends in the app", () => {
     vi.advanceTimersByTime(1);
     expect(inviteToast()).toBeNull();
     vi.useRealTimers();
+  });
+
+  it("a list load already out when a setting is saved doesn't turn the setting back (Dec 17, friends.spec's 'No one')", async () => {
+    await vi.waitFor(() => expect(friendsStatus()).toBe("on"));
+    let release!: () => void;
+    holdLoad = new Promise<void>((r) => (release = r));
+    const load = loadFriends();
+    await saveFriendSettings({ invites: "none" });
+    expect(friendsState()?.settings.invites).toBe("none");
+    release();
+    await load;
+    await vi.waitFor(() => expect(friendsState()?.settings.invites).toBe("none"));
+    await saveFriendSettings({ invites: "everyone" });
   });
 
   it("hides a blocked account's lines: the global chat by account, quick chat in a match by the seat's account", () => {
