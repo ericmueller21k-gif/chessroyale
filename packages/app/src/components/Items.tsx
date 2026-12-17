@@ -1666,20 +1666,26 @@ const HOOD_FUZZ = (() => {
 })();
 /** (The face hole is wound the other way from the hood, so it's a hole.) */
 const HOOD_FACE = "M43.2 29.6 a6.8 6.8 0 1 0 13.6 0 a6.8 6.8 0 1 0 -13.6 0 Z";
-const FLOPPY_EAR = "M44 13.6 Q33.6 6.6 26.6 15.4 Q20 26 23.2 40.6 Q25.6 47.4 31.2 43.6 Q35.6 38 35 28 Q35.8 21.6 40 19.6 Z";
-const FLOPPY_EAR_IN = "M39 14.8 Q33 12.6 29.2 18.4 Q25 27.4 27 38.8 Q28.2 42.2 30.2 40.2 Q32 34.4 31.6 27 Q32.2 19.4 39 14.8 Z";
+/** (Upright, like a bunny's, since Dec 17: hanging down the sides the hood read as a lamb at avatar size. Their tips stay under the 9-point rise.) */
+const HOOD_EAR = "M38.6 18 Q32.4 5.4 35.4 -4.2 Q38.2 -8.6 41.6 -4.8 Q47.8 4.8 48 15 Z";
+const HOOD_EAR_IN = "M40.8 12.6 Q36.6 4.6 37.8 -1.8 Q38.7 -4 40 -2.2 Q44.4 4.8 44.7 11.6 Z";
+const HOOD_FUR = "#fbfbf8";
+const HOOD_FUR_SHINY = "#e4e8f0";
 /**
  * The Easter Bunny hood (Spring; Mythic; Eric, Dec 17): a fuzzy white hood the shape of an Easter egg, the face popping out of its
- * middle as the Ninja Hood's eyes do, with two big floppy ears that hang down its sides. Always white; the insides of the ears take its color.
+ * middle as the Ninja Hood's eyes do, with two big ears standing up from its top. Always white; the insides of the ears take its color.
+ * A shiny one shines across its fur too: the fur as a Region, a shade off its white (HOOD_FUR_SHINY) so the white band of light shows as it
+ * crosses. Below shiny the fur is plain paths, so it never blotches or darkens.
  */
 function EasterBunnyHood({ p, side }: { p: Paint; side: "w" | "b" }) {
   const eye = side === "w" ? "#1d1d1f" : "#f8fafc";
-  const fur = { fill: "#fbfbf8", ...LINE, ...lw(2.2) };
+  const fur = (name: string, d: string) =>
+    p.look.finish === "shine" ? <Region p={p} name={name} d={[d]} fill={HOOD_FUR_SHINY} line={2.2} /> : <path d={d} fill={HOOD_FUR} {...LINE} {...lw(2.2)} />;
   return (
     <g>
-      <path d={`${FLOPPY_EAR} ${mirror(FLOPPY_EAR)}`} {...fur} />
-      <Region p={p} name="ears" d={[FLOPPY_EAR_IN, mirror(FLOPPY_EAR_IN)]} line={1.1} />
-      <path d={`${HOOD_FUZZ} ${HOOD_FACE}`} fill-rule="evenodd" {...fur} />
+      {fur("ear-fur", `${HOOD_EAR} ${mirror(HOOD_EAR)}`)}
+      <Region p={p} name="ears" d={[HOOD_EAR_IN, mirror(HOOD_EAR_IN)]} line={1.1} />
+      {fur("hood-fur", `${HOOD_FUZZ} ${HOOD_FACE}`)}
       <path d="M46.8 16.8 Q48.4 14.4 50 16.6 Q51.6 14.4 53.2 16.8 M40.6 36.6 Q42 38.6 44 38.6 M56 38.6 Q58 38.6 59.4 36.6 M47.6 39.6 Q50 41 52.4 39.6" fill="none" stroke="#b9bcc4" stroke-linecap="round" {...lw(1.1)} />
       <circle cx="46.6" cy="29" r="1.25" fill={eye} />
       <circle cx="53.4" cy="29" r="1.25" fill={eye} />
@@ -1780,7 +1786,7 @@ const FRAMES: Record<string, [number, number, number, number]> = {
   umbrella: [58, 8, 40, 88],
   "easter-basket": [58, 42, 40, 48],
   "carrot-sword": [62, 6, 36, 88],
-  "easter-bunny-hood": [18, 4, 64, 46],
+  "easter-bunny-hood": [31, -9, 38, 55],
   "santa-hat": [30, 0, 46, 30],
   antlers: [26, -4, 48, 22],
   "santa-beard": [36, 18, 28, 28],

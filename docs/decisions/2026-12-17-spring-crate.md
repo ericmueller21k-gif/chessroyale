@@ -11,4 +11,4 @@ the Carrot sword "always orange, except a 10% chance of yellow and 10% of a ligh
   pool gains it. Rewards (`XP.rewardCrate`) stay Winter.
 - **The carrot's colors** are its own list, outside the usual colors. Yellow is named "Yellow".
 - **Name.** Stored as "Spring Crate · #1", so the Shop says "Spring Crate" as it does for the others.
-- **Slots.** The basket is a weapon. The hood's ears hang down its sides, because an item may rise only 9 points above the square.
+- **Slots.** The basket is a weapon. The hood's ears stand upright, like a bunny's, with their tips under the 9-point rise cap (the review, Dec 17: hanging down its sides it read as a lamb at avatar size). On a skin with a higher head (the snowman) the cap trims the tips, as it does the Common Bunny Ears'. A shiny hood shines across its fur too, which is a shade off white under the light so the band shows.
