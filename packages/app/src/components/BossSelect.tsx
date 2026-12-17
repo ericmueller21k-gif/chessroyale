@@ -106,7 +106,7 @@ export function BossSelect({
    * shows the seats' circles greyed and no sliders' row (the full Boss raid screen).
    */
   seats?: readonly SoloSeat[];
-  /** A seat changed: a bot brought or sent away (`bot`), or its slider moved (`rating`). */
+  /** A seat changed: a bot brought (`bot: ""`, the screen names it) or sent away (`bot: null`), or its slider moved (`rating`). */
   onSeat?: (i: number, seat: SoloSeat) => void;
   /** The START form (a window's height, never a scroll): the stage's platforms sized to the room the grid leaves (`--bs-fit`). */
   fit?: boolean;
