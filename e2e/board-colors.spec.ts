@@ -26,7 +26,8 @@ const edge = (board: Locator) => board.evaluate((el) => getComputedStyle(el, "::
 async function painted(page: Page, board: Locator): Promise<{ dark: string; light: string }> {
   const png = (await board.screenshot()).toString("base64");
   return page.evaluate(async (b64) => {
-    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    // (Decoded here, not fetched from a data: address: the site's Content-Security-Policy refuses that since Dec 17.)
+    const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "image/png" }));
     const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext("2d")!;
     ctx.drawImage(bmp, 0, 0);
     const at = (col: number) => {

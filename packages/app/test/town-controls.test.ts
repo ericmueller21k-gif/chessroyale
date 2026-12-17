@@ -438,7 +438,9 @@ describe("the minimap, built from the plan (street-plan.json): north up, the Col
     }) as unknown as CanvasRenderingContext2D;
     M.drawMap(g, 3);
     expect(calls.filter((c) => c.startsWith("lineTo")).length, "a line a wall").toBe(STREET_LOTS.filter((l) => l.kind === "wall").length);
-    expect(calls.filter((c) => c.startsWith("closePath")).length, "a block a home").toBe(STREET_HOMES.length);
+    // (And the shop's, Dec 17: twice where its lot runs past the east edge, as the town wraps.)
+    const shop = M.MAP_SHOP!;
+    expect(calls.filter((c) => c.startsWith("closePath")).length, "a block a home, and the shop's").toBe(STREET_HOMES.length + (shop.c0 + shop.w > M.MAP_W ? 2 : 1));
   });
   it("your dot and its arrow: drawn where you are over the map's picture, turned the camera's way; drawn again only when it moves a quarter pixel or turns half a degree (Dec 6: on the map's canvas, not an element)", () => {
     // (A canvas whose 2D context counts its draws and keeps the last transform: e, f the dot's middle in device pixels, a, b its turn.)

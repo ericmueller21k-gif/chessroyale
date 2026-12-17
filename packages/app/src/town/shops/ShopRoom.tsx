@@ -2707,8 +2707,10 @@ function startRoom(
     k >= 200 ? introSet[k - 200]!.draw(now) : k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (introFx?.center ? introFx.center(now) : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
   /** A figure drawn, and (`?report`) its time marked: you, the boss, the fight's set as props, everyone else as other players. */
   const drawFig = (k: number, now: number, rc: typeof REC) => {
+    // (Each figure starts nearest, whatever was drawn before it, and may smooth only its own picture (town/sharp.ts `smoothDown`);
+    // what's drawn after it starts nearest again. The room's loop owns the state: Dec 13, Dec 17.)
+    g.imageSmoothingEnabled = false;
     drawFigure(k, now);
-    // (A figure may smooth its own picture (town/sharp.ts `smoothDown`); what's drawn after it starts nearest again.)
     g.imageSmoothingEnabled = false;
     rc?.mark(k === 1 ? RP.you : k === 2 ? RP.bosses : (k >= 3 && k <= 6) || k >= 200 ? RP.props : RP.people);
   };

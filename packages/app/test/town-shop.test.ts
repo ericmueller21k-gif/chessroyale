@@ -91,3 +91,79 @@ describe("the board keeper's list", () => {
     expect(boardFrame(BOARD_SKINS.find((b) => b.id === "walnut")!)).toBe("conic-gradient(from 45deg, #b58863, #dec19c, #b58863, #dec19c, #b58863)");
   });
 });
+
+describe("out front (Dec 17): the shop on the map, its BIG SALE sign and its sign pawn", () => {
+  it("the minimap draws the shop's lot as a home's block, and the large map's shop bag sits on it", async () => {
+    const { MAP_SHOP, shopPoint, mapPoint, MAP_W, MAP_H } = await import("../src/town/minimap.ts");
+    const { SHOP_PLACE } = await import("../src/town/world.ts");
+    expect(MAP_SHOP?.look?.store).toBe(true);
+    const s = 4;
+    const at = { x: 0, y: 0 };
+    shopPoint(s, at);
+    const door = { x: 0, y: 0 };
+    mapPoint(SHOP_PLACE!.door.c, SHOP_PLACE!.door.r, s, door);
+    expect(at.x).toBeGreaterThan(0);
+    expect(at.x).toBeLessThan(MAP_W * s);
+    expect(at.y).toBeLessThan(MAP_H * s);
+    // (Over its door, a square or two north of it.)
+    expect(Math.abs(at.x - door.x)).toBeLessThan(1.5 * s);
+    expect(door.y - at.y).toBeGreaterThan(0);
+    expect(door.y - at.y).toBeLessThan(3 * s);
+  });
+
+  it("the sign stands on the sidewalk before the shop, west of its door, walked round as a lamp is; the door stays open", async () => {
+    const { PROPS, SALE_SIGN_PROP, SHOP_PLACE, onShop, walkable } = await import("../src/town/world.ts");
+    const sign = PROPS[SALE_SIGN_PROP]!;
+    const s = SHOP_PLACE!;
+    expect(sign.kind).toBe("sign");
+    expect(sign.r).toBe(s.door.r);
+    expect(sign.c).not.toBe(s.door.c);
+    expect(onShop(sign.c, sign.r)).toBe(true);
+    expect(walkable(sign.c, sign.r)).toBe(false);
+    expect(walkable(s.door.c, s.door.r)).toBe(true);
+  });
+
+  it("the sign pawn paces the shop's width both ways, rests between walks, and tosses his sign every 10 to 20 s or so", async () => {
+    const { ShopPenguin, newPenguinPose, PENGUIN_BODY_PX } = await import("../src/town/shop-penguin.ts");
+    const { PENGUIN_BODY } = await import("../src/characters/sidekicks/shoppenguin.ts");
+    const { TOWN_W, wrapF } = await import("../src/town/camera.ts");
+    const { TOWN_FEEL } = await import("../src/town/feel.ts");
+    expect(PENGUIN_BODY_PX).toBe(PENGUIN_BODY);
+    const x0 = 52;
+    const x1 = 55.4;
+    const pg = new ShopPenguin(x0, x1, 38.9, 1540);
+    const p = newPenguinPose();
+    const ways = new Set<number>();
+    const tricks: number[] = [];
+    let last = "";
+    let lastX = NaN;
+    for (let t = 0; t <= 180_000; t += 16) {
+      pg.at(t, p);
+      expect(p.y).toBe(38.9);
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThan(TOWN_W);
+      // (Within his ends, the town wrapping past its east edge.)
+      const off = wrapF(p.x - x0);
+      expect(off).toBeGreaterThanOrEqual(-1e-9);
+      expect(off).toBeLessThanOrEqual(x1 - x0 + 1e-9);
+      if (p.anim === "walk") {
+        ways.add(p.facing);
+        // (Smooth: never more than a frame's pace at once.)
+        if (!Number.isNaN(lastX)) expect(Math.abs(wrapF(p.x - lastX))).toBeLessThanOrEqual((TOWN_FEEL.penguinPace * 16) / 1000 + 1e-9);
+      }
+      if (p.anim === "wave" && last !== "wave") tricks.push(t);
+      // (A trick is played from its start, standing still.)
+      if (p.anim === "wave" && last === "wave") expect(Math.abs(wrapF(p.x - lastX))).toBeLessThan(1e-9);
+      last = p.anim;
+      lastX = p.x;
+    }
+    expect([...ways].sort()).toEqual([-1, 1]);
+    expect(tricks.length).toBeGreaterThanOrEqual(7);
+    const legMs = ((x1 - x0) / TOWN_FEEL.penguinPace) * 1000;
+    for (let i = 1; i < tricks.length; i++) {
+      const gap = tricks[i]! - tricks[i - 1]!;
+      expect(gap).toBeGreaterThanOrEqual(TOWN_FEEL.penguinTrickMs[0]);
+      expect(gap).toBeLessThanOrEqual(TOWN_FEEL.penguinTrickMs[1] + legMs + TOWN_FEEL.penguinStopMs[1] + 1540);
+    }
+  });
+});

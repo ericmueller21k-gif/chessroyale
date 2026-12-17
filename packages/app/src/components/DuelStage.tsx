@@ -65,22 +65,25 @@ function Spot({ who, side, waiting, big }: { who: StageSide | null; side: "you" 
 
 /**
  * The stage: `you` on the left, `them` (null while searching) on the right, "VS" between once they're there.
- * `waiting`: what the empty side says. `head` above, `children` under it (the line, the choices, Cancel).
+ * `waiting`: what the empty side says. `head` above, `children` under it (the line, the choices, Cancel; on PLAY's search the puzzle and
+ * the row of buttons).
  */
-export function DuelStage({ you, them, waiting, head, children, label }: { you: StageSide; them: StageSide | null; waiting: ComponentChildren; head?: ComponentChildren; children?: ComponentChildren; label: string }) {
+export function DuelStage({ you, them, waiting, head, children, label, puzzle = false }: { you: StageSide; them: StageSide | null; waiting: ComponentChildren; head?: ComponentChildren; children?: ComponentChildren; label: string; puzzle?: boolean }) {
   const big = useMedia(BIG_STAGE);
   return (
-    <section class={`dv-stage${them ? " dv-versus" : " dv-search"}`} aria-label={label}>
+    // (`puzzle`: PLAY's search, its puzzle board and row of buttons under the pawns, and its versus moment in the same frame: dv-puzzling.)
+    <section class={`dv-stage${them ? " dv-versus" : " dv-search"}${puzzle ? " dv-puzzling" : ""}`} aria-label={label}>
       {head && <header class="dv-st-head">{head}</header>}
       <div class="dv-st-row">
         <div class="dv-st-pair">
-          <Spot who={you} side="you" big={big} />
+          {/* (PLAY's search: the pawns are smaller there, so their emblems are 1× on a computer too.) */}
+          <Spot who={you} side="you" big={big && !puzzle} />
           {them && (
             <span class="dv-st-vs" aria-hidden="true">
               VS
             </span>
           )}
-          <Spot who={them} side="them" waiting={waiting} big={big} />
+          <Spot who={them} side="them" waiting={waiting} big={big && !puzzle} />
         </div>
       </div>
       <div class="dv-st-foot">{children}</div>
