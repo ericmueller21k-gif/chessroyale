@@ -9,7 +9,7 @@
  */
 import { bandpass, lowpass, noise, osc, render, rng, saw, sine, soft, type Voice, soundCache } from "./synth.ts";
 
-export type PigSound = "whirl" | "throw" | "catch" | "tug" | "tip" | "laugh" | "snort" | "stomp" | "windup" | "hop" | "draw" | "yank" | "slide" | "clatter" | "jingle" | "pop";
+export type PigSound = "whirl" | "throw" | "catch" | "tug" | "tip" | "laugh" | "snort" | "stomp" | "windup" | "hop" | "draw" | "yank" | "slide" | "clatter" | "jingle" | "pop" | "oof";
 
 /** Noise with its highs rolled off twice: a soft rumble or breath, never a hiss. */
 const murk = (rate: number, cut: number, seed: number): Voice => lowpass(rate, cut, lowpass(rate, cut, noise(seed)));
@@ -39,7 +39,7 @@ function snortAt(rate: number, at: number, len: number, seed: number, pitch = 12
   return (t) => {
     const age = t - at;
     if (age < 0 || age > len) return 0;
-    const env = Math.sin((Math.PI * age) / len) ** 0.8;
+    const env = Math.max(0, Math.sin((Math.PI * age) / len)) ** 0.8;
     // (A rattle in it: the breath flutters.)
     const flutter = 0.6 + 0.4 * Math.sign(Math.sin(2 * Math.PI * 38 * age));
     return env * (flutter * (2.4 * nose(t) + 1.4 * nose2(t)) + 0.35 * grunt(t));
@@ -157,6 +157,12 @@ const SOUNDS: Record<PigSound, (rate: number) => Float32Array> = {
     const at = [0, 0.07, 0.15, 0.22, 0.31];
     return render(rate, 0.42, (t) => at.reduce((s, a, i) => s + (t >= a ? Math.exp(-(t - a) / 0.03) * (i % 2 ? clink2(t) : clink(t)) : 0), 0) * 1.8);
   },
+  // Hurt (a piece of his taken): a startled squeal through the nose, then a gruff huff (two snorts, the first high and short).
+  oof: (rate) => {
+    const squeal = snortAt(rate, 0, 0.09, 601, 190);
+    const huff = snortAt(rate, 0.1, 0.18, 607, 95);
+    return render(rate, 0.3, (t) => 1.2 * squeal(t) + huff(t));
+  },
   // A toy cap gun's pop (his wipe): a small dry snap and a puff, not a gunshot.
   pop: (rate) => {
     const snap = lowpass(rate, 2000, murk(rate, 3000, 587));
@@ -166,7 +172,7 @@ const SOUNDS: Record<PigSound, (rate: number) => Float32Array> = {
 };
 
 /** Trims each to sit a little under a move's loudness, as the other bosses' do; a soft ceiling keeps the peaks well under its. */
-const LEVEL: Record<PigSound, number> = { whirl: 0.206, throw: 0.204, catch: 0.284, tug: 0.148, tip: 0.29, laugh: 0.212, snort: 0.186, stomp: 0.213, windup: 0.19, hop: 0.25, draw: 0.33, yank: 0.207, slide: 0.3, clatter: 0.04, jingle: 0.2, pop: 0.28 };
+const LEVEL: Record<PigSound, number> = { whirl: 0.206, throw: 0.204, catch: 0.284, tug: 0.148, tip: 0.29, laugh: 0.212, snort: 0.186, stomp: 0.213, windup: 0.19, hop: 0.25, draw: 0.33, yank: 0.207, slide: 0.3, clatter: 0.04, jingle: 0.2, pop: 0.28, oof: 0.2 };
 
 const cache = soundCache("pig");
 /** The samples for one of his sounds at a sample rate (made once, then reused). Each sits under a move's mean loudness, its peaks under half a move's. */
