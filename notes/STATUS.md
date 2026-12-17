@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 ~04:10Z: #1442 crate-fit fix pushed (c2f42bf), CI running; part 3 done on claude/scoresheets-ingame
+#1442 run on 8fc4b02: 1438/1 (shop.spec.ts:2527 crate page fit; etchings row moved into Colors and purity). Part 3 helper (session_01JuCWRriV1wgQ8vtffXnrzD) idle: merges main after #1442 lands, then I open its PR (body in its report; my scratchpad pr-body-scoresheets-ingame.md). Call accepted: on narrow phones the pop sits over the rank pill for ~3 s (taps pass through); told Eric. Then part 4 (quest + Forge Crate, xhigh alone).
+
 ## Dec 17 ~03:20Z: main green for #1441 (08890137): 1438/0/0, 0 flaky; live
 
 ## Dec 17 ~03:15Z: #1442 opened (Scoresheets part 2, screens; targeted, runs all specs via account.ts); part 3 starting
