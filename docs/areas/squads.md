@@ -419,6 +419,16 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   (the minutes XP paid, no placement bonus: `XpGame.soloCoins`; the review's m2: the old 5-a-day coin cap that bounded it is gone); a late answer is still compared (the server's verdict strikes the one further; no server: a referee device of another party, as in time); at most `SQUADS_LOBBY.rewardsPerDay` (5)
   paying lobbies a UTC day per account pay crates (checked as it's written; past it the placement is sent again with none; its coins
   still pay). The placement says why (`placed.why` "daily", `NO_REWARD` in Squads.tsx: "No crates: …"). docs/decisions/2026-11-10-boss-and-lone-devices.md.
+  **Sampled (Dec 17):** `botWork.loneSample` (0.15) of the jobs settled that way, drawn from the lobby's seed and the job's id, also go
+  to the engine server (`sampleLone`: the answer's moves, its best first, and `loneExtra` (3) of the quick look's it left out, searched in
+  groups past 8 by `serverJudgeAt`). `JUDGES.soloBlame` points or more off (`topLossGap`, losses from each list's own best): a strike, no
+  crates for the squads it moved (`loneLie`; a queued reward loses them too, its person sent `placed` again with no reason), and a watch
+  case on the device's account (`loneWhy`, by account: `writeLoneStrikes` writes each as it's found and takes it out, on its own, never
+  with the owner's reward row, which may be long written if they resigned). A reward waits for its squad's sample up to `fairHoldMs`
+  (18 s: longer than the engine server's `requestMs`, 12 s, so a slow answer still comes before the crates are paid). The checks count on
+  Squads' own slice of the day's searches (`ENGINE_SERVER.squadsShare`, a tenth, the row `<day>:squads`; `squadsPool`), never the 50 v
+  50 judges' audits' and never a match's; that slice spent, a check goes unanswered and the answer stands (`squads.checksSpent`). Tests:
+  `squads-lone.test.ts`, `engine-server.test.ts`. [decision](../decisions/2026-12-17-squads-lone-sample.md).
 - **Test controls** (Eric). Admins (ADMIN_EMAILS), or anyone where the Worker variable SQUADS_TEST is "1" (local and
   e2e, never production), while `SQUADS_LOBBY.testControls` is on (`squadsTestAllowed`): `nextRound` in a lobby (the
   rules' `endByMaterial` on the earliest round's matches, the next round 3 s later; in the votes: they close), and a

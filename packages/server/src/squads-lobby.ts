@@ -126,7 +126,7 @@ import {
 } from "@chessroyale/chess/squads";
 import { seatName } from "./text-filter.ts";
 import { noteSquadsHalf } from "./scoresheets-count.ts";
-import { cleanTop, distanceFromVerdict, fallbackTop, topsAgree, verdictMovesOf } from "./squads-bots.ts";
+import { cleanTop, distanceFromVerdict, fallbackTop, loneMovesOf, topLossGap, topsAgree, verdictMovesOf } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
 import type { ModeSeat } from "./lobby.ts";
 
@@ -430,6 +430,20 @@ export interface SquadsRecord {
    * (or, with no engine server, the `referee` device's answer).
    */
   lateChecks?: Record<string, { fen: string; tops: Record<string, MoveScore[]>; referee?: string; fair?: true }>;
+  /**
+   * A lone party's word sampled (SQUADS_LOBBY.botWork.loneSample; sampleLone): each sample out (by `<job>~lone`) with the answer it
+   * checks, the devices it rested on (one, or two of one party that agreed) and the squads that rest on it, until the engine server
+   * answers (loneVerdict).
+   */
+  loneChecks?: Record<string, { fen: string; top: MoveScore[]; devices: string[]; squads: number[] }>;
+  /** Squads whose lone party's answer the sample found JUDGES.soloBlame points or more off: no crates (rewardFor), the first reason. */
+  loneLie?: Record<number, string>;
+  /**
+   * Failed samples' reasons waiting to go on their devices' accounts' fair-play records, by account (at most 5 each): written on their
+   * own as they come and taken out once written (squads-do.ts writeLoneStrikes), never with the owner's reward row, which may have gone
+   * in long before (they resigned early: the outside review of Dec 17).
+   */
+  loneWhy?: Record<string, string[]>;
   /** People whose placement reward the daily cap took (SQUADS_LOBBY.rewardsPerDay: its write found today's spent), told so. */
   capped?: Record<string, true>;
   /**
@@ -2240,7 +2254,10 @@ export class SquadsCore {
     // (Nothing past the daily cap: the outside review of Nov 10. A party alone with bots is paid as any (Eric, Nov 10: "If you play with just
     // all bots, you still get rewards from that"): the daily cap bounds what its own devices could farm.)
     const why = this.r.capped?.[id] ? ("daily" as const) : null;
-    const pays = playing && !testing && !why;
+    // (Its squad rested on a lone party's answer the engine server's sample found grossly off (loneVerdict): no crates, and no reason
+    // given, as a cheat's app learns nothing from it.)
+    const lied = !!this.r.loneLie?.[this.squadOf(id)?.id ?? -1];
+    const pays = playing && !testing && !why && !lied;
     return { coins: 0, crates: pays ? r.crates : 0, recorded: !testing && !!this.r.accounts[id], ...(playing && !testing && why && r.crates ? { why } : {}) };
   }
 
@@ -2560,7 +2577,72 @@ export class SquadsCore {
     const by = new Set(job.devices.filter((d) => job.answers[d]).map(party));
     const others = Object.keys(this.r.devices).filter((id) => this.deviceUp(id) && !by.has(party(id)));
     if (others.length) return;
-    for (const side of lm.m.sides) if (side.seats.some((id) => by.has(party(id)))) this.unvouchSquad(side.squadId, "only its own party's devices moved its match's bots");
+    const squads: number[] = [];
+    for (const side of lm.m.sides)
+      if (side.seats.some((id) => by.has(party(id)))) {
+        this.unvouchSquad(side.squadId, "only its own party's devices moved its match's bots");
+        squads.push(side.squadId);
+      }
+    this.sampleLone(job, squads);
+  }
+
+  /**
+   * A lone party's word, sampled (ROADMAP, "Launch readiness" 7; docs/decisions/2026-12-17-squads-lone-sample.md): a share of the bot work
+   * settled on one party's answer alone (SQUADS_LOBBY.botWork.loneSample, drawn from the lobby's seed and the job's id, so an app can't
+   * tell which) goes to the engine server too: the answer's moves and the server's quick look's (loneMovesOf). The bots have already
+   * played it; the sample only decides whether the squads it moved keep their crates (loneVerdict). A job another match follows (the
+   * same start) is sampled once: a later match resting on it joins the sample while it's out. Never in a test lobby (nothing pays),
+   * without an engine server, or for a job settled any other way.
+   */
+  private sampleLone(job: WorkJob, squads: readonly number[]) {
+    const cfg = SQUADS_LOBBY.botWork;
+    const devices = job.by ?? [];
+    if (!squads.length || !job.top || !devices.length || job.how !== "one" || this.r.test || this.r.testUsed || !this.io.serverEngine || !this.io.serverTop) return;
+    const id = `${job.id}~lone`;
+    const out = this.r.loneChecks?.[id];
+    if (out) {
+      for (const sq of squads) if (!out.squads.includes(sq)) out.squads.push(sq);
+      return;
+    }
+    if (squads.every((sq) => this.r.loneLie?.[sq]) || squadsRng(this.r.seed, "lone", job.id)() >= cfg.loneSample) return;
+    (this.r.loneChecks ??= {})[id] = { fen: job.fen, top: job.top, devices: [...devices], squads: [...squads] };
+    this.io.serverTop({ id, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: cfg.serverNodes });
+  }
+
+  /**
+   * The engine server's numbers for a sampled lone answer (sampleLone): JUDGES.soloBlame points or more off them (topLossGap, as the
+   * judges count) is a gross lie: each device it rested on gets a strike (botWork.strikes: no more work), the squads that rested on it get no crates
+   * (`loneLie`: rewardFor, and any reward of theirs still queued), and it goes on the device's account's fair-play record (`loneWhy`, a
+   * watch case: a person looks; written on its own, whatever became of the owner's reward row). Under the line, or no answer: nothing
+   * (the squads stay paid as Eric's rule says).
+   */
+  private loneVerdict(id: string, moves: MoveScore[] | null) {
+    const check = this.r.loneChecks?.[id];
+    if (!check) return;
+    delete this.r.loneChecks![id];
+    const server = moves?.length ? cleanTop(check.fen, [...moves].sort((a, b) => b.expected - a.expected), moves.length) : null;
+    if (!server) return;
+    const off = topLossGap(check.top, server);
+    if (off < JUDGES.soloBlame) return;
+    const why = `${id}: one party's answer alone, ${Math.round(off)} points off the engine server's`;
+    for (const d of check.devices) {
+      this.strike(d, why);
+      // (A device with no account has no record to write to.)
+      const account = this.r.accounts[d];
+      if (!account) continue;
+      const notes = ((this.r.loneWhy ??= {})[account] ??= []);
+      if (notes.length < 5) notes.push(why);
+    }
+    for (const sq of check.squads) {
+      (this.r.loneLie ??= {})[sq] ??= why;
+      // (A placement already decided: its reward, if not written yet, loses its crates, and its people are told the new reward.)
+      for (const r of this.r.rewardQueue)
+        if (r.squadId === sq && !r.rankOnly && r.crates) {
+          r.crates = 0;
+          const placement = this.r.placed[sq];
+          if (placement) this.send(r.playerId, { t: "placed", squadId: sq, placement, ...this.rewardFor(r.playerId, placement) });
+        }
+    }
   }
 
   /** A squad rests on its own party's word (`unvouched`): noted once, with the first reason. */
@@ -2836,6 +2918,10 @@ export class SquadsCore {
   serverAnswered(id: string, moves: MoveScore[] | null) {
     if (id.endsWith("~late")) {
       this.lateVerdict(id, moves);
+      return this.pump();
+    }
+    if (id.endsWith("~lone")) {
+      this.loneVerdict(id, moves);
       return this.pump();
     }
     const found = this.jobById(id);

@@ -4890,10 +4890,13 @@ export const SQUADS_LOBBY = {
   rewardRetryHours: 24,
   /**
    * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
-   * last half, judged on players' devices) at most this long after it's queued (ms): 3 × botWork.answerMs, one or two devices' round
-   * trips. Its XP and coins arrive up to this much later.
+   * last half, judged on players' devices) at most this long after it's queued (ms). Its XP and coins arrive up to this much later.
+   * A squad's reward waits as long for the engine server's check of a lone party's answer it rested on (botWork.loneSample), so the
+   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) with room for D1's count and the write
+   * (the outside review of Dec 17: at 12 s a slow check answered after the crates were paid; squads-lone.test.ts holds the order).
+   * Was 12 s (3 × botWork.answerMs) until Dec 17.
    */
-  fairHoldMs: 12_000,
+  fairHoldMs: 18_000,
   /**
    * The daily cap (the outside review of Nov 10, finding 5): at most this many lobbies a UTC day pay an account their placement's
    * crates; the next that day pay none (XP and coins as usual: PLAY_COINS), and the placement says so.
@@ -4927,6 +4930,19 @@ export const SQUADS_LOBBY = {
     strikes: 2,
     fallbackMarginMs: 1_500,
     fallbackScale: 0.6,
+    /**
+     * A lone party's word (ROADMAP, "Launch readiness" 7: a lone device's word where a reward rides on it): this share of the bot work
+     * settled on one party's answer with no other party's device up (the squads it moves are `unvouched`, and still paid their crates,
+     * Eric, Nov 10) is also searched on the engine server (its moves and the server's quick look's, at `serverNodes`). Drawn from the
+     * lobby's own seed and the job, so an app can't tell which. JUDGES.soloBlame points or more off it: a strike, no crates for the
+     * squads it moved, and a watch case (docs/decisions/2026-12-17-squads-lone-sample.md). About 0.03 cents a search; 0 turns it off.
+     */
+    loneSample: 0.15,
+    /**
+     * The quick look's moves (squads-bots.ts fallbackTop) a sample adds to the answer's own: the answer lists bots.candidates (8, the
+     * container's limit), so a sample searches two groups that share the answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
+     */
+    loneExtra: 3,
   },
   /**
    * The test controls (Eric): "Next round" in a match, and a test lobby that starts at round 2 or the final (with its
@@ -5845,6 +5861,14 @@ export const ENGINE_SERVER = {
    * scoring on the devices' numbers meanwhile. 3,000 a day: 1,000 checks.
    */
   auditShare: 1 / 3,
+  /**
+   * Squads' checks of one party's word (a lone party's samples, SQUADS_LOBBY.botWork.loneSample, and its spot checks; the outside review
+   * of Dec 17): this share of the day's ENGINE_DAILY_SEARCHES is theirs alone (engine.ts squadsCap, the row "<day>:squads"), taken from
+   * the rest of the day and never from the judges' checks. Lone Squads lobbies can't starve 50 v 50's audits (about 34 of them spent the
+   * audits' whole day when they shared its row), and the audits can't starve these. Past it a check goes unanswered and the answer
+   * stands, as with no engine server. 3,000 a day: 300 checks, about 10 to 20 lone lobbies' (an estimate).
+   */
+  squadsShare: 1 / 10,
   /**
    * A search group's second try (a container still waking, serverAllMovesAt) goes only with at least this much of the try's time
    * left. A timeout can fire a moment before the clock reads the deadline; without this it sent a pointless 1 ms search (Nov 14).

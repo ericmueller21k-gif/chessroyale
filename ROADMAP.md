@@ -117,7 +117,9 @@ decisions. In this order:
      filled (a bot takes it) (PR #601 review, minor 8): done for 50 v 50s, raids and Squads' solo players (Dec 17;
      docs/decisions/2026-12-17-holds-per-account.md);
    - a lone device's word where a reward rides on it (Squads' bots with one human; the main lobby's host under two
-     judges): a server sample, or no extra reward (outside review, finding 5);
+     judges): a server sample, or no extra reward (outside review, finding 5): done. The main lobby's host scoring alone pays as a
+     solo game (Nov 10) and a lone judge's answer goes to the engine server (Dec 3); Squads samples a lone party's bot work on the
+     engine server, and a gross lie costs its squads their crates (Dec 17, docs/decisions/2026-12-17-squads-lone-sample.md);
    - close the test accounts' token path: `npx tsx scripts/cheater-demo.ts --delete` first (the demo's accounts and
      their fair-play files), then `TEST_ACCOUNTS_CLIENT_ID` back to `""` in `wrangler.jsonc` and deployed (no token
      can make or sign in to accounts on the live site; docs/decisions/2026-11-10-cheater-demo.md; PR #622 review,
