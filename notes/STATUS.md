@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:30 Dec 17
+- #1490 crowd queue+chat opened (322cd0e8); helper archived.
+- Green, waiting only on #1484: #1470 (259), #1473 (472), #1480 (244), all 0 flaky.
+- Cancelled queued e2e (pre-fix merge refs, would fail town-street-render:906): #1490, #1489, #1487, #1488, #1486, #1485, #1481. After #1484 merges: merge main into each branch (or helpers' next push) to rerun. Same list as 22:12 plus these.
+
 ## 22:25 Dec 17
 - Main had 6 stray .pr-body-*.md at the root (from #1458/#1461/#1462/#1463 and two earlier): removed in #1484 (318dacde).
 - #1487 conflicted (lessons files): merged main, kept both (c8fa6b96).
