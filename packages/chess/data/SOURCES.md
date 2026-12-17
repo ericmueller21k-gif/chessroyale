@@ -1,0 +1,14 @@
+# Data and third-party code
+
+| What | Used for | Source | License |
+| --- | --- | --- | --- |
+| `sources/[a-e].tsv` | Named opening lines (ECO, name, moves) | https://github.com/lichess-org/chess-openings | CC0 1.0 (public domain dedication); see `sources/COPYING.txt` |
+| `openings.json` | The opening library, generated from the TSVs by `scripts/build-openings.ts` | This repo | Same as the TSVs (CC0) |
+| Stockfish 19 (stockfish.js, lite single-threaded WebAssembly build) | Scoring moves, bots | https://github.com/nmrugg/stockfish.js (npm `stockfish`); Stockfish source: https://github.com/official-stockfish/Stockfish | GPL-3.0 |
+| chess.js | Move generation and rules | https://github.com/jhlywa/chess.js | BSD-2-Clause |
+| Preact | UI framework (packages/app) | https://github.com/preactjs/preact | MIT |
+| `packages/app/public/sounds/{move,capture,castle}.mp3` and `sounds/pieces/*-classic-*.mp3` | The classic piece sounds (the defaults) and their variations | Ours since Dec 1, 2026: made from nothing by `scripts/make-sounds.py`, the variations from those by `scripts/piece-sounds.py`; file by file in `packages/app/public/sounds/SOURCES.md` | Ours, no third-party rights |
+| The other `packages/app/public/sounds/pieces/*.mp3` | The Wooden tap (a move sound) | Ours (`scripts/piece-sounds.py`); `packages/app/public/sounds/SOURCES.md` | Ours, no third-party rights |
+
+Stockfish is GPL-3.0: anything distributed with it must offer its source and license. Before any public release,
+review the license terms (buildspec.md, "Parked for later").

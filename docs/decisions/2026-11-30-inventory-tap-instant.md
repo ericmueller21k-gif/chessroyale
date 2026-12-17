@@ -1,0 +1,7 @@
+# A locker tap answers at once (Nov 30, 2026)
+
+Eric: "when you tap an item in inventory it lags because it's loading, I'd rather the tap is immediate … then maybe a quick 'updating loadout' or appearance or something."
+
+- **Why it was slow (measured, phone at 4× CPU):** the save itself answers in about 40 ms locally (about four D1 round trips in production, roughly 150 to 250 ms more), but over Chess Town the town kept drawing its frames under the opaque shop layer, about 95% of the main thread, so the answer waited 430 to 760 ms to be drawn. With the town's frames held, the same tap is drawn in 50 to 130 ms.
+- **What changed:** the pick shows the same frame (account.ts `equipLockerItem`: the look worked out from the item you own, kept over any locker answer as the chat switch's `chatWanted` is), "Updating your look…" at the preview's bottom left until saved (its place always there, empty when idle), saves one at a time so the last tap wins, and a failed save puts back the server's last look with "Not saved: your last look is back." for `LOCKER_SAVE.failNoteMs`. The town draws no frames and doesn't re-dress your pawn under a page layer (the window-too-narrow pause, `squeeze`, reused).
+- **Calls made:** the wording ("Updating your look…"); plain text, no dots or spinner; the equip answer still sends the whole locker (a lighter answer would save about two D1 round trips: a protocol change, left for later); a building's room under a layer still draws (only the street was measured).

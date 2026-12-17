@@ -1,0 +1,630 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { BUY_LINES, PAYMENTS, keyPrice, taxBack } from "@chessroyale/core";
+import { buyKey, createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { forgetSecrets, handleAccountApi } from "../src/api.ts";
+import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
+import { answerBand, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
+import { checkoutKey, formBody, forgetTax, isTestKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
+import { memoryDb } from "./memory-db.ts";
+
+/**
+ * Stripe in test mode (Dec 13, payments PR 8; stripe.ts, checkout.ts; docs/decisions/2026-12-13-stripe-test-mode.md). No Stripe key
+ * here: a fake Stripe answers with recorded Stripe-shaped payloads (the API's own field names), and the webhook's events are signed as
+ * Stripe signs them. PAYMENTS.live stays as it is (off): the checkout's own tests pass `onSale` as the route would for an admin with a
+ * test key.
+ */
+
+const T0 = Date.UTC(2026, 11, 13, 12, 0);
+const MIN = 60_000;
+const DAY = 86_400_000;
+const KEY = "sk_test_51FakeKeyForTests";
+const WHSEC = "whsec_testSigningSecret";
+const ORIGIN = "https://hunchess.com";
+const pack = (coins: number) => PAYMENTS.packs.find((p) => p.coins === coins)!;
+
+async function world() {
+  const { sql, db, d1 } = memoryDb();
+  await ensureSchema(sql);
+  return { sql, db, d1 };
+}
+async function account(sql: Sql, email: string, now = T0): Promise<User & { token: string }> {
+  const user = await signInWithIdentity(sql, (await createGuest(sql, now, "Player")).user, "email", email, {}, now);
+  return { ...user, token: await createSession(sql, user.id, now) };
+}
+/** An account that may buy (its band answered 18+), packs on sale. */
+async function buyer(sql: Sql, email: string, now = T0) {
+  const u = await account(sql, email, now);
+  expect(await answerBand(sql, u.id, "18+", "US", now, false, true)).toMatchObject({ ok: true });
+  return u;
+}
+const coinsOf = async (sql: Sql, id: string) => (await sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", id))?.coins ?? 0;
+const rowOf = (sql: Sql, session: string) =>
+  sql.first<{ status: string; remaining: number; refunded_cents: number; card_country: string | null; tax_cents: number }>(
+    "SELECT status, remaining, refunded_cents, card_country, tax_cents FROM purchases WHERE session_id = ?",
+    session,
+  );
+
+/** One request the fake Stripe saw: method, path, form params (decoded), headers. */
+interface Seen {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  key: string | null;
+  auth: string | null;
+  version: string | null;
+}
+
+/**
+ * A fake Stripe: Checkout Sessions (made, read, expired; paid by `pay`), Refunds (listed, made; idempotent by key), the tax settings.
+ * Its answers are Stripe's shapes, recorded from its API reference: only the fields we read, plus a few beside them.
+ */
+function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
+  const sessions = new Map<string, Record<string, unknown>>();
+  const refunds: Record<string, unknown>[] = [];
+  const byKey = new Map<string, unknown>();
+  const seen: Seen[] = [];
+  let n = 0;
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const fail = (status: number, code: string, message: string) => reply({ error: { type: "invalid_request_error", code, message } }, status);
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    const headers = new Headers(init?.headers);
+    const params = new URLSearchParams(method === "GET" ? url.search : String(init?.body ?? ""));
+    const s: Seen = { method, path: url.pathname, params, key: headers.get("idempotency-key"), auth: headers.get("authorization"), version: headers.get("stripe-version") };
+    seen.push(s);
+    if (s.auth !== `Bearer ${KEY}`) return fail(401, "api_key_invalid", "Invalid API Key provided");
+    if (s.key && byKey.has(s.key)) return reply(byKey.get(s.key));
+    const keep = (body: unknown) => (s.key && byKey.set(s.key, body), reply(body));
+    if (method === "GET" && url.pathname === "/v1/tax/settings") return reply({ object: "tax.settings", status: opts.tax ?? "pending" });
+    if (method === "POST" && url.pathname === "/v1/checkout/sessions") {
+      const id = `cs_test_a1${String(++n).padStart(6, "0")}Fake`;
+      const session = {
+        id,
+        object: "checkout.session",
+        url: `https://checkout.stripe.com/c/pay/${id}#fidkdWxOYHwnPyd1blpxYHZxWjA0`,
+        status: "open",
+        payment_status: "unpaid",
+        mode: "payment",
+        livemode: false,
+        currency: params.get("line_items[0][price_data][currency]"),
+        amount_subtotal: Number(params.get("line_items[0][price_data][unit_amount]")),
+        amount_total: Number(params.get("line_items[0][price_data][unit_amount]")),
+        total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 0 },
+        expires_at: Number(params.get("expires_at")),
+        payment_intent: null,
+        client_reference_id: params.get("client_reference_id"),
+      };
+      sessions.set(id, session);
+      return keep(session);
+    }
+    const m = url.pathname.match(/^\/v1\/checkout\/sessions\/([^/]+)(\/expire)?$/);
+    if (m) {
+      const session = sessions.get(decodeURIComponent(m[1]!));
+      if (!session) return fail(404, "resource_missing", "No such checkout.session");
+      if (m[2]) {
+        if (session.status !== "open") return fail(400, "checkout_session_not_open", "Only Checkout Sessions with a status of open can be expired.");
+        session.status = "expired";
+        return reply(session);
+      }
+      // (GET with expand[0]=payment_intent.latest_charge: the payment intent expanded, its latest charge too.)
+      return reply(session);
+    }
+    if (method === "GET" && url.pathname === "/v1/refunds") {
+      const pi = params.get("payment_intent");
+      return reply({ object: "list", data: refunds.filter((r) => r.payment_intent === pi).reverse(), has_more: false, url: "/v1/refunds" });
+    }
+    if (method === "POST" && url.pathname === "/v1/refunds") {
+      // (No amount: the rest of the charge, as Stripe does: the session's total less what's refunded and holding.)
+      const pi = params.get("payment_intent");
+      const paid = [...sessions.values()].find((x) => (x.payment_intent as { id?: string } | null)?.id === pi);
+      const total = paid ? Number(paid.amount_subtotal) + Number((paid.total_details as { amount_tax: number }).amount_tax) : 0;
+      const rest = total - refunds.filter((x) => x.payment_intent === pi && x.status !== "failed").reduce((a, x) => a + Number(x.amount), 0);
+      const r = { id: `re_test_${++n}Fake`, object: "refund", amount: params.has("amount") ? Number(params.get("amount")) : rest, currency: "usd", status: "succeeded", created: Math.floor(T0 / 1000), payment_intent: pi, metadata: { key: params.get("metadata[key]") } };
+      refunds.push(r);
+      return keep(r);
+    }
+    return fail(404, "resource_missing", `Unrecognized request URL (${method}: ${url.pathname})`);
+  }) as typeof fetch;
+  return {
+    fetcher,
+    seen,
+    sessions,
+    refunds,
+    /** The buyer paid on Stripe's page: complete and paid, a payment intent with its charge (the card's country), the tax. */
+    pay(id: string, o: { country?: string; tax?: number; subtotal?: number; currency?: string } = {}) {
+      const session = sessions.get(id)!;
+      const pi = `pi_test_${id.slice(-10)}`;
+      Object.assign(session, {
+        status: "complete",
+        payment_status: "paid",
+        ...(o.subtotal !== undefined ? { amount_subtotal: o.subtotal } : {}),
+        ...(o.currency ? { currency: o.currency } : {}),
+        total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: o.tax ?? 0 },
+        payment_intent: { id: pi, object: "payment_intent", latest_charge: { id: `ch_test_${id.slice(-10)}`, object: "charge", payment_method_details: { type: "card", card: { brand: "visa", country: o.country ?? "US", last4: "4242" } } } },
+      });
+      return pi;
+    },
+    /** A refund made by hand in Stripe's Dashboard (no metadata key), at `at`. */
+    dashboardRefund(pi: string, amount: number, at = T0) {
+      const r = { id: `re_test_${++n}Dash`, object: "refund", amount, currency: "usd", status: "succeeded", created: Math.floor(at / 1000), payment_intent: pi, metadata: {} };
+      refunds.push(r);
+      return r;
+    },
+    calls: (method: string, path: string | RegExp) => seen.filter((s) => s.method === method && (typeof path === "string" ? s.path === path : path.test(s.path))),
+  };
+}
+
+/** A webhook request as Stripe sends it: the event's JSON, signed at `t` (seconds) with `secret`. */
+async function hook(event: unknown, t = Math.floor(T0 / 1000), secret = WHSEC): Promise<Request> {
+  const body = JSON.stringify(event);
+  return new Request(`${ORIGIN}/api/stripe/webhook`, { method: "POST", body, headers: { "content-type": "application/json", "stripe-signature": await signPayload(body, secret, t) } });
+}
+/** A recorded event's shape: evt id, type, livemode false, data.object. */
+const event = (type: string, object: Record<string, unknown>) => ({ id: `evt_test_${type.replace(/\W/g, "")}`, object: "event", api_version: "2024-06-20", livemode: false, type, created: Math.floor(T0 / 1000), data: { object } });
+const env = { STRIPE_SECRET_KEY: KEY, STRIPE_WEBHOOK_SECRET: WHSEC };
+const ctx = (now = T0, o: Partial<{ paused: boolean; onSale: boolean; country: string | null }> = {}) => ({ country: "US", paused: false, onSale: true, origin: ORIGIN, now, ...o });
+
+beforeEach(() => forgetTax());
+
+describe("the webhook's signature (Stripe's scheme: HMAC-SHA256 of t.payload, every v1, constant time, 300 s)", () => {
+  it("good, bad, old and replayed; a v1 among several; the header's other parts ignored", async () => {
+    const payload = JSON.stringify(event("checkout.session.completed", { id: "cs_test_x" }));
+    const t = Math.floor(T0 / 1000);
+    const good = await signPayload(payload, WHSEC, t);
+    expect(await verifySignature(payload, good, WHSEC, T0)).toBe("ok");
+    // (Stripe sends a v0 and, while a secret rolls, two v1s: any v1 that matches.)
+    const other = (await signPayload(payload, "whsec_other", t)).split(",")[1]!;
+    expect(await verifySignature(payload, `${good.split(",")[0]},${other},v0=abc,${good.split(",")[1]}`, WHSEC, T0)).toBe("ok");
+    // Bad: another secret, a changed body, a changed time, no v1, no header.
+    expect(await verifySignature(payload, await signPayload(payload, "whsec_other", t), WHSEC, T0)).toBe("bad");
+    expect(await verifySignature(payload.replace("cs_test_x", "cs_test_y"), good, WHSEC, T0)).toBe("bad");
+    expect(await verifySignature(payload, good.replace(`t=${t}`, `t=${t + 1}`), WHSEC, T0)).toBe("bad");
+    expect(await verifySignature(payload, `t=${t}`, WHSEC, T0)).toBe("bad");
+    expect(await verifySignature(payload, null, WHSEC, T0)).toBe("bad");
+    expect(await verifySignature(payload, good, "", T0)).toBe("bad");
+    // Old: a recorded event replayed more than 300 s later is refused; within them it's good (and the handlers are once each: below).
+    expect(await verifySignature(payload, good, WHSEC, T0 + 300_000)).toBe("ok");
+    expect(await verifySignature(payload, good, WHSEC, T0 + 301_000)).toBe("old");
+    expect(await verifySignature(payload, good, WHSEC, T0 - 301_000)).toBe("old");
+  });
+
+  it("the route: 400 for a bad or old signature (nothing read), 503 with no signing secret, a live event to a test key ignored", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const deps = { sql, fetcher: stripe.fetcher, now: T0 };
+    const e = event("checkout.session.completed", { id: "cs_test_x" });
+    expect((await handleStripeWebhook(await hook(e, Math.floor(T0 / 1000), "whsec_wrong"), env, deps)).status).toBe(400);
+    expect((await handleStripeWebhook(await hook(e, Math.floor(T0 / 1000) - 400), env, deps)).status).toBe(400);
+    expect((await handleStripeWebhook(await hook(e), { STRIPE_SECRET_KEY: KEY }, deps)).status).toBe(503);
+    expect((await handleStripeWebhook(await hook({ ...e, livemode: true }), env, deps)).status).toBe(200);
+    expect(stripe.seen).toEqual([]);
+  });
+});
+
+describe("the checkout: what goes to Stripe, and what doesn't", () => {
+  it("a session for the pack: mode payment, its price inline before tax, cards only, 31 minutes, back to the shop; no ledger id, email or account", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const ann = await buyer(sql, "ann@example.com");
+    const r = await startCheckout(sql, stripeClient(KEY, stripe.fetcher), ann, { pack: "coins-520", cents: 499, request: "req-ann-00001" }, ctx());
+    expect(r).toMatchObject({ ok: true, url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) });
+    const [made] = stripe.calls("POST", "/v1/checkout/sessions");
+    const p = Object.fromEntries(made!.params);
+    expect(p).toEqual({
+      mode: "payment",
+      "line_items[0][quantity]": "1",
+      "line_items[0][price_data][currency]": "usd",
+      "line_items[0][price_data][unit_amount]": "499",
+      "line_items[0][price_data][tax_behavior]": "exclusive",
+      "line_items[0][price_data][product_data][name]": "520 HunChess coins",
+      "payment_method_types[0]": "card",
+      submit_type: "pay",
+      success_url: `${ORIGIN}/shop?paid={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${ORIGIN}/shop?paid=canceled`,
+      expires_at: String(Math.floor(T0 / 1000) + 31 * 60),
+    });
+    expect(PAYMENTS.buyers.checkoutMinutes * 60).toBeGreaterThan(30 * 60);
+    // The Idempotency-Key: from the account and the request id, hashed; the same Buy's retry gets the same one, another account another.
+    expect(made!.key).toBe(await checkoutKey(ann.id, "req-ann-00001"));
+    expect(made!.key).not.toContain(ann.id);
+    expect(await checkoutKey("someone-else", "req-ann-00001")).not.toBe(made!.key);
+    expect(made!.version).toBe("2024-06-20");
+    // Nothing that names the ledger or the buyer.
+    const ref = (await sql.first<{ ref: string }>("SELECT ref FROM purchases"))!.ref;
+    const sent = JSON.stringify(stripe.seen.map((s) => [s.path, [...s.params], s.key]));
+    for (const secret of [ref, ann.id, "ann@example.com"]) expect(sent).not.toContain(secret);
+    expect(await sql.first("SELECT user_id, pack, cents, status FROM purchases")).toEqual({ user_id: ann.id, pack: "coins-520", cents: 499, status: "pending" });
+  });
+
+  it("Stripe Tax only while the account has it on", async () => {
+    const { sql } = await world();
+    const on = fakeStripe({ tax: "active" });
+    const ann = await buyer(sql, "ann@example.com");
+    await startCheckout(sql, stripeClient(KEY, on.fetcher), ann, { pack: "coins-200", cents: 199, request: "req-tax-00001" }, ctx());
+    expect(on.calls("POST", "/v1/checkout/sessions")[0]!.params.get("automatic_tax[enabled]")).toBe("true");
+  });
+
+  it("refused before Stripe is asked: paused, a price that changed (reload), the rule's line (the band question first, not on sale)", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    const fresh = await account(sql, "new@example.com");
+    expect(await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-00000001" }, ctx(T0, { paused: true }))).toEqual({ ok: false, status: 409, message: BUY_LINES.paused });
+    expect(await startCheckout(sql, s, ann, { pack: "coins-520", cents: 399, request: "req-00000001" }, ctx())).toEqual({ ok: false, status: 409, message: BUY_LINES.priceChanged, reload: true });
+    expect(await startCheckout(sql, s, fresh, { pack: "coins-520", cents: 499, request: "req-00000001" }, ctx())).toEqual({ ok: false, status: 409, message: BUY_LINES.band });
+    expect(await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-00000001" }, ctx(T0, { onSale: false }))).toEqual({ ok: false, status: 409, message: BUY_LINES.notOnSale });
+    expect(await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-00000001" }, ctx(T0, { country: "FR" }))).toEqual({ ok: false, status: 409, message: BUY_LINES.country });
+    expect(stripe.calls("POST", "/v1/checkout/sessions")).toEqual([]);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM purchases")).toEqual({ n: 0 });
+  });
+
+  it("a retried Buy is the same session; a new Buy closes the open one at Stripe first; one paid meanwhile is credited instead", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    const a = await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-first-001" }, ctx());
+    const again = await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-first-001" }, ctx(T0 + 1000));
+    expect(again).toEqual(a);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM purchases")).toEqual({ n: 1 });
+    const first = [...stripe.sessions.keys()][0]!;
+    // Another Buy: the first is expired at Stripe, then here, and the new one recorded.
+    const b = await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-second-01" }, ctx(T0 + MIN));
+    expect(b.ok).toBe(true);
+    expect(stripe.sessions.get(first)!.status).toBe("expired");
+    expect((await rowOf(sql, first))!.status).toBe("expired");
+    // The second paid on Stripe's page just as a third Buy comes: it can't be expired, so it's credited.
+    const second = [...stripe.sessions.keys()][1]!;
+    stripe.pay(second);
+    expect((await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-third-001" }, ctx(T0 + 2 * MIN))).ok).toBe(true);
+    expect((await rowOf(sql, second))!.status).toBe("paid");
+    expect(await coinsOf(sql, ann.id)).toBe(520);
+  });
+
+  it("refused by recordCheckout after Stripe made the session (a hold landing meanwhile): that session is expired at Stripe", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const ann = await buyer(sql, "ann@example.com");
+    // (The hold lands as Stripe makes the session: between the rule's read and recordCheckout's.)
+    const racing = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await stripe.fetcher(input, init);
+      if (String(input).endsWith("/v1/checkout/sessions")) await sql.run("UPDATE users SET hold_until = ? WHERE id = ?", T0 + 90 * 86_400_000, ann.id);
+      return res;
+    }) as typeof fetch;
+    const r = await startCheckout(sql, stripeClient(KEY, racing), ann, { pack: "coins-200", cents: 199, request: "req-held-0001" }, ctx());
+    expect(r).toEqual({ ok: false, status: 409, message: BUY_LINES.held });
+    expect([...stripe.sessions.values()].map((x) => x.status)).toEqual(["expired"]);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM purchases")).toEqual({ n: 0 });
+  });
+});
+
+describe("credit once: the webhook, the return trip and the sweep all read Stripe's word", () => {
+  async function paidCheckout() {
+    const w = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(w.sql, "ann@example.com");
+    expect((await startCheckout(w.sql, s, ann, { pack: "coins-1100", cents: 999, request: "req-paid-0001" }, ctx())).ok).toBe(true);
+    const id = [...stripe.sessions.keys()][0]!;
+    return { ...w, stripe, s, ann, id };
+  }
+
+  it("two webhooks and a return check racing credit once; a replay later changes nothing; the row has the tax, payment intent and card country", async () => {
+    const { sql, stripe, s, ann, id } = await paidCheckout();
+    const pi = stripe.pay(id, { tax: 87 });
+    const completed = event("checkout.session.completed", { id, object: "checkout.session", payment_status: "paid", status: "complete" });
+    const deps = { sql, fetcher: stripe.fetcher, now: T0 + MIN };
+    const [h1, h2, back] = await Promise.all([handleStripeWebhook(await hook(completed), env, deps), handleStripeWebhook(await hook(completed), env, deps), returnCheck(sql, s, ann.id, id, T0 + MIN)]);
+    expect([h1.status, h2.status]).toEqual([200, 200]);
+    expect(back).toEqual({ status: "paid", coins: 1100, first: true });
+    expect(await coinsOf(sql, ann.id)).toBe(1100);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM ledger WHERE op_id LIKE 'pay:%' AND leg = 0")).toEqual({ n: 1 });
+    expect(await rowOf(sql, id)).toEqual({ status: "paid", remaining: 1100, refunded_cents: 0, card_country: "US", tax_cents: 87 });
+    expect(await sql.first("SELECT payment_intent FROM purchases")).toEqual({ payment_intent: pi });
+    // The same event again (within its 300 s), and the return trip again: nothing more.
+    expect((await handleStripeWebhook(await hook(completed, Math.floor(T0 / 1000) + 200), env, { ...deps, now: T0 + 3 * MIN })).status).toBe(200);
+    expect(await returnCheck(sql, s, ann.id, id, T0 + 4 * MIN)).toEqual({ status: "paid", coins: 1100, first: true });
+    expect(await coinsOf(sql, ann.id)).toBe(1100);
+  });
+
+  it("the return trip credits with no webhook (its secret missing: 503), and only for the account's own checkout; never from the redirect's word", async () => {
+    const { sql, d1, stripe, s, ann, id } = await paidCheckout();
+    expect(await returnCheck(sql, s, ann.id, id, T0 + MIN)).toEqual({ status: "pending", message: BUY_LINES.paidPending });
+    stripe.pay(id);
+    expect((await handleStripeWebhook(await hook(event("checkout.session.completed", { id })), { STRIPE_SECRET_KEY: KEY }, { sql, fetcher: stripe.fetcher, now: T0 + MIN })).status).toBe(503);
+    const bo = await buyer(sql, "bo@example.com");
+    expect(await returnCheck(sql, s, bo.id, id, T0 + MIN)).toEqual({ status: "ended", message: BUY_LINES.paidUnknown });
+    expect(await returnCheck(sql, s, ann.id, "cs_test_madeUpSession", T0 + MIN)).toEqual({ status: "ended", message: BUY_LINES.paidUnknown });
+    expect(await coinsOf(sql, ann.id)).toBe(0);
+    // Through the API: POST /api/buy/paid {session}, the account's own.
+    const res = await handleAccountApi(
+      new Request(`${ORIGIN}/api/buy/paid`, { method: "POST", body: JSON.stringify({ session: id }), headers: { "content-type": "application/json", origin: ORIGIN, cookie: `hc_session=${ann.token}` } }),
+      { DB: d1, ...env } as never,
+      stripe.fetcher,
+    );
+    expect(await res!.json()).toEqual({ status: "paid", coins: 1100, first: true });
+    expect(await coinsOf(sql, bo.id)).toBe(0);
+  });
+
+  it("a wrong currency or amount never credits: recorded unclaimed and the whole payment refunded at once, so the sweep stops reading it (PR 8's review, M1)", async () => {
+    for (const wrong of [{ subtotal: 499 }, { currency: "cad" }]) {
+      const { sql, stripe, s, ann, id } = await paidCheckout();
+      const pi = stripe.pay(id, { ...wrong, tax: 40 });
+      expect(await applySession(sql, s, await readSession(s, id), T0 + MIN)).toEqual({ ok: false, why: "mismatch" });
+      expect(await returnCheck(sql, s, ann.id, id, T0 + MIN)).toEqual({ status: "ended", message: BUY_LINES.paidRefunded });
+      expect(await coinsOf(sql, ann.id)).toBe(0);
+      expect(await sql.first("SELECT COUNT(*) AS n FROM ledger")).toEqual({ n: 0 });
+      // (Its payment intent kept, for a later dispute or Dashboard refund. Stripe is asked for no amount: all it took goes back.)
+      expect(await sql.first("SELECT status, payment_intent FROM purchases")).toEqual({ status: "refunded", payment_intent: pi });
+      expect(stripe.calls("POST", "/v1/refunds").map((c) => c.params.has("amount"))).toEqual([false]);
+      expect(stripe.refunds).toEqual([expect.objectContaining({ payment_intent: pi, amount: (wrong.subtotal ?? 999) + 40, metadata: { key: `${id}:unclaimed` } })]);
+      const reads = stripe.calls("GET", /^\/v1\/checkout\/sessions\//).length;
+      expect(await sweepCheckouts(sql, s, T0 + 2 * 60 * MIN)).toBe(0);
+      expect(stripe.calls("GET", /^\/v1\/checkout\/sessions\//).length).toBe(reads);
+    }
+  });
+
+  it("a card from outside the US and Canada: never credited, refunded at once in full (price and tax), once", async () => {
+    const { sql, stripe, s, ann, id } = await paidCheckout();
+    const pi = stripe.pay(id, { country: "FR", tax: 50 });
+    const deps = { sql, fetcher: stripe.fetcher, now: T0 + MIN };
+    await Promise.all([handleStripeWebhook(await hook(event("checkout.session.completed", { id })), env, deps), returnCheck(sql, s, ann.id, id, T0 + MIN)]);
+    expect(await coinsOf(sql, ann.id)).toBe(0);
+    expect(await rowOf(sql, id)).toMatchObject({ status: "refunded", refunded_cents: 999, card_country: "FR" });
+    expect(stripe.refunds).toEqual([expect.objectContaining({ payment_intent: pi, amount: 1049, metadata: { key: `${id}:unclaimed` } })]);
+    expect(await sql.first("SELECT kind, cents, coins, status, stripe_ref FROM refunds")).toEqual({ kind: "unclaimed", cents: 999, coins: 0, status: "sent", stripe_ref: stripe.refunds[0]!.id });
+    expect(await returnCheck(sql, s, ann.id, id, T0 + 2 * MIN)).toEqual({ status: "ended", message: BUY_LINES.paidRefunded });
+    // It counts toward no hold.
+    expect(await sql.first("SELECT refund_count FROM users WHERE id = ?", ann.id)).toEqual({ refund_count: 0 });
+  });
+
+  it("checkout.session.expired marks it expired; the sweep asks Stripe about lost events (expired, or paid: credited)", async () => {
+    const { sql, stripe, s, ann, id } = await paidCheckout();
+    const deps = { sql, fetcher: stripe.fetcher, now: T0 + 40 * MIN };
+    stripe.sessions.get(id)!.status = "expired";
+    expect((await handleStripeWebhook(await hook(event("checkout.session.expired", { id }), Math.floor((T0 + 40 * MIN) / 1000)), env, deps)).status).toBe(200);
+    expect((await rowOf(sql, id))!.status).toBe("expired");
+    // A paid one whose event never came: not yet at 31 + 4 minutes, then credited by the sweep.
+    expect((await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-sweep-001" }, ctx(T0 + 50 * MIN))).ok).toBe(true);
+    const lost = [...stripe.sessions.keys()][1]!;
+    stripe.pay(lost);
+    expect(await sweepCheckouts(sql, s, T0 + 50 * MIN + 35 * MIN)).toBe(0);
+    expect(await sweepCheckouts(sql, s, T0 + 50 * MIN + 37 * MIN)).toBe(1);
+    expect((await rowOf(sql, lost))!.status).toBe("paid");
+    expect(await coinsOf(sql, ann.id)).toBe(200);
+  });
+});
+
+describe("refunds' money through Stripe (PR 9's seam)", () => {
+  it("the call's shape: the payment's refunds listed first, then POST /v1/refunds with the payment intent, the amount and the key (header and metadata)", async () => {
+    const stripe = fakeStripe();
+    const send = stripeRefunds(stripeClient(KEY, stripe.fetcher));
+    expect(await send({ session: "cs_test_x", paymentIntent: "pi_test_1", cents: 512, key: "cs_test_x:coins" })).toEqual({ ok: true, ref: expect.stringMatching(/^re_test_/) });
+    const [list, post] = stripe.seen;
+    expect([list!.method, list!.path, list!.params.get("payment_intent")]).toEqual(["GET", "/v1/refunds", "pi_test_1"]);
+    expect([post!.method, post!.path, post!.key, Object.fromEntries(post!.params)]).toEqual(["POST", "/v1/refunds", "cs_test_x:coins", { payment_intent: "pi_test_1", amount: "512", "metadata[key]": "cs_test_x:coins" }]);
+    // Never twice, past Stripe's 24 hours too: one made with this key is the answer, and nothing is posted.
+    const before = stripe.seen.length;
+    expect(await send({ session: "cs_test_x", paymentIntent: "pi_test_1", cents: 512, key: "cs_test_x:coins" })).toEqual({ ok: true, ref: stripe.refunds[0]!.id });
+    expect(stripe.seen.slice(before).map((s) => s.method)).toEqual(["GET"]);
+    // No payment intent: nothing sent (pending for support).
+    expect(await send({ session: "cs_test_y", paymentIntent: null, cents: 512, key: "cs_test_y:coins" })).toEqual({ ok: false });
+    // The stand-in's purchases sent nothing; with no key, any other stays pending.
+    expect(await refundSender(env, stripe.fetcher)({ session: "fake_abc", paymentIntent: null, cents: 5, key: "fake_abc:coins" })).toEqual({ ok: true, ref: null });
+    expect(await refundSender({})({ session: "cs_test_z", paymentIntent: "pi_z", cents: 5, key: "cs_test_z:coins" })).toEqual({ ok: false });
+  });
+
+  it("the player's Refund sends the money through Stripe and keeps its refund id; nothing sent names the ledger", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-refund-01" }, ctx());
+    const id = [...stripe.sessions.keys()][0]!;
+    const pi = stripe.pay(id, { tax: 40 });
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    const order = (await sql.first<{ n: string }>("SELECT session_id AS n FROM purchases"))!.n;
+    const { orderNumber } = await import("../src/purchases.ts");
+    expect(await refundCoins(sql, ann.id, await orderNumber(order), T0 + 2 * MIN, refundSender(env, stripe.fetcher))).toEqual({ ok: true, coins: 520, cents: 499, sent: true });
+    expect(stripe.refunds).toEqual([expect.objectContaining({ payment_intent: pi, amount: 539, metadata: { key: `${id}:coins` } })]);
+    expect(await sql.first("SELECT status, stripe_ref FROM refunds")).toEqual({ status: "sent", stripe_ref: stripe.refunds[0]!.id });
+    const ref = (await sql.first<{ ref: string }>("SELECT ref FROM purchases"))!.ref;
+    expect(JSON.stringify(stripe.seen.map((x) => [x.path, [...x.params], x.key]))).not.toContain(ref);
+  });
+
+  it("charge.refunded: a refund made in Stripe's Dashboard takes the coins back once and counts; ours (with a key) are a no-op", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    await startCheckout(sql, s, ann, { pack: "coins-1100", cents: 999, request: "req-dash-0001" }, ctx());
+    const id = [...stripe.sessions.keys()][0]!;
+    const pi = stripe.pay(id, { tax: 80 });
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    const deps = { sql, fetcher: stripe.fetcher, now: T0 + 2 * MIN };
+    const refunded = event("charge.refunded", { id: "ch_test_1", object: "charge", payment_intent: pi, amount_refunded: 1079 });
+    // Half the money (with its tax) back by hand: half the coins, part refunded, one count.
+    stripe.dashboardRefund(pi, 539);
+    await Promise.all([handleStripeWebhook(await hook(refunded), env, deps), handleStripeWebhook(await hook(refunded), env, deps)]);
+    expect(await rowOf(sql, id)).toMatchObject({ status: "part_refunded", refunded_cents: 499, remaining: 0 });
+    expect(await coinsOf(sql, ann.id)).toBe(1100 - 549);
+    expect(await sql.first("SELECT refund_count FROM users WHERE id = ?", ann.id)).toEqual({ refund_count: 1 });
+    // The rest by hand: in full, every coin not taken back yet.
+    stripe.dashboardRefund(pi, 540);
+    expect((await handleStripeWebhook(await hook(refunded), env, deps)).status).toBe(200);
+    expect(await rowOf(sql, id)).toMatchObject({ status: "refunded", refunded_cents: 999 });
+    expect(await coinsOf(sql, ann.id)).toBe(0);
+    expect(await sql.all("SELECT kind, cents, coins, status FROM refunds ORDER BY cents")).toEqual([
+      { kind: "dashboard", cents: 499, coins: 549, status: "sent" },
+      { kind: "dashboard", cents: 500, coins: 551, status: "sent" },
+    ]);
+    // One of ours (metadata key) is never taken for a Dashboard refund.
+    stripe.refunds.push({ id: "re_test_ours", object: "refund", amount: 1, status: "succeeded", payment_intent: pi, metadata: { key: `${id}:coins` } });
+    expect((await handleStripeWebhook(await hook(refunded), env, deps)).status).toBe(200);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM refunds")).toEqual({ n: 2 });
+  });
+
+  /** A pack of 1,100 (tax 80) paid, a key bought with some of its coins, the rest refunded while Stripe doesn't answer: that refund pending. */
+  async function pendingRefund(email: string) {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const who = await buyer(sql, email);
+    await startCheckout(sql, s, who, { pack: "coins-1100", cents: 999, request: "req-hand-0001" }, ctx());
+    const id = [...stripe.sessions.keys()][0]!;
+    const pi = stripe.pay(id, { tax: 80 });
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    expect(await buyKey(sql, who.id, "tap-hand-0001", T0 + 2 * MIN)).toMatchObject({ ok: true });
+    const r = await refundCoins(sql, who.id, await orderNumber(id), T0 + 3 * MIN, async () => ({ ok: false }));
+    expect(r).toMatchObject({ ok: true, coins: 1100 - keyPrice(), sent: false });
+    const cents = r.ok ? r.cents : 0;
+    const state = async () => ({
+      row: await rowOf(sql, id),
+      coins: await coinsOf(sql, who.id),
+      counts: await sql.first("SELECT refund_count FROM users WHERE id = ?", who.id),
+      refunds: await sql.all("SELECT kind, status, stripe_ref FROM refunds"),
+    });
+    return { sql, stripe, id, pi, money: cents + taxBack(80, cents, 999), state };
+  }
+  const refundedHook = async (pi: string, at: number) => hook(event("charge.refunded", { id: "ch_test_1", object: "charge", payment_intent: pi }), Math.floor(at / 1000));
+
+  it("a Dashboard refund that sends one of our pending refunds' money settles ours: no second coin take, count or refunded_cents, and the stuck alert stops (PR 8's review, S1)", async () => {
+    const { sql, stripe, pi, money, state } = await pendingRefund("ann@example.com");
+    const before = await state();
+    expect(before.row).toMatchObject({ status: "part_refunded" });
+    // Past the retry's hours, the alert; support sends that money by hand in Stripe's Dashboard, and its webhook comes (twice).
+    const later = T0 + 3 * MIN + PAYMENTS.refundRetryHours * 60 * MIN;
+    expect(await stuckRefunds(sql, later)).toBe(1);
+    const dash = stripe.dashboardRefund(pi, money, later);
+    const alerts: string[] = [];
+    const deps = { sql, fetcher: stripe.fetcher, now: later + MIN, alert: (m: string) => alerts.push(m) };
+    await Promise.all([handleStripeWebhook(await refundedHook(pi, later + MIN), env, deps), handleStripeWebhook(await refundedHook(pi, later + MIN), env, deps)]);
+    expect(await state()).toEqual({ ...before, refunds: [{ kind: "coins", status: "sent", stripe_ref: dash.id }] });
+    expect(await stuckRefunds(sql, later + 2 * MIN)).toBe(0);
+    expect([alerts, stripe.calls("POST", "/v1/refunds")]).toEqual([[], []]);
+  });
+
+  it("the retry never sends twice after support sent it by hand (its webhook late); one of ours that failed at Stripe is settled by one made by hand", async () => {
+    const { sql, stripe, pi, money, state } = await pendingRefund("bo@example.com");
+    const before = await state();
+    // Within the retry's hours: sent by hand, then the retry lists the payment's refunds, takes that one as ours and posts nothing.
+    const dash = stripe.dashboardRefund(pi, money, T0 + 10 * MIN);
+    expect(await retryRefunds(sql, T0 + 15 * MIN, refundSender(env, stripe.fetcher))).toBe(1);
+    expect(stripe.calls("POST", "/v1/refunds")).toEqual([]);
+    expect(await state()).toEqual({ ...before, refunds: [{ kind: "coins", status: "sent", stripe_ref: dash.id }] });
+    // Its webhook, late: recorded before, nothing booked.
+    expect((await handleStripeWebhook(await refundedHook(pi, T0 + 16 * MIN), env, { sql, fetcher: stripe.fetcher, now: T0 + 16 * MIN })).status).toBe(200);
+    expect(await state()).toEqual({ ...before, refunds: [{ kind: "coins", status: "sent", stripe_ref: dash.id }] });
+
+    // Another: ours went to Stripe, which failed it later; support refunds it by hand (not the same amount: ops is told).
+    const o = await pendingRefund("cy@example.com");
+    expect(await retryRefunds(o.sql, T0 + 15 * MIN, refundSender(env, o.stripe.fetcher))).toBe(1);
+    const ours = o.stripe.refunds[0]!;
+    Object.assign(ours, { status: "failed" });
+    const was = await o.state();
+    const hand = o.stripe.dashboardRefund(o.pi, o.money - 1, T0 + 2 * DAY);
+    const alerts: string[] = [];
+    expect((await handleStripeWebhook(await refundedHook(o.pi, T0 + 2 * DAY), env, { sql: o.sql, fetcher: o.stripe.fetcher, now: T0 + 2 * DAY, alert: (m: string) => alerts.push(m) })).status).toBe(200);
+    expect(await o.state()).toEqual({ ...was, refunds: [{ kind: "coins", status: "sent", stripe_ref: hand.id }] });
+    expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand sent ${o.money - 1} cents for one of ours that was to send ${o.money}`)]);
+  });
+
+  it("charge.dispute.created: a chargeback, opened at the dispute's own time (seconds × 1000)", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-disp-0001" }, ctx());
+    const id = [...stripe.sessions.keys()][0]!;
+    const pi = stripe.pay(id);
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    const dispute = event("charge.dispute.created", { id: "dp_test_1", object: "dispute", amount: 199, payment_intent: pi, created: Math.floor((T0 + 5 * MIN) / 1000), status: "needs_response" });
+    const deps = { sql, fetcher: stripe.fetcher, now: T0 + 6 * MIN };
+    expect((await handleStripeWebhook(await hook(dispute, Math.floor((T0 + 6 * MIN) / 1000)), env, deps)).status).toBe(200);
+    expect((await handleStripeWebhook(await hook(dispute, Math.floor((T0 + 6 * MIN) / 1000)), env, deps)).status).toBe(200);
+    expect(await rowOf(sql, id)).toMatchObject({ status: "disputed", remaining: 0 });
+    expect(await coinsOf(sql, ann.id)).toBe(0);
+    expect(await sql.first("SELECT chargebacks, refund_count FROM users WHERE id = ?", ann.id)).toEqual({ chargebacks: 1, refund_count: 1 });
+    expect(await sql.first("SELECT kind, stripe_ref FROM refunds")).toEqual({ kind: "chargeback", stripe_ref: "dp_test_1" });
+  });
+});
+
+describe("test payments for admins only (Dec 13: PAYMENTS.live stays off; a test key sells to ADMIN_EMAILS)", () => {
+  afterEach(() => forgetSecrets());
+
+  it("salesFor: live off: a test key sells to admins only, a live key to nobody; no key: the stand-in's test servers", () => {
+    expect(PAYMENTS.live).toBe(false);
+    expect(isTestKey(KEY)).toBe(true);
+    expect(salesFor({ STRIPE_SECRET_KEY: KEY }, true)).toBe(true);
+    expect(salesFor({ STRIPE_SECRET_KEY: KEY }, false)).toBe(false);
+    expect(salesFor({ STRIPE_SECRET_KEY: "sk_live_51RealKey" }, true)).toBe(false);
+    expect(salesFor({ STRIPE_SECRET_KEY: KEY, SALES_TEST: "1" }, false)).toBe(false);
+    expect(salesFor({ SALES_TEST: "1" }, false)).toBe(true);
+    expect(salesFor({}, true)).toBe(false);
+  });
+
+  it("the API: an admin sees test mode and gets Stripe's page; a player sees packs not on sale and Stripe is never asked; the stand-in is gone", async () => {
+    const { sql, d1 } = await world();
+    const stripe = fakeStripe();
+    const now = Date.now();
+    const admin = await account(sql, "eric@example.com", now);
+    const player = await account(sql, "ann@example.com", now);
+    const e = { DB: d1, ...env, ADMIN_EMAILS: "eric@example.com", TEST_SWITCHES: "1" };
+    const call = async (path: string, who: { token: string }, body?: unknown, over: object = {}) => {
+      const request = new Request(`${ORIGIN}${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { "content-type": "application/json", origin: ORIGIN, cookie: `hc_session=${who.token}` },
+      });
+      Object.defineProperty(request, "cf", { value: { country: "US" } });
+      const res = (await handleAccountApi(request, { ...e, ...over } as never, stripe.fetcher))!;
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    expect((await call("/api/buy", admin)).body).toMatchObject({ line: null, askBand: true, checkout: "stripe", testMode: true });
+    expect((await call("/api/buy", player)).body).toMatchObject({ line: BUY_LINES.notOnSale, checkout: "stripe", testMode: false });
+    // The band, then the checkout: the admin's goes to Stripe, the player's is refused before Stripe is asked.
+    expect((await call("/api/buy/band", admin, { band: "18+" })).status).toBe(200);
+    expect((await call("/api/buy/band", player, { band: "18+" })).status).toBe(409);
+    const pay = { pack: "coins-200", cents: 199, request: "req-api-00001" };
+    expect(await call("/api/buy/checkout", player, pay)).toEqual({ status: 409, body: { message: BUY_LINES.notOnSale } });
+    expect(stripe.calls("POST", "/v1/checkout/sessions")).toEqual([]);
+    const made = await call("/api/buy/checkout", admin, pay);
+    expect(made).toMatchObject({ status: 200, body: { url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) } });
+    expect(await call("/api/buy/checkout", admin, { ...pay, cents: 99 })).toEqual({ status: 409, body: { message: BUY_LINES.priceChanged, reload: true } });
+    // A live key with PAYMENTS.live off sells to nobody, admins included.
+    expect((await call("/api/buy", admin, undefined, { STRIPE_SECRET_KEY: "sk_live_51RealKey" })).body).toMatchObject({ line: BUY_LINES.notOnSale, testMode: false });
+    // With a key, the stand-in checkout isn't there (TEST_SWITCHES or not).
+    expect((await call("/api/buy/fake", admin, { pack: "coins-200" })).status).toBe(404);
+    // No key at all: no Stripe here.
+    expect((await call("/api/buy/checkout", admin, pay, { STRIPE_SECRET_KEY: undefined })).status).toBe(503);
+    // Paused: refused, and Stripe isn't asked.
+    const before = stripe.calls("POST", "/v1/checkout/sessions").length;
+    expect(await call("/api/buy/checkout", admin, { ...pay, request: "req-api-00002" }, { PAUSE_PAYMENTS: "1" })).toEqual({ status: 409, body: { message: BUY_LINES.paused } });
+    expect(stripe.calls("POST", "/v1/checkout/sessions").length).toBe(before);
+  });
+
+  it("a refused call's error names no key (Stripe quotes a bad one masked)", async () => {
+    const bad = stripeClient("sk_test_51WrongKey", fakeStripe().fetcher);
+    const e = await bad.call("GET", "/v1/tax/settings").catch((x: Error) => x);
+    expect(String(e)).toContain("stripe 401 api_key_invalid");
+    const quoting = stripeClient(KEY, (async () => new Response(JSON.stringify({ error: { code: "api_key_invalid", message: "Invalid API Key provided: sk_test_****************1234" } }), { status: 401 })) as typeof fetch);
+    const e2 = await quoting.call("GET", "/v1/tax/settings").catch((x: Error) => x);
+    expect(String(e2)).not.toMatch(/sk_test_|1234/);
+  });
+
+  it("formBody: Stripe's nested form encoding", () => {
+    expect(decodeURIComponent(formBody({ a: 1, b: { c: "x y", d: [{ e: true }] }, skip: undefined, none: null }))).toBe("a=1&b[c]=x y&b[d][0][e]=true");
+  });
+});
+
+it("an old recordCheckout caller can't forget the pause: it's required (the typecheck), and a credit never consults it", async () => {
+  const { sql } = await world();
+  const ann = await buyer(sql, "ann@example.com");
+  expect(await recordCheckout(sql, ann, "coins-200", "cs_test_paused01", T0, "US", true, true)).toEqual({ ok: false, message: BUY_LINES.paused });
+  expect(await recordCheckout(sql, ann, "coins-200", "cs_test_paused01", T0, "US", false, true)).toMatchObject({ ok: true });
+  const session: CheckoutSession = { id: "cs_test_paused01", status: "complete", payment_status: "paid", amount_subtotal: 199, currency: "usd", total_details: { amount_tax: 0 }, payment_intent: { id: "pi_p", latest_charge: { payment_method_details: { card: { country: "CA" } } } } };
+  const { paidSession } = await import("../src/stripe.ts");
+  expect(await creditPurchase(sql, paidSession(session), T0 + MIN)).toMatchObject({ ok: true, credited: "now", coins: 200 });
+});
