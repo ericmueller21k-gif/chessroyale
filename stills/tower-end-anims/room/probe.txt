@@ -1,0 +1,16 @@
+tower-loss-dough small phone: drawn L21 R246 T163 B291 | pawn L275 (gap 28) | above(es-spot) bottom 152 (gap 11) | below top 297 (gap 6) | room 25 5 0 0 vw 360
+tower-loss-dough phone: drawn L36 R261 T181 B309 | pawn L290 (gap 28) | above(es-spot) bottom 164 (gap 17) | below top 321 (gap 12) | room 25 5 0 0 vw 390
+tower-loss-dough big phone: drawn L56 R281 T181 B309 | pawn L310 (gap 28) | above(es-spot) bottom 164 (gap 17) | below top 321 (gap 12) | room 25 5 0 0 vw 430
+tower-loss-dough tablet: drawn L225 R450 T167 B295 | pawn L479 (gap 28) | above(es-spot) bottom 154 (gap 13) | below top 303 (gap 8) | room 25 5 0 0 vw 768
+tower-loss-dough tablet across: drawn L221 R420 T391 B504 | pawn L445 (gap 25) | above(es-spot) bottom 376 (gap 15) | below top 514 (gap 11) | room 25 5 0 0 vw 1366
+tower-loss-dough small window: drawn L117 R298 T239 B342 | pawn L320 (gap 23) | above(es-spot) bottom 225 (gap 14) | below top 352 (gap 10) | room 25 5 0 0 vw 900
+tower-loss-dough laptop: drawn L221 R420 T263 B376 | pawn L445 (gap 25) | above(es-spot) bottom 248 (gap 15) | below top 386 (gap 11) | room 25 5 0 0 vw 1366
+tower-loss-dough desktop: drawn L404 R683 T370 B529 | pawn L718 (gap 35) | above(es-spot) bottom 349 (gap 21) | below top 544 (gap 15) | room 25 5 0 0 vw 1920
+tower-win-ginger small phone: drawn L96 R185 T195 B260 | pawn L272 (gap 87) | above(es-spot) bottom 152 (gap 43) | below top 272 (gap 12) | room 0 0 0 0 vw 360
+tower-win-ginger phone: drawn L111 R200 T213 B278 | pawn L287 (gap 87) | above(es-spot) bottom 164 (gap 49) | below top 296 (gap 18) | room 0 0 0 0 vw 390
+tower-win-ginger big phone: drawn L131 R220 T213 B278 | pawn L307 (gap 87) | above(es-spot) bottom 164 (gap 49) | below top 296 (gap 18) | room 0 0 0 0 vw 430
+tower-win-ginger tablet: drawn L300 R389 T199 B264 | pawn L476 (gap 87) | above(es-spot) bottom 154 (gap 45) | below top 278 (gap 14) | room 0 0 0 0 vw 768
+tower-win-ginger tablet across: drawn L287 R365 T439 B496 | pawn L443 (gap 77) | above(es-spot) bottom 396 (gap 43) | below top 512 (gap 16) | room 0 0 0 0 vw 1366
+tower-win-ginger small window: drawn L176 R248 T283 B336 | pawn L318 (gap 70) | above(es-spot) bottom 244 (gap 40) | below top 350 (gap 14) | room 0 0 0 0 vw 900
+tower-win-ginger laptop: drawn L287 R365 T311 B368 | pawn L443 (gap 77) | above(es-spot) bottom 268 (gap 43) | below top 384 (gap 16) | room 0 0 0 0 vw 1366
+tower-win-ginger desktop: drawn L496 R606 T438 B519 | pawn L715 (gap 109) | above(es-spot) bottom 377 (gap 61) | below top 541 (gap 22) | room 0 0 0 0 vw 1920
