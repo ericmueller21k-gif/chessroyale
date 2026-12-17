@@ -1872,6 +1872,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 05:46Z — #1444 review in; fix round running
+
+- Review (archived): no High; Medium = quests card overflow (mostly predates, "Got it" scrolls below the fold); Lows: ledger guard, switch-off hides the 'once' row, test switch stuck row, two pop-ups (accepted), Forge farming via throwaway (accepted). Nits.
+- Fix helper session_01JuCWRvVDfXLDQqvNM6PuMf (Opus high), brief `scoresheets-quest-review-fixes.md`. Then one delta review, merge on green. Trigger at 06:35Z.
+- #1443 live (2cbea5ed), main 1440/0/0.
+
 ## Dec 17 05:33Z — Scoresheets part 4 PR #1444 open (full lane)
 
 - Helper done and archived. I merged main (part 3) into the branch myself (5 conflicts, both sides kept; typecheck + 108 touched tests green), head e76121c9.
