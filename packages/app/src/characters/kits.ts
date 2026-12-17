@@ -448,7 +448,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       smug: "idle",
       rattled: "rattled",
       defeat: "defeat",
-      victory: "giggle",
+      // (Winning: his own happy dance, arms up, his lollipop waving, a "yay!"; looping on the result screen. Dec 17.)
+      victory: "victory",
       strike: "swing",
       power: "toss",
       ultimateWarn: "wail",
@@ -469,6 +470,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       boing: "bigboyBoing",
       whoosh: "bigboyToss",
       crash: "bigboyCrash",
+      yay: "bigboyYay",
     },
     lines: BIGBOY_LINES,
     chance: BIGBOY_CHANCE,

@@ -1011,6 +1011,7 @@ export type SoundName =
   | "bigboyBonk"
   | "bigboyStomp"
   | "bigboyPoof"
+  | "bigboyYay"
   // Sawyer (a raid boss, the raccoon with a saw): synthesised, see characters/sawyer-sounds.ts.
   | "sawyerRev"
   | "sawyerSwing"
@@ -1541,6 +1542,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   bigboyBonk: bigBoy("bonk"),
   bigboyStomp: bigBoy("stomp"),
   bigboyPoof: bigBoy("poof"),
+  bigboyYay: bigBoy("yay"),
   sawyerRev: sawyer("rev"),
   sawyerSwing: sawyer("swing"),
   sawyerCut: sawyer("cut"),
@@ -1956,6 +1958,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   bigboyBonk: [["bigBoy", "bonk"]],
   bigboyStomp: [["bigBoy", "stomp"]],
   bigboyPoof: [["bigBoy", "poof"]],
+  bigboyYay: [["bigBoy", "yay"]],
   sawyerRev: [["sawyer", "rev"]],
   sawyerSwing: [["sawyer", "swing"]],
   sawyerCut: [["sawyer", "cut"]],
