@@ -640,6 +640,15 @@
   background: #fff8e6;
   color: #20232a;
 }
+/* What the etching counts, one line under its row (Eric, Dec 17). */
+.fg-reveal-what {
+  max-width: 100%;
+  margin-top: -4px;
+  font-size: 13px;
+  text-wrap: balance;
+  text-align: center;
+  color: #e0e7ff;
+}
 .fg-reveal-art {
   box-shadow: 0 0 24px var(--etch);
 }
@@ -670,6 +679,12 @@
   .fg-reveal {
     width: 440px;
     zoom: 1.5;
+  }
+}
+/* A laptop's 768 at 1.4, so the line of what the etching counts (Dec 17) still fits it whole. */
+@media (min-width: 900px) and (min-height: 740px) and (max-height: 820px) {
+  .fg-reveal {
+    zoom: 1.4;
   }
 }
 

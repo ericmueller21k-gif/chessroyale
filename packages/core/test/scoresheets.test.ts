@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_COPY_PREFIX,
+  etchingWhat,
   CRATE_RIDES,
   CRATE_SLOT,
   FORGE_CRATE_ID,
@@ -62,6 +63,10 @@ describe("the catalogue (the design, Dec 16)", () => {
   it("every pair of a piece taken (pawn to queen) and a piece taking (pawn to king) is one 'taken with', once", () => {
     const pairs = ETCHINGS.flatMap((e) => (e.stat.kind === "takenWith" ? [`${e.stat.taken}:${e.stat.by}`] : []));
     expect(new Set(pairs).size).toBe(30);
+  });
+  it("each says what it counts in one short line (the Forge's reveal, Eric, Dec 17)", () => {
+    expect(etchingWhat(ETCHINGS.find((e) => e.id === "knights")!.stat)).toBe("Counts the knights you take while wearing it.");
+    for (const e of ETCHINGS) expect(etchingWhat(e.stat).length, e.id).toBeLessThanOrEqual(52);
   });
 });
 
