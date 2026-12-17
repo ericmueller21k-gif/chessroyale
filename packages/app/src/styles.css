@@ -13450,8 +13450,13 @@ button.fd-logo {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.bs-inv-btn:disabled {
+.bs-inv-btn:disabled,
+.bs-mate:disabled {
   cursor: default;
+}
+/* (The Hidden Boss picked: no party with him, so each seat, its bot and its slider show greyed, kept for the next boss. Dec 17.) */
+.bs-back.off > button {
+  opacity: 0.35;
 }
 .bs-mate {
   z-index: 1;

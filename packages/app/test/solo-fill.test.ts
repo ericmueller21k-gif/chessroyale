@@ -1,6 +1,7 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, MATCHMAKING, RAID_SETTINGS, botSkillForRating, modeSettings, soloPartySettings, type Settings } from "@chessroyale/core";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
+import { partyMayMeet } from "../src/solo-party.ts";
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
 beforeAll(() => loadOpenings());
@@ -81,6 +82,11 @@ describe("Solo's fill", () => {
     expect(m.settings.drawRuleByStage).toEqual(["party"]);
     expect([m.settings.kingAnyCall, m.settings.bossNoStrikes, m.settings.bossClock]).toEqual([true, true, true]);
     m.dispose();
+  });
+
+  it("solo's party never meets the Hidden Boss (his fight is Boss alone's): START goes alone (partyMayMeet)", () => {
+    expect(partyMayMeet("recluse")).toBe(false);
+    expect([partyMayMeet("folio"), partyMayMeet(""), partyMayMeet(undefined)]).toEqual([true, true, true]);
   });
 
   it("Cancel while it fills: nothing more happens", () => {

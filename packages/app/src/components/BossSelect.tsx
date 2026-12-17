@@ -93,6 +93,7 @@ export function BossSelect({
   onDifficulty,
   seats,
   onSeat,
+  seatsOff = false,
   fit = false,
 }: {
   value: string;
@@ -108,13 +109,15 @@ export function BossSelect({
   seats?: readonly SoloSeat[];
   /** A seat changed: a bot brought (`bot: ""`, the screen names it) or sent away (`bot: null`), or its slider moved (`rating`). */
   onSeat?: (i: number, seat: SoloSeat) => void;
+  /** The Hidden Boss picked (Home's partyMayMeet): no party, so the seats, their bots and their sliders show greyed, kept for later. */
+  seatsOff?: boolean;
   /** The START form (a window's height, never a scroll): the stage's platforms sized to the room the grid leaves (`--bs-fit`). */
   fit?: boolean;
 }) {
   useServerStatus();
   // A bot's menu open (by seat): above its head; a tap elsewhere or Escape closes it.
   const [menu, setMenu] = useState<number | null>(null);
-  const menuFor = menu !== null && seats?.[menu]?.bot ? { seat: menu, name: seats[menu]!.bot! } : null;
+  const menuFor = menu !== null && !seatsOff && seats?.[menu]?.bot ? { seat: menu, name: seats[menu]!.bot! } : null;
   // (A layout effect: Escape closes it from its first frame; an effect waits for a paint, and an Escape meanwhile was lost.)
   useLayoutEffect(() => {
     if (!menuFor) return;
@@ -289,13 +292,13 @@ export function BossSelect({
               {(["l", "r"] as const).map((k, i) => {
                 const bot = seats?.[i]?.bot ?? null;
                 return (
-                  <span class={`bs-back bs-${k}${bot && menu === i ? " bs-menu-on" : ""}`} key={k} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
+                  <span class={`bs-back bs-${k}${bot && menuFor?.seat === i ? " bs-menu-on" : ""}${seatsOff ? " off" : ""}`} key={k} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
                     {bot ? (
-                      <button type="button" class="bs-mate" aria-label={`${bot}, a bot in your party`} aria-haspopup="menu" aria-expanded={menu === i} onClick={() => setMenu((x) => (x === i ? null : i))}>
+                      <button type="button" class="bs-mate" aria-label={`${bot}, a bot in your party`} aria-haspopup="menu" aria-expanded={menuFor?.seat === i} disabled={seatsOff} onClick={() => setMenu((x) => (x === i ? null : i))}>
                         <DressedPawn look={botLook(bot).look} size="stage" />
                       </button>
                     ) : (
-                      <button type="button" class="bs-inv-btn" aria-label="Add a bot" onClick={() => onSeat?.(i, { bot: "", rating: seats?.[i]?.rating ?? SOLO_PARTY.start })} disabled={!onSeat}>
+                      <button type="button" class="bs-inv-btn" aria-label="Add a bot" onClick={() => onSeat?.(i, { bot: "", rating: seats?.[i]?.rating ?? SOLO_PARTY.start })} disabled={!onSeat || seatsOff}>
                         <BotCircle />
                       </button>
                     )}
@@ -325,7 +328,7 @@ export function BossSelect({
             {seats && (
               <div class="bs-bots" role="group" aria-label="Your bots' skill">
                 {seats.slice(0, 2).map((seat, i) => (
-                  <label class={`bs-bot-skill${seat.bot ? "" : " off"}`} key={i} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
+                  <label class={`bs-bot-skill${seat.bot && !seatsOff ? "" : " off"}`} key={i} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
                     <span class="bs-bot-rating" aria-hidden="true">
                       {seat.rating}
                     </span>
@@ -335,7 +338,7 @@ export function BossSelect({
                       max={SOLO_PARTY.max}
                       step={SOLO_PARTY.step}
                       value={seat.rating}
-                      disabled={!seat.bot}
+                      disabled={!seat.bot || seatsOff}
                       aria-label={seat.bot ? `${seat.bot}'s skill` : `Seat ${i + 1}'s skill: add a bot first`}
                       onInput={(e) => onSeat?.(i, { ...seat, rating: Number((e.currentTarget as HTMLInputElement).value) })}
                     />

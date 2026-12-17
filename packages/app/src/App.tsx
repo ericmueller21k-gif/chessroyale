@@ -76,6 +76,7 @@ import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
 import { noteFloorGame, noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGameId, soloTestGame, type SoloGameWatch } from "./xp.ts";
 import { soloFormsBeaten } from "./public-profile.ts";
+import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
 import { game } from "./lazy-game.ts";
@@ -1840,8 +1841,9 @@ export function App() {
     // (`waiting`: a random boss, never the Hidden Boss.)
     const random = opts.waiting ? { bossId: "", bossHidden: false } : {};
     const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random };
-    // (Solo's party, the bots you brought on the Boss Battle screen (Eric, Dec 17): Boss alone's battle with them in it, a party's rules.)
-    const party = mode === "raid" && !opts.waiting && opts.party?.length ? opts.party : null;
+    // (Solo's party, the bots you brought on the Boss Battle screen (Eric, Dec 17): Boss alone's battle with them in it, a party's rules.
+    // Never against the Hidden Boss, whose fight is Boss alone's: partyMayMeet.)
+    const party = mode === "raid" && !opts.waiting && opts.party?.length && partyMayMeet(base.bossId) ? opts.party : null;
     const bots = fill || !!party;
     const m = new SoloMatch(engines, playerName(), party ? { ...base, ...soloPartySettings(party, base) } : base, practiceOn(), bots);
     // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)

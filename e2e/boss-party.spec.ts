@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { SOLO_PARTY, botSkillForRating } from "@chessroyale/core";
-import { named, openSoloBoss, test } from "./helpers.ts";
+import { asAdmin, named, openSoloBoss, test } from "./helpers.ts";
 
 /**
  * Solo's party (Eric, Dec 17: "solo mode always a local thing. You could invite 2 bots to play with you still, and you could choose how
@@ -60,6 +60,15 @@ test("solo's party (Eric, Dec 17): the circles bring bots, each slider greyed un
   await page.reload();
   await expect(page.locator(".bs-mate")).toHaveCount(2);
   await expect(page.locator(".bs-bot-rating").nth(0)).toHaveText("1800");
+  // The Hidden Boss picked: no party with him (his fight is Boss alone's), so the seats, their bots and sliders show grayed, kept for later.
+  await page.locator('.bs-tile[data-boss="hidden"]').click();
+  await expect(page.locator(".bs-back.off")).toHaveCount(2);
+  for (const i of [0, 1]) await expect(page.locator(".bs-mate").nth(i)).toBeDisabled();
+  for (const i of [0, 1]) await expect(sliders.nth(i)).toBeDisabled();
+  expect(await frame(page), "the Hidden Boss: nothing moved").toEqual(still);
+  await page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio", { name: "Random boss", exact: true }).click();
+  await expect(page.locator(".bs-back.off")).toHaveCount(0);
+  await expect(sliders.nth(0)).toBeEnabled();
   // Its menu removes it: the circle is back, its slider greyed with its rating kept for the next bot.
   await page.locator(".bs-back.bs-l .bs-mate").click();
   await page.getByRole("menuitem", { name: "Remove from party" }).click();
@@ -91,6 +100,22 @@ test("solo's party's battle (Eric, Dec 17): on this device, the bots at their sl
   await page.evaluate((mv) => (window as any).match.submit(mv), allowed[0]!);
   await expect.poll(() => page.evaluate(() => (window as any).match.moves.length), { timeout: 60_000 }).toBeGreaterThan(0);
   await expect(page.locator(".dk-kick")).toHaveCount(0);
+});
+
+test("the Hidden Boss (an admin's test link) never meets solo's party: the seats grayed with their bots kept, and START goes alone", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await withBots(page, 2);
+  await asAdmin(page);
+  // (His menu lists him once your profile says you're an admin: the load's /api/me first.)
+  const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
+  await page.goto("/?debug&boss=recluse&form=adult&laststand=0");
+  await me;
+  await openSoloBoss(page);
+  await expect(page.locator(".bs-back.off")).toHaveCount(2);
+  await expect(page.locator(".bs-mate")).toHaveCount(2);
+  for (const i of [0, 1]) await expect(page.locator(".bs-mate").nth(i)).toBeDisabled();
+  await page.locator(".bs-start").click();
+  await expect.poll(() => page.evaluate(() => { const m = (window as any).match; return m ? { players: m.totalPlayers, party: m.settings.soloParty ?? null, boss: m.settings.bossId } : null; }), { timeout: 60_000 }).toEqual({ players: 1, party: null, boss: "recluse" });
 });
 
 test("on a computer the party's pawns and the God King are whole, clear of the move list, inside the window, at 1280×800, 1440×900 and 1920×1080 (nothing hidden)", async ({ page }, info) => {

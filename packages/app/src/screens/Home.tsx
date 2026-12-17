@@ -17,7 +17,7 @@ import { BackStep } from "../components/PageLayer.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
 import { markLabel, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
-import { newSoloBot, saveSoloSeats, soloSeats, soloTeam, type SoloSeat } from "../solo-party.ts";
+import { newSoloBot, partyMayMeet, saveSoloSeats, soloSeats, soloTeam, type SoloSeat } from "../solo-party.ts";
 import { openProfile } from "../profile-nav.ts";
 import { BossPortrait } from "../components/BossPortrait.tsx";
 import { BossMark } from "../components/BossMark.tsx";
@@ -774,6 +774,9 @@ export function HomeScreen({
   // Solo's party (Eric, Dec 17; SOLO_PARTY): the bots behind you on the stage and their sliders, remembered on this device. Friends play
   // together in the Battle Tower. A bot brought (`bot: ""` from the stage) gets a name the other seat hasn't.
   const [seats, setSeats] = useState<SoloSeat[]>(soloSeats);
+  // (The Hidden Boss picked, on the stage or as the boss START would play (an admin's pick from his menu, a test link): no party; the
+  // seats show greyed and START goes alone. partyMayMeet.)
+  const seatsOff = !partyMayMeet(pick) || !partyMayMeet(chosenBoss(isAdmin()));
   const onSeat = (i: number, seat: SoloSeat) => {
     setSeats((all) => {
       const next = all.map((s, at) => (at === i ? { ...seat, bot: seat.bot === "" ? newSoloBot(all) : seat.bot } : s));
@@ -827,7 +830,7 @@ export function HomeScreen({
     if (rest("solo")) return;
     prefetchBossAlone(pick, profile?.rating ?? null, difficulty);
     // (With bots behind you, their party's battle; alone, Boss alone.)
-    const team = soloTeam(seats);
+    const team = seatsOff ? [] : soloTeam(seats);
     onSolo("raid", team.length ? { party: team } : undefined);
   };
   const pickBoss = (id: string) => {
@@ -1133,7 +1136,7 @@ export function HomeScreen({
         {/* (Why you're here: a match that closed while this screen was where you'd come back to, as on home.) */}
         {notice && <Notice notice={notice} />}
         {/* The character select (Eric, Oct 16): the tiles, the stage; the ways to play under it. */}
-        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} seats={full ? undefined : seats} onSeat={full ? undefined : onSeat} fit={!full} />
+        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} seats={full ? undefined : seats} onSeat={full ? undefined : onSeat} seatsOff={seatsOff} fit={!full} />
         <div class="rd-options">
           {/* (The public queues share their lobby: always a random boss.) */}
           {full && (

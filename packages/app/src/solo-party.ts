@@ -1,4 +1,4 @@
-import { SOLO_PARTY, soloBotRating, type SoloBot } from "@chessroyale/core";
+import { SOLO_PARTY, bossDef, soloBotRating, type SoloBot } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
 
 /**
@@ -45,3 +45,9 @@ export function newSoloBot(seats: readonly SoloSeat[], rng: () => number = Math.
 
 /** The bots in your party now, in seat order: the battle's (Settings.soloParty). */
 export const soloTeam = (seats: readonly SoloSeat[]): SoloBot[] => seats.flatMap((s) => (s.bot ? [{ name: s.bot, rating: s.rating }] : []));
+
+/**
+ * Whether solo's party may fight this boss (Settings.bossId; "" random): never the Hidden Boss, whose fight is Boss alone's (his phase 2,
+ * Boss alone's scoring). With him picked the seats show greyed and START goes alone.
+ */
+export const partyMayMeet = (bossId: string | null | undefined): boolean => !bossDef(bossId)?.adminOnly;
