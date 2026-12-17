@@ -23,7 +23,7 @@ const GOLD2 = at(2, 2, 10);
  * switches as a player's app is told (this server has TEST_SWITCHES on, which lets everyone use them; a game's `pool=`,
  * which keeps tests apart, needs them).
  */
-async function player(browser: Browser, name: string, rank: RankView | null, { admin = (): boolean => false, path = "/?nolanding", asPlayer = false } = {}): Promise<Page> {
+async function player(browser: Browser, name: string, rank: RankView | null | (() => RankView | null), { admin = (): boolean => false, path = "/?nolanding", asPlayer = false } = {}): Promise<Page> {
   const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await named(page, name);
   if (asPlayer) await switchesOff(page);
@@ -32,7 +32,8 @@ async function player(browser: Browser, name: string, rank: RankView | null, { a
     try {
       const res = await route.fetch();
       const body = await res.json();
-      await route.fulfill({ response: res, json: { ...body, ...(rank ? { ranked1v1: { rank, games: 46, wins: 25, losses: 19, draws: 2 } } : {}), ...(admin() ? { admin: true } : {}) } });
+      const r = typeof rank === "function" ? rank() : rank;
+      await route.fulfill({ response: res, json: { ...body, ...(r ? { ranked1v1: { rank: r, games: 46, wins: 25, losses: 19, draws: 2 } } : {}), ...(admin() ? { admin: true } : {}) } });
     } catch {
       // The page is gone.
     }
@@ -66,7 +67,9 @@ const overlap = (a: { x: number; y: number; width: number; height: number }, b: 
 test("the versus screen shows both ranks' emblems; the result of a division up shows the new one, with the RP change", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const pool = `rt${test.info().project.name.slice(0, 1)}${Math.random().toString(36).slice(2, 9)}`;
-  const a = await player(browser, "Ann Tier", GOLD3);
+  // (Ann's profile: Gold III – 70 until her game's outcome has come, then the server's Gold II – 10.)
+  let annNow = GOLD3;
+  const a = await player(browser, "Ann Tier", () => annNow);
   const b = await player(browser, "Bo Tier", TRANS);
   // The game's answers to Ann, as two ranked players': Ann Gold III – 70, Bo Transcendent; her game's outcome a win
   // that takes her to Gold II – 10 (+20).
@@ -78,7 +81,10 @@ test("the versus screen shows both ranks' emblems; the result of a division up s
       const msg = JSON.parse(String(m));
       const g = msg.game;
       if (g?.players) for (const c of ["w", "b"]) g.players[c] = { ...g.players[c], rank: ranks[g.players[c].name] ?? g.players[c].rank };
-      if (msg.t === "outcome" && msg.outcome?.change) msg.outcome.change = { before: GOLD3, after: GOLD2, points: 20, placed: false };
+      if (msg.t === "outcome" && msg.outcome?.change) {
+        msg.outcome.change = { before: GOLD3, after: GOLD2, points: 20, placed: false };
+        annNow = GOLD2;
+      }
       ws.send(JSON.stringify(msg));
     });
   });
@@ -130,6 +136,11 @@ test("the versus screen shows both ranks' emblems; the result of a division up s
   // The result (the end page, Nov 20): RP EARNED counts to +20 and lobs into the division's bar, which fills from 70 of 80 to the end,
   // "Gold 2!", the new division's emblem, and on to 10.
   await expectRp(a, { label: "RP EARNED", num: "+20", gain: "+20 RP", who: "Gold II", now: "10 / 80 RP", emblem: "gold-d2", from: 70 / 80, to: 10 / 80, wraps: 1 });
+  // Play again, no reload (Eric, Dec 17: promoted, the search still showed the old rank): the search's emblem is the new rank, read again
+  // from the server once the outcome came.
+  await a.getByRole("button", { name: "Play again" }).click();
+  await expect(a.locator(".dv-search")).toBeVisible({ timeout: 20_000 });
+  await expect(emblemOf(a, ".dv-st-you")).toHaveAttribute("data-emblem", "gold-d2");
   // Bo's own page keeps the emblem's room too (his outcome as the server has it: a placement game here).
   await expect(b.locator(".es-track-rp .re-box")).toHaveCount(1);
 });
