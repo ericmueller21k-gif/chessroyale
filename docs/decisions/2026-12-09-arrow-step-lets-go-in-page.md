@@ -1,0 +1,5 @@
+# The arrow-key check lets go in the page (Dec 9, 2026)
+
+- **Flake:** main's e2e run 48323533775, town-controls "right goes south" got east. On CI the key-up reached the page about a second after the square changed, so each "press" ran 12 to 16 squares (the retry's trace: up 40→2 round the wrap, left 27→39, right 39→25). A run north from Fountain Street can end on a home's strip on row 31 (columns 39–40, 47–50), which turns the camera to face that home (north, as designed); the next arrow then goes by north, so right is east.
+- **The game is right:** a strip faces its home, and a new press reads the camera as it is. Nothing changed in the game.
+- **Fix (the test's wait):** `arrowStep` arms a MutationObserver on `data-you` before the key goes down and dispatches the key's release the moment the square changes, before the next frame, so the walker drops the square the held key queued: one square, as a tap of an arrow walks. It now answers the step itself, so `[1, 0]` means one square east (the check got stricter, not looser).

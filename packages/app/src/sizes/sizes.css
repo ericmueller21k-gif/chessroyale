@@ -1,0 +1,105 @@
+/* The sizes page (/sizes, admins: SizesPage.tsx). A tool for a computer: it scrolls, as the app's own screens don't. */
+.sz-page {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  font: 14px Archivo, system-ui, sans-serif;
+}
+.sz-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  padding: 12px 16px;
+  background: var(--fd-panel);
+  border-bottom: 1px solid var(--fd-line);
+}
+.sz-bar h1 {
+  margin: 0 8px 6px 0;
+  font-size: 18px;
+}
+.sz-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--fd-muted);
+  font-size: 12px;
+}
+.sz-path {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.sz-path span {
+  flex-basis: 100%;
+}
+.sz-field select,
+.sz-field input {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--fd-line);
+  border-radius: 8px;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  font: inherit;
+  font-size: 14px;
+}
+.sz-field input {
+  width: 220px;
+}
+.sz-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--fd-line);
+  border-radius: 8px;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  font: 600 14px Archivo, system-ui, sans-serif;
+  cursor: pointer;
+}
+.sz-btn.on {
+  background: var(--fd-gold);
+  border-color: var(--fd-gold);
+  color: var(--fd-gold-ink);
+}
+.sz-seg {
+  display: flex;
+  gap: 4px;
+}
+.sz-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 16px;
+}
+.sz-cell {
+  margin: 0;
+}
+.sz-cell figcaption {
+  margin-bottom: 6px;
+  color: var(--fd-sub);
+  font-weight: 600;
+}
+.sz-box {
+  overflow: hidden;
+  border: 1px solid var(--fd-line);
+  border-radius: 6px;
+  background: #000;
+}
+.sz-box iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+.sz-refused {
+  margin: 48px 16px;
+  color: var(--fd-text);
+  font: 16px Archivo, system-ui, sans-serif;
+  text-align: center;
+}

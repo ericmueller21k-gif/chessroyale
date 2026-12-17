@@ -1,0 +1,4 @@
+The chess pieces in this folder (hunchess/, alfil/ and zebra/) are HunChess's own: drawn for the game from scratch,
+written by scripts/pieces/build.mjs.
+
+Copyright (c) 2026 HunChess LLC. All rights reserved.

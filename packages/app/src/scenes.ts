@@ -1,0 +1,86 @@
+import type { FrontView } from "./front-steps.ts";
+
+/**
+ * The scenes (Eric, Dec 13: "see every different screen size that we're offering for each different possible thing on a moment's notice";
+ * docs/decisions/2026-12-13-sizes-page.md): every screen a helper or Eric checks at the key sizes, opened straight from its address with
+ * `?scene=<id>`, with no game played, nothing written on the server and no real wallet, account or rank touched.
+ *
+ * A scene is one of two kinds:
+ * - `path`: a page the app already opens by its address (home, the shop, your profile, the Handbook). The scene only takes you there, with
+ *   the page's step (`step`, the shop's Locker tab) where its address alone doesn't say it.
+ * - `view`: a screen behind a game (an end page, the 1 v 1's start), drawn by its own components with made-up props: the name of its
+ *   drawing in scene-views.tsx (loaded only when a scene opens). A test switch: an admin's, or where the test switches are on
+ *   (test-switches.ts); for anyone else the address opens the app as if it weren't there.
+ *
+ * The sizes page (/sizes, admins) and scripts/key-sizes.mjs (`--scene <id>`) both read this list. A new scene is one line here (and, for a
+ * `view`, its drawing in scene-views.tsx).
+ */
+export interface Scene {
+  id: string;
+  /** Its name in the sizes page's picker. */
+  name: string;
+  path?: string;
+  step?: FrontView;
+  view?: string;
+}
+
+export const SCENES: readonly Scene[] = [
+  { id: "home", name: "Home", path: "/?nolanding" },
+  { id: "shop", name: "Shop", path: "/shop" },
+  { id: "locker", name: "Locker", path: "/shop", step: { page: "shop", tab: "locker" } },
+  { id: "boss-pick", name: "Boss Battle: pick a boss", path: "/boss" },
+  { id: "profile", name: "Your profile", path: "/profile" },
+  { id: "handbook", name: "Handbook", path: "/handbook" },
+  { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
+  { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
+  { id: "duel-etch-pop", name: "1 v 1: scoresheet pops in both strips (a capture each)", view: "duelEtchPop" },
+  { id: "duel-etch-tap", name: "1 v 1: their pawn tapped, their scoresheet's card", view: "duelEtchTap" },
+  { id: "duel-etch-pop-live", name: "1 v 1: scoresheet pops, live (2 s in; the frame budget's)", view: "duelEtchPopLive" },
+  { id: "duel-win", name: "1 v 1: end page, a win", view: "duelWin" },
+  { id: "duel-loss", name: "1 v 1: end page, a loss", view: "duelLoss" },
+  { id: "duel-division-up", name: "1 v 1: end page, a division up (Gold III to Gold II)", view: "duelDivisionUp" },
+  { id: "duel-tier-up", name: "1 v 1: end page, a new tier (Gold I to Paragon V)", view: "duelTierUp" },
+  { id: "duel-top-up", name: "1 v 1: end page, a new top tier (Radiant I to Pearlescent)", view: "duelTopUp" },
+  { id: "boss-win", name: "Boss Battle: end page, a win", view: "bossWin" },
+  { id: "boss-loss", name: "Boss Battle: end page, a loss", view: "bossLoss" },
+  { id: "boss-win-stand", name: "Boss Battle: end page, a win with a Last Stand", view: "bossWinStand" },
+  { id: "raid", name: "Boss raid: end page", view: "raid" },
+  { id: "tower-floor", name: "Battle Tower: a floor won", view: "towerFloor" },
+  { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
+  { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
+  { id: "squads", name: "Squads: end page", view: "squads" },
+  { id: "trial-ended", name: "A guest's trial has ended", view: "trialEnded" },
+  { id: "trade", name: "Friend trade: the trade page", view: "trade" },
+  { id: "trade-final", name: "Friend trade: Check your trade", view: "tradeFinal" },
+  { id: "trade-gift", name: "Friend trade: a gift", view: "tradeGift" },
+  { id: "forge-window", name: "Forge: the walrus's window", view: "forgeWindow" },
+  { id: "forge-window-greyed", name: "Forge: the walrus's window, greyed (nothing to forge)", view: "forgeWindowGreyed" },
+  { id: "forge-sword", name: "Forge: the sword, the light building", view: "forgeSword" },
+  { id: "forge-sword-gold", name: "Forge: the sword, Gold", view: "forgeSwordGold" },
+  { id: "forge-sword-transcendent", name: "Forge: the sword, Transcendent", view: "forgeSwordTranscendent" },
+  { id: "forge-sword-live", name: "Forge: the sword's moment, playing (Gold)", view: "forgeSwordLive" },
+  { id: "forge-anvil-live", name: "Forge: the anvil, playing (Gold)", view: "forgeAnvilLive" },
+  { id: "forge-pick", name: "Forge: pick an item", view: "forgePick" },
+  { id: "forge-replace", name: "Forge: pick one to replace", view: "forgeReplace" },
+  { id: "forge-replace-grand", name: "Forge: a Transcendent replaces one", view: "forgeReplaceGrand" },
+  { id: "forge-anvil", name: "Forge: the sword comes down on the anvil", view: "forgeAnvil" },
+  { id: "forge-reveal", name: "Forge: the etching named (Gold)", view: "forgeReveal" },
+  { id: "forge-reveal-grand", name: "Forge: the etching named (Transcendent)", view: "forgeRevealGrand" },
+  { id: "scoresheet-card", name: "Scoresheets: an item card, 3 of 3", view: "scoresheetCard" },
+  { id: "scoresheet-card-four", name: "Scoresheets: an item card, 4 of 3", view: "scoresheetCardFour" },
+  { id: "scoresheet-end", name: "Scoresheets: the end page's line", view: "scoresheetEnd" },
+  { id: "scoresheet-end-open", name: "Scoresheets: the end page's popup", view: "scoresheetEndOpen" },
+];
+
+export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;
+
+/**
+ * A path scene's address: its own path, with the address's other query kept (a frame's `device`, `theme`, `debug`) and `scene` taken
+ * out. ("?nolanding", as it's written, not "?nolanding=".)
+ */
+export function scenePath(s: Scene, search: string): string {
+  const [path, own = ""] = (s.path ?? "/").split("?");
+  const q = new URLSearchParams(own);
+  for (const [k, v] of new URLSearchParams(search)) if (k !== "scene" && !q.has(k)) q.set(k, v);
+  return `${path}${q.size ? `?${q}`.replace(/=(?=&|$)/g, "") : ""}`;
+}
