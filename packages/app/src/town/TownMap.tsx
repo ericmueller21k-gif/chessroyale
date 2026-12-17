@@ -149,7 +149,8 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
   const iconPx = Math.round(Math.max(18, Math.min(34, bs * 2.8)));
   const park = (parkPoint(bs, pt), { ...pt });
   const col = (colosseumPoint(bs, pt), { ...pt });
-  const shop = (shopPoint(bs, pt), { ...pt });
+  // (The shop's lot runs across the town's east-west seam: its bag is held inside the map's edge, whole.)
+  const shop = (shopPoint(bs, pt), { x: Math.max(iconPx / 2, Math.min(bw - iconPx / 2, pt.x)), y: pt.y });
   // A tap closes the large map; on a boss's portrait or the park's icon or its home's block (within 2 squares of the home's middle, or the portrait's
   // reach if that's more), the nearest such home (or the park) is walked to.
   const tapBig = (e: MouseEvent) => {

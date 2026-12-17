@@ -242,7 +242,7 @@ export const TOWN_FEEL = {
    * shop front's ends, his line this far out from the middle of the sidewalk's row toward the street (in front of the sign), his pace
    * (squares a second), his rests between walks (ms, from to), and the time between his tricks (ms, from to: Eric's "every 10 to 20 s").
    */
-  penguinIn: 0.3,
+  penguinIn: 0.6,
   penguinOut: 0.12,
   penguinPace: 0.8,
   penguinStopMs: [900, 2400] as readonly [number, number],
