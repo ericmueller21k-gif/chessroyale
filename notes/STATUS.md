@@ -1872,6 +1872,17 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:31 UTC
+- Merged #1459 (cc6fb32e, 0 flaky). Pushed afb72e49 to #1461 (town-street-load sidekick count 14/16 -> 16/18 for the penguin's two files); town-ranked.spec:97 desktop flaked once on #1461's prior run (search dialog empty 5 s), watch the rerun.
+- Boss audit done (claude/boss-audit-stills 85a1cbc2, REPORT.md); stills sent to Eric. Build helpers started:
+  - session_01JuCWRrQPpytE64vh8U6E4Z claude/tower-end-anims (EndScreen.tsx:94, 15 bosses idle on tower floors) medium
+  - session_01JuCWRt4GvQABuHFjeYSdpp claude/sawyer-celebrations
+  - session_01JuCWRu4RdEafTQLECaYACn claude/wrangler-celebrations
+  - session_01JuCWRsxn2F17qDoZUzRTxJ claude/victory-loops-three (Big Boy, Chandy, Hidden Boss)
+  - session_01JuCWRrmKAnUj5AoRgQLGRX claude/intro-babur; session_01JuCWRrnLCE9o9BQfPmwGp7 claude/intro-puddles; session_01JuCWRvuwwZ2eLF14XQHyJ7 claude/intro-boingo
+  - session_01JuCWRvmyUFrEcK4Ys3zm1X claude/boss-rooms-mockups (Moo & Moon, Sawyer, Chub & Chirp; mockups only, Eric picks)
+  - Expect kits.ts / BOSS_INTROS conflicts between these; merge one at a time, merging main into the next.
+
 ## Dec 17, 20:27 UTC
 - Merged #1455 (99923d8f) and #1464 (cd040368), both 0 flaky. Merged main into #1451 (877bdf96); merge on green.
 - Helper session_01JuCWRv4Kwa7QJJvZBvBjzb (Opus high): one shared loading view (logo + Loading…, page background kept, short delay) for every non-town screen. Branch claude/loading-view; mockup first, send to Eric.
