@@ -1671,4 +1671,7 @@ own at exactly 1x. Eric's 2000 px window draws his ride's frame 1.33x at the nor
 window's height. Filtering a picture at nearly its own size blurs it by about a pixel. The Dec 9 test that guarded the rule skipped every
 scale under 1.05, which was exactly where it failed. **The fix:** figures are drawn nearest down to half their pixels, through one constant
 that the rooms and the street's shader both read (`town/sharp.ts` `SHARP_DOWN`), and the street has a check at 0.94x.
+Eric's second still was the town shop, where his pawn on its shopping cart was soft beside the crisp shoppers. That was a second cause,
+baked in where the ride's frames are made: the pawn's picture was placed on its seat at a fraction of a pixel with smoothing on, so every
+frame held it blurred by half a pixel before the screen enlarged it. An upright pawn now lands on whole pixels and is copied as it is.
 docs/decisions/2026-12-17-figures-sharp-down-to-half.md.

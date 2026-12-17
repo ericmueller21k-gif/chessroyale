@@ -903,7 +903,7 @@ test("the world engine piles up nothing off the screen (Dec 8, neon's second aud
   expect(errors).toEqual([]);
 });
 
-test("your pawn and its ride drawn sharp on the street when drawn a little smaller than their pixels (Eric, Dec 17: \"why the fuck is my guy showing up blurry again?\"): his 2000 px window zoomed out draws them 0.94 times, and they're nearest, never filtered (town/sharp.ts SHARP_DOWN)", async ({ page }, info) => {
+test("your pawn and its ride drawn sharp on the street when drawn a little smaller than their pixels (Eric, Dec 17: \"why the fuck is my guy showing up blurry again?\"): his 2000 px window zoomed out draws them 0.94 times, and they're nearest, never filtered (town/sharp.ts SHARP_DOWN); the ride's frames hold the pawn as sharp as its picture", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "a computer's window at a pixel ratio of 1");
   // (Eric's PC: a window 2000 px wide, its height less the browser's bars, at a pixel ratio of 1. Zoomed out, a figure is drawn 0.94
   // times its picture's pixels; until Dec 17 the street's GPU filtered it from just under its size, and it blurred.)
@@ -953,5 +953,9 @@ test("your pawn and its ride drawn sharp on the street when drawn a little small
     return { drawn: greys(g.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height), own: greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height) };
   }, shot);
   expect(s.drawn, "your pawn's outline on the street").not.toBeNaN();
+  // (Eric's second still, Dec 17, the town shop: his pawn on its ride soft beside the crisp shoppers. The ride's frames held the pawn
+  // blurred: placed on its seat at a fraction of a pixel and smoothed, its outline's grey was 1.75 pixels in the frame. Placed on whole
+  // pixels and copied as it is, it's its picture's, about one: rides.ts `frame`.)
+  expect(s.own, "the ride's frame holds your pawn as sharp as its picture: the grey between its outline and fill about a pixel").toBeLessThanOrEqual(1.3);
   expect(s.drawn, `the grey between your pawn's outline and its fill, drawn ${r.px.toFixed(2)} times its pixels, is never wider than its own (${s.own.toFixed(2)}): never filtered`).toBeLessThanOrEqual(s.own * 1.05);
 });

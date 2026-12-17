@@ -685,7 +685,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   the third blurred figure looked like another smoothing leak, but the pixels showed the GPU filtering a figure drawn 0.94x on its own.
   Read the figure's own pixels against its picture at the sizes players really get (zoomed out, a shorter window, a laptop), and check a
   size threshold on both sides of it: the Dec 9 guard skipped everything under 1.05. One rule lives in one place that every drawer reads
-  (`town/sharp.ts` `SHARP_DOWN`: the rooms and the street's shader).
+  (`town/sharp.ts` `SHARP_DOWN`: the rooms and the street's shader). A picture made from other pictures (a ride's frame) can hold a blur
+  before anyone draws it: copying a picture at its own size onto a fraction of a pixel with smoothing on blurs it by half a pixel, so
+  put it on whole pixels and copy it nearest (`rides.ts` `frame`).
 - **A test that sets quests, rewards or a streak stays in one XP day** (Dec 14; `docs/decisions/2026-12-14-xp-day-turn-tests.md`): the day
   turns at 08:00 UTC (and the week on Monday), and a test begun a moment before had its game dealt or paid the next day's. Call `oneXpDay`
   (`e2e/helpers.ts`) first; a whole spec of them does it in a `beforeEach`. **Dec 17, the third time (`e2e/xp.spec.ts:467`, +470 for +170;

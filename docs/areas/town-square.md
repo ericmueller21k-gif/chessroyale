@@ -645,7 +645,8 @@ the rooms smoothed one drawn under 1.5 times its size in CSS pixels, which blurr
 Dec 17 one drawn just under its size (the street zoomed out on that window, 0.94x) was filtered and blurred.
 [2026-12-17-figures-sharp-down-to-half.md](../decisions/2026-12-17-figures-sharp-down-to-half.md). The street's `__townYouPic()` gives the
 picture your figure was drawn from and `px` (device pixels a pixel of it); guard: `e2e/town-street-render.spec.ts`, "your pawn and its ride
-drawn sharp on the street when drawn a little smaller than their pixels". In a room, `__shopRide()` gives your figure's `box` and `scale`
+drawn sharp on the street when drawn a little smaller than their pixels" (it also checks that the ride's frame holds your pawn as sharp
+as its picture: `rides.ts` `frame` puts an upright pawn on whole pixels and copies it nearest, Dec 17). In a room, `__shopRide()` gives your figure's `box` and `scale`
 (screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
 sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
 The room's pieces are its pixel art, always nearest: `drawUp` sets it for each piece, and `drawFig` turns smoothing off before and after every figure
