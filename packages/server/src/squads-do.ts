@@ -311,11 +311,14 @@ export class SquadsLobby extends DurableObject<Env> {
 
   /**
    * The engine server's verdict on bot work two devices disagreed about, or its numbers for a lone party's answer sampled (more than the
-   * container's 8 moves: searched in groups that share the first, the answer's best, and merged: engine.ts serverJudgeAt).
+   * container's 8 moves: searched in groups that share the first, the answer's best, and merged: engine.ts serverJudgeAt). A check of a
+   * lone answer (`~lone` a sample, `~spot` a spot check) counts on the checks' row of the day, as the 50 v 50 judges' audits do, so it
+   * never spends the match row that verdicts and re-checks need; that row spent, the check goes unanswered and the answer stands.
    */
   private async serve(req: SquadsServerRequest) {
     const t = Date.now();
-    const moves = await serverJudgeAt(this.env, req.fen, req.moves, req.nodes, "match").catch(() => null);
+    const pool = /~(lone|spot)$/.test(req.id) ? "audit" : "match";
+    const moves = await serverJudgeAt(this.env, req.fen, req.moves, req.nodes, pool).catch(() => null);
     console.log(`squads engine verdict: ${req.id} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
     if (!this.record) return;
     const core = this.core();
