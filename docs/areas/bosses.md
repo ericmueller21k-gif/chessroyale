@@ -1189,11 +1189,12 @@ below):
   from its first frame (Nov 15; they were on the screen, set after its words had fitted themselves); the God King's frame past the window's
   edge is clipped (`.gm-main`), never scrolled to. The mirror (your pawn's middle as far from the board as the boss's) gave way to this:
   each side by its own room. A tower party's floor and the Hidden Boss's room keep 2 and their places. The board, a phone and 900 to 1099 px are unchanged.
+  Decision: [2026-11-04-bigger-side-figures.md](../decisions/2026-11-04-bigger-side-figures.md).
 - **A Boss Battle party's battle is Boss alone's screen (Eric, Dec 17: the boss "should stay the same ... It's based on the screen size").** It
   took a raid's (the scoreboard column, `dk-party`'s fixed 2 and 1), so the boss, your pawn and the God King shrank with teammates. `aloneFrame`
   (game.ts) gives it Boss alone's column, board and sizes at every size; the teammates stand behind your pawn, half its size, in its box
   (`dk-team`); an online party's chat sits under the moves, over the God King's frame. Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)".
-  Decision: [2026-11-04-bigger-side-figures.md](../decisions/2026-11-04-bigger-side-figures.md).
+  Decision: [2026-12-17-solo-boss-size.md](../decisions/2026-12-17-solo-boss-size.md).
 - **One size (Nov 7).** Every boss, Babur too, the same screen px a sprite px at a window size: the board over 200, at most 3.4, no more
   than the widest and tallest boss (`SIDE_WIDEST`, `SIDE_TALLEST`) fit; your pawn and the God King half that, at most 1.7, filling 85% of
   their room. Babur leans to the board (`SIDE_FEEL.lean`), his pump in front of him over his edge (`PUMP_OVER`), in everyone's column.
