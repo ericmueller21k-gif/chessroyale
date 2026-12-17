@@ -8,8 +8,9 @@ Branch: claude/friend-notices · stills: claude/friend-notices-stills (stills/, 
 - On a computer the toast sits in the right column, under FRIENDS › and the live line, at the column's width. Before, it covered
   them, the town's tools in the column and about 30 px of the middle (the town's minimap on a laptop).
 - One toast at a time, invites first; a new invite replaces a request's toast at once (invites expire; the request stays on the friends page).
+- The friends page shows no toast at any size: its list has each invite and request with its buttons, so they count as seen there.
 - Code: `friends.ts` (the toast holds an invite or a request), `components/Friends.tsx` (`InviteToast` → `FriendToast`),
-  `FrontMenu.tsx`, `town/TownPage.tsx` (the phone town), `styles.css` (the computer's place).
+  `FrontMenu.tsx`, `town/TownPage.tsx` (the phone town), `screens/Friends.tsx` (`noticesSeen`), `styles.css` (the computer's place).
 
 **Player-visible**
 - New text on the toast: "<Name> wants to be friends", "Friend request", Decline, Accept. Invites unchanged: "<Name> invited you", "to a Crowd lobby".
@@ -19,10 +20,12 @@ Branch: claude/friend-notices · stills: claude/friend-notices-stills (stills/, 
 - `packages/app/test/friends.test.ts`, the toast test: `toastOnScreen(inviteToast()!)` → `toastOnScreen(friendToast()!)`; added: the
   request takes the toast after the invite, and a new invite replaces a showing request.
 - `e2e/friends.spec.ts`, "the friends page": added one check: Bo's home shows Ann's request in the toast; a phone's under the top bar,
-  a computer's inside the right column and under the live line. No guard test of docs/rules/eric.md changed.
+  a computer's inside the right column and under the live line; then no toast on his friends page.
+- `e2e/friends.spec.ts`, "50 v 50 Party": the toast's top `< 40` on a computer → under `.rc-online`'s bottom and `< 200` (its new
+  place); the phone's `< 90` unchanged. Not a guard test (the notices rule's guard is lobby-close.spec.ts, untouched).
 
-**Tests run locally:** app unit tests (friends.test.ts, 7 passed), app and e2e typecheck, `friends.spec.ts` "the friends page"
-(phone and desktop) and "two players" (phone): 3 passed.
+**Tests run locally:** app unit tests (friends.test.ts, 7 passed), app and e2e typecheck, all of `friends.spec.ts` on phone and
+desktop: 11 passed.
 
 Decision: docs/decisions/2026-12-17-friend-notices.md · area page: docs/areas/hub.md (Friends).
 
