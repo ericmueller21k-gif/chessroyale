@@ -23830,15 +23830,15 @@ button.sq-tiny {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-/* (A phone's stage (Dec 17): a long name takes two lines where the other's takes one, so each name has two lines' room, its words at the
-   foot: the two names' last lines and their rank pills stay level. Inside the room `.dv-st-id` already keeps, so nothing moves.) */
-@container (max-width: 419px) {
-  .dv-st-name {
-    min-height: 2.4em;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-  }
+/* (Level names (Dec 17): a long name took two lines where the other's took one (three on a laptop's narrow stage), so each name has two
+   lines' room, its words at the foot, and its size at most a tenth of its column, so 16 letters take two lines: the two names' last lines
+   and their rank pills stay level. Inside the room `.dv-st-id` already keeps, so nothing moves.) */
+.dv-stage .dv-st-name {
+  font-size: min(var(--dv-name), calc(var(--dv-pw) / 10));
+  min-height: 2.4em;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
 /* (A rank's pill may take two lines in a narrow column: "Grandmaster – 499" at 320 px.) */
 .dv-stage .dv-st-rank {
@@ -24560,11 +24560,16 @@ button.sq-tiny {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6%;
+  padding: 4%;
   background: rgba(0, 0, 0, 0.28);
 }
 .dv-result-over > .dv-result {
   box-shadow: var(--shadow);
+}
+/* (On a 360 px phone's board the card is 260 px: "Play again" kept on one line.) */
+.dv-result-over .dv-result-actions .btn {
+  padding: 0 8px;
+  white-space: nowrap;
 }
 .dv-result-title {
   font-family: "Archivo Black", "Archivo", sans-serif;
@@ -24924,6 +24929,11 @@ button.sq-tiny {
     white-space: nowrap;
     overflow-wrap: normal;
     scale: 0.94;
+  }
+  /* (Your pawns under the second row: grayed lines keep a solid enough back for their words.) */
+  .dv-sx-lines .dv-sx-line:disabled,
+  .dv-sx-lines .dv-sx-line.dv-sx-line-off {
+    background: rgba(20, 22, 28, 0.86);
   }
 }
 .dv-sx-line:active:not(:disabled, .dv-sx-line-off) {
