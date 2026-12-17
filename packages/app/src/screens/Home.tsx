@@ -34,7 +34,7 @@ import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
-import { QuestsBarIcon, QuestsOverlay } from "../components/QuestsOverlay.tsx";
+import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
 import { account, limitedGuest, mustSignInToPlayOnline } from "../account.ts";
@@ -52,7 +52,7 @@ import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
 import { ARENA_AUTO_CARD } from "../home-art/arena-auto-card.ts";
 import { EventsChip, EventsPopup, PrizeNote, chipLabel } from "../events/EventsUI.tsx";
-import { markPopSeen, popDue, useEvents } from "../events.ts";
+import { markPopSeen, popDue, unseenEvent, useEvents } from "../events.ts";
 import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
@@ -980,7 +980,7 @@ export function HomeScreen({
     if (forgerUp && !questsClosed) takePopup("forger");
   }, [forgerUp]);
   // The Weekly Cup (Eric, Dec 3; docs/areas/events.md): the list the Events card and its pop-up read, and the pop-up, open by itself once a
-  // week (events.ts popDue: a signed-in account's first home visit of the event's week, remembered on this device), never over the
+  // week at most (events.ts popDue; Eric, Dec 17), never for an event you've already seen it for, by itself or a tap, and never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
@@ -990,7 +990,7 @@ export function HomeScreen({
   useEffect(() => {
     if (!due || eventsOpen || tourUp || queueing || notice || !popupFree("cup") || testParams().has("noevents")) return;
     takePopup("cup");
-    markPopSeen(due);
+    markPopSeen(due, true);
     setEventsOpen(true);
   }, [due, tourUp, queueing, !!notice, finished]);
   // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
@@ -1415,12 +1415,19 @@ export function HomeScreen({
   );
   // The Weekly Cup's card (Eric, Dec 3: "scrunch boss and auto chess and put a reserved button to the far right, in this case will be
   // Events"): its chip the countdown to the next event (or LIVE), its tap the pop-up. Tappable while you search (it's browsing).
+  // (Seen once you've opened it, a tap included: it never opens by itself for that event after, and the card's green dot goes. Dec 17.)
+  const unseen = unseenEvent(events);
+  useEffect(() => {
+    if (eventsOpen && unseen) markPopSeen(unseen, false);
+  }, [eventsOpen, unseen]);
   const eventsCard = (
     <button type="button" class={`rd-card rd-half fd-events-card${onlineLocked ? " guest-locked" : ""}`} data-tour="events" aria-label={chipLabel(events)} onClick={() => (onlineLocked ? onSignIn() : setEventsOpen(true))}>
       <EventsChip list={events} />
       <span class="rd-card-text">
         <strong>Events</strong>
       </span>
+      {/* (A green dot on the card's corner while this week's event is new to you (Dec 17, as the Quests button's), over it: nothing moves.) */}
+      {unseen && !eventsOpen && !onlineLocked && <span class="fd-dot ev-new-dot" data-testid="events-dot" aria-hidden="true" />}
     </button>
   );
   return (
@@ -1457,6 +1464,7 @@ export function HomeScreen({
             <button type="button" class={`fd-icon-btn fd-top-quests${onlineLocked ? " guest-locked" : ""}`} aria-label="Quests" title={questsLabel} disabled={questsOn !== true && !onlineLocked} onClick={() => (onlineLocked ? onSignIn() : quests.show())}>
               <QuestsBarIcon />
               <StreakBadge streak={streak} />
+              <QuestsDot />
             </button>
           )}
           <button

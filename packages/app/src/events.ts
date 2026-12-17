@@ -171,32 +171,35 @@ export function eventsQuiet(): boolean {
   }
 }
 
-/** The event whose pop-up this account has seen on this device (null: none yet). */
-function seenFor(uid: string): string | null {
+/**
+ * The event whose pop-up this account has seen on this device, by itself or a tap, and when it last opened by itself (ms; 0: never).
+ * Stored `{ [user id]: { id, at } }` (Dec 17; before it, the id alone, read as never opened by itself).
+ */
+type Seen = { id: string; at: number };
+function seenAll(): Record<string, Seen | string> {
   try {
-    return (
-      (
-        JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as Record<
-          string,
-          string
-        >
-      )[uid] ?? null
-    );
+    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, Seen | string>) : {};
   } catch {
-    return null;
+    return {};
   }
 }
+function seenFor(uid: string): Seen | null {
+  const v = seenAll()[uid];
+  if (typeof v === "string") return { id: v, at: 0 };
+  return v && typeof v.id === "string" ? { id: v.id, at: typeof v.at === "number" ? v.at : 0 } : null;
+}
 
-/** Marks this week's pop-up seen for this account on this device (it shows by itself once a week). */
-export function markPopSeen(eventId: string) {
+/**
+ * Marks the event's pop-up seen for this account on this device (Eric, Dec 17: "that pop-up should never appear again unless you click
+ * on it"): it never opens by itself for that event again. `byItself`: it opened by itself now, which starts the week before it may again.
+ */
+export function markPopSeen(eventId: string, byItself = true, now = Date.now()) {
   const uid = account().profile?.user.id;
   if (!uid) return;
   try {
-    const all = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as Record<
-      string,
-      string
-    >;
-    all[uid] = eventId;
+    const all = seenAll();
+    all[uid] = { id: eventId, at: byItself ? now : (seenFor(uid)?.at ?? 0) };
     localStorage.setItem(SEEN_KEY, JSON.stringify(all));
   } catch {
     // (Storage blocked: it may show again next visit.)
@@ -204,14 +207,14 @@ export function markPopSeen(eventId: string) {
 }
 
 /**
- * Whether the pop-up should open by itself now (Eric, Dec 3: "just once per week"): a signed-in account that can enter (no refusal), an
- * event this week (sign-up open, or running) it hasn't seen the pop-up for on this device, not signed up already, Events not paused. Home decides the moment
- * (never over the walkthrough, a search or another notice).
+ * This week's event, open to you, that you haven't seen the pop-up for on this device (by itself or a tap): a signed-in account that can
+ * enter (no refusal), an event this week (sign-up open, or running), not signed up already, Events not paused. The Events card's green
+ * dot (Dec 17) until you open it. Null: none.
  */
-export function popDue(l: CupList | null, now = serverNow()): string | null {
+export function unseenEvent(l: CupList | null = list, now = serverNow()): string | null {
   const p = account().profile;
   // (Only an account that can enter: the list's refusal is null. Dec 3, the first-hour review.)
-  if (!l || l.paused || l.refusal !== null || !p?.user.signedIn || eventsQuiet()) return null;
+  if (!l || l.paused || l.refusal !== null || !p?.user.signedIn) return null;
   const e = currentEvent(l);
   if (
     !e ||
@@ -220,8 +223,23 @@ export function popDue(l: CupList | null, now = serverNow()): string | null {
   )
     return null;
   if (l.you[e.id]?.registered) return null;
-  if (seenFor(p.user.id) === e.id) return null;
+  if (seenFor(p.user.id)?.id === e.id) return null;
   return e.id;
+}
+
+/**
+ * Whether the pop-up should open by itself now (Eric, Dec 3: "just once per week"; Dec 17: "the events thing can pop up once a week on
+ * its own"): an unseen event (above), at least `WEEKLY_CUP.popGapDays` since it last opened by itself for this account on this device.
+ * Home decides the moment (never over the walkthrough, a search or another notice).
+ */
+export function popDue(l: CupList | null, now = serverNow(), at = Date.now()): string | null {
+  if (eventsQuiet()) return null;
+  const id = unseenEvent(l, now);
+  if (!id) return null;
+  const last = seenFor(account().profile?.user.id ?? "")?.at ?? 0;
+  const gone = at - last;
+  // (A clock set back before the last opening doesn't hold it.)
+  return gone >= 0 && gone < WEEKLY_CUP.popGapDays * 86_400_000 ? null : id;
 }
 
 // ---------------- The page and its actions ----------------

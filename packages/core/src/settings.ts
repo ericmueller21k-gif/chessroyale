@@ -6698,9 +6698,11 @@ export const QUESTS = {
    * Hours after the quests overlay is closed (Got it, ×, Escape, a tap outside) before it may open by itself again, either way (the
    * day's first visit, a game that moved a quest), per account on this device; the Quests button opens it any time. Eric, Nov 24: "once
    * you hit got it, it shouldn't appear again. Let's put it on a 12-hour timer so it only reappears for every person every 12 hours unless
-   * they manually go to the quest button".
+   * they manually go to the quest button". Eric, Dec 17: "every 48 hours it can pop up again ... it's always popping up when I'm done with
+   * games": 48, counted from its last opening by itself or its last close, and a game that moves a quest no longer opens it (a green
+   * dot on the Quests button says so instead).
    */
-  autoOpenGapHours: 12,
+  autoOpenGapHours: 48,
   show: { startMs: 450, slideMs: 750, gapMs: 250, finishMs: 1100, tickGapMs: 70 },
   daily: [
     { id: "boss-hunter", name: "Boss Hunter", goal: "Win a Boss Battle", target: 1, counts: "bossWin", weight: 1, xp: 300, crates: 1, icon: { kind: "boss" } },
@@ -8578,6 +8580,12 @@ export const WEEKLY_CUP = {
    *  the last `checkInMinutes` before the start. Late join until round `lateJoinThrough` is paired (its missed rounds count 0). */
   signUpOpensAfterHours: 6,
   checkInMinutes: 15,
+  /**
+   * Days between the Events pop-up's openings by itself (Eric, Dec 17: "the events thing can pop up once a week on its own, but that
+   * pop-up should never appear again unless you click on it"), per account on this device. An event you've seen, by itself or a tap,
+   * never opens it by itself again.
+   */
+  popGapDays: 7,
   lateJoinThrough: 3,
   /** Each side must move within this long of its first turn, or it loses the game (a forfeit). Draw offers from this move on. */
   firstMoveSeconds: 30,
