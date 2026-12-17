@@ -3,6 +3,7 @@ import {
   TRACKERS,
   forgeBlock,
   forgeable,
+  isAdminCopy,
   isEtchTier,
   placeForge,
   rollEtching,
@@ -123,6 +124,8 @@ export async function useForge(
   const itemId = typeof body.item === "string" && ID.test(body.item) ? body.item : null;
   const replace = Array.isArray(body.replace) && body.replace.length <= 3 && body.replace.every((x) => typeof x === "string" && ID.test(x)) ? (body.replace as string[]) : null;
   if (!forgeId) return { ok: false, status: 400, message: FORGE_LINES.noForge };
+  // (An admin copy is never stored, so nothing to etch.)
+  if (isAdminCopy(body.item)) return { ok: false, status: 409, message: FORGE_LINES.block.admin };
   if (!itemId || !replace) return { ok: false, status: 400, message: FORGE_LINES.changed };
   // (A retry of a use made already: its etching, as stored.)
   const done = await usedForge(sql, user.id, forgeId);
