@@ -163,3 +163,10 @@ Once deployed, signed in through Access on hunchess.com:
 - A `report-uri` or `report-to` endpoint (the page-side report covers it).
 - Any Cloudflare dashboard setting (Bot Fight Mode, Web Analytics, Transform Rules). A fallback for Safari 15.
 - Tightening the admin pages' policy (unchanged). Changing what any screen loads.
+
+## Update after CI (director, Dec 17)
+CI's full run on c758ddbf failed 5 tests, all in the tests themselves, not the game: `e2e/boss-challenge.spec.ts` (Dash's intro waited
+with a string predicate, which the page evaluates: refused as `'unsafe-eval'`) and `e2e/board-colors.spec.ts` (decoded a screenshot by
+fetching a `data:` address: refused by `connect-src`). Fixed in a81bc81c: a function predicate keyed by moment, and a Blob built from
+`atob`. Both specs pass locally. Worth checking: no game code fetches a `data:` address or evaluates strings (a grep of
+`packages/app/src` found none).
