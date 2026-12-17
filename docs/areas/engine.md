@@ -146,7 +146,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `engineSpeed()`, then `botWork` jobs on the engine pool; [squads.md](squads.md), "The server" and "The screens").
 - **Close calls are re-checked deeper** before a cut (`recheckCloseCalls()` in `runner.ts`: `recheckLoss`,
   `recheckMax`, `recheckNodes` 700k), only for groups with a human pick, in one search with the best move (the anchor),
-  and with any pick scored above it. A device's re-check that leaves out only the picks above the first line (an older
+  and with any pick scored above it. Solo's party (Dec 17, `Settings.soloParty`) re-checks only your picks, so its bots never reach the
+  engine server, and a move only a bot picked never scores above the best (`botsUnderBest`). A device's re-check that leaves out only the picks above the first line (an older
   app's pattern) isn't compared with the server's for blame; any other omission is. The re-check goes first to the
   **engine server**: native Stockfish 17.1 (full network) in a Cloudflare Container (`engine/Dockerfile`, `engine/server.mjs`,
   class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). If it doesn't
