@@ -2272,6 +2272,12 @@ function startRoom(
   let asidePlay: { anim: (typeof ASIDE_ANIMS)[number]; t0: number } = { anim: "idle", t0: 0 };
   let asideSay: { text: string; until: number } | null = null;
   let asideSaid: string | null = null;
+  /**
+   * The Shopkeeper's line to Talk in a shop with no crate whose scene doesn't say it (Chandy's frog, Chub & Chirp's Bun & Bug, Dec 17):
+   * one of `def.says`, a new one each time, in a bubble over him; his card closes so it shows.
+   */
+  let keeperSay: { text: string; until: number } | null = null;
+  let keeperSaid: string | null = null;
   const asidePlays = (anim: (typeof ASIDE_ANIMS)[number], now: number) => {
     if (asideFr?.[anim]) asidePlay = { anim, t0: now };
   };
@@ -3170,6 +3176,8 @@ function startRoom(
     // (The room's scene's own speech bubbles: a line of one of its people.)
     roomFx?.labels?.(now);
     if (!ci && asideSay && asideBox.on) drawBubble(asideSay.text, asideBox.hx, asideBox.hy, asideBox.px);
+    if (keeperSay && now >= keeperSay.until) keeperSay = null;
+    if (!ci && keeperSay && kidBox.on) drawBubble(keeperSay.text, kidBox.hx, kidBox.hy, kidBox.px);
     if (chant && introNow?.chant && bossHead.on) drawBubble(chant, bossHead.x, bossHead.y, bossHead.px);
 
     introFx?.labels?.(now);
@@ -3766,7 +3774,7 @@ function startRoom(
     camY = focus.y;
     return true;
   };
-  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKeeperSay: () => (testSwitchesAllowed() ? (keeperSay?.text ?? null) : null), ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
@@ -3775,8 +3783,17 @@ function startRoom(
     zoom: setZoom,
     /** A card's button opens another (Talk: the crate's). */
     show: (c: ShopCard) => setCard(c),
-    /** Talk with no crate (Rolling Dough's counter zebra): he says his next line. The card stays open. */
-    talk: () => roomFx?.talk?.(),
+    /**
+     * Talk with no crate: the room's scene says it (Rolling Dough's counter zebra: his next line, the card staying open), or else the
+     * Shopkeeper says one of his lines in a bubble over him and his card closes.
+     */
+    talk: () => {
+      if (roomFx?.talk) return roomFx.talk();
+      if (!def.says?.length) return;
+      keeperSaid = pickLine(def.says, keeperSaid);
+      keeperSay = { text: keeperSaid, until: performance.now() + lineMs(keeperSaid) };
+      close();
+    },
     /**
      * The second keeper's Talk (the Battle Tower's seal, Dec 5): his card closes and he says one of his lines, a new one each time, in a
      * bubble over him, talking as it shows.
