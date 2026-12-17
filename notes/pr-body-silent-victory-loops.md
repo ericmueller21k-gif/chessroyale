@@ -6,11 +6,12 @@ Bosses: a victory's sounds play once; the Hidden Boss's loss row fits a small ph
 
 **How**
 - sprite.ts `cuedOnce` / `silentLoop`; each kit has `loops.victory: "victoryLoop"`, plus Moo's and Armored Birdie's `p_victoryLoop`.
-- end-screen.css: the Hidden Boss's result box floor (172 px at 1.25) scales with his scale `--rd-k`.
+- end-screen.css: the Hidden Boss's result box floor (172 px at 1.25) scales with his scale `--rd-k` (`--bc-box`).
 - scene-views.tsx: the boss end-page scenes take `&boss=<id>` (test switches only).
 
 **Changed checks (old → new)**
 - New: boss-character.test.ts "winning, his victory's cues play once, and the loop after it is silent", for every kit (powered and staged too). It fails on main for the 14.
+- New: boss-character.test.ts "his victory loop starts at its first frame as the one-shot ends" (every kit with a victory loop; fails on all 16 without the fix). The loop after a one-shot now starts at frame 0 (BossCharacter.tsx `showing`), so there's no jump when the victory hands off; Sawyer and Wrangler too.
 - New: e2e/boss-result.spec.ts "the Hidden Boss's loss on a 360 × 640 phone": row < 130 px, Home inside the screen.
 - test/bar-fit.ts NOT_REST: ["victory"] → ["victory", "victoryLoop"] (no barScale changes).
 - moo-wired.test.ts powered loops: victory "p_victory" → "p_victoryLoop". moo.test.ts, smudgy.test.ts loop lists: "victory" → "victoryLoop". tiger.ts TIGER_ANIMS (tiger.test.ts's key order): adds "victoryLoop".
