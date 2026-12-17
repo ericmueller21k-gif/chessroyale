@@ -356,7 +356,7 @@ export class Matchmaker extends DurableObject<Env> {
     if (code) {
       countCall("mm.reserve");
       const got = await this.lobby(code)
-        .reserve(rest.length, CAPACITY.queue.reservationMs)
+        .reserve(rest.length, CAPACITY.queue.reservationMs, accountsOf(rest))
         .catch(() => 0);
       if (got > 0) {
         const placed = rest.slice(0, got);
@@ -385,7 +385,7 @@ export class Matchmaker extends DurableObject<Env> {
           : now + fillMs;
       // A fresh code: one whose lobby is still open (a match, or its results) is never handed out.
       const fresh = await openLobbyCode(async (c) => {
-        granted = await this.lobby(c).create(c, overrides, { fillAt, botsOff, reserve: want, reserveMs: CAPACITY.queue.reservationMs, ...(engine ? { engine } : {}) });
+        granted = await this.lobby(c).create(c, overrides, { fillAt, botsOff, reserve: want, reserveFor: accountsOf(rest), reserveMs: CAPACITY.queue.reservationMs, ...(engine ? { engine } : {}) });
         return granted !== false;
       });
       if (!fresh || !granted) {
@@ -518,6 +518,9 @@ export class Matchmaker extends DurableObject<Env> {
 /** The storage key of an account's latest ranked 1 v 1 game here (#1195's review, S1). */
 const PLAYING_PREFIX = "playing:";
 const playingKey = (uid: string) => PLAYING_PREFIX + uid;
+
+/** Each ticket's account (none: a ticket from before Dec 17, or a test's), in order: a lobby holds one seat per account (lobby-do.ts reserveSeats). */
+const accountsOf = (tickets: readonly Ticket[]): (string | null)[] => tickets.map((t) => (typeof t.info?.uid === "string" ? t.info.uid : null));
 
 /** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass }): its seats and pass, else null (one player). */
 function crowdParty(t: Ticket): { size: number; pass: string } | null {

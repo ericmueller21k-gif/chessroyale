@@ -110,6 +110,56 @@ describe("H1: a party with a pooled member, in the pool's lobby", () => {
   });
 });
 
+describe("the matchmaker's holds: one per account (ROADMAP, Launch readiness 7; PR #601's review, minor 8)", () => {
+  const RealResponse = Response;
+  let pair: FakeSocket[] = [];
+  beforeEach(() => {
+    vi.stubGlobal("WebSocketPair", function () {
+      pair = [new FakeSocket(), new FakeSocket()];
+      return pair;
+    });
+    vi.stubGlobal(
+      "Response",
+      class extends RealResponse {
+        constructor(body?: BodyInit | null, init?: ResponseInit) {
+          super(body, init?.status === 101 ? { ...init, status: 200 } : init);
+        }
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("an account's second ticket is placed holding nothing more; its seat taken (or a second tab) lets its hold go; a ticket with no account holds one as before", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const [ann, bo] = [await player(sql, "Ann"), await player(sql, "Bo")];
+    const f = fakeCtx();
+    const lobby = new Lobby(f.ctx, { DB: d1 } as never);
+    await f.loaded();
+    const holds = () => (lobby as unknown as { reservations: { uid?: string }[] }).reservations.map((r) => r.uid ?? null);
+    // A batch of three tickets, two of them Ann's (two tabs): all three placed here, two seats held.
+    expect(await lobby.create("HOLDS", { ...modeSettings("crowd", { augments: true }) } as LobbyRecord["overrides"], { fillAt: Date.now() + 60_000, reserve: 3, reserveFor: [ann.id, ann.id, bo.id], reserveMs: 20_000 })).toBe(3);
+    expect(holds()).toEqual([ann.id, bo.id]);
+    // Another batch: Ann again (nothing more), and a ticket with no account (one, as before).
+    expect(await lobby.reserve(2, 20_000, [ann.id, null])).toBe(2);
+    expect(holds()).toEqual([ann.id, bo.id, null]);
+    const join = async (u: User) => {
+      const headers = { upgrade: "websocket", cookie: `hc_session=${await createSession(sql, u.id, Date.now())}` };
+      await lobby.fetch(new Request("https://hunchess.test/api/lobby/HOLDS/ws", { headers }));
+      await lobby.webSocketMessage(pair[1]! as unknown as WebSocket, JSON.stringify({ t: "hello", name: u.name, device: "computer" }));
+    };
+    // Ann takes her seat: her own hold goes (never Bo's, the oldest); her second tab changes nothing.
+    await join(ann);
+    expect(holds()).toEqual([bo.id, null]);
+    await join(ann);
+    expect(holds()).toEqual([bo.id, null]);
+    expect((f.store.get("lobby") as LobbyRecord).humans).toHaveLength(1);
+    // Seated, a ticket of hers is placed here holding nothing.
+    expect(await lobby.reserve(1, 20_000, [ann.id])).toBe(1);
+    expect(holds()).toEqual([bo.id, null]);
+  });
+});
+
 describe("the party's Durable Object (kind crowd)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
