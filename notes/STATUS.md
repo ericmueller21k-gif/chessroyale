@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 21:27
+- Merged #1451 (43e1d109). Opened #1472 (loading view), #1473 (duel reconnect F04). Review helper session_01JuCWRtQDxtUKzvzvBJTC66 on #1465 + #1470 (#1470 green, 0 flaky).
+- Follow-up: duel socket that stays open but silently dead is not detected (no heartbeat forcing reconnect).
+- Follow-up: public profile keeps its gray-bar skeleton (not the new loading view); ask Eric only if he raises it.
+
 ## Dec 17, 21:09 Crowd playtest (claude/playtest-crowd-stills 853bbfe1)
 - 16 findings. Fixers: crowd-queue-chat 1/2/6/13 (session_01JuCWRvHUyRMubsBQ3JCXEU), crowd-end-page 4/5/12/14 (session_01JuCWRurJtt7MLUh21HoqM6), crowd-match-layout 3/7/9/10/11/15 (session_01JuCWRt4eVki5g4dKDCYScY); #8 added to end-page-sizes. #16 (0.3 s frame gap at vote open) a lead only.
 
