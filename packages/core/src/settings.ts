@@ -4892,9 +4892,9 @@ export const SQUADS_LOBBY = {
    * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
    * last half, judged on players' devices) at most this long after it's queued (ms). Its XP and coins arrive up to this much later.
    * A squad's reward waits as long for the engine server's check of a lone party's answer it rested on (botWork.loneSample), so the
-   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) with room for D1's count and the write
-   * (the outside review of Dec 17: at 12 s a slow check answered after the crates were paid; squads-lone.test.ts holds the order).
-   * Was 12 s (3 × botWork.answerMs) until Dec 17.
+   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) and a spot check's whole wait
+   * (botWork.spotWaitMs, 15 s), each by 3 s for D1's count and the write (the outside review of Dec 17: at 12 s a slow check answered
+   * after the crates were paid; squads-lone.test.ts holds the order). Was 12 s (3 × botWork.answerMs) until Dec 17.
    */
   fairHoldMs: 18_000,
   /**

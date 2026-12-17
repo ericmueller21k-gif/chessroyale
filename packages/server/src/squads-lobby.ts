@@ -272,6 +272,11 @@ export interface JudgeJob extends WorkJob {
   notBefore: number;
   /** Mercenary: a move that may be brilliant (not a token): judged the same way, coins if it was. */
   brilliant?: BrilliantCandidate;
+  /**
+   * The bot work whose answer it took (the half's own on its board; the job that one followed, if it did), so the engine server checks
+   * that answer once, whoever asks (LiveMatch.checked). Missing: its own devices answered it, and its check is its own.
+   */
+  src?: string;
 }
 
 /** The half being played in a match. */
@@ -312,6 +317,13 @@ export interface LiveMatch {
   arm?: { chooser: Side; until: number; colour: Colour | null };
   /** Same-move tokens waiting for the judge, by their index in the match's tokenLog (a finished match's too). */
   judge?: Record<number, JudgeJob>;
+  /**
+   * One check on the engine server for each answer taken on one party's word (the outside review of Dec 17: a lone party's sample and a
+   * token's or brilliant's spot check of the same bot work were two searches of one position, and two strikes for one answer), by the
+   * job that was answered (this match's bot work, or a judge job its own devices answered): the request out for it (`out`, its id), or,
+   * once that has answered, the server's numbers (`top`, its best bots.candidates; null: no answer). Never asked a second time.
+   */
+  checked?: Record<string, { out?: string; top?: MoveScore[] | null }>;
   /** Mercenary: moves waiting for the judge to say if they were brilliant, by number (`brilliantSeq` counts them). */
   brilliant?: Record<number, JudgeJob>;
   brilliantSeq?: number;
@@ -1877,7 +1889,7 @@ export class SquadsCore {
     const own = half?.work[use.board];
     const judge = (lm.judge ??= {});
     if (own?.top && own.how && own.how !== "fallback" && own.fen === use.fen) {
-      judge[index] = { ...base, devices: [], top: own.top, how: own.how, ...(own.by ? { by: own.by } : {}) };
+      judge[index] = { ...base, devices: [], top: own.top, how: own.how, src: own.follows ?? own.id, ...(own.by ? { by: own.by } : {}) };
       return;
     }
     const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(lm.m.sides[use.side].seats));
@@ -1902,7 +1914,7 @@ export class SquadsCore {
     const own = half?.work[cand.board];
     const jobs = (lm.brilliant ??= {});
     if (own?.top && own.how && own.how !== "fallback" && own.fen === cand.fen) {
-      jobs[n] = { ...base, devices: [], top: own.top, how: own.how, ...(own.by ? { by: own.by } : {}) };
+      jobs[n] = { ...base, devices: [], top: own.top, how: own.how, src: own.follows ?? own.id, ...(own.by ? { by: own.by } : {}) };
       return;
     }
     if (!cand.finders.some((p) => !this.botPlays(p))) return;
@@ -1945,8 +1957,8 @@ export class SquadsCore {
       if (!job.how) continue;
       // (Asked as soon as it's settled, so the check usually comes in during the reveal and the verdict waits no longer.)
       const spot = this.spotCheck(job, now);
-      if (spot === "asked") changed = true;
-      if (spot || now < job.notBefore) continue;
+      if (spot === "asked" || spot === "known") changed = true;
+      if (spot === "asked" || spot === "waiting" || now < job.notBefore) continue;
       const use = lm.m.tokenLog[job.index];
       delete lm.judge![job.index];
       changed = true;
@@ -1961,8 +1973,8 @@ export class SquadsCore {
       if (!job.how && this.settle(lm, job)) changed = true;
       if (!job.how) continue;
       const spot = this.spotCheck(job, now);
-      if (spot === "asked") changed = true;
-      if (spot || now < job.notBefore) continue;
+      if (spot === "asked" || spot === "known") changed = true;
+      if (spot === "asked" || spot === "waiting" || now < job.notBefore) continue;
       delete lm.brilliant![job.index];
       changed = true;
       const cand = job.brilliant;
@@ -1987,34 +1999,93 @@ export class SquadsCore {
   /**
    * A token's or a brilliant's verdict that pays something, settled on one party's word (`how` "one": one device, or two of one party
    * agreeing), is spot-checked on the engine server before it's given, as the main lobby's lone answers are (ROADMAP, "Launch readiness"
-   * 7; PR #601's delta review, minor 3): the answer's moves and the quick look's it left out (loneMovesOf). The verdict waits while this
-   * answers "asked" (just now) or "waiting" (out, under SQUADS_LOBBY.botWork.spotWaitMs). False: go on (none due, done, no engine server,
-   * or no answer in time: the answer stands).
+   * 7; PR #601's delta review, minor 3): the answer's moves and the quick look's it left out (loneMovesOf). One check an answer (the
+   * outside review of Dec 17; LiveMatch.checked): bot work a lone party's sample has already put to the server, or another token's or
+   * brilliant's check has, isn't asked again: this verdict waits on that request while it's out, or takes its numbers at once
+   * ("known"). The verdict waits while this answers "asked" (just now) or "waiting" (out, under SQUADS_LOBBY.botWork.spotWaitMs).
+   * False: go on (none due, done, no engine server, or no answer in time: the answer stands).
    */
-  private spotCheck(job: JudgeJob, now: number): "asked" | "waiting" | false {
+  private spotCheck(job: JudgeJob, now: number): "asked" | "waiting" | "known" | false {
     if (job.how !== "one" || !job.top || job.spot === "done") return false;
     if (job.spot === "asked") return now < job.spotAt! + SQUADS_LOBBY.botWork.spotWaitMs ? "waiting" : false;
-    if (!this.io.serverEngine || !this.io.serverTop) return false;
+    const src = job.src ?? job.id;
+    const known = this.wordCheck(src);
+    if (known && !known.out) {
+      this.spotDone(job, known.top ?? null);
+      return "known";
+    }
+    if (!known && (!this.io.serverEngine || !this.io.serverTop)) return false;
     job.spot = "asked";
     job.spotAt = now;
-    this.io.serverTop({ id: `${job.id}~spot`, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: SQUADS_LOBBY.botWork.serverNodes });
+    // (Out already for this answer: it waits on that request.)
+    if (known) return "asked";
+    const id = `${job.id}~spot`;
+    this.noteWordCheck(src, { out: id });
+    this.io.serverTop!({ id, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: SQUADS_LOBBY.botWork.serverNodes });
     return "asked";
   }
 
   /**
-   * The engine server's spot check of a lone answer (spotCheck): its numbers decide the verdict (`how` "server"), and each device the job
-   * rested on (`by`) gets a strike if the answer is JUDGES.soloBlame points or more off them (topLossGap, as the judges count). No answer:
-   * the device's answer stands.
+   * The engine server's spot check of a lone answer (spotCheck): its numbers decide the verdict of every token or brilliant waiting on
+   * that answer (`how` "server"), and each device the answer rested on (`by`) gets one strike if it is JUDGES.soloBlame points or more
+   * off them (topLossGap, as the judges count). No answer: the device's answer stands. An answer nobody waits for any more (past
+   * spotWaitMs, their verdicts given) counts as none.
    */
   private spotAnswered(id: string, moves: MoveScore[] | null) {
-    const job = this.jobById(id.slice(0, -"~spot".length))?.job as JudgeJob | undefined;
-    if (!job || job.spot !== "asked" || !job.top) return;
+    const src = this.wordCheckOut(id);
+    if (!src) return;
+    const first = this.spotWaiting(src)[0]?.job;
+    const server = first?.top && moves?.length ? cleanTop(first.fen, [...moves].sort((a, b) => b.expected - a.expected), moves.length) : null;
+    if (first?.top && server) {
+      const off = topLossGap(first.top, server);
+      if (off >= JUDGES.soloBlame) for (const d of first.by ?? []) this.strike(d, `${first.id}: one party's answer alone, ${Math.round(off)} points off the engine server's spot check`);
+    }
+    this.wordChecked(src, server);
+  }
+
+  /** The one check of an answer taken on one party's word, by the job that was answered (LiveMatch.checked, kept with that job's match). */
+  private wordCheck(src: string): { out?: string; top?: MoveScore[] | null } | undefined {
+    return this.matches.get(src.split("/")[0]!)?.checked?.[src];
+  }
+
+  private noteWordCheck(src: string, state: { out?: string; top?: MoveScore[] | null }) {
+    const lm = this.matches.get(src.split("/")[0]!);
+    if (!lm) return;
+    (lm.checked ??= {})[src] = state;
+    this.touch(lm);
+  }
+
+  /** The job whose check is out under this request's id (none: it has answered already, or was never asked). */
+  private wordCheckOut(id: string): string | undefined {
+    for (const lm of this.allMatches()) for (const [src, c] of Object.entries(lm.checked ?? {})) if (c.out === id) return src;
+    return undefined;
+  }
+
+  /** Every token's or brilliant's verdict waiting on the check of this answer. */
+  private spotWaiting(src: string): { lm: LiveMatch; job: JudgeJob }[] {
+    return this.allMatches().flatMap((lm) =>
+      [...Object.values(lm.judge ?? {}), ...Object.values(lm.brilliant ?? {})].filter((job) => job.spot === "asked" && (job.src ?? job.id) === src).map((job) => ({ lm, job })),
+    );
+  }
+
+  /**
+   * The engine server has answered the one check of an answer taken on one party's word (null: no answer): kept with its job's match, so
+   * nothing asks again, and every token's or brilliant's verdict waiting on that answer has its check (spotDone).
+   */
+  private wordChecked(src: string, server: MoveScore[] | null) {
+    const top = server ? server.slice(0, this.s.bots.candidates) : null;
+    this.noteWordCheck(src, { top });
+    for (const { lm, job } of this.spotWaiting(src)) {
+      this.spotDone(job, top);
+      this.touch(lm);
+    }
+  }
+
+  /** A verdict's check is in: the server's numbers decide it (`how` "server"); none (null): the device's answer stands. */
+  private spotDone(job: JudgeJob, top: MoveScore[] | null) {
     job.spot = "done";
-    const server = moves?.length ? cleanTop(job.fen, [...moves].sort((a, b) => b.expected - a.expected), moves.length) : null;
-    if (!server) return;
-    const off = topLossGap(job.top, server);
-    if (off >= JUDGES.soloBlame) for (const d of job.by ?? []) this.strike(d, `${job.id}: one party's answer alone, ${Math.round(off)} points off the engine server's spot check`);
-    job.top = server.slice(0, this.s.bots.candidates);
+    if (!top) return;
+    job.top = top;
     job.how = "server";
     // (The server's numbers decide now: a device still searching has nothing left to compare its answer with (lateTop would take these
     // for the first device's).)
@@ -2654,8 +2725,11 @@ export class SquadsCore {
       for (const sq of squads) if (!out.squads.includes(sq)) out.squads.push(sq);
       return;
     }
+    // (One check an answer: never a second sample of it, nor one of an answer a token's or brilliant's spot check has put to the server.)
+    if (this.wordCheck(job.id)) return;
     if (squads.every((sq) => this.r.loneLie?.[sq]) || squadsRng(this.r.seed, "lone", job.id)() >= cfg.loneSample) return;
     (this.r.loneChecks ??= {})[id] = { fen: job.fen, top: job.top, devices: [...devices], squads: [...squads] };
+    this.noteWordCheck(job.id, { out: id });
     this.io.serverTop({ id, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: cfg.serverNodes });
   }
 
@@ -2671,6 +2745,9 @@ export class SquadsCore {
     if (!check) return;
     delete this.r.loneChecks![id];
     const server = moves?.length ? cleanTop(check.fen, [...moves].sort((a, b) => b.expected - a.expected), moves.length) : null;
+    // (The one check of this answer: a token's or a brilliant's verdict resting on the same bot work takes these numbers, and the strike
+    // below is the only one for it: spotCheck.)
+    this.wordChecked(id.slice(0, -"~lone".length), server);
     if (!server) return;
     const off = topLossGap(check.top, server);
     if (off < JUDGES.soloBlame) return;
