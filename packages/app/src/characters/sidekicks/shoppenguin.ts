@@ -151,7 +151,8 @@ function flipperGrid(sx: number, sy: number, tx: number, ty: number): { grid: Gr
 const SIGN_W = 19;
 const SIGN_H = 28;
 const SIGN_BOARD = 11;
-const SIGN: Grid = (() => {
+/** Painted the first time a frame draws the sign (lazyParts), never as the module loads (lazy-art-paint.test.ts). */
+function signGrid(): Grid {
   const letters: Record<string, readonly string[]> = {
     S: [".##", "#..", ".#.", "..#", "##."],
     A: [".#.", "#.#", "###", "#.#", "#.#"],
@@ -164,10 +165,10 @@ const SIGN: Grid = (() => {
   [..."SALE"].forEach((ch, n) => letters[ch]!.forEach((r, j) => [...r].forEach((p, i) => p === "#" && (rows[3 + j]![2 + n * 4 + i] = "q"))));
   for (let y = SIGN_BOARD; y < SIGN_H; y++) (rows[y]![9] = "n"), (rows[y]![10] = "N");
   return rows.map((r) => r.join(""));
-})();
+}
 
 const { parts: PARTS, add } = lazyParts();
-PARTS.sign = { grid: SIGN };
+add("sign", () => ({ grid: signGrid() }));
 PARTS.foot = { grid: FOOT };
 
 /** A pose: everything a frame's picture depends on. */
