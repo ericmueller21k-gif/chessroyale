@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 19:02Z: town flake fixed → #1456
+55d8cfe99 (hookSeat skipped a stool a bot was only walking over; sim 22/6000 → 0/25000). Not CSP. PR #1456 (targeted). Once merged, #1451 and #1453 can merge (their runs had only this flake). Blur helper running; #1452+#1455 after it.
+
 ## Dec 17, 18:58Z: Eric's pawn blurry again (third time)
 Eric's still: pawn+parrot+cart smoothed in front of the town shop's plinths. Suspect: Dec 17 walrus/forge drawer leaving smoothing on. Helper session_01JuCWRuJYvrc8qN3hbWHUkb (Opus high, claude/town-pawn-sharp from main): find cause, make it structural, one pixel check. Runs beside the town-flake helper (both high). #1452+#1455 waits for both.
 
