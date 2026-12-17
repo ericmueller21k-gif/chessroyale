@@ -94,7 +94,7 @@ export interface ShopDef {
    */
   talkAt?: readonly Sq[];
   /** The Shopkeeper: the boss's kid (its sheet's name in town/sidekicks/), drawn at `at` (a square, fractions allowed). */
-  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "blitz" | "hollowdog" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper";
+  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "blitz" | "hollowdog" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper" | "moo";
   at: readonly [number, number];
   /**
    * Drawn at the art's own size, this many of the room's pixels (37 a square) from its feet to the top of its idle, rather than the
@@ -163,6 +163,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // the corn basket and the rope coil), raised to its plank top (`lift`: the counter's foot is 27 px under it, shop-pig-nov4.md);
   // his squares are behind it, as every Shopkeeper's. He has no name: "Shopkeeper". A plank barn in the evening light: the day tone.
   pig: { home: "pig", boss: "Wrangler", crate: "Wrangler's Boss Crate", kid: "rooster", at: [9.5, 3], lift: 27, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: ["pen-pony"], roof: "barn", chatTone: "day" },
+  // Moo & Moon's barn (Dec 17, Eric's design; docs/decisions/2026-12-17-moo-room.md): Twinkle, Moo's calf, keeps the shop standing on the
+  // counter as Wrangler's rooster does (raised to its top, `lift`). No Boss Crate yet: Talk says a line. The barn's rafters, the night tone.
+  moo: { home: "moo", boss: "Moo & Moon", crate: null, says: ["Moo's out back, counting stars.", "Shh. The cows are sleeping.", "That bell? Don't ring it. It does funny things."], kid: "moo", at: [7.5, 3], lift: 27, keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }], prizes: [], roof: "barn", chatTone: "night" },
   // Grex's shop is "literally just a guy in the corner" (Eric, Nov 4): the shady dealer giraffe in the floor's north-east corner
   // by the taped SHOP sign, facing west, drawn at his art's size (79 px: shop-grex-nov4.md), on his squares; no counter, so a tap on
   // his Boss Crate (on the floor beside him) or the bare corner behind him means talk too. He has no name: "Shopkeeper". Bright

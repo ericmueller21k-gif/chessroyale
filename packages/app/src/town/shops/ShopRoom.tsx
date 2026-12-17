@@ -197,6 +197,9 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   hollow: () => chunk(import("./hollow-art.ts")).then((m) => ({ layout: m.SHOP_HOLLOW_LAYOUT, pieces: m.SHOP_HOLLOW_PIECES, crateAt: m.SHOP_HOLLOW_CRATE_AT, lights: m.SHOP_HOLLOW_LIGHTS, pools: m.SHOP_HOLLOW_POOLS, upright: ["showpiece"], marks: m.SHOP_HOLLOW_MARKS, floor: m.SHOP_HOLLOW_FLOOR })),
   // (A box barn. Its two pens of knights, 3 x 2 squares each, stand up whole at their foot; his red mat and your denim one are its marks.)
   pig: () => chunk(import("./pig-art.ts")).then((m) => ({ layout: m.SHOP_PIG_LAYOUT, pieces: m.SHOP_PIG_PIECES, crateAt: m.SHOP_PIG_CRATE_AT, lights: m.SHOP_PIG_LIGHTS, pools: m.SHOP_PIG_POOLS, upright: ["pen", "pen-b"], marks: m.SHOP_PIG_MARKS, stand: m.SHOP_PIG_BOARD_AT })),
+  // (Moo & Moon's barn, Dec 17: a 16 x 16 box room, Wrangler's walls recolored (moo-art.ts); the stalls' partitions and their cows stand up
+  // at their foot; the hay table and the cowbell over it at the battle spot, which his intro stands in for in a challenge.)
+  moo: () => chunk(import("./moo-art.ts")).then((m) => ({ n: m.SHOP_MOO_N, layout: m.SHOP_MOO_LAYOUT, pieces: m.SHOP_MOO_PIECES, crateAt: [0, 0] as const, lights: m.SHOP_MOO_LIGHTS, pools: m.SHOP_MOO_POOLS, marks: m.SHOP_MOO_MARKS })),
   // (A warehouse with a floor's shape (16 x 16, racking all round), as Hollow's cave; no counter: the crate stands on the floor by the
   // dealer. The board on its crates in the battle spot, its foot on the marks' line; the crew and their machines.)
   grex: () =>

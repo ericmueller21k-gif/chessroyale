@@ -288,6 +288,16 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
       pop: "pigPop",
     },
   },
+  // (Dec 17: his own, Eric's design, shops/intros/moo.ts: the star pops out from behind the hay stack and smacks the cowbell over it; the
+  // bell rings and beams the board down onto the stack, UFO style. Moo moos as the Moon says his line (icon-free entrance lines).)
+  moo: {
+    name: "Moo",
+    line: "Hi! I'm Moo, best friend. (Moo!)",
+    lines: ["Hi! I'm Moo, best friend. (Moo!)", "I watched your farm. Let's play! (Moo?)"],
+    layout: "across",
+    custom: true,
+    cues: { moo: "mooHappy", zip: "mooZap", smack: "mooThump", ring: "mooBell", beam: "mooBeam", land: "mooPlop", wipe: "mooFlare" },
+  },
   // (Nov 4: his own, Eric's design: in his firework warehouse he hollers for his crew, who stop work and come round the table to
   // watch; the floor tile at your mark lifts you level with the board on its crates; his brag; the wipe of sparklers and fireworks.
   // docs/decisions/2026-11-04-jefferson-home.md. His call one of four at random, placeholders until Eric's Gemini lines. You both walk

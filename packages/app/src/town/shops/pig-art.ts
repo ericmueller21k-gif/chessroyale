@@ -705,7 +705,7 @@ export const SHOP_PIG_CRATE = (() => {
 // ==== Hay: a single bale, and bales stacked high (the twine round each, loose wisps).
 
 /** A bale lying on its long side, its front face (w x h) with its top-left at (x0, y0) and its top face `top` px deep. */
-function bale(c: Cv, x0: number, y0: number, w: number, h: number, top: number, seed: number) {
+export function bale(c: string[][], x0: number, y0: number, w: number, h: number, top: number, seed: number) {
   for (let y = y0 - top; y < y0 + h; y++)
     for (let x = x0; x < x0 + w; x++) {
       const onTop = y < y0;

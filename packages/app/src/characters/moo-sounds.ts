@@ -11,9 +11,9 @@
  *
  * Which cue plays which: kit.sounds in kits.ts (his animations' cues).
  */
-import { bandpass, lowpass, noise, osc, render, rng, saw, sine, soft, soundCache, type Voice } from "./synth.ts";
+import { bandpass, lowpass, noise, osc, render, rng, saw, sine, soft, soundCache, square, type Voice } from "./synth.ts";
 
-export type MooSound = "mooSoft" | "mooHappy" | "mooBig" | "mooSleepy" | "thump" | "oof" | "flop" | "slip" | "plop" | "hum" | "charge" | "swell" | "flare" | "beam" | "zap" | "shimmer" | "fizz";
+export type MooSound = "mooSoft" | "mooHappy" | "mooBig" | "mooSleepy" | "thump" | "oof" | "flop" | "slip" | "plop" | "hum" | "charge" | "swell" | "flare" | "beam" | "zap" | "shimmer" | "fizz" | "bell";
 
 /** A voice read once a sample however many filters share it (a source feeding two formants). */
 const shared = (v: Voice): Voice => {
@@ -207,6 +207,16 @@ const SOUNDS: Record<MooSound, (rate: number) => Float32Array> = {
       return v;
     });
   },
+  // The cowbell in his barn (his challenge: the star smacks it): a clank of two hollow metal tones, a knock on the brass, a ringing tail.
+  bell: (rate) => {
+    const lo = lowpass(rate, 3800, osc(rate, () => 562, square));
+    const hi = lowpass(rate, 3800, osc(rate, () => 845, square));
+    const knock = bandpass(rate, () => 2600, 1.4, murk(rate, 8000, 1047));
+    return render(rate, 0.5, (t) => {
+      const ring = Math.min(1, t / 0.002) * (0.6 * Math.exp(-t / 0.035) + 0.4 * Math.exp(-t / 0.22));
+      return ring * (lo(t) + 0.8 * hi(t)) + Math.exp(-t / 0.012) * 1.2 * knock(t);
+    });
+  },
 };
 
 /** Trims each to sit a little under a move's loudness, as the other bosses' do; a soft ceiling keeps the peaks well under its. */
@@ -228,6 +238,7 @@ const LEVEL: Record<MooSound, number> = {
   zap: 0.2,
   shimmer: 0.35,
   fizz: 0.2,
+  bell: 0.05,
 };
 
 const cache = soundCache("moo");

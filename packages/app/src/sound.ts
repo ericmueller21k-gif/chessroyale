@@ -1113,6 +1113,7 @@ export type SoundName =
   | "mooZap"
   | "mooShimmer"
   | "mooFizz"
+  | "mooBell"
   // Chandy, the special ops alligator (a raid boss): synthesized, his own pulse-style hunter tech, see characters/chandy-sounds.ts.
   | "chandyLock"
   | "chandyUnlock"
@@ -1632,6 +1633,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   mooZap: mooBoss("zap"),
   mooShimmer: mooBoss("shimmer"),
   mooFizz: mooBoss("fizz"),
+  mooBell: mooBoss("bell"),
   chandyLock: chandyBoss("lock"),
   chandyUnlock: chandyBoss("unlock"),
   chandyUnsling: chandyBoss("unsling"),
@@ -2047,6 +2049,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   mooZap: [["moo", "zap"]],
   mooShimmer: [["moo", "shimmer"]],
   mooFizz: [["moo", "fizz"]],
+  mooBell: [["moo", "bell"]],
   chandyLock: [["chandy", "lock"]],
   chandyUnlock: [["chandy", "unlock"]],
   chandyUnsling: [["chandy", "unsling"]],
