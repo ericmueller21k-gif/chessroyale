@@ -301,19 +301,13 @@ const CANE = "M86 94 L86 30 A14 14 0 0 0 58 30 L58 33 A3 3 0 0 0 64 33 L64 30 A8
  * floating around the stick ... spiraling around it as it moves up"): a helix round the cane's middle (up the shaft, round the hook,
  * to its tip), as one path, and where it's in front of the cane (clip shapes for those stretches). A dash of light runs along it.
  */
-const CANE_STRAND = (() => {
-  const RADIUS = 5.4; // how far it floats from the cane's middle (the cane is 3 either side)
-  const PITCH = 17; // one turn per this much of the cane
-  const STEP = 0.5;
-  // The cane's middle, sampled: [x, y, the normal's x, y] at each step, bottom to tip.
-  const mid: number[][] = [];
-  for (let y = 92; y > 30; y -= STEP) mid.push([83, y, 1, 0]);
-  for (let t = 0; t < Math.PI; t += STEP / 11) mid.push([72 + 11 * Math.cos(t), 30 - 11 * Math.sin(t), Math.cos(t), -Math.sin(t)]);
-  for (let y = 30; y <= 33.6; y += STEP) mid.push([61, y, -1, 0]);
-  const at = (i: number) => (2 * Math.PI * i * STEP) / PITCH;
+function strandRound(mid: number[][]) {
+  const RADIUS = 5.4; // how far it floats from the stick's middle (the cane is 3 either side)
+  const PITCH = 17; // one turn per this much of the stick
+  const at = (i: number) => (2 * Math.PI * i * STRAND_STEP) / PITCH;
   const pt = (i: number, off: number) => `${+(mid[i]![0]! + mid[i]![2]! * off).toFixed(2)} ${+(mid[i]![1]! + mid[i]![3]! * off).toFixed(2)}`;
   const path = `M${mid.map((_, i) => pt(i, RADIUS * Math.sin(at(i)))).join(" L")}`;
-  // Its front: where the strand comes round toward us (cos > 0), a band along the cane wider than the strand swings.
+  // Its front: where the strand comes round toward us (cos > 0), a band along the stick wider than the strand swings.
   const front: string[] = [];
   let run: number[] = [];
   const close = () => {
@@ -330,9 +324,54 @@ const CANE_STRAND = (() => {
     return { x: x!, y: y!, share: i / (mid.length - 1) };
   });
   return { path, front, motes };
+}
+const STRAND_STEP = 0.5;
+const CANE_STRAND = (() => {
+  // The cane's middle, sampled: [x, y, the normal's x, y] at each step, bottom to tip.
+  const mid: number[][] = [];
+  for (let y = 92; y > 30; y -= STRAND_STEP) mid.push([83, y, 1, 0]);
+  for (let t = 0; t < Math.PI; t += STRAND_STEP / 11) mid.push([72 + 11 * Math.cos(t), 30 - 11 * Math.sin(t), Math.cos(t), -Math.sin(t)]);
+  for (let y = 30; y <= 33.6; y += STRAND_STEP) mid.push([61, y, -1, 0]);
+  return strandRound(mid);
 })();
 /** How long the strand's light takes to climb, and its whole cycle (styles.css, `ia-strand`: 37% of 6.5 s). */
 const STRAND_CLIMB = 0.37 * 6.5;
+/**
+ * A strand of light round a stick (the Candy Cane's, the Magician's Staff's): what's drawn behind the stick, and what's drawn over it (its
+ * front stretches, the motes it sheds and the pop at `tip`). One set of `ia-strand`, `ia-mote` and `ia-pop` parts, so both items play the
+ * same animation (styles.css). `glow` and `core` are the light's two colors.
+ */
+function strandParts(p: Paint, s: ReturnType<typeof strandRound>, tip: [number, number], glow = "#ffc53d", core = "#fff8d6", mote = "#fff6c8", moteLine = "#c98a00") {
+  /** The strand's light: a glow and a bright core, the same head, the glow's tail longer (a few turns of it show at once). */
+  const strand = (
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path class="ia ia-strand glow" d={s.path} pathLength={100} stroke={glow} opacity="0.7" {...lw(2.4)} />
+      <path class="ia ia-strand core" d={s.path} pathLength={100} stroke={core} {...lw(1.1)} />
+    </g>
+  );
+  return {
+    // Behind the stick: the stick hides it but at its edges, where the strand swings out beside it.
+    back: <g opacity="0.6">{strand}</g>,
+    front: (
+      <>
+        <clipPath id={`${p.id}-strand-front`}>
+          {s.front.map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </clipPath>
+        <g clip-path={`url(#${p.id}-strand-front)`}>{strand}</g>
+        {s.motes.map(({ x, y, share }, i) => (
+          <Pivot key={i} x={x} y={y} cls="ia-mote" style={`animation-delay:${(share * (100 / 140) * STRAND_CLIMB).toFixed(2)}s;--dx:${i % 2 ? 2.2 : -2.2}px`}>
+            <path d={sparkle(x, y, 1.9)} fill={mote} stroke={moteLine} stroke-linejoin="round" {...lw(0.4)} />
+          </Pivot>
+        ))}
+        <Pivot x={tip[0]} y={tip[1]} cls="ia-pop" style={`animation-delay:${((100 / 140) * STRAND_CLIMB).toFixed(2)}s`}>
+          <path d={sparkle(tip[0], tip[1], 5)} fill="#fffbe8" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.8)} />
+        </Pivot>
+      </>
+    ),
+  };
+}
 /**
  * A candy cane at the pawn's side: white, striped in its color. Now and then (6.5 s) a glowing strand of magic spirals up round it, passing in
  * front of the cane and behind it (hidden by it), from the bottom round the hook to its tip, shedding a few sparkle motes; a sparkle
@@ -341,40 +380,45 @@ const STRAND_CLIMB = 0.37 * 6.5;
 function CandyCane({ p }: { p: Paint }) {
   const stripes = [];
   for (let y = -6; y < 112; y += 10) stripes.push(`M50 ${y} L100 ${y + 22} L100 ${y + 27} L50 ${y + 5} Z`);
-  /** The strand's light: a gold glow and a bright core, the same head, the glow's tail longer (a few turns of it show at once). */
-  const strand = (
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path class="ia ia-strand glow" d={CANE_STRAND.path} pathLength={100} stroke="#ffc53d" opacity="0.7" {...lw(2.4)} />
-      <path class="ia ia-strand core" d={CANE_STRAND.path} pathLength={100} stroke="#fff8d6" {...lw(1.1)} />
-    </g>
-  );
+  const strand = strandParts(p, CANE_STRAND, [60.6, 35.4]);
   return (
     <g transform="rotate(14 80 60)">
       <clipPath id={`${p.id}-cane`}>
         <path d={CANE} />
       </clipPath>
-      <clipPath id={`${p.id}-strand-front`}>
-        {CANE_STRAND.front.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </clipPath>
-      {/* Behind the cane: the cane hides it but at its edges, where the strand swings out beside it. */}
-      <g opacity="0.6">{strand}</g>
+      {strand.back}
       <path d={CANE} fill="#fbfbf8" />
       <g clip-path={`url(#${p.id}-cane)`}>
         <Region p={p} name="stripes" d={stripes} outline={false} />
         <path d="M84.5 34 V90" stroke="#fff" opacity="0.55" {...lw(1.6)} stroke-linecap="round" />
       </g>
       <path d={CANE} fill="none" {...LINE} />
-      <g clip-path={`url(#${p.id}-strand-front)`}>{strand}</g>
-      {CANE_STRAND.motes.map(({ x, y, share }, i) => (
-        <Pivot key={i} x={x} y={y} cls="ia-mote" style={`animation-delay:${(share * (100 / 140) * STRAND_CLIMB).toFixed(2)}s;--dx:${i % 2 ? 2.2 : -2.2}px`}>
-          <path d={sparkle(x, y, 1.9)} fill="#fff6c8" stroke="#c98a00" stroke-linejoin="round" {...lw(0.4)} />
-        </Pivot>
-      ))}
-      <Pivot x={60.6} y={35.4} cls="ia-pop" style={`animation-delay:${((100 / 140) * STRAND_CLIMB).toFixed(2)}s`}>
-        <path d={sparkle(60.6, 35.4, 5)} fill="#fffbe8" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.8)} />
-      </Pivot>
+      {strand.front}
+    </g>
+  );
+}
+
+/** The Magician's Staff's strand: the cane's, round a straight stick from its foot to its top. */
+const STAFF_STRAND = (() => {
+  const mid: number[][] = [];
+  for (let y = 93; y >= 13; y -= STRAND_STEP) mid.push([83, y, 1, 0]);
+  return strandRound(mid);
+})();
+/**
+ * The Magician's Staff (Spring Crate #1; Eric, Dec 17: "like the candy cane", its twirl reused): a long black staff at the pawn's side, its
+ * two tips in its color, and the cane's strand of light spiraling up it in its second color (`strandParts`: the same parts and CSS).
+ */
+function MagicStaff({ p, p2 }: { p: Paint; p2: Paint }) {
+  const STAFF = "M79.6 14 H86.4 V92 H79.6 Z";
+  const strand = strandParts(p, STAFF_STRAND, [83, 9.5], p2.hex, lighten(p2.hex, 0.75), lighten(p2.hex, 0.8), darken(p2.hex, 0.3));
+  return (
+    <g transform="rotate(14 80 60)">
+      {strand.back}
+      <path d={STAFF} fill="#1b1b20" {...LINE} />
+      <path d="M84.4 26 V82" stroke="#fff" opacity="0.28" {...lw(1.2)} stroke-linecap="round" />
+      <Region p={p} name="top" d={["M78.6 13.6 Q78.6 10 83 10 Q87.4 10 87.4 13.6 V22.4 Q87.4 24 85.8 24 H80.2 Q78.6 24 78.6 22.4 Z"]} line={2.4} />
+      <Region p={p} name="foot" d={["M78.6 83.6 Q78.6 82 80.2 82 H85.8 Q87.4 82 87.4 83.6 V92.4 Q87.4 96 83 96 Q78.6 96 78.6 92.4 Z"]} line={2.4} />
+      {strand.front}
     </g>
   );
 }
@@ -1209,6 +1253,233 @@ function NinjaGi({ p, side }: { p: Paint; side: "w" | "b" }) {
   );
 }
 
+/**
+ * Rabbit in a Hat (Spring Crate #1, the magician's second item; the director's brief left it open): a magician's black top hat, its band
+ * and its lining in its color, a white rabbit peeking out of the top. Now and then (7 s) the rabbit ducks into the hat and pops back up
+ * (`ia-peek`: one group moves down behind the hat's front and back).
+ */
+function MagicHat({ p }: { p: Paint }) {
+  const BLACK = "#1b1b20";
+  const fur = { fill: "#fbfbf8", stroke: "#1d1d1f", "stroke-linejoin": "round" as const, ...lw(1.5) };
+  return (
+    <g>
+      <path d="M31 24.6 Q31 22.2 34 22.2 H66 Q69 22.2 69 24.6 Q69 27.6 66 27.6 H34 Q31 27.6 31 24.6 Z" fill={BLACK} {...LINE} {...lw(2.4)} />
+      {/* The hat's back wall and its lining, seen through the open top. */}
+      <ellipse cx="50" cy="11" rx="12.5" ry="3.2" fill={BLACK} {...LINE} {...lw(2.4)} />
+      <Region p={p} name="lining" d={["M39.4 11 A10.6 2.3 0 1 0 60.6 11 A10.6 2.3 0 1 0 39.4 11 Z"]} outline={false} />
+      <g class="ia ia-peek">
+        <g transform="translate(0 3)">
+          <path d="M44.4 3 Q41.6 -5.4 44.6 -8.2 Q48.2 -6.6 48.6 1.6 Z" {...fur} />
+          <path d="M55.6 3 Q58.4 -5.4 55.4 -8.2 Q51.8 -6.6 51.4 1.6 Z" {...fur} />
+          <path d="M45.4 0.6 Q44.2 -3.8 45.2 -5.8 Q46.8 -3.6 47 0.4 Z M54.6 0.6 Q55.8 -3.8 54.8 -5.8 Q53.2 -3.6 53 0.4 Z" fill="#f6a5c0" />
+          <path d="M43.6 6 Q43.6 0 50 0 Q56.4 0 56.4 6 Q56.4 12 50 12 Q43.6 12 43.6 6 Z" {...fur} />
+          <circle cx="47.3" cy="4.6" r="1" fill="#1d1d1f" />
+          <circle cx="52.7" cy="4.6" r="1" fill="#1d1d1f" />
+          <path d="M49.1 6.5 H50.9 L50 7.6 Z" fill="#f6a5c0" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.6)} />
+        </g>
+      </g>
+      {/* The hat's front, over the rabbit: the crown from its open rim down to the brim. */}
+      <path d="M37.5 11 A12.5 3.2 0 0 0 62.5 11 L61 23 H39 Z" fill={BLACK} {...LINE} {...lw(2.4)} />
+      <Region p={p} name="band" d={["M38.7 17.6 Q50 20.4 61.3 17.6 L61 22.4 H39 Z"]} line={1.6} />
+      <path d="M41.4 14 L41.8 16.4" stroke="#fff" opacity="0.3" stroke-linecap="round" {...lw(1.2)} />
+    </g>
+  );
+}
+
+/** A ribbon `w` wide along a cubic curve (a hose): its outline as one closed path. */
+function band(p0: number[], p1: number[], p2: number[], p3: number[], w: number): string {
+  const left: string[] = [];
+  const right: string[] = [];
+  const N = 14;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const u = 1 - t;
+    const at = (k: number) => u * u * u * p0[k]! + 3 * u * u * t * p1[k]! + 3 * u * t * t * p2[k]! + t * t * t * p3[k]!;
+    const d = (k: number) => 3 * u * u * (p1[k]! - p0[k]!) + 6 * u * t * (p2[k]! - p1[k]!) + 3 * t * t * (p3[k]! - p2[k]!);
+    const len = Math.hypot(d(0), d(1)) || 1;
+    const nx = (-d(1) / len) * (w / 2);
+    const ny = (d(0) / len) * (w / 2);
+    left.push(`${+(at(0) + nx).toFixed(2)} ${+(at(1) + ny).toFixed(2)}`);
+    right.unshift(`${+(at(0) - nx).toFixed(2)} ${+(at(1) - ny).toFixed(2)}`);
+  }
+  return `M${left.join(" L")} L${right.join(" L")} Z`;
+}
+const HOSE_TAIL = band([89.6, 70], [97, 60], [86, 58], [82.4, 49], 4.4);
+/**
+ * Puddles' Watering Hose (Spring Crate #1; Eric, Dec 17: "a little hose with a nozzle ... occasionally a tiny squirt"): a coiled garden
+ * hose at the pawn's side in its second color, its end rising to a spray nozzle in its first. Every 8 s three drops squirt from the
+ * nozzle and fall away (`ia-squirt`: transforms and opacity, like the Tommy Gun's puff); the rest of the time nothing moves.
+ */
+function WateringHose({ p, p2 }: { p: Paint; p2: Paint }) {
+  const ring = (r: number) => `M${79 - r} 75 a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+  const hole = "M73.6 75 a5.4 5.4 0 1 1 10.8 0 a5.4 5.4 0 1 1 -10.8 0 Z";
+  const drop = (x: number, y: number, r: number) => `M${x} ${y - r * 1.7} Q${x + r * 1.5} ${y + r * 0.6} ${x} ${y + r} Q${x - r * 1.5} ${y + r * 0.6} ${x} ${y - r * 1.7} Z`;
+  const brass = { fill: "#e0b43a", stroke: "#1d1d1f", "stroke-linejoin": "round" as const, ...lw(1.2) };
+  return (
+    <g transform="translate(80 62) scale(1.12) translate(-80 -62)">
+      <Region p={p2} name="tail" d={[HOSE_TAIL]} line={2} />
+      <Region
+        p={p2}
+        name="coil"
+        d={[`${ring(13.4)} ${hole}`]}
+        over={
+          <g fill="none" stroke="#000" opacity="0.32" {...lw(1.1)}>
+            <circle cx="79" cy="75" r="9.4" />
+            <path d="M68.6 68.6 A12 12 0 0 1 76 62.4" stroke="#fff" opacity="0.9" stroke-linecap="round" />
+          </g>
+        }
+        line={2.2}
+      />
+      {/* The brass coupling where the hose meets the nozzle. */}
+      <path d="M79.4 48.4 L85 46.4 L86 49.6 L80.6 51.6 Z" {...brass} />
+      <Region p={p} name="grip" d={["M77.8 38.6 L83.6 36.6 L86.2 46.2 Q83.4 48.6 80.2 48.2 Z"]} line={1.8} />
+      <Region p={p} name="barrel" d={["M75.6 37.4 Q74.6 34.6 77 33.4 L86.6 27.6 L90.4 33 L81.4 39.6 Q78.4 41 76.6 39.2 Z"]} line={1.8} />
+      <path d="M86 27 L91.4 34.2 L93.6 32.6 L88.2 25.4 Z" {...brass} />
+      <path d="M84.4 41.2 Q87.6 41.4 87.4 44.6" fill="none" stroke="#1d1d1f" stroke-linecap="round" {...lw(1.3)} />
+      {[
+        [5.6, -6.4, 0, 1.5],
+        [8.2, -3.4, 0.12, 1.2],
+        [3.4, -8.6, 0.2, 1.1],
+      ].map(([dx, dy, delay, r], i) => (
+        <Pivot key={i} x={91.4} y={28.6} cls="ia-squirt" style={`--dx:${dx}px;--dy:${dy}px;animation-delay:${delay}s`}>
+          <path d={drop(91.4, 28.6, r!)} fill="#8fd8ff" stroke="#1f6f9c" stroke-linejoin="round" {...lw(0.5)} />
+        </Pivot>
+      ))}
+    </g>
+  );
+}
+
+/** A magician's bow tie (Spring Crate #1): two wings and a knot at the neck, all in its color. */
+function BowTie({ p }: { p: Paint }) {
+  const WING = "M49 36 L41.4 31.4 Q39.8 31 39.8 32.8 V39.2 Q39.8 41 41.4 40.6 Z";
+  return (
+    <g>
+      <Region p={p} name="wings" d={[WING, mirror(WING)]} line={1.8} over={<path d="M42 34 L46 36 L42 38 M58 34 L54 36 L58 38" fill="none" stroke="#000" opacity="0.3" stroke-linecap="round" {...lw(0.9)} />} />
+      <Region p={p} name="knot" d={["M47.4 34.4 Q47.4 33.4 48.4 33.4 H51.6 Q52.6 33.4 52.6 34.4 V37.6 Q52.6 38.6 51.6 38.6 H48.4 Q47.4 38.6 47.4 37.6 Z"]} line={1.6} />
+    </g>
+  );
+}
+
+/** A fan of three playing cards (Spring Crate #1, the magician's), held at the pawn's side, their backs in its color. */
+function CardFan({ p }: { p: Paint }) {
+  const CARD = "M71.6 53.4 Q71.6 52 73 52 H83 Q84.4 52 84.4 53.4 V71.6 Q84.4 73 83 73 H73 Q71.6 73 71.6 71.6 Z";
+  const back = (
+    <g fill="none" stroke="#fff" opacity="0.75" stroke-linejoin="round" {...lw(0.9)}>
+      <rect x="73.6" y="54" width="8.8" height="17" rx="0.6" />
+      <path d="M78 57.4 L80.8 62.5 L78 67.6 L75.2 62.5 Z" />
+    </g>
+  );
+  return (
+    <g>
+      {[-26, 0, 26].map((turn, i) => (
+        <g key={i} transform={`rotate(${turn} 78 80)`}>
+          <Region p={p} name={`card${"abc"[i]}`} d={[CARD]} over={back} line={1.8} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** A gardener's sun hat (Spring Crate #1): a wide straw brim and a round crown in its color, a daisy on the band. */
+function SunHat({ p }: { p: Paint }) {
+  const PETAL = "M63 15.6 Q61.6 12.6 63 11.2 Q64.4 12.6 63 15.6 Z";
+  return (
+    <g>
+      <Region
+        p={p}
+        name="brim"
+        d={["M26 25 Q26 21.6 36 21.4 H64 Q74 21.6 74 25 Q74 28.4 64 28.6 H36 Q26 28.4 26 25 Z"]}
+        over={<path d="M30 25.6 Q50 28 70 25.6" fill="none" stroke="#000" opacity="0.22" {...lw(1)} />}
+        line={2.4}
+      />
+      <Region
+        p={p}
+        name="crown"
+        d={["M38.6 23.4 Q38.2 9 50 9 Q61.8 9 61.4 23.4 Z"]}
+        over={<path d="M38 20.6 H62" stroke="#000" opacity="0.35" {...lw(3.4)} />}
+        line={2.4}
+      />
+      {[0, 72, 144, 216, 288].map((turn) => (
+        <path key={turn} d={PETAL} transform={`rotate(${turn} 63 17.4)`} fill="#fbfbf8" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.7)} />
+      ))}
+      <circle cx="63" cy="17.4" r="1.9" fill="#f2c14e" stroke="#1d1d1f" {...lw(0.7)} />
+    </g>
+  );
+}
+
+/** A small five-point star centered on (x, y), `r` to its points. */
+const star5 = (x: number, y: number, r: number) =>
+  `M${Array.from({ length: 10 }, (_, i) => {
+    const a = (Math.PI * i) / 5 - Math.PI / 2;
+    const d = i % 2 ? r * 0.42 : r;
+    return `${+(x + d * Math.cos(a)).toFixed(2)} ${+(y + d * Math.sin(a)).toFixed(2)}`;
+  }).join(" L")} Z`;
+/**
+ * The Magician's Cape (Spring Crate #1, a skin): the pawn in a cape that hangs open from its shoulders, the outside in its color with a
+ * few gold stars, the high collar and the lining in its second color, a gold clasp at the neck.
+ */
+function MagicianCape({ p, p2, side }: { p: Paint; p2: Paint; side: "w" | "b" }) {
+  const PANEL = "M44.4 36.6 L36.6 38.6 Q30.6 40.8 29.6 47 L22.4 82.4 Q33 86.6 44 84.4 L46.6 52 Z";
+  const LINING = "M44.4 36.6 L46.6 52 L44 84.4 L39.6 85.2 L42.4 52 L41.4 37.4 Z";
+  const COLLAR = "M44.6 37 L36.4 39.2 Q31.4 33 33 25.6 Q39.6 28.6 43.6 34.4 Z";
+  const gold = { fill: "#f2c14e", stroke: "#1d1d1f", "stroke-linejoin": "round" as const, ...lw(0.8) };
+  return (
+    <g>
+      <g transform="scale(2.2222)">
+        <path d={PAWN_PATH} fill={side === "w" ? "#fff" : "#000"} stroke="#000" stroke-width="1.5" stroke-linecap="round" />
+      </g>
+      <Region p={p} name="cape" d={[PANEL, mirror(PANEL)]} line={2.6} />
+      <Region p={p2} name="lining" d={[LINING, mirror(LINING)]} line={1.4} />
+      <Region p={p2} name="collar" d={[COLLAR, mirror(COLLAR)]} line={2.2} />
+      {[
+        [34.6, 56, 2.6],
+        [31.4, 72, 2],
+        [65.6, 62, 2.6],
+        [69.4, 76, 1.8],
+        [63.6, 47, 1.7],
+      ].map(([x, y, r]) => (
+        <path key={`${x}`} d={star5(x!, y!, r!)} {...gold} />
+      ))}
+      <path d="M45 39.4 Q50 42.4 55 39.4" fill="none" stroke="#1d1d1f" stroke-linecap="round" {...lw(2.6)} />
+      <path d="M45 39.4 Q50 42.4 55 39.4" fill="none" stroke="#f2c14e" stroke-linecap="round" {...lw(1.3)} />
+      <circle cx="44.8" cy="39.2" r="1.9" {...gold} />
+      <circle cx="55.2" cy="39.2" r="1.9" {...gold} />
+    </g>
+  );
+}
+
+/**
+ * Garden Overalls (Spring Crate #1, a skin): the pawn in bib overalls in its color over a shirt in its second color, brass buttons on
+ * the straps and a carrot in the bib pocket.
+ */
+function GardenOveralls({ p, p2, side }: { p: Paint; p2: Paint; side: "w" | "b" }) {
+  const STRAP = "M40.6 48 L43.2 36.8 L46.6 38.2 L44.6 48 Z";
+  const brass = { fill: "#e0b43a", stroke: "#1d1d1f", ...lw(0.9) };
+  return (
+    <g>
+      <g transform="scale(2.2222)">
+        <path d={PAWN_PATH} fill={side === "w" ? "#fff" : "#000"} stroke="#000" stroke-width="1.5" stroke-linecap="round" />
+      </g>
+      <Region p={p2} name="shirt" d={[SUIT]} over={<path d="M44.2 36.4 Q50 41.6 55.8 36.4" fill="none" stroke="#000" opacity="0.3" {...lw(1.4)} />} />
+      <Region
+        p={p}
+        name="overalls"
+        d={["M40.4 47 H59.6 V60 H69.6 L70.4 74.5 Q50 79 29.6 74.5 L30.4 60 H40.4 Z"]}
+        over={<path d="M30 63 Q50 66 70 63 M50 64.6 V78" fill="none" stroke="#000" opacity="0.25" {...lw(1.2)} />}
+        line={2.4}
+      />
+      <Region p={p} name="straps" d={[STRAP, mirror(STRAP)]} line={1.8} />
+      {/* The bib pocket and the carrot in it. */}
+      <path d="M49.2 52.6 L47.4 47.6 L50 49.4 L52.6 47.6 L50.8 52.6 Z" fill="#3f9b4b" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.8)} />
+      <path d="M47.6 51.6 H52.4 L50.6 56.6 H49.4 Z" fill="#f08a24" stroke="#1d1d1f" stroke-linejoin="round" {...lw(0.9)} />
+      <path d="M45.4 53.4 H54.6 V57.4 Q50 59.8 45.4 57.4 Z" fill="none" stroke="#1d1d1f" stroke-linejoin="round" {...lw(1.2)} />
+      <path d="M45.4 53.4 H54.6 V57.4 Q50 59.8 45.4 57.4 Z" fill="#000" opacity="0.14" />
+      <circle cx="42.6" cy="48.6" r="1.5" {...brass} />
+      <circle cx="57.4" cy="48.6" r="1.5" {...brass} />
+    </g>
+  );
+}
+
 // ---------------- Spring Crate #1 (Dec 17): the Easter and spring items ----------------
 
 /** Bunny ears on a headband (Spring; Common): the ears and the band in its color, the insides pink. */
@@ -1469,6 +1740,14 @@ const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => 
   katana: Katana,
   "ninja-hood": NinjaHood,
   "ninja-gi": NinjaGi,
+  "magician-staff": MagicStaff,
+  "rabbit-top-hat": MagicHat,
+  "puddles-hose": WateringHose,
+  "bow-tie": BowTie,
+  "card-fan": CardFan,
+  "sun-hat": SunHat,
+  "magician-cape": MagicianCape,
+  "garden-overalls": GardenOveralls,
 };
 
 /** The shine's box where an item is drawn in its own coordinates (the tube is drawn tilted, in a group). */
@@ -1488,6 +1767,7 @@ const SHINE_BOX: Record<string, [number, number, number, number]> = {
   parrot: [58, 9, 23, 49],
   shuriken: [59, 44, 36, 36],
   katana: [-2, -6, 89, 12],
+  "magician-staff": [74, 9, 18, 88],
 };
 
 /** Where each item sits on the pawn's square, to frame it alone (a card, the strip): x, y, w, h. */
@@ -1543,6 +1823,14 @@ const FRAMES: Record<string, [number, number, number, number]> = {
   katana: [60, 10, 36, 84],
   "ninja-hood": [32, 15, 36, 34],
   "ninja-gi": [20, 15, 60, 76],
+  "magician-staff": [62, 6, 36, 92],
+  "rabbit-top-hat": [29, -6, 42, 35],
+  "puddles-hose": [61, 16, 38, 78],
+  "bow-tie": [37, 27, 26, 18],
+  "card-fan": [60, 46, 36, 36],
+  "sun-hat": [24, 5, 52, 26],
+  "magician-cape": [18, 14, 64, 76],
+  "garden-overalls": [20, 15, 60, 76],
 };
 
 /**
@@ -1568,6 +1856,8 @@ const SKIN_ANCHORS: Record<string, Anchors> = {
   "suit-and-tie": PAWN_ANCHORS,
   "captains-coat": PAWN_ANCHORS,
   "ninja-gi": PAWN_ANCHORS,
+  "magician-cape": PAWN_ANCHORS,
+  "garden-overalls": PAWN_ANCHORS,
 };
 /** The line in each item's drawing that meets its anchor (head and face items). */
 const ATTACH: Record<string, number> = {
@@ -1600,6 +1890,9 @@ const ATTACH: Record<string, number> = {
   "ninja-headband": 25,
   "ninja-mask": 29,
   "ninja-hood": 29,
+  "rabbit-top-hat": 25,
+  "bow-tie": 33,
+  "sun-hat": 25,
 };
 /** Items that meet another anchor than their slot's. */
 const ATTACH_TO: Record<string, keyof Anchors> = {
@@ -1608,6 +1901,7 @@ const ATTACH_TO: Record<string, keyof Anchors> = {
   "easter-bunny-hood": "eyes",
   "ski-goggles": "eyes",
   scarf: "neck",
+  "bow-tie": "neck",
   eyepatch: "eyes",
   "dark-shades": "eyes",
   "smiley-face": "eyes",

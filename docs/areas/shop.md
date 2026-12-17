@@ -232,6 +232,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Smile, Wink, Tongue, Cool, Surprised, Laughing) comes from its seed (`smileyExpression`, its own stream; never stored); `itemName(it)`
   names it ("Smiley Face · Wink") on the reveal card, the locker tile and its label, the delete dialog and the profile; `stackKey` keeps
   each expression its own stack.
+- **Spring Crate #1's magician and garden items** (Dec 17; [2026-12-17-spring-crate-magic.md](../decisions/2026-12-17-spring-crate-magic.md)): the Magician's Staff plays the Candy Cane's strand through the same code (`strandRound`, `strandParts`; tips in its first color, the light in its second), Rabbit in a Hat's rabbit ducks and pops up (`ia-peek`, 7 s) and Puddles' Watering Hose squirts three drops (`ia-squirt`, 8 s). All three play in Chess Town (`TOWN_ITEM_FRAMES`). Tests: core `spring-magic.test.ts`.
 - **The locker's speed** (Nov 27; [2026-11-27-locker-speed.md](../decisions/2026-11-27-locker-speed.md); `LOCKER_ART`): each item's drawing is
   kept for the session as its markup (`components/item-art-cache.ts`; ids renamed per copy) once drawn; the locker's cells (`ItemArt kept later`)
   in view draw before the first paint, the rest a slice a frame; off-screen ones skip rendering (`.locker-art`: `content-visibility` with 16 px of

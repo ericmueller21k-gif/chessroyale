@@ -282,16 +282,15 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: "easter-basket", name: "Easter Basket", tier: "legendary", slot: "weapon", colors: 2, description: "A basket full of painted eggs, the body in one color and the handle in another. Finders keepers." },
   { id: "carrot-sword", name: "Carrot Sword", tier: "legendary", slot: "weapon", description: "Freshly pulled and very pointy. Nearly always orange; now and then yellow or purple." },
   { id: "easter-bunny-hood", name: "Easter Bunny Hood", tier: "mythic", slot: "head", description: "A fuzzy white egg of a hood with big floppy ears. Your face pops out of the middle." },
-  // Helper B's (claude/spring-crate-magic): magician and garden. The ids, names, slots and lines of these eight are placeholders
-  // for B to change before the merge; their tiers are fixed (they keep the crate's count per tier).
-  { id: "magic-wand", name: "Magic Wand", tier: "common", slot: "weapon", description: "Placeholder (Helper B)." },
-  { id: "sun-hat", name: "Sun Hat", tier: "uncommon", slot: "head", description: "Placeholder (Helper B)." },
-  { id: "watering-can", name: "Watering Can", tier: "rare", slot: "weapon", description: "Placeholder (Helper B)." },
-  { id: "magician-cape", name: "Magician's Cape", tier: "epic", slot: "skin", description: "Placeholder (Helper B)." },
-  { id: "garden-gnome", name: "Garden Gnome", tier: "epic", slot: "skin", description: "Placeholder (Helper B)." },
-  { id: "rabbit-top-hat", name: "Rabbit in a Hat", tier: "legendary", slot: "head", description: "Placeholder (Helper B): magician item #2." },
-  { id: "magician-staff", name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2, description: "Placeholder (Helper B)." },
-  { id: "puddles-hose", name: "Puddles' Watering Hose", tier: "mythic", slot: "weapon", colors: 2, description: "Placeholder (Helper B)." },
+  // The magician and the garden (docs/decisions/2026-12-17-spring-crate-magic.md).
+  { id: "bow-tie", name: "Bow Tie", tier: "common", slot: "face", faceLayer: "below", description: "Every magician needs one. It's a clip-on, but that secret is safe." },
+  { id: "sun-hat", name: "Sun Hat", tier: "uncommon", slot: "head", description: "A wide straw brim for long afternoons in the garden. The daisy came with it." },
+  { id: "card-fan", name: "Card Fan", tier: "rare", slot: "weapon", description: "Pick a card, any card. They're all the same card." },
+  { id: "magician-cape", name: "Magician's Cape", tier: "epic", slot: "skin", colors: 2, description: "Your pawn in a high-collared cape, the outside in one color and the lining in another. Nothing up the sleeves, because there aren't any." },
+  { id: "garden-overalls", name: "Garden Overalls", tier: "epic", slot: "skin", colors: 2, description: "Overalls in one color over a shirt in another, with a fresh carrot in the pocket. The knees are already muddy." },
+  { id: "rabbit-top-hat", name: "Rabbit in a Hat", tier: "legendary", slot: "head", description: "A magician's top hat with a rabbit who lives in it. He was supposed to stay hidden until the big finish." },
+  { id: "magician-staff", name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2, description: "A black staff with tips in one color and a twirl of light in another. The light is real magic; the rest is misdirection." },
+  { id: "puddles-hose", name: "Puddles' Watering Hose", tier: "mythic", slot: "weapon", colors: 2, description: "Borrowed from Puddles' shed, nozzle in one color and hose in another. It only leaks a little." },
   ...RIDE_ITEM_DEFS,
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.
@@ -494,12 +493,12 @@ export const CRATES: readonly CrateDef[] = [
       "easter-basket",
       "carrot-sword",
       "easter-bunny-hood",
-      // Magician and garden (Helper B: placeholders until its branch lands).
-      "magic-wand",
+      // Magician and garden (Helper B).
+      "bow-tie",
       "sun-hat",
-      "watering-can",
+      "card-fan",
       "magician-cape",
-      "garden-gnome",
+      "garden-overalls",
       "rabbit-top-hat",
       "magician-staff",
       "puddles-hose",
