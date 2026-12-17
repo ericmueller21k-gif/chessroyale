@@ -708,13 +708,13 @@ Every item from a crate rolls three things, each on its own:
 2. Its color.
 3. Its purity: 100% less its "blemish", a number that decides how the item looks (`purityLook`). From 90% it's shiny (a band of light rolls across it). From 80% to 89.9% it sparkles (two still glints, twinkling only where the item is the focus). From 25% to 79.9% it's clean. Below 25% blotches cover part of it, from none at 25% to 20% of it just above 0%. Exactly 0% is the whole item one shade darker. With the blemishes switched off, everything under 25% draws clean and exactly 0% draws polka dots instead. Exactly 100% and exactly 0% are each 1 in 5,000.
 
-Box           Beta Crate · Series 001  Winter Crate · Series 1
-------------  -----------------------  -----------------------
-Common        40%                      40%
-Uncommon      26%                      26%
-Rare          18%                      18%
-Epic          14%                      14%
-Transcendent  2%                       2%
+Box           Beta Crate · Series 001  Winter Crate · Series 1  Spring Crate · #1
+------------  -----------------------  -----------------------  -----------------
+Common        40%                      40%                      40%
+Uncommon      26%                      26%                      26%
+Rare          18%                      18%                      18%
+Epic          14%                      14%                      14%
+Transcendent  2%                       2%                       2%
 
 Altogether, an item is Legendary 1.6% and Mythic 0.4% of the time.
 
@@ -747,7 +747,7 @@ Boss tokens and boss crates. A boss battle, won or lost, counts once it reaches 
 
 The Mythic Crate. The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: 4 Legendary items, 20% each; 3 Mythic items, 6% each; and its own prize, a Mythic item in no other crate, 2%. It's never a bonus crate, a daily reward or a level-up crate.
 
-Bonus crates. Opening a series or boss crate: 25% chance of a bonus crate, one of 13 crates chosen evenly (about 7.7% each, so about 1.9% of openings for each), with its key if it needs one. The Welcome Crate and crates of bosses not yet released aren't in it. Opening a bonus crate never gives another. The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
+Bonus crates. Opening a series or boss crate: 25% chance of a bonus crate, one of 14 crates chosen evenly (about 7.1% each, so about 1.8% of openings for each), with its key if it needs one. The Welcome Crate and crates of bosses not yet released aren't in it. Opening a bonus crate never gives another. The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 
 Shiny comes about 1 time in 250. Crates are opened by the game's server, never by your device, so nobody can roll themselves a Pearl crown. The shop sells God King effects (the color of his bolts, beam and halo) and quick-chat packs.
 

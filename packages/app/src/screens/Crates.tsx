@@ -28,6 +28,7 @@ import {
   TIERS,
   bossCrateDef,
   crateDef,
+  ownColors,
   ownColorsLine,
   fischerOdds,
   isAdminCopy,
@@ -1192,7 +1193,9 @@ const itemTile = (crate: CrateDef) => {
     // (A HunChess ride's decoy in its own finish: no blotches, no other colors. A boss crate's own ride in one of its exclusive colors.)
     if (isHunchess(def)) return { kind: "item", def, finish: { ...HUNCHESS_FINISH, seed: 1 } };
     const finish = decoyFinish();
-    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : finish };
+    // (An item with colors of its own, the Carrot sword: a decoy in one of them, by their odds.)
+    const own = ownColors(def);
+    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : own ? { ...finish, color: pickWeighted(own).id } : finish };
   };
 };
 

@@ -1,6 +1,6 @@
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, isShiny, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot } from "@chessroyale/core";
+import { PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, isShiny, ownColors, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot } from "@chessroyale/core";
 import { LINE, Region, Sparkle, darken, isLight, lighten, lw, mirror, usePaint as paintIn, type Finish, type Paint } from "./item-paint.tsx";
 
 import { HIDE_ALL, type RiderDraft } from "./rides/kit.ts";
@@ -1622,7 +1622,10 @@ const ATTACH_TO: Record<string, keyof Anchors> = {
 const anchorsFor = (skin?: string) => (skin && SKIN_ANCHORS[skin]) || PAWN_ANCHORS;
 
 /** One item, drawn into an existing svg on the pawn's square. */
-export function ItemLayer({ def, finish, side = "w" }: { def: string; finish: Finish; side?: "w" | "b" }) {
+export function ItemLayer({ def, finish: asked, side = "w" }: { def: string; finish: Finish; side?: "w" | "b" }) {
+  // (An item with colors of its own, the Carrot sword: never drawn in another, e.g. a list's sample color. Its first is its usual one.)
+  const own = ownColors(def);
+  const finish = own && !own.some((c) => c.id === asked.color) ? { ...asked, color: own[0]!.id } : asked;
   const p = usePaint(finish, def);
   // The second color (two-color items): the same blemish, its own blotches.
   const p2 = usePaint({ color: secondColor({ def, ...finish }) ?? finish.color, blemish: finish.blemish, seed: finish.seed + 101, blemishes: finish.blemishes }, def);

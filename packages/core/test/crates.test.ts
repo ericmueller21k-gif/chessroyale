@@ -54,6 +54,7 @@ import {
   rollWelcome,
   CARROT_COLORS,
   SPRING_CRATE,
+  adminCopy,
   forgeCrateItems,
   itemColor,
   ownColors,
@@ -749,6 +750,9 @@ describe("Spring Crate #1 (Eric, Dec 17)", () => {
     expect(worn("carrot-sword", "weapon", "rainbow").weapon?.color).toBe("carrot-orange");
     expect(worn("cutlass", "weapon", "carrot-purple").weapon?.color).toBe("red");
     expect(worn("easter-bunny-hood", "head", "carrot-orange").head?.color).toBe("red");
+    // (An admin's copy of it is orange, its usual color, where every other copy is the fitting sheet's red.)
+    expect(adminCopy(itemDef("carrot-sword")!).color).toBe("carrot-orange");
+    expect(adminCopy(itemDef("tulip")!).color).toBe("red");
   });
 });
 
