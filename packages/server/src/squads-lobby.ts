@@ -432,9 +432,10 @@ export interface SquadsRecord {
   lateChecks?: Record<string, { fen: string; tops: Record<string, MoveScore[]>; referee?: string; fair?: true }>;
   /**
    * A lone party's word sampled (SQUADS_LOBBY.botWork.loneSample; sampleLone): each sample out (by `<job>~lone`) with the answer it
-   * checks, whose device gave it and the squads that rest on it, until the engine server answers (loneVerdict).
+   * checks, the devices it rested on (one, or two of one party that agreed) and the squads that rest on it, until the engine server
+   * answers (loneVerdict).
    */
-  loneChecks?: Record<string, { fen: string; top: MoveScore[]; device: string; squads: number[] }>;
+  loneChecks?: Record<string, { fen: string; top: MoveScore[]; devices: string[]; squads: number[] }>;
   /** Squads whose lone party's answer the sample found JUDGES.soloBlame points or more off: no crates (rewardFor), the first reason. */
   loneLie?: Record<number, string>;
   /** Each device's failed samples (at most 5), for its account's fair-play record with its result (squads-do.ts writeReward). */
@@ -2591,8 +2592,8 @@ export class SquadsCore {
    */
   private sampleLone(job: WorkJob, squads: readonly number[]) {
     const cfg = SQUADS_LOBBY.botWork;
-    const device = job.by?.[0];
-    if (!squads.length || !job.top || !device || job.how !== "one" || this.r.test || this.r.testUsed || !this.io.serverEngine || !this.io.serverTop) return;
+    const devices = job.by ?? [];
+    if (!squads.length || !job.top || !devices.length || job.how !== "one" || this.r.test || this.r.testUsed || !this.io.serverEngine || !this.io.serverTop) return;
     const id = `${job.id}~lone`;
     const out = this.r.loneChecks?.[id];
     if (out) {
@@ -2600,13 +2601,13 @@ export class SquadsCore {
       return;
     }
     if (squads.every((sq) => this.r.loneLie?.[sq]) || squadsRng(this.r.seed, "lone", job.id)() >= cfg.loneSample) return;
-    (this.r.loneChecks ??= {})[id] = { fen: job.fen, top: job.top, device, squads: [...squads] };
+    (this.r.loneChecks ??= {})[id] = { fen: job.fen, top: job.top, devices: [...devices], squads: [...squads] };
     this.io.serverTop({ id, fen: job.fen, moves: loneMovesOf(job.fen, job.top, this.s), nodes: cfg.serverNodes });
   }
 
   /**
    * The engine server's numbers for a sampled lone answer (sampleLone): JUDGES.soloBlame points or more off them (topLossGap, as the
-   * judges count) is a gross lie: the device gets a strike (botWork.strikes: no more work), the squads that rested on it get no crates
+   * judges count) is a gross lie: each device it rested on gets a strike (botWork.strikes: no more work), the squads that rested on it get no crates
    * (`loneLie`: rewardFor, and any reward of theirs still queued), and it goes on the device's account's fair-play record (`loneWhy`, a
    * watch case: a person looks). Under the line, or no answer: nothing (the squads stay paid as Eric's rule says).
    */
@@ -2619,9 +2620,11 @@ export class SquadsCore {
     const off = topLossGap(check.top, server);
     if (off < JUDGES.soloBlame) return;
     const why = `${id}: one party's answer alone, ${Math.round(off)} points off the engine server's`;
-    this.strike(check.device, why);
-    const notes = ((this.r.loneWhy ??= {})[check.device] ??= []);
-    if (notes.length < 5) notes.push(why);
+    for (const d of check.devices) {
+      this.strike(d, why);
+      const notes = ((this.r.loneWhy ??= {})[d] ??= []);
+      if (notes.length < 5) notes.push(why);
+    }
     for (const sq of check.squads) {
       (this.r.loneLie ??= {})[sq] ??= why;
       // (A placement already decided: its reward, if not written yet, loses its crates, and its people are told the new reward.)

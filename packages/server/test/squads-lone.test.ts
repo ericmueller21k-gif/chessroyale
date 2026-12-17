@@ -175,7 +175,7 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     expect(alone(1).samples.map((r) => r.id)).toEqual(on.samples.map((r) => r.id));
     for (const r of on.samples) {
       const check = on.L.core.record.loneChecks![r.id]!;
-      expect(check.device).toBe(on.a);
+      expect(check.devices).toEqual([on.a]);
       expect(check.squads).toContain(on.mine);
       expect(r.moves).toEqual(loneMovesOf(check.fen, check.top));
       expect(r.moves.slice(0, check.top.length)).toEqual(check.top.map((m) => m.move));
@@ -223,6 +223,32 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     expect(L.core.record.devices[a]!.strikes).toBe(SQUADS_LOBBY.botWork.strikes);
   }, 60_000);
 
+  it("a party of two alone: its checker agreeing makes one answer, and a lie the sample finds strikes both devices", () => {
+    (SQUADS_LOBBY.botWork as { loneSample: number }).loneSample = 1;
+    const L = squadsLobby({ seed: 3, serverEngine: true, fillInMs: 5_000 });
+    L.core.reserve([{ size: 2, pass: "PASS" }], 60_000);
+    const party = [L.join("M0", { party: "PASS", userId: "u0", device: "computer" }), L.join("M1", { party: "PASS", userId: "u1", device: "computer" })];
+    for (const id of party) L.core.message(id, { t: "speed", nps: 1_000_000 });
+    L.advance(5_000 + VOTES_MS + SQUADS_LOBBY.bracketIntroSeconds * 1000);
+    for (const id of party) L.players.add(id);
+    const answered = new Set<string>();
+    for (let i = 0; i < 120 && !L.server.some((r) => r.id.endsWith("~lone") && r.moves.length > (L.core.record.loneChecks?.[r.id]?.top.length ?? Infinity) && L.core.record.loneChecks?.[r.id]?.devices.length === 2); i++) {
+      for (const lm of L.core.allMatches())
+        for (const job of Object.values(lm.half?.work ?? {}))
+          if (job.devices.length && !job.how && !answered.has(job.id)) {
+            answered.add(job.id);
+            for (const d of job.devices) L.core.message(d, { t: "botTop", id: job.id, top: fallbackTop(job.fen, SQUADS.bots.candidates) });
+          }
+      L.advance(1_000);
+    }
+    const req = L.server.find((r) => r.id.endsWith("~lone") && r.moves.length > (L.core.record.loneChecks?.[r.id]?.top.length ?? Infinity) && L.core.record.loneChecks?.[r.id]?.devices.length === 2)!;
+    expect(req).toBeDefined();
+    expect([...L.core.record.loneChecks![req.id]!.devices].sort()).toEqual([...party].sort());
+    L.core.serverAnswered(req.id, answer(L as never, req.id, 0.7));
+    for (const id of party) expect(L.core.record.devices[id]!.strikes).toBe(1);
+    for (const id of party) expect(L.core.record.loneWhy?.[id]).toHaveLength(1);
+  }, 60_000);
+
   it("topLossGap: losses from each list's own best; a better move the answer left out shows on its best", () => {
     const mine: MoveScore[] = [{ move: "a", expected: 0.6 }, { move: "b", expected: 0.5 }];
     expect(topLossGap(mine, [{ move: "a", expected: 0.55 }, { move: "b", expected: 0.45 }])).toBeCloseTo(0);
@@ -236,7 +262,7 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     const ann = await signInWithIdentity(sql, (await createGuest(sql, Date.now(), "Ann")).user, "email", "ann@example.com", {}, Date.now());
     const now = Date.now();
     const reward: SquadsReward = { playerId: "p1", userId: ann.id, squadId: 2, placement: 1, coins: 0, crates: 1, recorded: true, queuedAt: now };
-    const rec = { code: "SQUAD", createdAt: now - 60_000, rewardQueue: [reward], loneChecks: { "x~lone": { fen: "", top: [], device: "p1", squads: [2] } }, loneWhy: { p1: ["x~lone: one party's answer alone, 80 points off the engine server's"] } };
+    const rec = { code: "SQUAD", createdAt: now - 60_000, rewardQueue: [reward], loneChecks: { "x~lone": { fen: "", top: [], devices: ["p1"], squads: [2] } }, loneWhy: { p1: ["x~lone: one party's answer alone, 80 points off the engine server's"] } };
     expect((await writeRewardQueue(sql, rec, false, false)).written).toBe(0);
     // Its sample answered: written, and the watch case is there.
     rec.loneChecks = {} as typeof rec.loneChecks;
@@ -245,7 +271,7 @@ describe("Squads: a lone party's answers sampled on the engine server", () => {
     expect(log.some((l) => l.by === "judges" && l.reason.includes("points off the engine server's"))).toBe(true);
     // (The hold has an end: a sample still out fairHoldMs after the reward was queued doesn't hold it.)
     const late: SquadsReward = { ...reward, queuedAt: now - SQUADS_LOBBY.fairHoldMs - 1 };
-    const rec2 = { code: "SQUA2", createdAt: now - 60_000, rewardQueue: [late], loneChecks: { "y~lone": { fen: "", top: [], device: "p1", squads: [2] } } };
+    const rec2 = { code: "SQUA2", createdAt: now - 60_000, rewardQueue: [late], loneChecks: { "y~lone": { fen: "", top: [], devices: ["p1"], squads: [2] } } };
     expect((await writeRewardQueue(sql, rec2, false, false)).written).toBe(1);
   });
 });
