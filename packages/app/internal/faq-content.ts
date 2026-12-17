@@ -16,6 +16,7 @@
  * - Something built but not yet on for players is marked "Being tested"; something only planned, "Planned".
  */
 import {
+  ownColorsLine,
   TRACKERS,
   ETCH_TIERS,
   ETCH_TIER_NAMES,
@@ -1308,6 +1309,11 @@ function crates(src: FaqSources): FaqSection {
     return list.length ? `${n(list.length, `${name(t)} item`)}, ${pct(list[0]!.weight / 100, 1)} each` : "";
   };
   const mythicWords = [myTier("legendary"), myTier("mythic")].filter(Boolean).join("; ");
+  // (Crates whose items are their own, Dec 17: the Spring Crate; and its Carrot Sword's color odds, from SPRING_CRATE.carrot.)
+  const onlyCrates = src.crates
+    .filter((c) => c.only)
+    .map((c) => `\n**The ${c.name.split(" · ")[0]}.** Its items come from no other crate: the Mythic Crate, the Forge Crate and the Welcome Crate leave them out.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}\n`)
+    .join("");
   return {
     id: "crates",
     title: "Crates and items",
@@ -1341,7 +1347,7 @@ ${purity}
 **Boss tokens and boss crates.** A boss battle, won or lost, counts once it reaches ${bt.moves} of your moves or ${bt.minutes} minutes. In any ${bt.windowHours} hours, your first counted battle always gives you a boss's token (one of the bosses you can meet, each as likely), and each one after that gives one ${pct(bt.chance, 0)} of the time, up to ${bt.cap}. Our server decides, never your device. A boss battle played on your device (Boss alone, a Solo raid, a boss challenged in his home) gives no boss token, and neither does a Boss Battle party of only friends or a boss raid nobody else joins: one device's word could be made up. A boss's shop in the town sells its crate for ${n(bp.tokens, "token")} of that boss, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "crate key")}: ${bossCrates}. Every boss crate's strip: ${bossStrip}. The Rider tile gives one of ${boss?.riders?.length ?? 0} crate riders, each as likely (${riderNames}), in an ordinary color roll; these rides come from no other crate. Its boss's ride from its own crate always comes in one of ${rideColors}, each as likely; ${listOf(onlyColors, "and")} ${onlyColors.length > 1 ? "come" : "comes"} from nothing else. One boss-crate opening in ${Math.round(1 / BOSS_CRATE_RIDERS.tease)} teases (only ever one whose strip lands on a box): the strip teeters on a rider tile beside the winner, then shoots on, slides back or stops short (the device's own dice: the item is the server's roll). A rider landing plays the same teeter, then lands on the rider. A crate you buy goes into your inventory (the Crates tab), where you open it like any crate, once.
 
 **The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${mythicWords}${myPrize ? `; and its own prize, a Mythic item in no other crate, ${pct(myPrize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
-
+${onlyCrates}
 **Bonus crates.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 
 Shiny comes about 1 time in ${num(1 / (shiny || 1), 0)}. Crates are opened by the game's server, never by your device, so nobody can roll themselves a Pearl crown. The shop sells God King effects (the color of his bolts, beam and halo) and quick-chat packs.

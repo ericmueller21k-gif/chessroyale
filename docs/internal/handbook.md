@@ -747,6 +747,8 @@ Boss tokens and boss crates. A boss battle, won or lost, counts once it reaches 
 
 The Mythic Crate. The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: 4 Legendary items, 20% each; 3 Mythic items, 6% each; and its own prize, a Mythic item in no other crate, 2%. It's never a bonus crate, a daily reward or a level-up crate.
 
+The Spring Crate. Its items come from no other crate: the Mythic Crate, the Forge Crate and the Welcome Crate leave them out. The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%.
+
 Bonus crates. Opening a series or boss crate: 25% chance of a bonus crate, one of 14 crates chosen evenly (about 7.1% each, so about 1.8% of openings for each), with its key if it needs one. The Welcome Crate and crates of bosses not yet released aren't in it. Opening a bonus crate never gives another. The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 
 Shiny comes about 1 time in 250. Crates are opened by the game's server, never by your device, so nobody can roll themselves a Pearl crown. The shop sells God King effects (the color of his bolts, beam and halo) and quick-chat packs.
