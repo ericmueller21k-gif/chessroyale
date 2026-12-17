@@ -24,7 +24,7 @@ import { KING_ATTACK } from "@chessroyale/chess";
 import type { Beat } from "./boss-beats.ts";
 import { DEFAULT_LIGHTS, LIGHT_BULBS, bulbColour, lightsSwap } from "./lights.ts";
 import { canvas, ellipse, line, poly, toGrid, type Canvas } from "./paint.ts";
-import { lazyAnim, lazyParts, lieDown, onUse, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim, lazyParts, lieDown, onUse, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 /**
  * Each bulb's keys, by its number on the strand: [main, shade, glint, glow] (letters of their own, past the ASCII ones
@@ -1172,7 +1172,8 @@ export const HOLLOW: Character = {
     smug,
     rattled,
     defeat,
-    victory,
+    victory: cuedOnce(victory),
+    victoryLoop: silentLoop(victory),
     darkCast,
     claimDark,
     lightsOut,

@@ -12,7 +12,7 @@
 import { BIRDIE_BEATS } from "@chessroyale/chess";
 import { BOSS_BIRDIE } from "./birdie.ts";
 import { BOSS_BIRDIE_ARMORED } from "./birdie-armored.ts";
-import { frameKeys, lazyAnim, type Anim, type Character, type Frame, type Layer, type Part } from "./sprite.ts";
+import { cuedOnce, frameKeys, lazyAnim, silentLoop, type Anim, type Character, type Frame, type Layer, type Part } from "./sprite.ts";
 
 const YOUNG = BOSS_BIRDIE;
 const ARMORED = BOSS_BIRDIE_ARMORED;
@@ -88,16 +88,21 @@ const armoredLoop = (): Anim => lazyAnim(armoredIdle);
 const away: Anim = lazyAnim(() => ({ loop: false, frames: [{ ms: Math.max(1, BIRDIE_BEATS.fall.hitAt - BIRDIE_BEATS.fall.fallAt - YOUNG.anims.fall!.frames.reduce((s, f) => s + f.ms, 0)), layers: [], cue: "away" }] }));
 
 /** His animations as young Birdie draws them (every one of the art's). */
-const YOUNG_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "signal", "depart", "fall"] as const;
+const YOUNG_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "signal", "depart", "fall"] as const;
 
 /** His spot empty while his train rides (his `depart` is over, and his `entrance` brings him back). */
 // (Its cue silent, no sound in his kit: his depart's `pull` starts the train's long run, which rides on through it.)
 const gone: Anim = lazyAnim(() => ({ loop: false, frames: [{ ms: BIRDIE_BEATS.ride.backAt - BIRDIE_BEATS.ride.departMs, layers: [], cue: "gone" }] }));
 
+const YOUNG_VICTORY = young("victory");
+
 export const BIRDIE_FIGURE: Character = {
   ...FIGURE_BASE,
   anims: {
     ...Object.fromEntries(YOUNG_ANIMS.map((n) => [n, young(n)])),
+    // (His victory once with its cues, then the same frames looping silent: Dec 17.)
+    victory: cuedOnce(YOUNG_VICTORY),
+    victoryLoop: silentLoop(YOUNG_VICTORY),
     gone,
     away,
     // Armored Birdie (his fall on): his idle, and a breath of it for each one-shot, each with its cue: his armor's clank as he comes
@@ -107,6 +112,7 @@ export const BIRDIE_FIGURE: Character = {
     p_smug: armoredLoop(),
     p_rattled: armoredLoop(),
     p_victory: armoredLoop(),
+    p_victoryLoop: armoredLoop(),
     p_defeat: armoredLoop(),
     p_entrance: armoredBeat("armor"),
     p_move: armoredBeat("run", "nod"),

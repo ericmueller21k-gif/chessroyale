@@ -29,7 +29,7 @@ import { canvas, inEllipse, inPoly, toGrid, type Canvas } from "./paint.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
 import { sparkle } from "./effects/common.ts";
-import { lazyAnimsTogether, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnimsTogether, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { BALLOON_COLORS, BALLOON_COLOR_NAMES, BALLOON_PIECES, BALLOON_SHAPES, balloonPartOf, knotX, type BalloonColor, type BalloonPiece, type Stage } from "./tiger-bar.ts";
 
 // Its frames share parts cached by rounded poses (and Moo's powered frames count across his moves), so the first frame made
@@ -1125,7 +1125,7 @@ export const TIGER: Character = {
   halo: "#3a2a22",
   looks: tigerLooks(),
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, hop, place, cheer, bigCheer, wince, hoops },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), hop, place, cheer, bigCheer, wince, hoops },
 };
 
 /** The part of him a portrait shows (his head, ears and hat, a bit of his shoulders and vest collar), in frame pixels. */

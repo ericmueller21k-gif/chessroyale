@@ -12,7 +12,7 @@
  * (two faces, ticks only, a red flag) tucked under his front arm, his other paw slapping its button. Facing our left.
  */
 import { canvas, inEllipse, inPoly, toGrid, type Canvas } from "./paint.ts";
-import { lazyAnim, lazyParts, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim, lazyParts, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 export const PALETTE: Record<string, string> = {
   k: "#1a1210",
@@ -1122,6 +1122,6 @@ export const BOSS_BLITZ: Character = {
   palette: PALETTE,
   halo: "#3a2e22",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, clockSlap, scrambleWarn, timeScramble, slam, fakeSmug, jkLaugh },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), clockSlap, scrambleWarn, timeScramble, slam, fakeSmug, jkLaugh },
 };
 

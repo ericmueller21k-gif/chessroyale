@@ -17,7 +17,7 @@
  * BOSS_ZEBRA_PORTRAIT: the part of `idle` frame 0 a portrait shows (his head and hat).
  */
 import type { Anim, Character, Frame, Speck } from "./sprite.ts";
-import { lazyAnimsTogether } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnimsTogether } from "./sprite.ts";
 import { ARMS, build, crumbFall, doughLump, FOOT, frame, H, hahas, PARTS, puff, stars, W, ZEBRA_PALETTE, type Built, type Look, type Pose, type Pt } from "./zebra-rig.ts";
 
 // (His frames share the rig's parts, cached by a rounded pose: made together, in this file's order: sprite.ts.)
@@ -449,7 +449,7 @@ export const BOSS_ZEBRA: Character = {
   palette: ZEBRA_PALETTE,
   halo: "#3a3440",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, cheer, bigCheer, victory, defeat, breadPop, volley, relax, drop, goldPlate, goldBrag, sitTalk, sitListen, sitScoff, sitRelax },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, cheer, bigCheer, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), defeat, breadPop, volley, relax, drop, goldPlate, goldBrag, sitTalk, sitListen, sitScoff, sitRelax },
 };
 /** The part of `idle` frame 0 a portrait shows (his head, ears and fedora), in frame px. */
 export const BOSS_ZEBRA_PORTRAIT = { x: 22, y: 22, w: 40, h: 36 } as const;

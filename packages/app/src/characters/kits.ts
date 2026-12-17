@@ -332,6 +332,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barShift: -4,
     ch: CLOWN,
     anims: { strike: "capture", power: "pieThrow", ultimateWarn: "check", ultimate: "funhouse" },
+    loops: { victory: "victoryLoop" },
     sounds: {
       boing: "clownBoing",
       honk: "clownHonk",
@@ -359,6 +360,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     // (His drawing with his Super Freeze's cast: ginger-super.ts, Nov 18.)
     ch: GINGER_BATTLE,
     anims: { strike: "capture", power: "freezeCast", ultimateWarn: "check", ultimate: "blizzard", superFreeze: "superFreeze" },
+    loops: { victory: "victoryLoop" },
     sounds: { jingle: "gingerJingle", crunch: "gingerCrunch", crackle: "gingerCrackle", freeze: "gingerCrackle", blizzard: "gingerCrackle", charge: "gingerCharge", blast: "gingerBlast" },
     lines: GINGER_LINES,
     chance: GINGER_CHANCE,
@@ -375,6 +377,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barName: 11,
     ch: GREX,
     anims: { strike: "capture", power: "ignite", powerHit: "capture", ultimateWarn: "candleWarn", ultimate: "romanCandle", ultimateHit: "capture" },
+    loops: { victory: "victoryLoop" },
     sounds: {
       fizz: "grexFizz",
       whoosh: "grexWhoosh",
@@ -405,6 +408,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barName: 22,
     ch: HOLLOW,
     anims: { strike: "capture", power: "darkCast", darkFirst: "darkCast", ultimateWarn: "check", ultimate: "lightsOut", claim: "claimDark", found: "testFound", missed: "testMiss", lightsBack: "lightsBack" },
+    loops: { victory: "victoryLoop" },
     sounds: {
       hum: "hollowHum",
       cast: "hollowCast",
@@ -597,6 +601,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // (The pieces landing: he stays where he is; the board shows them coming down.)
       ultimateHit: "idle",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       rumble: "alfilRumble",
       thud: "alfilThud",
@@ -648,6 +653,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // His spin: the race won (Hopper.tsx picks raceLost when it wasn't).
       ultimateHit: "raceWon",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       chirp: "hopperChirp",
       thump: "hopperThump",
@@ -709,6 +715,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // The crowd takes the hidden rook: his oof.
       ultimateHit: "hurt",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       drop: "smudgySwish",
       thump: "smudgyThump",
@@ -757,6 +764,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // The flurry: the moon rises over his head and fires five beams, `beam1` to `beam5`.
       ultimateHit: "flurry",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance's drop and his attack's: a soft slide.)
       drop: "mooSlip",
@@ -837,6 +845,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       bigCheer: "bigCheer",
       shrug: "shrug",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance's drop and the attack's: a soft whoosh down; his landing and steps: a heavy thump.)
       drop: "gardenerWhoosh",
@@ -897,6 +906,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       bigCheer: "bigCheer",
       wince: "wince",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance's drop and the attack's: a whoosh down; his landing, steps and flop: a heavy thump.)
       drop: "tigerWhoosh",
@@ -1014,6 +1024,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       cheer: "cheer",
       bigCheer: "bigCheer",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance: his fall.)
       drop: "timberSwoosh",
@@ -1087,6 +1098,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // Your time ran out (a move played for you): his finger gun.
       cheer: "check",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance: the zip in, the sneakers' skid, the clock's click.)
       zip: "dashZip",
@@ -1154,6 +1166,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // Your piece squashed his dough: his hat jolted up.
       squashed: "hurt",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       thud: "zebraThud",
       tip: "zebraTip",
@@ -1304,6 +1317,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // His fall: he hops happily out of his train and drops out of the frame, grinning (then the cutscene).
       ultimate: "fall",
     },
+    loops: { victory: "victoryLoop" },
     // His sounds (birdie-sounds.ts; docs/decisions/2026-11-23-birdie-sounds.md, 2026-11-23-birdie-whistles.md): his voice is his chirps,
     // his moves his train's whistles.
     sounds: {

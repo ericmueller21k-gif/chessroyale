@@ -27,7 +27,7 @@
 import { canvas, inEllipse, inPoly, roundLight, toGrid, type Canvas } from "./paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
-import { lazyAnim } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim } from "./sprite.ts";
 
 export const PALETTE: Record<string, string> = {
   k: "#1e130d", // outline
@@ -1149,7 +1149,7 @@ export const BOSS_BEAVER: Character = {
   palette: PALETTE,
   halo: "#2e2620",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, scrap: scrapAnim, build, gnawWarn, gnaw, cheer, bigCheer },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), scrap: scrapAnim, build, gnawWarn, gnaw, cheer, bigCheer },
 };
 
 // ---- His attack on a king (the kit's `kingAttack`): the king to our left (his hammer paw's side, `facesLeft`). He drops

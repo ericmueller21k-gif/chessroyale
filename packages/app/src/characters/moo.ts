@@ -29,7 +29,7 @@ import { KING_ATTACK } from "@chessroyale/chess";
 import { moved } from "./attack-frame.ts";
 import { MOO_ICONS, MOO_OUTLINE, type MooIconId } from "./moo-icons.ts";
 export { MOO_ICONS, mooIconSprite, type MooIcon, type MooIconId } from "./moo-icons.ts";
-import { lazyAnimsTogether, frameKeys, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnimsTogether, frameKeys, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 // Its frames share parts cached by rounded poses (and Moo's powered frames count across his moves), so the first frame made
 // decides them: his animations are made all together, in this file's order (sprite.ts lazyAnimsTogether).
@@ -1483,6 +1483,10 @@ const kingAttack = (F: FrameFn): Anim => {
   return { loop: false, frames };
 };
 
+// His victory once with its cues, then the same frames looping silent (Dec 17). Made in place in MOO, as before: his animations are
+// made in this file's order, which the powered ones' art depends on.
+const victoryPair = (a: Anim, p = ""): Record<string, Anim> => ({ [`${p}victory`]: cuedOnce(a), [`${p}victoryLoop`]: silentLoop(a) });
+
 export const MOO: Character = {
   id: "moo",
   boss: true,
@@ -1505,7 +1509,7 @@ export const MOO: Character = {
     smug: lazyAnim(() => smug(F)),
     rattled: lazyAnim(() => rattled(F)),
     defeat: lazyAnim(() => defeat(F)),
-    victory: lazyAnim(() => victory(F)),
+    ...victoryPair(lazyAnim(() => victory(F))),
     toSit,
     toHug,
     moonbeam: lazyAnim(() => moonbeam(F)),
@@ -1524,7 +1528,7 @@ export const MOO: Character = {
     p_smug: lazyAnim(() => smug(Fp)),
     p_rattled: lazyAnim(() => rattled(Fp)),
     p_defeat: lazyAnim(() => defeat(Fp)),
-    p_victory: lazyAnim(() => victory(Fp)),
+    ...victoryPair(lazyAnim(() => victory(Fp)), "p_"),
     p_moonbeam: lazyAnim(() => moonbeam(Fp)),
   },
 };

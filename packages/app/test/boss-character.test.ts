@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fenAfter } from "@chessroyale/chess";
 import { bossBeat, hash, material, mood, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
-import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
-import { showing } from "../src/components/BossCharacter.tsx";
+import { BOSS_KITS, bossKit, poweredKit, stagedKit, type BossKit } from "../src/characters/kits.ts";
+import { beatShot, showing } from "../src/components/BossCharacter.tsx";
 import { BOSS_ROSTER, bossInfo } from "@chessroyale/core";
 
 const kit = bossKit("Boingo the Clown")!;
@@ -132,6 +132,27 @@ describe("his animations and sounds", () => {
     // Two devices a moment apart in the loop are on the same frame at the same clock time.
     const idle = { anim: "idle" as Beat, loop: "idle" as const, key: "mood:idle:4" };
     expect(showing(kit, idle, 5_000_123, 0)).toEqual(showing(kit, idle, 5_000_123, 4_000_000));
+  });
+
+  // (Dec 17: a looping victory with cues played its sounds and a haptic every cycle for as long as he was shown winning. Each kit's
+  // `victory` is a one-shot with the cues; `loops.victory` names the same frames looping silent: sprite.ts cuedOnce, silentLoop.)
+  it.each(Object.entries(BOSS_KITS))("%s: winning, his victory's cues play once, and the loop after it is silent", (_name, base) => {
+    const kits: BossKit[] = [base, ...(base.powered ? [poweredKit(base)] : []), ...(base.stageOf ? [1, 2, 3, 4, 5].map((s) => stagedKit(base, s)) : [])];
+    for (const k of kits) {
+      const beat = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+      const shot = k.ch.anims[beatShot(k, beat)]!;
+      const cued = shot.frames.filter((f) => f.cue).length;
+      const shotMs = shot.loop ? 0 : shot.frames.reduce((t, f) => t + f.ms, 0);
+      const since = 1_000_000;
+      const heard = new Set<string>();
+      for (let t = 0; t <= 60_000; t += 5) {
+        const s = showing(k, beat, since + t, since);
+        if (!k.ch.anims[s.anim]!.frames[s.frame]!.cue) continue;
+        heard.add(s.tag);
+        expect(t, `${s.anim} cue after his victory played`).toBeLessThan(shotMs);
+      }
+      expect(heard.size).toBeLessThanOrEqual(cued);
+    }
   });
 
   it("never sounds louder than a piece's move", () => {

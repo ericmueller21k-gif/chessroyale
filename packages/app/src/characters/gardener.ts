@@ -30,7 +30,7 @@
 import { canvas, inEllipse, inPoly, roundLight, toGrid, type Canvas } from "./paint.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
-import { lazyAnimsTogether, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnimsTogether, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 // Its frames share parts cached by rounded poses (and Moo's powered frames count across his moves), so the first frame made
 // decides them: his animations are made all together, in this file's order (sprite.ts lazyAnimsTogether).
@@ -1093,7 +1093,7 @@ export const GARDENER: Character = {
   palette: GARDENER_PALETTE,
   halo: "#2c2430",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, plant, plantMany, water, cheer, bigCheer, shrug },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), plant, plantMany, water, cheer, bigCheer, shrug },
 };
 
 // ---- His attack on a king (for his kit's `kingAttack` once he's wired in: perSquare 36, stand 1.8, facesLeft).
