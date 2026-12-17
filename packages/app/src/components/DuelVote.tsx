@@ -300,7 +300,7 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
           key={l.id}
           type="button"
           class={`dv-sx-line${optIn ? " dv-sx-line-off" : ""}`}
-          style={{ left: `${i * 12.5}%` }}
+          style={{ "--i": String(i), "--c": String(i % 4), "--r": String(Math.floor(i / 4)) }}
           disabled={!optIn && !talk.canSay(l.id, now)}
           onClick={(e) => {
             e.stopPropagation();

@@ -83,12 +83,13 @@
       .hc-load-retry { position: absolute; top: calc(100% + 12px); }
       /* A phone held sideways (Eric, Nov 11: "rotation disabled for this app on mobile"): a browser can't lock the page's rotation
          outside an installed app (its manifest is portrait), so this covers the app until the phone is upright. Shown only at a
-         landscape height of 500 px or less: a tablet or a computer is taller and never sees it. */
+         landscape height of 500 px or less, on a touch screen: a tablet is taller, and a computer window as short keeps the game
+         (Dec 17: a 683 × 384 window got this panel over a running clock). */
       .rotate-lock { display: none; position: fixed; inset: 0; z-index: 2147483600; flex-direction: column; align-items: center;
         justify-content: center; gap: 18px; padding: 24px; background: var(--fd-bg, #14161b); color: var(--fd-text, #eef0f4);
         font: 600 18px/24px Archivo, system-ui, sans-serif; text-align: center; }
       .rotate-lock p { margin: 0; }
-      @media (orientation: landscape) and (max-height: 500px) { .rotate-lock { display: flex; } }
+      @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .rotate-lock { display: flex; } }
     </style>
   </head>
   <body>

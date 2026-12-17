@@ -23830,6 +23830,16 @@ button.sq-tiny {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+/* (A phone's stage (Dec 17): a long name takes two lines where the other's takes one, so each name has two lines' room, its words at the
+   foot: the two names' last lines and their rank pills stay level. Inside the room `.dv-st-id` already keeps, so nothing moves.) */
+@container (max-width: 419px) {
+  .dv-st-name {
+    min-height: 2.4em;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+}
 /* (A rank's pill may take two lines in a narrow column: "Grandmaster – 499" at 320 px.) */
 .dv-stage .dv-st-rank {
   font-size: var(--dv-pill);
@@ -24241,6 +24251,19 @@ button.sq-tiny {
   min-width: 220px;
   height: 34px;
   box-sizing: border-box;
+  /* (Its width is the board's, never its content's: a container, so a narrow strip can give its name more room, below.) */
+  container-type: inline-size;
+}
+/* A narrow strip (a 360 px phone's is 290 px, Dec 17): the rank pill gives up its points ("Gold III", the emblem and the Ranks pop-up say
+   the rest) and the clock its spare width, so a 10-letter name reads whole instead of "An…". */
+@container (max-width: 330px) {
+  .dv-strip .dv-rank-pts {
+    display: none;
+  }
+  .dv-strip .dv-clock {
+    min-width: 60px;
+    padding: 0 6px;
+  }
 }
 .dv-strip-pawn {
   flex: none;
@@ -24402,9 +24425,10 @@ button.sq-tiny {
   border-color: var(--rank, var(--fd-sub));
   background: color-mix(in srgb, var(--rank, var(--fd-sub)) 16%, var(--fd-panel));
 }
+/* (The rank's name and its Elo stay whole (Dec 17); the marked row's name pill gives way first: at 360 px a 16-letter name cut "Gold III" to
+   "Gol…" and its pill sat on the Elo line.) */
 .rk-title {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   line-height: 1.2;
@@ -24425,7 +24449,8 @@ button.sq-tiny {
   text-overflow: ellipsis;
 }
 .rk-who {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 40%;
   padding: 1px 8px;
   border-radius: 999px;
@@ -24525,6 +24550,21 @@ button.sq-tiny {
   border: 1px solid var(--line);
   text-align: center;
   box-sizing: border-box;
+}
+/* An aborted game's, a bot's or the town's result, over the board's middle (Dec 17, Duel.tsx `cardOver`): under the board it pushed the
+   chat down on a phone and shrank it on a computer. The board shows round it, a little dimmed. */
+.dv-result-over {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6%;
+  background: rgba(0, 0, 0, 0.28);
+}
+.dv-result-over > .dv-result {
+  box-shadow: var(--shadow);
 }
 .dv-result-title {
   font-family: "Archivo Black", "Archivo", sans-serif;
@@ -24728,9 +24768,10 @@ button.sq-tiny {
   /* (It gives way first, Dec 6: a long opponent's "…'s first move" is cut before your name. At 900 × 700 it cut "Ann" to "A…", flag or no
      flag; the name area shrinks only once the chip has no more to give.) */
   /* (One width whatever it says, Dec 11: it was 88 px for "Your move" and 172 for "<name> is thinking", so your name's room changed each move.) */
+  /* (Never shorter than "Your move", Dec 17: at 900 × 700 it read "Your …"; the name gives way past that. Longer lines are cut.) */
   .dv-status.dv-chip {
     flex: 0 1000 180px;
-    min-width: 0;
+    min-width: 92px;
     height: 26px;
     text-align: center;
     padding: 4px 10px;
@@ -24845,6 +24886,7 @@ button.sq-tiny {
 .dv-sx-line {
   position: absolute;
   top: 62.5%;
+  left: calc(var(--i) * 12.5%);
   width: 12.5%;
   height: 12.5%;
   box-sizing: border-box;
@@ -24870,6 +24912,19 @@ button.sq-tiny {
   -webkit-tap-highlight-color: transparent;
   /* (A hair inside its square, so neighbors never touch.) */
   scale: 0.92;
+}
+/* A phone's board (under 420 px, Dec 17): a square was 33 px with 8 px words and "Thanks!" broke in two, so the eight lines are two rows of
+   four, each two squares wide, on your third and second ranks (your pawns are under them only until play starts): one line each, 12 px. */
+@container (max-width: 419px) {
+  .dv-sx-line {
+    top: calc(62.5% + var(--r) * 12.5%);
+    left: calc(var(--c) * 25%);
+    width: 25%;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    scale: 0.94;
+  }
 }
 .dv-sx-line:active:not(:disabled, .dv-sx-line-off) {
   scale: 0.86;
@@ -24945,14 +25000,17 @@ button.sq-tiny {
   box-shadow: var(--shadow);
   pointer-events: none;
 }
-/* 1 v 1's: at the foot of the board, under your pawn, pointing up at it. */
+/* 1 v 1's: at the foot of the board, under your pawn, pointing up at it. (One line where it fits; on a small board it wraps inside its
+   bubble, Dec 17: at 360 px `nowrap` ran "want" past the bubble and the board. `max-content` so it isn't squeezed to half the board.) */
 .first-vote-hint.dv-hint {
   position: absolute;
   left: 50%;
   bottom: 2.5%;
   z-index: 8;
   transform: translateX(-50%);
-  white-space: nowrap;
+  width: max-content;
+  box-sizing: border-box;
+  text-wrap: balance;
 }
 .first-vote-hint.dv-hint::before {
   content: "";

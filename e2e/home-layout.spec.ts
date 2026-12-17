@@ -696,10 +696,16 @@ test("computer: View profile moves nothing else on home (the same boxes with and
   }
 });
 
-test("a phone held sideways is covered by the 'turn upright' panel; a tablet or a computer at 768 px tall or more is not", async ({ page }) => {
+test("a phone held sideways is covered by the 'turn upright' panel; a tablet or a computer at 768 px tall or more is not, nor a computer window as short (Dec 17)", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/");
   const panel = page.getByRole("dialog", { name: "Turn your phone upright" });
+  // (A computer's window 390 px tall (a mouse, no touch): the game, never the phone's panel over a running clock.)
+  if (desktop()) {
+    await expect(page.getByRole("button", { name: "PLAY", exact: true }).first()).toBeVisible();
+    await expect(panel).toBeHidden();
+    return;
+  }
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Turn your phone upright to play");
   // Covering the app: the middle of the screen is the panel's, so nothing under it can be tapped.

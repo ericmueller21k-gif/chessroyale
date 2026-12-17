@@ -536,6 +536,9 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   // while it's the other side's move in play: the first plays the moment your turn comes (docs/areas/board.md). Nothing
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
+  // (A played ranked game ends on its own page, below; any other ends with its result over the board.)
+  const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted";
+  const cardOver = over && !!snap.end && !endPage;
   const board = (
     <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
@@ -549,6 +552,13 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
           title="Loading the bot…"
           onLeave={onHome}
         />
+      )}
+      {/* The result of a game with no end page (an aborted game, a bot's, the town's) over the board (Dec 17, Eric's "nothing shifts"): the
+          footer, the row under the chat and the chat keep their boxes; under the board it pushed the chat down and shrank it. */}
+      {cardOver && (
+        <div class="dv-result-over">
+          <DuelResult snap={snap} onHome={onHome} onAgain={onAgain} home={home} />
+        </div>
       )}
       {/* The vote, then its result and the countdown on the same layer (Dec 13): its pawns are never drawn again. */}
       {(snap.phase === "vote" || snap.phase === "overlay") && !snap.loading && snap.voteAt !== null && snap.voteEndsAt !== null && (
@@ -569,7 +579,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     </Board>
   );
   // (A ranked game that was played (not aborted): its own end page, as the boss battles' (Eric, Nov 20), its move-by-move below.)
-  if (over && snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted")
+  if (endPage)
     return <DuelEndPage session={session} snap={snap} people={people} computer={computer} wide={wide} title={clockLine} exit={exit} onHome={onHome} onAgain={onAgain} home={home} />;
   const chat = session.chat && session.chat.enabled && (
     <div class="lchat dv-chat">
@@ -584,10 +594,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
-    // over (an aborted game, a bot's or the town's), the result in its place.
-    const row = over ? (
-      snap.end && <DuelResult snap={snap} onHome={onHome} onAgain={onAgain} home={home} />
-    ) : snap.drawOffer === them ? (
+    // over (an aborted game, a bot's or the town's), both greyed, the result over the board.
+    const row = !over && snap.drawOffer === them ? (
       <div class="dv-actions dv-draw" role="alert">
         <span class="dv-draw-words">{theirName} offers a draw</span>
         <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
@@ -599,15 +607,15 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       </div>
     ) : (
       <div class="dv-actions">
-        {snap.drawOffer === you || declined ? (
+        {!over && (snap.drawOffer === you || declined) ? (
           <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>
         ) : (
-          <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+          <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
             Offer a draw
           </button>
         )}
         <button type="button" class="btn btn-secondary dv-small dv-resign" disabled={!exit} onClick={openExitConfirm}>
-          {exit?.kind === "leave" ? "Leave" : "Resign"}
+          {(exit ? exit.kind === "leave" : snap.moves.length < 2 && !snap.event) ? "Leave" : "Resign"}
         </button>
       </div>
     );
@@ -648,14 +656,13 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         {/* (Nothing shifts, Dec 11: the status line and the draw row keep their room from the vote to the end, so the chat under them
             never moves. Through the vote's result and the countdown the line says the control; Offer a draw shows greyed until play, as on a
             computer.) */}
-        {!over && (
-          <p class={`dv-status${myTurn ? " mine" : ""}`} role="status">
-            {status ?? " "}
-          </p>
-        )}
-        {!over && (
-          <div class="dv-draw-slot">
-            {snap.drawOffer === them ? (
+        {/* (Once it's over (an aborted game, a bot's or the town's) both stay, the line empty and Offer a draw greyed: the result is over the
+            board, Dec 17.) */}
+        <p class={`dv-status${myTurn ? " mine" : ""}`} role="status">
+          {status ?? " "}
+        </p>
+        <div class="dv-draw-slot">
+          {!over && snap.drawOffer === them ? (
               <div class="dv-draw" role="alert">
                 <span>{theirName} offers a draw</span>
                 <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
@@ -665,16 +672,14 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
                   Decline
                 </button>
               </div>
-            ) : snap.drawOffer === you || declined ? (
+            ) : !over && (snap.drawOffer === you || declined) ? (
               <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>
             ) : (
-              <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+              <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
                 Offer a draw
               </button>
             )}
-          </div>
-        )}
-        {over && snap.end && <DuelResult snap={snap} onHome={onHome} onAgain={onAgain} home={home} />}
+        </div>
       </div>
       {chat}
     </div>

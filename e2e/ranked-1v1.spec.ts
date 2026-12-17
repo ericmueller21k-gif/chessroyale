@@ -337,17 +337,30 @@ test("the start (Eric, Dec 13): the vote's result, the countdown, and your lines
   await a.getByRole("button", { name: "Pick Bullet 1+1" }).click();
   for (const p of [a, b]) await expect(p.locator(".dv-label.win")).toHaveText("Bullet 2+1");
   await expect(a.locator(".vote-zone.win")).toHaveCount(1);
-  // Ann's 8 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, a to h, one a square, clear of the zones.
+  // Ann's 8 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, a to h, one a square, clear of the zones; on a phone's board
+  // (under 420 px, Dec 17: a square was 33 px with 8 px words) two rows of four on her third and second ranks, two squares each, one line each.
   const lines = a.locator(".dv-sx-line");
   await expect(lines).toHaveText(["Good luck!", "Have fun!", "Let's go!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
   const board = (await a.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
   const sq = board.width / 8;
-  const boxes = await lines.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
+  const two = board.width < 420;
+  const boxes = await lines.evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      const rows = new Set([...words.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size;
+      return { x: r.x, y: r.y, width: r.width, height: r.height, rows, px: parseFloat(getComputedStyle(e).fontSize) };
+    }),
+  );
   boxes.forEach((r, i) => {
-    expect(r.x - board.x, `line ${i + 1} in its own square`).toBeGreaterThanOrEqual(i * sq - 1);
-    expect(r.x + r.width - board.x).toBeLessThanOrEqual((i + 1) * sq + 1);
-    expect(r.y - board.y, "on the third rank from Ann's side").toBeGreaterThanOrEqual(5 * sq - 1);
-    expect(r.y + r.height - board.y).toBeLessThanOrEqual(6 * sq + 1);
+    const [file, rank, wide] = two ? [(i % 4) * 2, 5 + Math.floor(i / 4), 2] : [i, 5, 1];
+    expect(r.x - board.x, `line ${i + 1} in its own square`).toBeGreaterThanOrEqual(file * sq - 1);
+    expect(r.x + r.width - board.x).toBeLessThanOrEqual((file + wide) * sq + 1);
+    expect(r.y - board.y, "on Ann's third (or second) rank").toBeGreaterThanOrEqual(rank * sq - 1);
+    expect(r.y + r.height - board.y).toBeLessThanOrEqual((rank + 1) * sq + 1);
+    if (two) expect(r.rows, `line ${i + 1} on one line`).toBe(1);
+    if (two) expect(r.px, `line ${i + 1}'s words at least 12 px`).toBeGreaterThanOrEqual(12);
   });
   for (const z of await a.locator(".vote-zone").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))) for (const r of boxes) expect(r.y).toBeGreaterThanOrEqual(z - 1);
   // A real tap: Ann's pawn says it, on her board and on Bo's; it's in both chats too; her buttons wait (QUICK_CHAT's gap).
@@ -491,8 +504,16 @@ test("a first move that never comes: the game is aborted, a dodge for the one wh
   await meet(a, b, poolName());
   await waitForPlay(a, b);
   const { white, black } = await bySide(a, b);
+  // (Nothing shifts, Dec 17: the footer and the chat keep their boxes when it's called off; the card is over the board.)
+  const boxes = (p: Page) => p.evaluate(() => [".play-footer.dv-panel", ".dv-chat"].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+  const before = await boxes(white);
   // White never moves: 20 s later it's called off.
   await expect(white.locator(".dv-result-title")).toHaveText("Game aborted", { timeout: 35_000 });
+  expect(await boxes(white), "the footer and the chat where they were").toEqual(before);
+  const card = (await white.locator(".dv-result").boundingBox())!;
+  const sq = (await white.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  expect(card.y >= sq.y && card.y + card.height <= sq.y + sq.height, "the result over the board").toBe(true);
+  await expect(white.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
   await expect(white.locator(".dv-result-why")).toHaveText("Your first move didn't come in time.");
   await expect(black.locator(".dv-result-why")).toHaveText(/'s first move didn't come in time\. No rank change\.$/);
   // (In placements there are no rank points to take: the dodge only goes on the record.)
