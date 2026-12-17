@@ -6272,13 +6272,13 @@ export const RIDE_SOUND = {
     // code as the Dec 2 ones were; docs/decisions/2026-12-17-ride-sounds-every.md.)
     /** Shopping Cart: wheels over the floor's tiles, the wire basket rattling and the wobbly wheel's flutter. */
     "shopping-cart": { kind: "loop", rate: 1 },
-    /** Robo Vac: its motor's hum, the suction's rush and its side brush sweeping. */
+    /** Robo Vac: a quiet vacuum's steady drone: its motor's hum, the air rushing through and its fan's gentle whine (remade Dec 17). */
     "robot-vacuum": { kind: "loop", rate: 1 },
-    /** Magic Carpet: the air under it swelling as it bobs, its tassels fluttering, a faint chime. */
+    /** Magic Carpet: a sparkly cloud of high twinkling bells and glitter over a soft, airy pad (remade Dec 17). */
     "magic-carpet": { kind: "loop", rate: 1 },
-    /** Skateboard: the wheels' roll on concrete and the sidewalk's cracks, front trucks then back. */
+    /** Skateboard: a smooth roll with the wheels' bearings whirring as they spin, and no cracks (remade Dec 17). */
     skateboard: { kind: "loop", rate: 1 },
-    /** Rocket: a deep, soft roar of thrust, the exhaust's rush and little crackles. */
+    /** Rocket: a retro spaceship's engine: a deep synth drone throbbing "wow, wow" twice a second, a thin warble over it (remade Dec 17). */
     rocket: { kind: "loop", rate: 1 },
     // (Keyed by `RideId`, every ride in crates.ts: a ride with no sound here, or a sound for no ride, fails the typecheck (Dec 17).)
   } satisfies Readonly<Record<RideId, RideSound>> as Readonly<Record<string, RideSound>>,

@@ -3,13 +3,14 @@
  * (`source/<id>.wav`: a loop's 1.2 s, or a steps ride's one-shots back to back), a few seconds of riding on it (`<id>.wav`: a loop played
  * 3 s; a steps ride walked 6 squares, a rest, 6, a rest, 10, at its ride's pace), and every ride's 3 s in a row (`all-rides.wav`, 0.5 s
  * between). With `--game`, also each one RIDE_SOUND lists into the game's files (packages/app/public/sounds/rides/<id>.wav): the rides
- * Eric hasn't OK'd yet stay out.
- *   npx tsx scripts/ride-sounds.ts <out dir> [--game]
+ * Eric hasn't OK'd yet stay out. With `--variants`, also both takes of each Dec 17 remake as the game would load it
+ * (`variants/<id>-A.wav`, `-B.wav`), for Eric to pick.
+ *   npx tsx scripts/ride-sounds.ts <out dir> [--game] [--variants]
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RIDE_SOUND, RIDES } from "../packages/core/src/settings.ts";
-import { SYNTH_RIDES, rideSynth, walk } from "./ride-synths.ts";
+import { SYNTH_RIDES, TAKE_B_RIDES, rideSynth, walk } from "./ride-synths.ts";
 
 /** Your step on foot (TOWN_FEEL.youStepMs, 90 ms), in seconds; a ride's is this over its speed (RIDES.speed). */
 const FOOT_STEP_S = 0.09;
@@ -96,3 +97,12 @@ for (const id of SYNTH_RIDES) {
   );
 }
 writeFileSync(join(dir, "all-rides.wav"), wav(all));
+if (process.argv.includes("--variants")) {
+  mkdirSync(join(dir, "variants"), { recursive: true });
+  for (const id of TAKE_B_RIDES)
+    for (const take of ["A", "B"] as const)
+      writeFileSync(
+        join(dir, "variants", `${id}-${take}.wav`),
+        wav(rideSynth(id, RATE, stepOf(id), take)!.samples),
+      );
+}
