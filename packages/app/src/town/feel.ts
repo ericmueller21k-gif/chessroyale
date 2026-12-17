@@ -230,6 +230,12 @@ export const TOWN_FEEL = {
   streetHomeScale: { moo: 1.3, gingerbread: 1.3 } as Readonly<Record<string, number>>,
   /** (Dec 12) How far (squares) the town's shop front stands forward of its row's building line (street.ts withRows): it juts out. */
   shopStep: 0.15,
+  /**
+   * (Dec 17, Eric: "a sign out front ... it says like big sale"; houses/sale-sign.ts) The shop's sidewalk sign: its foot this far (squares)
+   * in from the shop front's west end, and this far back from the middle of the sidewalk's row toward the front.
+   */
+  saleSignIn: 0.75,
+  saleSignBack: 0.2,
   /** While it turns, the clouds slide this many box widths a quarter turn (the sun stays put). */
   streetTurnClouds: 1.3,
   /**

@@ -5,12 +5,13 @@
  * the park … tap it again or tap away, back to normal size"), each boss home with its boss's small portrait (the chips' faces), the
  * Colosseum and the park as small icons, you as the dot; no names. A tap on it or anywhere outside it closes it; a tap on a boss's
  * portrait or its home's block (Eric, Nov 11) closes it and walks you to that home, as a tap on the home in the town would; a tap on
- * the park's icon walks you to the park (Nov 27).
+ * the park's icon walks you to the park (Nov 27); the shop (Dec 17) is a block as the homes are, and on the large map the bar's shop bag
+ * in a ring, a tap on it walking you to the shop's door (`onHome("shop")`).
  * The map button in the town's icon row (TownChatTools) turns it off and on (per device; on by default). Street town only.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TOWN_FEEL } from "./feel.ts";
-import { MAP_BOX, MAP_DOTS, MapDot, colosseumPoint, drawMap, mapHeight, mapOn, mapPoint, mapScale, onMapOn, parkPoint } from "./minimap.ts";
+import { MAP_BOX, MAP_DOTS, MAP_SHOP, MapDot, colosseumPoint, drawMap, mapHeight, mapOn, mapPoint, mapScale, onMapOn, parkPoint, shopPoint } from "./minimap.ts";
 
 /** A home's portrait on the large map: where (in squares), its ring's color, and its face (the chip's: its boss's first idle frame). */
 export interface MapFace {
@@ -148,6 +149,7 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
   const iconPx = Math.round(Math.max(18, Math.min(34, bs * 2.8)));
   const park = (parkPoint(bs, pt), { ...pt });
   const col = (colosseumPoint(bs, pt), { ...pt });
+  const shop = (shopPoint(bs, pt), { ...pt });
   // A tap closes the large map; on a boss's portrait or the park's icon or its home's block (within 2 squares of the home's middle, or the portrait's
   // reach if that's more), the nearest such home (or the park) is walked to.
   const tapBig = (e: MouseEvent) => {
@@ -159,7 +161,7 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
     const reach = Math.max(faceSize / 2, 2 * bs);
     let best: string | null = null;
     let bestD = reach;
-    for (const m of [...spots.map((m) => ({ id: m.face.id, x: m.x, y: m.y })), { id: "park", ...park }]) {
+    for (const m of [...spots.map((m) => ({ id: m.face.id, x: m.x, y: m.y })), { id: "park", ...park }, ...(MAP_SHOP ? [{ id: "shop", ...shop }] : [])]) {
       const d = Math.hypot(m.x - x, m.y - y);
       if (d <= bestD) {
         best = m.id;
@@ -185,6 +187,7 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
             ))}
             <ParkIcon x={park.x} y={park.y} size={iconPx} />
             <ColosseumIcon x={col.x} y={col.y} size={iconPx} />
+            {MAP_SHOP && <ShopIcon x={shop.x} y={shop.y} size={iconPx} />}
             <canvas class="tm-you" ref={bigYou} aria-hidden="true" />
           </div>
         </div>
@@ -218,6 +221,17 @@ function ParkIcon({ x, y, size }: { x: number; y: number; size: number }) {
       <circle cx="12" cy="12" r="11" fill="#f6f1e4" stroke="#3d6b2c" stroke-width="1.5" />
       <rect x="6" y="6" width="12" height="12" fill="#efe0bd" stroke="#3d6b2c" stroke-width="1" />
       <path d="M6 6h3v3H6zM12 6h3v3h-3zM9 9h3v3H9zM15 9h3v3h-3zM6 12h3v3H6zM12 12h3v3h-3zM9 15h3v3H9zM15 15h3v3h-3z" fill="#3d6b2c" />
+    </svg>
+  );
+}
+
+/** The shop (Dec 17): the bar's Shop & crates bag (FrontDoor.tsx `ShopIcon`) in the shop's emerald and gold (no words). */
+function ShopIcon({ x, y, size }: { x: number; y: number; size: number }) {
+  return (
+    <svg class="tm-icon tm-shop" data-icon="shop" viewBox="0 0 24 24" width={size} height={size} style={{ left: `${x}px`, top: `${y}px` }} aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#f6f1e4" stroke="#1d5a45" stroke-width="1.5" />
+      <path d="M6.5 9h11l-.8 9.2a.8.8 0 0 1-.8.7H8.1a.8.8 0 0 1-.8-.7z" fill="#2b7a5d" stroke="#1d5a45" stroke-width="1" stroke-linejoin="round" />
+      <path d="M9.6 10.6V8.4a2.4 2.4 0 0 1 4.8 0v2.2" fill="none" stroke="#b98a2e" stroke-width="1.5" stroke-linecap="round" />
     </svg>
   );
 }
