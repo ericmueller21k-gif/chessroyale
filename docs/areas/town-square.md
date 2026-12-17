@@ -539,9 +539,16 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   as each shoe lands, 45 ms a square) and Pen Pony (a wooden clip-clop on landing) are steps. All are files made in code by
   `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp (a hop as it lands, a chirp
   every other square), Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the Paper Crane joined on Dec 6 (Eric: "I thought the cricket had a
-  noise"; [2026-12-06-ride-sounds-five.md](../decisions/2026-12-06-ride-sounds-five.md)). Rides still to get a sound are on the test's
-  `SOUND_TO_MAKE` list. The test holds every ride's file under the loudest Eric
-  has OK'd, with nothing over 6 kHz but the sled's bells.
+  noise"; [2026-12-06-ride-sounds-five.md](../decisions/2026-12-06-ride-sounds-five.md)). The five crate riders (Shopping Cart, Robo Vac,
+  Magic Carpet, Skateboard, Rocket) joined on Dec 17 as loops (Eric: "every riding thing has a sound";
+  [2026-12-17-ride-sounds-every.md](../decisions/2026-12-17-ride-sounds-every.md)). Four were remade the same day after Eric listened:
+  the Magic Carpet is a sparkly cloud of high bells and glitter over a soft pad, the Rocket a retro spaceship's engine throbbing
+  "wow, wow" twice a second, the Skateboard a bright whir of bearings over a light roll, and the Robo Vac an airy suction rush and
+  motor whine, 4 dB under the others. Each has two takes (`ride-sounds.ts --variants`); Eric's picks: "vacuum and skateboard B, rocket A, Magic Carpet A."
+  `packages/app/public/sounds/rides/CREDITS.md` describes every ride's sound. **No ride can ship silent:** every ride is in
+  `RIDE_ITEM_DEFS` (crates.ts), whose ids are `RideId`, and `RIDE_SOUND.rides` must have an entry for each one, or the typecheck
+  fails. A new ride gets its sound in the same change. The test holds every ride's file under the loudest Eric has OK'd, with nothing
+  over 6 kHz but the sled's bells.
   Tests: `test/ride-sound.test.ts`; `e2e/town-looks.spec.ts`, "rides (Oct 31; …)", its end.
   Test hook: `__townRide()` (yours: its ride, color and size, ready, the
   animation, frame and view the last frame drew, which way it faced, your box, foot and head on screen, your step's time, your trail's
