@@ -1,0 +1,220 @@
+diff --git a/e2e/mock-rooms.spec.ts b/e2e/mock-rooms.spec.ts
+new file mode 100644
+index 00000000..8bc4dd40
+--- /dev/null
++++ b/e2e/mock-rooms.spec.ts
+@@ -0,0 +1,40 @@
++import { expect, type Page } from "@playwright/test";
++import { asAdmin, tapInTown, test, townReady } from "./helpers.ts";
++
++// MOCKUP ONLY (never merged): stills of the three mock rooms, walking in and the challenge's line beat.
++test.use({ actionTimeout: 15_000 });
++const OUT = process.env.MOCK_OUT ?? "/tmp/claude-0/s/004811818163/scratchpad/stills";
++const ROOMS = [
++  { id: "moo", home: "Moo & Moon Meadow", boss: "Moo & Moon", n: "1-moo" },
++  { id: "sawyer", home: "Sawyer's Woodshed", boss: "Sawyer", n: "2-sawyer" },
++  { id: "hopper", home: "Chub & Chirp's Grassland", boss: "Chub & Chirp", n: "3-chub-chirp" },
++] as const;
++const room = (p: Page) => p.locator("canvas.town-shop-canvas");
++type Hooks = { __shopIntro?: () => { step: string } | null };
++
++for (const r of ROOMS) {
++  test(`mock ${r.id}`, async ({ page }, info) => {
++    test.setTimeout(240_000);
++    const dev = info.project.name;
++    if (dev === "desktop") await page.emulateMedia({ colorScheme: "dark" });
++    await asAdmin(page);
++    await page.goto("/town?sky=day&introPreview=1");
++    await townReady(page);
++    const home = page.getByRole("dialog", { name: r.home, exact: true });
++    await tapInTown(page, "home", r.id, home);
++    await home.getByRole("button", { name: "Go in" }).click();
++    await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
++    await page.waitForTimeout(3500);
++    await page.screenshot({ path: `${OUT}/${r.n}-walk-in-${dev}.png` });
++    // (Back out, challenge the boss: the default intro plays in the room.)
++    await page.goto("/town?sky=day&introPreview=1");
++    await townReady(page);
++    const card = page.getByRole("dialog", { name: r.boss, exact: true });
++    await tapInTown(page, "boss", r.id, card);
++    await card.getByRole("button", { name: "Challenge alone" }).click();
++    await page.getByRole("dialog", { name: `Challenge ${r.boss}?` }).getByRole("button", { name: "Fight" }).click();
++    await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopIntro?.()?.step ?? null), { timeout: 90_000, intervals: [100] }).toBe("line");
++    await page.waitForTimeout(700);
++    await page.screenshot({ path: `${OUT}/${r.n}-challenge-${dev}.png` });
++  });
++}
+diff --git a/packages/app/src/town/shops/ShopRoom.tsx b/packages/app/src/town/shops/ShopRoom.tsx
+index a73ca4ad..60e98063 100644
+--- a/packages/app/src/town/shops/ShopRoom.tsx
++++ b/packages/app/src/town/shops/ShopRoom.tsx
+@@ -243,6 +243,9 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
+     chunk(import("./chandy-art.ts")).then((m) => ({ n: m.SHOP_CHANDY_N, layout: m.SHOP_CHANDY_LAYOUT, ...m.chandyLit(light), crateAt: m.SHOP_CHANDY_CRATE_AT, marks: m.SHOP_CHANDY_MARKS, outside: "#3d3220" })),
+   // (Birdie's Station, Nov 23: its lobby, a 12 x 12 box room built from the art's parts (birdie-art.ts); the split-flap board on its back
+   // wall written by the game, made as the room loads (flap-board.ts); his Boss Crate on the bar's run, the room's own.)
++  moo: () => chunk(import("./mock-rooms.ts")).then((m) => m.mooRoom()),
++  sawyer: () => chunk(import("./mock-rooms.ts")).then((m) => m.sawyerRoom()),
++  hopper: () => chunk(import("./mock-rooms.ts")).then((m) => m.hopperRoom()),
+   birdie: () =>
+     chunk(import("./birdie-art.ts")).then((m) => ({
+       n: m.SHOP_BIRDIE_ROOM_N,
+diff --git a/packages/app/src/town/shops/challenge.ts b/packages/app/src/town/shops/challenge.ts
+index b4f64768..d3b1d62d 100644
+--- a/packages/app/src/town/shops/challenge.ts
++++ b/packages/app/src/town/shops/challenge.ts
+@@ -117,6 +117,9 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
+     custom: true,
+     cues: { rumble: "alfilRumble", crack: "alfilCrunch", crumble: "alfilThud", table: "alfilGlow", storm: "alfilWhoosh" },
+   },
++  moo: { name: "Moo", line: "Hi! I'm Moo, best friend. (Moo!)", layout: "across", custom: false, cues: { table: "pop", wipe: "tigerWhoosh" } },
++  sawyer: { name: "Sawyer", line: "Measure twice, cut once.", layout: "across", custom: false, cues: { table: "pop", wipe: "tigerWhoosh" } },
++  hopper: { name: "Chub & Chirp", line: "Chub and Chirp, reporting for hops!", layout: "across", custom: false, cues: { table: "pop", wipe: "tigerWhoosh" } },
+   tiger: {
+     name: "Babur",
+     line: "Fine. One more show. Then I'm on break.",
+diff --git a/packages/app/src/town/shops/mock-rooms.ts b/packages/app/src/town/shops/mock-rooms.ts
+new file mode 100644
+index 00000000..c3e0b1dc
+--- /dev/null
++++ b/packages/app/src/town/shops/mock-rooms.ts
+@@ -0,0 +1,126 @@
++/**
++ * MOCKUP ONLY (Dec 17, never merged): the three missing rooms (Moo & Moon, Sawyer, Chub & Chirp), each built from an existing room's
++ * layout and pieces, recolored to the boss, with props cut from the boss's own town home (houses/<id>.ts). For stills, not the build.
++ */
++import type { Character, Frame, Layer } from "../../characters/sprite.ts";
++import type { ShopPlace } from "./room.ts";
++import type { RoomArt } from "./ShopRoom.tsx";
++
++const recolor = (pieces: Readonly<Record<string, Character>>, over: Record<string, string>, tag: string): Record<string, Character> =>
++  Object.fromEntries(Object.entries(pieces).map(([k, c]) => [k, { ...c, id: `${c.id}-${tag}`, palette: { ...c.palette, ...over } }]));
++
++/** A piece cut from a town home: only the named layers (a name ending in * takes every numbered one), cropped, its foot at its bottom middle. */
++function cut(house: Character, names: readonly string[], id: string, footUp = 1, k = 1): Character {
++  const want = (p: string) => names.some((n) => (n.endsWith("*") ? p.startsWith(n.slice(0, -1)) : p === n));
++  const frames0 = house.anims.idle!.frames;
++  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
++  for (const f of frames0)
++    for (const l of f.layers) {
++      if (!want(l.part)) continue;
++      const g = house.parts[l.part]!.grid;
++      const w = Math.max(...g.map((r) => r.length));
++      x0 = Math.min(x0, l.x - 1); y0 = Math.min(y0, l.y - 1);
++      x1 = Math.max(x1, l.x + w + 1); y1 = Math.max(y1, l.y + g.length + 1);
++    }
++  const big = (g: readonly string[]) => g.flatMap((r) => Array<string>(k).fill([...r].map((ch) => ch.repeat(k)).join("")));
++  const parts = Object.fromEntries(Object.entries(house.parts).filter(([n]) => want(n)).map(([n, p]) => [n, { ...p, grid: big(p.grid) }]));
++  const frames: Frame[] = frames0.map((f) => ({ ms: f.ms, ...(f.pal ? { pal: f.pal } : {}), layers: f.layers.filter((l) => want(l.part)).map((l): Layer => ({ ...l, x: (l.x - x0) * k, y: (l.y - y0) * k })) }));
++  const w = (x1 - x0) * k, h = (y1 - y0) * k;
++  return { id, name: id, w, h, foot: [Math.round(w / 2), h - footUp], palette: house.palette, parts, anims: { idle: { loop: true, frames } } };
++}
++
++const place = (name: string, col: number, row: number, solid = true, more: Partial<ShopPlace> = {}): ShopPlace => ({ name, col, row, solid, ...more });
++/** The art's layout with these pieces taken out (by name, or by name at a square) and these added. */
++function edit(layout: readonly ShopPlace[], drop: readonly (string | [string, number, number])[], add: readonly ShopPlace[]): ShopPlace[] {
++  const gone = (p: ShopPlace) => drop.some((d) => (typeof d === "string" ? d === p.name : d[0] === p.name && d[1] === p.col && d[2] === p.row));
++  return [...layout.filter((p) => !gone(p)), ...add];
++}
++
++// ==== Moo & Moon: a moonlit hay barn in the meadow (Wrangler's barn's walls, floor, hay, lanterns, troughs; Moo's moon post).
++export async function mooRoom(): Promise<RoomArt> {
++  const [m, h] = await Promise.all([import("./pig-art.ts"), import("../houses/moo.ts")]);
++  const night = {
++    "1": "#17162a", "2": "#29273f", "3": "#3d3a58", "4": "#545072", "5": "#6f6a8e", "6": "#958fb4", // moonlit boards
++    s: "#3f56b0", S: "#27357a", u: "#6f8ae0", // the trim: his home's blue
++    "7": "#3a3f7a", "8": "#262b5c", "9": "#161a3e", "0": "#2f5a3a", "!": "#1f4029", "?": "#3a3550", // a night sky and meadow outside
++    f: "#5d5a6e", F: "#666276", g: "#4c4a5c", i: "#38364a", // cool floorboards under the straw
++    B: "#f5e6c6", D: "#5d7ad8", // the board: cream and his blue
++  };
++  const pieces = recolor(m.SHOP_PIG_PIECES, night, "moo");
++  pieces["moon-post"] = cut(h.HOUSE_MOO, ["post", "arm", "brace", "hook", "lantern", "stringMoon", "moon", "stringStar", "star"], "mock-moo-moon-post");
++  pieces["moo-bales"] = cut(h.HOUSE_MOO, ["baleL", "baleR"], "mock-moo-bales");
++  pieces["moo-daisies"] = cut(h.HOUSE_MOO, ["daisy*", "bush"], "mock-moo-daisies");
++  const plain = m.SHOP_PIG_LAYOUT.map((p) => (p.name === "wall-b" || p.name === "wall-c" ? { ...p, name: "wall" } : p.name === "wall-side-b" ? { ...p, name: "wall-side" } : p));
++  const layout = edit(plain, ["pen", "pen-b", "saddle", "board-stand", "crate", "bucket-stack", "bucket-c", "bucket", "bucket-b"], [
++    place("moon-post", 6, 9), // his moon on its post, by the battle spot's west side
++    place("moon-post", 13, 9, true, { flip: true }),
++    place("moo-bales", 2, 9),
++    place("moo-bales", 14, 4),
++    place("moo-daisies", 6, 5),
++    place("hay-stack", 4, 2),
++    place("moo-daisies", 16, 11),
++    place("hay-bale", 5, 1),
++    place("hay-bale", 16, 1),
++  ]);
++  return { layout, pieces, crateAt: m.SHOP_PIG_CRATE_AT, lights: m.SHOP_PIG_LIGHTS, pools: m.SHOP_PIG_POOLS, upright: [], marks: m.SHOP_PIG_MARKS };
++}
++
++// ==== Sawyer: his woodshed's workshop (Timber's lodge: its walls, floor, end-grain circle, stove, sawhorse, logs, planks, toolbox;
++// Sawyer's own big blade, stump and axe, lamp and logs from his home).
++export async function sawyerRoom(): Promise<RoomArt> {
++  const [m, h] = await Promise.all([import("./timber-art.ts"), import("../houses/sawyer.ts")]);
++  const shed = {
++    a: "#33261f", b: "#4d3a2e", c: "#67503f", d: "#826752", e: "#9e8269", x: "#1f1611", // weathered gray-brown boards and logs
++    o: "#9c141a", O: "#e1262c", L: "#ff6b57", l: "#ffb0a0", // his saw's red for the hat-orange
++    Y: "#f6c21c", y: "#d39a0b", Z: "#fff3ad", // his hard hat's yellow
++    f: "#8f7255", m: "#866a4e", g: "#a3876a", i: "#765b40", n: "#4c3520", // a dusty, darker plank floor
++    p: "#c9a070", P: "#e0bd8a", // dimmer daylight
++    "1": "#3a2a20", "2": "#43301f", "3": "#4d3826", "4": "#3a2a20", "5": "#2e2118", "6": "#261b14", "7": "#1f1611", "8": "#5a4432", "9": "#6b5340", "0": "#3a2a20", "!": "#2e2118", // the windows boarded up
++  };
++  const pieces = recolor(m.SHOP_TIMBER_PIECES, shed, "sawyer");
++  pieces["big-blade"] = cut(h.HOUSE_SAWYER, ["blade"], "mock-sawyer-blade", 1, 2);
++  pieces["stump-axe"] = cut(h.HOUSE_SAWYER, ["stump", "split"], "mock-sawyer-stump", 1, 2);
++  pieces["lamp-hook"] = cut(h.HOUSE_SAWYER, ["hook", "lamp", "halo"], "mock-sawyer-lamp");
++  pieces["log-stack"] = cut(h.HOUSE_SAWYER, ["log*"], "mock-sawyer-logs", 1, 2);
++  const layout = edit(m.SHOP_TIMBER_LAYOUT, ["king-big", "queen-big", "knight-big", "sale-sign", "display-table", "showpiece", "carving-rough", "crate"], [
++    place("big-blade", 15, 2), // the big blade leaning on the back wall, his sign
++    place("big-blade", 6, 1),
++    place("log-stack", 13, 2),
++    place("stump-axe", 4, 9),
++    place("stump-axe", 15, 10),
++    place("log-stack", 2, 12),
++    place("sawhorse", 3, 14),
++    place("lamp-hook", 6, 7, false),
++    place("lamp-hook", 13, 7, false),
++    place("chopping-block", 16, 8),
++  ]);
++  return { layout, pieces, crateAt: m.SHOP_TIMBER_CRATE_AT, lights: m.SHOP_TIMBER_LIGHTS, pools: m.SHOP_TIMBER_POOLS, upright: [], marks: m.SHOP_TIMBER_MARKS };
++}
++
++// ==== Chub & Chirp: down their burrow (Hollow's cave: its floor's shape, rock, lanterns, fire pit, armchair, counter; their knoll's
++// arch, carrot, shamrocks, stones and flowers from their home).
++export async function hopperRoom(): Promise<RoomArt> {
++  const [m, h] = await Promise.all([import("./hollow-art.ts"), import("../houses/hopper.ts")]);
++  const earth = {
++    n: "#22160d", d: "#3a2716", c: "#523720", C: "#6b4a2b", h: "#86603a", H: "#a27a4e", // packed earth for rock
++    w: "#6f9e44", W: "#4a7f2a", X: "#34592a", // moss and grass roots for snow and frost
++    i: "#86c13a", I: "#62a02a", j: "#447a1f", J: "#c6ea7a", // a clover lawn for the frozen pond
++    a: "#5a4030", e: "#6a4c38", o: "#7e5e44", O: "#3f2c20", // the burrow's floor
++    M: "#17492f", N: "#22694a", E: "#2f8c5f", // the armchair in Chub's scarf green
++  };
++  const pieces = recolor(m.SHOP_HOLLOW_PIECES, earth, "hopper");
++  pieces["knoll"] = cut(h.HOUSE_HOPPER, ["knoll", "stone*", "flat*"], "mock-hopper-knoll");
++  pieces["carrot"] = cut(h.HOUSE_HOPPER, ["carrot"], "mock-hopper-carrot", 1, 3);
++  pieces["shamrocks"] = cut(h.HOUSE_HOPPER, ["shamrock*", "clump*"], "mock-hopper-shamrocks");
++  pieces["blooms"] = cut(h.HOUSE_HOPPER, ["daisy*", "blossom*", "flower*"], "mock-hopper-blooms");
++  const layout = edit(m.SHOP_HOLLOW_LAYOUT, ["showpiece", "sled", "pile", "stocking-rock", "crate"], [
++    place("knoll", 14, 8), // the burrow running on deeper, where Hollow's tree stood
++    place("carrot", 12, 5),
++    place("carrot", 13, 5),
++    place("shamrocks", 2, 3),
++    place("blooms", 2, 5),
++    place("shamrocks", 9, 14),
++    place("blooms", 15, 13),
++  ]);
++  return { layout, pieces, crateAt: m.SHOP_HOLLOW_CRATE_AT, lights: m.SHOP_HOLLOW_LIGHTS, pools: m.SHOP_HOLLOW_POOLS, upright: [], marks: m.SHOP_HOLLOW_MARKS, floor: m.SHOP_HOLLOW_FLOOR, outside: "#4f7a32" };
++}
+diff --git a/packages/app/src/town/shops/shops.ts b/packages/app/src/town/shops/shops.ts
+index 15f65db2..ee352f05 100644
+--- a/packages/app/src/town/shops/shops.ts
++++ b/packages/app/src/town/shops/shops.ts
+@@ -252,6 +252,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
+     scene: (host) => chunk(import("./tower-scene.ts")).then((m) => m.towerLobbyFx(host.tower.best)),
+     cards: () => chunk(import("../tower-cards.tsx")).then((m) => m.TOWER_LOBBY_CARDS),
+   },
++  moo: { home: "moo", boss: "Moo & Moon", crate: null, says: ["Moo's out back, counting stars.", "Shh. The moon's napping on the post."], kid: "moo" as ShopDef["kid"], at: [9.5, 3], lift: 27, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "barn", chatTone: "night" },
++  sawyer: { home: "sawyer", boss: "Sawyer", crate: null, says: ["Hard hats on in here.", "Sawyer's sharpening. Give him a minute."], kid: "sawyer" as ShopDef["kid"], at: [9.5, 3], lift: 27, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "lodge", chatTone: "day" },
++  hopper: { home: "hopper", boss: "Chub & Chirp", crate: null, says: ["Mind the carrots. They're counted.", "Chirp sorted these. Don't tell Chub."], kid: "chubchirp" as ShopDef["kid"], at: [5.5, 2.4], keeper: [{ c: 5, r: 2 }, { c: 6, r: 2 }], prizes: [], roof: "cave", chatTone: "night" },
+   zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day", scene: () => chunk(import("./zebra-people.ts")).then((m) => m.zebraPeopleFx("front")) },
+ };
+ 

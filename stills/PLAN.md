@@ -24,6 +24,7 @@ its copy too. If Eric wants them apart, the helper copies the base pieces it nee
 | `1-moo-walk-in-phone.png`, `1-moo-challenge-phone.png`, `1-moo-walk-in-desktop.png`, `1-moo-challenge-desktop.png` | the same, full size |
 | `2-sawyer-sheet.png` (+ the four full-size) | Sawyer's woodshed |
 | `3-chub-chirp-sheet.png` (+ the four full-size) | Chub & Chirp's burrow |
+| `mock-rooms.patch` | the throwaway code behind these stills (on main at cc6fb32e): `shops/mock-rooms.ts` (the recolor, `cut()` from a home, the layouts), the three entries, and the Playwright spec that took them. A starting point, not the build |
 
 ## 1. Moo & Moon: the Moon Barn
 
