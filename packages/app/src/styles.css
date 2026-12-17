@@ -28492,26 +28492,6 @@ body.mo-on .mm-scrim {
   .screen.game > .boss-dock.dk-party > .gk-unit.fallen.has-power > .gk-bubble {
     bottom: calc(100% + 8px);
   }
-  /* (A Boss Battle party's battle, `dk-team`: its figures as Boss alone's, so its chat sits under the moves, 12 px between, its foot
-     12 px over the God King's frame as the moves' is alone (200 px times his size over the board's foot), never beside the figures.) */
-  .screen.game:has(> .boss-dock.dk-team) > .under-board {
-    grid-row: 3;
-    align-self: start;
-    margin-left: 0;
-    translate: calc(13px - 28px - (var(--gk-column) - var(--board-px, 456px)) / 2) 0;
-    --gk-zone: calc(200px * var(--king-k, 1) + 12px);
-    height: calc(var(--board-px, 456px) - var(--mv-h) - 12px - var(--gk-zone));
-    min-height: 0;
-  }
-  /* (900 to 1099 px: its scoreboard and chat box fills that room, its own content never making it taller.) */
-  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) {
-    contain: size;
-  }
-  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) > * {
-    height: 100%;
-    max-height: 100%;
-    overflow: hidden;
-  }
   .screen.game > .boss-dock.dk-party > .you-pawn {
     --pw: 92px;
     --feet: 6px;

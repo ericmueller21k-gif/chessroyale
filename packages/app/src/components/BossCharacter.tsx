@@ -844,8 +844,7 @@ export function fitSides(side: HTMLElement | null, name: string, turntable = fal
   const space = rect(document.querySelector(".tower-space"));
   // (Right of the board the room ends at the window's edge, or at a chat beside the board's corner, or at the edge of a box round the
   // screen that cuts what passes it (Dec 8: `.gm-main` cut the God King's cape 37 px inside a 1920 px window while he was sized to it).)
-  // (A Boss Battle party's chat stands under the moves, over the figures (`dk-team`, styles.css): no wall beside them.)
-  const chat = dock?.classList.contains("dk-team") ? null : rect(screen.querySelector(":scope > .under-board"));
+  const chat = rect(screen.querySelector(":scope > .under-board"));
   const cut = clipEdges(screen);
   const place = sideSizes(
     {

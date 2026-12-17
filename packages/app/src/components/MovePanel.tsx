@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal, memo } from "preact/compat";
-import { bossAlone, cutLabel, roundLive, scoreDp, towerView, type BossView, type GameView } from "../game.ts";
+import { aloneFrame, bossAlone, cutLabel, roundLive, scoreDp, towerView, type BossView, type GameView } from "../game.ts";
 import { popOffHolding, sawSwapHolding } from "@chessroyale/chess";
 import { crossedOut } from "./Folio.tsx";
 import { battleStartPly, moverOf, rowNumber, newPlyCache, noteTurns, pieceOn, plyRows, timeShown, turnBook, turnMs, type Mover, type PieceType, type PlyCache, type PlyRow } from "../move-list.ts";
@@ -396,12 +396,12 @@ export function useBossLayout(): { strip: boolean; computer: boolean } {
 /**
  * What a boss screen draws after its dock (`under`: the screen's scoreboard and chat, UnderBoard). A phone upright: nothing,
  * the dock's strip has the panel. A computer: the moves in the column right of the board, then `under`, which keeps the
- * scoreboard where it was (Boss alone has none: Eric, Oct 25, "no scoreboard at all" when you're alone). Otherwise (a
- * phone on its side, a short window): `under` as before, or the moves alone in Boss alone.
+ * scoreboard where it was (Boss alone has none: Eric, Oct 25, "no scoreboard at all" when you're alone; nor solo's party, on Boss
+ * alone's screen: aloneFrame, Dec 17). Otherwise (a phone on its side, a short window): `under` as before, or the moves alone there.
  */
 export function besideBoard(match: GameView, layout: { strip: boolean; computer: boolean }, under: ComponentChildren, hushLast = false): ComponentChildren {
   if (layout.strip) return null;
-  const alone = bossAlone(match);
+  const alone = aloneFrame(match);
   if (layout.computer)
     return (
       <>
