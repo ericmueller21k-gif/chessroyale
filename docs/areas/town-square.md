@@ -1205,7 +1205,7 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   intro, `custom: true`), Big Boy (his own, Nov 2), Timber (his own, Nov 3; in an admin's town only while he's in the game for admins
   first), Hollow (his own, Nov 3, everyone's), Wrangler (his own, Nov 4, everyone's: below), Grex (his own, Nov 4, everyone's: below), Ginger (his own, Nov 5, everyone's: above), Folio (its own, Nov 5, everyone's: above; its transition the crumple), Dash (his own, Nov 5, in an admin's town only: above; no God
   King attack was drawn for him, so he stands in his idle through the swing's beat, turned to you by his intro's `facesLeft`), Babur
-  and Puddles (the default intro). Every
+  (his own, Dec 17: below) and Puddles (the default intro). Every
   other boss's card works as before (its confirm, Leave, the Boss
   raid screen). Per player: it all happens on your own screen; the boss stays at its home for everyone else.
 - **The battle's start under the transition (measured Dec 9, [decision](../decisions/2026-12-09-challenge-loading.md)):** the cover holds
@@ -1281,6 +1281,10 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
     beat a number in `CHALLENGE_FEEL.dark` or the art's frames; about 15 s from the marks to the board. His cues each a sound of his own
     (`characters/hollow-sounds.ts`; the table's the app's pop). Only the room changes: the cave's own art and frames are never touched,
     so it is lit as ever the next time you go in. Nothing new for anyone else in the town.
+  - **Babur's** (Dec 17, `shops/intros/tiger.ts`, Birdie's light pattern): his balloon pump (the boss bar's `TIGER_PUMP`, at his figure's
+    scale) stands where the table goes from the walk in; his yawned hello (`tigerHello`) with his line; the pump blows a queen up (put,
+    three grows), it bobs `gapMs`, swells and pops, and in its flash the park table, board and stools are there (the pump gone) as you
+    both hop back; his attack; the default flash and wipe with his `tigerFlame`. e2e `boss-challenge.spec.ts` (Babur).
   - **The default** (`custom: false`): the table pops in (`pop`: grows from its foot past its size and back over `popMs`, a dust puff
     over `puffMs`, the app's soft "pop"); then the flash and the wipe (`startWipe`: `flashes` white flashes over `flashMs`, black bands
     wiping in from alternate sides over `wipeMs`, the boss's own whoosh; held black while the battle loads; faded off over `wipeOutMs`).
