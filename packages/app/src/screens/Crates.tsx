@@ -66,6 +66,9 @@ import {
   CRATES_TAB,
   boostLine,
   crateBonusLine,
+  TRACKERS,
+  FORGE_EXCLUDED_CRATES,
+  crateEtchingOddsLine,
   type BonusRoll,
   type BossCrateDef,
   type CrateDef,
@@ -78,7 +81,7 @@ import {
   type PawnColor,
   type PresentTier,
 } from "@chessroyale/core";
-import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, pickBossCrate, setPawnColor, type OpenForce, type Opened } from "../account.ts";
+import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, pickBossCrate, setPawnColor, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
 import { Avatar, BetaCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
@@ -98,6 +101,7 @@ import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate
 import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
 import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings.tsx";
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
 // (An exclusive color, Dec 5, after every ordinary one: the rarest.)
@@ -916,6 +920,7 @@ const CrateOdds = memo(
     // (The bonus crate's odds in their own closed row under the tiers, the director's review of the stills, Dec 2: five lines of small print
     // mid-page pushed Colors and purity to the screen's edge. The same words, opened with a tap, and closed again on leaving.)
     const [bonusOpen, setBonusOpen] = useState(false);
+    const [etchOpen, setEtchOpen] = useState(false);
     const bonusCrates = bonusPool(admin).length;
     return (
       <>
@@ -935,6 +940,23 @@ const CrateOdds = memo(
         </summary>
         <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusCrates)}</p>
       </details>
+      {/* Scoresheets (Dec 17): a forgeable item's chance of its own etching, and the tiers' (core crateEtchingOddsLine). Where they're open. */}
+      {(TRACKERS.enabled || admin) && !FORGE_EXCLUDED_CRATES.includes(crate.id) && (
+        <details class="odds-more odds-etchings" open={etchOpen}>
+          <summary
+            onClick={(e) => {
+              e.preventDefault();
+              setEtchOpen(!etchOpen);
+            }}
+          >
+            <span>Etchings · {Number((TRACKERS.crateChance * 100).toFixed(2))}%</span>
+            <span class="tier-chev" aria-hidden="true">
+              ›
+            </span>
+          </summary>
+          <p class="small" data-testid="crate-etching-odds">{crateEtchingOddsLine()}</p>
+        </details>
+      )}
       <details class="odds-more odds-colors" open={colorsOpen}>
         <summary
           onClick={(e) => {
@@ -1422,7 +1444,7 @@ export function CrateOpening({
   }, [strips]);
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
-  const details = result && <RevealDetails item={result.item} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />;
+  const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />;
   const one = strips?.one ?? decoys;
   return (
     <OpenLayer label={crate.name}>
@@ -1437,7 +1459,7 @@ export function CrateOpening({
       </div>
       <div class="cox-room">
         <div class="cox-stages" ref={stages}>
-          {still && result && <Reveal item={result.item} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />}
+          {still && result && <Reveal item={result.item} etching={result.etching} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />}
           {!still && (stage !== "spin2" || !twoUp) && (
             <CrateStage
               // (A tease's path or a rider landing is built at mount, as every strip is: those answers set it up anew, under "Opening…".)
@@ -1565,7 +1587,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-function Reveal({ item, again = true, quiet = false, onAgain, onClose, onWear }: { item: ItemInstance; again?: boolean; quiet?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function Reveal({ item, etching, again = true, quiet = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const t = tierInfo(d.tier);
   const cls = revealClass(item);
@@ -1578,7 +1600,7 @@ function Reveal({ item, again = true, quiet = false, onAgain, onClose, onWear }:
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} again={again} quiet={quiet} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1587,7 +1609,7 @@ function Reveal({ item, again = true, quiet = false, onAgain, onClose, onWear }:
  * The reveal's words and buttons, under its picture: the item, its tier, color, purity and (if so) its shine; Wear, Open another, Done.
  * `quiet`: its buttons inert (the bonus card over it, and a beat after: CrateOpening). (Its opening clears the unseen record: CrateOpening.)
  */
-function RevealDetails({ item, again, quiet, onAgain, onClose, onWear }: { item: ItemInstance; again: boolean; quiet: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1604,6 +1626,13 @@ function RevealDetails({ item, again, quiet, onAgain, onClose, onWear }: { item:
       </span>
       {shiny && <span class="reveal-shiny">Shiny!</span>}
       {hc && <NotTradeable />}
+      {/* (Scoresheets, Dec 17: the item's own etching from its crate, on scoresheet paper, at 0.) */}
+      {etching && (
+        <div class="reveal-etch" data-testid="reveal-etching">
+          <span class="reveal-etch-head">It came with a {tierName(etching.tier)} etching!</span>
+          <EtchRow e={{ etching: etching.etching, tier: etching.tier, slot: 0, count: 0, moves: 0, checks: 0 }} />
+        </div>
+      )}
       <span class="reveal-desc">{d.description}</span>
       <div class={`reveal-actions${quiet ? " quiet" : ""}`} inert={quiet}>
         <button
@@ -1636,10 +1665,14 @@ const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapo
 const tabName = (t: LockerTab) => (t === "all" ? "All" : SLOT_NAMES[t]);
 const topOf = (s: ItemStack) => s.items[0]!;
 
-/** A locker tab's stacks, in the locker's order: rarest first, then by color, the purest first. */
-function lockerStacks(items: readonly ItemInstance[], tab: LockerTab): ItemStack[] {
+/**
+ * A locker tab's stacks, in the locker's order: rarest first, then by color, the purest first. A copy with etchings (`etched`, Dec 17:
+ * scoresheets) never stacks: it's its own tile, its corner mark on it.
+ */
+function lockerStacks(items: readonly ItemInstance[], tab: LockerTab, etched: Readonly<Record<string, unknown>> = {}): ItemStack[] {
+  const own = items.filter((i) => etched[i.id]).map((i) => ({ key: `etched|${i.id}`, items: [i] }));
   // (An item this app doesn't know, e.g. one added since it loaded, as an admin's copy of it: left out, not a crash.)
-  return stackItems(items)
+  return [...stackItems(items.filter((i) => !etched[i.id])), ...own]
     .filter((s) => itemDef(topOf(s).def) && (tab === "all" || itemDef(topOf(s).def)?.slot === tab))
     .sort((a, b) => tierIndex(topOf(b).def) - tierIndex(topOf(a).def) || colorIndex(topOf(b).color) - colorIndex(topOf(a).color) || topOf(a).blemish - topOf(b).blemish);
 }
@@ -1681,7 +1714,8 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
   const top = topOf;
   // (The Outfit slot is secret, Eric, Nov 10: its tab shows only once you own an outfit; his exception to "nothing hidden".)
   const outfits = ownsOutfit(locker.items);
-  const stacks = lockerStacks(locker.items, tab);
+  const etched = locker.scoresheets?.etchings ?? {};
+  const stacks = lockerStacks(locker.items, tab, etched);
   // What you got in the shop: God King effects (under All; the God King tab is gone, Eric, Nov 7).
   const fromShop = GOD_KING_SHOP ? SHOP_ITEMS.filter((i) => wornFromLocker(i) && shop?.owned.includes(i.id)) : [];
   const shopTab = tab === "all" && GOD_KING_SHOP;
@@ -1739,7 +1773,7 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                 <HoldButton
                   class={`locker-item${frameClass(d.tier)}${worn ? " worn" : ""}${covered ? " covered" : ""}${!hc && isShiny(it.blemish) ? " shiny" : ""}${hc ? " hunchess-item" : ""}`}
                   style={{ "--tier": tierInfo(d.tier).color }}
-                  label={`${itemName(it)}${covered ? ", hidden by your outfit" : ""}, ${hc ? `HunChess gold and black, not tradeable` : `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%`}${s.items.length > 1 ? `, ${s.items.length} of them` : ""}. ${admin ? "Admin copy." : "Hold to delete."}`}
+                  label={`${itemName(it)}${covered ? ", hidden by your outfit" : ""}, ${hc ? `HunChess gold and black, not tradeable` : `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%`}${s.items.length > 1 ? `, ${s.items.length} of them` : ""}${etched[it.id]?.length ? ", with a scoresheet" : ""}. ${admin ? "Admin copy." : "Hold to delete."}`}
                   onTap={() => {
                     play("menuSelect");
                     // (Shown at once; a failed save puts the last look back and the line says so: account.ts.)
@@ -1775,6 +1809,7 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                   {covered && <span class="locker-covered">Hidden by your outfit</span>}
                   {s.items.length > 1 && <span class="locker-count">×{s.items.length}</span>}
                   {admin && <span class="locker-admin">Admin</span>}
+                  {etched[it.id]?.length ? <SheetMark /> : null}
                 </HoldButton>
                 {/* The preview (Nov 27): a tile's tap wears it and a hold deletes it, so the preview is this small control of its own. */}
                 <button type="button" class="locker-peek" aria-label={`Preview ${itemName(it)}`} onClick={() => openPeek({ ...it, color2: it.color2 ?? undefined })}>
@@ -1940,6 +1975,8 @@ function ItemPreview({ item, onClose }: { item: PeekItem; onClose: () => void })
           {t.name} · {SLOT_NAMES[d.slot]}
         </span>
         <span class="small">{finishLine(item)}</span>
+        {/* (Its Scoresheet, Dec 17: a copy of yours with etchings; a crate's odds' items have no id, so none.) */}
+        <EtchPlate list={"id" in item && typeof item.id === "string" ? account().profile?.locker?.scoresheets?.etchings[item.id] : undefined} />
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" autoFocus onClick={onClose}>
             ▶ Close

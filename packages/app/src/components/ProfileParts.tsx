@@ -7,6 +7,7 @@ import { ItemArt } from "./Items.tsx";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { FINAL_FORM } from "../characters/portraits.ts";
 import { reportPlayer, tooYoung, type PublicProfile } from "../account.ts";
+import { EtchPlate } from "../scoresheets/etchings.tsx";
 import { globalTestRoom } from "../global-chat.ts";
 import { REPORT_CHAT_YOUNG, chatTestRoom, mayTownChat } from "../town/chat-net.ts";
 import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../public-profile.ts";
@@ -53,14 +54,18 @@ export function TowerBests({ bests, class: cls = "" }: { bests: PublicProfile["t
   );
 }
 
-/** One row per item: the item itself (as it looks on them), slot, color, purity and tier. */
-export function WearingRows({ look }: { look: ItemLook }) {
+/**
+ * One row per item: the item itself (as it looks on them), slot, color, purity and tier; under an item with etchings, its Scoresheet
+ * (Dec 17: the item card's plate, `etchings` by slot as their profile has them).
+ */
+export function WearingRows({ look, etchings }: { look: ItemLook; etchings?: PublicProfile["etchings"] }) {
   return (
     <>
       {wornRows(look).map(({ slot, it, d }) => {
         const tier = tierInfo(d.tier);
         return (
-          <div key={slot} class="fd-item">
+          <Fragment key={slot}>
+          <div class="fd-item">
             <span class="fd-thumb" aria-hidden="true">
               <ItemArt def={it.def} finish={it} live />
             </span>
@@ -81,6 +86,8 @@ export function WearingRows({ look }: { look: ItemLook }) {
               {tier.name}
             </span>
           </div>
+          <EtchPlate list={etchings?.[slot]} />
+          </Fragment>
         );
       })}
     </>
@@ -88,14 +95,14 @@ export function WearingRows({ look }: { look: ItemLook }) {
 }
 
 /** What they wear, one row per item: the item itself (as it looks on them), slot, color, purity and tier. */
-export function Wearing({ look, own }: { look: ItemLook; own: boolean }) {
+export function Wearing({ look, own, etchings }: { look: ItemLook; own: boolean; etchings?: PublicProfile["etchings"] }) {
   return (
     <section class="fd-section" aria-labelledby="wearing-label">
       <h2 class="fd-label" id="wearing-label">
         WEARING
       </h2>
       {!wornRows(look).length && <p class="fd-note">{own ? "Nothing yet. Open a crate in the shop, then wear it from your locker." : "Nothing yet."}</p>}
-      <WearingRows look={look} />
+      <WearingRows look={look} etchings={etchings} />
     </section>
   );
 }

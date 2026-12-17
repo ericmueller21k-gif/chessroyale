@@ -695,7 +695,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
       )}
       {sheet === "cosmetics" && p && (
         <Sheet id="pp-cosmetics-title" title="Equipped cosmetics" onClose={() => setSheet(null)}>
-          <WearingRows look={p.look} />
+          <WearingRows look={p.look} etchings={p.etchings} />
         </Sheet>
       )}
     </div>

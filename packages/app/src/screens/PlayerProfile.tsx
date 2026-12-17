@@ -447,7 +447,7 @@ function OwnProfileScreen({
           </div>
         )}
       </div>
-      <Wearing look={p.look} own={own} />
+      <Wearing look={p.look} own={own} etchings={p.etchings} />
       {/* (The social lane's section: components/ChatPicks.tsx.) */}
       {own && <QuickChatPicks onShop={onShop} focus={target.section === "chat"} />}
       </div>
