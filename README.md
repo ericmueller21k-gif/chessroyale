@@ -24,3 +24,13 @@ walrus's card) and `key-sizes-forge-pick.png` (the item pick) are at every key s
 | The end page's line and its popup | `forge-end-*`, `forge-end-open-*` |
 | The 1 v 1's pop and a pawn's tap | `forge-duel-pop-*`, `forge-duel-tap-*` |
 | The first quest (3/5), its rewards pop-up, the Starter Crate's reveal | `forge-first-quest-*`, `forge-first-done-*`, `forge-starter-crate-*` |
+
+## Sword designs (Dec 17), folder `swords/`
+- `sheet-rook.png`, `sheet-knight.png`, `sheet-queen.png`: designs A, B and C, each in dull, Silver, Gold, Platinum and Transcendent on the
+  forge window's blue at the size the forge shows them, plus a big Gold close-up.
+- `sheet-compare-gold.png`: the three Gold ones side by side.
+- `moment-<design>-gold-phone.png`, `moment-<design>-transcendent-phone.png`: each design revealed in the forge moment (phone);
+  `moment-rook-light-building-phone.png`: the light building on the dull sword (no lightning).
+- `quest-item-forger-phone-light.png`: the Item Forger quest among the dailies; `quest-item-forger-done-phone-light.png`: its finish;
+  `forge-crate-reveal-phone-light.png`: the Forge Crate's reveal.
+- `videos/forge-flow-transcendent.mp4` is re-recorded (phone, real speed) with design A and no lightning.
