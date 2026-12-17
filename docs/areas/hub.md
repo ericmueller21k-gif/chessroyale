@@ -333,7 +333,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   `results_played` (Dec 4: before, a scan of every result); "matches running" and "in queue" left the line (still in `/api/live`).
 - **The queue screen:** the lobby's seats fill on screen (people, then bots popping in after the fill time), the wait
   so far, "Switch to Default" in Bots off. The match starts in place. On a phone under 800 px tall the seats are 4:3, so the lobby's chat
-  is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)).
+  is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)). There the chat is a fixed
+  124 px, the gaps 8 px and the grid no wider than the height left; a computer's small card has "View profile ›" on its own line
+  (Dec 17, [decision](../decisions/2026-12-17-crowd-queue-chat-fit.md)).
 - **Player counts hidden** (Eric, Nov 29, [decision](../decisions/2026-11-29-hide-player-counts.md)): `PLAYER_COUNTS.show` (settings.ts, off) hides every count of how
   many players there are (the ladder's total, home's online count, the Colosseum's viewers); `true` brings them all back. The server still sends them.
 - **The season ladder** (`/ladder`, Nov 25, [decision](../decisions/2026-11-25-ladder.md); server: [ranked.md](ranked.md)): home's **LADDER ›** (end of the RANKED label, out of the flow), the side menu's **Ladder** (over the town in Chess Town). Tabs in the RANKED row's order, each mode its own ladder since R2 (Dec 5,
