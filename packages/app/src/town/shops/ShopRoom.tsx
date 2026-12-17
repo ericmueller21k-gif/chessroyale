@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKidSay()` the crate-less Shopkeeper's line showing; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKeeperSay()` the crate-less Shopkeeper's line showing; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -195,6 +195,8 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   dash: () => chunk(import("./blitz-art.ts")).then((m) => ({ layout: m.SHOP_BLITZ_LAYOUT, pieces: m.SHOP_BLITZ_PIECES, crateAt: m.SHOP_BLITZ_CRATE_AT, lights: m.SHOP_BLITZ_LIGHTS, pools: m.SHOP_BLITZ_POOLS, upright: ["showpiece"], marks: m.SHOP_BLITZ_MARKS })),
   // (A cave, not a box: walkable only on its floor's shape. The tree of presents, 3 x 2 squares, stands up whole at its foot.)
   hollow: () => chunk(import("./hollow-art.ts")).then((m) => ({ layout: m.SHOP_HOLLOW_LAYOUT, pieces: m.SHOP_HOLLOW_PIECES, crateAt: m.SHOP_HOLLOW_CRATE_AT, lights: m.SHOP_HOLLOW_LIGHTS, pools: m.SHOP_HOLLOW_POOLS, upright: ["showpiece"], marks: m.SHOP_HOLLOW_MARKS, floor: m.SHOP_HOLLOW_FLOOR })),
+  // (Chub & Chirp's burrow, Dec 17: Hollow's cave recolored as theirs. Their knoll, 3 x 2 squares, stands up whole at its foot.)
+  hopper: () => chunk(import("./hopper-art.ts")).then((m) => ({ layout: m.SHOP_HOPPER_LAYOUT, pieces: m.SHOP_HOPPER_PIECES, crateAt: m.SHOP_HOPPER_CRATE_AT, lights: m.SHOP_HOPPER_LIGHTS, pools: m.SHOP_HOPPER_POOLS, upright: ["knoll"], marks: m.SHOP_HOPPER_MARKS, floor: m.SHOP_HOPPER_FLOOR, outside: m.SHOP_HOPPER_OUTSIDE })),
   // (A box barn. Its two pens of knights, 3 x 2 squares each, stand up whole at their foot; his red mat and your denim one are its marks.)
   pig: () => chunk(import("./pig-art.ts")).then((m) => ({ layout: m.SHOP_PIG_LAYOUT, pieces: m.SHOP_PIG_PIECES, crateAt: m.SHOP_PIG_CRATE_AT, lights: m.SHOP_PIG_LIGHTS, pools: m.SHOP_PIG_POOLS, upright: ["pen", "pen-b"], marks: m.SHOP_PIG_MARKS, stand: m.SHOP_PIG_BOARD_AT })),
   // (Moo & Moon's barn, Dec 17: a 16 x 16 box room, Wrangler's walls recolored (moo-art.ts); the stalls' partitions and their cows stand up
@@ -1500,6 +1502,29 @@ function startRoom(
       }
       return;
     }
+    if (def.roof === "burrow") {
+      // A burrow's roof (Chub & Chirp's, Dec 17): packed earth fading to dark overhead, roots hanging down from it, a few curling at
+      // their ends, and a pebble or two.
+      const sky = rg.createLinearGradient(0, 0, 0, H * 0.45);
+      sky.addColorStop(0, "#0b0704");
+      sky.addColorStop(1, "#2a1c10");
+      rg.fillStyle = sky;
+      rg.fillRect(0, 0, W, H);
+      rg.strokeStyle = "#4a3220";
+      rg.lineCap = "round";
+      for (let i = 0; i < 30; i++) {
+        const x = (((i * 97) % 41) / 41) * W;
+        const len = H * (0.06 + (((i * 53) % 37) / 37) * 0.3);
+        rg.lineWidth = 2 + ((i * 7) % 3);
+        rg.beginPath();
+        rg.moveTo(x, -4);
+        rg.bezierCurveTo(x + 8, len * 0.35, x - 8, len * 0.7, x + (i % 2 ? 6 : -6), len);
+        rg.stroke();
+      }
+      rg.fillStyle = "#3a2716";
+      for (let i = 0; i < 14; i++) rg.fillRect((((i * 61) % 43) / 43) * W, H * (0.02 + (((i * 29) % 31) / 31) * 0.36), 5, 3);
+      return;
+    }
     if (def.roof === "arcade") {
       // An arcade's ceiling (Boingo's Funhouse, Nov 6): deep night purple, black-light stars and swirls, and strings of colored
       // bulbs swagging across it in rows, as the old kind of kids' arcade had. Drawn once for the box's size.
@@ -2250,9 +2275,12 @@ function startRoom(
   let asidePlay: { anim: (typeof ASIDE_ANIMS)[number]; t0: number } = { anim: "idle", t0: 0 };
   let asideSay: { text: string; until: number } | null = null;
   let asideSaid: string | null = null;
-  /** The Shopkeeper's Talk in a shop with no crate and no scene of its own to say it (Chandy's frog, Moo's Twinkle): his line over him. */
-  let kidSay: { text: string; until: number } | null = null;
-  let kidSaid: string | null = null;
+  /**
+   * The Shopkeeper's line to Talk in a shop with no crate whose scene doesn't say it (Chandy's frog, Chub & Chirp's Bun & Bug, Dec 17):
+   * one of `def.says`, a new one each time, in a bubble over him; his card closes so it shows.
+   */
+  let keeperSay: { text: string; until: number } | null = null;
+  let keeperSaid: string | null = null;
   const asidePlays = (anim: (typeof ASIDE_ANIMS)[number], now: number) => {
     if (asideFr?.[anim]) asidePlay = { anim, t0: now };
   };
@@ -3151,8 +3179,8 @@ function startRoom(
     // (The room's scene's own speech bubbles: a line of one of its people.)
     roomFx?.labels?.(now);
     if (!ci && asideSay && asideBox.on) drawBubble(asideSay.text, asideBox.hx, asideBox.hy, asideBox.px);
-    if (kidSay && now >= kidSay.until) kidSay = null;
-    if (!ci && kidSay && kidBox.on) drawBubble(kidSay.text, kidBox.hx, kidBox.hy, kidBox.px);
+    if (keeperSay && now >= keeperSay.until) keeperSay = null;
+    if (!ci && keeperSay && kidBox.on) drawBubble(keeperSay.text, kidBox.hx, kidBox.hy, kidBox.px);
     if (chant && introNow?.chant && bossHead.on) drawBubble(chant, bossHead.x, bossHead.y, bossHead.px);
 
     introFx?.labels?.(now);
@@ -3749,7 +3777,7 @@ function startRoom(
     camY = focus.y;
     return true;
   };
-  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKidSay: () => (testSwitchesAllowed() ? (kidSay?.text ?? null) : null), ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKeeperSay: () => (testSwitchesAllowed() ? (keeperSay?.text ?? null) : null), ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
@@ -3758,13 +3786,15 @@ function startRoom(
     zoom: setZoom,
     /** A card's button opens another (Talk: the crate's). */
     show: (c: ShopCard) => setCard(c),
-    /** Talk with no crate: he says his next line (Rolling Dough's counter zebra, its scene's: the card stays open; any other, over him). */
+    /**
+     * Talk with no crate: the room's scene says it (Rolling Dough's counter zebra: his next line, the card staying open), or else the
+     * Shopkeeper says one of his lines in a bubble over him and his card closes.
+     */
     talk: () => {
       if (roomFx?.talk) return roomFx.talk();
-      // (No scene to say it: his line in a bubble over him, a new one each time; his card closes so it shows.)
       if (!def.says?.length) return;
-      kidSaid = pickLine(def.says, kidSaid);
-      kidSay = { text: kidSaid, until: performance.now() + lineMs(kidSaid) };
+      keeperSaid = pickLine(def.says, keeperSaid);
+      keeperSay = { text: keeperSaid, until: performance.now() + lineMs(keeperSaid) };
       close();
     },
     /**

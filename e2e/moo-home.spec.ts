@@ -5,7 +5,7 @@ import { asAdmin, tapInTown, test, townReady } from "./helpers.ts";
  * Moo & Moon's barn (Dec 17; docs/areas/town-square.md, "Moo & Moon's barn"), on a phone and a computer: their home's card goes in to the
  * barn, its banner, Twinkle the Shopkeeper's Talk (no crate yet: a line). Then their challenge at the hay table: Moo's moo with the line,
  * the star up to the cowbell and its smack, the bell's ring, the beam bringing the board down onto the stack, the wipe.
- * Test hooks: the room's canvas (`data-room`, `data-ready`, `data-you`), `__shopAt`, `__shopKidSay()`, `__shopIntro()`, `__soundLog`.
+ * Test hooks: the room's canvas (`data-room`, `data-ready`, `data-you`), `__shopAt`, `__shopKeeperSay()`, `__shopIntro()`, `__soundLog`.
  */
 test.use({ actionTimeout: 15_000 });
 
@@ -15,7 +15,7 @@ type Hooks = {
   __shopAt?: (k: string, s?: [number, number]) => { x: number; y: number } | null;
   __shopIntro?: () => Intro | null;
   __mooSeen?: string[];
-  __shopKidSay?: () => string | null;
+  __shopKeeperSay?: () => string | null;
   __covered?: boolean;
 };
 const room = (p: Page) => p.locator("canvas.town-shop-canvas");
@@ -46,8 +46,8 @@ test("Moo & Moon's barn: in from their home's card, its banner, Twinkle's Talk s
   await expect(keeper).toBeVisible({ timeout: 15_000 });
   await keeper.getByRole("button", { name: "Talk" }).click();
   // (His line in a bubble over him; his card closes so it shows.)
-  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopKidSay?.() ?? null)).not.toBeNull();
-  expect(SAYS).toContain(await page.evaluate(() => (window as unknown as Hooks).__shopKidSay!()));
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopKeeperSay?.() ?? null)).not.toBeNull();
+  expect(SAYS).toContain(await page.evaluate(() => (window as unknown as Hooks).__shopKeeperSay!()));
   await expect(keeper).toBeHidden();
 });
 

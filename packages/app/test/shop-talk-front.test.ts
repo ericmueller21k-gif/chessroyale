@@ -14,6 +14,7 @@ import * as bigboy from "../src/town/shops/bigboy-art.ts";
 import * as timber from "../src/town/shops/timber-art.ts";
 import * as blitz from "../src/town/shops/blitz-art.ts";
 import * as hollow from "../src/town/shops/hollow-art.ts";
+import * as hopper from "../src/town/shops/hopper-art.ts";
 import * as pig from "../src/town/shops/pig-art.ts";
 import * as moo from "../src/town/shops/moo-art.ts";
 import * as grex from "../src/town/shops/grex-art.ts";
@@ -42,6 +43,7 @@ const ARTS: Record<string, Art> = {
   timber: { layout: timber.SHOP_TIMBER_LAYOUT },
   dash: { layout: blitz.SHOP_BLITZ_LAYOUT },
   hollow: { layout: hollow.SHOP_HOLLOW_LAYOUT, floor: hollow.SHOP_HOLLOW_FLOOR },
+  hopper: { layout: hopper.SHOP_HOPPER_LAYOUT, floor: hopper.SHOP_HOPPER_FLOOR },
   pig: { layout: pig.SHOP_PIG_LAYOUT },
   moo: { layout: moo.SHOP_MOO_LAYOUT, n: moo.SHOP_MOO_N },
   grex: {

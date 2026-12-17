@@ -715,6 +715,11 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's
   night tone. His home's card keeps his line (the next each time) over "Go in". The tree of presents, 3 × 2, stands up whole
   (`RoomArt.upright`). docs/decisions/2026-11-03-hollow-shop.md.
+- **Chub & Chirp's burrow (Dec 17).** Hollow's cave recolored as theirs (`shops/hopper-art.ts`): earth, moss and hanging roots, the pond
+  a clover lawn (their carrot mark, your gold one); his tree, sled, heap, stocking, bulbs, crack and calendar left out; their knoll,
+  shamrocks and flowers cut from `houses/hopper.ts`, carrot crates drawn at room scale. Roof `"burrow"` (roots). Bun & Bug keep the shop in
+  the dog's spot; no crate yet: Talk says one of `says` in a bubble (any crate-less room without a scene of its own: `__shopKeeperSay()`).
+  Intro (`intros/hopper.ts`): line and chirp, Chirp kicks a carrot onto the table's spot, the table pops up, the shamrock wave rises.
 - **Lights at every placement (Nov 3, every shop).** A light (`*_LIGHTS`, `*_POOLS`, named by its piece) shines on every place its
   piece stands (`lightsAt`, made once as the room loads: Hollow's five lanterns, Alfil's two braziers, Dash's shelves and windows),
   mirrored with a mirrored piece (`litDx`), moved with the crate on its counter, and fading with its piece near the camera. Until then
@@ -733,7 +738,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   with Pen Pony. His home's card: its name and "Go in" (it has no line). docs/decisions/2026-11-04-wrangler-home.md.
 - **Moo & Moon's barn (Dec 17, Eric's design).** `shops/moo-art.ts`, 16 × 16: a concrete aisle between three cow stalls a side (partitions on rows
   3, 7, 11; a chewing, tail-swishing cow in each), Wrangler's walls, counter and lanterns recolored gray with Moo's blue trim, blue back doors. Twinkle on
-  the counter (`lift`); no crate, so Talk shows a `says` line over him (ShopRoom `kidSay`: every crate-less keeper). The hay table (`ring-` floor, marks
+  the counter (`lift`); no crate, so Talk shows a `says` line over him (ShopRoom's crate-less keeper's bubble). The hay table (`ring-` floor, marks
   5.5 and 9.5, row 10) under the cowbell. Challenge (`intros/moo.ts`): his line; the star smacks the bell (`ring`, `mooBell`); its beam floats the board
   down onto the hay; the swing; the default wipe. Tests `shop-moo.test.ts`, `e2e/moo-home.spec.ts`. docs/decisions/2026-12-17-moo-room.md.
 - **Grex's warehouse (Nov 4).** Grex is live, so his warehouse is in everyone's town. Its art (`shops/grex-art.ts`, the art
