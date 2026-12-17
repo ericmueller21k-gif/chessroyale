@@ -552,7 +552,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     // (Beaten: sat down hard in the dirt, out cold, stars round his head. Winning: his victory loops itself, hat waved, hopping.)
     loops: { defeat: "defeatLoop" },
     sounds: {
-      // (Hurt: a startled squeal and a huff. Victory: his laugh, his spurs' jingle as he lands, his stomp.)
+  
       oof: "pigOof",
       jingle: "pigJingle",
       whirl: "pigWhirl",

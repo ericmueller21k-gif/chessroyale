@@ -964,19 +964,14 @@ const hurt: Anim = lazyAnim(() => ({
   ],
 }));
 
-/** Victory's hat: swept off and waved overhead in his coil hand by its brim's left end, `i` frames on (the fist's place and the hat's tilt). */
-const waving = (i: number, lift: number): PigPose => {
-  const a = Math.sin((i / 8) * 2 * Math.PI);
-  const fist: Pt = [63 + a, 27 - lift];
-  const tilt = Math.round(-3 + 13 * a);
-  // (The hat's middle from the brim's end in his fist: the brim's end in the hat's own space, turned by the tilt.)
-  const [gx, gy] = rot((tilt * Math.PI) / 180, [-20, 4]);
-  return { fistR: fist, elbowR: [61, 38 - lift / 2], coil: null, hat: { tilt, dx: Math.round(fist[0] - 1 - gx - HAT_AT[0]), dy: Math.round(fist[1] - 2 - gy - HAT_AT[1]) } };
-};
+/** Victory's fist pump: his coil hand punched up over his shoulder (the coil swinging under it), `up` the punch's height. */
+const pump = (up: number): PigPose => ({ fistR: [61, 32 - up], elbowR: [59, 41 - up / 2], coil: up > 2 ? -1 : 0 });
 /**
- * Victory (he beat you; Dec 17, his own celebration, looped on the end screen): hat swept off and waved overhead, the loop spinning wide
- * in his other hand, two whooping hops (a snorting laugh, cue `laugh`; a jingle of spurs as he lands, cue `jingle`, dust), then a spur
- * stomp (cue `stomp`, a glint) and round again. Three turns of the loop a cycle, so it runs on seamlessly.
+ * Victory (he beat you; Dec 17, his own celebration, looped on the end screen): the loop spinning wide overhead, his other fist pumping
+ * the air, two whooping hops with his hat bouncing off his head and back (a snorting laugh, cue `laugh`; a jingle of spurs as he lands,
+ * cue `jingle`), then a spur stomp (cue `stomp`, a glint) and round again. Three turns of the loop a cycle, so it runs on seamlessly.
+ * All of it inside his resting box (SIDE_REACH, the bar's fit; no shake, which would reach a pixel past it), so he's drawn the same size
+ * as before wherever he stands.
  */
 const victory: Anim = lazyAnim(() => ({
   loop: true,
@@ -988,17 +983,18 @@ const victory: Anim = lazyAnim(() => ({
     const stomp = i === 18;
     const mood: Mood = i === 7 || i === 15 ? "snort" : i >= 16 && i < 19 ? "fierce" : "laugh";
     const p: PigPose = {
-      ...waving(i, air > 0 ? 1 : 0),
+      ...pump(air > 0 ? 6 : hop === 0 || landing ? 0 : 3),
       mood,
       spin: i % 8,
       grow: 1,
       bob: hop === 0 || landing ? 1 : -air,
       headDy: i % 2 ? -1 : 0,
+      hat: air > 1 ? { tilt: -6, dy: -2 } : air > 0 ? { tilt: -3, dy: -1 } : landing ? { tilt: 4, dy: 1 } : {},
       ...(air > 0 ? { feet: { l: [0, -air], r: [0, -air] } } : stompUp ? { feet: { l: [-1, i === 16 ? -3 : -4] } } : {}),
     };
-    const specks: Speck[] = landing ? stompDust(0) : hop === 5 ? stompDust(1) : stomp ? [...stompDust(0), ...glint(SPUR_L, true)] : i === 19 ? [...stompDust(1), ...glint(SPUR_L, false)] : [];
-    const cue = i === 0 ? "laugh" : landing && i === 4 ? "jingle" : stomp ? "stomp" : undefined;
-    return f(90, p, { ...(cue ? { cue } : {}), ...(landing || stomp ? { shake: [0, 1] as [number, number] } : {}), ...(specks.length ? { specks } : {}) });
+    const specks: Speck[] = stomp ? glint(SPUR_L, true) : i === 19 ? glint(SPUR_L, false) : (i === 7 || i === 15) ? puffs(0, 0, 0) : [];
+    const cue = i === 0 ? "laugh" : i === 4 ? "jingle" : stomp ? "stomp" : undefined;
+    return f(90, p, { ...(cue ? { cue } : {}), ...(specks.length ? { specks } : {}) });
   }),
 }));
 
