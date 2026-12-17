@@ -176,6 +176,10 @@
   .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
     max-width: min(250px, calc(var(--side-w) - 98px));
   }
+  /* (A 50 v 50, its vote too (Dec 17): no eval bar, so the column takes all the board leaves, up to 340 px: 314 at 900 × 700.) */
+  .screen.game:is(.crowd-50, .cf-vote) {
+    --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h)), 340px);
+  }
 }
 
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
@@ -350,6 +354,13 @@
     padding-top: var(--side-pad, 14px);
     padding-bottom: 0;
   }
+  /* (Its number columns as narrow as their widest numbers, so the names get the room: Dec 17, the playtest found them cut to about seven
+     letters at every width, "Blunder…". The table's width is the frame's.) */
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
+    grid-template-columns: 28px minmax(0, 1fr) 46px 38px 40px 36px 14px;
+    column-gap: 3px;
+    padding-right: 6px;
+  }
   .screen.game.crowd-50 > .poll {
     gap: 3px;
   }
@@ -445,9 +456,33 @@
     height: calc(var(--crowd-slot) - 36px);
     margin-top: 36px;
   }
-  /* (A card as tall as the slot: its name and blurb at the top, its count at the foot; its fill rises from the foot.) */
+  /* (The cards one under another, each the column's width (Dec 17, the playtest: three side by side were 95 px wide at 1920, their words
+     on five lines in small type): its name and blurb at the left, its count at the right; its fill still rises from its foot.) */
+  .screen.game.cf-vote > .vote-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+  }
   .screen.game.cf-vote > .vote-cards > .vote-card {
-    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    justify-items: start;
+    column-gap: 10px;
+    padding: 6px 12px;
+    text-align: left;
+  }
+  .screen.game.cf-vote > .vote-cards > .vote-card > strong {
+    font-size: 16px;
+  }
+  .screen.game.cf-vote > .vote-cards > .vote-card > .vote-card-blurb {
+    grid-column: 1;
+    font-size: 13px;
+  }
+  .screen.game.cf-vote > .vote-cards > .vote-card > .vote-card-count {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    font-size: 18px;
   }
 }
 /* ---- Squads' frame on a computer (Nov 26, the shared frame's second job: the 50 v 50's frame above, reused; docs/decisions/2026-11-26-squads-frame.md) ----

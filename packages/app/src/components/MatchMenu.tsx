@@ -35,6 +35,9 @@ export const COMPUTER_LAYOUT = "(min-width: 900px) and (min-height: 600px)";
 /** A computer with a mouse (not a touch screen: a tablet on its side keeps its layout, Nov 1): the screens of Nov 1's
  * computer layout (the side menu, the boss bar at the top, the column's tools). */
 export const MOUSE_LAYOUT = "(min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
+/** The side menu beside a game screen (FrontMenu.tsx GameFrame; game-frame.css): a computer with a mouse from 1024 px, where home's frame
+ * starts (Dec 17, the 50 v 50 playtest: at 900 × 700 home had the phone's top bar and the match the side menu). */
+export const GAME_MENU = "(min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
 /** The 50 v 50's computer frame (Nov 26, Eric's approved mock; board-size.css, "The 50 v 50's frame"): a computer with a mouse wide
  * enough for the scoreboard beside the board. Its top row is labeled, and the power-ups, the gear, the vote box and the chat are the
  * column beside the board. */

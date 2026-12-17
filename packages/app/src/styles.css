@@ -379,8 +379,11 @@ p {
   .hud-stage .team-chip {
     flex: none;
   }
+  /* (One width whatever its words say, "cut in 14", "to 34v34" or "cut now", so the numbers beside it never move: Dec 17, the playtest
+     measured 65, 67 and 73 px. As wide as its widest words, "Move 100" and "1v1 at 100"; on a crowded narrow phone it may still give way.) */
   .hud-stage-text {
     display: grid;
+    width: 58px;
     min-width: 0;
     font-size: 13px;
     line-height: 1.15;
@@ -3373,6 +3376,17 @@ button.history-label {
       --slots: 4;
     }
   }
+  /* A tablet upright (Dec 17, the playtest at 768 × 1024: the board was 694 px, leaving the scoreboard two rows and an open chat 65 px):
+     the board gives 100 px to the box under it, so the scoreboard shows about six rows and the chat as many lines. Its vote's board is
+     the same size, so the game starts with the board where it was. A phone's board is the screen's width, as before. */
+  @media (min-width: 600px) and (min-height: 900px) {
+    .screen.game:is(.crowd-50, .cf-vote) .board-area .board-wrap {
+      width: min(100%, calc(var(--app-h) - 430px));
+    }
+    .screen.game:is(.crowd-50, .cf-vote) .board-row .eval-bar ~ .board-wrap {
+      width: min(calc(100% - 48px), calc(var(--app-h) - 430px));
+    }
+  }
   .screen.game.crowd-50 > .play-footer,
   .screen.game.crowd-50 > .poll {
     flex: none;
@@ -4119,13 +4133,20 @@ button.history-label {
   /* One name per square, never wider than the square. */
   max-width: calc(12.5% - 2px);
 }
+/* (Dec 17, the playtest: 9 px on every board, so tiny on a computer's 123 px squares, and on a phone's cut to five letters. Its type grows
+   with the board, 9 px on a phone's to 14 px at 1920, and a long name takes a second line rather than being cut; only a third is.) */
 .crowd-tag span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   max-width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 9px;
-  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: center;
+  font-size: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
+  line-height: 1.2;
   padding: 0 3px;
 }
 /* "+N": everyone else who picked it, a badge on the piece's top-right corner. */
@@ -4133,14 +4154,15 @@ button.history-label {
   position: absolute;
   z-index: 3;
   transform: translate(-100%, 0);
-  min-width: 14px;
+  --cc: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
+  min-width: calc(var(--cc) * 1.55);
   padding: 0 3px;
-  border-radius: 7px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-text);
-  font-size: 9px;
+  font-size: var(--cc);
   font-weight: 800;
-  line-height: 14px;
+  line-height: calc(var(--cc) * 1.55);
   text-align: center;
   box-shadow: 0 0 0 1px rgba(16, 18, 22, 0.6);
   animation: ghost-pop 200ms ease-out;
@@ -8060,6 +8082,13 @@ body:has(.gk-command) > .dk-plus {
   flex: none;
   /* (222 px: the screen's padding, the head, the gavel, the verdict, the timer and their gaps; 208 px: the pile's nine rows.) */
   width: min(100%, 420px, calc(var(--app-h) - 222px - 208px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+/* (A computer's window, Dec 17, the playtest: a 420 px grid in a 1,560 px space at 1920 × 1080. Up to 640 px where the height allows,
+   the same rule; at 1366 × 768 and 900 × 700 the height keeps it as it was.) */
+@media (min-width: 900px) and (min-height: 600px) {
+  .crowd-cut.judge:not(.out) .pawn-grid {
+    width: min(100%, 640px, calc(var(--app-h) - 222px - 208px));
+  }
 }
 /* Out (Dec 12): the pile under your place, seven rows of five (the biggest cut); the grid gives up what the screen lacks for it, down to
    140 px (698 px: everything else on the out view, its foot included). A screen shorter than that scrolls, as before. */
@@ -16999,6 +17028,28 @@ img.qicon {
   }
   .screen.game.crowd-50 > .under-board:not(.closed) > .qchat {
     height: auto;
+  }
+  /* (Dec 17, the playtest: the scoreboard and chat side by side were 137 px each, names "Playt…", chat lines cut. Now the phone's one box,
+     the scoreboard or the chat (QuickChat.tsx CROWD_MID, KeptBox), the column's whole width; its rows fill the box as a phone's do.) */
+  .screen.game.crowd-50 > .under-board .mini-tower-body {
+    height: auto;
+  }
+  /* (And the slot above it stood empty while you picked: the vote box's skeleton rows wait in it, as from 1100 px, the status box at its
+     foot where the reveal's result line goes; the reveal fills the same rows in place.) */
+  .screen.game.crowd-50 > .play-footer {
+    display: flex;
+    flex-direction: column;
+  }
+  .screen.game.crowd-50 > .play-footer > .poll-skel {
+    display: grid;
+    gap: 5px;
+  }
+  .screen.game.crowd-50 .poll-row.skel {
+    height: 28px;
+  }
+  .screen.game.crowd-50 > .play-footer > .play-slot {
+    flex: none;
+    margin-top: auto;
   }
 }
 

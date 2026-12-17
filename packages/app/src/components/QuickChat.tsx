@@ -27,6 +27,10 @@ const WIDE = "(min-width: 1100px) and (min-height: 600px)";
 const ROOMY = "(min-width: 900px) and (min-height: 600px)";
 /** The phone's locked screen (styles.css: one screen, the middle box and the scoreboard under it). */
 export const LOCKED_PHONE = "(max-width: 899px) and (min-height: 520px)";
+/** A small computer window's 50 v 50 (900 to 1099 px, under the frame's 1100: Dec 17, the playtest's 900 × 700, where the scoreboard and
+ * chat sat side by side at 137 px each): the phone's one box beside the board, the scoreboard or the chat (KeptBox), and the vote box's
+ * skeleton in the slot above it (Crowd.tsx SlotSkeleton). styles.css, "The 50 v 50 at 900-1099 px". */
+export const CROWD_MID = "(min-width: 900px) and (max-width: 1099px) and (min-height: 600px)";
 
 export function useMedia(query: string): boolean {
   // (Every width with the upright-tablet rule: media.ts.)
@@ -717,10 +721,11 @@ export function UnderBoard({ match }: { match: GameView }) {
   const chat = chatOf(match);
   const wide = useMedia(WIDE);
   const phone = useMedia(LOCKED_PHONE);
+  const mid = useMedia(CROWD_MID);
   const [view, setView] = useState<UnderBoardView>(underBoardView);
   useEffect(() => onPrefsChange(() => setView(underBoardView())), []);
-  // A phone's 50 v 50: one box for the whole match (KeptBox), with or without chat.
-  if (phone && isCrowdFifty(match)) return <KeptBox match={match} chat={chat} />;
+  // A phone's 50 v 50, and a small computer window's: one box for the whole match (KeptBox), with or without chat.
+  if ((phone || mid) && isCrowdFifty(match)) return <KeptBox match={match} chat={chat} />;
   // (Its own fold arrow, on the same view.)
   if (!chat || chat.off) return <MiniTower match={match} />;
   if (wide) {

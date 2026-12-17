@@ -10,7 +10,7 @@ import { FriendsBadge, InviteToast } from "./Friends.tsx";
 import { AwayNote } from "./AwayNote.tsx";
 import { Pic } from "../home-art/Pic.tsx";
 import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
-import { MOUSE_LAYOUT } from "./MatchMenu.tsx";
+import { GAME_MENU } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
 import { questsForYou } from "../quests.ts";
 import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
@@ -248,14 +248,14 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
 }
 
 /**
- * A match's screen on a computer with a mouse (Nov 1): the side menu beside it, the match in the rest (game-frame.css). A
+ * A match's screen on a computer with a mouse (Nov 1; from 1024 px since Dec 17, GAME_MENU): the side menu beside it, the match in the rest (game-frame.css). A
  * phone or a tablet has no frame: the screen is as it was.
  */
 export function GameFrame({ children, nav }: { children: ComponentChildren; nav: FrontNav }) {
   // (Not on a touch screen: the front door's side menu is shown at 1024 px and wider whatever the pointer, which would move a
   // tablet's screen, so it isn't drawn there. The frame is the same element either way (no box of its own on a phone or a
   // tablet: game-frame.css), so a window that crosses the line keeps its screen mounted.)
-  const mouse = useMedia(MOUSE_LAYOUT);
+  const mouse = useMedia(GAME_MENU);
   const frame = useRef<HTMLDivElement>(null);
   useMenuLabels(frame, mouse);
   return (
