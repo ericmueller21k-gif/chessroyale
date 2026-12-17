@@ -1265,6 +1265,96 @@ function defeatLoopOf(stage: RifleStage): Anim {
   };
 }
 
+/**
+ * The rifle held up high in his near hand, its muzzle at the sky up to our right (`deg`, negative up), his fist on its grip at `hand`
+ * (from his near shoulder): where its butt goes for that (its grip is 32 px along it and 6 under its line, as in his aim).
+ */
+function raised(deg: number, hand: Pt): ChandyPose["gun"] {
+  const r = (deg * Math.PI) / 180;
+  const along: Pt = [Math.cos(r), Math.sin(r)];
+  const under: Pt = [-Math.sin(r), Math.cos(r)];
+  return { at: [Math.round(hand[0] - 32 * along[0] - 6 * under[0]), Math.round(hand[1] - 32 * along[1] - 6 * under[1])], deg, front: true };
+}
+/**
+ * His victory's pose: the rifle up high (`high`: at the top of a pump, a little hop), his far fist pumped up or drawn back, his jaws open
+ * in a bellow. In a phone's bar (`bar`) the rifle stays slung and both fists pump, his feet on the ground: raised, the rifle would cross his
+ * name column's meters and, fully upgraded, reach the screen's top (bar-fit.ts).
+ */
+const HIGH_HAND: Pt = [15, -9];
+const LOW_HAND: Pt = [15, -4];
+const cheer = (high: boolean, p: ChandyPose = {}, bar = false): ChandyPose => ({
+  ...REST,
+  ...(bar
+    ? {
+        armN: high
+          ? [
+              [4, -7],
+              [6, -15],
+            ]
+          : [
+              [5, -2],
+              [7, -9],
+            ],
+      }
+    : {
+        armN: high ? [[8, -2], HIGH_HAND] : [[8, 1], LOW_HAND],
+        gun: raised(high ? -43 : -35, high ? HIGH_HAND : LOW_HAND),
+        lift: high ? 1 : 0,
+      }),
+  handN: "fist",
+  armF: high
+    ? [
+        [-5, -7],
+        [-3, -16],
+      ]
+    : [
+        [-6, -2],
+        [-4, -9],
+      ],
+  eye: "wide",
+  lens: high ? 2 : 1,
+  jaw: high ? 3 : 1,
+  head: [0, high ? -1 : 0],
+  sway: high ? 1 : -1,
+  ...p,
+});
+/**
+ * Victory (Eric, Dec 17: every boss its own celebration): he pulls the rifle off his back (`unsling`), swings it up and holds it high at
+ * the sky, his far fist up, his lens flaring, jaws wide in a crocodile's bellow (`bellow`); two pumps of rifle and fist. `victoryLoop`
+ * keeps pumping them, his tail swishing, the lens glinting at the top. Every stage's rifle: the longest's muzzle stays inside his frame.
+ * In a phone's bar (`bar`): the rifle stays on his back, both fists pumping.
+ */
+function victoryOf(stage: RifleStage, bar = false): Anim {
+  const lensFlare = (r: number) => (b: Built) => flare([b.lens[0] - 1, b.lens[1] - 1], r);
+  const c = (high: boolean, p: ChandyPose = {}) => cheer(high, p, bar);
+  return {
+    loop: false,
+    frames: [
+      ...(bar ? [frame(stage, 260, c(false, { jaw: 1, lens: 1 }))] : [frame(stage, 140, FIRE_POSES.grab, { cue: "unsling" }), frame(stage, 120, FIRE_POSES.swing), frame(stage, 110, c(false, { jaw: 1, lens: 1 }))]),
+      frame(stage, 320, c(true), { cue: "bellow", specks: lensFlare(3) }),
+      frame(stage, 140, c(false)),
+      frame(stage, 200, c(true), { specks: lensFlare(2) }),
+      frame(stage, 140, c(false)),
+      frame(stage, 260, c(true, { jaw: 2 })),
+    ],
+  };
+}
+function victoryLoopOf(stage: RifleStage, bar = false): Anim {
+  const c = (high: boolean, p: ChandyPose = {}) => cheer(high, p, bar);
+  return {
+    loop: true,
+    frames: [
+      frame(stage, 150, c(false, { jaw: 1 })),
+      frame(stage, 220, c(true, { jaw: 2 }), { specks: (b) => flare([b.lens[0] - 1, b.lens[1] - 1], 2) }),
+      frame(stage, 150, c(false, { jaw: 1 })),
+      frame(stage, 220, c(true, { jaw: 2 })),
+      frame(stage, 500, c(true, { jaw: 1, lens: 1, sway: 0 })),
+      frame(stage, 120, c(true, { jaw: 1, lens: 1, sway: 0, eye: "blink" })),
+      frame(stage, 400, c(true, { jaw: 1, lens: 1, sway: 0.5 })),
+    ],
+  };
+}
+
 const MAKERS: Record<string, (stage: RifleStage) => Anim> = {
   idle: idleOf,
   rattled: rattledOf,
@@ -1274,6 +1364,8 @@ const MAKERS: Record<string, (stage: RifleStage) => Anim> = {
   fire: fireOf,
   aim: aimOf,
   stow: stowOf,
+  victory: victoryOf,
+  victoryLoop: victoryLoopOf,
 };
 
 /** The room the rifle needs held out level, fully upgraded: his frame is this much wider on our right (Dash's way). */
@@ -1323,7 +1415,7 @@ export const BAR_FIRE_POSES: typeof FIRE_POSES = {
   aim: tipped(FIRE_POSES.aim, BAR_TILT),
   fire: tipped(FIRE_POSES.fire, 3 + BAR_TILT),
 };
-/** His figure in a phone's boss bar (kits.ts `bar`): CHANDY with BAR_FIRE_POSES (his rest and point are the same animations). */
+/** His figure in a phone's boss bar (kits.ts `bar`): CHANDY with BAR_FIRE_POSES and his bar victory (his rest and point are the same animations). */
 export const CHANDY_BAR: Character = {
   ...CHANDY,
   id: "chandy-bar",
@@ -1332,6 +1424,8 @@ export const CHANDY_BAR: Character = {
       Object.keys(MAKERS).map((name) => {
         const key = chandyAnim(name, st);
         const make = name === "fire" ? fireOf : name === "aim" ? aimOf : name === "stow" ? stowOf : null;
+        // (His victory in the bar: the rifle on his back, both fists pumping.)
+        if (name === "victory" || name === "victoryLoop") return [key, lazyAnim(() => (name === "victory" ? victoryOf : victoryLoopOf)(st, true))];
         return [key, make ? lazyAnim(() => make(st, BAR_FIRE_POSES)) : CHANDY.anims[key]!];
       }),
     ),
@@ -1472,6 +1566,7 @@ export const CHANDY_CUES: Readonly<Record<string, string>> = {
   flash: "three heavy, low alarm pulses",
   blast: "a big energy pop",
   upgrade: "the window: a part clicking on, a rising chord",
+  bellow: "his victory: the rifle held up high, a crocodile's bellow",
   laser: "Dodge's beams: a proton laser firing and holding (Eric's mock-up to come: the sound chandyBeam)",
   crack: "a Dodge hit on your king: a sharp crack (chandyCrack)",
   crackle: "the kill: a crackling energy loop, a beat every half second (chandyCrackle)",
@@ -1509,6 +1604,7 @@ export const CHANDY_SOUNDS: Record<string, SoundName> = {
   flash: "chandyAlarm",
   blast: "chandyBlast",
   upgrade: "chandyUpgrade",
+  bellow: "chandyBellow",
 };
 
 /**

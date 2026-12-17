@@ -768,7 +768,7 @@ const giggle: Anim = lazyAnim(() => ({
 }));
 
 /** A rainbow sparkle twinkling round him at the `n`-th of its spots (frame px), small or big: inside his idle's reach on each side. */
-const SPARKLE_AT: readonly Pt[] = [[OX - 5, OY + 24], [OX + 52, OY + 46], [OX - 2, OY + 40], [OX + 54, OY + 53], [OX + 3, OY + 30], [OX + 50, OY + 58]];
+const SPARKLE_AT: readonly Pt[] = [[OX + 2, OY + 26], [OX + 51, OY + 46], [OX + 3, OY + 42], [OX + 53, OY + 53], [OX + 6, OY + 33], [OX + 49, OY + 58]];
 const sparkles = (t: number): Speck[] =>
   [0, 1, 2].flatMap((k) => {
     const [x, y] = SPARKLE_AT[(t + k * 2) % SPARKLE_AT.length]!;

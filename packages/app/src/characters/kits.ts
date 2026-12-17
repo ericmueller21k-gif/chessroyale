@@ -1273,9 +1273,9 @@ export const BOSS_KITS: Record<string, BossKit> = {
     ch: CHANDY,
     bar: CHANDY_BAR,
     sprite: CHANDY_SPRITE,
-    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "fire", defeat: "defeat" },
-    // (Beaten: slumped on his knees, his head hung, the lens dark.)
-    loops: { defeat: "defeatLoop" },
+    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "victory", defeat: "defeat" },
+    // (Beaten: slumped on his knees, his head hung, the lens dark. Winning (Dec 17): the rifle held up high, a bellow, then pumping it.)
+    loops: { defeat: "defeatLoop", victory: "victoryLoop" },
     sounds: CHANDY_SOUNDS,
     lines: CHANDY_LINES,
     chance: { entrance: 1, capture: 0.3, rattled: 0.3, victory: 1, defeat: 1, ultimateWarn: 1 },

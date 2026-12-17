@@ -40,7 +40,8 @@ export type ChandySound =
   | "crackle"
   | "surface"
   | "crate"
-  | "splash";
+  | "splash"
+  | "bellow";
 
 const TAU = 2 * Math.PI;
 
@@ -154,6 +155,22 @@ const SOUNDS: Record<ChandySound, (rate: number) => Float32Array> = {
       const ph = t < lockAt ? 7 * t + (19 * t * t) / (2 * lockAt) : 7 * lockAt + (19 * lockAt) / 2 + 26 * (t - lockAt);
       const pulse = 1 - 0.75 * (0.5 - 0.5 * Math.tanh(3 * Math.sin(TAU * ph)));
       return env * (pulse * (hum(t) + 0.7 * sub(t)) + 1.1 * growl(t)) + 0.5 * click(t);
+    });
+  },
+  // His victory (Dec 17): a crocodile's bellow, low and heavy as his lock (Eric, Nov 18): a deep pulse hum swelling up 80 Hz to 120 and
+  // sinking back, throbbing 11 a second like a throat's rattle, the growl under it, and a breath out at the end.
+  bellow: (rate) => {
+    const D = 0.9;
+    const pitch = (t: number) => 80 + 40 * Math.sin(Math.PI * Math.min(1, t / 0.75));
+    const hum = pulseWave(rate, pitch, 1100);
+    const sub = osc(rate, (t) => pitch(t) / 2, sine);
+    const growl = growlOf(rate, 557, 11);
+    const breath = bandpass(rate, () => 900, 1.2, noise(563));
+    return render(rate, D, (t) => {
+      const env = Math.min(1, t / 0.12) * Math.min(1, (D - t) / 0.25);
+      const throb = 0.65 + 0.35 * Math.sin(TAU * 11 * t);
+      const out = t > 0.6 ? Math.sin((Math.PI * (t - 0.6)) / 0.3) : 0;
+      return env * (throb * (hum(t) + 0.8 * sub(t)) + 1.2 * growl(t)) + 0.25 * out * breath(t);
     });
   },
   // The lock let go: the hum the other way, sinking 230 Hz to 120 as its throb slows (26 to 6 a second) and fades, with a low breath of
@@ -479,6 +496,7 @@ const LEVEL: Record<ChandySound, number> = {
   surface: 0.288,
   crate: 0.27,
   splash: 0.28,
+  bellow: 0.09,
 };
 
 const cache = soundCache("chandy");
