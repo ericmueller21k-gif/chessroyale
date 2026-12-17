@@ -1872,6 +1872,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+
+## Dec 17, 23:58 UTC: going private before launch (Eric's worry)
+- GitHub billing: Pro ($4/mo). Actions metered $1,756 in Dec 1-17 (chessroyale $1,753), all covered as a public repo: Eric pays $0. Private at this pace: about $3k/month.
+- Eric: "we can't even afford to have it private right now". Plan to bring before launch (CLAUDE.md: revisit public before launch):
+  stay public pre-launch; at launch go private with (a) a self-hosted runner box (minutes free; GitHub's announced $0.002/min self-hosted fee was postponed, recheck) or
+  (b) Ubicloud-style runners (claims about 1/5 to 1/10 of GitHub's price), plus trim the main full suite. Real risk of public: anti-cheat thresholds and notes readable, more than copied code.
+- Runner starvation tonight: only 11-14 of 40 jobs ran with 35-43 runs waiting; Eric's account checked: Pro, no other repo running Actions (hunchessclaudetext = chat log, no workflows). GitHub pool slowness.
+
 ## Dec 17, 23:45 UTC
 - CI backlog: ~49 runs queued, 3 in progress (GitHub Pro: 40 jobs at once for the whole account, since Nov 9; an e2e run is ~15 jobs. At 23:45 only 8 ran here: the rest of the 40 is likely used by another repo on the account, e.g. hunchessclaudetext pushed 23:42; asked Eric to check). Cause: re-pushing 21 branches at once after #1484, plus fix pushes that cancel runs mid-way. Lesson: after a main-red fix, retrigger branches in batches by merge order, not all at once. (My earlier 'free plan, buy Pro' to Eric was wrong: he has Pro, 40. Rule: always plan for 40 machines.)
 - Duet's plan #1497 approved (comment on the PR); Duet starts Step 1 (stills) when Eric tells it. Open to Eric: a prize for beating Santa; launch once built (may be after Christmas).
