@@ -1873,6 +1873,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 
+
+## Dec 18, 00:00 UTC
+- Merged #1471 (Boingo intro): 312 passed, 2 flaky, both in specs its diff doesn't touch (shop.spec.ts:2011 crate buy; town-street-render.spec.ts:906 sharp pawn, landed today). Call: a flake outside a PR's diff doesn't hold that PR; it's fixed at its cause right away. Fix helper session_01JuCWRuo5fo7HYyZExVtnVr (branch claude/flake-shop-sharp).
+- New: two-board kit helper session_01JuCWRuvPTRneenU8zpwfyh (claude/two-boards, brief notes/briefs/two-boards.md; Duet told to skip its PR 5). #1488 fix helper session_01JuCWRuBF92RQuCiSdL5xMo (turn-order rows at 428x746). Claus Crate session_01JuCWRtyUUH24iH4SSZfXiQ.
+
 ## Dec 17, 23:58 UTC: going private before launch (Eric's worry)
 - GitHub billing: Pro ($4/mo). Actions metered $1,756 in Dec 1-17 (chessroyale $1,753), all covered as a public repo: Eric pays $0. Private at this pace: about $3k/month.
 - Eric: "we can't even afford to have it private right now". Plan to bring before launch (CLAUDE.md: revisit public before launch):
