@@ -16,14 +16,19 @@
  *     fair play's case page): it can't sign in to Settings, so it emails support for its data. Download gives the file "Download my
  *     data" gives (support emails it to the verified owner); Erase deletes it at once as "Delete account" does (account-data.ts
  *     deleteAccount, an EraseBy: refused if it's no longer closed or banned). Both logged with the admin.
+ *   - **Trades** (Dec 17, docs/decisions/2026-12-17-trade-reversal.md): an account's page lists its kept trades, newest first, each with
+ *     its page (`/admin/payments/trade/<id>`): both sides (each with their Fair play case, where Ban is), what each gave, where each copy is
+ *     now, and Reverse (trade-reversal.ts: every copy its taker still holds goes back to its giver, in one ledger op, logged on both
+ *     accounts with the admin and why; greyed with why when nothing can go back).
  */
-import { PAYMENTS, heldAt } from "@chessroyale/core";
+import { ITEM_COLORS, PAYMENTS, TRADES, heldAt, itemDef } from "@chessroyale/core";
 import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
 import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, identityHashes, type Sql, type Stmt, type User } from "./accounts.ts";
 import { liveHub } from "./live-hub.ts";
 import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
 import { cond, newId } from "./ledger.ts";
 import { PAY_ADMIN_LINES, adminLogRow, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
+import { REVERSE_ACTION, copyLabel, etchingLabel, reversalPlan, reverseTrade, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
 
 const DAY = 86_400_000;
 const ROWS = PAYMENTS.admin.pageRows;
@@ -543,6 +548,7 @@ ${await dataActions(sql, id, "payments")}
       `<tr><td>${when(r.created_at)}</td><td>${esc(orders.get(r.session_id))}</td><td>${esc(r.kind === "chargeback" ? "chargeback" : (KINDS[r.kind] ?? r.kind))}</td><td>${usd(r.cents)}</td><td>${num(r.coins)}</td><td>${esc(r.status)}</td><td>${esc(r.stripe_ref ?? "")}</td><td class="wrap">${esc(r.comment ?? "")}</td></tr>`,
   );
   const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.detail ?? "")}</td></tr>`);
+  const trades = u ? await tradeRows(sql, id, log, now) : [];
   const who = u ? `${esc(u.id)} · ${u.email ? esc(u.email) : u.google_sub ? "signed in (Google)" : "guest"} · joined ${when(u.created_at)} · <a href="/admin/fairplay/case/${esc(u.id)}">Fair play</a>` : "the account was deleted; its sales are kept for tax";
   return `<p><a href="/admin/payments">← Payments</a></p><h1>${esc(name)}</h1>
 ${note ? `<div class="card">${esc(note)}</div>` : ""}
@@ -551,14 +557,96 @@ ${state}${actions}
 <h2>Purchases (${purchases.length})</h2>${table(["Order", "Pack", "Price", "Coins", "Status", "Refunded", "Paid", "Stripe", ""], purchaseRows, "No purchases.")}
 <p class="muted">Refund in full is support's email path: the purchase's money not refunded yet, at any age, and its coins not taken back yet, spent ones too.</p>
 <h2>Refunds and chargebacks (${refunds.length})</h2>${table(["When", "Order", "Kind", "Money", "Coins", "Status", "Stripe", "Comment"], refundRows, "None.")}
+${u ? `<h2 id="trades">Trades (${trades.length}${trades.length >= TRADE_ROWS ? ", the newest" : ""})</h2>${table(["When", "With", "Gave", "Got", "Status", ""], trades, "No trades.")}` : ""}
 <h2>Log</h2>${table(["When", "Action", "By", "What it did"], logRows, "No actions yet.")}`;
+}
+
+// ---------------- Trades (Dec 17) ----------------
+
+/** How many of an account's trades its page lists (the newest). */
+const TRADE_ROWS = 50;
+const HOUR = 3_600_000;
+/** A trade's copy as its record keeps it: "Santa Hat (Sage)". */
+const recordLabel = (def: string, color: string) => copyLabel({ name: itemDef(def)?.name ?? def, colorName: colorName(color) });
+const colorName = (id: string) => ITEM_COLORS.find((c) => c.id === id)?.name ?? id;
+
+/**
+ * An account's kept trades for its page, newest first (TRADE_ROWS): when, with whom (their page), what each gave, where it stands (a reversed
+ * one says so, from the account's log rows), and the trade's own page.
+ */
+async function tradeRows(sql: Sql, userId: string, log: readonly { action: string; detail: string | null }[], now: number): Promise<string[]> {
+  const rows = await sql.all<{ id: string; status: string; created_at: number; ended_at: number | null; updated_at: number; with_id: string; with_name: string | null }>(
+    `SELECT t.id, t.status, t.created_at, t.ended_at, t.updated_at, CASE WHEN t.a = ?1 THEN t.b ELSE t.a END AS with_id, u.name AS with_name
+     FROM trades t LEFT JOIN users u ON u.id = CASE WHEN t.a = ?1 THEN t.b ELSE t.a END
+     WHERE t.a = ?1 OR t.b = ?1 ORDER BY COALESCE(t.ended_at, t.updated_at) DESC, t.id LIMIT ?2`,
+    userId,
+    TRADE_ROWS,
+  );
+  if (!rows.length) return [];
+  const items = await sql.all<{ trade_id: string; from_user: string; def: string; color: string }>(
+    "SELECT trade_id, from_user, def, color FROM trade_items WHERE trade_id IN (SELECT value FROM json_each(?)) ORDER BY rowid",
+    JSON.stringify(rows.map((r) => r.id)),
+  );
+  const reversed = new Set(log.filter((l) => l.action === REVERSE_ACTION && l.detail).map((l) => /^trade ([^:]+):/.exec(l.detail!)?.[1]));
+  return rows.map((r) => {
+    const mine = items.filter((i) => i.trade_id === r.id);
+    const list = (gave: boolean) => esc(mine.filter((i) => (i.from_user === userId) === gave).map((i) => recordLabel(i.def, i.color)).join(", "));
+    const status = r.status === "open" && now - r.updated_at >= TRADES.openHours * HOUR ? "expired" : r.status;
+    const state = reversed.has(r.id) ? `${esc(status)} · <b class="review">reversed</b>` : esc(status);
+    return `<tr><td>${when(r.ended_at ?? r.created_at)}</td><td>${accountLink(r.with_id, r.with_name)}</td><td class="wrap">${list(true)}</td><td class="wrap">${list(false)}</td><td>${state}</td><td><a href="/admin/payments/trade/${esc(r.id)}">Open</a></td></tr>`;
+  });
+}
+
+/** One side of a trade on its page: their Payments page and their Fair play case (where Ban is), and whether they're banned or closed now. */
+const sideCell = (s: ReversalSide) =>
+  s.gone
+    ? esc(DELETED_NAME)
+    : `<a href="/admin/payments/account/${esc(s.id)}">${esc(s.name)}</a> (<a href="/admin/fairplay/case/${esc(s.id)}">Fair play</a>)${s.banned ? ' <b class="banned">banned</b>' : ""}${s.closed ? ' <b class="banned">closed</b>' : ""}`;
+
+/**
+ * A trade's page (`/admin/payments/trade/<id>`): both sides, each copy (its etchings, who gave it, who got it, who holds it now, what
+ * Reverse does with it), Reverse with its reason (greyed with why when nothing can go back), and the reversals already made. Null: no
+ * such trade.
+ */
+async function tradePage(sql: Sql, id: string, note: string | null): Promise<string | null> {
+  const p = await reversalPlan(sql, id);
+  if (!p) return null;
+  const nameOf = (uid: string) => (uid === p.a.id ? p.a.name : p.b.name);
+  const does = (c: ReversalCopy) => {
+    if (c.fate === "back") return `<b>Goes back to ${esc(nameOf(c.from))}</b>`;
+    if (c.fate === "home") return `Stays: it's with ${esc(nameOf(c.from))} already`;
+    if (c.fate === "gone") return "Stays: it was deleted, so it can't come back";
+    if (c.fate === "noGiver") return "Stays: its giver's account was deleted";
+    const later = c.later.map((t) => `<a href="/admin/payments/trade/${esc(t)}">this trade</a>`).join(", ");
+    return `Stays: it's with ${esc(c.holderName ?? DELETED_NAME)} now${later ? `. Reverse ${later} first, then this one again.` : "."}`;
+  };
+  const rows = p.copies.map(
+    (c) =>
+      `<tr><td>${esc(copyLabel(c))}</td><td class="wrap">${esc(c.etchings.map(etchingLabel).join("; ")) || '<span class="muted">none</span>'}</td><td>${esc(nameOf(c.from))}</td><td>${esc(nameOf(c.to))}</td><td>${esc(c.holderName ?? "deleted")}</td><td class="wrap">${does(c)}</td></tr>`,
+  );
+  const back = p.copies.filter((c) => c.fate === "back").length;
+  const about = `${back === 1 ? "1 copy goes" : `${back} copies go`} back to ${back === 1 ? "its giver" : "their givers"}. The reason shows in both accounts' logs and in their data downloads.`;
+  const ask = `Reverse this trade? ${back === 1 ? "1 copy goes" : `${back} copies go`} back to ${back === 1 ? "its giver" : "their givers"}. This can't be undone here.`;
+  const t = p.trade;
+  const past = p.past.map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.by)}</td><td class="wrap">${esc(r.detail ?? "")}</td></tr>`);
+  return `<p><a href="/admin/payments">← Payments</a></p><h1>Trade ${esc(t.id)}</h1>
+${note ? `<div class="card">${esc(note)}</div>` : ""}
+<p class="muted">Started ${when(t.createdAt)} · ${esc(t.status)}${t.endedAt ? ` ${when(t.endedAt)}` : ""} · version ${t.version}</p>
+<div class="card">${sideCell(p.a)} started it, with ${sideCell(p.b)}.</div>
+<h2>What Reverse does</h2>${table(["Copy", "Etchings", "Gave it", "Got it", "Has it now", "Reverse"], rows, "No copies in this trade.")}
+<p class="muted">Trades move only locker copies, so no coins or crates come back. A copy goes back when the account that got it still has it, with its etchings. Worn copies are taken off, and a copy that comes back is taken out of any open trade and waits ${TRADES.receivedDays} days before it can be traded again.</p>
+<h2>Reverse</h2><div class="card">
+<form class="row" method="post" action="/admin/payments/trade/${esc(t.id)}" data-confirm="${esc(ask)}"><input type="hidden" name="action" value="reverse"><input type="hidden" name="request" value="${newId(12)}"><input type="text" name="reason" placeholder="Why you're reversing it" aria-label="Why you're reversing it" required minlength="5" maxlength="300"${p.refusal ? " disabled" : ""}><button class="ban"${p.refusal ? " disabled" : ""}>Reverse trade</button></form>
+<p class="muted">${esc(p.refusal ?? about)}</p>
+<p class="muted">Reversing bans nobody. To ban an account, use Ban on its Fair play page, linked above.</p></div>
+<h2>Reversals</h2>${table(["When", "By", "What it did"], past, "Not reversed.")}`;
 }
 
 // ---------------- Routes ----------------
 
 /**
- * /admin/payments (the lists and Find), /admin/payments/find?q=, /admin/payments/account/<id>[?order=] (one account; POST: its actions);
- * null for other paths. `send`: the refunds' money (index.ts passes stripe.ts refundSender(env): Stripe's where a key is set).
+ * /admin/payments (the lists and Find), /admin/payments/find?q=, /admin/payments/account/<id>[?order=] (one account; POST: its actions),
+ * /admin/payments/trade/<id> (one trade; POST: Reverse); null for other paths. `send`: the refunds' money (index.ts passes stripe.ts refundSender(env): Stripe's where a key is set).
  */
 export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send: SendRefund = standInRefund): Promise<Response | null> {
   const url = new URL(request.url);
@@ -574,6 +662,13 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
   const user = session.user;
   const by = `admin:${user.email!.toLowerCase()}`;
   const acct = url.pathname.match(/^\/admin\/payments\/account\/([A-Za-z0-9_-]{1,64})$/);
+  const trade = url.pathname.match(/^\/admin\/payments\/trade\/([A-Za-z0-9_-]{1,64})$/);
+  if (request.method === "POST" && trade) {
+    // Reverse (trade-reversal.ts reverseTrade), then back to the trade's page with what happened.
+    const form = await request.formData();
+    const note = form.get("action") === "reverse" ? await reverseTrade(sql, by, trade[1]!, { request: form.get("request"), reason: form.get("reason") }, now) : PAY_LINES.unknown;
+    return Response.redirect(`${url.origin}/admin/payments/trade/${trade[1]}?${new URLSearchParams({ note })}`, 303);
+  }
   if (request.method === "POST") {
     // From this page only (the session cookie is SameSite=Lax; the origin is checked too, as fair play's forms are).
     if (!acct) return notFound();
@@ -624,6 +719,10 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
   }
   if (acct) {
     const body = await accountPage(sql, acct[1]!, cleanOrder(url.searchParams.get("order") ?? ""), url.searchParams.get("note"), now);
+    return body === null ? notFound() : adminPage("Payments", body, "payments");
+  }
+  if (trade) {
+    const body = await tradePage(sql, trade[1]!, url.searchParams.get("note"));
     return body === null ? notFound() : adminPage("Payments", body, "payments");
   }
   if (url.pathname === "/admin/payments") return adminPage("Payments", await listPage(sql, url, by, now), "payments");

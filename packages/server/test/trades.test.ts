@@ -4,7 +4,8 @@ import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from
 import { handleAccountApi } from "../src/api.ts";
 import { rateLimited } from "../src/limits.ts";
 import { CAPACITY } from "@chessroyale/core";
-import { applyOp, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
+import { applyOp, deleteItems, ledgerAccount, ledgerCheck, ledgerMismatches, leg, newId } from "../src/ledger.ts";
+import { REVERSAL_LINES, REVERSE_ACTION, reversalOpId, reversalPlan, reverseTrade } from "../src/trade-reversal.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { block, removeFriend } from "../src/friends.ts";
 import {
@@ -568,5 +569,177 @@ describe("the review of #1438 (L1, L2, L3, L5, N2)", () => {
     const u = (await getUser(sql, g.user.id))!;
     await signInWithIdentity(sql, u, "google", "g-eve", { email: "eve@gmail.com" }, T0 + DAY);
     expect(await sql.first("SELECT email, way_in_at FROM users WHERE id = ?", u.id)).toEqual({ email: "eve@gmail.com", way_in_at: T0 + DAY });
+  });
+});
+
+/**
+ * Reversing a trade (Dec 17; trade-reversal.ts; docs/decisions/2026-12-17-trade-reversal.md): an admin puts a trade's copies back. A copy goes
+ * back to its giver when the account that got it still holds it; the rest stay, each with why. One ledger op per press, keyed by the form's
+ * request id; every move guarded on the copy's holder, so the ledger stays balanced and a copy never moves twice.
+ */
+describe("reversing a trade (Dec 17)", () => {
+  const ERIC = "admin:eric@example.com";
+  const why = { reason: "Ann's account was stolen; she emailed support" };
+  /** A trade that went through: open, the offer, both Ready, both confirm at `now`. */
+  async function doneTrade(sql: Sql, a: string, b: string, give: string[], get: string[], now = T0) {
+    const t = await readyTrade(sql, a, b, give, get, now);
+    await confirmTrade(sql, a, t.id, { version: t.version }, ctx(now));
+    expect(await confirmTrade(sql, b, t.id, { version: t.version }, ctx(now))).toMatchObject({ ok: true, done: true });
+    return t;
+  }
+  const logOf = (sql: Sql, user: string) => sql.all<{ at: number; by: string; action: string; detail: string }>("SELECT at, by, action, detail FROM payments_log WHERE user_id = ? ORDER BY id", user);
+  const fates = async (sql: Sql, id: string) => Object.fromEntries((await reversalPlan(sql, id))!.copies.map((c) => [c.item, c.fate]));
+
+  it("both ways: every copy goes back to its giver in one op (worn ones taken off), the ledger agrees, and both accounts' logs say who and why", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann, "santa-hat");
+    const cane = await copy(sql, ann, "candy-cane");
+    const tube = await copy(sql, bo, "gift-tube");
+    const t = await doneTrade(sql, ann, bo, [hat, cane], [tube]);
+    await sql.run("INSERT INTO equipped_items (user_id, slot, item_id) VALUES (?, 'head', ?)", bo, hat);
+    // The preview: each copy, who has it, and that it goes back.
+    const plan = (await reversalPlan(sql, t.id))!;
+    expect(plan.refusal).toBeNull();
+    expect(plan.copies.map((c) => [c.item, c.from, c.to, c.holder, c.fate])).toEqual([
+      [hat, ann, bo, bo, "back"],
+      [cane, ann, bo, bo, "back"],
+      [tube, bo, ann, ann, "back"],
+    ]);
+    expect(plan.copies[0]).toMatchObject({ name: "Santa Hat", colorName: "Red" });
+    const at = T0 + DAY;
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "req-one-0001", ...why }, at)).toBe(REVERSAL_LINES.done(3, 0));
+    expect([await owner(sql, hat), await owner(sql, cane), await owner(sql, tube)]).toEqual([ann, ann, bo]);
+    expect(await sql.first("SELECT 1 FROM equipped_items WHERE item_id = ?", hat)).toBeNull();
+    // One op: a leg out and a leg in for each copy, reason trade-reversal, from the trade. The returned copies wait as traded ones do.
+    const legs = await sql.all<{ reason: string; source_id: string; delta: number }>("SELECT reason, source_id, delta FROM ledger WHERE op_id = ?", reversalOpId(t.id, "req-one-0001"));
+    expect(legs).toHaveLength(6);
+    expect(legs.every((l) => l.reason === "trade-reversal" && l.source_id === t.id)).toBe(true);
+    expect((await sql.first<{ got_at: number }>("SELECT got_at FROM items WHERE id = ?", hat))!.got_at).toBe(at);
+    expect(await ledgerMismatches(sql, ann)).toEqual([]);
+    expect(await ledgerMismatches(sql, bo)).toEqual([]);
+    expect(await ledgerCheck(sql, 10)).toEqual([]);
+    // Logged on both accounts: who, what moved, why (the day of a kept row only: no time of day in the detail).
+    const detail = `trade ${t.id}: 3 back (Santa Hat (Red), Candy Cane (Red), Gift-Wrap Tube (Red)). Why: ${why.reason}`;
+    expect(await logOf(sql, ann)).toEqual([{ at, by: ERIC, action: REVERSE_ACTION, detail }]);
+    expect(await logOf(sql, bo)).toEqual([{ at, by: ERIC, action: REVERSE_ACTION, detail }]);
+    expect((await reversalPlan(sql, t.id))!.past).toEqual([{ at, by: ERIC, detail }]);
+  });
+
+  it("twice is once: the same form again moves nothing; a new press finds every copy home; two presses at once move each copy once", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann);
+    const t = await doneTrade(sql, ann, bo, [hat], []);
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "req-twice-01", ...why }, T0 + DAY)).toBe(REVERSAL_LINES.done(1, 0));
+    // The same form sent again (a retry, a double press): its op is there, nothing more.
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "req-twice-01", ...why }, T0 + DAY + 1)).toBe(REVERSAL_LINES.already);
+    // A new press: the hat is home, so Reverse is greyed and refuses.
+    expect(await fates(sql, t.id)).toEqual({ [hat]: "home" });
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "req-twice-02", ...why }, T0 + DAY + 2)).toBe(REVERSAL_LINES.nothing);
+    expect(await legsOf(sql, reversalOpId(t.id, "req-twice-02"))).toBe(0);
+    expect((await logOf(sql, ann)).length).toBe(1);
+
+    // Two presses at once on another trade (two tabs): one moves the copy, the other moves nothing.
+    const cane = await copy(sql, ann, "candy-cane");
+    const u = await doneTrade(sql, ann, bo, [cane], [], T0 + 2 * DAY);
+    const [x, y] = await Promise.all([
+      reverseTrade(sql, ERIC, u.id, { request: "req-race-001", ...why }, T0 + 3 * DAY),
+      reverseTrade(sql, ERIC, u.id, { request: "req-race-002", ...why }, T0 + 3 * DAY),
+    ]);
+    expect([x, y].filter((m) => m === REVERSAL_LINES.done(1, 0))).toHaveLength(1);
+    expect([REVERSAL_LINES.changed, REVERSAL_LINES.nothing]).toContain([x, y].find((m) => m !== REVERSAL_LINES.done(1, 0)));
+    expect((await legsOf(sql, reversalOpId(u.id, "req-race-001"))) + (await legsOf(sql, reversalOpId(u.id, "req-race-002")))).toBe(2);
+    expect(await owner(sql, cane)).toBe(ann);
+    expect(await ledgerCheck(sql, 10)).toEqual([]);
+  });
+
+  it("partial: a copy deleted since stays, one moved on stays (reverse the later trade first, then this one again), the rest go back", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo, cy] = ids as [string, string, string];
+    await befriend(sql, ann, bo);
+    await befriend(sql, bo, cy);
+    const hat = await copy(sql, ann, "santa-hat");
+    const cane = await copy(sql, ann, "candy-cane");
+    const tube = await copy(sql, ann, "gift-tube");
+    const t1 = await doneTrade(sql, ann, bo, [hat, cane, tube], []);
+    // Bo deletes the cane, and once the hat may be traded again (TRADES.receivedDays) sends it on to Cy.
+    await deleteItems(sql, (await ledgerAccount(sql, bo))!, [cane], T0 + DAY);
+    const later = T0 + (TRADES.receivedDays + 1) * DAY;
+    const t2 = await doneTrade(sql, bo, cy, [hat], [], later);
+    const plan = (await reversalPlan(sql, t1.id))!;
+    expect(Object.fromEntries(plan.copies.map((c) => [c.item, c.fate]))).toEqual({ [hat]: "moved", [cane]: "gone", [tube]: "back" });
+    expect(plan.copies.find((c) => c.item === hat)).toMatchObject({ holder: cy, holderName: "Cy", later: [t2.id] });
+    // Reverse: only the tube goes back; the log says what stayed and why.
+    expect(await reverseTrade(sql, ERIC, t1.id, { request: "req-part-001", ...why }, later + DAY)).toBe(REVERSAL_LINES.done(1, 2));
+    expect([await owner(sql, hat), await owner(sql, cane), await owner(sql, tube)]).toEqual([cy, null, ann]);
+    expect((await logOf(sql, ann))[0]!.detail).toBe(
+      `trade ${t1.id}: 1 back (Gift-Wrap Tube (Red)); 2 stayed (Santa Hat (Red): with someone else now, Candy Cane (Red): deleted). Why: ${why.reason}`,
+    );
+    // The later trade reversed: the hat back to Bo. Then this one again: the hat back to Ann; the tube is home, the cane gone.
+    expect(await reverseTrade(sql, ERIC, t2.id, { request: "req-part-002", ...why }, later + 2 * DAY)).toBe(REVERSAL_LINES.done(1, 0));
+    expect(await owner(sql, hat)).toBe(bo);
+    expect(await fates(sql, t1.id)).toEqual({ [hat]: "back", [cane]: "gone", [tube]: "home" });
+    expect(await reverseTrade(sql, ERIC, t1.id, { request: "req-part-003", ...why }, later + 3 * DAY)).toBe(REVERSAL_LINES.done(1, 2));
+    expect(await owner(sql, hat)).toBe(ann);
+    expect((await reversalPlan(sql, t1.id))!.past).toHaveLength(2);
+    for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u)).toEqual([]);
+    expect(await ledgerCheck(sql, 10)).toEqual([]);
+  });
+
+  it("a forged copy goes back with its etchings, and leaves the taker's open trade with someone else (a new version, Ready cleared); a banned taker's copies come back too", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo, cy] = ids as [string, string, string];
+    await befriend(sql, ann, bo);
+    await befriend(sql, bo, cy);
+    const hat = await copy(sql, ann);
+    const t = await doneTrade(sql, ann, bo, [hat], []);
+    const later = T0 + (TRADES.receivedDays + 1) * DAY;
+    // Bo puts the hat in a trade with Cy, both Ready; then forges it (an etching of his own on it).
+    const open = await readyTrade(sql, bo, cy, [hat], [], later);
+    await sql.run("UPDATE items SET forged_at = ? WHERE id = ?", later + 1, hat);
+    await sql.run("INSERT INTO etchings (id, item_id, etching, slot, tier, count, made_at) VALUES ('etch-1', ?, 'pawns', 1, 'gold', 4, ?)", hat, later + 1);
+    // Banned since (fair play's Ban): the reversal doesn't care.
+    await sql.run(`INSERT INTO fairplay_cases (${CASE_COLS}) VALUES (${CASE_VALS})`, bo, "banned");
+    const plan = (await reversalPlan(sql, t.id))!;
+    expect(plan.b).toMatchObject({ id: bo, banned: true });
+    expect(plan.copies[0]).toMatchObject({ fate: "back", etchings: [{ id: "etch-1", etching: "pawns", tier: "gold", count: 4 }] });
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "req-forge-01", ...why }, later + 2)).toBe(REVERSAL_LINES.done(1, 0));
+    expect(await owner(sql, hat)).toBe(ann);
+    expect(await sql.first("SELECT item_id FROM etchings WHERE id = 'etch-1'")).toEqual({ item_id: hat });
+    // Bo's open trade with Cy lost the hat: a new version, nobody Ready.
+    const seen = (await oneTrade(sql, cy, open.id, later + 3))!.trade;
+    expect(seen).toMatchObject({ version: open.version + 1, get: [], ready: { me: false, them: false } });
+    expect(await ledgerCheck(sql, 10)).toEqual([]);
+  });
+
+  it("refused before anything moves: a trade that didn't go through, no reason, a form with no request id, no such trade; a deleted giver's copies stay", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann);
+    // Open (both Ready, not confirmed), then canceled.
+    const open = await readyTrade(sql, ann, bo, [hat], []);
+    expect((await reversalPlan(sql, open.id))!.refusal).toBe(REVERSAL_LINES.notDone("open"));
+    expect(await reverseTrade(sql, ERIC, open.id, { request: "req-open-001", ...why }, T0)).toBe(REVERSAL_LINES.notDone("open"));
+    await cancelTrade(sql, ann, open.id, T0);
+    expect(await reverseTrade(sql, ERIC, open.id, { request: "req-open-002", ...why }, T0)).toBe(REVERSAL_LINES.notDone("canceled"));
+    const t = await doneTrade(sql, ann, bo, [hat], [], T0 + 1);
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "req-why-0001", reason: "  bad " }, T0 + 2)).toBe(REVERSAL_LINES.why);
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "short", ...why }, T0 + 2)).toBe(REVERSAL_LINES.stale);
+    expect(await reverseTrade(sql, ERIC, t.id, { request: null, ...why }, T0 + 2)).toBe(REVERSAL_LINES.stale);
+    expect(await reverseTrade(sql, ERIC, "no-such-trade", { request: "req-none-001", ...why }, T0 + 2)).toBe(REVERSAL_LINES.notFound);
+    expect(await owner(sql, hat)).toBe(bo);
+    expect(await sql.first("SELECT 1 FROM ledger WHERE reason = 'trade-reversal'")).toBeNull();
+    expect(await logOf(sql, ann)).toEqual([]);
+    // Ann deletes her account: the hat has no giver to go back to, so it stays with Bo and Reverse refuses.
+    await deleteAccount(sql, (await getUser(sql, ann))!, T0 + 3);
+    const plan = (await reversalPlan(sql, t.id))!;
+    expect(plan.a).toMatchObject({ gone: true });
+    expect(plan.copies.map((c) => c.fate)).toEqual(["noGiver"]);
+    expect(await reverseTrade(sql, ERIC, t.id, { request: "req-gone-001", ...why }, T0 + 4)).toBe(REVERSAL_LINES.nothing);
+    expect(await owner(sql, hat)).toBe(bo);
   });
 });

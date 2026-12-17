@@ -497,6 +497,20 @@ export function moveStatements(
   };
   const also = (ours: { sql: string; params: unknown[] }): Stmt[] => [
     stmt(`UPDATE trades SET status = 'done', a_ok = version, b_ok = version, ended_at = ?, updated_at = ?, nonce = ? WHERE id = ? AND ${ours.sql}`, now, now, nonce, t.id, ...ours.params),
+    ...takeOutOfOpenTrades(ids, t.id, now, nonce, ours),
+  ];
+  return moveCopiesStatements({ id: tradeOpId(t), reason: "trade", source: t.id, now, when, also }, accounts, moves, nonce);
+}
+
+/**
+ * Copies that just moved (`ids`, their ids as one JSON list) taken out of every other open trade still fresh (never `except`, the trade
+ * that moved them): each such trade gets a new version, so its Ready and confirmations clear, and loses those copies' rows. For the batch
+ * that moves them, after its ledger op's first leg: each statement runs only if that op is this attempt's (`ours`), and `nonce` marks the
+ * trades the first statement changed, so the rows go only from those. A trade's move (moveStatements) and an admin's reversal
+ * (trade-reversal.ts) both use it.
+ */
+export function takeOutOfOpenTrades(ids: string, except: string, now: number, nonce: string, ours: { sql: string; params: unknown[] }): Stmt[] {
+  return [
     stmt(
       // (Only open trades still fresh: one past TRADES.openHours that the schedule hasn't marked yet stays ended, never revived by a
       // new `updated_at`: the review's L1.)
@@ -505,19 +519,18 @@ export function moveStatements(
       nonce,
       now,
       now - TRADES.openHours * HOUR,
-      t.id,
+      except,
       ids,
       ...ours.params,
     ),
     stmt(
       `DELETE FROM trade_items WHERE trade_id <> ? AND item_id IN (SELECT value FROM json_each(?)) AND trade_id IN (SELECT id FROM trades WHERE status = 'open' AND nonce = ?) AND ${ours.sql}`,
-      t.id,
+      except,
       ids,
       nonce,
       ...ours.params,
     ),
   ];
-  return moveCopiesStatements({ id: tradeOpId(t), reason: "trade", source: t.id, now, when, also }, accounts, moves, nonce);
 }
 
 /** A trade's ledger op: its id and the version both confirmed (a later version, after a change, is another op). */
