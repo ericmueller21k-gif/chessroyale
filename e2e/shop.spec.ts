@@ -2115,7 +2115,11 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, six cards a
         const bad: string[] = [];
         for (const sel of [".shop-price", ".shop-card-art", "strong"]) {
           const r = c.querySelector(sel)!.getBoundingClientRect();
-          if (r.left < b.left - 4 || r.right > b.right + 4) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
+          if (r.left < b.left || r.right > b.right) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
+          // (A box can sit inside its card while its longest word pokes out of it: the words themselves, each line's box. Dec 17.)
+          const words = document.createRange();
+          words.selectNodeContents(c.querySelector(sel)!);
+          for (const w of words.getClientRects()) if (w.left < b.left || w.right > b.right) bad.push(`${c.getAttribute("data-offer")} ${sel}'s words past its card`);
         }
         if (b.bottom > innerHeight + 0.5) bad.push(`${c.getAttribute("data-offer")} below the window (${Math.round(b.bottom)})`);
         return bad;

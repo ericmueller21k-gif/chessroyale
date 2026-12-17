@@ -7125,7 +7125,7 @@ body:has(.gk-command) > .dk-plus {
       height: 74px;
     }
     .shop-cards .shop-card strong {
-      font-size: 15px;
+      font-size: 14px;
     }
     .shop-cards .shop-card-line {
       font-size: 12px;
@@ -9221,6 +9221,10 @@ body:has(.gk-command) > .dk-plus {
 /* (A crate's series, "Series 001", on its own line under its name.) */
 .crate-series {
   display: block;
+}
+/* (Under a title, whose lines touch (line-height 1): room for the name's descenders, the "g" of "Spring" under "#1". Dec 17.) */
+.ff-title .crate-series {
+  margin-top: 4px;
 }
 .crate-row-text strong {
   font-family: "Press Start 2P", ui-monospace, monospace;
