@@ -21,6 +21,10 @@
   - **Self-check before you report.** Open every still you made and check it against the brief's numbers (inside the
     screen, the order, counts). If anything is clipped, overlapping, missing or out of order, fix it first. A defect the
     director finds costs a whole extra round.
+- **Two caps the PR opener refuses (Dec 17: 4 of 5 helpers hit one):** a decision note in `docs/decisions/` is at most 250 words
+  (aim about 120: Eric's words, what changed, the calls made; details go on the area page): check with `wc -w` before you
+  report. No new image under `docs/` (check.yml refuses it): push stills to a separate never-merged branch `<your branch>-stills`,
+  folder `stills/`, and name the commit in your report.
 - Ports: 8797, 9229, 9331, 8788, 8811 may be taken; use others (and `--inspector-port`). Free a port you started with
   `fuser -k PORT/tcp`; never kill PIDs. Don't list processes, inspect /proc or the environment, print environment
   variables, read auth or config files, or call session or agent tools. Never force-push, rebase or push empty commits.

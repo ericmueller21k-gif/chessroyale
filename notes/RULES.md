@@ -392,3 +392,5 @@ Paste into every helper brief, under "Before you start":
 - **Watchers run with `timeout: 7200000`** (Dec 14): the background default is 30 min, shorter than a full e2e run plus the deploy, so three watchers died before main reported.
 
 - **Rerun-cleared failures on main (Dec 15; Eric: "I don't know. I don't care", so director's call).** No gate change: a failure that clears on "Re-run failed jobs" does not turn main red. Instead the director reads the e2e summary's "Failed on an earlier attempt, cleared by a rerun" list on every main run, and each test on it goes in the queue as a bug to fix at its cause, like a flaky one.
+
+- (Dec 17) Every create_session brief, inline or not, ends with: "Read `git show origin/claude/director-notes:notes/briefs/rules-common.md` and keep it." Inline briefs that skipped it left 4 of 5 helpers over the decision-note cap or with stills under docs/, each costing a round.
