@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 ~02:16Z: #1441 delta review done, final fixes in (head e0907b40); part 2 started
+Delta review: 5/6 fixes right; the Low (seat reclaimed mid-half got the bot's move) fixed with half.byBot + a test; etchStored nit. Builder and reviewers archived. Waiting on CI for e0907b40 (full-e2e), then merge on green with 0 flaky. Part 2 (screens) started: session_01JuCWRuSnHStZCFw848mb4Q (Opus high), branch claude/scoresheets-screens from scoresheets-core, brief notes/briefs/scoresheets-build-2.md.
+
 ## Dec 17 ~02:00Z: #1441 review in, fixes sent to the builder
 M1 Squads credited a seat-bot's moves to the idle person (farmable); M2 deleteItems scans etchings; L1 lobby key stores etch for all; L2 repeated replace name; L3 my call: ANY ban voids counts (evasion too). Nits too. Reviewer archived. Next: builder pushes, then one delta re-review, then merge on green.
 
