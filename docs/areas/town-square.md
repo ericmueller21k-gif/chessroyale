@@ -539,9 +539,16 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   as each shoe lands, 45 ms a square) and Pen Pony (a wooden clip-clop on landing) are steps. All are files made in code by
   `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp (a hop as it lands, a chirp
   every other square), Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the Paper Crane joined on Dec 6 (Eric: "I thought the cricket had a
-  noise"; [2026-12-06-ride-sounds-five.md](../decisions/2026-12-06-ride-sounds-five.md)). Rides still to get a sound are on the test's
-  `SOUND_TO_MAKE` list. The test holds every ride's file under the loudest Eric
-  has OK'd, with nothing over 6 kHz but the sled's bells.
+  noise"; [2026-12-06-ride-sounds-five.md](../decisions/2026-12-06-ride-sounds-five.md)). The five crate riders (Shopping Cart, Robo Vac,
+  Magic Carpet, Skateboard, Rocket) joined on Dec 17 as loops (Eric: "every riding thing has a sound";
+  [2026-12-17-ride-sounds-every.md](../decisions/2026-12-17-ride-sounds-every.md)). Four were remade the same day after Eric listened:
+  the Magic Carpet is a sparkly cloud of high bells and glitter over a soft pad, the Rocket a retro spaceship's engine throbbing
+  "wow, wow" twice a second, the Skateboard a bright whir of bearings over a light roll, and the Robo Vac an airy suction rush and
+  motor whine, 4 dB under the others. Each has two takes (`ride-sounds.ts --variants`); Eric's picks: "vacuum and skateboard B, rocket A, Magic Carpet A."
+  `packages/app/public/sounds/rides/CREDITS.md` describes every ride's sound. **No ride can ship silent:** every ride is in
+  `RIDE_ITEM_DEFS` (crates.ts), whose ids are `RideId`, and `RIDE_SOUND.rides` must have an entry for each one, or the typecheck
+  fails. A new ride gets its sound in the same change. The test holds every ride's file under the loudest Eric has OK'd, with nothing
+  over 6 kHz but the sled's bells.
   Tests: `test/ride-sound.test.ts`; `e2e/town-looks.spec.ts`, "rides (Oct 31; …)", its end.
   Test hook: `__townRide()` (yours: its ride, color and size, ready, the
   animation, frame and view the last frame drew, which way it faced, your box, foot and head on screen, your step's time, your trail's
@@ -638,12 +645,18 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 ## Inside a shop (Nov 2, round 1)
 
 **Figures sharp (Dec 9, Eric's rule: docs/rules/eric.md):** every figure the room draws (your pawn, its ride, a boss, the keepers, a
-crew, party mates) is smoothed only when it's drawn smaller than its pixels on the screen's own (`town/sharp.ts` `smoothDown(cssPxAPixel,
-DPR)`; room scenes get the room's `dpr` in `FxDraw`); bigger, nearest. Until Dec 9 the rooms smoothed one drawn under 1.5 times its size
-in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window. `__shopRide()` gives your figure's `box` and `scale`
+crew, party mates) is drawn nearest down to half its pixels on the screen's own and smoothed only below that (`town/sharp.ts`
+`SHARP_DOWN`, 0.5, through `smoothDown(cssPxAPixel, DPR)`; room scenes get the room's `dpr` in `FxDraw`). The street's figures read the
+same constant in their shader (world/engine.ts `SPRITE_FS`, `SHARP_DOWN` its define), which picks the texture's level itself. Until Dec 9
+the rooms smoothed one drawn under 1.5 times its size in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window; until
+Dec 17 one drawn just under its size (the street zoomed out on that window, 0.94x) was filtered and blurred.
+[2026-12-17-figures-sharp-down-to-half.md](../decisions/2026-12-17-figures-sharp-down-to-half.md). The street's `__townYouPic()` gives the
+picture your figure was drawn from and `px` (device pixels a pixel of it); guard: `e2e/town-street-render.spec.ts`, "your pawn and its ride
+drawn sharp on the street when drawn a little smaller than their pixels" (it also checks that the ride's frame holds your pawn as sharp
+as its picture: `rides.ts` `frame` puts an upright pawn on whole pixels and copies it nearest, Dec 17). In a room, `__shopRide()` gives your figure's `box` and `scale`
 (screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
 sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
-The room's pieces are its pixel art, always nearest: `drawUp` sets it for each piece, and `drawFig` turns smoothing off after every figure
+The room's pieces are its pixel art, always nearest: `drawUp` sets it for each piece, and `drawFig` turns smoothing off before and after every figure
 (Dec 13: the town shop's shoppers left it on and the boards table blurred). `__shopStill().upsSmooth` counts pieces drawn smoothed (always
 0; guard: `e2e/board-colors.spec.ts`, the board keeper's test). [2026-12-13-room-pieces-nearest.md](../decisions/2026-12-13-room-pieces-nearest.md).
 
@@ -1071,7 +1084,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 
 - **Front** (`shop-front.ts`; Dec 12, 151 x 172 in a player's town, 132 wide in an admin's): an emerald storefront with a gold "SHOP" sign on a
   false front, a pilaster at each end, bunting under the cornice (red, gold, white and blue pennants), five windows a floor, two lit display
-  windows (crates, a boss crate, a pawn in a top hat, coins), open double doors with an "OPEN" card and a "NEW" sidewalk sign by them. It
+  windows (crates, a boss crate, a pawn in a top hat, coins), open double doors with an "OPEN" card (the "NEW" sign painted by them
+  until Dec 17: below, "Out front"). It
   stands on Colosseum Row's north side west of Boingo's Funhouse, in the place of two of that row's look-alikes, the shop's own and the
   one on its left (`rows.ts` `RowSide.shop`, `LookSpec.store`: one front over both spans, so no other front moves), and steps
   `TOWN_FEEL.shopStep` (0.15) squares forward of the row (`street.ts`). Its lights are its sign's letters, the shop's back wall, its
@@ -1088,7 +1102,24 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   Since Dec 17 the seasonal stall's corner is the walrus's forge (the `forge` piece, its fire four frames), and the walrus
   (`characters/walrus.ts`) is the room's second keeper (`TOWN_SHOP.aside`, "Forge", on squares 7-8 of row 2, talked to from row 3): his card is
   the Forge window ([scoresheets.md](scoresheets.md)).
-- Test hooks: `__townAt("shop")`, `__shopShop()`. e2e `town-street.spec.ts` ("the shop on Colosseum Row"), `board-colors.spec.ts` ("the town shop's board keeper"). [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
+- **Out front** (Dec 17; [2026-12-17-shop-front-penguin.md](../decisions/2026-12-17-shop-front-penguin.md)):
+  - **The sign:** a "BIG SALE" A-frame (`houses/sale-sign.ts`), a prop of its own kind (`sign`, `world.ts SALE_SIGN_PROP`) on the sidewalk
+    west of the door, `TOWN_FEEL.saleSignIn` in from the front's west end. It's walked round like a lamp, and a tap on its square is the shop's.
+  - **The sign pawn:** a pawn in a penguin suit holding a "SALE" sign on a stick (`characters/sidekicks/shoppenguin.ts`, baked as the
+    keepers are: sheets `shoppenguin`, and `shoppenguinleft` for facing left, whose sign still reads the right way). `town/shop-penguin.ts`
+    (pure, seeded) paces him along the sidewalk from one end of the front to the other (`penguinIn` in from each end, `penguinOut` toward the
+    street, `penguinPace` squares a second), rests `penguinStopMs` between walks, and tosses his sign (the sheet's `wave` row: a dip, the
+    throw, a quarter turn a frame, the catch) at the first stop after his next trick is due (`penguinTrickMs`, 10 to 20 s apart). The
+    world engine draws him (`engine3d.ts drawPenguin`) at a pawn's size (his body `sidekickSquares` tall) with a pawn's shadows. He's
+    scenery: not a `Person`, so no tag, card, taps, chat or presence, and the old renderer doesn't draw him. `__town3d().penguin` gives his foot,
+    facing, animation and time into it.
+  - **On the minimap:** a block like a home's (`minimap.ts MAP_SHOP`; drawn at both edges, as its lot runs across the east-west seam), and
+    on the large map the bar's shop bag in a ring (`TownMap.tsx ShopIcon`, held inside the map's edge). A tap on it walks you to the shop's
+    door with no card (`walkHome("shop")`).
+  - Stills: sent to Eric with PR (every key size, the street and the large map); not kept in the repo (check.yml keeps images out of docs/).
+- Test hooks: `__townAt("shop")`, `__shopShop()`, `__town3d().penguin`. e2e `town-street.spec.ts` ("the shop on Colosseum Row": also the
+  large map's bag and his pacing), `board-colors.spec.ts` ("the town shop's board keeper"). Unit `town-shop.test.ts` ("out front").
+  [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
 
 ## Chandy's Swamp (Nov 16; an admin's town only, as Chandy is admins first)
 
@@ -1388,7 +1419,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     until then an element moved by a transform). The map button (`TownChatTools`) turns it off and on,
     stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
     chip portrait, the park (a small chessboard) and Colosseum icons, your dot; no names); a tap anywhere closes it; a tap on the park's
-    icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)). A tap on a boss's portrait or its home's
+    icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)); the shop is a
+    block, and its bag on the large map walks you to its door (Dec 17: "The shop", "Out front"). A tap on a boss's portrait or its home's
     block (within 2 squares of its middle, the nearest) also walks you to that home as a tap on it in the town would, by its door, with
     no card (Nov 11, `walkHome`; [2026-11-11-map-walk.md](../decisions/2026-11-11-map-walk.md)). The chips and `pick` keep off its box
     (`MAP_BOX`).

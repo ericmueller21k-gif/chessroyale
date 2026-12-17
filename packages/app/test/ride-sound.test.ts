@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { ITEM_DEFS, RIDE_SOUND, hunchessBase, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
+import { existsSync, readFileSync } from "node:fs";
+import { CRATE_RIDES, ITEM_DEFS, RIDE_SOUND, hunchessBase, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
 
 // The audio graph, faked (as music.test.ts fakes it): what was started, and every move of the loop's gain and speed.
 type Call = [string, ...number[]];
@@ -134,8 +134,8 @@ afterEach(() => {
 });
 
 describe("a ride's moving sound", () => {
-  it("each listed ride's loop is fetched once, from /sounds/rides/<id>.wav; a ride with no entry never is", () => {
-    warmRideSound("shopping-cart");
+  it("each listed ride's loop is fetched once, from /sounds/rides/<id>.wav; an item with no entry never is", () => {
+    warmRideSound("pirate-hat");
     expect(sound.asked).toEqual(["/sounds/rides/sawyer-dozer.wav", "/sounds/rides/boingo-pogo.wav", "/sounds/rides/ginger-sled.wav"]);
   });
 
@@ -155,7 +155,7 @@ describe("a ride's moving sound", () => {
   });
 
   it("a ride with no entry, or on foot, stays silent", () => {
-    move("shopping-cart", 300);
+    move("pirate-hat", 300);
     move(null, 300);
     expect(ctx.sources).toEqual([]);
   });
@@ -420,7 +420,7 @@ describe("the pogo's boings: one a step, on the hop (Eric, Nov 15: \"from one sq
   it("on foot, another ride (the dozer's loop is by frames, not steps) or one with no sound: no boing", () => {
     walk(3, null);
     walk(3, "sawyer-dozer");
-    walk(3, "shopping-cart");
+    walk(3, "pirate-hat");
     expect(ctx.sources).toEqual([]);
   });
 
@@ -448,8 +448,10 @@ describe("the pogo's boings: one a step, on the hop (Eric, Nov 15: \"from one sq
 
 describe("a ride's HunChess colorway sounds as its ride (Eric, Nov 22: the gold pogo had no boing)", () => {
   it("every ride with a sound: its -hunchess item maps to it, and items with no colorway keep their own id", () => {
-    for (const id of Object.keys(RIDE_SOUND.rides)) expect(rideSoundId(`${id}-hunchess`), id).toBe(id);
+    // (The crate riders have no colorway: CRATE_RIDES.)
+    for (const id of Object.keys(RIDE_SOUND.rides).filter((id) => !CRATE_RIDES.includes(id))) expect(rideSoundId(`${id}-hunchess`), id).toBe(id);
     expect(rideSoundId("boingo-pogo")).toBe("boingo-pogo");
+    expect(rideSoundId("shopping-cart")).toBe("shopping-cart");
     expect(rideSoundId(null)).toBeNull();
   });
 
@@ -473,13 +475,7 @@ describe("a ride's HunChess colorway sounds as its ride (Eric, Nov 22: the gold 
  * Every ride sounds (Eric, Dec 2: "get sound bites for all the [riders] that don't have any yet"; docs/decisions/2026-12-02-ride-sounds-all.md).
  * Each file is read as the game plays it and held to the loudest Eric has OK'd, with nothing harsh above 6 kHz.
  */
-describe("every ride has a sound (Dec 2)", () => {
-  /**
-   * Rides that may ship silent; their sounds are still to make (Eric, Dec 5: "When I said all of them need sound, that just means,
-   * like, that we just need to remember to get those added to the game"). This list is the reminder: take a ride off it when its
-   * sound is wired. docs/decisions/2026-12-05-ride-sounds-reminder.md.
-   */
-  const SOUND_TO_MAKE = ["shopping-cart", "robot-vacuum", "magic-carpet", "skateboard", "rocket"];
+describe("every ride has a sound (Dec 2; Dec 17: no ride ships silent)", () => {
   const RIDES = ITEM_DEFS.filter((d) => d.slot === "ride" && !hunchessBase(d.id)).map((d) => d.id);
   /**
    * The loudest Eric has OK'd, measured from the files (dBFS): the Dozer's RMS -20.1 and peak -3.8, the pogo's RMS -19.9 and loudest
@@ -521,11 +517,15 @@ describe("every ride has a sound (Dec 2)", () => {
   }
   const energy = (x: Float64Array) => x.reduce((s, v) => s + v * v, 0);
 
-  it("every ride in crates.ts has an entry in RIDE_SOUND, or is on the to-make list", () => {
-    expect(RIDES.length).toBeGreaterThan(15);
-    expect(RIDES.filter((id) => !RIDE_SOUND.rides[id] && !SOUND_TO_MAKE.includes(id)), "rides with no sound").toEqual([]);
-    expect(SOUND_TO_MAKE.filter((id) => !RIDES.includes(id) || RIDE_SOUND.rides[id]), "still to make, yet no ride or already wired").toEqual([]);
+  // (Eric, Dec 17: "every riding thing has a sound". The typecheck already refuses a ride with no RIDE_SOUND entry (it's keyed by
+  // `RideId`); this reads the same from the items as the game has them, colorways too, and each one's file.)
+  it("every ride in crates.ts, and every HunChess colorway, has an entry in RIDE_SOUND and its sound to play", () => {
+    expect(RIDES.length).toBeGreaterThan(20);
+    expect(RIDES.filter((id) => !RIDE_SOUND.rides[id]), "rides with no sound").toEqual([]);
+    expect(ITEM_DEFS.filter((d) => d.slot === "ride" && !RIDE_SOUND.rides[rideSoundId(d.id)!]).map((d) => d.id), "worn rides with no sound").toEqual([]);
     expect(Object.keys(RIDE_SOUND.rides).filter((id) => !RIDES.includes(id)), "a sound for no ride").toEqual([]);
+    for (const [id, s] of Object.entries(RIDE_SOUND.rides))
+      if (!(s.kind === "loop" && s.synth)) expect(existsSync(new URL(`../public/sounds/rides/${id}.wav`, import.meta.url)), `${id}: its file`).toBe(true);
   });
 
   it("every ride's file is there in the game's shape, no louder than the loudest Eric has OK'd, with nothing harsh over 6 kHz", () => {
