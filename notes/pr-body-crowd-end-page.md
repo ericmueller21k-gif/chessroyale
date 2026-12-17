@@ -23,3 +23,7 @@ From the Crowd playtest of Dec 17 (`claude/playtest-crowd-stills`, REPORT.md), f
 
 **Tests run locally:** results-rows unit test (8 passed), `npm run typecheck`, and both resign tests above (passed).
 Coordinated: end-screen.css changes only the headline's two font-size lines, not the coin strip (`claude/end-page-sizes`).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRurJtt7MLUh21HoqM6
