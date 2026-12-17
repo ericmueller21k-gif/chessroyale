@@ -530,8 +530,9 @@ test.describe(() => {
       expect(paint.pictures.files, "files fetched").toBe(pngs.length);
       expect(paint.pictures.files, "files fetched").toBeGreaterThan(20);
       expect(pngs.filter((n) => n.includes(kind === "admin" ? ".player." : ".admin.")), "files only the other town draws").toEqual([]);
-      // (The ladder's fourteen; an admin's town has Rivet's and Tick's too, the admins-first bosses' kids.)
-      expect(pngs.filter((n) => n.startsWith("sidekick-")).length, "the sidekicks' frames: a file each").toBe(kind === "admin" ? 16 : 14);
+      // (The ladder's fourteen and the shop's penguin, both ways (Dec 17); an admin's town has Rivet's and Tick's too, the admins-first bosses' kids.)
+      expect(pngs.filter((n) => n.startsWith("sidekick-")).length, "the sidekicks' frames: a file each").toBe(kind === "admin" ? 18 : 16);
+      expect(pngs.filter((n) => n.startsWith("sidekick-shoppenguin")).length, "the shop's penguin, both ways").toBe(2);
       expect(pngs.filter((n) => n.startsWith("sidekick-timber.")).length, "Rivet's, Timber's kid").toBe(kind === "admin" ? 1 : 0);
       expect(paint.atlas.unkept, "pictures the atlas couldn't keep").toBe(0);
       // (Nov 28, phase 3: one painting a roof, and the darker step in the shader, not a second copy of every wall. A player's town's own
