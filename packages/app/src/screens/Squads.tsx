@@ -67,6 +67,9 @@ function SquadsResigned({ client, actions }: { client: SquadsClient; actions: Sq
   );
 }
 
+/** The squads before they form: eight of them, every seat empty (the waiting room's box keeps their size from the start). */
+const EMPTY_SQUADS: { id: number; seats: (string | null)[] }[] = Array.from({ length: SQUADS.squadCount }, (_, id) => ({ id, seats: Array<string | null>(SQUADS.squadSize).fill(null) }));
+
 export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient; onCancel: () => void; onAway?: () => void }) {
   const now = useNow(250);
   const lobby = client.lobby;
@@ -118,24 +121,25 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         <i style={{ width: `${(100 * (filled ? size : people.length)) / size}%` }} />
       </div>
       <div class="fd-queue-panel">
-        {squads ? (
-          <div class="sq-squads-grid">
-            {squads.map((sq) => (
+        {/* (The seats and the squads share one box, each drawn in it all along and the other hidden, so the box is the larger of the two and
+            nothing moves when the squads form: Eric's rule, nothing shifts. Before they form, the squads are eight empty ones.) */}
+        <div class={`sq-room${squads ? " formed" : ""}`}>
+          <div class="sq-squads-grid" aria-hidden={squads ? undefined : "true"}>
+            {(squads ?? EMPTY_SQUADS).map((sq) => (
               <div key={sq.id} class={`sq-squad-box${sq.seats.includes(me ?? "") ? " you" : ""}`} style={{ "--sq": squadColour(sq.id) }}>
                 <SquadTag id={sq.id} you={sq.seats.includes(me ?? "")} />
-                <div class="sq-squad-seats">{sq.seats.map((id) => pawn(id))}</div>
+                <div class="sq-squad-seats">{sq.seats.map((id, i) => (id ? pawn(id) : <span key={`e${i}`} class="fd-seat empty" />))}</div>
               </div>
             ))}
           </div>
-        ) : (
-          <div class="fd-seats sq-seats" role="img" aria-label={`${people.length} of ${size} seats filled`}>
+          <div class="fd-seats sq-seats" role="img" aria-hidden={squads ? "true" : undefined} aria-label={`${people.length} of ${size} seats filled`}>
             {Array.from({ length: size }, (_, i) => {
               const ordered = [...people.filter((p) => p.id === me), ...people.filter((p) => p.id !== me)];
-              const p = ordered[i];
+              const p = squads ? undefined : ordered[i];
               return p ? pawn(p.id) : <span key={`e${i}`} class="fd-seat empty" />;
             })}
           </div>
-        )}
+        </div>
         <div class="fd-queue-you">
           <DressedPawn size="card" look={myLook} own />
           <div>
