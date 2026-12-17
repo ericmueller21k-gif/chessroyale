@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 ~00:35Z: Scoresheets build GO (Eric: "All looks good very good")
+Design C picked. 4 PRs in order: 1 core+stored data (claude/scoresheets-core, brief notes/briefs/scoresheets-build-1.md, Opus xhigh alone, full lane), 2 screens, 3 in game + Focus mode, 4 Item Forger quest + Forge Crate. All behind TRACKERS.enabled.
+
 ## Dec 17 ~00:25Z: Forge sword designs DONE (helper archived)
 claude/forge-mockup b0347373; stills/forge-mockup 02aaa1a3 (swords/). Checkered Blade (C) now has an upside-down king's-crown pommel, the flow's default; flow video re-recorded with light only; Forge window: button at the bottom, odds above, quiet italic item line under the intro, greyed state with a reason, same size 300x385. Sent Eric the C sheet, video, both window stills. Waiting: his sword pick + go for the real build (Opus xhigh alone, full lane, TRACKERS.enabled).
 
