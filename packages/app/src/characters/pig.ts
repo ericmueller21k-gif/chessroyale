@@ -943,6 +943,61 @@ const defeatLoop: Anim = lazyAnim(() => ({
   frames: Array.from({ length: 6 }, (_, k) => f(200, sat({ headDy: k % 3 === 2 ? 2 : 1 }), { specks: dazed(k + 2) })),
 }));
 
+/** The blow's flash on his skin (hurt's first frame), as Ginger's: a shade lighter all over. */
+const HURT_FLASH: Record<string, string> = { a: "#e47a8a", b: "#f7a1aa", c: "#ffc9c9", d: "#ffffff" };
+/**
+ * Hurt (you took one of his pieces; Dec 17, his own reaction): the blow knocks his hat up off his head, the loop sputtering out of its
+ * spin (cue `oof`, a startled squeal and a huff), it drops back on askew over one eye, he blinks, then glares and snorts (cue `snort`),
+ * shoves it straight and spins on. Its last frame leads into the idle's first.
+ */
+const hurt: Anim = lazyAnim(() => ({
+  loop: false,
+  frames: [
+    f(70, { mood: "wild", lean: 3, headDx: 1, headDy: -1, hat: { tilt: -10, dx: 3, dy: -3 }, spin: 0, grow: -2 }, { cue: "oof", pal: HURT_FLASH, shake: [2, 0] }),
+    f(90, { mood: "wild", lean: 3, bob: 1, headDx: 1, hat: { tilt: -16, dx: 4, dy: -4 }, spin: 1, grow: -3 }, { shake: [-1, 0] }),
+    f(110, { mood: "nervous", lean: 2, bob: 2, hat: { tilt: 18, dx: 2, dy: 3 }, spin: 2, grow: -2 }, { shake: [0, 1] }),
+    f(130, { mood: "blink", lean: 1, bob: 1, hat: { tilt: 18, dx: 2, dy: 3 }, spin: 3, grow: -1 }),
+    f(140, { mood: "fierce", bob: 1, headDy: -1, hat: { tilt: 18, dx: 2, dy: 3 }, spin: 4, grow: -1 }, { cue: "snort", specks: puffs(0, 0, 0) }),
+    f(110, { mood: "grit", bob: 1, hat: { tilt: 8, dy: 1 }, spin: 5 }, { specks: puffs(1, 0, 1) }),
+    f(100, { mood: "sneer", hat: { tilt: 2 }, spin: 6 }, { specks: puffs(2) }),
+    f(85, { mood: "sneer", spin: 7 }),
+  ],
+}));
+
+/** Victory's fist pump: his coil hand punched up over his shoulder (the coil swinging under it), `up` the punch's height. */
+const pump = (up: number): PigPose => ({ fistR: [61, 32 - up], elbowR: [59, 41 - up / 2], coil: up > 2 ? -1 : 0 });
+/**
+ * Victory (he beat you; Dec 17, his own celebration): the loop spinning wide overhead, his other fist pumping the air, two whooping hops
+ * with his hat bouncing off his head and back (a snorting laugh, cue `laugh`; a jingle of spurs as he lands, cue `jingle`), then a spur
+ * stomp (cue `stomp`, a glint). `victoryLoop` runs the same 24 frames on, silent (Sawyer's pattern, #1470): three turns of the loop a
+ * cycle, so it picks up seamlessly where the one-shot ends.
+ * All of it inside his resting box (SIDE_REACH, the bar's fit; no shake, which would reach a pixel past it), so he's drawn the same size
+ * as before wherever he stands.
+ */
+const winFrame = (i: number, sound: boolean) => {
+  const hop = i < 16 ? i % 8 : -1;
+  const air = [0, 2, 3, 2, 0, 0, 0, 0][hop] ?? 0;
+  const landing = hop === 4;
+  const stompUp = i === 16 || i === 17;
+  const stomp = i === 18;
+  const mood: Mood = i === 7 || i === 15 ? "snort" : i >= 16 && i < 19 ? "fierce" : "laugh";
+  const p: PigPose = {
+    ...pump(air > 0 ? 6 : hop === 0 || landing ? 0 : 3),
+    mood,
+    spin: i % 8,
+    grow: 1,
+    bob: hop === 0 || landing ? 1 : -air,
+    headDy: i % 2 ? -1 : 0,
+    hat: air > 1 ? { tilt: -6, dy: -2 } : air > 0 ? { tilt: -3, dy: -1 } : landing ? { tilt: 4, dy: 1 } : {},
+    ...(air > 0 ? { feet: { l: [0, -air], r: [0, -air] } } : stompUp ? { feet: { l: [-1, i === 16 ? -3 : -4] } } : {}),
+  };
+  const specks: Speck[] = stomp ? glint(SPUR_L, true) : i === 19 ? glint(SPUR_L, false) : (i === 7 || i === 15) ? puffs(0, 0, 0) : [];
+  const cue = !sound ? undefined : i === 0 ? "laugh" : i === 4 ? "jingle" : stomp ? "stomp" : undefined;
+  return f(90, p, { ...(cue ? { cue } : {}), ...(specks.length ? { specks } : {}) });
+};
+const victory: Anim = lazyAnim(() => ({ loop: false, frames: Array.from({ length: 24 }, (_, i) => winFrame(i, true)) }));
+const victoryLoop: Anim = lazyAnim(() => ({ loop: true, frames: Array.from({ length: 24 }, (_, i) => winFrame(i, false)) }));
+
 /**
  * A hop on or off the board (the board moves him along his arc): a crouch, off the ground at PIG_LEAP.upAt with his
  * boots tucked up and the loop spinning, down at PIG_LEAP.landAt (cue `hop`, dust off his boots), then he steadies.
@@ -1008,7 +1063,7 @@ export const PIG: Character = {
   palette: PIG_PALETTE,
   halo: "#2c2624",
   parts: PARTS,
-  anims: { idle, lasso, taunt, windup, leap, haul, ready, rattled, defeat, defeatLoop },
+  anims: { idle, lasso, taunt, windup, leap, haul, ready, rattled, hurt, defeat, defeatLoop, victory, victoryLoop },
 };
 
 /**
