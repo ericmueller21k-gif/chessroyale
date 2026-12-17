@@ -1928,10 +1928,11 @@ export class SquadsCore {
     let changed = false;
     for (const job of Object.values(lm.judge ?? {})) {
       if (!job.how && this.settle(lm, job)) changed = true;
-      if (!job.how || now < job.notBefore) continue;
+      if (!job.how) continue;
+      // (Asked as soon as it's settled, so the check usually comes in during the reveal and the verdict waits no longer.)
       const spot = this.spotCheck(job, now);
       if (spot === "asked") changed = true;
-      if (spot) continue;
+      if (spot || now < job.notBefore) continue;
       const use = lm.m.tokenLog[job.index];
       delete lm.judge![job.index];
       changed = true;
@@ -1944,10 +1945,10 @@ export class SquadsCore {
     // Mercenary: brilliant moves, once the show is over: coins for the squad, and everyone hears who found it.
     for (const job of Object.values(lm.brilliant ?? {})) {
       if (!job.how && this.settle(lm, job)) changed = true;
-      if (!job.how || now < job.notBefore) continue;
+      if (!job.how) continue;
       const spot = this.spotCheck(job, now);
       if (spot === "asked") changed = true;
-      if (spot) continue;
+      if (spot || now < job.notBefore) continue;
       delete lm.brilliant![job.index];
       changed = true;
       const cand = job.brilliant;
@@ -2001,6 +2002,9 @@ export class SquadsCore {
     if (off >= JUDGES.soloBlame) for (const d of job.by ?? []) this.strike(d, `${job.id}: one party's answer alone, ${Math.round(off)} points off the engine server's spot check`);
     job.top = server.slice(0, this.s.bots.candidates);
     job.how = "server";
+    // (The server's numbers decide now: a device still searching has nothing left to compare its answer with (lateTop would take these
+    // for the first device's).)
+    delete job.late;
   }
 
   // ---------------- Fair play (docs/decisions/2026-12-02-squads-fairplay.md) ----------------

@@ -724,13 +724,13 @@ describe("squads lobby: bots' engine work on players' devices", () => {
   });
 
   describe("a token's or a brilliant's verdict on one party's word is spot-checked on the engine server (PR #601's delta review, minor 3)", () => {
-    /** A token's verdict job, settled on device D0's word alone, due now in a live match. */
-    function lone(server = true) {
+    /** A token's verdict job, settled on device D0's word alone (D1 still searching), its reveal over in `revealMs`, in a live match. */
+    function lone(server = true, revealMs = 0) {
       const { L, ids } = withDevices(2, { server });
       const lm = L.core.allMatches().find((m) => m.half)!;
       const fen = lm.m.boards[0]!.fen;
       const top = fallbackTop(fen, SQUADS.bots.candidates);
-      const job: JudgeJob = { id: `${lm.key}/t/99`, fen, devices: [], sentAt: L.now, answers: {}, index: 99, notBefore: L.now, how: "one", top, by: [ids[0]!] };
+      const job: JudgeJob = { id: `${lm.key}/t/99`, fen, devices: [ids[0]!, ids[1]!], sentAt: L.now, answers: { [ids[0]!]: top }, index: 99, notBefore: L.now + revealMs, how: "one", top, by: [ids[0]!], late: [ids[1]!] };
       (lm.judge ??= {})[99] = job;
       L.core.alarm();
       return { L, ids, lm, job, top, req: L.server.find((r) => r.id === `${job.id}~spot`) };
@@ -753,7 +753,23 @@ describe("squads lobby: bots' engine work on players' devices", () => {
       expect(job.top![0]!.move).not.toBe(top[0]!.move);
       expect(L.core.record.devices[ids[0]!]!.strikes).toBe(1);
       expect(L.core.record.devices[ids[1]!]!.strikes).toBe(0);
-      // Given now (the reveal is over): the job is done.
+      // Given now (the reveal is over): the job is done. The device still searching has nothing left to compare with.
+      expect(lm.judge?.[99]).toBeUndefined();
+      expect(job.late).toBeUndefined();
+      L.core.message(ids[1]!, { t: "botTop", id: job.id, top: [...top].reverse() });
+      expect(L.server.filter((r) => r.id.startsWith(job.id)).map((r) => r.id)).toEqual([`${job.id}~spot`]);
+    });
+
+    it("asked as soon as it's settled: an answer during the reveal adds no wait; the verdict still waits for the reveal", () => {
+      const { L, lm, job, top, req } = lone(true, 3_000);
+      expect(req).toBeDefined();
+      L.core.serverAnswered(`${job.id}~spot`, numbers(req!, top, 0));
+      expect(job.how).toBe("server");
+      expect(lm.judge?.[99]).toBe(job);
+      // (D1's answer now, while the verdict waits: nothing to compare it with, no late check.)
+      L.core.message(job.devices[1]!, { t: "botTop", id: job.id, top: [...top].reverse() });
+      expect(L.server.filter((r) => r.id.startsWith(job.id)).map((r) => r.id)).toEqual([`${job.id}~spot`]);
+      L.advance(3_000);
       expect(lm.judge?.[99]).toBeUndefined();
     });
 

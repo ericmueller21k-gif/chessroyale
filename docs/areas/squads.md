@@ -314,8 +314,9 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   No answer is shared between lobbies: every answer serves its own job (the never-written `TOP_CACHE` was taken out on Dec 3, the
   online audit). **The server picks its own top moves** (Dec 17): a verdict also asks `botWork.loneExtra` (3) of the quick look's moves
   neither device listed (`verdictMovesWith`; at most 15, in groups past 8 by `serverJudgeAt`) and keeps its best 8. **A token's or a
-  brilliant's verdict on one party's word** (`how` "one") waits for an engine-server spot check (`spotCheck`, up to `botWork.spotWaitMs`
-  after the reveal): its numbers decide, a device `JUDGES.soloBlame` points off is struck; no answer, the answer stands.
+  brilliant's verdict on one party's word** (`how` "one") gets an engine-server spot check as soon as it's settled (`spotCheck`; the
+  verdict waits for it up to `botWork.spotWaitMs`): its numbers decide, a device `JUDGES.soloBlame` points off is struck; no answer, the
+  answer stands.
   [decision](../decisions/2026-12-17-squads-server-top.md).
 - **Parties.** `POST /api/squads/party` makes one (a 5-character code; the invite link is `/squads/party/CODE`). Up to
   4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave or drop) sends `queue`:
