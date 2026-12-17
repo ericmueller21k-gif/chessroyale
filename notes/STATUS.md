@@ -1872,6 +1872,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 05:33Z — Scoresheets part 4 PR #1444 open (full lane)
+
+- Helper done and archived. I merged main (part 3) into the branch myself (5 conflicts, both sides kept; typecheck + 108 touched tests green), head e76121c9.
+- PR #1444 opened with `full-e2e`; CI watcher blcadtf8h. Independent review: session_01JuCWRw2AFmRE8L8Q4fTqoq (Opus xhigh), brief `review-scoresheets-quest.md`. Trigger trig_016AHujAVsC6CTbnXyFSLJzE at 06:25Z.
+- My look at the sheets: the quests card's "Got it" seems cut at 360×640 and 1366×768 (4 rows + weekly); asked the reviewer to check.
+- Then: fixes, one delta review, merge on green.
+
 ## Dec 17 05:17Z — Scoresheets part 3 merged
 
 - #1443 (in game, 1 v 1: strip pops, tap-your-pawn card, Focus mode) merged as 2cbea5ed on its own green (1440/0/0, 0 flaky). Main run + deploy watched.
