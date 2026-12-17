@@ -128,8 +128,10 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
     name: "Puddles",
     line: "Wipe your feet. Then let's see what grows.",
     layout: "across",
-    custom: false,
-    cues: { table: "pop", wipe: "gardenerWhoosh" },
+    custom: true,
+    // (Dec 17: his own, shops/intros/gardener.ts: his hello with his line; the seed's toss and plip, the sprout's rustle, the bud's
+    // swell and pop (the table grows from it); his splash as the wipe.)
+    cues: { hello: "gardenerHello", toss: "gardenerToss", plop: "gardenerPlip", sprout: "gardenerRustle", swell: "gardenerSwell", pop: "gardenerPop", wipe: "gardenerWhoosh" },
   },
   bigboy: {
     name: "Big Boy",
@@ -662,6 +664,11 @@ export const CHALLENGE_FEEL = {
     afterMs: 300,
     splat: { coverMs: 1200, firstGapMs: 150, lastGapMs: 12, perSplat: 2, minR: 0.06, maxR: 0.2, holdMinMs: 250, wipeMs: 500, strokeW: 0.12, splatSounds: 6 },
   },
+  /**
+   * Puddles' intro (Dec 17, shops/intros/gardener.ts): his seed tumbles from his stool's side (`handUp` squares up, his hand) to the
+   * table's middle over `tossMs`, `tossArc` squares up at its top; every other beat is his board art's own frames.
+   */
+  gardener: { tossMs: 520, tossArc: 0.9, handUp: 1.1 },
   folio: {
     lineMs: 2200,
     backMs: 400,

@@ -83,7 +83,7 @@ describe("the challenge's flow", () => {
     expect(withIntro).toEqual(Object.keys(SHOPS).filter((k) => k !== "tower").sort());
     expect(introOf("alfil")).toMatchObject({ custom: true, line: "I'll show you the power of the old piece." });
     expect(introOf("tiger")).toMatchObject({ custom: false, name: "Babur", line: "Fine. One more show. Then I'm on break." });
-    expect(introOf("gardener")).toMatchObject({ custom: false, name: "Puddles", line: "Wipe your feet. Then let's see what grows." });
+    expect(introOf("gardener")).toMatchObject({ custom: true, name: "Puddles", line: "Wipe your feet. Then let's see what grows." });
     expect(introOf("bigboy")).toMatchObject({ custom: true, name: "Big Boy", line: "My blocks! My board! Big boy go first!" });
     expect(introOf("timber")).toMatchObject({ custom: true, name: "Timber", line: "Hard hats on. We're building today.", layout: "across", cues: { storm: "timberSwoosh" } });
     // (Dash, Nov 5: his own, round 3, his dashes and the clock rush; his line his entrance's first; you both walk on to where you stand.)
@@ -920,7 +920,7 @@ describe("the default intro (Babur's and Puddles')", () => {
 
   it("the cues: the app's pop as the table appears and the boss's own whoosh as the screen flashes", () => {
     expect(introOf("tiger")!.cues).toEqual({ table: "pop", wipe: "tigerWhoosh" });
-    expect(introOf("gardener")!.cues).toEqual({ table: "pop", wipe: "gardenerWhoosh" });
+    // (Puddles' is his own since Dec 17: intro-gardener.test.ts.)
   });
 
   it("Babur's and Puddles' kits have their attacks", async () => {
