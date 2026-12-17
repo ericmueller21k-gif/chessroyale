@@ -67,9 +67,10 @@ const widest = (frames: Iterable<[Ch, Frame]>, above?: number): Extent => {
 
 /**
  * The loops a boss doesn't rest in through a battle, so they don't size it (Eric, Nov 12: "as tall as their container"): his victory, the
- * battle won, arms up at its end. Played in the bar it's a moment, as a cast: it may rise over the bar's top, never off the screen.
+ * battle won, arms up at its end, and `victoryLoop`, the same frames looping silent after it (Dec 17). Played in the bar it's a moment,
+ * as a cast: it may rise over the bar's top, never off the screen.
  */
-export const NOT_REST: readonly string[] = ["victory"];
+export const NOT_REST: readonly string[] = ["victory", "victoryLoop"];
 
 /** Each side's farthest reach over every rest frame: a loop's frames, and the last frame of each one-shot (where each beat ends), but NOT_REST. */
 export const restExtent = (ch: Ch, above?: number): Extent =>
