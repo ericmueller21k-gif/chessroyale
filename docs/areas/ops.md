@@ -281,7 +281,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   its first failure) and shows on the ops page as a server error (`Lobby.saveResults`; `Lobby.resultsLost` if it gave up).
 - **Costs and guards:** engine server re-checks capped by `ENGINE_DAILY_SEARCHES` (3000 a day, D1 `engine_usage`; solo at most
   `ENGINE_SERVER.soloDailySearches`, and only for accounts; the judges' checks (audits and lone checks) a third of the day on their own
-  row `<day>:audit`, never starved by the rest ([engine.md](engine.md), "many judges"; past it an audit fails closed for its pair (one owed from a rest, too): `judges.auditRefused`,
+  row `<day>:audit`, never starved by the rest; Squads' checks of one party's word a tenth on theirs, `<day>:squads`, `squads.checksSpent` past it ([engine.md](engine.md), "many judges"; past the audits' slice an audit fails closed for its pair (one owed from a rest, too): `judges.auditRefused`,
   `lobby.unaudited` on the ops page, one a player; a judges' request the container won't search, which fails closed with no rest:
   `judges.rejected`, none expected now that requests over its 8 moves go in groups). A judges' request counts once and costs at most 1.5
   searches of the container; one `engine-1` answers about four plain searches, or two split requests, in any 12 s for every lobby

@@ -53,9 +53,10 @@ export function verdictMovesOf(answers: readonly (readonly MoveScore[])[], max: 
 }
 
 /**
- * The moves a lone answer's check puts to the engine server (a token's or a brilliant's spot check: SquadsCore spotCheck): every move the answer lists, its best
- * first (the groups' anchor past the container's 8: engine.ts serverJudgeAt), then the first `extra` moves of the server's own quick look
- * (`fallbackTop`) it left out, so a better move it hid can show.
+ * The moves a lone answer's check puts to the engine server (a lone party's sample, SQUADS_LOBBY.botWork.loneSample: SquadsCore
+ * sampleLone; a token's or a brilliant's spot check: spotCheck): every move the answer lists, its best first (the groups' anchor past
+ * the container's 8: engine.ts serverJudgeAt), then the first `extra` moves of the server's own quick look (`fallbackTop`) it left out,
+ * so a better move it hid can show.
  */
 export function loneMovesOf(fen: string, answer: readonly MoveScore[], s: SquadsSettings = SQUADS, extra: number = SQUADS_LOBBY.botWork.loneExtra): string[] {
   const listed = answer.map((m) => m.move);

@@ -72,7 +72,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
   round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
   both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
-  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **Once that slice is spent, they're
+  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); Squads' checks of one party's word have theirs (`squadsShare`, a tenth,
+  the row `<day>:squads`, `squadsCap`: Dec 17, so lone Squads lobbies never spend the audits'); every other search shares the rest. **Once the audits' slice is spent, they're
   replayed after the fact** (Dec 4, verify after; [the decision](../decisions/2026-12-04-judge-verify-after.md)): an audit drawn, refused
   or owed, and an answer used alone, go on a D1 queue (`LobbyCore.verifyAfter`, `LobbyIO.replay`, `judge-replays.ts`) while the job
   scores on the devices' numbers; nobody is marked or benched for the spent day. The residents' host replays each with the engine
