@@ -36,6 +36,7 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-search-solved", name: "1 v 1: searching, a puzzle solved", view: "duelSearchSolved" },
   { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
   { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
+  { id: "duel-reconnecting", name: "1 v 1: your socket dropped, your move waiting (Reconnecting…)", view: "duelReconnecting" },
   { id: "duel-etch-pop", name: "1 v 1: scoresheet pops in both strips (a capture each)", view: "duelEtchPop" },
   { id: "duel-etch-tap", name: "1 v 1: their pawn tapped, their scoresheet's card", view: "duelEtchTap" },
   { id: "duel-etch-pop-live", name: "1 v 1: scoresheet pops, live (2 s in; the frame budget's)", view: "duelEtchPopLive" },

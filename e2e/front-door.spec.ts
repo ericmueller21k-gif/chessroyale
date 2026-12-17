@@ -3,6 +3,25 @@ import { asAdmin, named, openBossRaid, switchesOff, test, openPlayWithFriends, p
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 
+// (Dec 17, the outside review of #1451.) A path under /admin/ that isn't an admin page reaches the Worker first (wrangler.jsonc), which
+// hands on the app's page under the app's own policy (packages/server/src/security-headers.ts `appFile`), never the API's
+// `default-src 'none'`: that page would be blank. (The fixture `cspHolds` fails this test on anything the policy refuses.)
+test("a path under /admin/ that isn't an admin page is the app, under the app's policy", async ({ page }) => {
+  await named(page, "Eric");
+  const res = (await page.goto("/admin/nothing-here"))!;
+  expect(res.status()).toBe(200);
+  const csp = res.headers()["content-security-policy"] ?? "";
+  expect(csp).toMatch(/^default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-/);
+  expect(res.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+  // The app drew: the logo you can see and your name.
+  await expect(page.locator(".fd-logo").filter({ visible: true })).toHaveText("HunChess™");
+  await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
+  // A page the browser kept and asks about again: the page and its policy again, never a 304 under another policy.
+  const again = await page.request.get("/admin/nothing-here", { headers: { "if-none-match": res.headers()["etag"] ?? "" } });
+  expect(again.status()).toBe(200);
+  expect(again.headers()["content-security-policy"]).toBe(csp);
+});
+
 test("home: the live line comes from the server, the RANKED row changes the line above PLAY", async ({ page, browser }) => {
   await named(page, "Eric");
   await page.goto("/");

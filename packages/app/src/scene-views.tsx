@@ -97,7 +97,7 @@ const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(
 
 // ---------------- 1 v 1 ----------------
 
-type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive";
+type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect";
 
 /**
  * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
@@ -111,7 +111,10 @@ const ETCHED: Record<"w" | "b", WornEtching[]> = {
   b: [{ slot: "ride", etching: "pawns", tier: "silver", count: 2086, moves: 0, checks: 0 }],
 };
 
-/** A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. */
+/**
+ * A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. `reconnect` (F04, Dec 17):
+ * in play, your socket dropped, your Qh5 made meanwhile waiting on the server (in the premove color), your clock running, "Reconnecting…".
+ */
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const before = move ? rankView({ games: 40, ladder: move.from, place: move.fromPlace }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
@@ -119,14 +122,15 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
   const them: DuelSide = { uid: null, name: "Knightowl", look: etch ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
   const over = step === "win" || step === "loss";
+  const reconnect = step === "reconnect";
   // (The scoresheets' scene: 3 plies, then all 7 once its listeners hear, so both captures are new to the screen and pop.)
   let played = 3;
   const listeners = new Set<() => void>();
   // (Live, for the frame budget: the captures 2 s in, the pops then playing out as in a game.)
   if (etch) setTimeout(() => ((played = ETCH_GAME.length), listeners.forEach((l) => l())), step === "etchLive" ? 2000 : 300);
   const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
-  const moves = () => etchMoves() ?? (over ? (step === "win" ? UCI : UCI.slice(0, 6)) : []);
-  const sans = () => (etch ? ETCH_SAN.slice(0, played) : over ? (step === "win" ? SAN : SAN.slice(0, 6)) : []);
+  const moves = () => etchMoves() ?? (over ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
+  const sans = () => (etch ? ETCH_SAN.slice(0, played) : over ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
     lines: () => [],
@@ -148,7 +152,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       code: "SCENE",
       bot: false,
       you: "w",
-      phase: over ? "over" : etch ? "play" : "overlay",
+      phase: over ? "over" : etch || reconnect ? "play" : "overlay",
       players: { w: you, b: them },
       versusAt: now - 30_000,
       voteAt: now - 20_000,
@@ -157,17 +161,18 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       control: "blitz",
       clock: { baseSeconds: 180, incrementSeconds: 2 },
       startsAt,
-      fen: fenAfter(moves()),
+      fen: fenAfter(reconnect ? [...moves(), UCI[4]!] : moves()),
       moves: moves(),
       sans: sans(),
-      lastMove: moves().at(-1) ?? null,
-      clocks: { w: over ? 142_000 : 180_000, b: over ? 151_000 : 180_000 },
-      turnAt: now,
-      running: false,
+      lastMove: reconnect ? UCI[4]! : (moves().at(-1) ?? null),
+      clocks: { w: over ? 142_000 : reconnect ? 151_000 : 180_000, b: over ? 151_000 : reconnect ? 162_000 : 180_000 },
+      turnAt: reconnect ? born - 4_000 : now,
+      running: reconnect,
       firstMoveBy: null,
       drawOffer: null,
-      canOffer: { w: false, b: false },
+      canOffer: { w: reconnect, b: reconnect },
       connected: { w: true, b: true },
+      ...(reconnect ? { pending: { move: UCI[4]!, at: born - 3_000 }, reconnecting: true } : {}),
       end: over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
       outcome: over
         ? {
@@ -494,6 +499,7 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelVote: () => <DuelScene step="vote" />,
   duelCountdown: () => <DuelScene step="countdown" />,
+  duelReconnecting: () => <DuelScene step="reconnect" />,
   // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.
   duelEtchPop: () => <DuelScene step="etch" />,
   duelEtchTap: () => <DuelScene step="etch" tap />,

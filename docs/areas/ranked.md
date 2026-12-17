@@ -197,7 +197,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Timing** is the rules' own: `tick` moves the game on (the vote's close, the start after the result and the countdown, a first move that never came, a
   flag at the moment the clock reached zero), and the object's alarm is the next deadline. A move after the flag is
   never played. Moves carry their ply, so a move resent after a reconnect is never played twice; a refused move
-  answers with the game, and the app's board goes back to it. No lag compensation: the server times each move as it
+  answers with the game, and the app's board goes back to it. **A dropped socket** (Dec 17, F04; [decision](../decisions/2026-12-17-duel-reconnect.md);
+  `NetDuel`, `linkShown`, `DUEL_LINK`): your status line says "Reconnecting…" (red, in its place); your move is drawn at once over the server's
+  game, the turn and your clock running the server's until it answers, its squares in the premove color while reconnecting or after
+  `pendingShowMs` ("Sending your move…" then; test: `ranked-1v1.spec.ts` "a dropped socket"; scene `duel-reconnecting`). No lag compensation: the server times each move as it
   arrives. **Premoves** (chess.com's, the board's own: [board.md](board.md), "Arrows, highlights and premoves"): sent as
   an ordinary move the moment your turn shows, so the clock charges one the time from your opponent's move reaching the
   server to yours reaching it, about a round trip (chess.com charges 0.1 s); the bot game, on the device, about a frame.
