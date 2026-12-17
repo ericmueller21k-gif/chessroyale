@@ -709,12 +709,12 @@ const defeatLoop: Anim = lazyAnim(() => ({
  * the blade jerking up, he rocks back wide-eyed with his teeth gritted, his tail tucked, the motor coughing smoke; then he grits his teeth,
  * lowers the saw and settles back where he stood (his idle's first frame).
  */
-const KICK: SawyerPose = { mood: "nervous", lean: 3, headDx: 1, bob: -1, swish: -2, saw: { at: [30, 34], tilt: 38, stroke: 2 } };
+const KICK: SawyerPose = { mood: "nervous", lean: 3, headDx: 1, swish: -2, saw: { at: [30, 33], tilt: 32, stroke: 2 } };
 const hurt: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(70, KICK, { cue: "kick", shake: [2, 0], specks: smoke(motorOf(KICK), 0) }),
-    f(80, { ...KICK, lean: 2, headDx: 2, bob: 0, saw: { at: [29.5, 35], tilt: 32, stroke: 0 } }, { shake: [-1, 0], specks: smoke(motorOf(KICK), 1) }),
+    f(80, { ...KICK, lean: 2, headDx: 2, saw: { at: [29.5, 34], tilt: 28, stroke: 0 } }, { shake: [-1, 0], specks: smoke(motorOf(KICK), 1) }),
     f(110, { mood: "nervous", lean: 1, headDx: 1, bob: 1, swish: -2, saw: { at: [29, 36], tilt: 26 } }, { specks: smoke(motorOf(KICK), 2) }),
     f(120, { mood: "fierce", bob: 1, swish: -1, saw: { at: [28.5, 36.5], tilt: 20 } }, { shake: [1, 0], specks: smoke(motorOf(KICK), 3) }),
     f(140, { mood: "fierce", bob: 1, swish: -1, saw: { tilt: 16 } }, { specks: smoke(motorOf({ bob: 1, saw: { tilt: 16 } }), 4) }),
@@ -727,17 +727,17 @@ const hurt: Anim = lazyAnim(() => ({
  * the sky (`cheer`: two proud revs), lands (`hop`) and revs it overhead, sawdust raining off the blade; `victoryLoop` keeps him there,
  * the saw held high and buzzing, bouncing on his knees, his tail swishing, grinning. The loop is silent.
  */
-const HIGH: Partial<SawPose> = { at: [18, 27], tilt: 46 };
+const HIGH: Partial<SawPose> = { at: [21, 27], tilt: 46 };
 const raised = (p: SawyerPose = {}): SawyerPose => ({ mood: "glee", ...p, saw: { ...HIGH, ...p.saw } });
 const victory: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(140, { mood: "smirk", bob: 2, saw: { tilt: 10 } }),
-    f(90, raised({ air: true, bob: -1, feet: { l: [1, -4], r: [-1, -4] }, swish: 1, saw: { at: [20, 31], tilt: 36, stroke: 2 } }), { cue: "cheer" }),
-    f(110, raised({ air: true, bob: -1, feet: { l: [1, -3], r: [-1, -3] }, swish: 1, saw: { stroke: 0 } })),
+    f(90, raised({ air: true, feet: { l: [1, -4], r: [-1, -4] }, swish: 1, saw: { at: [20, 31], tilt: 36, stroke: 2 } }), { cue: "cheer" }),
+    f(110, raised({ air: true, feet: { l: [1, -3], r: [-1, -3] }, swish: 1, saw: { stroke: 0 } })),
     f(90, raised({ bob: 2, saw: { stroke: 2 } }), { cue: "hop", shake: [0, 1] }),
     ...Array.from({ length: 8 }, (_, i) => {
-      const p = raised({ bob: i % 2, hatDrop: i % 2, swish: i % 4 < 2 ? 1 : 0, saw: { tilt: 46 + (i % 2), stroke: i % 2 ? 0 : 2 } });
+      const p = raised({ bob: i % 2, hatDrop: i % 2, swish: i % 4 < 2 ? 0 : -1, saw: { stroke: i % 2 ? 0 : 2 } });
       return f(70, p, { shake: [i % 2 ? 1 : -1, 0], specks: spray(p, i + 1) });
     }),
     f(160, raised({ mood: "grin", saw: { stroke: 1 } }), { specks: spray(raised(), 9, 5) }),
