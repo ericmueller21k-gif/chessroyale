@@ -1,5 +1,5 @@
 import { isAdminCopy } from "./admin-copies.ts";
-import { CRATE_RIDES, isHunchess, itemDef } from "./crates.ts";
+import { CRATE_RIDES, ITEM_COLORS, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { TRACKERS, WEEKLY_CUP } from "./settings.ts";
 import { WELCOME_CRATE_ID } from "./welcome.ts";
@@ -201,6 +201,42 @@ export function rollCrateEtching(rng: Rng, def: string, copy: ForgeCopy): { tier
 }
 
 /** A tier's share of the Forge (and of a crate etching's tier), out of 1. */
+// ---------------- The Forge Crate (the Item Forger quest's, Dec 17) ----------------
+
+/** The Forge Crate's id: its copies' `items.crate` (forgeable: it isn't one of FORGE_EXCLUDED_CRATES), never trade (`items.no_trade`). */
+export const FORGE_CRATE_ID = "forge-crate";
+export const FORGE_CRATE_NAME = "Forge Crate";
+
+/**
+ * What the Forge Crate can hold (Eric, Dec 16 night: "a special crate that contains an item that is etchable ... it's literally any available
+ * one ... No riders in that crate"): every Legendary and Mythic item the crates give (the Mythic Crate's list: the series crates' Legendary
+ * and Mythic items), each as likely, never a ride and never one that can't be forged. The Mythic Crate's secret prize (the Banana Suit)
+ * stays its own (director's call, Dec 17: docs/decisions/2026-12-17-item-forger-quest.md).
+ */
+export function forgeCrateItems(): string[] {
+  const secret = MYTHIC_CRATE.prize?.item;
+  return MYTHIC_CRATE.items.filter((def) => {
+    const d = itemDef(def);
+    return !!d && def !== secret && d.slot !== "ride" && !CRATE_RIDES.includes(def) && forgeable(def, { id: "forge-crate-copy", crate: FORGE_CRATE_ID, fischer: false });
+  });
+}
+
+/** The Forge Crate's item: one of forgeCrateItems evenly, its color by ITEM_COLORS' odds (a second for a two-color item), its purity by the bands. */
+export function rollForgeCrate(rng: Rng): CrateRoll {
+  const pool = forgeCrateItems();
+  const def = evenly(rng, pool);
+  const color = weightedColor(rng);
+  const roll: CrateRoll = { fischer: false, def, color, blemish: rollBlemish(rng), seed: Math.floor(rng() * 2 ** 31) };
+  if (itemDef(def)?.colors === 2) roll.color2 = weightedColor(rng);
+  return roll;
+}
+/** One of ITEM_COLORS by its weight. */
+function weightedColor(rng: Rng): string {
+  let r = rng() * ITEM_COLORS.reduce((a, c) => a + c.weight, 0);
+  for (const c of ITEM_COLORS) if ((r -= c.weight) < 0) return c.id;
+  return ITEM_COLORS[ITEM_COLORS.length - 1]!.id;
+}
+
 export const tierChance = (tier: EtchTier): number => TRACKERS.tierOdds[tier] / ETCH_TIERS.reduce((s, t) => s + TRACKERS.tierOdds[t], 0);
 /** One etching's chance from a Forge (or a crate etching once there is one), on a copy with none: its tier's share, split evenly. */
 export const etchingChance = (id: string): number => {

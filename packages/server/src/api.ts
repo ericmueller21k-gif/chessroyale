@@ -1,6 +1,6 @@
 import { countFunnel } from "./funnel.ts";
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
-import { buyForge, useForge } from "./scoresheets.ts";
+import { buyForge, openForgeCrate, seenForgeCrate, useForge } from "./scoresheets.ts";
 import { etchingsOf, trackersOpen } from "./scoresheets-store.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
@@ -35,7 +35,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -1121,6 +1121,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // Scoresheets (Dec 17): a forgeable item's own etching, TRACKERS.crateChance, where they're open to the account (TRACKERS.enabled, or an
     // admin while it's off) and it isn't a resident's; where TEST_SWITCHES is "1", only when the test asks (`etch: true`), as the bonus.
     const etch = trackersOpen(admin) && current.resident !== 1 && (!testing || b.etch === true);
+    // (The Forge Crate, Dec 17: the Item Forger quest's, opened once, no spin, the server's roll; its copy never tradeable. scoresheets.ts.)
+    if (b.crate === FORGE_CRATE_ID) {
+      const f = await openForgeCrate(sql, current.id, now, admin, { etch });
+      return f.ok ? json({ roll: f.roll, item: f.item, ...(f.etching ? { etching: f.etching } : {}), again: f.again, locker: await lockerState(sql, current.id, admin) }) : json({ message: f.message }, f.status);
+    }
     const r =
       typeof b.crate === "string" && bossCrateDef(b.crate)
         ? await openBossCrate(sql, current.id, b.crate, now, admin, once, { bonus, etch })
@@ -1138,6 +1143,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { crate?: unknown; request?: unknown };
     const r = await pickBossCrate(sql, current.id, b?.crate, requestId(b?.request), now);
     return r.ok ? json({ crate: r.crate, locker: await lockerState(sql, current.id, admin) }) : json({ message: r.message }, 400);
+  }
+  // POST /api/locker/forge-crate/seen (Dec 17): the Item Forger's "Quest complete!" pop-up closed, for good (it shows once). Answers the locker.
+  if (path === "/api/locker/forge-crate/seen" && request.method === "POST") {
+    await seenForgeCrate(sql, current.id, now);
+    return json(await lockerState(sql, current.id, admin));
   }
   // POST /api/locker/welcome/seen: the "You earned a Welcome Crate!" notice closed, for good (it shows once). Answers the locker.
   if (path === "/api/locker/welcome/seen" && request.method === "POST") {
@@ -1296,16 +1306,17 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/quests" || path.startsWith("/api/quests/")) {
     if (signInRequired(env) && !isSignedIn(current)) return json({ message: SIGN_IN_FOR_QUESTS }, 403);
     const paused = isPaused(env, "rewards", now);
-    if (path === "/api/quests" && request.method === "GET") return json(await questsAnswer(sql, current.id, now, paused));
+    // (The Item Forger, Dec 17: dealt where scoresheets are open to the account, TRACKERS.enabled or an admin while it's off.)
+    if (path === "/api/quests" && request.method === "GET") return json(await questsAnswer(sql, current.id, now, paused, trackersOpen(admin)));
     if (path === "/api/quests/reroll" && request.method === "POST") {
       const b = (await jsonBody(request)) as { quest?: unknown } | null;
       const done = await rerollQuest(sql, current.id, b?.quest, now);
-      return done.ok ? json({ ok: true, quests: await questsAnswer(sql, current.id, now, paused) }) : json({ message: done.message }, 409);
+      return done.ok ? json({ ok: true, quests: await questsAnswer(sql, current.id, now, paused, trackersOpen(admin)) }) : json({ message: done.message }, 409);
     }
     if (path === "/api/quests/test" && request.method === "POST") {
       if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not allowed" }, 403);
       const b = (await jsonBody(request)) as { quests?: unknown } | null;
-      return (await setTestQuests(sql, current.id, b?.quests, now)) ? json(await questsAnswer(sql, current.id, now, paused)) : json({ message: "Bad quests" }, 400);
+      return (await setTestQuests(sql, current.id, b?.quests, now)) ? json(await questsAnswer(sql, current.id, now, paused, trackersOpen(admin))) : json({ message: "Bad quests" }, 400);
     }
   }
 

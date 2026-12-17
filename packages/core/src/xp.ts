@@ -2,6 +2,7 @@ import type { PlayCoins } from "./play-coins.ts";
 import type { QuestPaid } from "./quests.ts";
 import { COIN_BOOST, END_SCREEN, XP } from "./settings.ts";
 import { BOOST_CRATE_NAME, CRATE_BONUS_NAME } from "./coin-boost.ts";
+import { FORGE_CRATE_NAME } from "./scoresheets.ts";
 
 /**
  * XP and levels: the rules (XP in settings.ts; docs/decisions/2026-11-09-xp-rules.md). Pure: the server decides a game's XP with
@@ -195,13 +196,18 @@ export function rewardLines(r: XpRewards, crateName: string): { daily: string | 
     pick: picks ? (picks === 1 ? "Choose your boss crate" : `Choose your ${picks} boss crates`) : null,
     streak: streakLine(r.streak),
     // (Phase 3: "Quest done: Boss Hunter +300 XP · +1 Winter Crate"; "+300 XP" never split over two lines.)
-    quests: done.map((q) => [`Quest done: ${q.name} +${q.xp.toLocaleString("en-US")}\u00a0XP`, ...things(q.crates, q.keys)].join(" · ")),
+    // (The Item Forger's, Dec 17: "… · +1 Forge · +1 Forge Crate".)
+    quests: done.map((q) => [`Quest done: ${q.name} +${q.xp.toLocaleString("en-US")}\u00a0XP`, ...things(q.crates, q.keys), ...forgeThings(q.forges ?? 0, q.forgeCrates ?? 0)].join(" · ")),
     drops: [
       ...(boost ? [`+${boost} ${BOOST_CRATE_NAME}${boost === 1 ? "" : "s"}: open ${boost === 1 ? "it" : "one"} in Crates for ${COIN_BOOST.multiplier}x coins over ${COIN_BOOST.minutes} minutes of play`] : []),
       ...(bonus ? [`${CRATE_BONUS_NAME}: your next ${bonus} level-ups that give crates give double crates`] : []),
     ],
   };
 }
+
+/** The Item Forger's rewards in a quest's line (Dec 17): "+1 Forge", "+1 Forge Crate". */
+const forgeThings = (forges: number, crates: number): string[] =>
+  [forges ? `+${forges} ${forges === 1 ? "Forge" : "Forges"}` : "", crates ? `+${crates} ${FORGE_CRATE_NAME}${crates === 1 ? "" : "s"}` : ""].filter(Boolean);
 
 /** A reward's drops from daily quests (Nov 26): Coin Boost Crates and the Crate Bonus's level-ups. */
 export function rewardDrops(r: XpRewards | null | undefined): { boost: number; bonus: number } {

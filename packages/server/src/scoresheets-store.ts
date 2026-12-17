@@ -15,6 +15,8 @@ import type { Cond } from "./ledger.ts";
  *   - `forges`: each Forge got (bought from the walrus, later a quest's): its tier, rolled and stored with the buy; unused, it's a balance
  *     (the ledger's `forge` kind, written only by ledger.ts's legs); used, kept with the copy and the etching it made. Never tradeable.
  *   - `items.no_trade` (a copy never tradeable: the Forge Crate's, part 4) and `items.forged_at` (when a forge was last used on it).
+ *   - `forge_crates` (part 4): the Item Forger quest's Forge Crate, one per account, ever (the key): got (`granted_at`), its "Quest complete!"
+ *     pop-up closed (`seen_at`), opened (`opened_at`, to `item_id`, a copy of `def`). Unopened, it's a balance (the ledger's `forge_crate`).
  */
 export const SCORESHEETS_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS etchings (
@@ -52,6 +54,15 @@ export const SCORESHEETS_SCHEMA = [
     etching_id TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS forges_user ON forges (user_id, used_at)`,
+  // The Item Forger quest's Forge Crate (Dec 17, part 4): one per account, ever. A new table: nothing older reads or writes it.
+  `CREATE TABLE IF NOT EXISTS forge_crates (
+    user_id TEXT PRIMARY KEY,
+    granted_at INTEGER NOT NULL,
+    seen_at INTEGER,
+    opened_at INTEGER,
+    item_id TEXT,
+    def TEXT
+  )`,
 ];
 
 /** Columns added to the locker's items: never tradeable (1, or NULL), and when a forge was last used on the copy (NULL: never). */
@@ -204,9 +215,24 @@ export async function foldEtchings(sql: Sql, now: number, limit = 500): Promise<
   ]);
 }
 
+/** The Forge Crate as the app hears of it (the locker's `scoresheets.crate`): waiting to be opened, or opened; its pop-up still due. */
+export interface ForgeCrateView {
+  status: "ready" | "opened";
+  /** The Item Forger's "Quest complete!" pop-up is due (not closed yet). */
+  notice: boolean;
+  /** The copy it gave (an `items` id), once opened. */
+  item?: string;
+}
+
+/** An account's Forge Crate, or null: it has none (the Item Forger isn't done). */
+export async function forgeCrateOf(sql: Sql, userId: string): Promise<ForgeCrateView | null> {
+  const r = await sql.first<{ seen_at: number | null; opened_at: number | null; item_id: string | null }>("SELECT seen_at, opened_at, item_id FROM forge_crates WHERE user_id = ?", userId);
+  return r ? { status: r.opened_at === null ? "ready" : "opened", notice: r.seen_at === null, ...(r.item_id ? { item: r.item_id } : {}) } : null;
+}
+
 /**
  * An account's part of "Download my data" (Dec 17): the etchings on its copies (counts as shown), its forges (got and used), and the
- * counts its own games added, by game, while they're listed.
+ * counts its own games added, by game, while they're listed; its Forge Crate (part 4).
  */
 export async function scoresheetsDownload(sql: Sql, userId: string): Promise<unknown> {
   const etchings = await etchingsOf(sql, userId);
@@ -214,6 +240,7 @@ export async function scoresheetsDownload(sql: Sql, userId: string): Promise<unk
     etchings: Object.entries(etchings).flatMap(([item, list]) => list.map((e) => ({ item, etching: e.etching, tier: e.tier, slot: e.slot, count: e.count, moves: e.moves, checks: e.checks, made_at: e.madeAt }))),
     forges: await sql.all("SELECT tier, source, got_at, used_at, item_id FROM forges WHERE user_id = ? ORDER BY got_at", userId),
     games: await sql.all("SELECT g.at, e.etching, g.count, g.moves, g.checks FROM etching_games g LEFT JOIN etchings e ON e.id = g.etching_id WHERE g.user_id = ? ORDER BY g.at", userId),
+    forgeCrate: await sql.first("SELECT granted_at, seen_at, opened_at, item_id, def FROM forge_crates WHERE user_id = ?", userId),
   };
 }
 

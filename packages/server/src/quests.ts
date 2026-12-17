@@ -8,8 +8,10 @@ import {
   questDef,
   questSeed,
   questWeekStart,
+  rollForgeTier,
   xpDayStart,
   questDrop,
+  mulberry32,
   type QuestDef,
   type QuestDrop,
   type QuestGame,
@@ -19,7 +21,7 @@ import {
   type QuestsAnswer,
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
-import { cond, leg, ledgerAccount, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
+import { cond, leg, ledgerAccount, newId as ledgerId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 import { questDropLegs } from "./coin-boost.ts";
 
 /**
@@ -41,6 +43,11 @@ import { questDropLegs } from "./coin-boost.ts";
  *     the same transaction, so the game that brings it to its target pays it, once; two games at once, two tabs or a replay can't pay
  *     it twice. Its legs (XP, crates of XP.rewardCrate, keys) name the game as their source, so that game's result answers it. A daily's
  *     also carry its drop (Nov 26; coin-boost.ts questDropLegs: a Coin Boost Crate or a Crate Bonus, rolled from the op's key, 4% each).
+ *   - **The Item Forger** (Dec 17, scoresheets part 4; QUESTS.forger): a quest of its own (`period` 'once'), dealt to an account that has
+ *     never had it, on its quests' read (`forger`: where scoresheets are open to it), keyed by an id made from the account's (`onceId`), so
+ *     it's dealt once, ever, however many reads race. It's never dropped by a new day, never rerolled, and shown until the day it was done
+ *     ends. Its completion op pays its XP, a Forge (its tier rolled now and stored with it: leg.forgeIn, source "quest") and the Forge
+ *     Crate (leg.forgeCrateIn; one per account, ever), all in that one op, so a retried game lands them once.
  *   - **The reroll** (POST /api/quests/reroll; Eric, Nov 10: one per daily, not one per day): each unfinished daily has its own free
  *     reroll a day, swapped for a quest of the pool you don't hold, its progress gone. The replacement keeps the slot and is marked
  *     with the day (`quests.rerolled_day`), so it can't be rerolled again that day; tomorrow it can. The swap goes in only while the
@@ -98,12 +105,14 @@ export const QUESTS_COLUMNS = [{ table: "quests", column: "rerolled_day", type: 
 
 const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 const newId = (bytes = 9) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+/** The server's own randomness for a quest's Forge tier (Dec 17): a crypto seed's stream. */
+const forgeRng = () => mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!);
 /** A quest's id: 18 hex characters. */
 const QUEST_ID = /^[0-9a-f]{18}$/;
 
 interface QuestRow {
   id: string;
-  period: "daily" | "weekly";
+  period: "daily" | "weekly" | "once";
   kind: string;
   target: number;
   assigned_at: number;
@@ -117,9 +126,38 @@ interface QuestRow {
 const rowsOf = (sql: Sql, userId: string) =>
   sql.all<QuestRow>(
     `SELECT q.id, q.period, q.kind, q.target, q.assigned_at, q.slot, q.done_at, q.rerolled_day, (SELECT COUNT(*) FROM quest_progress p WHERE p.quest_id = q.id) AS n
-     FROM quests q WHERE q.user_id = ? ORDER BY q.period = 'weekly', q.assigned_at, q.slot`,
+     FROM quests q WHERE q.user_id = ? ORDER BY q.period = 'weekly', q.period <> 'once', q.assigned_at, q.slot`,
     userId,
   );
+
+/**
+ * The Item Forger's id for an account (Dec 17): the first 18 hex characters of a SHA-256 of its kind and the account's id, so every read
+ * that deals it names the same row and only one goes in (`ON CONFLICT (id) DO NOTHING`), and it's never dealt again while its row stays.
+ */
+async function onceId(kind: string, userId: string): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${kind}:${userId}`)));
+  return [...hash.slice(0, 9)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The Item Forger dealt to an account that has never had it (one statement; an account that doesn't exist gets nothing). */
+async function dealForger(userId: string, now: number): Promise<Stmt> {
+  const def = QUESTS.forger;
+  return stmt(
+    `INSERT INTO quests (id, user_id, period, kind, target, assigned_at, slot, done_at) SELECT ?, ?, 'once', ?, ?, ?, 0, NULL
+     WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND NOT EXISTS (SELECT 1 FROM quests WHERE user_id = ? AND kind = ?) ON CONFLICT (id) DO NOTHING`,
+    await onceId(def.id, userId),
+    userId,
+    def.id,
+    def.target,
+    xpDayStart(now),
+    userId,
+    userId,
+    def.id,
+  );
+}
+
+/** A quest the list shows: every daily and the weekly; the Item Forger until the XP day it was done on ends (then never again). */
+const shown = (q: QuestRow, day: number) => q.period !== "once" || q.done_at === null || q.done_at >= day;
 
 /** One dealt quest's row, if this attempt's claim holds (`ours`). `rerolledDay`: a reroll's replacement, the day it was dealt. */
 const insertQuest = (userId: string, period: "daily" | "weekly", def: QuestDef, at: number, slot: number, ours: Cond, id = newId(), rerolledDay: number | null = null): Stmt =>
@@ -207,24 +245,35 @@ const view = (q: QuestRow, def: QuestDef, day: number): QuestView => ({
   progress: q.done_at !== null ? q.target : Math.min(q.n, q.target),
   target: q.target,
   icon: iconOf(def, q.id),
-  reward: { xp: def.xp, ...(def.crates ? { crates: def.crates } : {}), ...(def.keys ? { keys: def.keys } : {}) },
+  reward: {
+    xp: def.xp,
+    ...(def.crates ? { crates: def.crates } : {}),
+    ...(def.keys ? { keys: def.keys } : {}),
+    ...(def.forges ? { forges: def.forges } : {}),
+    ...(def.forgeCrates ? { forgeCrates: def.forgeCrates } : {}),
+  },
   canReroll: canReroll(q, day),
 });
 
-/** GET /api/quests: your quests (dealt first if it's a new day or week; each daily says if its reroll is there today), the resets. */
-export async function questsAnswer(sql: Sql, userId: string, now: number, paused = false): Promise<QuestsAnswer> {
+/**
+ * GET /api/quests: your quests (dealt first if it's a new day or week; each daily says if its reroll is there today), the resets. `forger`:
+ * scoresheets are open to you (TRACKERS.enabled, or an admin while it's off): the Item Forger is dealt if you've never had it (Dec 17).
+ */
+export async function questsAnswer(sql: Sql, userId: string, now: number, paused = false, forger = false): Promise<QuestsAnswer> {
   // (The day's check and the quests at once, Nov 10: each D1 read is a round trip. Read again only after a new day's deal.)
   const day = xpDayStart(now);
   const [at, held] = await Promise.all([sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId), rowsOf(sql, userId)]);
   let rows = held;
-  if (!at || at.day !== day || at.week !== questWeekStart(now)) {
-    await ensureQuests(sql, userId, now);
-    rows = await rowsOf(sql, userId);
-  }
+  const newDay = !at || at.day !== day || at.week !== questWeekStart(now);
+  if (newDay) await ensureQuests(sql, userId, now);
+  // (The Item Forger, once per account, ever: its row stays when it's done, so this runs only until it's dealt.)
+  const deal = forger && !held.some((q) => q.kind === QUESTS.forger.id);
+  if (deal) await sql.batch([await dealForger(userId, now)]);
+  if (newDay || deal) rows = await rowsOf(sql, userId);
   return {
     quests: rows.flatMap((q) => {
       const def = questDef(q.kind);
-      return def ? [view(q, def, day)] : [];
+      return def && shown(q, day) ? [view(q, def, day)] : [];
     }),
     day,
     dailyResetAt: day + 86_400_000,
@@ -320,17 +369,29 @@ export async function questStatements(
       ),
     );
     const id = questOpId(def.id, q.id, me.account);
+    // (The Item Forger's Forge Crate, Dec 17: one per account, ever (the table's key), so its op goes in only while there's none.)
+    const crate = def.forgeCrates ? cond(" AND NOT EXISTS (SELECT 1 FROM forge_crates WHERE user_id = ?)", me.user) : cond("");
     ops.push({
       id,
       reason: "quest",
       now: game.now,
-      when: cond("EXISTS (SELECT 1 FROM quests WHERE id = ? AND done_at IS NULL) AND (SELECT COUNT(*) FROM quest_progress WHERE quest_id = ?) >= ?", q.id, q.id, q.target),
+      when: cond(
+        `EXISTS (SELECT 1 FROM quests WHERE id = ? AND done_at IS NULL) AND (SELECT COUNT(*) FROM quest_progress WHERE quest_id = ?) >= ?${crate.sql}`,
+        q.id,
+        q.id,
+        q.target,
+        ...crate.params,
+      ),
       legs: [
         leg.xp(me.user, def.xp, game.key),
         ...(def.crates ? [leg.seriesCrates(me.user, XP.rewardCrate, def.crates, game.key)] : []),
         ...(def.keys ? [leg.keys(me.user, def.keys, game.key)] : []),
         // (A daily's drop, Nov 26: rolled from this op's key, so every attempt at the game builds the same op; the weekly rolls none.)
         ...(q.period === "daily" ? questDropLegs(me.user, id, game.key) : []),
+        // (The Item Forger's, Dec 17: a Forge, its tier rolled now by the server and stored with the op (an attempt that doesn't apply
+        // writes nothing: the answer is what's stored), and the Forge Crate. Each forge its own row; never tradeable.)
+        ...Array.from({ length: def.forges ?? 0 }, () => leg.forgeIn(me.user, ledgerId(9), rollForgeTier(forgeRng()), "quest", game.now)),
+        ...(def.forgeCrates ? [leg.forgeCrateIn(me.user, game.now)] : []),
       ],
       also: (o) => [stmt(`UPDATE quests SET done_at = ? WHERE id = ? AND ${o.sql}`, game.now, q.id, ...o.params)],
     });
@@ -355,6 +416,9 @@ export async function questsPaidBy(sql: Sql, me: LedgerAccount, game: string): P
     // (A daily's drop, Nov 26.)
     else if (r.asset_kind === "boost_crate") p.boost = (p.boost ?? 0) + r.n;
     else if (r.asset_kind === "crate_bonus") p.crateBonus = (p.crateBonus ?? 0) + r.n;
+    // (The Item Forger's, Dec 17.)
+    else if (r.asset_kind === "forge") p.forges = (p.forges ?? 0) + r.n;
+    else if (r.asset_kind === "forge_crate") p.forgeCrates = (p.forgeCrates ?? 0) + r.n;
     paid.set(r.op_id, p);
   }
   return [...paid.values()];
@@ -367,7 +431,8 @@ const TEST_DRAWS = 10_000;
 
 /**
  * The test switch `?quests=<kind>[:<progress>[:<drop>]],…` (POST /api/quests/test; test servers only): your quests replaced by these
- * (dailies as listed, then a weekly), with that much progress, every reroll unused. `drop` (none | boost | bonus; none unless asked,
+ * (dailies as listed, then a weekly; `item-forger` the Item Forger, Dec 17: not listed, it's held as done), with that much progress,
+ * every reroll unused. `drop` (none | boost | bonus; none unless asked,
  * Nov 26, the review of #966's B1): what finishing it rolls (core's questDrop, from its completion op's key, which holds the account's
  * ledger id): the quest's id is drawn until its key gives that, so a test's drop is never chance. Only a daily rolls; a weekly's id is
  * drawn the same (a key that would give it as a daily's). Answers false for an unknown kind or drop, or a drop the odds never give.
@@ -403,13 +468,14 @@ export async function setTestQuests(sql: Sql, userId: string, list: unknown, now
   ];
   want.forEach((w, i) => {
     const weekly = QUESTS.weekly.includes(w!.def);
+    const once = w!.def === QUESTS.forger;
     const id = ids[i]!;
     out.push(
       stmt(
         `INSERT INTO quests (id, user_id, period, kind, target, assigned_at, slot, done_at) SELECT ?, ?, ?, ?, ?, ?, ?, NULL WHERE ${ours.sql}`,
         id,
         userId,
-        weekly ? "weekly" : "daily",
+        once ? "once" : weekly ? "weekly" : "daily",
         w!.def.id,
         w!.def.target,
         weekly ? week : day,
@@ -419,6 +485,10 @@ export async function setTestQuests(sql: Sql, userId: string, list: unknown, now
     );
     for (let n = 0; n < w!.progress; n++) out.push(stmt(`INSERT INTO quest_progress (quest_id, user_id, game, at) SELECT ?, ?, ?, ? WHERE ${ours.sql}`, id, userId, `test:${n}`, now, ...ours.params));
   });
+  // (The Item Forger not listed, Dec 17: held as done long ago, so it's neither shown nor dealt and a test's list is all you see.)
+  if (!want.some((w) => w!.def === QUESTS.forger)) {
+    out.push(stmt(`INSERT INTO quests (id, user_id, period, kind, target, assigned_at, slot, done_at) SELECT ?, ?, 'once', ?, ?, 0, 0, 0 WHERE ${ours.sql}`, newId(), userId, QUESTS.forger.id, QUESTS.forger.target, ...ours.params));
+  }
   await sql.batch(out);
   return true;
 }

@@ -24,7 +24,7 @@ import type { Sql } from "./accounts.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
 import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, keyFor, leg, ledgerAccount, openedBonus, opKeys, type Cond } from "./ledger.ts";
-import { etchingInsert, etchingsOf, forgesOf, trackersOpen, type EtchingView, type ForgeView } from "./scoresheets-store.ts";
+import { etchingInsert, etchingsOf, forgeCrateOf, forgesOf, trackersOpen, type EtchingView, type ForgeCrateView, type ForgeView } from "./scoresheets-store.ts";
 import { seriesFromWallet, seriesHoldings } from "./rewards.ts";
 
 /**
@@ -96,8 +96,9 @@ export interface LockerState {
    * Scoresheets (Dec 17; scoresheets-store.ts), only where they're open to the account (TRACKERS.enabled, or an admin while it's off):
    * the etchings on its copies, by copy (only copies with one), and its unused forges. `blocks` (Dec 17, the Forge's item picker): why
    * each of its stored copies can't take a forge (core forgeBlock), only those that can't; an admin copy is never listed (it's "admin").
+   * `crate` (part 4): the Item Forger quest's Forge Crate, once it's yours (waiting to be opened, or opened; its pop-up still due).
    */
-  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[]; blocks: Record<string, ForgeBlock> };
+  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[]; blocks: Record<string, ForgeBlock>; crate?: ForgeCrateView };
 }
 
 /** A player's locker. `admin`: theirs is an admin's, so it has an admin copy of every item they don't own. */
@@ -134,13 +135,14 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     look[r.slot] = { def: it.def, color: it.color, blemish: it.blemish, seed: it.seed, ...(it.color2 ? { color2: it.color2 } : {}) };
   }
   for (const it of items) if (!it.color2) delete it.color2;
-  const [{ seriesCrates, seriesBonus, bossPicks, boostCrates, boostMinutes, crateBonus }, { tokens, keys }, boss, welcome, etchings, forges] = await Promise.all([
+  const [{ seriesCrates, seriesBonus, bossPicks, boostCrates, boostMinutes, crateBonus }, { tokens, keys }, boss, welcome, etchings, forges, forgeCrate] = await Promise.all([
     seriesHoldings(sql, userId),
     tokenHoldings(sql, userId),
     bossCrateStock(sql, userId),
     welcomeState(sql, userId),
     open ? etchingsOf(sql, userId) : null,
     open ? forgesOf(sql, userId) : null,
+    open ? forgeCrateOf(sql, userId) : null,
   ]);
   const crates = Object.values(seriesCrates).reduce((s, n) => s + n, 0);
   const bonusCrates = { ...seriesBonus, ...boss.bonus };
@@ -159,7 +161,7 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     bossCrates: boss.all,
     bonusCrates,
     welcome,
-    ...(etchings && forges ? { scoresheets: { etchings, forges, blocks } } : {}),
+    ...(etchings && forges ? { scoresheets: { etchings, forges, blocks, ...(forgeCrate ? { crate: forgeCrate } : {}) } } : {}),
   };
 }
 

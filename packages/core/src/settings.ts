@@ -6678,7 +6678,10 @@ export interface QuestDef {
   xp: number;
   crates?: number;
   keys?: number;
-  icon: { kind: "boss" } | { kind: "squad" } | { kind: "board"; piece: "knight" | "rook" | "queen" | "pawn" };
+  /** The Item Forger's (Dec 17): Forges (a random tier each, TRACKERS.tierOdds) and Forge Crates it gives. */
+  forges?: number;
+  forgeCrates?: number;
+  icon: { kind: "boss" } | { kind: "squad" } | { kind: "board"; piece: "knight" | "rook" | "queen" | "pawn" } | { kind: "forge" };
 }
 export const QUESTS = {
   dailyPerDay: 2,
@@ -6705,6 +6708,14 @@ export const QUESTS = {
   weekly: [
     { id: "regular", name: "Regular", goal: "Complete 10 games", target: 10, counts: "any", weight: 1, xp: 1500, crates: 1, keys: 1, icon: { kind: "board", piece: "knight" } },
   ] as readonly QuestDef[],
+  /**
+   * The "Item Forger" quest (Eric, Dec 16 late; scoresheets part 4, docs/areas/scoresheets.md): every account holds it until it's done,
+   * shown first among the dailies, never rerolled, never dealt again (a row of its own, `quests.period` 'once'). Any finished game counts,
+   * as "any" quests count. It pays `xp`, a Forge (its tier rolled by TRACKERS.tierOdds and stored at the claim, never tradeable) and the
+   * Forge Crate (one forgeable Legendary or Mythic item, never a ride, its copy never tradeable). No coins (Eric: a script could farm them
+   * on new accounts). Dealt only where scoresheets are open (TRACKERS.enabled; admins while it's off).
+   */
+  forger: { id: "item-forger", name: "Item Forger", goal: "Play 5 games", target: 5, counts: "any", weight: 0, xp: 250, forges: 1, forgeCrates: 1, icon: { kind: "forge" } } as QuestDef,
 } as const;
 
 /**

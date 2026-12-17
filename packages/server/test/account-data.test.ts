@@ -190,6 +190,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   friend_limits: "user_id kind window_start n",
   friend_requests: "from_id to_id at",
   forges: "id user_id tier source got_at used_at item_id etching_id",
+  forge_crates: "user_id granted_at seen_at opened_at item_id def",
   friends: "user_id friend_id since",
   inventory: "user_id item_id acquired_at",
   invites: "from_id to_id kind code at expires_at",

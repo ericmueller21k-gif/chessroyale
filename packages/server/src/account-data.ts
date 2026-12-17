@@ -144,9 +144,10 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // Scoresheets (scoresheets-store.ts, Dec 17): the etchings on the player's copies (which, the slot, the counts), the forges they got
     // (the tier, when, and when and on which copy they used it) and what their own games added, by game, while it's kept
     // (TRACKERS.voidDays). Deleting: the etchings go with the copies (before the ledger's erase deletes them), and what their games added
-    // to copies others hold now stays there, naming nobody. The forges go with the ledger's store, below.
+    // to copies others hold now stays there, naming nobody. The forges go with the ledger's store, below. The Item Forger quest's Forge
+    // Crate (part 4: when got, its pop-up closed, opened and to which copy) goes with the ledger's store too.
     name: "scoresheets",
-    tables: ["etchings", "etching_games", "forges"],
+    tables: ["etchings", "etching_games", "forges", "forge_crates"],
     export: (sql, u) => scoresheetsDownload(sql, u.id),
     erase: (u) => scoresheetsErase(u.id, DELETED_ID),
   },
