@@ -4911,9 +4911,9 @@ export const SQUADS_LOBBY = {
    * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
    * last half, judged on players' devices) at most this long after it's queued (ms). Its XP and coins arrive up to this much later.
    * A squad's reward waits as long for the engine server's check of a lone party's answer it rested on (botWork.loneSample), so the
-   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) with room for D1's count and the write
-   * (the outside review of Dec 17: at 12 s a slow check answered after the crates were paid; squads-lone.test.ts holds the order).
-   * Was 12 s (3 × botWork.answerMs) until Dec 17.
+   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) and a spot check's whole wait
+   * (botWork.spotWaitMs, 15 s), each by 3 s for D1's count and the write (the outside review of Dec 17: at 12 s a slow check answered
+   * after the crates were paid; squads-lone.test.ts holds the order). Was 12 s (3 × botWork.answerMs) until Dec 17.
    */
   fairHoldMs: 18_000,
   /**
@@ -4958,10 +4958,18 @@ export const SQUADS_LOBBY = {
      */
     loneSample: 0.15,
     /**
-     * The quick look's moves (squads-bots.ts fallbackTop) a sample adds to the answer's own: the answer lists bots.candidates (8, the
-     * container's limit), so a sample searches two groups that share the answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
+     * The engine server picks its own top moves too (ROADMAP, "Launch readiness" 7; the outside review's finding 3): a verdict on two
+     * answers that disagree, a spot check of a lone answer and a lone party's sample each ask this many of the server's quick look's
+     * moves (squads-bots.ts fallbackTop) that no answer listed, so its numbers can name a better move the devices left out. Past the
+     * container's 8 moves the search goes in groups that share the first answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
      */
     loneExtra: 3,
+    /**
+     * A same-move token's or a brilliant's verdict settled on one party's word (`how` "one") waits for the engine server's spot check
+     * (its numbers then decide, and a device JUDGES.soloBlame points or more off is struck), at most this long after it was asked; with
+     * no answer by then, the device's answer stands (docs/decisions/2026-12-17-squads-server-top.md).
+     */
+    spotWaitMs: 15_000,
   },
   /**
    * The test controls (Eric): "Next round" in a match, and a test lobby that starts at round 2 or the final (with its
@@ -6741,9 +6749,11 @@ export const QUESTS = {
    * Hours after the quests overlay is closed (Got it, ×, Escape, a tap outside) before it may open by itself again, either way (the
    * day's first visit, a game that moved a quest), per account on this device; the Quests button opens it any time. Eric, Nov 24: "once
    * you hit got it, it shouldn't appear again. Let's put it on a 12-hour timer so it only reappears for every person every 12 hours unless
-   * they manually go to the quest button".
+   * they manually go to the quest button". Eric, Dec 17: "every 48 hours it can pop up again ... it's always popping up when I'm done with
+   * games": 48, counted from its last opening by itself or its last close, and a game that moves a quest no longer opens it (a green
+   * dot on the Quests button says so instead).
    */
-  autoOpenGapHours: 12,
+  autoOpenGapHours: 48,
   show: { startMs: 450, slideMs: 750, gapMs: 250, finishMs: 1100, tickGapMs: 70 },
   daily: [
     { id: "boss-hunter", name: "Boss Hunter", goal: "Win a Boss Battle", target: 1, counts: "bossWin", weight: 1, xp: 300, crates: 1, icon: { kind: "boss" } },
@@ -8621,6 +8631,12 @@ export const WEEKLY_CUP = {
    *  the last `checkInMinutes` before the start. Late join until round `lateJoinThrough` is paired (its missed rounds count 0). */
   signUpOpensAfterHours: 6,
   checkInMinutes: 15,
+  /**
+   * Days between the Events pop-up's openings by itself (Eric, Dec 17: "the events thing can pop up once a week on its own, but that
+   * pop-up should never appear again unless you click on it"), per account on this device. An event you've seen, by itself or a tap,
+   * never opens it by itself again.
+   */
+  popGapDays: 7,
   lateJoinThrough: 3,
   /** Each side must move within this long of its first turn, or it loses the game (a forfeit). Draw offers from this move on. */
   firstMoveSeconds: 30,

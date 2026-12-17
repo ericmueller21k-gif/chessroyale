@@ -4,7 +4,7 @@ import { QUESTS, type QuestIcon, type QuestView, type StreakView } from "@chessr
 import { questSound, warmQuestSounds } from "../sound.ts";
 import { ForgeCrateArt, KeyArt, WinterCrateArt } from "./Items.tsx";
 import { SwordArt } from "../scoresheets/sword-art.tsx";
-import { questCountdowns, useQuests } from "../quests.ts";
+import { questCountdowns, useQuests, useQuestsDot } from "../quests.ts";
 import { StreakNote, StreakTrack, yourStreak } from "./StreakTrack.tsx";
 import { refreshProfile } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
@@ -92,6 +92,14 @@ export const QuestsBarIcon = () => (
     <path d="M8.5 13.2l2.3 2.3 4.2-4.4" />
   </svg>
 );
+
+/**
+ * The Quests button's green dot (Eric, Dec 17: "a little green indicator light ... you made progress on the quest", phone and computer):
+ * a quest moved since you last opened the overlay. Home's dot (`.fd-dot`) on the button's top-right corner, over it, so nothing moves.
+ */
+export function QuestsDot() {
+  return useQuestsDot() ? <span class="fd-dot quests-dot" data-testid="quests-dot" aria-hidden="true" /> : null;
+}
 
 /** The quest's picture, in its tile (the Item Forger's, Dec 17: the Forge's dull sword, upright). */
 export function QuestPicture({ icon }: { icon: QuestIcon }) {

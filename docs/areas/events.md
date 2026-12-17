@@ -97,7 +97,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   Enter (Sign up until Dec 3; or You're in, or Watch games while it runs) and View all payouts, which swaps the payout table into the
   same space so nothing moves. **It opens by itself once per event's week**: on a signed-in account's first home visit once sign-up is
   open, only for an account that can enter (the list's `refusal` is null; Dec 3) and unless you're already in; remembered per account
-  on the device (`hunchess.events.seen`, account → event); never over the walkthrough, a search or another notice, and only as home's
+  on the device (`hunchess.events.seen`, account → the event and when it last opened by itself). Since Dec 17 ([decision](../decisions/2026-12-17-quests-pop-less.md)) it opens by itself at most once per
+  `WEEKLY_CUP.popGapDays` (7), and never for an event you've opened, by itself or a tap; until you have, home's Events card shows a green dot on its corner (`unseenEvent`; not the computer's side menu, which would keep the Cup's poll running on every page). A tap counts as seen without starting the 7 days; never over the walkthrough, a search or another notice, and only as home's
   one pop-up of the visit after a first finished game (`first-games.ts`, [hub.md](hub.md); it waits for the next home visit). A computer's side menu has Events under Ladder.
 - **The event's page** (`/events/<id>`): the start in your time and the countdown, Register / Unregister (it asks first), Check in, Join
   now (greyed with its line when you can't join), I'm back, Withdraw; the prizes; the rules in plain words, with a link to the
@@ -193,7 +194,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   `alerts.test.ts`: the failing clock's page, a board not answering, the sign-off note and the digest's line. `fairplay-duel-detection.test.ts`: a game the deep
   check gave up on is unread.
 - `packages/server/test/duel-room.test.ts`: event games in the game object (the versus moment until the round's start).
-- `packages/app/test/events.test.ts`: the pop-up once a week (per account, per event, never for a guest, an entrant or a paused week);
+- `packages/app/test/events.test.ts`: the pop-up once a week (per account, per event, never for a guest, an entrant or a paused week;
+  at most every 7 days, a tap marking it seen);
   the pull never out of another game being played; the round's start line. `handbook.test.ts`: the official rules' claims.
 - `e2e/events.spec.ts`: a small event on the real server (sign up, pulled into your game, a forfeit win, your point in the standings,
   home's card LIVE, the pop-up's payouts in the same space); Unregister asking first and a missed check-in's Join now; the home row; the

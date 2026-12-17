@@ -107,10 +107,11 @@ decisions. In this order:
      (docs/decisions/2026-11-10-judge-pairing.md);
    - Squads' engine server picks its own top moves (a `topMoves` search, or `fallbackTop`'s candidates added to the
      verdict's moves), not only scores the devices' list; then its answers fill `TOP_CACHE` again, and the main lobby's
-     re-check gets the same (outside review finding 3; PR #601 review, major 2);
+     re-check gets the same (outside review finding 3; PR #601 review, major 2): done for its verdicts (Dec 17: the quick look's moves added,
+     docs/decisions/2026-12-17-squads-server-top.md); `TOP_CACHE` and the main lobby's re-check are left for later;
    - a lone host's values checked for truth, not only shape (`hostBoardOk`): a server sample of its boards;
    - a Squads job that pays something (a token refund, a brilliant) settled `"one"` (one device, or two of one
-     party agreeing) gets a server spot check, as the main lobby's lone answers do (PR #601 delta review, minor 3);
+     party agreeing) gets a server spot check, as the main lobby's lone answers do (PR #601 delta review, minor 3): done (Dec 17, docs/decisions/2026-12-17-squads-server-top.md);
    - a host whose boards fail `hostBoardOk` (every pick scored the same) is counted: after one or two, another device
      hosts and fair play is told (PR #601 review, minor 4): done (Dec 17): at `JUDGES.hostFaultRounds` (2) rounds another device hosts, and the rounds go on its fair-play record
      (docs/decisions/2026-12-17-host-faults.md);

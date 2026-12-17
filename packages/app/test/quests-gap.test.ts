@@ -15,16 +15,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("the quests overlay's 12 hours between opening by itself (Eric, Nov 24)", () => {
-  it("is 12 hours", () => expect(QUESTS.autoOpenGapHours).toBe(12));
+describe("the quests overlay's 48 hours between opening by itself (Eric, Nov 24; 48 since Dec 17)", () => {
+  it("is 48 hours", () => expect(QUESTS.autoOpenGapHours).toBe(48));
   it("never closed: it may open by itself", () => expect(autoOpenWaits(null, 1_000)).toBe(false));
-  it("closed at t: it waits until t + 12 h, then may open again", () => {
+  it("closed (or opened by itself) at t: it waits until t + 48 h, then may open again", () => {
     const t = 1_700_000_000_000;
     expect(autoOpenWaits(t, t)).toBe(true);
     expect(autoOpenWaits(t, t + 1 * H)).toBe(true);
-    expect(autoOpenWaits(t, t + 12 * H - 1)).toBe(true);
-    expect(autoOpenWaits(t, t + 12 * H)).toBe(false);
-    expect(autoOpenWaits(t, t + 30 * H)).toBe(false);
+    expect(autoOpenWaits(t, t + 24 * H)).toBe(true);
+    expect(autoOpenWaits(t, t + 48 * H - 1)).toBe(true);
+    expect(autoOpenWaits(t, t + 48 * H)).toBe(false);
+    expect(autoOpenWaits(t, t + 72 * H)).toBe(false);
   });
   it("a clock set back before the close doesn't hold it forever", () => expect(autoOpenWaits(10 * H, 1 * H)).toBe(false));
   it("per account on this device: one account's close doesn't hold another's", () => {

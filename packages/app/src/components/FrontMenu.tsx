@@ -14,6 +14,7 @@ import { MOUSE_LAYOUT } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
 import { questsForYou } from "../quests.ts";
 import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
+import { QuestsDot } from "./QuestsOverlay.tsx";
 import { TROPHY_PATHS } from "../ladder.ts";
 
 /** Where the computer's side menu can take you. */
@@ -153,12 +154,16 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           onClick={nav.quests}
           // (Your day streak's flame and count (Dec 4): the streak is in the pop-up this opens. Not on a game's screen, whose menu is icons.)
           end={game ? undefined : <StreakBadge streak={yourStreak(p?.streak)} />}
+          // (The green dot on the icon's corner, Dec 17: a quest moved since you last opened them.)
           icon={
-            <Icon>
-              <path d="M8 4H6.5A2.5 2.5 0 0 0 4 6.5v13A2.5 2.5 0 0 0 6.5 22h11a2.5 2.5 0 0 0 2.5-2.5v-13A2.5 2.5 0 0 0 17.5 4H16" />
-              <rect x="8" y="2" width="8" height="4" rx="1.2" />
-              <path d="M8.5 13.2l2.3 2.3 4.2-4.4" />
-            </Icon>
+            <>
+              <Icon>
+                <path d="M8 4H6.5A2.5 2.5 0 0 0 4 6.5v13A2.5 2.5 0 0 0 6.5 22h11a2.5 2.5 0 0 0 2.5-2.5v-13A2.5 2.5 0 0 0 17.5 4H16" />
+                <rect x="8" y="2" width="8" height="4" rx="1.2" />
+                <path d="M8.5 13.2l2.3 2.3 4.2-4.4" />
+              </Icon>
+              <QuestsDot />
+            </>
           }
         />
         <Item

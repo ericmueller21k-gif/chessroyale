@@ -43,14 +43,33 @@ export function markQuestsSeen(a: QuestsAnswer): void {
 
 /**
  * Each quest's count as this device last saw it, for your account (Nov 10, quest progress shown): back on home, a quest whose count
- * went up since was moved by a game, and the overlay opens to slide it. Stored per account, so another account's never counts.
+ * went up since was moved by a game: the Quests button gets its green dot, and the overlay's next opening slides it (Dec 17: a move no
+ * longer opens it by itself). Stored per account, so another account's never counts.
  */
 export const QUESTS_SHOWN_KEY = "hunchess.quests.shown";
+
 /**
- * Set by e2e/helpers.ts (with QUESTS_SEEN_KEY): no opening by itself after a game, which would block a test's taps on home. A test of
- * it sets `test.use({ questsSeen: false })`.
+ * The green dot on the Quests button (Eric, Dec 17: "a little green indicator light ... you made progress on the quest", phone and
+ * computer): a quest moved since you last opened the overlay. Set as quests are read (home, an end screen), cleared as it opens.
  */
-export const QUESTS_NO_POP_KEY = "hunchess.quests.noPop";
+let dot: { user: string; on: boolean } = { user: "", on: false };
+const dotWatchers = new Set<() => void>();
+function setQuestsDot(user: string, on: boolean): void {
+  if (dot.user === user && dot.on === on) return;
+  dot = { user, on };
+  for (const f of dotWatchers) f();
+}
+/** Whether the Quests button shows its green dot now (your account's), redrawn as it changes. */
+export function useQuestsDot(): boolean {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const f = () => redraw((n) => n + 1);
+    dotWatchers.add(f);
+    return () => void dotWatchers.delete(f);
+  }, []);
+  const p = account().profile;
+  return dot.on && !!p && dot.user === p.user.id;
+}
 
 type Shown = { user: string; at: Record<string, number> };
 function lastShown(user: string): Record<string, number> | null {
@@ -62,6 +81,7 @@ function lastShown(user: string): Record<string, number> | null {
   }
 }
 function rememberShown(user: string, a: QuestsAnswer): void {
+  setQuestsDot(user, false);
   try {
     localStorage.setItem(QUESTS_SHOWN_KEY, JSON.stringify({ user, at: Object.fromEntries(a.quests.map((q) => [q.id, q.progress])) } satisfies Shown));
   } catch {
@@ -78,9 +98,9 @@ export function questsMoved(before: Readonly<Record<string, number>> | null, a: 
   return moved;
 }
 /**
- * When each account last closed the overlay on this device (Nov 24, docs/decisions/2026-11-24-quests-gap.md): `{ [user id]: ms }`. For
- * `QUESTS.autoOpenGapHours` after it, the overlay doesn't open by itself (the day's first visit, a game that moved a quest); the Quests
- * button always opens it.
+ * When each account last closed the overlay on this device, or it last opened by itself (Nov 24, docs/decisions/2026-11-24-quests-gap.md;
+ * Dec 17, -quests-pop-less.md): `{ [user id]: ms }`. For `QUESTS.autoOpenGapHours` (48) after it, the overlay doesn't open by itself;
+ * the Quests button always opens it.
  */
 export const QUESTS_CLOSED_KEY = "hunchess.quests.closedAt";
 /** The overlay waits (doesn't open by itself): closed at `closedAt`, `now` is under the gap after it. A clock set back doesn't hold it. */
@@ -102,20 +122,12 @@ export function questsClosedAt(user: string): number | null {
   const at = closedTimes()[user];
   return typeof at === "number" ? at : null;
 }
-/** The overlay closed (any way): it waits the gap before opening by itself again for this account. */
+/** The overlay closed (any way), or opened by itself: it waits the gap before opening by itself again for this account. */
 export function noteQuestsClosed(user: string, now = Date.now()): void {
   try {
     localStorage.setItem(QUESTS_CLOSED_KEY, JSON.stringify({ ...closedTimes(), [user]: now }));
   } catch {
     // (No storage: it may open by itself again as before.)
-  }
-}
-
-function popsOff(): boolean {
-  try {
-    return !!localStorage.getItem(QUESTS_NO_POP_KEY);
-  } catch {
-    return false;
   }
 }
 
@@ -149,11 +161,12 @@ export function otherNoticeUp(): boolean {
 }
 
 /**
- * Home's quests: fetched as home shows (whenever quests are yours), opened once on the day's first visit, after a game that moved one
- * (`from`: each moved quest's old count, the overlay slides it to its new one; Nov 10), and from the Quests button. `reroll`: today's free reroll (the answer replaces the list). `busy` (queueing, or another notice up; review of #575,
+ * Home's quests: fetched as home shows (whenever quests are yours), opened by itself on the day's first visit, at most once per
+ * `QUESTS.autoOpenGapHours` (48: Eric, Dec 17), and from the Quests button any time. A game that moved a quest doesn't open it (Dec 17):
+ * the button's green dot shows, and the next opening slides each moved quest from its old count to its new one (`from`; Nov 10).
+ * `reroll`: today's free reroll (the answer replaces the list). `busy` (queueing, or another notice up; review of #575,
  * m3): as the answer comes in, the overlay doesn't open by itself and the day isn't marked seen, so it stays due until the next
- * home visit. Closed less than `QUESTS.autoOpenGapHours` ago (Nov 24), it doesn't open by itself either: the day stays due and the moved
- * counts unseen, so the next opening (the button's too) slides them. `manual`: the card is already showing (Chess Town's layer).
+ * home visit; inside the gap the same. `manual`: the card is already showing (Chess Town's layer).
  * `wait` (the first-time walkthrough is up; Eric, Dec 8: "it just should take priority"): nothing is decided until it closes, then the
  * overlay opens if it's still due, in the same visit.
  */
@@ -167,6 +180,8 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
   // (Whether this fetch's answer has had its one chance to open the overlay by itself; `settled`, the same as state, for home's pop-ups
   // that wait for it: the Item Forger's, Dec 17.)
   const decided = useRef(false);
+  // (The Quests button tapped before the answer came in: it opens showing it, as Chess Town's card.)
+  const tapped = useRef(false);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     live.current = true;
@@ -191,20 +206,27 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
     const a = answer.a;
     const user = account().profile?.user.id ?? "";
     const moved = questsMoved(lastShown(user), a);
-    const pop = Object.keys(moved).length > 0 && !popsOff();
+    const any = Object.keys(moved).length > 0;
     const due = questsDueToday(a);
-    // (Home's one pop-up a visit, after a first finished game: first-games.ts. Chess Town's card is opened by a tap.)
-    const free = !busy && !otherNoticeUp() && (manual || popupFree("quests"));
-    const waits = !manual && autoOpenWaits(questsClosedAt(user), Date.now());
-    if ((due || pop) && free && !waits) {
+    if (manual || tapped.current) {
+      // (Chess Town's card, or the button tapped before the answer came: already showing, it slides what moved.)
       if (due) markQuestsSeen(a);
-      if (!manual) takePopup("quests");
-      setFrom(pop ? moved : null);
+      setFrom(any ? moved : null);
+      rememberShown(user, a);
+    } else if (due && !busy && !otherNoticeUp() && popupFree("quests") && !autoOpenWaits(questsClosedAt(user), Date.now())) {
+      // (Home's one pop-up a visit, after a first finished game: first-games.ts. Its 48 hours start now too, so it can't open by itself
+      // again before then even if it's never closed: left open as you leave home.)
+      markQuestsSeen(a);
+      noteQuestsClosed(user);
+      takePopup("quests");
+      setFrom(any ? moved : null);
       setOpen(true);
-    }
-    // (Held back (queueing, another notice, the gap): the old counts stay, so the next opening slides them.)
-    if (!pop || (free && !waits)) rememberShown(user, a);
-    else if (waits) waiting.current = moved;
+      rememberShown(user, a);
+    } else if (any) {
+      // (Not opened: the old counts stay, the dot shows, and the button's opening slides them.)
+      waiting.current = moved;
+      setQuestsDot(user, true);
+    } else rememberShown(user, a);
     setSettled(true);
   }, [answer, wait]);
   const reroll = useCallback((id: string) => {
@@ -220,17 +242,18 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
       .catch(() => undefined);
   }, []);
   const close = useCallback(() => {
+    tapped.current = false;
     setOpen(false);
     setFrom(null);
     noteQuestsClosed(account().profile?.user.id ?? "");
   }, []);
   const show = useCallback(() => {
     const moved = waiting.current;
-    if (moved && answer) {
+    if (answer) {
       waiting.current = null;
-      setFrom(moved);
+      if (moved) setFrom(moved);
       rememberShown(account().profile?.user.id ?? "", answer.a);
-    }
+    } else tapped.current = true;
     setOpen(true);
   }, [answer]);
   return { answer: answer?.a ?? null, receivedAt: answer?.at ?? 0, open: open && !!answer, from, show, close, reroll, settled };
@@ -269,6 +292,8 @@ export function questRowsBy(grant: object | null): Promise<QuestRow[]> {
   p = fetchQuests()
     .then((a) => {
       noteQuestCounts(user, a);
+      // (The Quests button's dot, against what home last showed: a game screen's side menu shows it too.)
+      if (Object.keys(questsMoved(lastShown(user), a)).length > 0) setQuestsDot(user, true);
       const was = grant ? questsMoved(before, a) : {};
       return a.quests.map((q) => ({ quest: q, from: q.id in was ? was[q.id]! : q.progress, moved: q.id in was }));
     })

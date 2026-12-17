@@ -6,8 +6,8 @@ import { SIGN_UP_PROMPT } from "@chessroyale/core";
  * Quests (XP phase 3, Nov 9; docs/decisions/2026-11-09-quests-*.md), phone and computer: the overlay with the server's quests from the
  * Quests button and the reroll (once a day per daily, kept by the server); the overlay by itself on a signed-in account's first home visit of
  * the day, once; the entry greyed for a guest where sign-in is set up; a quest finished by a game: its line in the result's toast, its
- * XP in the box ("Quests +1,800") and "Done!" in the overlay after; back on home after a game that moved quests, the overlay by itself,
- * sliding them (and not after one that moved none). The test switch ?quests=<kind>[:<progress>],… sets your quests.
+ * XP in the box ("Quests +1,800") and "Done!" in the overlay after; back on home after a game that moved quests, the Quests button's
+ * green dot (Dec 17: the overlay no longer opens by itself for it), and the button's opening slides them and clears the dot. The test switch ?quests=<kind>[:<progress>],… sets your quests.
  * QUESTS_SHOTS=<dir> saves the stills (the overlay light and dark, a finished quest, the result's toast, a 320 px top bar).
  */
 const SHOTS = process.env.QUESTS_SHOTS;
@@ -234,7 +234,7 @@ test.describe("the day's first home visit", () => {
     await seen;
     await page.waitForTimeout(1_000);
     await expect(dialog(page)).toHaveCount(0);
-    // A new day (this device last showed it yesterday), but closed under 12 hours ago (Eric, Nov 24): still not by itself.
+    // A new day (this device last showed it yesterday), but closed under 48 hours ago (Eric, Nov 24; 48 since Dec 17): still not by itself.
     const day = (await answer(page)).day;
     await page.evaluate((d) => localStorage.setItem("hunchess.quests.seenDay", String(d - 86_400_000)), day);
     const due = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
@@ -242,10 +242,23 @@ test.describe("the day's first home visit", () => {
     await due;
     await page.waitForTimeout(1_000);
     await expect(dialog(page)).toHaveCount(0);
-    // (12 hours on: again.)
+    // (Over 24 hours on, under 48: still not.)
+    const back = (hours: number) =>
+      page.evaluate((h) => {
+        const at = JSON.parse(localStorage.getItem("hunchess.quests.closedAt") ?? "{}") as Record<string, number>;
+        for (const k of Object.keys(at)) at[k]! -= h * 3_600_000;
+        localStorage.setItem("hunchess.quests.closedAt", JSON.stringify(at));
+      }, hours);
+    await back(30);
+    const again = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
+    await page.reload();
+    await again;
+    await page.waitForTimeout(1_000);
+    await expect(dialog(page)).toHaveCount(0);
+    // (48 hours on: again.)
     await page.evaluate(() => {
       const at = JSON.parse(localStorage.getItem("hunchess.quests.closedAt") ?? "{}") as Record<string, number>;
-      for (const k of Object.keys(at)) at[k]! -= 13 * 3_600_000;
+      for (const k of Object.keys(at)) at[k]! -= 19 * 3_600_000;
       localStorage.setItem("hunchess.quests.closedAt", JSON.stringify(at));
     });
     await page.reload();
@@ -393,7 +406,7 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
 test.describe("quest progress back on home (Nov 10)", () => {
   test.use({ questsSeen: false });
 
-  test("closed: a move doesn't open it by itself for 12 hours (Eric, Nov 24); the Quests button does, and slides it", async ({ page }) => {
+  test("closed: a move never opens it by itself (Eric, Dec 17); the Quests button's green dot shows, and the button opens it, slides it and clears the dot", async ({ page }) => {
     await homeWith(page, "warm-up:1,squad-up,regular:5", ["Warm Up", "Squad Up", "Regular"]);
     const remembered = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("hunchess.quests.shown") ?? "{}").at ?? {}));
     await expect.poll(remembered, { timeout: 20_000 }).toEqual([1, 0, 5]);
@@ -414,23 +427,32 @@ test.describe("quest progress back on home (Nov 10)", () => {
     await page.waitForTimeout(1_000);
     await expect(dialog(page)).toHaveCount(0);
     expect(await remembered()).toEqual([0, 0, 4]);
-    // The button: open, sliding the moved rows to their counts.
+    // (The dot on the button's corner, over it: the button keeps its place and size.)
+    const box = await entry(page).boundingBox();
+    await expect(entry(page).getByTestId("quests-dot")).toBeVisible();
+    expect(await entry(page).boundingBox()).toEqual(box);
+    // The button: open, sliding the moved rows to their counts; the dot goes.
     await entry(page).click();
     await expect(dialog(page).locator(".qo-count")).toHaveText(["1/3", "0/2", "5/10"], { timeout: 10_000 });
     expect(await remembered()).toEqual([1, 0, 5]);
+    await expect(page.getByTestId("quests-dot")).toHaveCount(0);
     await dialog(page).getByRole("button", { name: "Got it" }).click();
-    // 12 hours on, a move opens it by itself again.
+    // 48 hours on, a move alone (the day already shown) still doesn't open it: only the dot.
     await lastSawLess();
     await page.evaluate(() => {
       const at = JSON.parse(localStorage.getItem("hunchess.quests.closedAt") ?? "{}") as Record<string, number>;
-      for (const k of Object.keys(at)) at[k]! -= 13 * 3_600_000;
+      for (const k of Object.keys(at)) at[k]! -= 49 * 3_600_000;
       localStorage.setItem("hunchess.quests.closedAt", JSON.stringify(at));
     });
+    const back = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
     await page.goto("/");
-    await expect(dialog(page)).toBeVisible({ timeout: 20_000 });
+    await back;
+    await expect(entry(page).getByTestId("quests-dot")).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+    await expect(dialog(page)).toHaveCount(0);
   });
 
-  test("a game that moves quests: the overlay opens by itself and slides them one after another; a game that moves none: it doesn't open", async ({ page }) => {
+  test("a game that moves quests: back on home the overlay stays shut and the Quests button's dot shows (Dec 17); the button opens it, sliding them one after another; a game that moves none: no dot", async ({ page }) => {
     test.setTimeout(5 * 60_000);
     // Warm Up at 1 of 3 and the weekly at 5 of 10: a counted Boss alone game (?xpgame=12) moves both; Squad Up stays at 0.
     await page.goto("/?debug&pace=quick&win=1&boss=gingerbread&xpgame=12&quests=warm-up:1,squad-up,regular:5");
@@ -459,9 +481,16 @@ test.describe("quest progress back on home (Nov 10)", () => {
       };
       requestAnimationFrame(look);
     });
+    const home = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
     await page.getByRole("button", { name: "Home", exact: true }).click();
+    await home;
     const d = dialog(page);
+    await expect(entry(page).getByTestId("quests-dot")).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+    await expect(d).toHaveCount(0);
+    await entry(page).click();
     await expect(d).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("quests-dot")).toHaveCount(0);
     await expect(d.locator(".qo-count")).toHaveText(["2/3", "0/2", "6/10"], { timeout: 10_000 });
     const seen = (await page.evaluate(() => (window as any).__questCounts)) as { name: string; count: string; at: number }[];
     const at = (name: string, count: string) => seen.find((s) => s.name === name && s.count === count)?.at ?? NaN;
@@ -488,6 +517,7 @@ test.describe("quest progress back on home (Nov 10)", () => {
     await came;
     await page.waitForTimeout(1_000);
     await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByTestId("quests-dot")).toHaveCount(0);
     expect((await answer(page)).quests.map((q) => q.progress)).toEqual([2, 0, 6]);
   });
 });

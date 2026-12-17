@@ -41,6 +41,8 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-division-up", name: "1 v 1: end page, a division up (Gold III to Gold II)", view: "duelDivisionUp" },
   { id: "duel-tier-up", name: "1 v 1: end page, a new tier (Gold I to Paragon V)", view: "duelTierUp" },
   { id: "duel-top-up", name: "1 v 1: end page, a new top tier (Radiant I to Pearlescent)", view: "duelTopUp" },
+  { id: "duel-division-exact", name: "1 v 1: end page, exactly 80 RP (Gold II 57 +23 to Gold I 0)", view: "duelDivisionExact" },
+  { id: "duel-tier-exact", name: "1 v 1: end page, exactly a tier's end (Gold I 57 +23 to Paragon V 0)", view: "duelTierExact" },
   { id: "boss-win", name: "Boss Battle: end page, a win", view: "bossWin" },
   { id: "boss-loss", name: "Boss Battle: end page, a loss", view: "bossLoss" },
   { id: "boss-win-stand", name: "Boss Battle: end page, a win with a Last Stand", view: "bossWinStand" },

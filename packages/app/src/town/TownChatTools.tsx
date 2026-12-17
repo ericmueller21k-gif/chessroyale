@@ -14,7 +14,7 @@ import { CHAT_BACKGROUND_LABEL, CHAT_BACKGROUND_NOTE, CHAT_MODES, CHAT_MODE_CHOI
 import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
 import { mapOn, onMapOn, setMapOn } from "./minimap.ts";
 import { FriendsIcon, GearIcon as HomeGearIcon, ShopIcon } from "../components/FrontDoor.tsx";
-import { QuestsBarIcon } from "../components/QuestsOverlay.tsx";
+import { QuestsBarIcon, QuestsDot } from "../components/QuestsOverlay.tsx";
 import { questsForYou } from "../quests.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
 import "./town-chat.css";
@@ -105,6 +105,7 @@ function PageButtons({ pages }: { pages: TownPages }) {
     <>
       <button type="button" class="fd-icon-btn fd-top-quests" aria-label="Quests" title={questsOn === false ? "Sign in for quests" : "Quests"} disabled={questsOn !== true} onClick={pages.quests}>
         <QuestsBarIcon />
+        <QuestsDot />
       </button>
       <button type="button" class="fd-icon-btn" aria-label="Shop & crates" onClick={pages.shop}>
         <ShopIcon />

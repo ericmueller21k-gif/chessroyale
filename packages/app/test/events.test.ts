@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEEKLY_CUP, type CupList, type CupSummary } from "@chessroyale/core";
 import { loadAccount } from "../src/account.ts";
-import { EVENTS_QUIET_KEY, clockTime, currentEvent, markPopSeen, nextAsk, popDue, pullNow, roundStartLine, yourLiveGame } from "../src/events.ts";
+import { EVENTS_QUIET_KEY, clockTime, currentEvent, markPopSeen, nextAsk, popDue, pullNow, roundStartLine, unseenEvent, yourLiveGame } from "../src/events.ts";
 
 /**
  * The Weekly Cup's pop-up (Eric, Dec 3; docs/areas/events.md): it opens by itself once per event's week, on a signed-in account's
- * first home visit once sign-up is open, and never again on this device for that account and week; never for a guest, an account
- * already in, a paused week, or with the tests' switch on.
+ * first home visit once sign-up is open, and never again on this device for that account and event (Dec 17: nor once you've tapped it
+ * open), at most once a week; never for a guest, an account already in, a paused week, or with the tests' switch on.
  */
 
 const store = new Map<string, string>();
@@ -57,19 +57,41 @@ describe("the Weekly Cup pop-up: once a week", () => {
     const l = list([thisWeek, nextWeek]);
     expect(currentEvent(l)?.id).toBe("wc-2026-12-05");
     expect(popDue(l, NOW)).toBe("wc-2026-12-05");
-    markPopSeen("wc-2026-12-05");
+    markPopSeen("wc-2026-12-05", true, NOW);
     expect(popDue(l, NOW)).toBeNull();
     expect(popDue(l, NOW + DAY)).toBeNull();
+    // (Never again for that event, however long: Eric, Dec 17.)
+    expect(popDue(l, NOW + 8 * DAY)).toBeNull();
   });
 
-  it("opens again for the next week's event", () => {
-    markPopSeen("wc-2026-12-05");
+  it("opens again for the next week's event, a week after it last opened by itself (Eric, Dec 17: \"once a week on its own\")", () => {
+    markPopSeen("wc-2026-12-05", true, NOW);
     const after = list([{ ...nextWeek }], { now: NOW + 4 * DAY });
-    expect(popDue(after, NOW + 4 * DAY)).toBe("wc-2026-12-12");
+    expect(WEEKLY_CUP.popGapDays).toBe(7);
+    expect(popDue(after, NOW + 4 * DAY)).toBeNull();
+    expect(popDue(after, NOW + 7 * DAY - 1)).toBeNull();
+    expect(popDue(after, NOW + 7 * DAY)).toBe("wc-2026-12-12");
+    // (A clock set back before the last opening doesn't hold it.)
+    expect(popDue(list([{ ...nextWeek, signUpAt: NOW - 2 * DAY }]), NOW - DAY)).toBe("wc-2026-12-12");
+  });
+
+  it("a tap marks the event seen (no opening by itself for it, the card's dot goes) without starting the week", () => {
+    const l = list([thisWeek]);
+    expect(unseenEvent(l, NOW)).toBe("wc-2026-12-05");
+    markPopSeen("wc-2026-12-05", false, NOW);
+    expect(unseenEvent(l, NOW)).toBeNull();
+    expect(popDue(l, NOW)).toBeNull();
+    expect(popDue(list([nextWeek]), NOW + 4 * DAY)).toBe("wc-2026-12-12");
+  });
+
+  it("reads the old record (the event id alone) as seen, never opened by itself", () => {
+    store.set("hunchess.events.seen", JSON.stringify({ u1: "wc-2026-12-05" }));
+    expect(popDue(list([thisWeek]), NOW)).toBeNull();
+    expect(popDue(list([nextWeek]), NOW + 4 * DAY)).toBe("wc-2026-12-12");
   });
 
   it("remembers per account: another account on the same device still gets it", async () => {
-    markPopSeen("wc-2026-12-05");
+    markPopSeen("wc-2026-12-05", true, NOW);
     uid = "u2";
     await signIn();
     expect(popDue(list([thisWeek]), NOW)).toBe("wc-2026-12-05");
@@ -93,7 +115,7 @@ describe("the Weekly Cup pop-up: once a week", () => {
   it("a live event you're not in: it opens (to watch), once", () => {
     const live = list([{ ...thisWeek, status: "running", round: 2, rounds: 7 }]);
     expect(popDue(live, NOW)).toBe("wc-2026-12-05");
-    markPopSeen("wc-2026-12-05");
+    markPopSeen("wc-2026-12-05", true, NOW);
     expect(popDue(live, NOW)).toBeNull();
   });
 });

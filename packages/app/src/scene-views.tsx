@@ -70,6 +70,10 @@ const RANK_MOVES = {
   division: { from: 1005, points: 50 },
   // Gold I 60 → Paragon V 5: a new tier.
   tier: { from: 1180, points: 25 },
+  // Gold II 57 → Gold I 0: exactly a division's 80 (Eric, Dec 17: "0 out of the next level", never 80 / 80).
+  divisionExact: { from: 1097, points: 23 },
+  // Gold I 57 → Paragon V 0: exactly a tier's end, the rank-up.
+  tierExact: { from: 1177, points: 23 },
   // Radiant I 70 → Pearlescent 10 (300th of the top ladders).
   top: { from: 2790, points: 20, place: 300 },
 } satisfies Record<string, RankMove>;
@@ -455,6 +459,8 @@ export const VIEWS: Record<string, () => VNode> = {
   duelDivisionUp: () => <DuelScene step="win" move={RANK_MOVES.division} />,
   duelTierUp: () => <DuelScene step="win" move={RANK_MOVES.tier} />,
   duelTopUp: () => <DuelScene step="win" move={RANK_MOVES.top} />,
+  duelDivisionExact: () => <DuelScene step="win" move={RANK_MOVES.divisionExact} />,
+  duelTierExact: () => <DuelScene step="win" move={RANK_MOVES.tierExact} />,
   bossWin: () => (
     <GameFrame nav={NO_NAV}>
       <BossScene end="win" />
