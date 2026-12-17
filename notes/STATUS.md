@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 18:15Z: #1451 green but 1 flaky
+db4736726: 1442 passed, 0 failed, 1 flaky: e2e/town-street-render.spec.ts:515 desktop (:633, table 0 'waiting:1' not 'playing' in 40 s after __townSeat(0,2)). Not seen on main's last 5 runs. Not mergeable until fixed at cause or shown unrelated to CSP: queue a focused helper (Opus high) after #1454. #1449 main run in progress.
+
 ## Dec 17, 18:07Z: #1453 round done
 ae585ded2: setHost broadcasts hostId; hostMissed + JUDGES.hostAsks=3 cap. Follow-ups (not built): bossTimeout hand-back loop; flat-by-timeout rounds don't unvouch (rewards: recommend unvouch, Eric told); host-disconnect window. Next: #1454 helper.
 
