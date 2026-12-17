@@ -412,7 +412,8 @@ function CrowdScene({ ranked }: { ranked: boolean }) {
       const place = i === 0 ? 7 : i < 7 ? i : i + 1;
       return standing({
         id: i === 0 ? "you" : `p${i}`,
-        name: i === 0 ? youName() : `${CROWD_NAMES[i % CROWD_NAMES.length]}${i > 11 ? i : ""}`,
+        // (3rd is one of the game's longest bot names, so the podium's cut ("…") shows in the sheet, Dec 17.)
+        name: i === 0 ? youName() : i === 3 ? "King's Indian Kip" : `${CROWD_NAMES[i % CROWD_NAMES.length]}${i > 11 ? i : ""}`,
         placement: place,
         isYou: i === 0,
         isBot: i > 0 && !ranked ? true : i > 60,
