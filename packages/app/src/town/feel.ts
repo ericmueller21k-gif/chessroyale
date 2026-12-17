@@ -236,6 +236,17 @@ export const TOWN_FEEL = {
    */
   saleSignIn: 0.75,
   saleSignBack: 0.2,
+  /**
+   * (Dec 17, Eric: "A pawn dressed in a penguin costume standing out front ... He just walks back and forth between the width of the shop,
+   * and then occasionally does tricks with the sign"; shop-penguin.ts) The shop's sign pawn: his walk's ends this far (squares) in from the
+   * shop front's ends, his line this far out from the middle of the sidewalk's row toward the street (in front of the sign), his pace
+   * (squares a second), his rests between walks (ms, from to), and the time between his tricks (ms, from to: Eric's "every 10 to 20 s").
+   */
+  penguinIn: 0.3,
+  penguinOut: 0.12,
+  penguinPace: 0.8,
+  penguinStopMs: [900, 2400] as readonly [number, number],
+  penguinTrickMs: [10_000, 20_000] as readonly [number, number],
   /** While it turns, the clouds slide this many box widths a quarter turn (the sun stays put). */
   streetTurnClouds: 1.3,
   /**

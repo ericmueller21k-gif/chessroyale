@@ -333,7 +333,8 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
     // (36 since Nov 29, a page a district: fewer than the 48 of a page a group's, so no more requests and decodes under the loading card.)
     expect(fetched.length).toBeGreaterThan(20);
     expect(fetched.length, "a player's town's files").toBeLessThan(48);
-    expect(fetched.filter((f) => f.group.startsWith("sidekick:")).length).toBe(14);
+    // (14 kids, and the shop's sign pawn since Dec 17: shop-penguin.ts.)
+    expect(fetched.filter((f) => f.group.startsWith("sidekick:")).length).toBe(15);
     expect(fetched.filter((f) => !f.towns.includes("player"))).toEqual([]);
     // (The bake's inputs, for the dev server: the list's module and a house's among them.)
     expect(baked.inputs.some((p) => p.endsWith("/src/town/pictures.ts")) && baked.inputs.some((p) => p.includes("/src/town/houses/"))).toBe(true);

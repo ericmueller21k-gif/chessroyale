@@ -43,7 +43,7 @@ import { statueArt } from "./houses/statues.ts";
 import type { PaintSpec } from "./paint-jobs.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { STREET_BUILDINGS, STREET_LOTS, type StreetLot } from "./street.ts";
-import { COLISEUM_PLACE, HOMES, PROPS, STATUES, TOWN_BOTS, hasFigure, hasTownBoss, isSprite, type Home, type HomeId, type IndoorId, type NoFigureId, type Place, type TownBossId } from "./world.ts";
+import { COLISEUM_PLACE, HOMES, PROPS, SHOP_PLACE, STATUES, TOWN_BOTS, hasFigure, hasTownBoss, isSprite, type Home, type HomeId, type IndoorId, type NoFigureId, type Place, type TownBossId } from "./world.ts";
 
 // ---- The town's figures (here since Nov 28, from render.ts: the list names their frames).
 
@@ -325,5 +325,7 @@ export const sidekickFrame = (sheet: string, anim: (typeof SHEET_ANIMS)[number],
 export function townSheets(): string[] {
   const out = new Set<string>();
   for (const b of TOWN_BOTS) if (isSprite(b.look)) out.add(sheetName(b.look.sprite));
+  // (The shop's sign pawn, out front wherever the shop is: Dec 17, shop-penguin.ts.)
+  if (SHOP_PLACE) out.add("shoppenguin");
   return [...out];
 }
