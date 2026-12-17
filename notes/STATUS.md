@@ -1872,6 +1872,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:52 UTC
+- PRs opened: #1467 Babur intro, #1468 Puddles intro (intro-timeline.test.ts conflict expected; merge one, merge main into the other).
+- Rooms mockups done (claude/boss-rooms-mockups 7864ab7d; Moo mockup predates Eric's design). Room builders:
+  - session_01JuCWRtv4qdMLGXH8uBtmKs claude/room-moo (Eric's cow barn + cowbell UFO intro; mockup still first)
+  - session_01JuCWRvQtDfaJMAYbPgRPSr claude/room-sawyer (plan sec. 2)
+  - session_01JuCWRuJrnuGJTTsYyhbLcs claude/room-chubchirp (plan sec. 3; Hollow's bulbs/telescope/calendar dropped)
+  - Calls: import-and-recolor the base room's pieces (less code); shared SHOPS/ART/BOSS_INTROS entries after each base room's.
+
 ## Dec 17, 20:49 UTC
 - #1466 opened (Stranger solo ults, c235c285; runs all e2e since settings BATTLE_TOWER changed). Boss-lane review: session_01JuCWRseBKpTcRtKDFYwN2v (read-only). Merge on green 0 flaky after its findings are folded or judged non-blocking.
 - Loading view mockup sent to Eric (claude/loading-view-stills cb795ac3); helper rolling it out.
