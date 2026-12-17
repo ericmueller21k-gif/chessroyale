@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 18:40Z: #1450 MERGED
+0be9cd44 (report + load scripts). Watching main. #1453/#1454/#1447 CI running.
+
 ## Dec 17, 18:35Z: #1447 round done
 ec0c7c3bc (helper) + 069aa1149 (me: main merged, scam-trade steps use Reverse). Follow-ups: ROADMAP 103/141 legal lines stale; rollback warning on D1/DO schema; /api/trades not in ALERTS.playRoutes. Town flake helper (session_01JuCWRsm5JvcRyJ6hmmLhaw) running.
 
