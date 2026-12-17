@@ -58,7 +58,8 @@ recommendation. Push it as a draft PR and stop: the director reviews it (and sen
   - Minions' sight lines are tiles to steer around or through.
   - Never a paid reroll (Eric: no paid feature for more rolls).
 
-  Eric decides on the dice later.
+  Eric (Dec 17): "I like your vision. We'll have to look at that later because we could actually make some fun with it." So
+  walking ships first; keep the movement code open to a dice mode later (moves as a list of reachable tiles, not hard-wired to walking).
 - **Minions** stand on the path: small cute sprites at the level of our bosses' little helper versions (a gingerbread man,
   a little snowman, a little reindeer: your designs, Christmas cute). Trainer-style encounters: when you walk into a minion's line
   of sight you freeze on that tile, a "!" pops over it, it walks up to you and says one line (holiday themed, a cheesy chess pun
