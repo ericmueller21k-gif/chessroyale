@@ -1257,8 +1257,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     // (His words above his head as it's drawn now, beside the board: kneeling as he mumbles, beaten.)
     heads: RECLUSE_HEADS,
     // His attack on a king (Dec 17; king-strikes.ts): he drops in beside it and slams his book shut on it ten times, page dust bursting off it
-    // each time (pageItem). Facing front, the king on our left (his book hand's side: `facesLeft`). The God King's save and the loss screen
-    // only: his mate is as it was (not on KING_ATTACKERS). Drawn from his adult figure: his child form has none.
+    // each time (pageItem). Facing front, the king on our left (his book hand's side: `facesLeft`). The loss screen only: he blocks the God King
+    // (no save), and his mate is as it was (not on KING_ATTACKERS). Drawn from his adult figure: his child form has none.
     kingAttack: { ch: RECLUSE_ATTACK, anim: "kingAttack", perSquare: 50, stand: 0.82, facesLeft: true, hit: pageItem },
   },
   // Chandy (docs/decisions/2026-11-16-chandy-art.md, his rules 2026-11-16-chandy-rules.md): every moment at the rifle's stage now (his

@@ -53,7 +53,7 @@ const starts = (a: Anim) => {
 };
 
 describe("the kit's kingAttack", () => {
-  it("is every playable boss's (Eric, Nov 28: no default slash in the God King's save; the Hidden Boss's too since Dec 17, for the loss screen); the server's list (KING_ATTACKERS, the mate) is the same but for Chandy, Birdie, the Stranger and the Hidden Boss", () => {
+  it("is every playable boss's (Eric, Nov 28: no default slash in the God King's save; the Hidden Boss's too since Dec 17, for the loss screen: he blocks the God King); the server's list (KING_ATTACKERS, the mate) is the same but for Chandy, Birdie, the Stranger and the Hidden Boss", () => {
     const withAttack = Object.entries(BOSS_KITS)
       .filter(([, k]) => k.kingAttack)
       .map(([name]) => BOSS_ROSTER.find((b) => b.kit === name)!.id);

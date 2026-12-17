@@ -235,7 +235,7 @@ const rPose = (ms: number, p: ReclusePose, extra: Partial<Frame> = {}): Frame =>
 const slamDust = (t: number): Speck[] =>
   [-1, 1].flatMap((side) => [0, 1, 2].map((i): Speck => [Math.round(-14 + 14 + side * (12 + t * 2 + i * 2)), 19 + 84 - i - t, i % 2 ? "C" : "A"]));
 /**
- * His attack on a king (Dec 17: the loss screen had none; the God King's save has his too now), on his slam's beats (recluse.ts SLAM):
+ * His attack on a king (Dec 17: the loss screen had none; he blocks the God King, so it plays there only), on his slam's beats (recluse.ts SLAM):
  * he drops in, lands with a dip (`land`), lifts the book (`lift`) and flips it open over his head (`open`), then slams it shut on each hit
  * (`slam`, page dust puffing off it; a rustle, `lift`, as he swings it down every other one: ten slams together are louder than a move),
  * raising it again between; a hard look, and he leaps off. Facing front (his face to us), the king to our left, his book hand's side.
