@@ -3,9 +3,11 @@
  * the item card's plate (3/3 and 4/3) and the end page's popup, drawn by the real components with made-up copies, etchings and forges.
  * Nothing here talks to the server.
  */
-import { FORGE_LINES, HUNCHESS_FINISH, type EtchTier, type ItemInstance } from "@chessroyale/core";
+import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
 import type { EtchingView, ForgeView } from "../account.ts";
-import { ItemPreview } from "../screens/Crates.tsx";
+import { ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
+import { QuestsOverlay } from "../components/QuestsOverlay.tsx";
+import { ItemForgerDone } from "./ItemForger.tsx";
 import { ForgeFlow, ForgeWindow, type FlowStep, type ForgeCopy } from "./Forge.tsx";
 import type { SheetMoved } from "./EndScoresheets.tsx";
 import "../town/town.css";
@@ -79,3 +81,30 @@ export const END_MOVED: SheetMoved[] = [
   { it: CROWN, on: CROWN_ON, plus: { e1: { count: 2, moves: 0, checks: 0 }, e2: { count: 1, moves: 0, checks: 0 } } },
   { it: MOON, on: MOON_ON, plus: { e4: { count: 3, moves: 0, checks: 0 }, e5: { count: 1, moves: 14, checks: 2 } } },
 ];
+
+// ---------------- The Item Forger quest (part 4) ----------------
+
+/** A new account's quests: the Item Forger 3 of 5 first among the dailies, two dailies and the weekly (the approved mockup's). */
+const FORGER_QUESTS: QuestView[] = [
+  { id: "item-forger", period: "once", name: QUESTS.forger.name, goal: QUESTS.forger.goal, progress: 3, target: QUESTS.forger.target, icon: { kind: "forge" }, reward: { xp: QUESTS.forger.xp, forges: 1, forgeCrates: 1 }, canReroll: false },
+  { id: "warm-up", period: "daily", name: "Warm Up", goal: "Finish 3 games", progress: 2, target: 3, icon: { kind: "board", piece: "pawn" }, reward: { xp: 300 }, canReroll: true },
+  { id: "winner", period: "daily", name: "Winner", goal: "Win 2 online games", progress: 1, target: 2, icon: { kind: "board", piece: "rook" }, reward: { xp: 300, crates: 1 }, canReroll: true },
+  { id: "regular", period: "weekly", name: "Regular", goal: "Complete 10 games", progress: 3, target: 10, icon: { kind: "board", piece: "knight" }, reward: { xp: 1500, crates: 1, keys: 1 }, canReroll: false },
+];
+const NEW_STREAK: StreakView = { days: 1, today: true, forgivenRecently: false, savedYesterday: false, week: 1, played: 1, todayCell: 1, best: 1 };
+
+/**
+ * Scene `forger-quest`: the quests card as a new account sees it, the Item Forger 3 of 5 first, its reroll greyed. `plain` (scene `quests`):
+ * the ordinary card, its two dailies and the weekly.
+ */
+export function ForgerQuestScene({ plain = false }: { plain?: boolean }) {
+  return <QuestsOverlay quests={plain ? FORGER_QUESTS.slice(1) : FORGER_QUESTS} dailyResetIn="12h" weeklyResetIn="4d" onReroll={noop} onClose={noop} streak={NEW_STREAK} />;
+}
+/** Scene `forger-done`: the Item Forger's "Quest complete!" pop-up. */
+export function ForgerDoneScene() {
+  return <ItemForgerDone onGo={noop} />;
+}
+/** Scene `forge-crate-reveal`: the Forge Crate opened, its Pirate Hat straight on the reveal card, not tradeable. */
+export function ForgeCrateRevealScene() {
+  return <ForgeCrateOpening onClose={noop} scene={{ item: copy("fc1", "pirate-hat", "red", 41, 8) }} />;
+}

@@ -43,7 +43,8 @@ import { holdOpening } from "../crate-open/cover.ts";
 import { maskVars } from "../crate-open/masks.ts";
 import { play, playCrateCues } from "../sound.ts";
 import { EtchRow, TIER_COLOR, TierGem, tierName } from "./etchings.tsx";
-import { SWORD_H, SWORD_W, swordRuns, swordSilhouette, type SwordLook } from "./forge-swords.ts";
+import { SWORD_H, SWORD_W, swordSilhouette, type SwordLook } from "./forge-swords.ts";
+import { SwordArt } from "./sword-art.tsx";
 import "./forge.css";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -80,16 +81,8 @@ const forgeOpen = () => !!account().profile?.locker?.scoresheets;
 
 // ---------------- The sword ----------------
 
-/** The sword (forge-swords.ts, the Checkered Blade), as crisp pixels in one SVG. */
-export function SwordArt({ look, cls = "" }: { look: SwordLook; cls?: string }) {
-  return (
-    <svg class={`fg-sword ${look === "transcendent" ? "fg-shiny " : ""}${cls}`} viewBox={`0 0 ${SWORD_W} ${SWORD_H}`} shape-rendering="crispEdges" aria-hidden="true">
-      {swordRuns(look).map((r, i) => (
-        <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
-      ))}
-    </svg>
-  );
-}
+/** The sword (sword-art.tsx: its own small module, so home draws it without this one). */
+export { SwordArt };
 /** The sword's shape as a mask (the light lies on it alone, as the rank-up's on its emblem). Made once. */
 let maskStyle: JSX.CSSProperties | null = null;
 function swordMask(): JSX.CSSProperties {

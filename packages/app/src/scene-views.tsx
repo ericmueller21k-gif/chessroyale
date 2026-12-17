@@ -28,7 +28,7 @@ import { SquadsScreen } from "./screens/Squads.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
-import { END_MOVED, ForgeFlowScene, ForgeWindowScene, ItemCardScene } from "./scoresheets/scenes.tsx";
+import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
@@ -522,6 +522,27 @@ export const VIEWS: Record<string, () => VNode> = {
   ),
   scoresheetEnd: () => (setScoresheetsScene({ moved: END_MOVED, open: false }), <DuelScene step="win" />),
   scoresheetEndOpen: () => (setScoresheetsScene({ moved: END_MOVED, open: true }), <DuelScene step="win" />),
+  // (The Item Forger quest, Dec 17, part 4: the quests card, its finish pop-up over home, the Forge Crate's reveal.)
+  quests: () => (
+    <FrontFrame page="home" nav={NO_NAV}>
+      <ForgerQuestScene plain />
+    </FrontFrame>
+  ),
+  forgerQuest: () => (
+    <FrontFrame page="home" nav={NO_NAV}>
+      <ForgerQuestScene />
+    </FrontFrame>
+  ),
+  forgerDone: () => (
+    <FrontFrame page="home" nav={NO_NAV}>
+      <ForgerDoneScene />
+    </FrontFrame>
+  ),
+  forgeCrateReveal: () => (
+    <FrontFrame page="shop" nav={NO_NAV}>
+      <ForgeCrateRevealScene />
+    </FrontFrame>
+  ),
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */

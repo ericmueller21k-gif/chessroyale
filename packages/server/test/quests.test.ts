@@ -442,3 +442,123 @@ describe("the API", () => {
     expect(g).toEqual({ status: 403, body: { message: "Sign in for quests." } });
   });
 });
+
+describe("the Item Forger (Dec 17, scoresheets part 4): Play 5 games for 250 XP, a Forge and the Forge Crate", () => {
+  const F = QUESTS.forger;
+  const forger = <T extends { name: string }>(list: T[]) => list.filter((q) => q.name === F.name);
+  /** Five counted games of `mode`, one after another (keys "<prefix>:1".."<prefix>:5"). */
+  const five = async (sql: Sql, id: string, prefix = "lobby:AAAAA", from = 1) => {
+    let last: Awaited<ReturnType<typeof grantXp>> = null;
+    for (let n = from; n < from + F.target; n++) last = await grantXp(sql, id, game(`${prefix}:${n}`, "crowd", {}, { now: T0 + n * MIN }));
+    return last;
+  };
+
+  it("dealt only where scoresheets are open (the `forger` read), first among the dailies, never rerolled; once per account, however many reads race", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    expect(forger((await questsAnswer(sql, ann.id, T0)).quests)).toEqual([]);
+    const all = await Promise.all([1, 2, 3].map(() => questsAnswer(sql, ann.id, T0, false, true)));
+    const a = all[0]!;
+    expect(a.quests.map((q) => q.period)).toEqual(["once", "daily", "daily", "weekly"]);
+    expect(a.quests[0]).toMatchObject({ name: "Item Forger", goal: "Play 5 games", progress: 0, target: F.target, canReroll: false, icon: { kind: "forge" }, reward: { xp: F.xp, forges: 1, forgeCrates: 1 } });
+    for (const x of all) expect(x.quests.map((q) => q.id)).toEqual(a.quests.map((q) => q.id));
+    expect((await sql.all("SELECT id FROM quests WHERE kind = ?", F.id)).length).toBe(1);
+    expect(await rerollQuest(sql, ann.id, a.quests[0]!.id, T0)).toEqual({ ok: false, message: NO_REROLL });
+  });
+
+  it("an account that exists already (today's quests dealt) gets it once, on its next read; a new day keeps it, unfinished, as the dailies change", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await questsAnswer(sql, ann.id, T0);
+    await grantXp(sql, ann.id, game("lobby:AAAAA:1", "crowd"));
+    const a = await questsAnswer(sql, ann.id, T0 + MIN, false, true);
+    expect(forger(a.quests).map((q) => q.progress)).toEqual([0]);
+    await grantXp(sql, ann.id, game("lobby:AAAAA:2", "crowd", {}, { now: T0 + 2 * MIN }));
+    const tomorrow = await questsAnswer(sql, ann.id, T0 + DAY, false, true);
+    expect(tomorrow.quests[0]).toMatchObject({ name: F.name, progress: 1 });
+    expect((await sql.all("SELECT id FROM quests WHERE kind = ?", F.id)).length).toBe(1);
+  });
+
+  it("any finished game counts; the 5th pays it once, in that game's XP: 250 XP, a Forge (its tier stored, from the quest) and the Forge Crate", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["item-forger", 3], ["fifty-fifty"], ["regular"]]);
+    await grantXp(sql, ann.id, game("squads:AAAAA:1", "squads"));
+    const x = await grantXp(sql, ann.id, game("solo:1", "solo", { ms: 12 * MIN }));
+    expect(x?.parts.find((p) => p.label.startsWith("Quest"))).toEqual({ label: "Quest", xp: F.xp });
+    expect(x?.rewards?.quests).toEqual([{ quest: F.id, name: F.name, xp: F.xp, crates: 0, keys: 0, forges: 1, forgeCrates: 1 }]);
+    const forges = await sql.all<{ tier: string; source: string; used_at: number | null }>("SELECT tier, source, used_at FROM forges WHERE user_id = ?", ann.id);
+    expect(forges).toHaveLength(1);
+    expect(["silver", "gold", "platinum", "transcendent"]).toContain(forges[0]!.tier);
+    expect(forges[0]).toMatchObject({ source: "quest", used_at: null });
+    expect(await sql.all("SELECT opened_at, seen_at FROM forge_crates WHERE user_id = ?", ann.id)).toEqual([{ opened_at: null, seen_at: null }]);
+    expect((await lockerState(sql, ann.id, true)).scoresheets?.crate).toEqual({ status: "ready", notice: true });
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+    // (A replay of the finishing game answers the same and pays nothing more; later games pay nothing for it.)
+    expect(await grantXp(sql, ann.id, game("solo:1", "solo", { ms: 12 * MIN }))).toEqual(x);
+    await five(sql, ann.id, "lobby:BBBBB");
+    expect((await sql.all("SELECT id FROM forges WHERE user_id = ?", ann.id)).length).toBe(1);
+    expect((await sql.all("SELECT * FROM ledger WHERE reason = 'quest' AND asset_kind IN ('forge', 'forge_crate')")).length).toBe(2);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("two finishing games at once pay it once; shown done until its XP day ends, then gone for good: never dealt again", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["item-forger", 4], ["warm-up"], ["regular"]]);
+    await Promise.all(["lobby:AAAAA:1", "lobby:BBBBB:1"].map((k) => grantXp(sql, ann.id, game(k, "crowd"))));
+    expect((await sql.all("SELECT id FROM forges WHERE user_id = ?", ann.id)).length).toBe(1);
+    expect((await sql.all("SELECT user_id FROM forge_crates")).length).toBe(1);
+    expect(forger((await questsAnswer(sql, ann.id, T0 + MIN, false, true)).quests)).toMatchObject([{ progress: F.target }]);
+    const tomorrow = await questsAnswer(sql, ann.id, T0 + DAY, false, true);
+    expect(forger(tomorrow.quests)).toEqual([]);
+    expect((await sql.all("SELECT id FROM quests WHERE kind = ?", F.id)).length).toBe(1);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("the test switch: listed, as set; not listed, held as done (never shown or dealt)", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["warm-up", 1], ["regular"]]);
+    expect((await questsAnswer(sql, ann.id, T0, false, true)).quests.map((q) => q.name)).toEqual(["Warm Up", "Regular"]);
+    await set(sql, ann.id, [["item-forger", 2], ["regular"]]);
+    expect((await questsAnswer(sql, ann.id, T0, false, true)).quests.map((q) => [q.name, q.progress])).toEqual([
+      [F.name, 2],
+      ["Regular", 0],
+    ]);
+  });
+
+  it("scoresheets switched off (no `forger`) hide its row, done or not; its count goes on, and switched on again it shows as counted", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["item-forger", 2], ["warm-up"], ["regular"]]);
+    expect((await questsAnswer(sql, ann.id, T0)).quests.map((q) => q.name)).toEqual(["Warm Up", "Regular"]);
+    await grantXp(sql, ann.id, game("lobby:AAAAA:1", "crowd"));
+    expect(forger((await questsAnswer(sql, ann.id, T0 + MIN)).quests)).toEqual([]);
+    expect(forger((await questsAnswer(sql, ann.id, T0 + MIN, false, true)).quests)).toMatchObject([{ progress: 3 }]);
+  });
+
+  it("the test switch refuses `item-forger` once the account has its Forge Crate, so no row is held at 5 of 5 unpaid", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["item-forger", 4], ["regular"]]);
+    await grantXp(sql, ann.id, game("lobby:AAAAA:1", "crowd"));
+    expect((await sql.all("SELECT user_id FROM forge_crates")).length).toBe(1);
+    expect(await set(sql, ann.id, [["item-forger", 2], ["regular"]])).toBe(false);
+    // (Nothing changed: the finished row is still the one held, and a list without it is still taken.)
+    expect(forger((await questsAnswer(sql, ann.id, T0 + MIN, false, true)).quests)).toMatchObject([{ progress: F.target }]);
+    expect(await set(sql, ann.id, [["warm-up"], ["regular"]])).toBe(true);
+  });
+
+  it("the download has it; deleting the account removes it, the Forge and the Forge Crate", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["item-forger", 4], ["regular"]]);
+    await grantXp(sql, ann.id, game("lobby:AAAAA:1", "crowd"));
+    const d = (await accountDownload(sql, ann, T0 + 2)) as unknown as { quests: { quests: { kind: string }[] }; scoresheets: { forgeCrate: unknown } };
+    expect(d.quests.quests.map((q) => q.kind)).toContain(F.id);
+    expect(d.scoresheets.forgeCrate).toMatchObject({ granted_at: new Date(T0).toISOString(), opened_at: null });
+    await deleteAccount(sql, ann, T0 + 3);
+    for (const t of ["quests", "forges", "forge_crates"]) expect(await sql.all(`SELECT * FROM ${t}`)).toEqual([]);
+  });
+});

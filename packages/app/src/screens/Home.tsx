@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
+import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
 import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
@@ -35,7 +36,7 @@ import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { QuestsBarIcon, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
-import { questCountdowns, questsForYou, useQuests } from "../quests.ts";
+import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
 import { account, limitedGuest, mustSignInToPlayOnline } from "../account.ts";
 import { GUEST_LINES, guestMayMeet } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
@@ -965,6 +966,19 @@ export function HomeScreen({
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);
+  // The Item Forger's "Quest complete!" (Dec 17, scoresheets part 4; ItemForger.tsx), once the server says it's due: after the quests card
+  // closes in this visit (the card shows the quest finishing first), or by itself as the visit's one pop-up once the card has decided not
+  // to open. Never over the walkthrough, the queue or the card.
+  const [questsClosed, setQuestsClosed] = useState(false);
+  const closeQuests = useCallback(() => {
+    quests.close();
+    setQuestsClosed(true);
+  }, [quests.close]);
+  const forgerUp =
+    profile?.locker?.scoresheets?.crate?.notice === true && !tourUp && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+  useLayoutEffect(() => {
+    if (forgerUp && !questsClosed) takePopup("forger");
+  }, [forgerUp]);
   // The Weekly Cup (Eric, Dec 3; docs/areas/events.md): the list the Events card and its pop-up read, and the pop-up, open by itself once a
   // week (events.ts popDue: a signed-in account's first home visit of the event's week, remembered on this device), never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
@@ -1082,6 +1096,8 @@ export function HomeScreen({
       )}
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp} home />
+      {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
+      {forgerUp && <ItemForgerDone onGo={onChessTown} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
       {chatSheet && !computer && (
         <>
@@ -1089,7 +1105,7 @@ export function HomeScreen({
           <BackStep onClose={() => setChatSheet(false)} />
         </>
       )}
-      {quests.open && quests.answer && !queueing && <BackStep onClose={quests.close} />}
+      {quests.open && quests.answer && !queueing && <BackStep onClose={closeQuests} />}
       {quests.open && quests.answer && !queueing && (
         <QuestsOverlay
           quests={quests.answer.quests}
@@ -1098,7 +1114,7 @@ export function HomeScreen({
           paused={!!quests.answer.paused}
           from={quests.from}
           onReroll={quests.reroll}
-          onClose={quests.close}
+          onClose={closeQuests}
           streak={streak}
         />
       )}

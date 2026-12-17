@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CHAT_MOD, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, guestMayCall, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, guestMayCall, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -835,9 +835,17 @@ export interface Locker {
   /**
    * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
    * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that
-   * can't; an admin copy is never listed).
+   * can't; an admin copy is never listed). `crate` (Dec 17, part 4): the Item Forger quest's Forge Crate once it's yours (waiting to be
+   * opened, or opened; its "Quest complete!" pop-up still due), missing until then.
    */
-  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[]; blocks: Record<string, ForgeBlock> };
+  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[]; blocks: Record<string, ForgeBlock>; crate?: ForgeCrateView };
+}
+
+/** The Item Forger quest's Forge Crate (server scoresheets-store.ts ForgeCrateView). */
+export interface ForgeCrateView {
+  status: "ready" | "opened";
+  notice: boolean;
+  item?: string;
 }
 
 /** One etching on a copy (server scoresheets-store.ts EtchingView): which, its tier, its slot (0 the crate's own) and its counts. */
@@ -908,6 +916,37 @@ export function noteEtchings(etchings: Record<string, EtchingView[]>): void {
 export async function fetchEtchings(): Promise<Record<string, EtchingView[]>> {
   const r = await api<{ etchings?: Record<string, EtchingView[]> }>("/api/scoresheets");
   return r.etchings ?? {};
+}
+
+/** What opening the Forge Crate answers: its one copy (as stored), and its own etching if the opening rolled one. */
+export interface ForgeCrateOpened {
+  item: ItemInstance;
+  etching?: { etching: string; tier: EtchTier };
+}
+/**
+ * Opens the Forge Crate (Dec 17; the Item Forger quest's; server scoresheets.ts openForgeCrate): once, no spin; a retry answers the same copy.
+ * Your locker is the server's answer at once. `etch` (test switches only): may the opening roll its own etching. Throws the server's line.
+ */
+export async function openForgeCrate(etch = false): Promise<ForgeCrateOpened> {
+  const r = await api<{ item: ItemInstance; etching?: ForgeCrateOpened["etching"]; locker: Locker }>("/api/locker/open", {
+    method: "POST",
+    body: JSON.stringify({ crate: FORGE_CRATE_ID, ...(etch ? { etch: true } : {}) }),
+  });
+  if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
+  return { item: r.item, ...(r.etching ? { etching: r.etching } : {}) };
+}
+
+/** Closes the Item Forger's "Quest complete!" pop-up for good (Dec 17; the server keeps that it was seen). */
+export async function forgerNoticeSeen(): Promise<void> {
+  const l = state.profile?.locker;
+  // (Closed here at once; the server's answer follows.)
+  if (state.profile && l?.scoresheets?.crate) set({ profile: { ...state.profile, locker: { ...l, scoresheets: { ...l.scoresheets, crate: { ...l.scoresheets.crate, notice: false } } } } });
+  try {
+    const locker = await api<Locker>("/api/locker/forge-crate/seen", { method: "POST", body: "{}" });
+    if (state.profile) set({ profile: { ...state.profile, locker } });
+  } catch {
+    // Not important enough to bother the player: it shows again next time.
+  }
 }
 
 /** Closes the "You earned a Welcome Crate!" notice for good (the server keeps that it was seen). */

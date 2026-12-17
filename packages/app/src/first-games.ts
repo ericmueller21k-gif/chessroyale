@@ -15,7 +15,7 @@ import { account } from "./account.ts";
  */
 export const GAMES_KEY = "hunchess.gamesFinished";
 
-export type HomePopup = "welcome" | "quests" | "cup";
+export type HomePopup = "welcome" | "quests" | "cup" | "forger";
 
 let here = 0;
 
