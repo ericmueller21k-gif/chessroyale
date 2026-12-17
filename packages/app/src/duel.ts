@@ -104,6 +104,26 @@ export interface DuelSnapshot {
   event?: { id: string; name: string; round: number; rounds: number | null; board: number } | null;
   /** A test-ladder game (an admin's, server test-ladder.ts): the tester's side; their match menu has Win and Lose. Missing otherwise. */
   testLadder?: Color;
+  /**
+   * Your move waiting on the server's answer (a game against a person; the Dec 17 playtest's F04): the move and when you made it (this
+   * device's time). `fen` and `lastMove` draw it; everything else (`moves`, the clocks, whose turn) stays the server's until it answers.
+   */
+  pending?: { move: string; at: number };
+  /** The game's socket dropped and is being reconnected (a game against a person). */
+  reconnecting?: boolean;
+}
+
+/**
+ * The game's link as your screen shows it (F04: a dropped socket showed nothing, and a move made then looked played). `down`: the socket is
+ * being reconnected. `waiting`: your move is drawn as waiting (its squares in the premove color), at once while down, else once it has
+ * waited RANKED_1V1.link.pendingShowMs on the server. `line`: what your status line says then, in place of its usual words. All off once
+ * the game is over.
+ */
+export function linkShown(s: Pick<DuelSnapshot, "pending" | "reconnecting" | "end">, now: number): { down: boolean; waiting: boolean; line: string | null } {
+  if (s.end) return { down: false, waiting: false, line: null };
+  const down = !!s.reconnecting;
+  const waiting = !!s.pending && (down || now - s.pending.at >= RANKED_1V1.link.pendingShowMs);
+  return { down, waiting, line: down ? "Reconnecting…" : waiting ? "Sending your move…" : null };
 }
 
 /** A side's time left at `now` (only the side to move's runs, and only once the clocks run). */
@@ -196,17 +216,22 @@ function yourSide(): DuelSide {
 
 /**
  * A ranked game through its server object (`/api/1v1/game/CODE/ws`): the game's view as the server sends it, its
- * times turned into this device's; your move shown at once (the server's answer confirms it, or puts the board back).
- * A dropped socket reconnects (your clock keeps running meanwhile); a game that has gone is said so.
+ * times turned into this device's; your move drawn at once over it, as waiting, until the server's answer (which plays it, or puts the
+ * board back). A dropped socket reconnects, said on screen ("Reconnecting…"), your clock running meanwhile; a game that has gone is said so.
  */
 export class NetDuel implements DuelSession {
+  /** The game as the server last said it. Your own move never changes it before the server's answer (`pendingMove`). */
   private view: DuelView | null = null;
   private you: Color = "w";
   private outcome: DuelOutcome | null = null;
   private gone: string | null = null;
-  /** Your move shown before the server's answer (its ply), and the move (sent again after a reconnect if still due). */
-  private pending: number | null = null;
-  private pendingMove: { uci: string; ply: number } | null = null;
+  /**
+   * Your move sent and not yet answered (F04, Dec 17): the board draws it (`fen`), but the server still has you to move, so the turn and
+   * your running clock stay the server's until its answer. Sent again after a reconnect while the game still waits for that ply.
+   */
+  private pendingMove: { uci: string; ply: number; fen: string; at: number } | null = null;
+  /** The socket is open and the server has welcomed it (false from a drop until the next welcome: "Reconnecting…"). */
+  private linked = false;
   private ws: WebSocket | null = null;
   /**
    * The server's clock minus this device's (ms). Each message gives a sample, short by however long it took to
@@ -291,9 +316,14 @@ export class NetDuel implements DuelSession {
       // (A refused watch, #1027's review, S5: a guest, a full game, or one not from the town. Its reason on the watch screen, and no more
       // tries: before, the refusal said nothing and it tried again for as long as the game lasted.)
       if (this.watch && (e.code === WATCH_REFUSED.full || e.code === WATCH_REFUSED.notAllowed)) return this.goneNow(e.reason || watchRefusedLine(e.code));
+      // (Said on screen at once, F04: before, a drop showed nothing, and a move made meanwhile looked played.)
+      if (this.linked) {
+        this.linked = false;
+        this.emit();
+      }
       const again = () => {
         if (this.closed) return;
-        this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++));
+        this.retryTimer = setTimeout(() => this.connect(), Math.min(RANKED_1V1.link.reconnectMaxMs, 500 * 2 ** this.retry++));
       };
       if (opened) return again();
       // Refused before it opened (a refused socket says nothing about why): ask.
@@ -376,21 +406,17 @@ export class NetDuel implements DuelSession {
   private onMessage(msg: DuelServerMessage) {
     if (typeof msg.now === "number") this.sampleOffset(msg.now);
     switch (msg.t) {
-      case "welcome": {
+      case "welcome":
         this.you = msg.you;
         this.view = this.localView(msg.game);
-        this.pending = null;
+        this.linked = true;
         this.chat.onWelcome();
         // Back after a dropped socket with your move unanswered: sent again if the game is still waiting for it (the
-        // server never plays a ply twice); gone if it was played meanwhile, or the game moved on.
-        const p = this.pendingMove;
-        this.pendingMove = null;
-        if (p && this.view.moves.length === p.ply) this.move(p.uci);
+        // server never plays a ply twice); dropped (below) if it was played meanwhile, or the game moved on.
+        if (this.pendingMove && this.due(this.pendingMove)) this.sendMove();
         break;
-      }
       case "game":
         this.view = this.localView(msg.game);
-        this.pending = null;
         break;
       case "picks":
         if (this.view) this.view = { ...this.view, picks: msg.picks };
@@ -411,16 +437,11 @@ export class NetDuel implements DuelSession {
           drawOffer: msg.drawOffer,
           canOffer: msg.canOffer,
         };
-        if (this.pending === msg.ply) {
-          this.pending = null;
-          this.pendingMove = null;
-        }
         break;
       }
       case "moveNo":
         crumb(`1v1 move refused: ${msg.reason}`);
         this.view = this.localView(msg.game);
-        this.pending = null;
         this.pendingMove = null;
         break;
       case "draw":
@@ -457,7 +478,15 @@ export class NetDuel implements DuelSession {
         this.closed = true;
         break;
     }
+    // (Your waiting move's ply answered, or the game moved on without it (a refusal, its end, a sync): no longer waiting.)
+    if (this.pendingMove && !this.due(this.pendingMove)) this.pendingMove = null;
     this.emit();
+  }
+
+  /** Whether the server's game still waits for your move at this ply. */
+  private due(p: { ply: number }): boolean {
+    const v = this.view;
+    return !!v && v.phase === "play" && !v.end && v.moves.length === p.ply;
   }
 
   snapshot(): DuelSnapshot {
@@ -470,6 +499,8 @@ export class NetDuel implements DuelSession {
     // closes it; its own overlay or play takes over when it comes.)
     const closed = v?.phase === "vote" && v.voteEndsAt !== null && Date.now() >= v.voteEndsAt ? votedControl(v.picks.w, v.picks.b) : null;
     const phase: DuelGamePhase = closed ? "overlay" : v ? (v.phase === "versus" && v.voteAt !== null && Date.now() >= v.voteAt ? "vote" : v.phase) : "waiting";
+    // (Your move waiting on the server: drawn on the board, and the other side's draw offer lapsed with it, as the server will say.)
+    const p = this.pendingMove && this.due(this.pendingMove) ? this.pendingMove : null;
     return {
       code: this.code,
       bot: false,
@@ -485,15 +516,15 @@ export class NetDuel implements DuelSession {
       clock: closed ? { baseSeconds: closed.baseSeconds, incrementSeconds: closed.incrementSeconds } : (v?.clock ?? null),
       // (Closed by the clock, the server's word not in yet: play starts after the result and the countdown, as the server will say.)
       startsAt: closed && v?.voteEndsAt != null ? duelStartsAt(v.voteEndsAt) : (v?.startsAt ?? null),
-      fen: v?.fen ?? "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      fen: p?.fen ?? v?.fen ?? "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
       moves: v?.moves ?? [],
       sans: v?.sans ?? [],
-      lastMove: v?.moves.at(-1) ?? null,
+      lastMove: p?.uci ?? v?.moves.at(-1) ?? null,
       clocks: v?.clocks ?? { w: 0, b: 0 },
       turnAt: v?.turnAt ?? Date.now(),
       running: v?.running ?? false,
       firstMoveBy: v?.firstMoveBy ?? null,
-      drawOffer: v?.drawOffer ?? null,
+      drawOffer: p && v?.drawOffer !== you ? null : (v?.drawOffer ?? null),
       canOffer: v?.canOffer ?? { w: false, b: false },
       connected: v?.connected ?? { w: false, b: false },
       end: v?.end ?? null,
@@ -502,6 +533,9 @@ export class NetDuel implements DuelSession {
       ...(v?.testLadder ? { testLadder: v.testLadder } : {}),
       outcome: this.outcome,
       gone: this.gone,
+      ...(p ? { pending: { move: p.uci, at: p.at } } : {}),
+      // (Only once the game is on screen: before the first welcome the stage shows, waiting.)
+      ...(v && !this.linked && !this.closed ? { reconnecting: true } : {}),
     };
   }
 
@@ -516,37 +550,27 @@ export class NetDuel implements DuelSession {
 
   move(uci: string) {
     const v = this.view;
-    if (!v || v.phase !== "play" || v.end || sideOf(v.moves) !== this.you || this.pending !== null) return;
+    if (!v || v.phase !== "play" || v.end || sideOf(v.moves) !== this.you || this.pendingMove) return;
     let fen: string;
-    let san: string;
     try {
-      san = toSan(v.fen, uci);
       fen = applyMove(v.fen, uci);
     } catch {
       return;
     }
-    const ply = v.moves.length;
-    const now = Date.now();
-    const inc = (v.clock?.incrementSeconds ?? 0) * 1000;
-    // Your move on the board at once, your clock stopped where it was (with the increment): the server's answer
-    // confirms it with its own numbers.
-    this.view = {
-      ...v,
-      fen,
-      moves: [...v.moves, uci],
-      sans: [...v.sans, san],
-      clocks: v.running ? { ...v.clocks, [this.you]: clockAt(v, this.you, now) + inc } : v.clocks,
-      turnAt: now,
-      running: v.running || ply >= 1,
-      firstMoveBy: ply === 0 ? now + RANKED_1V1.firstMoveSeconds * 1000 : null,
-      drawOffer: v.drawOffer === this.you ? v.drawOffer : null,
-    };
-    this.pending = ply;
-    this.pendingMove = { uci, ply };
+    // Your move on the board at once, as waiting (F04, Dec 17: it was drawn as played, your clock stopped, while a dropped socket kept
+    // it from the server): the server still has you to move, so your clock runs on until its answer, which plays it with its own numbers.
+    this.pendingMove = { uci, ply: v.moves.length, fen, at: Date.now() };
     crumb(`1v1 move ${uci}`);
-    const away = this.awayPly === ply ? this.awayN : 0;
-    this.send({ t: "move", uci, ply, ...(away ? { away } : {}) });
+    this.sendMove();
     this.emit();
+  }
+
+  /** Your waiting move to the server (again after a reconnect): its ply, so it's never played twice; and fair play's page switches. */
+  private sendMove() {
+    const p = this.pendingMove;
+    if (!p) return;
+    const away = this.awayPly === p.ply ? this.awayN : 0;
+    this.send({ t: "move", uci: p.uci, ply: p.ply, ...(away ? { away } : {}) });
   }
 
   resign() {

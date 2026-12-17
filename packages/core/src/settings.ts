@@ -4634,6 +4634,12 @@ export const RANKED_1V1 = {
   joinSeconds: 10,
   /** Each player's first move must come within this long (White's from the start, Black's from White's), or the game is aborted: no rank change. */
   firstMoveSeconds: 20,
+  /**
+   * A dropped game socket (the Dec 17 playtest's F04; docs/decisions/2026-12-17-duel-reconnect.md). Your move waiting on the server's
+   * answer this long is shown as waiting (its squares in the premove color, "Sending your move…"); at once while reconnecting. Each try
+   * again to connect waits twice the last, from 0.5 s, at most `reconnectMaxMs` (other modes wait up to 8 s: here your clock runs meanwhile).
+   */
+  link: { pendingShowMs: 600, reconnectMaxMs: 2_000 },
   /** After a draw offer is declined (or lapses with a move), its maker offers again only after this many more moves of their own. */
   drawOfferEveryMoves: 3,
   /** A finished game's results stay up this long, then the game's object deletes everything it stored. */
