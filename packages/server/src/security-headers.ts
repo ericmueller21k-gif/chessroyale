@@ -82,7 +82,7 @@ export function headersFile(scriptHashes: readonly string[]): string {
 export function inlineScripts(html: string): string[] {
   const out: string[] = [];
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
-    if (!/\bsrc\s*=/i.test(m[1]!)) out.push(m[2]!);
+    if (!/(?:^|\s)src\s*=/i.test(m[1]!)) out.push(m[2]!);
   }
   return out;
 }

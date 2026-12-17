@@ -53,8 +53,8 @@ describe("the security headers", () => {
     const html = `<head><script>a()</script><script type="module" crossorigin src="/assets/x.js"></script>
 <SCRIPT>
   b();
-</SCRIPT></head><body><script src=/y.js></script><script>c()</script ></body>`;
-    expect(inlineScripts(html)).toEqual(["a()", "\n  b();\n", "c()"]);
+</SCRIPT></head><body><script src=/y.js></script><script>c()</script ><script data-src="/z.js">d()</script></body>`;
+    expect(inlineScripts(html)).toEqual(["a()", "\n  b();\n", "c()", "d()"]);
   });
 
   it("the real page's inline scripts are three, each hashed into the built policy", () => {
