@@ -65,6 +65,29 @@ describe("Sawyer, the raccoon with a saw", () => {
     expect(CUT[0]).toBeLessThan(15);
   });
 
+  it("has his own hurt and victory (Dec 17): the saw kicks back and chokes; he springs up, the saw held high, and stays there", () => {
+    expect(kit.anims.hurt).toBe("hurt");
+    const hurt = SAWYER.anims.hurt!;
+    expect(hurt.loop).toBe(false);
+    expect(hurt.frames[0]!.cue).toBe("kick");
+    expect(hurt.frames[0]!.shake).toBeTruthy();
+    expect(kit.sounds.kick).toBe("sawyerKick");
+    // (He ends where his idle starts, so the hand-back to his rest doesn't jump.)
+    expect(hurt.frames.at(-1)!.layers).toEqual(idle.frames[0]!.layers);
+    expect(kit.anims.victory).toBe("victory");
+    const win = SAWYER.anims.victory!;
+    expect(win.loop).toBe(false);
+    expect(win.frames.map((f) => f.cue).filter(Boolean)).toEqual(["cheer", "hop"]);
+    expect(kit.sounds.cheer).toBe("sawyerCheer");
+    expect(kit.loops?.victory).toBe("victoryLoop");
+    const loop = SAWYER.anims.victoryLoop!;
+    expect(loop.loop).toBe(true);
+    expect(loop.frames.every((f) => !f.cue), "the loop is silent").toBe(true);
+    // (The one-shot ends in the loop's pose: the saw held high, where and at the angle it's held (its blade's stroke aside).)
+    const held = (f: (typeof loop.frames)[number]) => f.layers.find((l) => l.part.startsWith("saw:"))!.part.replace(/;\d+$/, "");
+    expect(held(win.frames.at(-1)!)).toBe(held(loop.frames[0]!));
+  });
+
   it("has a portrait inside his frame that shows his hard hat, bandit mask, eyes and grin", () => {
     const p = kit.portrait;
     expect(p.x + p.w).toBeLessThanOrEqual(SAWYER.w);
