@@ -381,30 +381,27 @@ function AnvilArt() {
   );
 }
 
-/** The reveal: the crate's reveal card, its head the tier ("GOLD ETCHING"), the item, the etching named ("Gold · Rooks taken with a knight"). */
+/**
+ * The reveal (Eric, Dec 17): no card, everything in one centered column. The tier's name big, its light sweeping across it ("GOLD
+ * ETCHING"), the etching as its row will look, the item, its name and what it is, and Done.
+ */
 function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: () => void }) {
-  const special = e.tier === "platinum" || e.tier === "transcendent";
   const grand = etchingDef(e.etching)?.stat.kind === "grand";
   return (
-    <div class={`ff-window reveal-card fg-reveal${special ? " special" : ""}`} style={{ "--tier": TIER_COLOR[e.tier], "--etch": TIER_COLOR[e.tier] }} data-testid="forge-reveal">
-      <span class={`reveal-tier${e.tier === "transcendent" ? " ss-prism-light" : ""}`}>{tierName(e.tier).toUpperCase()} ETCHING</span>
+    <div class={`fg-reveal fg-reveal-${e.tier}`} style={{ "--tier": TIER_COLOR[e.tier], "--etch": TIER_COLOR[e.tier] }} data-testid="forge-reveal">
+      <h2 class="fg-reveal-tier">{tierName(e.tier).toUpperCase()} ETCHING</h2>
+      <div class="fg-reveal-etch" data-testid="forge-reveal-name">
+        <EtchRow e={e} />
+      </div>
       <span class="reveal-art fg-reveal-art">
         <ItemArt def={it.def} finish={{ ...it, color2: it.color2 ?? undefined }} />
       </span>
-      <strong class="reveal-name fg-reveal-named" data-testid="forge-reveal-name">
-        {tierName(e.tier)} · {etchingDef(e.etching)?.name ?? "Etching"}
-      </strong>
-      <div class="fg-reveal-etch">
-        <EtchRow e={e} />
-      </div>
-      <span class="reveal-desc">
-        {itemName(it)}. {grand ? "It takes all three slots, and its counts start at 0 in your next online game." : "Its count starts at 0 in your next online game."}
-      </span>
-      <div class="reveal-actions">
-        <button type="button" class="ff-button small" autoFocus onClick={onDone}>
-          ▶ Done
-        </button>
-      </div>
+      <strong class="fg-reveal-item">{itemName(it)}</strong>
+      <span class="fg-reveal-desc">{itemDef(it.def)?.description}</span>
+      <span class="fg-reveal-note">{grand ? "It takes all three slots, and its counts start at 0 in your next online game." : "Its count starts at 0 in your next online game."}</span>
+      <button type="button" class="ff-button fg-reveal-done" autoFocus onClick={onDone}>
+        ▶ Done
+      </button>
     </div>
   );
 }

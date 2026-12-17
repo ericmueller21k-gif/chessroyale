@@ -567,22 +567,110 @@
   }
 }
 
-/* ---- The reveal: the crate's reveal card, the new etching on scoresheet paper in it. ---- */
+/* ---- The reveal (Eric, Dec 17): one centered column with no card; the step has no title or line over it, so it sits in the middle. ---- */
+.fg-layer.fg-step-reveal {
+  grid-template-rows: minmax(0, 1fr);
+}
+.fg-step-reveal > .fg-title,
+.fg-step-reveal > .fg-say,
+.fg-step-reveal > .fg-actions {
+  display: none;
+}
+.fg-step-reveal > .fg-body {
+  align-self: center;
+}
 .fg-reveal {
-  width: min(320px, 100%);
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: min(440px, 100%);
+  text-align: center;
+  animation: reveal-in 380ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
-.fg-reveal-named {
-  font-size: 15px;
+/* The tier, big, in its own metal (Eric, Dec 17): a band of its shades, with a brighter glint, sweeping left to right across the words. Each
+   tier's band starts and ends on the same shade, so it repeats seamlessly; the sweep moves it one band's width per loop. */
+.fg-reveal-tier {
+  margin: 0 0 6px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: clamp(24px, 9vw, 44px);
+  line-height: 1.25;
+  background: var(--shine) 0 0 / 200% 100% repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(3px 3px 0 #0b0b1a);
+  animation: fg-tier-sweep 3s linear infinite;
 }
-.fg-reveal-art {
-  box-shadow: 0 0 24px var(--etch);
+.fg-reveal-silver {
+  --shine: linear-gradient(100deg, #8e99a6 0%, #c9d1db 20%, #eef2f6 38%, #ffffff 46%, #dfe5ec 54%, #a7b1bd 76%, #8e99a6 100%);
+}
+.fg-reveal-gold {
+  --shine: linear-gradient(100deg, #b8860b 0%, #f2c75a 20%, #ffe9a3 38%, #fffbe8 46%, #ffd56b 54%, #d9a21b 76%, #b8860b 100%);
+}
+.fg-reveal-platinum {
+  --shine: linear-gradient(100deg, #5fb3ac 0%, #9fe8e1 20%, #d7fbf7 38%, #ffffff 46%, #c6f5f0 54%, #7fd3cb 76%, #5fb3ac 100%);
+}
+.fg-reveal-transcendent {
+  --shine: linear-gradient(100deg, #a78bfa 0%, #67e8f9 18%, #ecfeff 30%, #fde047 46%, #f0abfc 64%, #c4b5fd 82%, #a78bfa 100%);
+}
+.fg-reveal-transcendent .fg-reveal-tier {
+  /* (Its one word is 12 letters and can't wrap: sized to fit the screen's width, 27 px on a 360 px phone.) */
+  font-size: min(36px, calc((100vw - 36px) / 12));
+}
+@keyframes fg-tier-sweep {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fg-reveal-tier {
+    animation: none;
+  }
 }
 .fg-reveal-etch {
-  width: 100%;
+  width: min(360px, 100%);
+  box-sizing: border-box;
   padding: 8px 10px;
   border: 2px solid #3a2405;
   border-radius: 6px;
   background: #fff8e6;
+  color: #20232a;
+}
+.fg-reveal-art {
+  box-shadow: 0 0 24px var(--etch);
+}
+.fg-reveal-item {
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 16px;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.fg-reveal-desc {
+  max-width: 32ch;
+  font-size: 14px;
+  color: #e0e7ff;
+}
+.fg-reveal-note {
+  font-size: 12px;
+  color: #a5b4fc;
+}
+/* Done as wide as the item's box (Eric, Dec 17: "about the width of the container that the item sits in"). */
+.fg-reveal-done {
+  width: 150px;
+  margin-top: 4px;
+}
+/* On a computer or a wide screen, the whole reveal at 1.5 times (Eric, Dec 17), where it still fits the height (a laptop's 768 does). */
+@media (min-width: 900px) and (min-height: 740px) {
+  .fg-layer.fg-step-reveal {
+    max-width: none;
+  }
+  .fg-reveal {
+    width: 440px;
+    zoom: 1.5;
+  }
 }
 
 

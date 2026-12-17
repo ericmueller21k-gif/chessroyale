@@ -274,10 +274,12 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       fixCam: m.SHOP_PAWNSHOP_CAM,
       seeThru: ["entrance", "hem"],
       standing: m.SHOP_PAWNSHOP_SHOPPERS,
+      // (Every sign here is `low` (Eric, Dec 17): the walrus's "Forge" tag sits over his head as every keeper's does, not pushed under
+      // the counter's plaque to his feet.)
       signs: [
-        { piece: "board-wall", face: m.SHOP_PAWNSHOP_WALL_SIGN, lines: ["BOARD", "SKINS"], ink: "#f2c75a" },
-        { piece: "counter", face: m.SHOP_PAWNSHOP_COUNTER_SIGN, lines: ["BOARDS"], ink: "#173f31" },
-        { piece: "stall-king", face: m.SHOP_PAWNSHOP_STALL_SIGN, lines: ["COMING", "SOON"], ink: "#20232a" },
+        { piece: "board-wall", face: m.SHOP_PAWNSHOP_WALL_SIGN, lines: ["BOARD", "SKINS"], ink: "#f2c75a", low: true },
+        { piece: "counter", face: m.SHOP_PAWNSHOP_COUNTER_SIGN, lines: ["BOARDS"], ink: "#173f31", low: true },
+        { piece: "stall-king", face: m.SHOP_PAWNSHOP_STALL_SIGN, lines: ["COMING", "SOON"], ink: "#20232a", low: true },
         { piece: "forge", face: m.SHOP_PAWNSHOP_FORGE_SIGN, lines: ["FORGE"], ink: "#20232a", low: true },
       ],
     })),
