@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:10 UTC
+- Eric OK'd #1462 (eric.md sharp rule reworded, nearest down to half) and #1463 (desktop-board guard reaching the 1v1 bot game). Both merge on green, 0 flaky.
+- #1464 opened: friends list-load race (the #1451 flake). #1451 merges after it.
+- Still waiting on Eric: #1458 A/B per ride sound.
+
 ## Dec 17, 19:45 UTC: open PRs and what each waits on
 - #1458 ride sounds: Eric's A/B picks for carpet, rocket, skateboard, vacuum (variants on claude/ride-sounds-variants; switch = MAKERS `make` → B recipe, re-render).
 - #1462 town pawn sharp: Eric's OK to reword the eric.md sharp rule ("nearest down to half"). Don't merge before.
