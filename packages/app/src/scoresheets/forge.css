@@ -588,27 +588,39 @@
   text-align: center;
   animation: reveal-in 380ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
-/* The tier, big, its light sweeping left to right across the words (a white band through the tier's color). */
+/* The tier, big, in its own metal (Eric, Dec 17): a band of its shades, with a brighter glint, sweeping left to right across the words. Each
+   tier's band starts and ends on the same shade, so it repeats seamlessly; the sweep moves it one band's width per loop. */
 .fg-reveal-tier {
   margin: 0 0 6px;
   font-family: "Press Start 2P", ui-monospace, monospace;
   font-size: clamp(24px, 9vw, 44px);
   line-height: 1.25;
-  background: linear-gradient(100deg, var(--tier) 0%, var(--tier) 38%, #fff 50%, var(--tier) 62%, var(--tier) 100%) 0 0 / 300% 100%;
+  background: var(--shine) 0 0 / 200% 100% repeat-x;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(3px 3px 0 #0b0b1a);
-  animation: fg-shine 2.4s linear infinite;
+  animation: fg-tier-sweep 3s linear infinite;
+}
+.fg-reveal-silver {
+  --shine: linear-gradient(100deg, #8e99a6 0%, #c9d1db 20%, #eef2f6 38%, #ffffff 46%, #dfe5ec 54%, #a7b1bd 76%, #8e99a6 100%);
+}
+.fg-reveal-gold {
+  --shine: linear-gradient(100deg, #b8860b 0%, #f2c75a 20%, #ffe9a3 38%, #fffbe8 46%, #ffd56b 54%, #d9a21b 76%, #b8860b 100%);
+}
+.fg-reveal-platinum {
+  --shine: linear-gradient(100deg, #5fb3ac 0%, #9fe8e1 20%, #d7fbf7 38%, #ffffff 46%, #c6f5f0 54%, #7fd3cb 76%, #5fb3ac 100%);
+}
+.fg-reveal-transcendent {
+  --shine: linear-gradient(100deg, #a78bfa 0%, #67e8f9 18%, #ecfeff 30%, #fde047 46%, #f0abfc 64%, #c4b5fd 82%, #a78bfa 100%);
 }
 .fg-reveal-transcendent .fg-reveal-tier {
   /* (Its one word is 12 letters and can't wrap: sized to fit the screen's width, 27 px on a 360 px phone.) */
   font-size: min(36px, calc((100vw - 36px) / 12));
-  background-image: linear-gradient(100deg, #c4b5fd 0%, #67e8f9 25%, #fff 50%, #fde047 75%, #c4b5fd 100%);
 }
-@keyframes fg-shine {
+@keyframes fg-tier-sweep {
   from {
-    background-position: 100% 0;
+    background-position: 200% 0;
   }
   to {
     background-position: 0% 0;
@@ -617,7 +629,6 @@
 @media (prefers-reduced-motion: reduce) {
   .fg-reveal-tier {
     animation: none;
-    background-position: 50% 0;
   }
 }
 .fg-reveal-etch {

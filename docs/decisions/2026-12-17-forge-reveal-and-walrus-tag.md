@@ -7,3 +7,5 @@ to the screen's width so it never clips. The town shop's signs are all `low`, so
 being pushed under the counter's plaque to his feet. Call: the "count starts at 0" line stays, small, under the description.
 Then (Eric): Done as wide as the item's box (150 px, the full-size button); on a wide screen (900 px wide and 740 tall or more) the whole
 reveal at 1.5 times (`zoom`), which still fits a laptop's 768.
+Then (Eric): the heading's sweep is in its tier's own metal (silver shades, golds, platinum's pale teal, Transcendent's prism), each band
+repeating seamlessly. Its animation is `fg-tier-sweep`, apart from the sword's `fg-shine` (the first cut reused that name by mistake).
