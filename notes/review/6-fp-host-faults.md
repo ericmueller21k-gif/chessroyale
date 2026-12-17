@@ -65,3 +65,12 @@ This isn't practical by hand: it needs a lobby where the host scores alone, whic
 - Checking the host's values for truth (ROADMAP: "a server sample of its boards"). That is a different bullet.
 - Telling players the host changed.
 - Counting faults across matches.
+
+## Update after CI (director, Dec 17)
+CI's unit run failed one test, `packages/server/test/boss-powers-lobby.test.ts` ("the quiet around an ultimate online: the turn after
+the blizzard…"). Its stand-in host scored every legal move during Ginger's blizzard, frozen pieces' moves too, so `hostBoardOk`
+failed it two rounds running and this PR's rule passed hosting to the other device. A real app scores only the allowed moves
+(`packages/chess/src/judge.ts`, the `job.allowed` filter), so the stand-in was the dishonest one. Fixed in 92cb8821: it scores
+`j.allowed ?? legalMoves(j.fen)` less `j.barred`, as the app does. **Worth confirming:** no honest app path sends a board whose
+bestMove or bot picks fall outside `job.allowed` (other test files' stand-ins still score all legal moves, but none had a power
+restricting moves, so they passed). This is exactly the risk the design note names: a boss power an app scores differently.
