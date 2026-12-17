@@ -1872,6 +1872,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:18 UTC
+- Running helpers (Eric: burn usage, many at once):
+  - session_01JuCWRuYbXwjcvPpimRCffq: #1463 smaller puzzle board (Opus medium)
+  - session_01JuCWRtk5ZnPGqJL74hiJKm: friend notices look + consistency (Opus high)
+  - session_01JuCWRvwuGiYUM9KENsrFPK: boss audit (buildings, intros, win/lose celebrations; Stranger needs win/lose too; hidden boss exempt). Read-only; send Eric the table, then start build helpers split by boss.
+  - session_01JuCWRupzm4FmNyS7xpbrDt / session_01JuCWRrcWbG639b1v4x9bGd / session_01JuCWRv5b6RSZ3Xw5vSNXrd: Fable playtests (Squads, Crowd 50v50, 1v1 ranked), ~1 h each, report findings + stills.
+- Shop on the minimap: already in #1461 (TownMap.tsx, minimap.ts), queued in CI.
+- #1458 now has Eric's picks (vacuum B, skateboard B, rocket A, carpet A), 85dd0d2b.
+
 ## Dec 17, 20:13 UTC
 - Helper session_01JuCWRtk5ZnPGqJL74hiJKm: friend request + game invite notices, today's look at every key size (stills branch claude/friend-notices-stills) then consistency fixes on claude/friend-notices. Send Eric the sheets.
 - Eric: a new boss is next; he'll send instructions. Burn usage in the next ~6 h (run helpers in parallel).
