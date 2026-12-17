@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:00 Dec 17
+- #1483 ranked end bars opened, subscribed, helper archived, stills sent to Eric.
+- Runners congested: ~15 e2e runs queued (main 43e1d109 too). Nothing green to merge yet; merge each on green, 0 flaky.
+
 ## Dec 17, 21:50
 - Opened #1477 (solo boss size), #1478 (Sawyer room, on #1476), #1479 (crowd match layout; side menu now from 1024 px in every mode; tablet board 694→594, told Eric it's reversible), #1480 (boss resign/timeout shows victory). #1466 stripped of .pr-body, rerunning.
 - Check-in trig_01NkSeQLUunVx8i5raSDaxz2 at 22:34. Runners very congested (every PR queued).
