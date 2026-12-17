@@ -114,7 +114,8 @@ decisions. In this order:
    - a host whose boards fail `hostBoardOk` (every pick scored the same) is counted: after one or two, another device
      hosts and fair play is told (PR #601 review, minor 4);
    - the matchmaker's reservations per account, not per ticket: an account that queued twice holds two, one never
-     filled (a bot takes it) (PR #601 review, minor 8);
+     filled (a bot takes it) (PR #601 review, minor 8): done for 50 v 50s, raids and Squads' solo players (Dec 17;
+     docs/decisions/2026-12-17-holds-per-account.md);
    - a lone device's word where a reward rides on it (Squads' bots with one human; the main lobby's host under two
      judges): a server sample, or no extra reward (outside review, finding 5);
    - close the test accounts' token path: `npx tsx scripts/cheater-demo.ts --delete` first (the demo's accounts and

@@ -33,6 +33,14 @@ package, version, license and size).
 | Icons, `icons/`; the landing page's demo video and still, `media/`; bot-match replays, `replays/` | ours (made for the game: the icons, a recording of the game, its own bot matches) | |
 | The pieces' and third-party licenses, `licenses/` | (the notices themselves) | |
 
+## On the server only (the Worker)
+
+Nothing here reaches a player's device; listed so every third-party piece we run is in one place.
+
+| What | Version | License | Where | Credit / notice |
+| --- | --- | --- | --- | --- |
+| The disposable-email-domains list (throwaway email domains, Dec 17, 2026) | PyPI `disposable-email-domains` 0.0.304 | MIT (the PyPI package; its source project states CC0 1.0) | `packages/server/src/throwaway-domains.ts` | The MIT notice in that file's header |
+
 ## Flagged
 
 - **Fixed Oct 14: the engines' source is on the site** (DECISIONS.md, "The Maia box's source on the site"). The Maia

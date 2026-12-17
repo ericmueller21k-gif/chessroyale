@@ -11,6 +11,7 @@ import { memoryDb } from "./memory-db.ts";
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
 const { Lobby } = await import("../src/lobby-do.ts");
+const { Matchmaker } = await import("../src/matchmaker.ts");
 const { SquadsParty } = await import("../src/squads-do.ts");
 
 /**
@@ -107,6 +108,150 @@ describe("H1: a party with a pooled member, in the pool's lobby", () => {
     expect((f.store.get("lobby") as LobbyRecord).crowdParties!["pass-1"]!.ids).toHaveLength(2);
     // (The group is whole: the pass lets nobody else past the pool's door.)
     expect(await join(di, "pass-1")).toBe(MATCH_STARTED);
+  });
+});
+
+describe("the matchmaker's holds: one per account (ROADMAP, Launch readiness 7; PR #601's review, minor 8)", () => {
+  const RealResponse = Response;
+  let pair: FakeSocket[] = [];
+  beforeEach(() => {
+    vi.stubGlobal("WebSocketPair", function () {
+      pair = [new FakeSocket(), new FakeSocket()];
+      return pair;
+    });
+    vi.stubGlobal(
+      "Response",
+      class extends RealResponse {
+        constructor(body?: BodyInit | null, init?: ResponseInit) {
+          super(body, init?.status === 101 ? { ...init, status: 200 } : init);
+        }
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("an account's second ticket is placed holding nothing more; its seat taken (or a second tab) lets its hold go; a ticket with no account holds one as before", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const [ann, bo] = [await player(sql, "Ann"), await player(sql, "Bo")];
+    const f = fakeCtx();
+    const lobby = new Lobby(f.ctx, { DB: d1 } as never);
+    await f.loaded();
+    const holds = () => (lobby as unknown as { reservations: { uid?: string }[] }).reservations.map((r) => r.uid ?? null);
+    // A batch of three tickets, two of them Ann's (two tabs): all three placed here, two seats held.
+    expect(await lobby.create("HOLDS", { ...modeSettings("crowd", { augments: true }) } as LobbyRecord["overrides"], { fillAt: Date.now() + 60_000, reserve: 3, reserveFor: [ann.id, ann.id, bo.id], reserveMs: 20_000 })).toBe(3);
+    expect(holds()).toEqual([ann.id, bo.id]);
+    // Another batch: Ann again (nothing more), and a ticket with no account (one, as before).
+    expect(await lobby.reserve(2, 20_000, [ann.id, null])).toBe(2);
+    expect(holds()).toEqual([ann.id, bo.id, null]);
+    const join = async (u: User) => {
+      const headers = { upgrade: "websocket", cookie: `hc_session=${await createSession(sql, u.id, Date.now())}` };
+      await lobby.fetch(new Request("https://hunchess.test/api/lobby/HOLDS/ws", { headers }));
+      await lobby.webSocketMessage(pair[1]! as unknown as WebSocket, JSON.stringify({ t: "hello", name: u.name, device: "computer" }));
+    };
+    // Ann takes her seat: her own hold goes (never Bo's, the oldest); her second tab changes nothing.
+    await join(ann);
+    expect(holds()).toEqual([bo.id, null]);
+    await join(ann);
+    expect(holds()).toEqual([bo.id, null]);
+    expect((f.store.get("lobby") as LobbyRecord).humans).toHaveLength(1);
+    // Seated, a ticket of hers is placed here holding nothing.
+    expect(await lobby.reserve(1, 20_000, [ann.id])).toBe(1);
+    expect(holds()).toEqual([bo.id, null]);
+  });
+
+  it("a lobby that no longer takes players takes no ticket, its own players' included: a PLAY after a match never leads back into it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(10_000_000);
+      const { sql, d1 } = memoryDb();
+      await ensureSchema(sql, d1);
+      const [ann, bo] = [await player(sql, "Ann"), await player(sql, "Bo")];
+      const f = fakeCtx();
+      const lobby = new Lobby(f.ctx, { DB: d1 } as never);
+      await f.loaded();
+      const holds = () => (lobby as unknown as { reservations: { uid?: string }[] }).reservations.map((r) => r.uid ?? null);
+      expect(await lobby.create("AFTER", { ...modeSettings("crowd", { augments: true }) } as LobbyRecord["overrides"], { fillAt: Date.now() + 60_000, reserve: 2, reserveFor: [ann.id, bo.id], reserveMs: 20_000 })).toBe(2);
+      const headers = { upgrade: "websocket", cookie: `hc_session=${await createSession(sql, ann.id, Date.now())}` };
+      await lobby.fetch(new Request("https://hunchess.test/api/lobby/AFTER/ws", { headers }));
+      await lobby.webSocketMessage(pair[1]! as unknown as WebSocket, JSON.stringify({ t: "hello", name: ann.name, device: "computer" }));
+      expect(holds()).toEqual([bo.id]);
+      // About to fill (and so on through its match and its results): it takes nobody. Ann, seated here, pressing PLAY again is not placed
+      // here (the matchmaker opens her a new lobby); nor is Bo, whose hold still stands.
+      vi.setSystemTime(10_000_000 + 59_000);
+      expect(await lobby.joinable()).toBe(false);
+      expect(await lobby.reserve(1, 20_000, [ann.id])).toBe(0);
+      expect(await lobby.reserve(2, 20_000, [bo.id, ann.id])).toBe(0);
+      expect(await lobby.reserve(1, 20_000, [null])).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("through the matchmaker: an account that presses PLAY twice is placed twice and holds one seat, so a lobby of 4 takes 4 accounts before the next one opens; once it fills, its players' next PLAY opens a new lobby", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(10_000_000);
+      const { sql, d1 } = memoryDb();
+      await ensureSchema(sql, d1);
+      const [ann, bo, cy, di, ed] = [await player(sql, "Ann"), await player(sql, "Bo"), await player(sql, "Cy"), await player(sql, "Di"), await player(sql, "Ed")];
+      // The real matchmaker over real lobby objects, one per code (each loaded before its first call, as the runtime does).
+      const made = new Map<string, { lobby: InstanceType<typeof Lobby>; loaded: () => Promise<unknown> }>();
+      const at = (code: string) => {
+        if (!made.has(code)) {
+          const f = fakeCtx();
+          made.set(code, { lobby: new Lobby(f.ctx, { DB: d1 } as never), loaded: f.loaded });
+        }
+        return made.get(code)!;
+      };
+      const ns = {
+        idFromName: (name: string) => name,
+        get: (code: string) => ({
+          create: async (...a: Parameters<InstanceType<typeof Lobby>["create"]>) => (await at(code).loaded(), at(code).lobby.create(...a)),
+          reserve: async (...a: Parameters<InstanceType<typeof Lobby>["reserve"]>) => (await at(code).loaded(), at(code).lobby.reserve(...a)),
+          hurry: async () => undefined,
+        }),
+      };
+      const store = new Map<string, unknown>();
+      const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async () => new Map() }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+      const mm = new (class extends Matchmaker {
+        protected override holdMs = 500;
+      })(ctx as unknown as DurableObjectState, { LOBBIES: ns } as never);
+      const overrides = { ...modeSettings("crowd", { augments: true }), lobbySize: 4 } as LobbyRecord["overrides"];
+      const play = async (u: User) => {
+        const a = await mm.next(overrides, 60_000, { crowdWaitsForFull: true }, null, { uid: u.id });
+        if (!("code" in a)) throw new Error("not seated");
+        return a.code;
+      };
+      const holds = (code: string) => (at(code).lobby as unknown as { reservations: { uid?: string }[] }).reservations.map((r) => r.uid ?? null);
+      // Ann presses twice (her first ticket placed already, so her second is a new one): the same lobby both times, one seat held.
+      const first = await play(ann);
+      expect(await play(ann)).toBe(first);
+      expect(holds(first)).toEqual([ann.id]);
+      // Three more accounts fit beside her: the lobby's 4 seats go to 4 accounts. (A seat per ticket sent Di to a new lobby.)
+      expect([await play(bo), await play(cy), await play(di)]).toEqual([first, first, first]);
+      expect(holds(first)).toEqual([ann.id, bo.id, cy.id, di.id]);
+      // Full of players on their way: Ann's third press is still placed here (nothing more held), and Ed opens the next lobby.
+      expect(await play(ann)).toBe(first);
+      expect(holds(first)).toHaveLength(4);
+      const second = await play(ed);
+      expect(second).not.toBe(first);
+      expect(holds(second)).toEqual([ed.id]);
+      // Bo takes his seat in the first lobby; later it's about to fill (then playing, then its results). Its code is still the last one a
+      // batch asked when he presses PLAY again (the filling lobby is `second`, so first the matchmaker is pointed back at `first`, as it is
+      // whenever nobody else has pressed since): he's given another lobby, never the one he just played.
+      const headers = { upgrade: "websocket", cookie: `hc_session=${await createSession(sql, bo.id, Date.now())}` };
+      await at(first).lobby.fetch(new Request(`https://hunchess.test/api/lobby/${first}/ws`, { headers }));
+      await at(first).lobby.webSocketMessage(pair[1]! as unknown as WebSocket, JSON.stringify({ t: "hello", name: bo.name, device: "computer" }));
+      expect(holds(first)).toEqual([ann.id, cy.id, di.id]);
+      (mm as unknown as { current: Map<string, string> }).current.set("all", first);
+      vi.setSystemTime(10_000_000 + 59_000);
+      const after = await play(bo);
+      expect(after).not.toBe(first);
+      expect(holds(after)).toContain(bo.id);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

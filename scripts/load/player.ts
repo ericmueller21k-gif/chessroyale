@@ -1,9 +1,14 @@
 /**
  * One simulated player, speaking the app's real protocol (packages/chess/src/protocol.ts) over the HTTP API and a
  * WebSocket, the way packages/app/src/net.ts does:
- *   guest account (GET /api/me) → the home screen's live line (GET /api/live every 5 s) → PLAY (POST /api/play;
- *   "busy, you're in line" answers are waited out) → the lobby's WebSocket (hello) → votes, legal moves within the
- *   clock (chess.js), the odd quick-chat line, the 30 s heartbeat → leaves at the results (or when its time is up).
+ *   the page's own asks (GET /api/status and GET /api/events at once, then every minute, from load to leaving: status.ts,
+ *   events.ts) → guest account (GET /api/me) → home: your quests (GET /api/quests, once a visit) and the live line (GET /api/live
+ *   every 5 s) → PLAY (POST /api/play; "busy, you're in line" answers are waited out) → the lobby's WebSocket (hello) → votes, legal
+ *   moves within the clock (chess.js), the odd quick-chat line, the 30 s heartbeat (GET /api/live?busy=1, as in a match) → leaves at
+ *   the results (or when its time is up).
+ * (Dec 17: the status, events and quests asks and the heartbeat's busy=1 added, as the app makes them since October's runs. Not
+ * faked: many judges (no "speed" is sent, so the host scores every round, as with fewer than two capable devices), the town
+ * (/town, a page of its own) and global chat (off until a guest turns it on).)
  * When the lobby makes it the host, it answers the host's work (scores, bot plans, the boss's move) with
  * deterministic fake numbers at once, so the test measures the servers, not Stockfish.
  */
@@ -109,8 +114,26 @@ export class FakePlayer {
 
   async run(): Promise<void> {
     this.set("home");
+    // The page's own asks, from load to leaving: the kill switches and banner (status.ts) and the Weekly Cup's list (events.ts;
+    // every WEEKLY_CUP.pollIdleMs while no event of yours runs), each once a minute.
+    const page = () => {
+      void this.http("GET", "/api/status", "status");
+      void this.http("GET", "/api/events", "events");
+    };
+    page();
+    const pageTimer = setInterval(page, 60_000);
+    try {
+      await this.visit();
+    } finally {
+      clearInterval(pageTimer);
+    }
+  }
+
+  private async visit(): Promise<void> {
     const me = await this.http("GET", "/api/me?name=" + encodeURIComponent(`Load ${this.n}`), "me");
     if (me.status !== 200) return this.fail();
+    // Home: your quests (dealt on the day's first read; a guest has them where sign-in isn't set up, as on staging).
+    void this.http("GET", "/api/quests", "quests");
     // The home screen: the live line every 5 s.
     const dwell = rand(0, this.o.homeDwellMs);
     const homeUntil = Date.now() + dwell;
@@ -146,7 +169,7 @@ export class FakePlayer {
     this.code = code;
     this.m.time("playToCode", performance.now() - this.playStart);
     this.set("queue");
-    const heartbeat = setInterval(() => void this.http("GET", "/api/live", "heartbeat"), this.o.heartbeatMs);
+    const heartbeat = setInterval(() => void this.http("GET", "/api/live?busy=1", "heartbeat"), this.o.heartbeatMs);
     if (this.o.maxSessionMs) this.timers.push(setTimeout(() => this.finish("timeUp"), this.o.maxSessionMs));
     await new Promise<void>((resolve) => {
       this.resolveDone = resolve;

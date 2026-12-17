@@ -175,6 +175,17 @@ const insertQuest = (userId: string, period: "daily" | "weekly", def: QuestDef, 
   );
 
 /**
+ * The test switch's hold (`quest_days.day` and `week`, written only by setTestQuests with `hold`, which only the test servers' route
+ * passes): the list a test set stays as it set it, whatever the day, and nothing is dealt over it. Dec 17: an e2e game began a second
+ * before the XP day turned (08:00 UTC) and ended after it; the new day dealt a third daily over the test's two, one time in six "Win a
+ * Boss Battle", and the won boss game paid its 300 XP (e2e/xp.spec.ts: +170 expected, +470 shown; CI run 50003687151). A real day, far
+ * off, so anything that reads it as a time still can.
+ */
+const HELD = xpDayStart(Date.UTC(9000, 0, 1, 12));
+/** Whether the account's quests are dealt for this XP day and week (or held by the test switch). */
+const dealt = (at: { day: number; week: number } | null, day: number, week: number): boolean => !!at && (at.day === HELD || (at.day === day && at.week === week));
+
+/**
  * Deals the day's dailies and the week's weekly if not yet (the first read of the XP day or week). Nothing to do for the day's
  * other reads: one read. An account that doesn't exist (deleted) gets nothing.
  */
@@ -182,20 +193,24 @@ export async function ensureQuests(sql: Sql, userId: string, now: number): Promi
   const day = xpDayStart(now);
   const week = questWeekStart(now);
   const at = await sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId);
-  if (at && at.day === day && at.week === week) return;
+  if (dealt(at, day, week)) return;
   const held = await rowsOf(sql, userId);
   const nonce = newId();
   const ours = cond("EXISTS (SELECT 1 FROM quest_days WHERE user_id = ? AND nonce = ?)", userId, nonce);
   const out: Stmt[] = [
-    // (The claim: this attempt's nonce goes in only if this day or week isn't dealt yet; the rest checks it.)
+    // (The claim: this attempt's nonce goes in only if this day or week isn't dealt yet; the rest checks it. Never over the test
+    // switch's hold: one set between this attempt's read above and this batch (a test reads its quests while the app sets them) keeps
+    // its row, so nothing of this deal goes in.)
     stmt(
       `INSERT INTO quest_days (user_id, day, week, reroll_day, nonce) SELECT ?, ?, ?, NULL, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
-       ON CONFLICT (user_id) DO UPDATE SET day = excluded.day, week = excluded.week, nonce = excluded.nonce WHERE quest_days.day <> excluded.day OR quest_days.week <> excluded.week`,
+       ON CONFLICT (user_id) DO UPDATE SET day = excluded.day, week = excluded.week, nonce = excluded.nonce
+       WHERE (quest_days.day <> excluded.day OR quest_days.week <> excluded.week) AND quest_days.day <> ?`,
       userId,
       day,
       week,
       nonce,
       userId,
+      HELD,
     ),
   ];
   const drop = (ids: string[]) =>
@@ -264,7 +279,7 @@ export async function questsAnswer(sql: Sql, userId: string, now: number, paused
   const day = xpDayStart(now);
   const [at, held] = await Promise.all([sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId), rowsOf(sql, userId)]);
   let rows = held;
-  const newDay = !at || at.day !== day || at.week !== questWeekStart(now);
+  const newDay = !dealt(at, day, questWeekStart(now));
   if (newDay) await ensureQuests(sql, userId, now);
   // (The Item Forger, once per account, ever: its row stays when it's done, so this runs only until it's dealt.)
   const deal = forger && !held.some((q) => q.kind === QUESTS.forger.id);
@@ -441,9 +456,10 @@ const TEST_DRAWS = 10_000;
  * Nov 26, the review of #966's B1): what finishing it rolls (core's questDrop, from its completion op's key, which holds the account's
  * ledger id): the quest's id is drawn until its key gives that, so a test's drop is never chance. Only a daily rolls; a weekly's id is
  * drawn the same (a key that would give it as a daily's). Answers false for an unknown kind or drop, a drop the odds never give, or
- * `item-forger` on an account that already has the Forge Crate.
+ * `item-forger` on an account that already has the Forge Crate. `hold` (the route's, Dec 17: HELD above): the list stays as set whatever
+ * the day, so a test's game that ends after the XP day turns isn't dealt another quest. Without it the next day deals as for anyone.
  */
-export async function setTestQuests(sql: Sql, userId: string, list: unknown, now: number): Promise<boolean> {
+export async function setTestQuests(sql: Sql, userId: string, list: unknown, now: number, hold = false): Promise<boolean> {
   if (!Array.isArray(list) || list.length > 6) return false;
   const want = list.map((x) => {
     const o = (x ?? {}) as { kind?: unknown; progress?: unknown; drop?: unknown };
@@ -473,7 +489,7 @@ export async function setTestQuests(sql: Sql, userId: string, list: unknown, now
   const ours = cond("EXISTS (SELECT 1 FROM quest_days WHERE user_id = ? AND nonce = ?)", userId, nonce);
   const out: Stmt[] = [
     ...questDeletes(userId),
-    stmt("INSERT INTO quest_days (user_id, day, week, reroll_day, nonce) SELECT ?, ?, ?, NULL, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)", userId, day, week, nonce, userId),
+    stmt("INSERT INTO quest_days (user_id, day, week, reroll_day, nonce) SELECT ?, ?, ?, NULL, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)", userId, hold ? HELD : day, hold ? HELD : week, nonce, userId),
   ];
   want.forEach((w, i) => {
     const weekly = QUESTS.weekly.includes(w!.def);

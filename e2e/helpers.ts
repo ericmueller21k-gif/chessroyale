@@ -1480,7 +1480,9 @@ export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: 
  * A test whose quests, rewards or streak must stay in one XP day: it turns at XP.dayStartUtcHour UTC (08:00; on Monday the week turns
  * too), and a test begun just before then had its game paid or dealt the next day's (xp-rewards, Nov 15, 07:58 UTC; quests.spec:430,
  * Dec 14, 07:59:58: a new day's daily finished by the game, its "Quest done!" card over the Home button). Within `minutes` of the turn,
- * wait for it to pass first; with `testInfo`, the wait is added to the test's time.
+ * wait for it to pass first; with `testInfo`, the wait is added to the test's time. Since Dec 17 the `?quests=` switch holds its own
+ * list across the turn (the server's setTestQuests, `hold`; xp.spec.ts:467 was the third spec caught, and it never called this), so a
+ * test needs this only for what that switch doesn't set: the daily reward, a streak, a day's cap.
  */
 export async function oneXpDay(minutes: number, testInfo?: { timeout: number; setTimeout(ms: number): void }) {
   const left = xpDayStart(Date.now()) + 24 * 3_600_000 - Date.now();

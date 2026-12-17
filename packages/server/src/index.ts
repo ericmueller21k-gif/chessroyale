@@ -471,7 +471,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         // A code, or "Servers are busy, you're in line: about N s" (busy, with the ticket to ask again with).
         // (`engine`: the pool's queue makes the pool's lobbies, which seat no one else who has the code: lobby-do.ts.)
         const opts = { botsOff: type === "botsoff", crowdWaitsForFull: !raid, since, ...(may.pooled ? { engine: true } : {}) };
-        return json(await mm.next(JSON.parse(JSON.stringify(overrides)), fill * 1000, opts, ticket && /^[\w-]{8,64}$/.test(ticket) ? ticket : null));
+        // (The account rides on the ticket, so it's in line, being seated and held a seat once, however many tabs press PLAY: queue.ts
+        // enqueue, lobby-do.ts reserveSeats. ROADMAP, "Launch readiness" 7.)
+        return json(await mm.next(JSON.parse(JSON.stringify(overrides)), fill * 1000, opts, ticket && /^[\w-]{8,64}$/.test(ticket) ? ticket : null, may.uid ? { uid: may.uid } : undefined));
       } catch {
         return json({ message: "Couldn't find a match. Try again." }, 500);
       }
@@ -629,7 +631,7 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
     const mm = env.MATCHMAKER.get(env.MATCHMAKER.idFromName(await queue(may.pooled)), region ? { locationHint: REGION_HINT[region] } : undefined);
     const ticket = url.searchParams.get("ticket");
     try {
-      return json(await mm.next({}, fill * 1000, { squads: true, ...(may.pooled ? { engine: true } : {}) }, ticket && /^[\w-]{8,64}$/.test(ticket) ? ticket : null, { size: 1, pass: "" }));
+      return json(await mm.next({}, fill * 1000, { squads: true, ...(may.pooled ? { engine: true } : {}) }, ticket && /^[\w-]{8,64}$/.test(ticket) ? ticket : null, { size: 1, pass: "", ...(may.uid ? { uid: may.uid } : {}) }));
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);
     }
