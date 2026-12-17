@@ -38,8 +38,8 @@ const seconds = (text: string | null) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
 };
 
-/** Home from the search stage. */
-const goHome = (page: Page) => page.locator(".dv-search").getByRole("button", { name: /^Home/ }).click();
+/** Home from the search stage: its row's Back (Dec 17; it was "‹ Home" at the top left). */
+const goHome = (page: Page) => page.locator(".dv-search").getByRole("button", { name: /^Back/ }).click();
 
 /** The shop: the phone's home button, or the computer's side menu. */
 async function openShop(page: Page) {
@@ -250,13 +250,12 @@ test("the bar fits (320, 360, 390 px; 1280 on a computer), and at Expanding sear
       { message: `${size.width} px` })
       .toEqual([]);
   }
-  // The bar's words: the stage, with Keep waiting and Play a bot; Keep waiting holds after Home again.
+  // The bar's words: the stage, where the search's line says so too (Dec 17: it widens by itself, no Keep waiting).
   await bar.locator(".dq-go").click();
-  await expect(a.locator(".dv-few")).toContainText("Expanding the search");
-  await a.locator(".dv-few").getByRole("button", { name: "Keep waiting" }).click();
-  await goHome(a);
-  await openShop(a);
-  await expect(bar).not.toHaveClass(/\bfew\b/);
-  await expect(bar.locator(".dq-text")).toHaveText("Searching 1 v 1");
+  await expect(a.locator(".dv-st-finding")).toHaveText("Expanding the search…");
+  // The stage's Locker (Dec 17): your things, the search going on, the bar there to come back.
+  await a.locator(".dv-search").getByRole("button", { name: /^Locker/ }).click();
+  await expect(a.getByRole("tab", { name: "Locker" })).toHaveAttribute("aria-selected", "true");
+  await expect(bar.locator(".dq-text")).toHaveText("Expanding search");
   await bar.getByRole("button", { name: "Cancel" }).click();
 });
