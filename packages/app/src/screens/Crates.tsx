@@ -1715,9 +1715,12 @@ function RevealDetails({ item, etching, again, quiet, forge = false, onAgain, on
         >
           {worn ? "Wearing it" : "▶ Wear"}
         </button>
-        <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
-          ▶ Open another
-        </button>
+        {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done.) */}
+        {!forge && (
+          <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
+            ▶ Open another
+          </button>
+        )}
         <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
           ▶ Done
         </button>

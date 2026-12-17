@@ -11,6 +11,5 @@ Calls made here:
   which stays the Mythic Crate's secret. 7 items today.
 - **The pop-up** shows on home after the quests card closes (so the card shows the quest finishing first), or by itself as the visit's
   one pop-up. Go there opens Chess Town and walks you in at the town shop's door (its card's Go in), where the walrus works.
-- **The Forge Crate's art** is its own (the Mythic Crate's shape in forge iron, a sword and "FORGE"), not the mockup's stand-in, which
-  read "MYTHIC".
-- **Crates tab:** its row shows only while you hold it (it's one per account, so no greyed row afterward).
+- **The Forge Crate's art** is its own (forge iron, a sword, "FORGE"), not the mockup's stand-in, which read "MYTHIC".
+- **Crates tab:** its row shows only while you hold it, and its reveal has Wear and Done as the mockup (one per account, ever).
