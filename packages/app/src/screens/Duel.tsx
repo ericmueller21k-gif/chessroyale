@@ -21,7 +21,7 @@ import { DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
-import { clockAt, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
+import { clockAt, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { account } from "../account.ts";
 import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -518,9 +518,15 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     isYou: (id) => id === you,
     who: (id) => (id === "w" || id === "b" ? { uid: snap.players[id].uid ?? undefined, isBot: !!snap.players[id].bot, team: null } : undefined),
   };
+  // (A dropped socket, or your move waiting on the server (F04, Dec 17): the status line says so in its own place, so nothing moves; the
+  // move shows in the premove color, and the board takes no other until the server answers.)
+  const link = linkShown(snap, now);
+  const waitMarks = link.waiting && snap.pending ? { [snap.pending.move.slice(0, 2)]: "premove", [snap.pending.move.slice(2, 4)]: "premove" } : undefined;
   const status = over || snap.loading
     ? null
-    : snap.phase === "vote"
+    : link.line
+      ? link.line
+      : snap.phase === "vote"
       ? "Drag your pawn: Bullet, Blitz or Rapid"
       : snap.phase === "overlay"
         ? // (The vote's result and the countdown, Dec 13: the line says the control the vote gave, as its zone flashes.)
@@ -537,7 +543,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
   const board = (
-    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn} onMove={(m) => session.move(m)} premove={premove}>
+    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
       {snap.loading && (
         <BrainLoadingCard
@@ -579,8 +585,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   if (wide) {
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
     const chip = !over && (
-      <span class={`dv-status dv-chip${myTurn ? " mine" : ""}`} role="status">
-        {snap.phase === "vote" ? "Drag your pawn to vote" : (status ?? "")}
+      <span class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
+        {snap.phase === "vote" && !link.line ? "Drag your pawn to vote" : (status ?? "")}
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
@@ -649,7 +655,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
             never moves. Through the vote's result and the countdown the line says the control; Offer a draw shows greyed until play, as on a
             computer.) */}
         {!over && (
-          <p class={`dv-status${myTurn ? " mine" : ""}`} role="status">
+          <p class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
             {status ?? " "}
           </p>
         )}

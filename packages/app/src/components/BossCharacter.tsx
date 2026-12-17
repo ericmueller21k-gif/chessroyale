@@ -266,6 +266,16 @@ export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "
 // (Wrangler's ready line ("I've got you in my sights." and its others): his only tell before his showdown, so it doesn't lapse behind a moment's line.)
 const BEAT_PRIORITY: Partial<Record<Beat, Priority>> = { entrance: NORMAL, ready: NORMAL, defeat: CRITICAL, victory: CRITICAL };
 
+/**
+ * The battle's result as his figure plays it: the board's (a mate, the clock, his last carrot: finishBossBattle), else the result
+ * screen's. A resign, or being removed for being away, Boss alone, sets only the screen's (`bossResult`: his win): the runner keeps no
+ * result for a battle not played out, or the record would count it seen through (matchFeats' `survived`). Without this his figure read
+ * the board's alone and played a draw's look on a resign (Dec 17).
+ */
+export function bossOver(phase: Phase, boss: Pick<BossView, "result">): "crowd" | "boss" | "draw" | null {
+  return boss.result ?? (phase.kind === "results" ? (phase.bossResult ?? null) : null);
+}
+
 /** Where the battle is, from the screen's phase. */
 export function bossStage(phase: Phase, boss: BossView): Stage {
   if (boss.result || phase.kind === "results") return "over";
@@ -286,13 +296,13 @@ export function BossCharacter({ match, place }: { match: GameView; place: "bar" 
   // (Chandy: a tap on him opens his weapon screen, his figure's only tap; ChandyWeapon.tsx.)
   const look = boss?.id === "chandy" && place !== "results" ? <ChandyLook match={match} place={place} /> : null;
   return boss && bossKitOf(boss) ? (
-    <Character boss={boss} stage={bossStage(match.phase, boss)} place={place} muteFall={mute} yourTurn={p.kind === "play"}>
+    <Character boss={boss} stage={bossStage(match.phase, boss)} result={bossOver(p, boss)} place={place} muteFall={mute} yourTurn={p.kind === "play"}>
       {look}
     </Character>
   ) : null;
 }
 
-function Character({ boss, stage, place, muteFall, yourTurn = false, children }: { boss: BossView; stage: Stage; place: "bar" | "side" | "results"; muteFall?: boolean; yourTurn?: boolean; children?: ComponentChildren }) {
+function Character({ boss, stage, result, place, muteFall, yourTurn = false, children }: { boss: BossView; stage: Stage; result: "crowd" | "boss" | "draw" | null; place: "bar" | "side" | "results"; muteFall?: boolean; yourTurn?: boolean; children?: ComponentChildren }) {
   // (A form of its own: the Hidden Boss's child, his growing figure; his age followed by a figure run, RecluseChild.ts.)
   const full = bossKitOf(boss);
   useLayoutEffect(() => {
@@ -315,7 +325,7 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
           bases: boss.board.bases,
           crowdSide: boss.crowdSide,
           lastMove: boss.lastMove,
-          result: boss.result,
+          result,
           victim: boss.justKilled,
           // (Wrangler's meter full: his line once, then his ready loop until he fires.)
           ready: boss.powers?.ready ?? null,
@@ -325,7 +335,7 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
         const shot = kit.animOf?.(b, state);
         return shot && kit.ch.anims[shot] ? { ...b, shot } : b;
       })(),
-    [kit, stage, boss.board.fen, boss.board.history.length, boss.result, boss.justKilled, boss.powers?.ready],
+    [kit, stage, boss.board.fen, boss.board.history.length, result, boss.justKilled, boss.powers?.ready],
   );
   const since = beat ? startOf(beat.key) : 0;
   // (When this beat's one-shot ends, for figureBusy.)

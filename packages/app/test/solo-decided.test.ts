@@ -1,7 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, RECLUSE_PHASE2, finishBoss, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, RECLUSE_PHASE2, bossClockSettings, finishBoss, type Settings } from "@chessroyale/core";
 import { RECLUSE_FALL_MS, START_FEN, legalMoves, type UciEngine } from "@chessroyale/chess";
 import { HUMAN, loadOpenings, SoloMatch, type Results } from "../src/solo.ts";
+import { bossBeat } from "../src/characters/boss-beats.ts";
+import { bossKit } from "../src/characters/kits.ts";
+import { bossOver, bossStage } from "../src/components/BossCharacter.tsx";
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
 beforeAll(() => loadOpenings());
@@ -273,3 +276,85 @@ describe("a solo game's result, known as it's decided (SOLO_ABANDON)", () => {
     m.dispose();
   });
 });
+
+/**
+ * Every way Boss alone is lost ends on his victory (Eric, Dec 17: every boss celebrates when he beats you). A resign and being removed for
+ * being away (Dash's flags on a time bank) set only the result screen's `bossResult`, never the runner's (the record would count the battle
+ * seen through); his figure plays what bossOver reads, the same result the headline shows. Before, it read the runner's alone: a draw's look.
+ */
+describe("Boss alone lost by a resign or on time: his figure plays his victory", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    vi.stubGlobal("location", { search: "" });
+    vi.stubGlobal("Worker", class { onmessage = null; onerror = null; postMessage() {} terminate() {} });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const quick = {
+    topMoves: async (fen: string, n: number) => legalMoves(fen).slice(0, n).map((move) => ({ move, expected: 0.5 })),
+    scoreMoves: async (_fen: string, moves: string[]) => moves.map((move) => ({ move, expected: 0.5 })),
+    topMovesAt: async (fen: string) => legalMoves(fen).slice(0, 1).map((move) => ({ move, expected: 0.5 })),
+    playAtElo: async (fen: string) => legalMoves(fen)[0]!,
+  } as unknown as UciEngine;
+  const alone = (patch: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, ...patch }) as Settings;
+  /** A short bank, so the clock runs out in seconds. */
+  const clock = bossClockSettings({ bossMaxMoves: RAID_SETTINGS.bossMaxMoves ?? DEFAULT_SETTINGS.bossMaxMoves }, { bankSeconds: 3, incrementSeconds: 0 });
+  const until = async (m: SoloMatch, done: () => boolean, ms = 100) => {
+    for (let i = 0; i < 2000 && !done(); i++) await vi.advanceTimersByTimeAsync(ms);
+    expect(done()).toBe(true);
+  };
+  const yourTurn = (m: SoloMatch) => m.phase.kind === "play";
+  /** What his figure plays on the result screen (BossCharacter's beat, from its stage and bossOver). */
+  const figure = (m: SoloMatch) => {
+    const boss = m.boss!;
+    const result = bossOver(m.phase, boss);
+    return { result, anim: bossBeat(bossKit(boss.name)!, { stage: bossStage(m.phase, boss), fen: boss.board.fen, history: boss.board.history, crowdSide: boss.crowdSide, lastMove: boss.lastMove, result }).anim };
+  };
+
+  it("a resign after your first move: a loss, his victory (the runner keeps no result: the battle wasn't played out)", async () => {
+    const m = new SoloMatch([quick], "Ann", alone({ bossId: "gingerbread" }));
+    m.start();
+    await until(m, () => yourTurn(m));
+    m.submit(legalMoves((m.phase as { board: { fen: string } }).board.fen)[0]!);
+    await until(m, () => yourTurn(m) && m.runner.boss!.crowdMoves > 0);
+    m.resign();
+    expect(m.phase).toMatchObject({ kind: "results", bossResult: "boss", left: { how: "resigned" } });
+    expect(m.runner.boss!.result).toBeUndefined();
+    expect(figure(m)).toEqual({ result: "boss", anim: "victory" });
+    m.dispose();
+  }, 60_000);
+
+  it("his clock run out (a time bank): the battle's result is his, and his victory", async () => {
+    const m = new SoloMatch([quick], "Ann", alone({ bossId: "gingerbread", ...clock }));
+    m.start();
+    await until(m, () => yourTurn(m));
+    await until(m, () => m.phase.kind === "results", 500);
+    expect(m.phase).toMatchObject({ kind: "results", bossResult: "boss", timeout: true });
+    expect(m.runner.boss!.result).toBe("boss");
+    expect(figure(m)).toEqual({ result: "boss", anim: "victory" });
+    m.dispose();
+  }, 60_000);
+
+  it("Dash on a time bank, removed for being away past his flags' limit: his victory too", async () => {
+    const m = new SoloMatch([quick], "Ann", alone({ bossId: "dash", bossUnfinished: true, ...clock }));
+    m.start();
+    await until(m, () => yourTurn(m));
+    await until(m, () => m.phase.kind === "results", 500);
+    expect(m.phase).toMatchObject({ kind: "results", bossResult: "boss", left: { how: "afk" } });
+    expect(m.runner.boss!.result).toBeUndefined();
+    expect(figure(m)).toEqual({ result: "boss", anim: "victory" });
+    m.dispose();
+  }, 60_000);
+
+  it("the board's results stand as they were: a win his defeat, a draw his smug look", () => {
+    const phase = { kind: "results", placement: 1, winner: "", youWon: false } as const;
+    expect(bossOver({ ...phase, bossResult: "draw" }, { result: "crowd" })).toBe("crowd");
+    expect(bossOver({ ...phase, bossResult: "draw" }, { result: null })).toBe("draw");
+    expect(bossOver({ kind: "lobby" }, { result: null })).toBeNull();
+  });
+});
+
