@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
 import { APP_CACHE } from "../core/src/settings.ts";
+import { headersFile, scriptHashes } from "../server/src/security-headers.ts";
 import { TOWN_PICTURES_DIR, bakeTown, report, type BakeResult } from "../../scripts/bake-town.ts";
 import { BAKED_NAME, TOWNS, TOWN_FILE_PATH, filesOf } from "./src/town/manifest.ts";
 import { media } from "./src/media.ts";
@@ -126,6 +127,27 @@ function listFiles(dir: string): string[] {
   });
 }
 
+/**
+ * Writes dist/_headers (Dec 17): Cloudflare's rules for the app's static files, the security headers of
+ * packages/server/src/security-headers.ts, with the sha256 of each inline script in the built pages, so the policy lets exactly this
+ * build's scripts run. At writeBundle (the pages are on disk), so the service worker's closeBundle below sees it. Cloudflare reads the
+ * file and never serves it.
+ */
+function securityHeaders(): Plugin {
+  return {
+    name: "brc-security-headers",
+    apply: "build",
+    async writeBundle(options) {
+      const outDir = options.dir ?? "dist";
+      const pages = listFiles(outDir).filter((f) => f.endsWith(".html")).sort();
+      // (Hashed by the same function the Worker uses on a page it hands on, `appFile`: the two can't differ.)
+      const hashes = [...new Set((await Promise.all(pages.map((f) => scriptHashes(readFileSync(f, "utf8"))))).flat())];
+      writeFileSync(join(outDir, HEADERS_FILE), headersFile(hashes));
+    },
+  };
+}
+const HEADERS_FILE = "_headers";
+
 /** Pictures: not precached, kept by the service worker when first shown (its LAZY, the same test). */
 const LAZY_FILES = /\.(png|jpe?g|webp|gif|avif)$/;
 
@@ -145,7 +167,8 @@ function serviceWorker(): Plugin {
         // the Maia box: about 40 MB, fetched only for a battle that uses it, then kept in its own cache: MAIA below.
         // Nor the engines' source archives: for whoever downloads them, never for the game. (The rides' baked sheets were
         // left out here until Nov 1; the town now draws its riders from the rides' own drawings: town/rides.ts.)
-        .filter((f) => f !== "/sw.js" && f !== "/version.json" && !f.endsWith(".webmanifest") && !f.endsWith(".txt") && !f.endsWith(".tar.gz") && !f.startsWith("/replays/") && !f.startsWith("/engine/maia/"))
+        // (Nor the headers file: Cloudflare reads it and never serves it.)
+        .filter((f) => f !== "/sw.js" && f !== "/version.json" && f !== `/${HEADERS_FILE}` && !f.endsWith(".webmanifest") && !f.endsWith(".txt") && !f.endsWith(".tar.gz") && !f.startsWith("/replays/") && !f.startsWith("/engine/maia/"))
         // Nor pictures and video (Nov 10, phone load): the service worker keeps a picture the first time it's shown (LAZY in
         // sw-template.js), and the landing page's demo video (one format, MP4) streams.
         .filter((f) => !LAZY_FILES.test(f) && !f.startsWith("/media/"))
@@ -162,6 +185,8 @@ function serviceWorker(): Plugin {
         .sort();
       const hash = createHash("sha256");
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f === "/" ? "index.html" : f)));
+      // (The headers too: a policy that changes alone is a new version, so the pages the worker keeps are fetched again with it.)
+      if (existsSync(join(outDir, HEADERS_FILE))) hash.update(readFileSync(join(outDir, HEADERS_FILE)));
       // The music: each piece's contents' hash (Nov 14). The worker keeps it in a cache every version shares and answers a piece from
       // it only while its hash is this one: a deploy that changes a song fetches that song again, and only it; any other deploy keeps
       // all of it (one that dropped it, as the version's cache, made the next visit fetch all 44 MB again).
@@ -269,7 +294,7 @@ export default defineConfig(async ({ command }) => {
       __TOWN_TEST_PLAN__: JSON.stringify(doubled?.manifestName ?? ""),
       __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
     },
-    plugins: [stockfish(), maiaBox(), townPictures(), preact(), serviceWorker(), versionFile()],
+    plugins: [stockfish(), maiaBox(), townPictures(), preact(), securityHeaders(), serviceWorker(), versionFile()],
     css: { postcss: { plugins: [uprightTablet] } },
     server: { host: true },
     build: { target: "es2020", chunkSizeWarningLimit: 1000 },
