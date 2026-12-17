@@ -349,7 +349,12 @@ export class Matchmaker extends DurableObject<Env> {
     return true;
   }
 
-  /** Single players (a 50 v 50's or a raid's): the seats left in the group's filling lobby first, then new lobbies. */
+  /**
+   * Single players (a 50 v 50's or a raid's): the seats left in the group's filling lobby first, then new lobbies. A lobby answers how
+   * many of the tickets it took, from the first (lobby-do.ts reserveSeats); one whose account already holds a seat there is taken holding
+   * nothing more, so that number can be more than the seats it held. No seats are counted here: the lobby alone knows its room, and a new
+   * one opens only when it stops at a ticket it has no room for (or no longer takes players).
+   */
   private async seatSingles(key: string, tickets: Ticket[]): Promise<boolean> {
     let rest = tickets;
     const code = this.current.get(key);

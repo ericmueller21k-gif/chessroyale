@@ -744,8 +744,11 @@ export class Lobby extends DurableObject<Env> {
    * per account (ROADMAP, "Launch readiness" 7; PR #601's review, minor 8): a player whose account already holds one here, or a seat,
    * is taken with nothing more held, since a second tab takes over that seat. Before, an account that queued twice held two, and the
    * one never claimed kept a seat from others until it lapsed (a bot took it at the fill). `accounts[i]` null: a seat held as before.
+   * None once it no longer takes players (about to fill, playing, its results up), a ticket of someone seated here included: their
+   * PLAY after the match gets a new lobby (Dec 17, Neon round 1: it was taken here, holding nothing, and led them back into this one).
    */
   private reserveSeats(core: LobbyCore, n: number, ms: number, accounts: readonly (string | null)[] = []): number {
+    if (!core.joinable()) return 0;
     const now = Date.now();
     this.reservations = this.reservations.filter((r) => r.until > now);
     const seated = new Set(Object.values(this.record?.accounts ?? {}));
