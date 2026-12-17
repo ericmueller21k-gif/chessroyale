@@ -18,7 +18,7 @@ const out = args[0] ?? "forge-stills";
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const base = opt("--base", "http://localhost:8787");
 const only = opt("--only", "scenes,room,sizes,video").split(",");
-const SCENES = ["forge-sword", "forge-sword-gold", "forge-sword-transcendent", "forge-pick", "forge-replace", "forge-forging", "forge-reveal", "forge-reveal-gold", "forge-reveal-grand", "forge-card", "forge-card-four", "forge-end", "forge-end-open", "forge-duel-pop", "forge-duel-tap", "forge-first-quest", "forge-first-done", "forge-starter-crate"];
+const SCENES = ["forge-sword", "forge-swords-rook", "forge-swords-knight", "forge-swords-queen", "forge-swords-gold", "forge-sword-gold", "forge-sword-transcendent", "forge-pick", "forge-replace", "forge-forging", "forge-reveal", "forge-reveal-gold", "forge-reveal-grand", "forge-card", "forge-card-four", "forge-end", "forge-end-open", "forge-duel-pop", "forge-duel-tap", "forge-first-quest", "forge-first-done", "forge-starter-crate"];
 // (`--scenes a,b`: only these.)
 const PICKED = opt("--scenes", "");
 if (PICKED) SCENES.splice(0, SCENES.length, ...PICKED.split(","));
@@ -46,7 +46,7 @@ const context = (s, theme, more = {}) =>
 
 /** Into the town shop's room (the town by day, a glide to the shop's door, Go in). */
 async function intoRoom(page, roll = "gold") {
-  await page.goto(`${base}/town?sky=day&forgeroll=${roll}`);
+  await page.goto(`${base}/town?sky=day&forgeroll=${roll}&sword=${opt("--sword", "rook")}`);
   const town = page.locator("canvas.town-canvas");
   await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.getAttribute("data-ready") === "1", null, { timeout: 90_000 });
   await page.evaluate(() => window.__townGlide?.([0, 39]));
@@ -146,7 +146,7 @@ try {
   if (only.includes("video")) {
     const phone = SIZES[0];
     // The walrus's idle: the room, still, about 8 s.
-    {
+    if (!opt("--flows", "")) {
       const dir = join(out, "v-idle");
       const ctx = await context(phone, "light", { dpr: 1, video: dir });
       const page = await ctx.newPage();
@@ -159,11 +159,13 @@ try {
       cut(await v.path(), "forge-walrus-idle", from);
     }
     // The whole flow (Eric's order), twice: a Transcendent sword onto the Pirate Hat (empty); a Gold one onto the full Fire & Ice Crown
-    // (the overwrite). Each: his card, Forge, the sword struck by lightning and revealed, the item, the sword down on it, the etching named.
+    // (the overwrite). Each: his card, Forge, the light building on the sword and its reveal, the item, the sword down on it, the etching
+    // named. (`--flows transcendent`: only those; `--sword knight`: that design, Rook's Guard otherwise.)
+    const flows = opt("--flows", "transcendent,gold").split(",");
     for (const [roll, item, replace] of [
       ["transcendent", "Pirate Hat", false],
       ["gold", "Fire & Ice Crown", true],
-    ]) {
+    ].filter(([roll]) => flows.includes(roll))) {
       const dir = join(out, `v-${roll}`);
       const ctx = await context(phone, "light", { dpr: 1, video: dir });
       const page = await ctx.newPage();

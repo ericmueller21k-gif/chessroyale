@@ -815,6 +815,10 @@
 }
 /* The design sheets (scenes forge-swords-*): each sword on the forge window's blue at the size it's shown, and a big close-up. */
 .fg-sheet {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+  align-self: flex-start;
   width: min(1240px, calc(100vw - 32px));
   max-width: none;
   margin: 16px auto;
@@ -844,6 +848,9 @@
 .fg-sheet .fg-sword-box.fg-mid {
   width: 128px;
   height: 384px;
+}
+.fg-sheet .ff-title {
+  text-align: center;
 }
 .fg-sheet-note {
   margin: 4px 0 14px;
