@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:13 UTC
+- Helper session_01JuCWRtk5ZnPGqJL74hiJKm: friend request + game invite notices, today's look at every key size (stills branch claude/friend-notices-stills) then consistency fixes on claude/friend-notices. Send Eric the sheets.
+- Eric: a new boss is next; he'll send instructions. Burn usage in the next ~6 h (run helpers in parallel).
+
 ## Dec 17, 20:10 UTC (2)
 - Eric's ride picks: vacuum B, skateboard B, rocket A, carpet A. Helper session_01JuCWRrvezRc7bMphQ6TTz9 switching #1458; merge on green after.
 - Eric on #1463: board smaller (~75-80%), pawns a bit bigger, a clear buffer above the button row. Helper session_01JuCWRuYbXwjcvPpimRCffq; send Eric its key-size sheet, then merge on green.
