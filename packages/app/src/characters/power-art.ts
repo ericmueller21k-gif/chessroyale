@@ -263,8 +263,9 @@
  *                          king, high or low, from the left or right: a white flash and eight sparks bursting out.
  *   clawHit        square  hit<H|L><L|R> (ends empty, about 200 ms): a swipe of Dash's claws on a king, high or low, from
  *                          the left or right edge: three streaks raking down, white-hot, then his teal.
- *   zapHit, bumpHit, cutHit  square  hit<H|L><L|R> (ends empty, about 200 ms): Chandy's round, Birdie's train's bump and
- *                          the Stranger's cut on a king, high or low, from the left or right edge (effects/chandy.ts, birdie.ts, stranger.ts).
+ *   zapHit, bumpHit, cutHit, pageHit  square  hit<H|L><L|R> (ends empty, about 200 ms): Chandy's round, Birdie's train's bump,
+ *                          the Stranger's cut and the Hidden Boss's book slammed on a king, high or low, from the left or right edge
+ *                          (effects/chandy.ts, birdie.ts, stranger.ts, recluse.ts).
  *   lashHit        square  hit<F|B><L|R><c> (ends empty, about 200 ms): a lash of Hollow's strand landing on a king,
  *                          a forehand (high) or backhand (low, rising), from the left or right edge, in bulb color c.
  *   paintSplash    square  land<A|B|C> (a splash of paint lands over a piece: it spreads, `splat`; ends on hold's look),
@@ -599,6 +600,7 @@ export const EFFECTS: Record<EffectName, Effect> = {
   zapHit: { ch: EFFECT_SPRITES.zapHit, covers: "square", start: "hitHL", sounds: {} },
   bumpHit: { ch: EFFECT_SPRITES.bumpHit, covers: "square", start: "hitHL", sounds: {} },
   cutHit: { ch: EFFECT_SPRITES.cutHit, covers: "square", start: "hitHL", sounds: {} },
+  pageHit: { ch: EFFECT_SPRITES.pageHit, covers: "square", start: "hitHL", sounds: {} },
   // Don Dough's dough on its square (components/Zebra.tsx): it lands (`land`), proofs as its kind (`p` … `q`, loops), rises into his
   // piece (`<k>Rise`) or is squashed (`<k>Squash`). Its sounds: the plop, the swell and the oven's pop, the splat.
   zebraDough: { ch: EFFECT_SPRITES.zebraDough, covers: "square", start: "land", loop: "p", sounds: { plop: "zebraPlop", rise: "zebraRise", pop: "zebraOvenPop", squash: "zebraSquash" } },
@@ -871,6 +873,11 @@ export function zapItem(square: string, i: number, from: "L" | "R", since: numbe
 /** Birdie's i-th bump of his train's nose on the king's square (high, then low, in turn), from his side. */
 export function bumpItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
   return { square, name: "bumpHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
+}
+
+/** The Hidden Boss's i-th slam of his book on the king's square (at its head, then its chest, in turn), from his side. */
+export function pageItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
+  return { square, name: "pageHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
 }
 
 /** The Stranger's i-th cut on the king's square (his cross-slash, then his sweep, in turn), from his side. */

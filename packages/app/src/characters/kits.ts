@@ -56,8 +56,8 @@ import { GROWING_HEADS, RECLUSE_GROWING, RECLUSE_GROWING_BUST } from "./recluse-
 import { growUpExchange } from "../components/RecluseChild.ts";
 import type { BossView } from "../game.ts";
 import { mapFrames, type Character } from "./sprite.ts";
-import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, STRANGER_ATTACK } from "./king-strikes.ts";
-import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
+import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, RECLUSE_ATTACK, STRANGER_ATTACK } from "./king-strikes.ts";
+import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -1202,7 +1202,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       thinking: "idle",
       move: "idle",
       capture: "idle",
-      hurt: "idle",
+      // (Hurt: he consults the book, as when behind on material. Dec 17.)
+      hurt: "consult",
       check: "idle",
       smug: "idle",
       rattled: "consult",
@@ -1213,7 +1214,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       ultimateWarn: "idle",
       ultimate: "spellbook",
     },
-    loops: { defeat: "collapseLoop" },
+    // (Winning, his laugh again and again on the result screen: Dec 17.)
+    loops: { defeat: "collapseLoop", victory: "laugh" },
     // (Every cue has a sound; his laugh is breath, no voice.)
     sounds: {
       dip: "recluseRustle",
@@ -1254,6 +1256,10 @@ export const BOSS_KITS: Record<string, BossKit> = {
     suit: true,
     // (His words above his head as it's drawn now, beside the board: kneeling as he mumbles, beaten.)
     heads: RECLUSE_HEADS,
+    // His attack on a king (Dec 17; king-strikes.ts): he drops in beside it and slams his book shut on it ten times, page dust bursting off it
+    // each time (pageItem). Facing front, the king on our left (his book hand's side: `facesLeft`). The God King's save and the loss screen
+    // only: his mate is as it was (not on KING_ATTACKERS). Drawn from his adult figure: his child form has none.
+    kingAttack: { ch: RECLUSE_ATTACK, anim: "kingAttack", perSquare: 50, stand: 0.82, facesLeft: true, hit: pageItem },
   },
   // Chandy (docs/decisions/2026-11-16-chandy-art.md, his rules 2026-11-16-chandy-rules.md): every moment at the rifle's stage now (his
   // locked pieces taken, 0-5: `stageOf`, each animation's `_sN` twin); he points at what he locks, every shot a fire. His sounds are

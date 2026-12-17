@@ -1,7 +1,7 @@
 /**
  * The attacks on a king of the three bosses that had none (Eric, Nov 28: "When the God King does a save, they have an animation for
- * attacking ... some bosses are missing that, and it just does the default slash still"): Chandy's, Birdie's and the Stranger's, each
- * built from his own approved frames on the shared beats (KING_ATTACK, boss-timing.ts): in by `landAt`, ten blows on the hits (from
+ * attacking ... some bosses are missing that, and it just does the default slash still"): Chandy's, Birdie's and the Stranger's (and the
+ * Hidden Boss's, Dec 17, for the loss screen), each built from his own approved frames on the shared beats (KING_ATTACK, boss-timing.ts): in by `landAt`, ten blows on the hits (from
  * `lashAt`, every `lashEveryMs`), off by `leaveAt`, gone by `ms`. Played by the God King's Last Stand and on the loss screen (the kit's
  * `kingAttack`); not at their mate (they aren't on KING_ATTACKERS: Chandy's mate is his Dodge).
  */
@@ -10,6 +10,7 @@ import { groundShadow, moved } from "./attack-frame.ts";
 import { BIRDIE_FIGURE } from "./birdie-figure.ts";
 import { CHANDY, FIRE_POSES, REST, build, burst, type ChandyPose, type RifleStage } from "./chandy.ts";
 import { POSES, STRANGER, strangerFrame, type StrangerPose } from "./stranger.ts";
+import { RECLUSE, recluseLayers, type Hold, type ReclusePose } from "./recluse.ts";
 import { frameKeys, lazyAnim, type Anim, type Character, type Frame, type Speck } from "./sprite.ts";
 
 const K = KING_ATTACK;
@@ -210,3 +211,50 @@ const strangerAttack: Anim = lazyAnim(() => {
 });
 /** His attack on a king: his own parts and palette, his frame with headroom for the drop in. Facing front, the king to his right. */
 export const STRANGER_ATTACK: Character = { ...S, id: "stranger-attack", h: SH, foot: [S.foot[0], S.foot[1] + S_TOP], looks: undefined, anims: { kingAttack: strangerAttack } };
+
+// ---------------- The Hidden Boss: he drops in, raises his book and slams it shut on the king ten times, then leaps off ----------------
+
+const R = RECLUSE;
+/** Headroom over his frame for the drop in, and room on our left (the king's side: his book hand's) for the slams. */
+const R_TOP = 36;
+const R_REACH = 16;
+const RW = R.w + R_REACH;
+const RH = R.h + R_TOP;
+const rIn = (f: Frame, lift = 0): Frame => moved(f, R_REACH, R_TOP, RW, RH, lift, lift ? groundShadow(R.foot[0] + R_REACH, R.foot[1] + R_TOP - 1, 9, "Q") : []);
+const GRIM: ReclusePose["face"] = { eyes: "hard", brows: "hard", mouth: "grit" };
+/**
+ * His slam turned on the king (his book hand, on our left): raised open over his head (`up`), then brought down shut at his side, bent
+ * into it (`down`), his fist on its edge so only the book reaches the king (the body clear of the king's middle: king-attack.test.ts).
+ */
+const SLAM_AT: Record<"up" | "down", Partial<Hold>> = {
+  up: { book: "open", at: [16, 12], oneHand: true, clutched: false, loose: false, elbowR: [25, 30], wristR: [27, 18] },
+  down: { book: "flat", at: [14, 72], oneHand: true, clutched: false, loose: false, elbowR: [28, 60], wristR: [28, 72] },
+};
+const rPose = (ms: number, p: ReclusePose, extra: Partial<Frame> = {}): Frame => ({ ms, layers: recluseLayers(p), ...extra });
+/** Page dust off the slammed book (drawing space), `t` frames on. */
+const slamDust = (t: number): Speck[] =>
+  [-1, 1].flatMap((side) => [0, 1, 2].map((i): Speck => [Math.round(-14 + 14 + side * (12 + t * 2 + i * 2)), 19 + 84 - i - t, i % 2 ? "C" : "A"]));
+/**
+ * His attack on a king (Dec 17: the loss screen had none; the God King's save has his too now), on his slam's beats (recluse.ts SLAM):
+ * he drops in, lands with a dip (`land`), lifts the book (`lift`) and flips it open over his head (`open`), then slams it shut on each hit
+ * (`slam`, page dust puffing off it; a rustle, `lift`, as he swings it down every other one: ten slams together are louder than a move),
+ * raising it again between; a hard look, and he leaps off. Facing front (his face to us), the king to our left, his book hand's side.
+ */
+const recluseAttack: Anim = lazyAnim(() => {
+  // (His shadow in his own palette's key, "Q".)
+  const frames: Frame[] = [{ ms: 100, layers: [], specks: groundShadow(R.foot[0] + R_REACH, R.foot[1] + R_TOP - 1, 6, "Q") }];
+  frames.push(rIn(at(R, "idle", 0, 90), 34), rIn(at(R, "idle", 0, 90), 16), rIn({ ...at(R, "slam", 2, 110, "land"), shake: [0, 1] }));
+  frames.push(rIn(at(R, "slam", 1, rest(frames, K.landAt), "lift")));
+  frames.push(rIn(rPose(K.lashAt - K.landAt, { face: GRIM, hold: SLAM_AT.up }, { cue: "open" })));
+  // Ten slams on the hits: the book brought down shut (its dust), then raised open again for the next.
+  for (let i = 0; i < K.lashes; i++) {
+    frames.push(rIn(rPose(80, { stance: "bend", face: { ...GRIM, eyes: "squeeze" }, hold: SLAM_AT.down, shake: -1 }, { cue: i % 2 ? "lift" : "slam", shake: [0, 1], specks: slamDust(0) })));
+    frames.push(rIn(rPose(K.lashEveryMs - 80, i === K.lashes - 1 ? { stance: "bend", face: GRIM, hold: SLAM_AT.down } : { face: GRIM, hold: SLAM_AT.up, breath: 1 }, i === K.lashes - 1 ? { specks: slamDust(1) } : {})));
+  }
+  frames.push(rIn(at(R, "slam", 9, rest(frames, K.leaveAt))));
+  frames.push(rIn(at(R, "slam", 2, 100)), rIn(at(R, "idle", 0, 110), 18), rIn(at(R, "idle", 0, 110), 38));
+  frames.push({ ms: rest(frames, K.ms), layers: [] });
+  return { loop: false, frames };
+});
+/** His attack on a king: his own parts and palette, his frame with headroom for the drop in and room on our left for the slams. */
+export const RECLUSE_ATTACK: Character = { ...R, id: "recluse-attack", w: RW, h: RH, foot: [R.foot[0] + R_REACH, R.foot[1] + R_TOP], anims: { kingAttack: recluseAttack } };

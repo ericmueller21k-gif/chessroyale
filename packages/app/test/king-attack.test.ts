@@ -6,10 +6,11 @@ import { CHANDY_MUZZLES, chandyMuzzle } from "../src/characters/king-strikes.ts"
 import { HOLLOW, HOLLOW_ATTACK, HOLLOW_LINES } from "../src/characters/hollow.ts";
 import { ALFIL_LINES } from "../src/characters/alfil.ts";
 import { GOD_KING } from "../src/characters/god-king.ts";
-import { EFFECTS, animLength, bonkItem, bumpItem, carrotItem, chipItem, cutItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem } from "../src/characters/power-art.ts";
+import { EFFECTS, animLength, bonkItem, bumpItem, carrotItem, chipItem, cutItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem } from "../src/characters/power-art.ts";
 import { chandySound, type ChandySound } from "../src/characters/chandy-sounds.ts";
 import { birdieSound, type BirdieSound } from "../src/characters/birdie-sounds.ts";
 import { strangerSound, type StrangerSound } from "../src/characters/stranger-sounds.ts";
+import { recluseSound, type RecluseSound } from "../src/characters/recluse-sounds.ts";
 import { CLOWN_LINES } from "../src/characters/clown.ts";
 import { SAWYER_LINES } from "../src/characters/sawyer.ts";
 import { PIG_LINES } from "../src/characters/pig.ts";
@@ -52,15 +53,16 @@ const starts = (a: Anim) => {
 };
 
 describe("the kit's kingAttack", () => {
-  it("is every playable boss's but the Hidden Boss's (Eric, Nov 28: no default slash in the God King's save); the server's list (KING_ATTACKERS, the mate) is the same but for Chandy, Birdie and the Stranger", () => {
+  it("is every playable boss's (Eric, Nov 28: no default slash in the God King's save; the Hidden Boss's too since Dec 17, for the loss screen); the server's list (KING_ATTACKERS, the mate) is the same but for Chandy, Birdie, the Stranger and the Hidden Boss", () => {
     const withAttack = Object.entries(BOSS_KITS)
       .filter(([, k]) => k.kingAttack)
       .map(([name]) => BOSS_ROSTER.find((b) => b.kit === name)!.id);
-    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "chandy", "birdie", "stranger"]);
-    // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once. Only the save and the loss screen.)
-    expect(withAttack.filter((id) => !["chandy", "birdie", "stranger"].includes(id))).toEqual([...KING_ATTACKERS]);
-    // (Every roster boss Eric meets but the Hidden Boss: the God King's save never falls back to the default slashes.)
-    const met = BOSS_ROSTER.filter((b) => b.kit && !b.adminOnly).map((b) => b.id);
+    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "stranger"]);
+    // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once; the Hidden Boss's has no attack.
+    // Only the save and the loss screen.)
+    expect(withAttack.filter((id) => !["chandy", "birdie", "stranger", "recluse"].includes(id))).toEqual([...KING_ATTACKERS]);
+    // (Every roster boss: the God King's save never falls back to the default slashes.)
+    const met = BOSS_ROSTER.filter((b) => b.kit).map((b) => b.id);
     expect(met.filter((id) => !withAttack.includes(id))).toEqual([]);
   });
 
@@ -200,7 +202,7 @@ describe("the kit's kingAttack", () => {
 const ASSAULTS: {
   kit: string;
   item: KingAttackKit["hit"];
-  effect: "sawHit" | "lassoHit" | "pieHit" | "bonkHit" | "frostHit" | "popHit" | "carrotHit" | "paintHit" | "moonHit" | "waterHit" | "zapHit" | "bumpHit" | "cutHit";
+  effect: "sawHit" | "lassoHit" | "pieHit" | "bonkHit" | "frostHit" | "popHit" | "carrotHit" | "paintHit" | "moonHit" | "waterHit" | "zapHit" | "bumpHit" | "cutHit" | "pageHit";
   anims: [string, string];
   /** The cues on its hits, in turn (repeated: one for every hit, or one and then none twice for every third), and their sounds. */
   cues: readonly (string | undefined)[];
@@ -229,6 +231,9 @@ const ASSAULTS: {
   // (The Stranger's blades, their guards, grips and auras (the ice's white edge too), and their arcs: his coat, hands and hair clear of
   // the king. A slash every hit.)
   { kit: "Stranger", item: cutItem, effect: "cutHit", anims: ["hitH", "hitL"], cues: ["slash"], sounds: ["strangerSlash"], prop: "pPqQysSvVWACDZ6789", lines: "later", wave: (n) => strangerSound(n.replace(/^stranger/, "").replace(/^./, (c) => c.toLowerCase()) as StrangerSound, 44100) },
+  // (The Hidden Boss's red book, its gold bands, its pages and the page dust off it (Dec 17): his fist on its edge, his body clear of the
+  // king. His slam, then a rustle, by turns. No lines yet: his are real quotes, docs/rules/eric.md.)
+  { kit: "Hidden Boss", item: pageItem, effect: "pageHit", anims: ["hitH", "hitL"], cues: ["slam", "lift"], sounds: ["recluseShut", "recluseRustle"], prop: "1234567YOAC", lines: "later", wave: (n) => recluseSound(n.replace(/^recluse/, "").replace(/^./, (c) => c.toLowerCase()) as RecluseSound, 44100) },
 ];
 
 /** How far the drawing reaches toward the king (squares from his feet), over the pixels whose key passes `keep`. */
@@ -530,6 +535,8 @@ const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze
   Birdie: { keys: "x", head: "bird:" },
   // (The Stranger faces front, as all his art does: his ember and ice eyes either side of his face.)
   Stranger: { keys: "ri", front: true, head: "fig:", face: "abcd" },
+  // (The Hidden Boss faces front, as all his art does: his eyes either side of his face.)
+  "Hidden Boss": { keys: "x", front: true, head: "head:" },
 };
 /** Where his eyes look in a frame (the mean of his two pupils' x, in eye pixels; - toward our left), from the eye layers' own poses. */
 function gazeTurn(f: Anim["frames"][number]): number {
