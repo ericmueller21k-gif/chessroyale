@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 20:47 UTC
+- #1462 green but 2 flaky (town-looks:930 phone, boss-powers:141 phone); held. Flake helper session_01JuCWRuDyM7stNUKQvHPtb2 on claude/flake-fixes-dec17 (also town-ranked:97 from #1461); it says first whether #1462's shader causes town-looks:930.
+
 ## Dec 17, 20:33 UTC
 - Eric's Moo & Moon room: a barn aisle from its middle, 3 cow stalls each side (not Wrangler's horses), hay-bale seats, the board on a big hay stack, a cowbell from the rafters; intro: Moon (the star) pops out, smacks the cowbell, it rings, the board beams down UFO style. Chub & Chirp and Sawyer: our call. Relayed to session_01JuCWRvmyUFrEcK4Ys3zm1X; start 3 build helpers from its PLAN.md.
 - #1463 resized (5980cedb); sheets sent to Eric. Friend notices Part 1 sheets sent.
