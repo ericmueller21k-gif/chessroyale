@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 19:25Z: #1447 + #1454 MERGED; #1457 opened
+#1447 515a603d, #1454 13b6febb (both green, 0 flaky; #1454 delta checked). Watching main 13b6febb. #1457 Forge line (light lane). RP helper also has: stale 1v1 rank after a game (search screen showed Gold I 24 after Paragon until reload).
+
 ## Dec 17, 19:15Z: Eric's batch (he asked to run many at once and push when done)
 Running: blur (session_01JuCWRuJYvrc8qN3hbWHUkb, claude/town-pawn-sharp), ride sounds (session_01JuCWRuSnXQzgUjJZhRJbD6, claude/ride-sounds), shop front sign + penguin pawn + minimap (session_01JuCWRvRYeFjE4gM8S9SDbH, claude/shop-front-penguin), #1452+#1455 (session_01JuCWRvh4oQLjX7a3PKgaXj, Fable xhigh), RP full bar + Paragon jump with no rank-up (session_01JuCWRsoWv2Dy2jPwVRCsEw, claude/rp-full-bar), 1v1 search screen scale + Cancel cut off (session_01JuCWRs5YnbGfw7dwbffZBq, claude/duel-search-scale). Me: Forge reveal's one-line "what it counts" (claude/forge-etching-line, laptop fit at zoom 1.4). #1456 town flake PR open.
 
