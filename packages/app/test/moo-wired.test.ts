@@ -443,7 +443,7 @@ describe("powered up for the Full Moon", () => {
     const kit = bossKit(NAME)!;
     const lit = poweredKit(kit);
     expect(poweredKit(kit)).toBe(lit);
-    expect(lit.loops).toMatchObject({ idle: "powerIdle", thinking: "p_thinking", smug: "p_smug", rattled: "p_rattled", defeat: "p_defeat", victory: "p_victory" });
+    expect(lit.loops).toMatchObject({ idle: "powerIdle", thinking: "p_thinking", smug: "p_smug", rattled: "p_rattled", defeat: "p_defeat", victory: "p_victoryLoop" });
     expect(lit.anims).toMatchObject({ move: "p_move", capture: "p_capture", hurt: "p_hurt", check: "p_check", strike: "p_capture", power: "p_moonbeam", ultimateWarn: "p_check" });
     // (Already powered, or never drawn so: the transformation, the flurry, the daze and the entrance.)
     expect(lit.anims.ultimate).toBe("fullMoon");

@@ -397,6 +397,22 @@ export function lazyAnim(make: () => Anim): Anim {
 }
 
 /**
+ * A looping animation played once, its cues and all: a boss's `victory` (Dec 17), whose kit then rests him in `silentLoop` of the same
+ * frames (`loops.victory`). A loop with cues would replay its sounds and haptics every cycle for as long as he's shown winning.
+ */
+export const cuedOnce = (a: Anim): Anim => ({
+  get loop() {
+    return false;
+  },
+  get frames() {
+    return a.frames;
+  },
+});
+/** The same frames looping with no cues (`cuedOnce`'s rest): a frame without a cue is the same object, so nothing is drawn twice. */
+export const silentLoop = (a: Anim): Anim =>
+  lazyAnim(() => ({ loop: true, frames: a.frames.map((f) => (f.cue === undefined ? f : (({ cue: _, ...rest }) => rest)(f))) }));
+
+/**
  * A table made the first time one of its fields is read (timings read from a boss's animations, which reading would
  * make): `lazyTable(() => ({ ... }))` in place of `(() => ({ ... }))()`, its uses unchanged.
  */
