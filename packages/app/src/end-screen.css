@@ -188,19 +188,17 @@
   }
 }
 
-/* The bosses (1-2-1) and your pawn, one row of a fixed height. */
+/* The bosses (1-2-1) and your pawn, one row of a fixed height: 108 px plus the room the bosses' end beats take, set inline with the lineup's
+   size, its margins and the figures' places (EndScreen.tsx, `LINEUP`, `lineupRoom`). */
 .es-duo {
   display: flex;
   justify-content: center;
   align-items: flex-end;
   gap: 22px;
-  height: 108px;
   margin: 0 auto;
 }
 .es-lineup {
   position: relative;
-  width: 220px;
-  height: 104px;
   flex: none;
 }
 .es-front,
@@ -216,7 +214,6 @@
   z-index: 2;
 }
 .es-back {
-  bottom: 14px;
   z-index: 1;
   filter: brightness(0.7) saturate(0.85);
 }
@@ -225,10 +222,6 @@
 }
 .es-back-1 {
   right: 0;
-}
-/* (Two bosses: the one behind on the left, the front one a little right of the middle.) */
-.es-n2 .es-front {
-  left: 58%;
 }
 .es-fig {
   position: relative;

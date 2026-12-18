@@ -18,7 +18,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   lost · 1 life left"; the title fits between the gear and its mirror, its own size wherever that holds it, Dec 5:
   [2026-12-05-small-fixes.md](../decisions/2026-12-05-small-fixes.md)); then XP EARNED counting up and lobbing into the XP bar, the middle, the bar, the quests the game moved (exactly
   their rows, none kept empty: [2026-11-26-quests-no-empty-rows.md](../decisions/2026-11-26-quests-no-empty-rows.md)), and the review with "Est. rating" under its move line. The middle: a Battle Tower floor's bosses 1-2-1 (`EndDuo`: the first in front, the
-  others behind; their defeat on a win, their victory, gloating, on a loss) and your pawn; any other boss battle's `ResultDuo` (Nov 9;
+  others behind; their defeat on a win, their victory, gloating, on a loss, picked by `overShots` (BossCharacter.tsx), the same rule as `ResultDuo`'s end beat: the kit's name for the moment or its own, then its loop; each stands where his idle puts him and the row keeps room for what his beat draws past it, `lineupRoom`; Dec 17, [2026-12-17-tower-end-beat.md](../decisions/2026-12-17-tower-end-beat.md)) and your pawn; any other boss battle's `ResultDuo` (Nov 9;
   [2026-11-09-boss-result-v2.md](../decisions/2026-11-09-boss-result-v2.md)): no God King, the boss on the left (his bow, his line),
   your pawn on the right facing him (your XP is in the bar under the row now). A loss: his `kingAttack` plays
   where he stands (landing to laugh, 1.9 s) and your pawn jolts at each lash; a win: his defeat; a draw: both stand. Your pawn's art is
@@ -1550,7 +1550,7 @@ pure function of the state's numbers and the clock, and draw it on a timer set f
 
 **His challenge intro, as data** (Nov 7; town-square.md, "Challenging a boss"): one file, `town/shops/intros/<boss>.ts`, no edits to
 challenge.ts, intro.ts or ShopRoom.tsx. Start from the closest (`alfil.ts` props only, `bigboy.ts` a drop, `timber.ts` his own moves,
-a carry and a fog, `smudgy.ts` a cast from the walk in and a second line). `defineIntro({ props, mover?, table?, palette?, storm? |
+a carry and a fog, `smudgy.ts` a cast from the walk in and a second line, `clown.ts` the table dropped and bounced in: a prop with the table's own picture, as only a prop with art lifts). `defineIntro({ props, mover?, table?, palette?, storm? |
 splatter?, noAttack?, stands?, clear?, cast?, beats, view? })`: each prop its art (`ch`), where (`at` places, or moved by its acts
 from the table), its scale (`room` or `boss` pixels), `off` per animation, `over` to draw over everyone; "table", "board" and "stools"
 are the room's. Each beat `{ step, ms, acts }`; each act `{ actor, at?, play?, loop?, frame?, flip?, show? | hide? | for?, move?: { from?,

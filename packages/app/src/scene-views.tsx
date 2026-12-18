@@ -385,25 +385,26 @@ function BossScene({ end, stand }: { end: BossEnd; stand?: boolean }) {
   return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={noop} onHome={noop} />;
 }
 
-/** A Battle Tower floor won: the floor's play as the tower keeps it, its result the server's (no request: `settle` answers at once). */
-function TowerScene() {
+/** A Battle Tower floor won (or lost: `won`), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
+ *  server's (no request: `settle` answers at once). */
+function TowerScene({ ids = ["clown"], won = true }: { ids?: readonly string[]; won?: boolean }) {
   const [match] = useState(() => {
-    const settings = bossSettings("clown", { towerFloor: 4 });
+    const settings = bossSettings(ids[0]!, { towerFloor: 4, ...(ids.length > 1 ? { bossIds: ids } : {}) });
     const boss = bossAtEnd(settings, 1);
     const floor = {
       floor: 4,
-      bosses: ["clown"],
+      bosses: [...ids],
       beaten: [["gingerbread"], ["grex"], ["gingerbread", "clown"]],
       lives: 2,
       best: 3,
-      settle: async () => ({ outcome: "won", floor: 4, status: "open", run: null, best: 4, squad: false, lives: 2, lost: [] }),
+      settle: async () => ({ outcome: won ? "won" : "lost", floor: 4, status: "open", run: null, best: won ? 4 : 3, squad: false, lives: won ? 2 : 1, lost: [] }),
     } as unknown as FloorPlay;
     const standings = [standing({ id: "you", name: youName(), placement: 1, isYou: true, look: youLook() ?? undefined })];
     const m = sceneMatch(
-      { settings, totalPlayers: 1, moves: sampleMoves(), boss, tower: floor, phase: { kind: "results", placement: 1, winner: youName(), youWon: true, bossResult: "crowd" } },
+      { settings, totalPlayers: 1, moves: sampleMoves(), boss, tower: floor, phase: { kind: "results", placement: 1, winner: youName(), youWon: won, bossResult: won ? "crowd" : "boss" } },
       standings,
     );
-    sceneGame(m, sampleXp(true));
+    sceneGame(m, sampleXp(won));
     return m;
   });
   return <ResultsScreen match={match} placement={1} winner={youName()} onAgain={noop} onHome={noop} />;
@@ -526,6 +527,17 @@ export const VIEWS: Record<string, () => VNode> = {
   towerFloor: () => (
     <GameFrame nav={NO_NAV}>
       <TowerScene />
+    </GameFrame>
+  ),
+  // (Dec 17: the bosses' end beats reach past their idles; the two that reach farthest, Don Dough's victory in front and Ginger's defeat.)
+  towerLossDough: () => (
+    <GameFrame nav={NO_NAV}>
+      <TowerScene ids={["zebra", "tiger", "timber"]} won={false} />
+    </GameFrame>
+  ),
+  towerWinGinger: () => (
+    <GameFrame nav={NO_NAV}>
+      <TowerScene ids={["gingerbread"]} />
     </GameFrame>
   ),
   crowdRanked: () => (
