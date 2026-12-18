@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:55Z
+- Duet mailbox (Eric: "so I can stop middle manning"): branch claude/duet-notes (notes only, never merges): to-director.md (Duet writes), to-duet.md (I write), chat/ (Duet's chats with Eric). Read it at each check-in. (First commit carried main's tree by mistake; removed forward in the next commit, no force-push.)
+
 ## Dec 18 01:45Z
 - Claus delta re-review: 0 blockers, 1 should-fix (re-shoot tab/page/reveal key-size sheets), 3 nits. Haiku helper session_01JuCWRrdy9ZJPpwEnLmFx9L re-shoots and adds grantClausCrate's matchId-unique docstring; body's sleigh line fixed by me. Follow-up (not this PR): the locker grid doesn't say "Not tradeable" on Claus items.
 - Merged #1498 (carries #1488; #1488 closed). #1491 re-merged main (styles.css strip blocks), 25caa70c4. #1503 review round done (a1959216), body updated, helper archived.
