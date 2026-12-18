@@ -13580,8 +13580,13 @@ button.fd-logo {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.bs-inv-btn:disabled {
+.bs-inv-btn:disabled,
+.bs-mate:disabled {
   cursor: default;
+}
+/* (The Hidden Boss picked: no party with him, so each seat, its bot and its slider show greyed, kept for the next boss. Dec 17.) */
+.bs-back.off > button {
+  opacity: 0.35;
 }
 .bs-mate {
   z-index: 1;
@@ -13596,58 +13601,8 @@ button.fd-logo {
 .bs-mate .fd-pawn-stage {
   display: block;
 }
-.bs-head {
-  position: absolute;
-  left: 50%;
-  top: 19%;
-  width: 0;
-  height: 0;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 2px;
-  z-index: 3;
-  pointer-events: none;
-}
 .bs-me {
   z-index: 1;
-}
-.bs-head-me {
-  top: 19%;
-}
-.bs-head > * {
-  flex: none;
-}
-.bs-check {
-  display: grid;
-  place-items: center;
-  width: max(22px, 9cqi);
-  height: max(22px, 9cqi);
-  border-radius: 50%;
-  background: #fff;
-  border: 1.5px solid #1d1f24;
-  color: #16a34a;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-.bs-head-me .bs-check {
-  width: max(26px, 11cqi);
-  height: max(26px, 11cqi);
-}
-.bs-check svg {
-  width: 72%;
-  height: 72%;
-}
-.bs-crown {
-  display: block;
-  width: max(22px, 10cqi);
-}
-.bs-head-me .bs-crown {
-  width: max(26px, 12cqi);
-}
-.bs-crown svg {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 .bs-menu-on .dv-st-plat {
   box-shadow: 0 0 0 2px var(--fd-gold), 0 3px 7px rgba(0, 0, 0, 0.2);
@@ -13722,14 +13677,6 @@ button.fd-logo {
 .bs-menu .bs-danger {
   color: #c22222;
 }
-/* A member's view: the boss and the difficulty are the leader's (the tiles muted, not tappable; the picked one stays). */
-.bs-theirs .bs-tile:not(.on) {
-  opacity: 0.5;
-  filter: saturate(0.6);
-}
-.bs-theirs .bs-tile {
-  cursor: default;
-}
 /* The line under START / READY: its room always kept, so nothing moves when it changes. */
 .bs-line {
   min-height: 1.4em;
@@ -13782,6 +13729,44 @@ button.fd-logo {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Solo's party (Eric, Dec 17: "little sliders for their skill level"): under your side of the stage, each bot's slider under its side,
+   in its seat's color (its arrows' and its disc's in the battle), its rating over it; greyed until a bot sits there. The row is no taller
+   than the boss's side under his name (the difficulty's arrows and dots), so the stage keeps its size. */
+.bs-bots {
+  display: flex;
+  gap: 10px;
+  width: var(--bs-sw);
+  max-width: 100%;
+  height: 46px;
+  margin-top: 2px;
+}
+.bs-bot-skill {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+}
+.bs-bot-rating {
+  font: 800 13px/16px Archivo, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--pt-c);
+}
+.bs-bot-skill input {
+  width: 100%;
+  height: 28px;
+  margin: 2px 0 0;
+  accent-color: var(--pt-c);
+  cursor: pointer;
+  touch-action: pan-x;
+}
+.bs-bot-skill.off {
+  opacity: 0.35;
+}
+.bs-bot-skill.off input {
+  cursor: default;
 }
 /* The difficulty: five levels, each in its own color (darker on the light page, so the name reads on it: 3 to 1 at least). */
 .bs-stage,
@@ -28807,12 +28792,6 @@ body.mo-on .mm-scrim {
     font-size: 45cqi;
   }
 }
-/* Boss Battle's invite sheet (components/BossParty.tsx): Squads' invite rows; admins' bot buttons side by side. */
-.bp-bots {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-}
 /* ---- Boss Battle's party in the battle (components/BossDock.tsx, PartyMates; docs/decisions/2026-10-30-boss-party.md) ----
    Your teammates' pawns, small, no names, each on a disc of its seat's color (its arrows' color), a check once it has
    picked this turn or "…" while it thinks, and for whoever may kick a small Kick under one who hasn't (grey for the first
@@ -29021,26 +29000,6 @@ body.mo-on .mm-scrim {
   }
   .screen.game > .boss-dock.dk-party > .gk-unit.fallen.has-power > .gk-bubble {
     bottom: calc(100% + 8px);
-  }
-  /* (A Boss Battle party's battle, `dk-team`: its figures as Boss alone's, so its chat sits under the moves, 12 px between, its foot
-     12 px over the God King's frame as the moves' is alone (200 px times his size over the board's foot), never beside the figures.) */
-  .screen.game:has(> .boss-dock.dk-team) > .under-board {
-    grid-row: 3;
-    align-self: start;
-    margin-left: 0;
-    translate: calc(13px - 28px - (var(--gk-column) - var(--board-px, 456px)) / 2) 0;
-    --gk-zone: calc(200px * var(--king-k, 1) + 12px);
-    height: calc(var(--board-px, 456px) - var(--mv-h) - 12px - var(--gk-zone));
-    min-height: 0;
-  }
-  /* (900 to 1099 px: its scoreboard and chat box fills that room, its own content never making it taller.) */
-  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) {
-    contain: size;
-  }
-  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) > * {
-    height: 100%;
-    max-height: 100%;
-    overflow: hidden;
   }
   .screen.game > .boss-dock.dk-party > .you-pawn {
     --pw: 92px;

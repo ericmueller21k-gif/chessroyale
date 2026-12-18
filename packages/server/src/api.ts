@@ -1369,7 +1369,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // game that earns coins; XP, the daily reward and quests as before. Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await jsonBody(request)) as
-      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })
+      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; party?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })
       | null;
     if (!b || typeof b.placement !== "number" || typeof b.players !== "number") return json({ message: "Bad result" }, 400);
     const timed = await endSoloGame(sql, current.id, b.game, now);
@@ -1411,13 +1411,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           now,
           paused: isPaused(env, "rewards", now),
           // (A solo Boss Battle moves the boss quests too, Nov 10: the device names the mode, as it does its moves and its win. A Battle
-          // Tower floor never does, Nov 20: `tower`, the device's word too.)
-          quest: soloQuestMode(b.mode, b.tower),
+          // Tower floor never does, Nov 20: `tower`, the device's word too. Solo's party, its bots beside you, never the boss win's, Dec 17:
+          // `party`.)
+          quest: soloQuestMode(b.mode, b.tower, b.party),
         }).catch((e: unknown) => {
           console.log(`xp for a solo game: ${String(e)}`);
           return null;
         });
-    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, resent: _resent, bossLevel: _bossLevel, log: _log, ...result } = b;
+    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, party: _party, resent: _resent, bossLevel: _bossLevel, log: _log, ...result } = b;
     // (`playMs`: the server's time, as XP counted it (a test server's ?xpgame minutes included); none for a game it never timed. The
     // Welcome Crate counts a solo game only with WELCOME_GIFT.soloMinSeconds of it and XP.minMoves moves: Nov 10.)
     // (Once per game (SOLO_ABANDON, Nov 22): a game already recorded, as left after its minMoves-th move or by an earlier post, writes nothing.)

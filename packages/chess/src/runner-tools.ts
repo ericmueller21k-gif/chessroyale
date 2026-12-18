@@ -159,6 +159,16 @@ export async function recheckCloseCalls(
   return applyRecheck(evaluation, flagged, deep, swapped);
 }
 
+/**
+ * Solo's party (SOLO_PARTY): its bots' picks are never re-checked, so none of them (`bots`: the moves only a bot picked) scores above the
+ * best. A quick number never checked never raises the line a person's pick is measured from (bestOf); a bot's pick there loses nothing.
+ */
+export function botsUnderBest<E extends Evaluation>(evaluation: E, bots: readonly string[]): E {
+  const over = bots.filter((m) => (evaluation.expectedAfter[m] ?? -1) > evaluation.bestExpected);
+  if (!over.length) return evaluation;
+  return { ...evaluation, expectedAfter: { ...evaluation.expectedAfter, ...Object.fromEntries(over.map((m) => [m, evaluation.bestExpected])) } };
+}
+
 
 /** Each move's best reply and mate score from a set of searches, for a BoardEvaluation (the first search of a move wins). */
 export function repliesFrom(searches: readonly (readonly MoveScore[])[]): { replies: Record<string, string>; mates: Record<string, number> } {
