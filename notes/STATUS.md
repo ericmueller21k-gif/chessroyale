@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:36 UTC
+- Judge top-up DONE: claude/fairplay-judge-topup dd7e577 (on #1508's e5051c05); body on -stills f03ab15. S-a topUp, N-1/N-4 cap+sort, N-3 mayJudge (also on `back`), N-5 docs; 3 new tests fail on e5051c05; server 131 passed. Helper archived. No sim: my call (drop/return timing only; sim bots never disconnect). Independent review running (Opus xhigh, alone). Open its PR (full-e2e, LONG=1) after #1508 merges.
+
 ## Dec 18, 03:33 UTC
 - #1478 also fails town.spec.ts:418 (not a guard): same cause, the old "Leave the town square?" → Boss raid path with Sawyer. Both get updated together once Eric OKs the guard (town-leave:236). Possible alternative without touching the guard's intent: use Moo (no intro until #1492), but #1492 kills that path for every boss too.
 
