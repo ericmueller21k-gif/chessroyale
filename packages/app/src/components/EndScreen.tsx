@@ -4,6 +4,7 @@ import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, rankView, xpSh
 import { account, playerName } from "../account.ts";
 import { rpStretches, shownAt, startShown, stillStretches, xpStretches, type Stretch } from "../end-bars.ts";
 import { bossKit, placeFacing } from "../characters/kits.ts";
+import { overShots, resultFigures } from "./BossCharacter.tsx";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { pawnLook } from "../looks.ts";
 import { questRowsBy, questsForYou, questsMovedBy, type QuestMoved } from "../quests.ts";
@@ -84,60 +85,104 @@ export function EndHeadline({ title, line, tone, plain = false }: { title: Compo
 
 // ---- The bosses, 1-2-1 ----
 
-/** One boss's figure in his result beat, cut to his idle's drawn part, at `scale` screen px a sprite px; turned to face your pawn. */
-function Figure({ name, result, scale }: { name: string; result: EndTone; scale: number }) {
+/** The lineup's box (px): its size, its row's height with your pawn, the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
+const LINEUP = { w: 220, h: 104, row: 108, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
+const overOf = (result: EndTone) => (result === "win" ? "crowd" : result === "loss" ? "boss" : "draw");
+
+type Box = { top: number; bottom: number; left: number; right: number };
+/**
+ * One boss as the lineup draws him: his scale, fit to his idle's drawn part (so he keeps his size against the others, docs/rules/eric.md),
+ * that part (`idle`, his place), every figure this result plays him in (`all`: his idle and his end beat, `resultFigures`, as ResultDuo
+ * keeps room for) and whether he's turned to face your pawn.
+ */
+function lineupFigure(name: string, result: EndTone, box: { w: number; h: number }) {
   const kit = bossKit(name);
+  if (!kit) return null;
+  const idleName = kit.anims.idle ?? "idle";
+  const idle = drawnBox(name, kit.ch, idleName);
+  const all = drawnBox(name, kit.ch, [...new Set([idleName, ...resultFigures(kit, overOf(result))])]);
+  const scale = Math.min(FX.bossMaxScale, box.w / (idle.right - idle.left), box.h / (idle.bottom - idle.top));
+  return { kit, idle, all, scale, mirror: placeFacing(kit, kit.ch, "results").mirror };
+}
+
+/**
+ * The room (px) the lineup keeps past its box on each side for what its bosses' end beats draw outside their idles (Dec 17: Ginger's victory
+ * rose 37 px into the XP line, Don Dough's reached 39 px right onto your pawn). Each figure stands where his idle puts him; only the room grows.
+ */
+export function lineupRoom(names: readonly string[], result: EndTone): Box {
+  const [front, ...back] = names;
+  const room = { top: 0, bottom: 0, left: 0, right: 0 };
+  const take = (f: ReturnType<typeof lineupFigure>, x: (w: number) => number, floor: number) => {
+    if (!f) return;
+    const { idle, all, scale: s } = f;
+    const w = (idle.right - idle.left) * s;
+    // (Turned about his idle's middle, as `.es-mirror`: what reaches past his left then reaches past his right.)
+    const [l, r] = [(idle.left - all.left) * s, (all.right - idle.right) * s];
+    const x0 = x(w);
+    room.left = Math.max(room.left, (f.mirror ? r : l) - x0);
+    room.right = Math.max(room.right, x0 + w + (f.mirror ? l : r) - LINEUP.w);
+    room.top = Math.max(room.top, (idle.bottom - idle.top) * s + (idle.top - all.top) * s - (LINEUP.h - floor));
+    room.bottom = Math.max(room.bottom, (all.bottom - idle.bottom) * s - floor);
+  };
+  const at = names.length === 2 ? LINEUP.frontOfTwo : LINEUP.front;
+  if (front) take(lineupFigure(front, result, FX.frontBoss), (w) => at * LINEUP.w - w / 2, 0);
+  back.slice(0, 2).forEach((n, i) => take(lineupFigure(n, result, FX.backBoss), (w) => (i === 0 ? 0 : LINEUP.w - w), LINEUP.backLift));
+  for (const k of ["top", "bottom", "left", "right"] as const) room[k] = Math.ceil(room[k]);
+  return room;
+}
+
+/** One boss's figure in his result beat, placed by his idle's drawn part, at `scale` screen px a sprite px; turned to face your pawn. */
+function Figure({ name, result, box }: { name: string; result: EndTone; box: { w: number; h: number } }) {
   const [since] = useState(() => Date.now());
-  if (!kit) return <BossPortrait boss={{ name, icon: "" }} class="es-portrait" label={name} />;
+  const f = lineupFigure(name, result, box);
+  if (!f) return <BossPortrait boss={{ name, icon: "" }} class="es-portrait" label={name} />;
+  const { kit, idle: b, scale, mirror } = f;
   const ch = kit.ch;
-  const idle = kit.anims.idle ?? "idle";
-  // (A win: their defeat; a loss: their victory, gloating; a draw: smug, or standing.)
-  const beat = result === "win" ? kit.anims.defeat : result === "loss" ? kit.anims.victory : kit.anims.smug;
-  const anim = beat && ch.anims[beat] ? beat : idle;
-  const b = drawnBox(name, ch, idle);
-  const { mirror } = placeFacing(kit, ch, "results");
+  // (A win: their defeat; a loss: their victory, gloating; a draw: smug, or standing. The battle's end screen's rule: overShots.)
+  const { anim, then } = overShots(kit, overOf(result));
   return (
     <span class={`es-fig${mirror ? " es-mirror" : ""}`} style={{ width: `${(b.right - b.left) * scale}px`, height: `${(b.bottom - b.top) * scale}px` }}>
-      <SpriteAnim ch={ch} anim={anim} then={anim} since={since} class="es-fig-cv" style={{ width: `${ch.w * scale}px`, height: `${ch.h * scale}px`, left: `${-b.left * scale}px`, top: `${-b.top * scale}px` }} />
+      <SpriteAnim ch={ch} anim={anim} then={then} since={since} class="es-fig-cv" style={{ width: `${ch.w * scale}px`, height: `${ch.h * scale}px`, left: `${-b.left * scale}px`, top: `${-b.top * scale}px` }} />
     </span>
   );
 }
 
-/** The scale that fits a boss's drawn part in `box` (at most END_SCREEN.bossMaxScale, as the result's single boss). */
-function fit(name: string, box: { w: number; h: number }): number {
-  const kit = bossKit(name);
-  if (!kit) return 1;
-  const b = drawnBox(name, kit.ch, kit.anims.idle ?? "idle");
-  return Math.min(FX.bossMaxScale, box.w / (b.right - b.left), box.h / (b.bottom - b.top));
-}
-
 /**
  * The floor's bosses (1 to 3): the first in front, in the middle; the others behind him, one each side, a little smaller and darker
- * (Eric: "overlapped in a 121 style, 1 in front 2 behind"). Its box is the same size for 1, 2 or 3.
+ * (Eric: "overlapped in a 121 style, 1 in front 2 behind"). Its box is the same size for 1, 2 or 3, plus the room their end beats
+ * reach past it (`lineupRoom`): its margins (under it, the row's padding, so its feet stay on your pawn's), so your pawn stands clear.
  */
-export function BossLineup({ names, result }: { names: readonly string[]; result: EndTone }) {
+export function BossLineup({ names, result, room = lineupRoom(names, result) }: { names: readonly string[]; result: EndTone; room?: Box }) {
   const [front, ...back] = names;
+  const at = names.length === 2 ? LINEUP.frontOfTwo : LINEUP.front;
   return (
-    <div class={`es-lineup es-n${names.length}`} aria-label={`The bosses: ${names.join(", ")}`} data-testid="es-lineup">
+    <div
+      class={`es-lineup es-n${names.length}`}
+      aria-label={`The bosses: ${names.join(", ")}`}
+      data-testid="es-lineup"
+      style={{ width: `${LINEUP.w}px`, height: `${LINEUP.h}px`, margin: `${room.top}px ${room.right}px 0 ${room.left}px` }}
+    >
       {back.slice(0, 2).map((n, i) => (
-        <span key={n} class={`es-back es-back-${i}`}>
-          <Figure name={n} result={result} scale={fit(n, FX.backBoss)} />
+        <span key={n} class={`es-back es-back-${i}`} style={{ bottom: `${LINEUP.backLift}px` }}>
+          <Figure name={n} result={result} box={FX.backBoss} />
         </span>
       ))}
       {front && (
-        <span class="es-front">
-          <Figure name={front} result={result} scale={fit(front, FX.frontBoss)} />
+        <span class="es-front" style={{ left: `${at * 100}%` }}>
+          <Figure name={front} result={result} box={FX.frontBoss} />
         </span>
       )}
     </div>
   );
 }
 
-/** The bosses and your pawn in one row, the pawn facing them. `hopAt`: when a level was reached (its hop and ring). */
+/** The bosses and your pawn in one row, the pawn facing them. `hopAt`: when a level was reached (its hop and ring). The row's height grows by
+ *  the room the bosses' end beats take over and under the lineup. */
 export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly string[]; result: EndTone; hopAt: number; side?: "w" | "b" }) {
+  const room = lineupRoom(names, result);
   return (
-    <div class={`es-duo es-is-${result}`}>
-      <BossLineup names={names} result={result} />
+    <div class={`es-duo es-is-${result}`} style={{ height: `${LINEUP.row + room.top + room.bottom}px`, paddingBottom: `${room.bottom}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+      <BossLineup names={names} result={result} room={room} />
       <EndPawn hopAt={hopAt} side={side} />
     </div>
   );

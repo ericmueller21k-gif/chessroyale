@@ -56,6 +56,8 @@ export const SCENES: readonly Scene[] = [
   { id: "boss-win-stand", name: "Boss Battle: end page, a win with a Last Stand", view: "bossWinStand" },
   { id: "raid", name: "Boss raid: end page", view: "raid" },
   { id: "tower-floor", name: "Battle Tower: a floor won", view: "towerFloor" },
+  { id: "tower-loss-dough", name: "Battle Tower: a floor lost, Don Dough in front", view: "towerLossDough" },
+  { id: "tower-win-ginger", name: "Battle Tower: a floor won against Ginger", view: "towerWinGinger" },
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "squads", name: "Squads: end page", view: "squads" },
