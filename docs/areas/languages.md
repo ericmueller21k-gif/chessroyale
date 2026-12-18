@@ -23,13 +23,12 @@ A translation never takes more room than its English: no move, wrap or growth (d
   may not be wider or taller than its English twin, or spill out. It measures pixels, so the same letter count can still fail.
 - `packages/app/test/i18n.test.ts`: each file has English's keys only, the same placeholders, and never more characters.
 
-## Known: Russian and the Archivo font (Dec 18)
+## Cyrillic in the Archivo font (Dec 18)
 
-Archivo (the headings' and labels' font) has no Cyrillic letters, so Russian text in it falls back to the system font, whose line
-spacing is taller (a 13 px label: 14 px tall in English, 16 px in Russian). The guard fails Russian on nearly every label for that
-reason, not for its words. Rewording can't fix it; the fix is a font: an Archivo with Cyrillic, or a Cyrillic face added to the
-Archivo family with its metrics set to Archivo's (`ascent-override`, `descent-override`, `line-gap-override`). Until then, Russian
-doesn't ship.
+Archivo has no Cyrillic, so Russian draws in Roboto Flex cut to Archivo's widths and line height, added to the `Archivo` and
+`Archivo Black` families in `styles.css` with a Cyrillic `unicode-range` (fetched only when a page shows Cyrillic). The fonts are
+`public/fonts/archivo-cyrillic.woff2` and `archivo-black-cyrillic.woff2`, built by `scripts/build-cyrillic-font.py`. Decision:
+[2026-12-18-cyrillic-font.md](../decisions/2026-12-18-cyrillic-font.md).
 
 ## Running the guard locally
 
