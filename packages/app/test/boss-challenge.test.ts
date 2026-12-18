@@ -38,7 +38,7 @@ import { SHOP_BIRDIE_MARKS, SHOP_BIRDIE_ROOM_LAYOUT } from "../src/town/shops/bi
  * A boss challenged from the town, Pokémon-gym style (Nov 2; town/shops/challenge.ts): the flow from the card's Fight to the battle,
  * the battle circle's marks, the intro's timeline on Alfil's own art, the storm's edge, and coming back to where you stood. Round 2
  * (Nov 2): the layouts (across: the boss on the left, you on the right), the table's stools and board turned to them, and the default
- * intro (Puddles': the table pops in, the attack swung in place, a flash and a wipe).
+ * intro (no boss's since Dec 17: the table pops in, the attack swung in place, a flash and a wipe).
  */
 const ms = (a: "rise" | "idle" | "crack" | "crumble") => INTRO_ALFIL_PYRAMID.anims[a]!.frames.map((f) => f.ms);
 /** Timber's log (Nov 3): his pixels his town figure's, `bossSquares` tall; his moves' and props' frames (each frame's ms), as his intro's data reads them. */
@@ -76,14 +76,14 @@ describe("the challenge's flow", () => {
     expect(run(["fight", "atDoor", "cancel", "fight"])).toBe("toDoor");
   });
 
-  it("every boss whose home has an inside has an intro (Alfil, Big Boy, Timber, Hollow, Wrangler, Grex, Ginger, Dash, Folio, Smudgy, Don Dough, Birdie, Chub & Chirp, Moo, Boingo and Babur their own, Puddles the default); every other boss is challenged as before (the Boss raid screen)", () => {
+  it("every boss whose home has an inside has an intro (Alfil, Big Boy, Timber, Hollow, Wrangler, Grex, Ginger, Dash, Folio, Smudgy, Don Dough, Birdie, Chub & Chirp, Moo, Boingo, Babur and Puddles their own: no boss uses the default intro now); every other boss is challenged as before (the Boss raid screen)", () => {
     const withIntro = ALL_HOMES.filter((h) => introOf(h.id)).map((h) => h.id).sort();
     expect(withIntro).toEqual(["alfil", "bigboy", "birdie", "chandy", "clown", "dash", "folio", "gardener", "gingerbread", "grex", "hollow", "hopper", "moo", "pig", "smudgy", "tiger", "timber", "zebra"]);
     // (Every shop's boss but the Battle Tower's lobby, Nov 19: no boss, its clerk's Talk opens the tower's screen.)
     expect(withIntro).toEqual(Object.keys(SHOPS).filter((k) => k !== "tower").sort());
     expect(introOf("alfil")).toMatchObject({ custom: true, line: "I'll show you the power of the old piece." });
     expect(introOf("tiger")).toMatchObject({ custom: true, name: "Babur", line: "Fine. One more show. Then I'm on break." });
-    expect(introOf("gardener")).toMatchObject({ custom: false, name: "Puddles", line: "Wipe your feet. Then let's see what grows." });
+    expect(introOf("gardener")).toMatchObject({ custom: true, name: "Puddles", line: "Wipe your feet. Then let's see what grows." });
     expect(introOf("bigboy")).toMatchObject({ custom: true, name: "Big Boy", line: "My blocks! My board! Big boy go first!" });
     expect(introOf("timber")).toMatchObject({ custom: true, name: "Timber", line: "Hard hats on. We're building today.", layout: "across", cues: { storm: "timberSwoosh" } });
     // (Dash, Nov 5: his own, round 3, his dashes and the clock rush; his line his entrance's first; you both walk on to where you stand.)
@@ -875,7 +875,7 @@ describe("the boss's attack in its intro (its God King attack)", () => {
   });
 });
 
-describe("the default intro (Puddles')", () => {
+describe("the default intro", () => {
   const beats = introBeats(null);
   const at = (t: number) => introAt(beats, null, t);
   const F = CHALLENGE_FEEL;
@@ -916,10 +916,6 @@ describe("the default intro (Puddles')", () => {
     expect(attackTime(1820, beat, true)).toBe(560);
     // (Every intro swings it in place since Nov 2's pacing, each boss standing clear of its stool; played at a king, its drop-in first.)
     expect(attackTime(0, beat)).toBe(0);
-  });
-
-  it("the cues: the app's pop as the table appears and the boss's own whoosh as the screen flashes", () => {
-    expect(introOf("gardener")!.cues).toEqual({ table: "pop", wipe: "gardenerWhoosh" });
   });
 
   it("Babur's and Puddles' kits have their attacks", async () => {

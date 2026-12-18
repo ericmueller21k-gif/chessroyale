@@ -17,6 +17,7 @@ import { pawnLook } from "../looks.ts";
 import type { Priority } from "../speech.tsx";
 import { play, type SoundName } from "../sound.ts";
 import { media } from "../media";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * The pieces every boss's powers on screen are built from, and the shape each boss's screen file fills in (BossUi):
@@ -425,7 +426,7 @@ export function rageWarn({ moment, banner, cast, anim }: MomentProps, name: stri
 /** A line from a boss kit's lines for one of its moments, picked by the moment's key (the same everywhere); null without one. */
 export function kitLine(kit: BossKit | null, moment: KitMoment, key: string): string | null {
   const lines = (kit?.lines as Partial<Record<string, readonly string[]>> | undefined)?.[moment];
-  return lines?.length ? lines[hash(key) % lines.length]! : null;
+  return lines?.length ? notTwice(lines, key, hash(key)) : null;
 }
 
 /**

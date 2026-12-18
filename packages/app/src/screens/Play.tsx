@@ -39,6 +39,7 @@ import { useReplay } from "../hooks.ts";
 import { REFUSED_MS, refusedLine, stormLine, swapLine, throughLine, trainLine } from "../refused.ts";
 import { Hud } from "./Hud.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { notTwice } from "../characters/said.ts";
 
 const HINT_BRUSHES = ["green", "blue", "yellow"] as const;
 const DARK_COST = BOSS_POWERS.darkTryCost;
@@ -229,7 +230,7 @@ export function PlayScreen({
     if (note.blackout) return void play("hollowBlackout");
     if (note.forced) {
       play("hollowForced");
-      return void bossVoice.say(HOLLOW_BULB_LINES.forced[hash(`forced:${note.at}`) % HOLLOW_BULB_LINES.forced.length]!, `hollow:forced:${note.at}`, CRITICAL);
+      return void bossVoice.say(notTwice(HOLLOW_BULB_LINES.forced, `forced:${note.at}`, hash(`forced:${note.at}`)), `hollow:forced:${note.at}`, CRITICAL);
     }
     // (Keyed by his id: on a floor of several, his own bubble says it, TowerBar speakerOf.)
     bossVoice.say(hollowTaunt(bossKit((hollow ?? match.boss).name)?.lines.misplay), `hollow:misplay:${note.at}`, NORMAL);

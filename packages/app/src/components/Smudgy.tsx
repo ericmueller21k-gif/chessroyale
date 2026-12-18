@@ -6,6 +6,7 @@ import { seenFen } from "../camo.ts";
 import { BoardEffects, BossEffect, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { squareXY } from "./GodKing.tsx";
 import { SoundAt, hash, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Smudgy's powers on screen (his rules: packages/chess/src/bosses/smudgy.ts; the beats: SMUDGY_BEATS, timed by his
@@ -260,7 +261,7 @@ function repaintMoment({ boss, moment, now, t, orientation, banner, cast }: Mome
 /** A line from his kit's lines for one of his own moments (the same for everyone: by the moment's key). */
 const ownLine = (beat: "camoStrike" | "rookTaken", kit: ReturnType<typeof bossKit>, key: string): string | null => {
   const lines = kit?.lines[beat];
-  return lines?.length ? lines[hash(key) % lines.length]! : null;
+  return lines?.length ? notTwice(lines, key, hash(key)) : null;
 };
 
 /**

@@ -1387,6 +1387,8 @@ export async function recordSoloResult(r: {
   test?: boolean;
   /** A Battle Tower floor: XP and the profile as any boss battle, never the boss quests (Eric, Nov 20; core soloQuestMode). */
   tower?: boolean;
+  /** Solo's party (bots beside you, Dec 17): the boss quests' "play", never their win (core soloQuestMode). */
+  party?: boolean;
   /** The game, for the server's replay before it pays anything (Dec 3; SoloMatch.soloLog, chess's checkSoloLog). */
   log?: SoloLog;
 }): Promise<XpGrant | null> {

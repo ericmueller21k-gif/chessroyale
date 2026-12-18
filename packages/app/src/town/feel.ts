@@ -692,6 +692,8 @@ export const TOWN_FEEL = {
     "magic-carpet": { foot: 97, shadow: 0 },
     "skateboard": { foot: 97, shadow: 1.1 },
     "rocket": { foot: 98, shadow: 0 },
+    // (Santa's Sleigh, Dec 17: the sled's runners.)
+    "santas-sleigh": { foot: 95, shadow: 1.2 },
     // (An outfit, Nov 10: drawn with the rides' kit; its shoes' soles.)
     "banana-suit": { foot: 98, shadow: 1.1 },
   } as Readonly<Record<string, { foot: number; shadow: number }>>,
