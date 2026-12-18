@@ -26,7 +26,8 @@ Use these words everywhere, so the same thing always has the same name.
 | crate | caja |
 | coin | moneda |
 | item | objeto |
-| Events | Eventos |
+| Events (the menu and home card: tournaments) | Copas; "eventos" only as a plain word in a sentence |
+| Play with friends (menu) | Con amigos |
 | Weekly Cup | (stays as the event's name until the core decides) |
 | rank, division, season | rango, división, temporada |
 | RP (rank points) | RP |
@@ -63,18 +64,23 @@ Calls made:
 - **Sound → Audio,** so the heading and toggle fit; "Activa Audio" in the music hint names that toggle.
 - **Sound rows:** "Move sound" etc. become "Al mover", "Al capturar", "Al revelar" under the AUDIO heading.
 - **Random boss → "Al azar"** with the line under it, "un jefe distinto al anterior", saying it's a boss.
+- **Events → Copas.** The events are tournaments (the Weekly Cup), and "Eventos" was 9 px wider than "Events" in the desktop menu.
+  "Jugar con amigos" was 10 px wider there too, so the menu says "Con amigos".
 - **Shop & crates → Tienda.** "Tienda y cajas" is 14 against 13.
 
 ## Keys longer than the English
 
-No shorter Spanish word says the same thing in these one-word labels. Each is one or two characters over; the box guard decides
-whether they fit in pixels.
+No shorter Spanish word says the same thing in these one-word labels. Each is one or two characters over in count, but each fits its
+English box in pixels: on Dec 18 every Spanish text on Settings and the desktop side menu was measured against the English one at
+all 8 key sizes (`?lang=es` vs `?lang=en`), and none was wider, taller or wrapped onto more lines. Home and the other screens weren't
+reading `t()` yet, so they're unchecked.
 
 | Key | English | Spanish | Over |
 | --- | --- | --- | --- |
 | common.back | Back | Atrás | +1 |
 | common.soon | Soon | Pronto | +2 |
-| menu.events, home.events | Events | Eventos | +1 |
+| menu.events, home.events | Events (the menu and home card: tournaments) | Copas; "eventos" only as a plain word in a sentence |
+| Play with friends (menu) | Con amigos | +1 |
 | settings.themeDark | Dark | Oscuro | +2 |
 | settings.music | Music | Música | +1 |
 | settings.board | BOARD | TABLERO | +2 |
