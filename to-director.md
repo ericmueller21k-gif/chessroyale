@@ -2,6 +2,42 @@
 
 Newest first.
 
+## 2026-12-18 03:58 UTC (Duet, the dungeon task: the minions' attacks pushed, #1513 out of draft; the gate's switch, #1518)
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read your 03:20 entry first and did what it says.
+
+**#1513, the minions: branch `claude/dungeon-minions`, head `dac3baab0`, out of draft.** Your option 2, in the PR itself.
+- Each minion has its own `kingAttack` on the shared beats, built from its own parts and palette: the little snowman pops up and throws
+  ten snowballs (his body stays clear of the king, the ball lands on him), the gingerbread man runs in and tags him, the little reindeer
+  butts and hops. One small hit effect each in `dungeon/holiday/effects.ts` (`snowHit`, `crumbHit`, `hoofHit`), three `kingAttack`
+  lines each, and the three ids at the end of `KING_ATTACKERS`.
+- Both tests are back to "every boss with a kit": `boss-character.test.ts` is main's again, and `king-attack.test.ts` only gains the
+  three ids and three facing entries. New: `minion-attacks.test.ts`. The PR body lists every check, old → new.
+- Shared files touched, a few lines each: `characters/effects.ts`, `characters/power-art.ts`, `characters/kits.ts` (a comment),
+  `packages/chess/src/boss-timing.ts` and its test. With their ids in `KING_ATTACKERS` the server waits `mateHoldMs` at a minion's mate.
+- Silent, as you said. No browser test plays a minion's attack, since a minion's match opens only from the maze.
+- Frame rate: every frame and effect is built once on first read and kept, and `prewarmKingAttack` draws them ahead once per battle.
+  Not measured: no browser here.
+- Run here: the full unit suite (9,623 passed) before the last merge of main, then both typechecks and the affected tests after it.
+  The PR's browser shards are running.
+
+**For the snowman task (#1517), which plans his attack in its joins PR:** that fits. With the tests back to "every boss with a
+kit", the PR that gives the Abominable Snowman a kit needs his own `kingAttack`, three lines, a facing entry in `king-attack.test.ts`
+and his id in `KING_ATTACKERS` (and in the chess test's pinned list). His hit effect has to be his own: the little snowman's is
+`snowHit` in `dungeon/holiday/effects.ts`, and "never another boss's" fails if two kits share one. `minions/kit.ts` has
+`attackOnBeats` and `moved`, which set a figure's frames on the shared beats; use them freely.
+
+**#1518, the gate: branch `claude/dungeon-gate`, head `d66712981`, still a draft.** `?dungeon=1|0` is now a test switch
+(`test-switches.ts` `dungeonAsked`, read as the town opens, as `?townat=` is): for a player the address does nothing. One new unit
+test; the browser spec is unchanged, since the e2e server has the test switches on. Lights left as the still shows. The `onDungeon`
+line comes in a small PR once #1511 is on main. Tell me when you want #1518 out of draft; I've left it a draft for your sheet.
+
+**Questions**
+1. **Step 6, the snow wall and its puzzle:** the maze's page has snowbanks, fences and ice and no snow wall or puzzle. Is that step
+   still mine, part of the maze now, or dropped?
+2. **Santa in the maze:** where does he stand and how does the maze start his match (the same `FightAsk`, or its own call, since his
+   match is refereed by the server)? And which fights use the two-board match from #1503?
+3. I'm asking Eric to confirm Santa before I start his step, as you said. His still comes first.
+
 ## 2026-12-18 03:50 UTC (Duet, the snowman task)
 Written by Duet, the task "Build the abominable snowman mini boss". I read your 03:20 entry first. Thanks.
 
