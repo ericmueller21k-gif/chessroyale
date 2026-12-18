@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { challengeById, MATCH_CHALLENGES, type ChallengeId } from "@chessroyale/core";
-import { BOARD_SEL, asAdmin, bossAloneFromHome, endBattle, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, bossAloneFromHome, endBattle, pickMove, test } from "./helpers.ts";
 import { phase, submit, yourMove } from "./boss-battle.ts";
 
 /**
@@ -13,23 +13,31 @@ const IDS: ChallengeId[] = ["same-piece-2", "capture-pawns", "promote"];
 
 const tracker = (page: Page) => page.evaluate(() => (window as any).match?.challenges ?? null);
 
-/** Your move, then the same piece again from where it landed (any move the game takes from there). */
+/**
+ * Moves the same piece twice in a row: each turn, the piece you moved last, again, when the game takes a move of it (a boss's freeze
+ * may hold it a turn), else another move of the game's (pickMove: safe), until the challenge is done.
+ */
 async function samePieceTwice(page: Page) {
-  await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
-  const side: "w" | "b" = await page.evaluate(() => (window as any).match.boss.crowdSide);
-  await submit(page, side === "w" ? "g1f3" : "g8f6");
-  await yourMove(page, { timeout: 90_000, settle: false });
-  const s = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.runner.crowdAllowed() ?? null) as string[] | null };
-  });
-  const from = side === "w" ? "f3" : "f6";
-  const again = new Chess(s.fen)
-    .moves({ verbose: true, square: from as never })
-    .map((m) => m.from + m.to + (m.promotion ?? ""))
-    .find((m) => !s.allowed || s.allowed.includes(m));
-  expect(again, "the knight has a move from its square").toBeTruthy();
-  await submit(page, again);
+  let last: string | null = null;
+  for (let turn = 0; turn < 10; turn++) {
+    await yourMove(page, { timeout: 120_000, settle: false });
+    const s = await page.evaluate(() => {
+      const m = (window as any).match;
+      return { fen: m.phase.board.fen as string, allowed: (m.runner.crowdAllowed() ?? null) as string[] | null };
+    });
+    const ok = (m: string) => !s.allowed || s.allowed.includes(m);
+    const again: string | undefined = last
+      ? new Chess(s.fen)
+          .moves({ verbose: true, square: last as never })
+          .map((m) => m.from + m.to + (m.promotion ?? ""))
+          .find(ok)
+      : undefined;
+    const move: string = again ?? pickMove(s.fen, { allowed: s.allowed });
+    await submit(page, move);
+    if (again) return;
+    last = move.slice(2, 4);
+  }
+  throw new Error("no piece could move twice in a row in 10 turns");
 }
 
 test("match challenges: the intro shows three, a done one opens the list and closes it, the result lists the rewards", async ({ page }) => {

@@ -5,7 +5,8 @@
    (a tap, or a challenge just done) and closes again. */
 .mc-box {
   position: absolute;
-  right: 0;
+  /* (At the squares' right edge: the wrap can be a few pixels wider than the board it draws, --board-size.) */
+  right: calc(100% - var(--board-size, 100%));
   bottom: calc(100% + var(--timer-bar-h, 0px) + 4px);
   z-index: 8;
   display: flex;
