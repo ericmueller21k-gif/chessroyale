@@ -1,4 +1,5 @@
 import { Component } from "preact";
+import { t } from "../i18n/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
 import type { LobbyPlayer } from "@chessroyale/chess";
@@ -149,7 +150,7 @@ function Seats({
         const slot = !p ? party?.slots[i - seats.length] : undefined;
         if (slot?.kind === "open")
           return (
-            <button type="button" key={slot.key} class="fd-seat party-open" disabled={!party?.onInvite} aria-label="Invite a friend" title="Invite a friend" onClick={party?.onInvite}>
+            <button type="button" key={slot.key} class="fd-seat party-open" disabled={!party?.onInvite} aria-label={t("queue.inviteFriend")} title={t("queue.inviteFriend")} onClick={party?.onInvite}>
               <PlusMark />
             </button>
           );
@@ -291,31 +292,33 @@ export function QueueScreen({
   const members = 1 + (partySeats?.players.length ?? 0);
   const line = party?.asking
     ? party.asking.busy !== null
-      ? (party.asking.line ?? `Servers are busy, you're in line: about ${party.asking.busy} s`)
-      : "Finding a lobby for your party…"
+      ? (party.asking.line ?? t("queue.busy", { n: party.asking.busy }))
+      : t("queue.findingLobby")
     : idle
       ? party!.leading
-        ? "Tap + to invite friends, then Find match"
-        : `${party!.leaderName} starts the search`
+        ? t("queue.tapToInvite")
+        : t("queue.leaderStarts", { name: party!.leaderName })
       : filled
     ? raid
-      ? "Here we go: the Boss Battle begins"
+      ? t("queue.bossBegins")
       : bots
-        ? `${type === "solo" ? "Full" : "Bots fill the rest"} · here we go`
-        : "Full · here we go"
+        ? t(type === "solo" ? "queue.fullGo" : "queue.botsFillGo")
+        : t("queue.fullGo")
     : type === "solo"
-      ? "Solo · your bots are taking their seats"
+      ? t("queue.soloSeats")
       : type === "botsoff"
-        ? `No bots · waiting ${clockShown(now - since.current)} for ${raid ? `50 (or ${MATCHMAKING.raidBotsOffMinPlayers} after a minute)` : `all ${size}`}`
-        : `Finding players · ${left ?? "…"} s, then bots fill the rest`;
+        ? raid
+          ? t("queue.noBotsRaid", { time: clockShown(now - since.current), min: MATCHMAKING.raidBotsOffMinPlayers })
+          : t("queue.noBotsAll", { time: clockShown(now - since.current), size })
+        : t("queue.finding", { s: left ?? "…" });
   // Whether it will count for your ranking, in words: Solo never does; online, once the bots are in.
   const unranked =
     type === "solo"
-      ? "Unranked: solo games don't count for ranking"
+      ? t("queue.unrankedSolo")
       : (filled || bots > 0) && !isRankedMatch(seats.length - bots, size)
-        ? `Unranked: fewer than ${rankedMinHumans(size)} real players`
+        ? t("queue.unrankedFew", { n: rankedMinHumans(size) })
         : null;
-  const modeName = raid ? "Boss Battle" : match.settings.mode === "classic" ? `Classic · ${size} players` : "Crowd · 50 v 50";
+  const modeName = raid ? t("queue.bossBattle") : match.settings.mode === "classic" ? t("queue.classic", { size }) : t("queue.crowd");
   const exit = useQueueExit(onCancel, onAway, filled);
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
   // filled) or a member's greyed "Waiting for <leader>" (never hidden). Under it, greyed, that party matches aren't ranked
@@ -324,32 +327,32 @@ export function QueueScreen({
     <div class="fd-party-actions">
       <div class="fd-party-row">
         <FdButton class="fd-party-leave" onClick={party.onLeave}>
-          Leave
+          {t("queue.leave")}
         </FdButton>
         {!party.leading ? (
           <FdButton class="fd-party-go" disabled>
-            Waiting for {party.leaderName}
+            {t("queue.waitingFor", { name: party.leaderName })}
           </FdButton>
         ) : idle ? (
           <FdButton primary class="fd-party-go" onClick={party.onFind}>
-            Find match
+            {t("queue.findMatch")}
           </FdButton>
         ) : (
           <FdButton class="fd-party-go" disabled={filled} onClick={party.onCancel}>
-            Cancel
+            {t("queue.cancel")}
           </FdButton>
         )}
       </div>
-      {!CROWD_PARTY.ranked && <div class="fd-party-note">Party matches aren't ranked</div>}
+      {!CROWD_PARTY.ranked && <div class="fd-party-note">{t("queue.partyNotRanked")}</div>}
     </div>
   );
   return (
     <div class={`fd-page fd-queue${raid ? " raid" : ""}${party ? " party" : ""}`}>
       <header class="fd-page-head">
-        <BackButton onClick={party ? party.onLeave : exit.go} label={party ? "Leave the party" : exit.label} />
+        <BackButton onClick={party ? party.onLeave : exit.go} label={party ? t("queue.leaveParty") : exit.label} />
         <h1 class="fd-queue-mode">
           {modeName}
-          {party ? " · Party" : type === "solo" ? " · Solo" : type === "botsoff" ? " · Bots off" : ""}
+          {party ? t("queue.party") : type === "solo" ? t("queue.solo") : type === "botsoff" ? t("queue.botsOff") : ""}
         </h1>
         <span class="fd-queue-mute">
           <MuteButton />
@@ -368,8 +371,8 @@ export function QueueScreen({
         {/* Bots off: one tap to Default, right under the wait (in view on any phone). */}
         {type === "botsoff" && !filled && onLetBotsFill && (
           <button type="button" class="fd-btn fd-letbots" onClick={onLetBotsFill}>
-            Switch to Default
-            <span>Bots fill the rest · you keep your place</span>
+            {t("queue.switchDefault")}
+            <span>{t("queue.switchDefaultSub")}</span>
           </button>
         )}
       </div>
@@ -381,8 +384,8 @@ export function QueueScreen({
         <div class={`fd-queue-you${party ? " party" : ""}`}>
           <DressedPawn size="card" look={myLook} own />
           <div>
-            <div class="fd-you-title">{party ? partyTitle(party) : "You're in · seat 1"}</div>
-            <div class="fd-you-sub">{party ? partySub(party) : "Your pawn is gold-ringed in the grid"}</div>
+            <div class="fd-you-title">{party ? partyTitle(party) : t("queue.youreIn")}</div>
+            <div class="fd-you-sub">{party ? partySub(party) : t("queue.goldRinged")}</div>
             {party && <div class="fd-you-line">{partyLine(party)}</div>}
           </div>
         </div>
@@ -390,7 +393,7 @@ export function QueueScreen({
       {partyRow ??
         exit.row ?? (
           <button type="button" class="fd-btn fd-cancel" onClick={onCancel}>
-            Cancel
+            {t("queue.cancel")}
           </button>
         )}
       {/* (A phone: the lobby's chat under Cancel, so the count, the grid and Cancel are all in view; it fills the rest.) */}
@@ -413,13 +416,13 @@ function partyNames(p: QueueParty): { friends: string[]; invited: string[] } {
 /** A computer's card: whose party, how many are in. */
 function partyTitle(p: QueueParty): string {
   const n = 1 + p.slots.filter((x) => x.kind === "friend").length;
-  return `${p.leading ? "Your party" : `${p.leaderName}'s party`} · ${n} of ${CROWD_PARTY_MAX}`;
+  return t("queue.partyCount", { party: p.leading ? t("queue.yourParty") : t("queue.theirParty", { name: p.leaderName }), n, max: CROWD_PARTY_MAX });
 }
 /** A computer's card sub line: who's in with you, who's invited. */
 function partySub(p: QueueParty): string {
   const { friends, invited } = partyNames(p);
-  if (!friends.length && !invited.length) return p.idle ? "Tap a + to invite a friend" : "Just you";
-  return [friends.length ? `With ${friends.join(", ")}` : "", invited.length ? `Invited: ${invited.join(", ")}` : ""].filter(Boolean).join(" · ");
+  if (!friends.length && !invited.length) return p.idle ? t("queue.tapAPlus") : t("queue.justYou");
+  return [friends.length ? t("queue.with", { names: friends.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
 }
 /**
  * A phone's one line under the grid: who's in and who's invited (leading, Find match says the rest); a member's starts with who
@@ -427,9 +430,9 @@ function partySub(p: QueueParty): string {
  */
 function partyLine(p: QueueParty): string {
   const { friends, invited } = partyNames(p);
-  const parts = [p.leading ? "" : `${p.leaderName} leads`, friends.length ? friends.join(", ") : "", invited.length ? `${invited.join(", ")} invited` : ""].filter(Boolean);
+  const parts = [p.leading ? "" : t("queue.leads", { name: p.leaderName }), friends.length ? friends.join(", ") : "", invited.length ? t("queue.namesInvited", { names: invited.join(", ") }) : ""].filter(Boolean);
   if (parts.length) return parts.join(" · ");
-  return p.idle && p.leading ? "Your party · tap a + to invite a friend" : "Your party";
+  return p.idle && p.leading ? t("queue.yourPartyInvite") : t("queue.yourParty");
 }
 
 /**
@@ -441,7 +444,7 @@ function partyLine(p: QueueParty): string {
  */
 export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefined, filled: boolean) {
   const [keep, setKeep] = useState(keepInQueue);
-  if (!onAway) return { go: onCancel, label: "Leave the queue", row: null };
+  if (!onAway) return { go: onCancel, label: t("queue.leaveQueue"), row: null };
   const stays = keep && filled;
   const go = () => (keep ? !stays && onAway() : onCancel());
   const row = (
@@ -456,14 +459,14 @@ export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefi
             rememberKeepInQueue(v);
           }}
         />
-        <span>Keep me in the queue</span>
+        <span>{t("queue.keepMe")}</span>
       </label>
       <button type="button" class="fd-btn fd-cancel fd-exit" disabled={stays} onClick={go}>
-        Exit
+        {t("queue.exit")}
       </button>
     </div>
   );
-  return { go, label: keep ? "Exit, keep searching" : "Exit, leave the queue", row };
+  return { go, label: keep ? t("queue.exitKeep") : t("queue.exitLeave"), row };
 }
 
 /**
@@ -475,15 +478,15 @@ export function QueueLine({ raid, waitSeconds, onCancel, title, seats }: { raid:
   return (
     <div class={`fd-page fd-queue${raid ? " raid" : ""}`}>
       <header class="fd-page-head">
-        <BackButton onClick={onCancel} label="Leave the queue" />
-        <h1 class="fd-queue-mode">{title ?? (raid ? "Boss Battle" : "Crowd · 50 v 50")}</h1>
+        <BackButton onClick={onCancel} label={t("queue.leaveQueue")} />
+        <h1 class="fd-queue-mode">{title ?? (raid ? t("queue.bossBattle") : t("queue.crowd"))}</h1>
         <span class="fd-queue-mute">
           <MuteButton />
         </span>
       </header>
       <div class="fd-queue-info">
         <div class="fd-queue-line fd-queue-busy" role="status" aria-live="polite">
-          Servers are busy, you're in line: about {waitSeconds} s
+          {t("queue.busy", { n: waitSeconds })}
         </div>
       </div>
       <div class="fd-bar" aria-hidden="true">
@@ -494,8 +497,8 @@ export function QueueLine({ raid, waitSeconds, onCancel, title, seats }: { raid:
         <div class="fd-queue-you">
           <DressedPawn size="card" look={account().profile?.locker?.look} own />
           <div>
-            <div class="fd-you-title">You're in line</div>
-            <div class="fd-you-sub">You'll get a seat as soon as one is free</div>
+            <div class="fd-you-title">{t("queue.inLine")}</div>
+            <div class="fd-you-sub">{t("queue.seatSoon")}</div>
           </div>
         </div>
       </div>
