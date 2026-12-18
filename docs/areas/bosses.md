@@ -18,7 +18,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   lost · 1 life left"; the title fits between the gear and its mirror, its own size wherever that holds it, Dec 5:
   [2026-12-05-small-fixes.md](../decisions/2026-12-05-small-fixes.md)); then XP EARNED counting up and lobbing into the XP bar, the middle, the bar, the quests the game moved (exactly
   their rows, none kept empty: [2026-11-26-quests-no-empty-rows.md](../decisions/2026-11-26-quests-no-empty-rows.md)), and the review with "Est. rating" under its move line. The middle: a Battle Tower floor's bosses 1-2-1 (`EndDuo`: the first in front, the
-  others behind; their defeat on a win, their victory, gloating, on a loss) and your pawn; any other boss battle's `ResultDuo` (Nov 9;
+  others behind; their defeat on a win, their victory, gloating, on a loss, picked by `overShots` (BossCharacter.tsx), the same rule as `ResultDuo`'s end beat: the kit's name for the moment or its own, then its loop; each stands where his idle puts him and the row keeps room for what his beat draws past it, `lineupRoom`; Dec 17, [2026-12-17-tower-end-beat.md](../decisions/2026-12-17-tower-end-beat.md)) and your pawn; any other boss battle's `ResultDuo` (Nov 9;
   [2026-11-09-boss-result-v2.md](../decisions/2026-11-09-boss-result-v2.md)): no God King, the boss on the left (his bow, his line),
   your pawn on the right facing him (your XP is in the bar under the row now). A loss: his `kingAttack` plays
   where he stands (landing to laugh, 1.9 s) and your pawn jolts at each lash; a win: his defeat; a draw: both stand. Your pawn's art is
@@ -1022,7 +1022,7 @@ below):
   him, each `--dk-k` times that size (`stackScale`: as big as the height lets them be, at most 2, the old two columns' width,
   and no bigger than the room right of the board lets his frame be, `KING_FRAME_OUT`); `dk-stack` on the dock. Measured, not
   by device: 320 × 640 (1.1), 428 × 746 (1.08), 428 × 926 (1.75), 390 × 844 and a 768 tablet (2) stack; 390 × 664, 360 × 640
-  and 320 × 568 stay side by side. A party's battle stays side by side (its teammates stand under the two). A computer is
+  and 320 × 568 stay side by side. A Boss Battle party's battle stacks the same (its teammates behind your pawn: below). A computer is
   unchanged. The ⚡, 🐟 and carrot count stand just left of the column. Not drawn where the dock has no panel or computer corner: the Hidden Boss's phase change and
   phase 2, a phone on its side, a short window. Tests: `e2e/board-layout.spec.ts`, `e2e/boss-dock.spec.ts`,
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.
@@ -1199,8 +1199,13 @@ below):
   arena around the screen, which stays as the battle's screens take turns, so each new screen draws its figures and words in place
   from its first frame (Nov 15; they were on the screen, set after its words had fitted themselves); the God King's frame past the window's
   edge is clipped (`.gm-main`), never scrolled to. The mirror (your pawn's middle as far from the board as the boss's) gave way to this:
-  each side by its own room. A party's battle keeps 2 and its places. The board, a phone and 900 to 1099 px are unchanged.
+  each side by its own room. A tower party's floor and the Hidden Boss's room keep 2 and their places. The board, a phone and 900 to 1099 px are unchanged.
   Decision: [2026-11-04-bigger-side-figures.md](../decisions/2026-11-04-bigger-side-figures.md).
+- **A Boss Battle party's battle is Boss alone's screen (Eric, Dec 17: the boss "should stay the same ... It's based on the screen size").** It
+  took a raid's (the scoreboard column, `dk-party`'s fixed 2 and 1), so the boss, your pawn and the God King shrank with teammates. `aloneFrame`
+  (game.ts) gives it Boss alone's column, board and sizes at every size; the teammates stand behind your pawn, half its size, in its box
+  (`dk-team`); an online party's chat sits under the moves, over the God King's frame. Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17)".
+  Decision: [2026-12-17-solo-boss-size.md](../decisions/2026-12-17-solo-boss-size.md).
 - **One size (Nov 7).** Every boss, Babur too, the same screen px a sprite px at a window size: the board over 200, at most 3.4, no more
   than the widest and tallest boss (`SIDE_WIDEST`, `SIDE_TALLEST`) fit; your pawn and the God King half that, at most 1.7, filling 85% of
   their room. Babur leans to the board (`SIDE_FEEL.lean`), his pump in front of him over his edge (`PUMP_OVER`), in everyone's column.
@@ -1546,7 +1551,7 @@ pure function of the state's numbers and the clock, and draw it on a timer set f
 
 **His challenge intro, as data** (Nov 7; town-square.md, "Challenging a boss"): one file, `town/shops/intros/<boss>.ts`, no edits to
 challenge.ts, intro.ts or ShopRoom.tsx. Start from the closest (`alfil.ts` props only, `bigboy.ts` a drop, `timber.ts` his own moves,
-a carry and a fog, `smudgy.ts` a cast from the walk in and a second line). `defineIntro({ props, mover?, table?, palette?, storm? |
+a carry and a fog, `smudgy.ts` a cast from the walk in and a second line, `clown.ts` the table dropped and bounced in: a prop with the table's own picture, as only a prop with art lifts). `defineIntro({ props, mover?, table?, palette?, storm? |
 splatter?, noAttack?, stands?, clear?, cast?, beats, view? })`: each prop its art (`ch`), where (`at` places, or moved by its acts
 from the table), its scale (`room` or `boss` pixels), `off` per animation, `over` to draw over everyone; "table", "board" and "stools"
 are the room's. Each beat `{ step, ms, acts }`; each act `{ actor, at?, play?, loop?, frame?, flip?, show? | hide? | for?, move?: { from?,

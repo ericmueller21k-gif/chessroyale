@@ -14785,7 +14785,9 @@ a.fd-row-link {
   padding: 0;
   background: none;
   max-width: none;
-  width: calc(100vw - 32px);
+  /* (Never wider than its column (Dec 17, the ranked playtest's F05): from 600 px the side menu takes the window's left 60 px, so at
+     683 × 768 the window's width less 32 ran 44 px off the right edge and the page scrolled sideways.) */
+  width: min(calc(100vw - 32px), 100%);
   margin: 0 auto;
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
@@ -24680,12 +24682,13 @@ button.sq-tiny {
     grid-row: 1;
   }
   /* (The column's three rows: the gear by the top strip, the panel by the board, nothing by your strip. `contain: size`: its content never
-     makes the row taller than the board's.) */
+     makes the row taller than the board's. A size container (Dec 17): the panel reads the column's real width and height, `cqw`/`cqh`.) */
   .dv-frame > .dv-side {
     grid-column: 2;
     grid-row: 1;
     align-self: stretch;
     contain: size;
+    container-type: size;
     display: grid;
     grid-template-rows: 34px minmax(0, 1fr) 34px;
     row-gap: 8px;
@@ -24701,8 +24704,12 @@ button.sq-tiny {
     height: 34px;
   }
   .dv-side > .dv-box {
-    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop.) */
-    zoom: var(--dv-z, 1);
+    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop. Never more than the column's width
+       over the laptop's 340 px (Dec 17, the ranked playtest's F01): where the board is held by the window's width (960 × 1080, 1280 × 1024)
+       the column is 320 px, and the panel zoomed for the window's height had 218 to 230 px of room, its coin strip's words over each
+       other.) */
+    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(100cqw, 340px))));
+    zoom: var(--dv-k);
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -24722,7 +24729,28 @@ button.sq-tiny {
   .screen.game.dv-ended .dv-box > .dv-end-col {
     /* (A window taller than 768 px zooms the panel instead (board-size.css `--dv-z`): its column is the laptop's at 1366 × 768, 0.92,
        scaled, so it sits as the laptop's does.) */
-    --es-u: clamp(0.6px, calc((min(var(--app-h), 768px) - 285px) / 525), 1px);
+    /* (Never more than fits the column's own height (Dec 17, F01): where the width holds the board (960 × 1080: 536 px under a 1080 px
+       window) the window's height overstated the room, and Play again, Home and Download PGN ran under the board's foot. The panel's
+       height in its own pixels is the column's less the gear's and the strip's rows (84 px), over its zoom; the content measures 125 px
+       (133 with room for other fonts) + `--es-b` × the scale, `--es-b` growing 44 a quest row (the Item scoresheets line counts as one):
+       below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line). Nor
+       more than the laptop's 0.92 times the column's width over its 340 px (`--es-wide`): in a 320 px column "+18 RP" ran past the edge.) */
+    --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
+    --es-wide: calc(0.92px * tan(atan2(100cqw / var(--dv-k), 340px)));
+    --es-fit: max(0.55px, calc(((100cqh - 84px) / var(--dv-k) - 133px) / var(--es-b)));
+    --es-b: calc(372 + 44 * max(1, var(--es-rows, 1) + var(--es-foot, 0)));
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.es-q:nth-child(2 of .es-q)) {
+    --es-rows: 2;
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.es-q:nth-child(3 of .es-q)) {
+    --es-rows: 3;
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.es-q:nth-child(4 of .es-q)) {
+    --es-rows: 4;
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.ss-end-line) {
+    --es-foot: 1;
   }
   .dv-actions {
     flex: none;
@@ -28497,6 +28525,46 @@ body.mo-on .mm-scrim {
   color: var(--fd-dim, #8f95a0);
   cursor: default;
 }
+/* A Boss Battle party's battle (`dk-team`; Eric, Dec 17: the boss, your pawn and the God King the same size with teammates or without):
+   the teammates stand behind your pawn, one each side and a little higher, as the stage's back platforms stand behind yours, each half
+   your pawn's size, your pawn drawn over their inner edges. They're in your pawn's own box, so they go where it goes and grow with it
+   at every size; nothing else moves or shrinks for them. (A tower party's floor and the Hidden Boss's room keep `dk-party`.) */
+.boss-dock.dk-team > .you-pawn > .you-pawn-bob {
+  z-index: 1;
+}
+.you-pawn > .dk-mates {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--feet) + var(--pw) * 0.12);
+  width: calc(var(--pw) * 0.96);
+  margin-left: calc(var(--pw) * -0.48);
+  justify-content: space-between;
+  gap: 0;
+  z-index: 0;
+}
+.you-pawn > .dk-mates > .dk-mate {
+  width: calc(var(--pw) * 0.42);
+  height: calc(var(--pw) * 0.5);
+}
+.you-pawn > .dk-mates .dk-mate-art {
+  bottom: calc(var(--pw) * -0.05);
+  width: calc(var(--pw) * 0.5);
+  height: calc(var(--pw) * 0.5);
+  margin-left: calc(var(--pw) * -0.25);
+}
+/* (Your own seat's disc under your pawn's base, a little wider than it at any size.) */
+.boss-dock.dk-team > .you-pawn > .pt-disc {
+  bottom: calc(var(--feet) - var(--pw) * 0.045);
+  width: calc(var(--pw) * 0.8);
+  height: calc(var(--pw) * 0.09);
+  margin-left: calc(var(--pw) * -0.4);
+}
+.you-pawn > .dk-mates .dk-mate .pt-disc {
+  bottom: calc(var(--pw) * -0.02);
+  width: calc(var(--pw) * 0.34);
+  height: calc(var(--pw) * 0.07);
+  margin-left: calc(var(--pw) * -0.17);
+}
 /* A phone's strip: under your pawn and the God King, in the room below them (the panel's row: nothing grows). */
 @media (max-width: 899px) and (min-height: 520px) {
   .boss-dock.dk-strip.dk-pawn > .dk-mates {
@@ -28559,6 +28627,26 @@ body.mo-on .mm-scrim {
   }
   .screen.game > .boss-dock.dk-party > .gk-unit.fallen.has-power > .gk-bubble {
     bottom: calc(100% + 8px);
+  }
+  /* (A Boss Battle party's battle, `dk-team`: its figures as Boss alone's, so its chat sits under the moves, 12 px between, its foot
+     12 px over the God King's frame as the moves' is alone (200 px times his size over the board's foot), never beside the figures.) */
+  .screen.game:has(> .boss-dock.dk-team) > .under-board {
+    grid-row: 3;
+    align-self: start;
+    margin-left: 0;
+    translate: calc(13px - 28px - (var(--gk-column) - var(--board-px, 456px)) / 2) 0;
+    --gk-zone: calc(200px * var(--king-k, 1) + 12px);
+    height: calc(var(--board-px, 456px) - var(--mv-h) - 12px - var(--gk-zone));
+    min-height: 0;
+  }
+  /* (900 to 1099 px: its scoreboard and chat box fills that room, its own content never making it taller.) */
+  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) {
+    contain: size;
+  }
+  .screen.game:has(> .boss-dock.dk-team) > .under-board:not(.side) > * {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
   }
   .screen.game > .boss-dock.dk-party > .you-pawn {
     --pw: 92px;
