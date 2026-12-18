@@ -11,13 +11,20 @@
 - Decision: `docs/decisions/2026-12-18-schema-run-overload.md`. `docs/areas/ops.md` is updated.
 - Not done: answering an overload with a 503. The app reads a 503 on the coin and key paths as "the shop is resting", so that is a money-path change, left for later.
 
+**Review fixes (Dec 18, fa45ce7):** the ledger triggers' catch goes on only for a refused statement and rethrows an overload or reset, so the version isn't written without them. One predicate, `refusedStatement = /SQLITE_/`, now gates all three fallbacks (`d1Overloaded` is gone). In staging.sh, `down` needs a positive sign the Worker is gone: wrangler's 10007, or HTTP 404 with the Access headers. With no config it deletes by `--name chessroyale-staging`, and "nothing left" exits 0. accounts.md says which errors fail the request. Delta re-review running.
+
 **Player-visible changes:** none. During a D1 overload, the requests that fail would have failed anyway. They just stop adding schema work.
 
 **Lane:** full (sign-in and stored data: `ensureSchema` is shared, so every e2e spec runs). The code change is about 10 lines.
 
 **Tests:** typecheck passes. `schema-fast.test.ts` passes 15/15, including 4 new tests; 3 of the new ones fail without the fix. The accounts, accounts-audit and account-data tests pass (103 across 4 files). The staging.sh teardown probe was checked against a fake live server, a dead port and an unrelated page. Nothing touched Cloudflare.
 
-**Changed checks (old → new):** none changed or removed. Added 4 tests in packages/server/test/schema-fast.test.ts ("an overloaded D1: the schema run adds no work"), plus an optional `error` field on the test's fake D1.
+**Changed checks (old → new):**
+- schema-fast.test.ts, the fake D1's refusal: "refused: <sql>" → "D1_ERROR: refused: <sql>: SQLITE_ERROR" (worded as D1 words one; the two tests using it keep their expectations).
+- schema-fast.test.ts, describe "an overloaded D1…" → "…; a fallback runs only on a refused statement" (its 4 tests unchanged).
+- New: 4 tests ("an overloaded D1: the schema run adds no work"), plus "the ledger's triggers one at a time overloaded|reset…: the run fails, the version stays, and the next run makes them"; an optional `error` field on the test's fake D1.
+- staging.sh `answers` (any reply without "paused" counted as gone) → `worker_gone` (wrangler's 10007, else HTTP 404). No repo test covers it; it was checked against local fakes, 13/13.
+- No guard test touched.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
