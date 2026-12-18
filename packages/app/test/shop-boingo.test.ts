@@ -4,7 +4,9 @@ import { RACE, SHOP_BOINGO_CLAW_AT, SHOP_BOINGO_CLAW_SPOT, SHOP_BOINGO_LAYOUT, S
 import { findPath, lightsAt, makeRoom, walkable } from "../src/town/shops/room.ts";
 import { cabinetOf, slotOf } from "../src/town/shops/claw-cabinet.ts";
 import { prizeRows, shopOf } from "../src/town/shops/shops.ts";
-import { introOf } from "../src/town/shops/challenge.ts";
+import { CHALLENGE_FEEL, introOf } from "../src/town/shops/challenge.ts";
+import { CLOWN_INTRO } from "../src/town/shops/intros/clown.ts";
+import { timelineAt, timelineBeats, timelineCues } from "../src/town/shops/timeline.ts";
 
 /** Boingo's Funhouse (Nov 6): docs/decisions/2026-11-06-boingo-home.md. */
 const def = shopOf("clown")!;
@@ -93,7 +95,26 @@ describe("Boingo's Boss Crate and his pogo", () => {
     expect([Math.min(...xs), Math.max(...xs)]).toEqual([3, 28]);
   });
 
-  it("his challenge: the default intro, his line", () => {
-    expect(introOf("clown")).toMatchObject({ custom: false, name: "Boingo", line: "Step right up! Honk honk!", layout: "across" });
+  it("his challenge, his own (Dec 17): two honks with his line, the table drops onto his mat and bounces in (a boing each landing), his swing, the default wipe (his slide whistle)", () => {
+    expect(introOf("clown")).toMatchObject({ custom: true, name: "Boingo", line: "Step right up! Honk honk!", layout: "across" });
+    expect(introOf("clown")!.cues).toEqual({ honk: "clownHonk", boing: "clownBoing", wipe: "clownSlideUp" });
+    const tl = CLOWN_INTRO.timeline;
+    const beats = timelineBeats(tl);
+    expect(beats.map((b) => b.step)).toEqual(["face", "line", "pause", "drop", "bounce", "settle", "table", "swing", "done"]);
+    const at = (s: string) => beats.find((b) => b.step === s)!.at;
+    const cues = timelineCues(tl);
+    expect(cues.filter((c) => c.cue === "honk").map((c) => c.at)).toEqual(CHALLENGE_FEEL.boingo.honkAt.map((ms) => at("line") + ms));
+    expect(cues.filter((c) => c.cue === "boing").map((c) => c.at)).toEqual([at("bounce"), at("settle"), at("table")]);
+    // (Nothing on the mat until the drop; the table and its board fall together, land, bounce and settle; then the room's table.)
+    expect(timelineAt(tl, at("drop") - 1).cast.board?.on ?? false).toBe(false);
+    for (const t of [at("drop") + 50, at("bounce") + CHALLENGE_FEEL.boingo.bounceMs[0] / 2, at("settle") + 60]) {
+      const c = timelineAt(tl, t).cast;
+      expect(c.bounce!.lift, `${t}`).toBeGreaterThan(0);
+      expect(c.board!.lift, `${t}`).toBe(c.bounce!.lift);
+    }
+    const settled = timelineAt(tl, at("table") + 1).cast;
+    expect([settled.bounce!.on, settled.table!.on, settled.board!.on, settled.board!.lift]).toEqual([false, true, true, 0]);
+    // (His swing until the default flash and wipe cover the screen, as the default intro's.)
+    expect(at("done") - at("swing")).toBe(CHALLENGE_FEEL.swingMs - CHALLENGE_FEEL.flashMs - CHALLENGE_FEEL.wipeMs);
   });
 });
