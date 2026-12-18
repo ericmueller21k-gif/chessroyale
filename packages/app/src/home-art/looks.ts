@@ -1,4 +1,5 @@
-import { frameKeys, type Character, type Frame, type Speck } from "../characters/sprite.ts";
+import { frameKeys, type Character, type Frame, type Part, type Speck } from "../characters/sprite.ts";
+import { TOWN_FEEL } from "../town/feel.ts";
 import { grain } from "../town/houses/kit.ts";
 
 /**
@@ -146,30 +147,105 @@ export function glowFor(ch: Character, lamps: readonly (readonly [number, number
   return out;
 }
 
-// ---- The looks.
-
+/** The looks made so far, by id (a snowy picture, a look of it). */
 const cache = new Map<string, Character>();
 
+// ---- Snow (Eric, Dec 17: "make them snow ones and have those only display for ... however long the other snow is still set to
+// last for in the town"): while the town's snow is on (town.ts `TOWN_SNOW`), every look is drawn snowy. One pass over the drawing as
+// drawn: the ground part's colors go to snow, and the tops of things (each part's top surface in each frame, just under its outline,
+// where nothing covers it) get a cap of snow as loose pixels. The street's colors (town/feel.ts `snow`); the sky's rule recolors it.
+
+const SNOW_TOP = "=";
+const SNOW_SHADE = "-";
+const rgbHex = (c: readonly number[]) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+/** The snow as drawn (dusk): the street's snow color, and a cool shade of it under the cap and in the ground's joints. */
+const SNOW_PALETTE = { [SNOW_TOP]: rgbHex(TOWN_FEEL.snow.color), [SNOW_SHADE]: "#c3d2e2" };
+/** By night the snow reads pale blue under the moon (the moonlight rule would make it a mid blue, too dark against the night sky). */
+const SNOW_NIGHT = { [SNOW_TOP]: "#b9c8ea", [SNOW_SHADE]: "#7f91c2" };
+/** How deep a cap is, in art pixels under the outline: the snow on top, then its shade. */
+const CAP = [SNOW_TOP, SNOW_SHADE] as const;
+
 /**
- * `ch` under `sky`. Dusk is `ch` itself. The others are new characters with their own id (the drawn frames are cached by id), the
- * same parts and layers, a remapped palette and remapped frame colors.
+ * Each picture's ground part (its keys → snow) and the parts left bare (cloth, the board's pieces and pawns, a bird, the table's board,
+ * the flower box). A cap also stops at anything lit at night (the windows, the lamps: `TUNING`'s night keys), so the lights stay whole.
  */
-export function townLook(ch: Character, sky: Sky): Character {
-  if (sky === "dusk") return ch;
-  const id = `${ch.id}-${sky}`;
+const SNOWY: Record<string, { ground: Readonly<Record<string, string>>; bare: readonly string[] }> = {
+  "arena-town-skyline": { ground: { P: SNOW_TOP, p: SNOW_SHADE }, bare: ["flag", "cross"] },
+  "arena-town-square": {
+    ground: { "1": SNOW_TOP, "2": SNOW_TOP, "3": SNOW_SHADE },
+    bare: ["top", "pW", "pB", "pawnW", "pawnB", "birdUp", "birdDn", "pots"],
+  },
+};
+
+/** The snow caps on one frame: under each part's top outline, `CAP` deep, on its own pixels that nothing later covers and aren't `lit`. */
+export function snowCaps(ch: Character, fr: Frame, bare: ReadonlySet<string>, lit: Readonly<Record<string, string>> = {}): Speck[] {
+  const flat: Character = { ...ch, halo: undefined };
+  const all = frameKeys(flat, fr);
+  const out: Speck[] = [];
+  for (const layer of fr.layers) {
+    if (bare.has(layer.part) || layer.part === "ground") continue;
+    const own = frameKeys(flat, { ms: 0, layers: [layer], shake: fr.shake });
+    for (let x = 0; x < ch.w; x++) {
+      let y = 0;
+      while (y < ch.h && !own[y]![x]) y++;
+      while (y < ch.h && own[y]![x] === OUTLINE) y++;
+      for (let d = 0; d < CAP.length; d++, y++) {
+        const k = own[y]?.[x];
+        if (!k || k === OUTLINE || k in lit || all[y]![x] !== k) break;
+        out.push([x, y, CAP[d]!]);
+      }
+    }
+  }
+  return out;
+}
+
+/** `ch` as drawn (dusk) under snow: its ground part in the snow's keys, and each frame's caps. The same parts, places and loop. */
+function snowy(ch: Character): Character {
+  const id = `${ch.id}-snow`;
+  const done = cache.get(id);
+  if (done) return done;
+  const how = SNOWY[ch.id] ?? { ground: {}, bare: [] };
+  const bare = new Set(how.bare);
+  const ground = ch.parts.ground;
+  const parts: Record<string, Part> = { ...ch.parts };
+  if (ground) parts.ground = { outline: ground.outline, grid: ground.grid.map((row) => row.replace(/./g, (c) => how.ground[c] ?? c)) };
+  const frames = ch.anims.idle!.frames.map((fr): Frame => ({ ...fr, specks: [...(fr.specks ?? []), ...snowCaps(ch, fr, bare, TUNING[ch.id]?.night?.keys)] }));
+  const look: Character = {
+    ...ch,
+    id,
+    name: `${ch.name} (snow)`,
+    palette: { ...ch.palette, ...SNOW_PALETTE },
+    parts,
+    anims: { ...ch.anims, idle: { ...ch.anims.idle!, frames } },
+  };
+  cache.set(id, look);
+  return look;
+}
+
+// ---- The looks.
+
+/**
+ * `ch` under `sky`, snowy if `snow` (the town's snow is on: town.ts). Dusk without snow is `ch` itself. The others are new characters
+ * with their own id (the drawn frames are cached by id), the same parts and layers, a remapped palette and remapped frame colors.
+ */
+export function townLook(ch: Character, sky: Sky, snow = false): Character {
+  const src = snow ? snowy(ch) : ch;
+  if (sky === "dusk") return src;
+  const id = `${src.id}-${sky}`;
   const done = cache.get(id);
   if (done) return done;
   const tune = TUNING[ch.id]?.[sky];
   const rule = sky === "night" ? moonlight : daylight;
-  const recolor = (key: string, c: string) => (key === OUTLINE ? (sky === "night" ? NIGHT_OUTLINE : c) : (tune?.keys[key] ?? rule(c)));
+  const keys: Readonly<Record<string, string>> = { ...(snow && sky === "night" ? SNOW_NIGHT : {}), ...tune?.keys };
+  const recolor = (key: string, c: string) => (key === OUTLINE ? (sky === "night" ? NIGHT_OUTLINE : c) : (keys[key] ?? rule(c)));
   const palette: Record<string, string> = {};
-  for (const [k, c] of Object.entries(ch.palette)) palette[k] = recolor(k, c);
+  for (const [k, c] of Object.entries(src.palette)) palette[k] = recolor(k, c);
   let extra: Speck[] = [];
   if (sky === "night") {
     Object.assign(palette, { [STAR]: "#e4ebff", [STAR_DIM]: "#8d9bd0", [GLOW]: "#ffd45a4d", [GLOW_FAINT]: "#ffd45a24" });
-    extra = [...starsFor(ch), ...glowFor(ch, tune?.lamps ?? [])];
+    extra = [...starsFor(src), ...glowFor(src, tune?.lamps ?? [])];
   }
-  const frames = ch.anims.idle!.frames.map(
+  const frames = src.anims.idle!.frames.map(
     (fr): Frame => ({
       ...fr,
       pal: fr.pal && Object.fromEntries(Object.entries(fr.pal).map(([k, c]) => [k, tune?.blink?.[c.toLowerCase()] ?? recolor(k, c)])),
@@ -177,12 +253,12 @@ export function townLook(ch: Character, sky: Sky): Character {
     }),
   );
   const look: Character = {
-    ...ch,
+    ...src,
     id,
-    name: `${ch.name} (${sky})`,
+    name: `${src.name} (${sky})`,
     palette,
-    halo: ch.halo && (tune?.halo ?? ch.halo),
-    anims: { ...ch.anims, idle: { ...ch.anims.idle!, frames } },
+    halo: src.halo && (tune?.halo ?? src.halo),
+    anims: { ...src.anims, idle: { ...src.anims.idle!, frames } },
   };
   cache.set(id, look);
   return look;

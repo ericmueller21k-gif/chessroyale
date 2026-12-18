@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from "preact";
+import { PageLoading } from "../components/PageLoading.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, crateName, keyPrice, offerLine, offerOnSale, offerPrice, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
@@ -100,7 +101,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
         <>
       {!shop ? (
         // (Still loading on a first visit: the guest account is being made. Unavailable only once that's known.)
-        <p class="muted">{config && (!config.accounts || profile) ? "The shop needs your account, which isn't available here." : "Loading the shop…"}</p>
+        config && (!config.accounts || profile) ? <p class="muted">The shop needs your account, which isn't available here.</p> : <PageLoading />
       ) : (
         <>
           <ShopPage onCrates={() => setArea("crates")} />

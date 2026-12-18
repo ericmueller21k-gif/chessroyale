@@ -688,7 +688,9 @@ function MatchView({
         <MatchMenu exit={exit} extra={<QuickJumpRow />} />
       </div>
       {/* The first-time tips (Nov 5, round 2): at a player's first Relay, once per device. */}
-      {m.format === "relay" && mySide !== null && <CoachMarks code={client.code} at={coachStart()} />}
+      {/* (Never over your turn (the playtest's item 9, Dec 17): while you have a move to make, on any board, they step aside, and come back
+          at the same tip once it's made. They show from the round's intro, before the first move.) */}
+      {m.format === "relay" && mySide !== null && <CoachMarks code={client.code} at={coachStart()} paused={!client.me?.botPlays && !!dutyOf(m, me) && !mineChoice && !myLocked} />}
       <StandingsStrip client={client} onLeave={onLeave} exit={exit} />
       <SquadsBoards client={client} watching={`${m.key}/${boardId}`} onWatch={canWatch ? onWatch : null} />
       <div class="board-area">

@@ -114,6 +114,39 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
   }
 });
 
+test("a small computer window (900 × 700, Dec 17): no side menu, as home; beside the board the vote box's skeleton, then one box (the scoreboard or chat) the column's width, its names whole", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  // (A mouse window: no touch. The playtest found the side menu here but not on home, and the scoreboard and chat side by side at 137 px.)
+  const page = await (await browser.newContext({ viewport: { width: 900, height: 700 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 })).newPage();
+  await named(page, "Maximilian Wolfe");
+  await page.goto("/?debug&pace=quick&mode=crowd&rounds=2&clock=60&augments=0");
+  await soloFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  await expect(page.locator(".under-board.ub-tab .tower-row").first()).toBeVisible();
+  const at = await page.evaluate(() => {
+    const box = (q: string) => document.querySelector(q)?.getBoundingClientRect() ?? null;
+    const names = [...document.querySelectorAll<HTMLElement>(".under-board .t-name-text")];
+    return {
+      menu: document.querySelectorAll(".fd-side").length,
+      board: box(".board-area .board-wrap")!,
+      kept: box(".under-board.ub-tab")!,
+      skel: document.querySelectorAll(".play-footer .poll-skel .poll-row.skel").length,
+      names: names.length,
+      cut: names.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.innerText),
+      page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+    };
+  });
+  expect(at.menu, "no side menu at 900 px, as home has none").toBe(0);
+  expect(at.kept.left, "the box is beside the board").toBeGreaterThan(at.board.right);
+  expect(at.kept.width, "the box is the column's width (it was two of 137 px)").toBeGreaterThanOrEqual(300);
+  expect(at.kept.bottom, "the box ends inside the window").toBeLessThanOrEqual(700);
+  expect(at.skel, "the slot's skeleton rows wait above it").toBeGreaterThanOrEqual(4);
+  expect(at.names, "the scoreboard's rows fill the box").toBeGreaterThanOrEqual(8);
+  expect(at.cut, "every name whole").toEqual([]);
+  expect(at.page, "nothing scrolls").toEqual([900, 700]);
+});
+
 test("the opening allowance on the reveal: a sound move off the engine's line isn't counted, said in plain words (Dec 3) in one line at 320 px", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");

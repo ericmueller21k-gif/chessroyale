@@ -272,9 +272,17 @@ test("the turn order is never rebuilt (Eric): tapping each tiny board in turn ke
   expect(new Set(await page.evaluate(() => (window as any).__orders)).size).toBeGreaterThan(1);
 });
 
-test("the coach marks: three, one at a time, a tap goes on; unticked they come back next lobby; \"Don't show these again\" and never again", async ({ page }) => {
+test("the coach marks: three, one at a time, a tap goes on; never over your turn (they step aside while you have a move to make, and come back at the same tip); unticked they come back next lobby; \"Don't show these again\" and never again", async ({ page }) => {
   test.setTimeout(300_000);
   const marks = page.locator(".cm");
+  // (Dec 17, the playtest's item 9: tip 1 of 3 was still up at "Your turn · play now". You move first here: at your turn no tip is on
+  // screen, and after your move they're back where they were.)
+  const throughTurn = async (tip: string | null) => {
+    const s = await nextDuty(page);
+    await expect(marks).toHaveCount(0);
+    await play(page, quiet(s.fen!));
+    if (tip) await expect(marks).toHaveAttribute("data-mark", tip, { timeout: 5_000 });
+  };
   const run = async (never: boolean) => {
     for (const [i, id] of ["settings", "replay", "boards"].entries()) {
       await expect(marks).toHaveAttribute("data-mark", id, { timeout: i ? 5_000 : 60_000 });
@@ -293,14 +301,17 @@ test("the coach marks: three, one at a time, a tap goes on; unticked they come b
     await expect(marks).toHaveCount(0);
   };
   await relayLobby(page, "&coach");
+  // (From the round's intro, before the first move.)
   await expect(page.locator(".cm-text")).toHaveText("Tap here for settings, like Quick board jump.", { timeout: 60_000 });
+  await throughTurn("settings");
   await run(false);
   // Not ticked: they come back at the next lobby's Relay.
   await relayLobby(page, "&coach");
+  await throughTurn("settings");
   await run(true);
   // Ticked: never again on this device.
   await relayLobby(page, "&coach");
-  await nextDuty(page);
+  await throughTurn(null);
   await page.waitForTimeout(1_000);
   await expect(marks).toHaveCount(0);
 });

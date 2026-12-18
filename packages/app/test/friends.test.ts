@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ACTIVITIES, ACTIVITY_LINES, FRIENDS, type Activity, type FriendsState } from "@chessroyale/core";
 import type { NetChatLine } from "@chessroyale/chess";
 import { loadAccount } from "../src/account.ts";
-import { friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
+import { friendToast, friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
 import { GlobalChatStore } from "../src/global-chat.ts";
 import { MatchChat } from "../src/chat.ts";
 
@@ -66,11 +66,21 @@ describe("friends in the app", () => {
     vi.advanceTimersByTime(3 * FRIENDS.toastMs);
     expect(inviteToast()?.at).toBe(NOW);
     // ...then it goes after FRIENDS.toastMs.
-    toastOnScreen(inviteToast()!);
+    toastOnScreen(friendToast()!);
     vi.advanceTimersByTime(FRIENDS.toastMs - 1);
     expect(inviteToast()?.at).toBe(NOW);
     vi.advanceTimersByTime(1);
     expect(inviteToast()).toBeNull();
+    // The friend request waiting takes its place in the same toast (Eric, Dec 17: one look for both), with the same clock.
+    expect(friendToast()).toEqual({ kind: "request", req: friends.requests[0] });
+    toastOnScreen(friendToast()!);
+    // A new invite takes a showing request's place at once (an invite expires; the request stays in the list).
+    friends = { ...friends, invites: [{ ...friends.invites[0]!, at: NOW + 1 }, ...friends.invites] };
+    await loadFriends();
+    expect(inviteToast()?.at).toBe(NOW + 1);
+    toastOnScreen(friendToast()!);
+    vi.advanceTimersByTime(FRIENDS.toastMs);
+    expect(friendToast()).toBeNull();
     vi.useRealTimers();
   });
 

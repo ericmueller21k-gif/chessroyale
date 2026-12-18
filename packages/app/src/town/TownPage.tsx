@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ItemLook } from "@chessroyale/core";
 import { account, onAccountChange } from "../account.ts";
 import { FrontFrame, type FrontNav, type FrontPage } from "../components/FrontMenu.tsx";
+import { FriendToast } from "../components/Friends.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import type { Stand } from "./world.ts";
 import { chunk } from "../stale.ts";
@@ -139,10 +140,12 @@ export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; laye
       {screen}
     </FrontFrame>
   ) : (
-    // (A phone's: the layer over the whole screen, PageLayer.tsx.)
+    // (A phone's: the layer over the whole screen, PageLayer.tsx. A new invite or friend request in the same place as on every other
+    // front-door page, under the top bar: it was a computer's only, Dec 17.)
     <>
       {screen}
       {layer?.node}
+      <FriendToast />
     </>
   );
 }

@@ -12,7 +12,7 @@ import {
   hideToast,
   inviteMode,
   invitePlayer,
-  inviteToast,
+  friendToast,
   joinInvite,
   relationTo,
   removeFriend,
@@ -173,31 +173,39 @@ export function FriendsPanel({ onOpen }: { onOpen: () => void }) {
 const minutesLeft = (inv: InviteEntry, now = Date.now()) => `${Math.max(1, Math.ceil((inv.expiresAt - now) / 60_000))} min left`;
 
 /**
- * A new invite, for a moment in a small box at the top right of a front-door page (never over a match; Eric, Nov 16): "<Name>
- * invited you", what to, Accept (join it) or Decline (it's gone from your list; a 50 v 50 party's seat for you is a "+" again).
+ * A new invite or friend request, for a moment in a small box at the top right of a front-door page (never over a match; Eric, Nov 16;
+ * both kinds alike, Dec 17): the name and what they want on the first line, what it is on the second, then Decline and Accept. An
+ * invite's Accept joins it, its Decline takes it off your list (a 50 v 50 party's seat for you is a "+" again); a request's make you
+ * friends or turn it down.
  */
-export function InviteToast() {
+export function FriendToast() {
   useFriends();
-  const toast = inviteToast();
-  const inv = toast && toast.expiresAt > Date.now() ? toast : null;
+  const toast = friendToast();
+  const n = toast && (toast.kind === "request" || toast.inv.expiresAt > Date.now()) ? toast : null;
   // (On screen now: it counts as shown, and goes after FRIENDS.toastMs. Waiting for this page, it hadn't.)
+  const key = n ? (n.kind === "invite" ? `${n.inv.from}:${n.inv.at}` : `r:${n.req.id}:${n.req.at}`) : null;
   useEffect(() => {
-    if (inv) toastOnScreen(inv);
-  }, [inv?.from, inv?.at]);
-  if (!inv) return null;
+    if (n) toastOnScreen(n);
+  }, [key]);
+  if (!n) return null;
+  const invite = n.kind === "invite";
+  const who = invite ? { name: n.inv.name, uid: n.inv.from } : { name: n.req.name, uid: n.req.id };
+  const line = invite ? "invited you" : "wants to be friends";
+  const decline = () => (invite ? dismissInvite(n.inv) : answerFriend(n.req.id, false)).catch(hideToast);
+  const accept = () => (invite ? joinInvite(n.inv) : void answerFriend(n.req.id, true).catch(hideToast));
   return (
-    <div class="fr-toast" role="status" aria-label={`${inv.name} invited you`}>
+    <div class="fr-toast" role="status" aria-label={`${who.name} ${line}`}>
       <div class="fr-toast-text">
         <strong>
-          <PlayerName name={inv.name} uid={inv.from} /> invited you
+          <PlayerName name={who.name} uid={who.uid} /> {line}
         </strong>{" "}
-        <span>to {inviteWhat(inv.kind)}</span>
+        <span>{invite ? `to ${inviteWhat(n.inv.kind)}` : "Friend request"}</span>
       </div>
       <div class="fr-toast-actions">
-        <FdButton class="small" onClick={() => void dismissInvite(inv).catch(hideToast)}>
+        <FdButton class="small" onClick={() => void decline()}>
           Decline
         </FdButton>
-        <FdButton primary class="small" onClick={() => joinInvite(inv)}>
+        <FdButton primary class="small" onClick={accept}>
           Accept
         </FdButton>
       </div>

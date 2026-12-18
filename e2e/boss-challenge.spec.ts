@@ -1328,7 +1328,7 @@ test("challenging Timber in an admin's town: his own intro (his line, the log ca
   expect(errors).toEqual([]);
 });
 
-test("challenging Boingo in the town (Nov 6): into his Funhouse, the default intro on his carnival mat (his line, the table pops in, his attack, the flash and the wipe), the battle; Leave back where you stood", { tag: "@phone-only" }, async ({ page }) => {
+test("challenging Boingo in the town (Nov 6): into his Funhouse, his own intro on his carnival mat (Dec 17: his line, the table drops and bounces in, his attack, the flash and the wipe), the battle; Leave back where you stood", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -1350,9 +1350,11 @@ test("challenging Boingo in the town (Nov 6): into his Funhouse, the default int
   for (const [c, r] of [atLine.you, atLine.boss]) expect(c >= 9 && c <= 14 && r >= 9 && r <= 14, `${c},${r} on the mat`).toBe(true);
   expect(atLine.boss[0]).toBeLessThan(atLine.you[0]);
   expect(atLine.facing).toEqual({ you: -1, boss: 1 });
-  expect(introOf("clown")).toMatchObject({ custom: false, line: BOSS_INTROS.clown!.line });
+  expect(introOf("clown")).toMatchObject({ custom: true, line: BOSS_INTROS.clown!.line });
   await shot("boingo-line");
-  await expect.poll(async () => (await intro(page))?.table, { message: "the table pops in", intervals: [50] }).toBe(true);
+  // (His own, Dec 17: the table drops in from over the mat and bounces before it settles.)
+  await expect.poll(async () => ((await intro(page)) as { lift?: number } | null)?.lift ?? 0, { message: "the table drops and bounces in", intervals: [20] }).toBeGreaterThan(0);
+  await expect.poll(async () => (await intro(page))?.table, { message: "the table is in", intervals: [50] }).toBe(true);
   // (You both step back clear of the stools, about his table's middle: halfway between his mat's marks, column 11.5.)
   const r = atLine.you[1];
   await expect

@@ -10,7 +10,7 @@
  */
 import { canvas, inEllipse, inPoly, roundLight, toGrid, type Canvas } from "../paint.ts";
 import { lazyAnim, lazyParts, type Anim, type Character, type Part, type Speck } from "../sprite.ts";
-import { SQUARE, type Pt } from "./common.ts";
+import { SQUARE, hitAnims, type Pt } from "./common.ts";
 
 export const BOOK_PALETTE: Record<string, string> = {
   k: "#1a1420", // outline
@@ -249,4 +249,40 @@ export const RECLUSE_BOOK: Character = {
   palette: BOOK_PALETTE,
   parts: PARTS,
   anims: fx,
+};
+
+/**
+ * A slam of his book on a king's square (his attack on a king: the God King's Last Stand, the loss screen; Dec 17): a ring of air
+ * bursting off the king (`W`, fading to `K`), page dust flying out (`A`, `C`), and a torn scrap of a page tumbling away from his side.
+ * `hitH<L|R>` at its head, `hitL<L|R>` at its chest, by turns. Drawn in, whole, fading; each about 200 ms, ending empty.
+ */
+function slammed(y: number, step: 0 | 1 | 2): Speck[] {
+  const out: Speck[] = [];
+  const r = 3 + step * 3;
+  for (let a = 0; a < 16; a++) {
+    if (step === 2 && a % 2) continue;
+    const ang = (a / 16) * Math.PI * 2;
+    out.push([Math.round(16 + Math.cos(ang) * r), Math.round(y + Math.sin(ang) * r * 0.6), step === 0 ? "W" : step === 1 ? (a % 2 ? "W" : "A") : "K"]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2 + 0.4;
+    const d = r + 2 + (i % 3);
+    if (step === 0 && i % 2) continue;
+    out.push([Math.round(16 + Math.cos(ang) * d), Math.round(y + Math.sin(ang) * d * 0.6 - step), i % 3 ? "A" : "C"]);
+  }
+  // (The scrap of page: three pixels, flying off away from him, turning as it goes.)
+  const sx = 20 + step * 3;
+  const sy = y - 4 - step * 2;
+  out.push(...((step === 1 ? [[sx, sy, "5"], [sx + 1, sy, "6"], [sx, sy + 1, "7"]] : [[sx, sy, "5"], [sx, sy + 1, "6"], [sx + 1, sy + 1, "7"]]) as Speck[]));
+  return out;
+}
+export const PAGE_HIT: Character = {
+  id: "recluse-page-hit",
+  name: "A slam of the Hidden Boss's book on a king",
+  w: SQUARE,
+  h: SQUARE,
+  foot: [16, 31],
+  palette: BOOK_PALETTE,
+  parts: {},
+  anims: { ...hitAnims([["H", 12]], slammed), ...hitAnims([["L", 20]], slammed) },
 };
