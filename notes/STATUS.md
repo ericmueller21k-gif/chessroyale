@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:20 UTC
+- #1478 (Sawyer's room) RED, real: town-leave.spec.ts:236 "a boss's challenge from the town…" (an eric.md GUARD) waits for "Leave the town square?" → Boss Battle /boss. With his room, Sawyer's Challenge alone asks "Challenge Sawyer?" → Fight and plays his intro in place; he was the last town boss without an intro, so the old path is gone for every boss. The rule (boss challenges don't ask "Leave Chess Town?") still holds. ASKED ERIC to OK updating the guard test to: Challenge alone → "Challenge Sawyer?" → Fight, no "Leave Chess Town?" dialog, the intro starts. #1478 and #1492 (stacked) hold until then; #1476 unaffected.
+
 ## Dec 18, 03:16 UTC
 - #1508 round-2 delta: NO blockers; 1 should-fix (S-a: a device back while the job was full stays idle when the job later goes short but not empty, so a lone answer fails closed in a rest), 5 nits. Mutation-checked. MY CALL: S-a is no worse than main (there the dropped device never returns either), so #1508 merges on its own green full suite with 0 flaky; S-a, N-1 (cap test), N-3 (mayReturn skips benched/unchecked), N-4 if trivial, N-5 (docs) go to follow-up branch claude/fairplay-judge-topup: helper (Opus xhigh, alone). Full lane: it gets its own independent review.
 
