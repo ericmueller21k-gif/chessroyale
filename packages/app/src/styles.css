@@ -20882,10 +20882,16 @@ img.qicon {
 .sq-strip-chip .sq-clock {
   font-size: 11px;
 }
-/* (A phone (Dec 17): the names grow with the chips, 9 px at 360 to 11 at 430 and up, the same share of a chip's width, never cut.) */
+/* (A phone (Dec 17): the names grow with the chips, 9 px at 360 to 11 at 430 and up, the same share of a chip's width, never cut. The
+   chip's padding gives back the 2 px a bigger name adds, so the strip is no taller than with 9 px names and the turn order under the
+   board keeps its sixth whole row at 428 × 746.) */
 @media (max-width: 899px) {
   .sq-strip-name {
     font-size: clamp(9px, 2.5vw, 11px);
+  }
+  .sq-strip-chip {
+    padding-top: 1px;
+    padding-bottom: 2px;
   }
 }
 .sq-strip-chip .sq-clock b {
