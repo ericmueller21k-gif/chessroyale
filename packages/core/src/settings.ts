@@ -2,6 +2,7 @@
  * Every tunable in HunChess lives here, so playtest changes never
  * touch game code. Starting values come from buildspec.md.
  */
+import type { ChallengeId } from "./challenges.ts";
 import type { RideId } from "./crates.ts";
 
 export type ScoreCarry = "reset" | "carry";
@@ -529,6 +530,11 @@ export interface Settings {
    * finds, the bubble grace). Unset: every other mode scores as before.
    */
   crowdScoring?: CrowdScoring;
+  /**
+   * Match challenges (Eric, Dec 18; challenges.ts, docs/areas/match-challenges.md): this match's three by id, the mandatory one first.
+   * Set by a solo boss battle's start (`matchChallenges`); kept with the battle, so a resumed one keeps its three.
+   */
+  matchChallenges?: readonly ChallengeId[];
 }
 
 /**

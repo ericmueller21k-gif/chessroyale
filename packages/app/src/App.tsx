@@ -15,6 +15,7 @@ import { exitFor, exitMatch, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { LeftHow } from "@chessroyale/chess";
+import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
 import { FriendsLayer, HomeScreen } from "./screens/Home.tsx";
 import { QuestsLayer } from "./components/QuestsOverlay.tsx";
@@ -73,6 +74,7 @@ import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, unlimitedSwitch } from "./test-switches.ts";
+import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
@@ -1860,7 +1862,7 @@ export function App() {
    * bots first, and a raid has 49 of them in the crowd with a boss matched to you. Boss alone: you against the boss
    * picked from the menu, at once.
    */
-  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean } = {}) => {
+  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; /** Match challenges (Dec 18; docs/areas/match-challenges.md): three by a seed or by ids, in a boss battle alone. */ matchChallenges?: MatchChallengesOption; /** Told the challenges' result once, at the battle's end. */ onChallenges?: (r: ChallengeResult) => void } = {}) => {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
@@ -1889,7 +1891,11 @@ export function App() {
     const child = testParams().get("form") !== "adult" && testParams().get("phase") !== "2";
     // (`waiting`: a random boss, never the Hidden Boss.)
     const random = opts.waiting ? { bossId: "", bossHidden: false } : {};
-    const m = new SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random }, practiceOn(), fill);
+    // (Match challenges, Dec 18: the start's, or the test switch's `?challenges=`, in a boss battle alone; the seed's pick fixed now.)
+    const asked = mode === "raid" && !fill && !opts.waiting ? (opts.matchChallenges ?? challengesSwitch()) : null;
+    const challenges = asked ? { matchChallenges: challengeIds(asked) } : {};
+    const m = new SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random, ...challenges }, practiceOn(), fill);
+    m.onChallenges = opts.onChallenges ?? null;
     // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)
     if (opts.waiting) {
       waitingBattles.add(m);
