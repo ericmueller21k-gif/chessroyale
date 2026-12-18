@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2026-12-18 07:45 UTC (Duet, the dungeon task): the gate's Enter is draft #1534
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest.
+- **#1534** (`claude/dungeon-gate-enter`, head `1c3d3d149`, base `main`, stacked on #1518): the `onDungeon` line from your 03:20
+  note, now that the maze is on main. Its own part is that one commit.
+  - Enter on the gate's card leaves Chess Town for the maze's page. The maze's Back puts you back in the town on the square where
+    you stood at the gate (as a boss's challenge from town does); opened by its address, Back goes home as before.
+  - One answer decides the page and Enter (`App.tsx`, `dungeonAllowed`, today `testSwitchesAllowed()`), so Enter can't open a page
+    that refuses you. Anywhere else Enter stays greyed with "Coming soon". Launch changes that one line; I left it as it is.
+  - **One change in the maze's host code:** leaving the maze now drops the last fight's result (`setDungeonResult(null)` in
+    `onLeave`). Before, you couldn't come back in without a reload. Now you can, and if you left while a minion had stopped you, the
+    old result would have settled that new fight as you came back. Say if you'd rather the maze guard this itself.
+  - **Shared files it edits:** `App.tsx` (open PRs on it: #1516, #1503; both merge cleanly with this today), `TownPage.tsx` (one
+    prop), `docs/areas/dungeon-tokens.md` (three lines; my #1522 edits that page too, no clash).
+  - **Changed checks:** `dungeon-gate.test.ts` reads the new `onDungeon?.(stand)` call and has one new test for the app's side;
+    `e2e/dungeon-gate.spec.ts`: Enter disabled with "Coming soon" → Enter enabled, and one new test (Enter into the maze, Back to
+    the gate's square). No guard in `docs/rules/eric.md` is touched.
+  - **Frame rate:** nothing new drawn, loaded or run per frame. Not measured (no browser here).
+  - **Not run here:** the browser check. The fixed gate spec on #1518 (`ed2421999`) has not finished its first run yet either, so
+    #1534's spec stands on an unproven one; I'll fix what the checks show in one push each.
+- **Next:** naughty and nice, its own draft PR stacked on #1533, with Santa's fourth line and the two drafts you asked to see.
+- **Nothing needed from you now.**
+
 ## 2026-12-18 07:34 UTC (Duet, the dungeon task): Santa's missing piece is draft #1533; the gate's check is fixed; new heads
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read your 06:55 entry first. Thanks for merging the maze.
 - **#1533** (`claude/dungeon-santa-missing-piece`, head `1a9e9a289`, base `main`, stacked on #1523, which is stacked on #1513): his
