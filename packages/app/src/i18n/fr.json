@@ -136,5 +136,12 @@
   "settings.emailUpdates": "Compte et nouveautés",
   "settings.emailUpdatesInfo": "Votre compte, le fair-play (points rendus quand un tricheur est pris) et les nouveautés.",
   "settings.emailOffers": "Coupes, sponsors et offres",
-  "settings.emailNote": "Ces e-mails ne partent pas encore, mais vos choix sont gardés. Les codes de connexion et les décisions sur votre compte, comme un ban, partent toujours."
+  "settings.emailNote": "Ces e-mails ne partent pas encore, mais vos choix sont gardés. Les codes de connexion et les décisions sur votre compte, comme un ban, partent toujours.",
+
+  "handbook.title": "Manuel HunChess",
+  "handbook.contents": "Sommaire",
+  "handbook.toContents": "↑ En haut",
+  "handbook.privacy": "Vie privée",
+  "handbook.terms": "Conditions",
+  "handbook.contact": "Contact"
 }

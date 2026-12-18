@@ -19,6 +19,8 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | Shop | Boutique | |
 | crate | caisse | |
 | Handbook | Manuel | "Manuel HunChess" |
+| Contents | Sommaire | its link back up: "↑ En haut" ("↑ Sommaire" ran wider) |
+| Privacy policy / Terms of service | Vie privée / Conditions | |
 | Settings | Options | "Réglages" ran wider than "Settings" |
 | Profile | Profil | |
 | Play with friends | Entre amis | |
@@ -99,5 +101,5 @@ on-screen guard passes, these are the French:
 ## How it was checked
 
 Settings, at every key size, French against English: every text element's box measured (width, height, overflow). After the changes
-above none is wider or taller than its English. Core's guard (`e2e/languages.spec.ts`, phone project) passed for French. The queue has
+above none is wider or taller than its English. Core's guard (`e2e/languages.spec.ts`, phone project: Settings and the Handbook at every key size) passed for French. The queue has
 no scene to open yet, so its strings are checked by character count only.
