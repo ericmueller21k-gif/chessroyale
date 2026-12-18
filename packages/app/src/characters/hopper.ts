@@ -19,7 +19,7 @@
 import { canvas, inEllipse, inPoly, roundLight, toGrid, type Canvas } from "./paint.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { moved } from "./attack-frame.ts";
-import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 export const HOPPER_PALETTE: Record<string, string> = {
   k: "#1b150e", // outline
@@ -1117,7 +1117,7 @@ export const HOPPER: Character = {
   palette: HOPPER_PALETTE,
   halo: "#2a2a20",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, leapfrog, carrotPatch, raceWon, raceLost },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), leapfrog, carrotPatch, raceWon, raceLost },
 };
 
 /**

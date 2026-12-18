@@ -161,10 +161,14 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `Coin` (components/Coin.tsx: a king's head on a boss-token-style gold coin, Nov 17), in the top bar, price pills and Buy buttons. **The Mythic Crate** (`MythicCrateArt`: purple and black, gold crown, the HunChess crate's glint tinted lilac;
   each of the bundle's crates `SHOP.bundleMythicChance` likely, with purchases) rolls since Nov 27: see "The Mythic Crate" below.
   `BossCrateArt({ boss })` lays a boss's token over the seal (for the inventory, not wired there yet).
-- **Crates** (`core/crates.ts`): two series, **Beta Crate · Series 001** (listed first; it ships in batches, the plan
+- **Crates** (`core/crates.ts`): three series, **Beta Crate · Series 001** (listed first; it ships in batches, the plan
   is in the history: complete since Oct 14, 28 items: the Classics, the secret agent, the pirate, the ninja and a
   one-off Smiley Face) and
-  **Winter Crate · Series 1**. Each lists its items once; an item's tier says where it is.
+  **Winter Crate · Series 1**, and **Spring Crate · #1** (Dec 17, [the note](../decisions/2026-12-17-spring-crate.md)): Winter's odds, its tiers in
+  Easter eggs, 17 items (3, 2, 2, 4, 3, 3). It is `only`: its items are in no other crate, so not in the Mythic or Forge Crate. Its Carrot
+  Sword rolls its own colors (`CARROT_COLORS`, odds in `SPRING_CRATE.carrot`; `ownColors`), which `rollCrate`, `cleanLook`, admin copies and
+  the drawing all keep. The Shop sells it (`spring`, the sixth card), so the bundle and the bonus crate can give it.
+  Each lists its items once; an item's tier says where it is.
   Every drop rolls three things independently:
   1. **its tier**, which decides the item: the opening strip lands on a tier's box (Common to Epic, color-coded:
      Winter's presents, Beta's supply boxes), which opens to one of that tier's items evenly, or on **Transcendent** (called
@@ -228,6 +232,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Smile, Wink, Tongue, Cool, Surprised, Laughing) comes from its seed (`smileyExpression`, its own stream; never stored); `itemName(it)`
   names it ("Smiley Face · Wink") on the reveal card, the locker tile and its label, the delete dialog and the profile; `stackKey` keeps
   each expression its own stack.
+- **Spring Crate #1's magician and garden items** (Dec 17; [2026-12-17-spring-crate-magic.md](../decisions/2026-12-17-spring-crate-magic.md)): the Magician's Staff plays the Candy Cane's strand through the same code (`strandRound`, `strandParts`; tips in its first color, the light in its second), Rabbit in a Hat's rabbit ducks and pops up (`ia-peek`, 7 s) and Puddles' Watering Hose squirts three drops (`ia-squirt`, 8 s). All three play in Chess Town (`TOWN_ITEM_FRAMES`). Tests: core `spring-magic.test.ts`.
 - **The locker's speed** (Nov 27; [2026-11-27-locker-speed.md](../decisions/2026-11-27-locker-speed.md); `LOCKER_ART`): each item's drawing is
   kept for the session as its markup (`components/item-art-cache.ts`; ids renamed per copy) once drawn; the locker's cells (`ItemArt kept later`)
   in view draw before the first paint, the rest a slice a frame; off-screen ones skip rendering (`.locker-art`: `content-visibility` with 16 px of

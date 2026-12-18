@@ -10,7 +10,7 @@ import { canvas, ellipse, inEllipse, inPoly, roundLight, shade, toGrid, type Can
 import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
-import { lazyAnim, partsOnUse } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim, partsOnUse } from "./sprite.ts";
 
 export const CLOWN_PALETTE = {
   k: "#150c11", // outline, seams
@@ -645,7 +645,7 @@ export const CLOWN: Character = {
   palette: CLOWN_PALETTE,
   halo: "#2a2630",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, pieThrow, funhouse },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), pieThrow, funhouse },
 };
 
 /** The part of him a portrait shows (hat to ruff), in frame pixels. */
