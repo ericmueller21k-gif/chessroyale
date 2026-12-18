@@ -59,16 +59,28 @@ async function open(page: Page) {
 }
 /**
  * Waits (each frame, not expect.poll's growing gaps: a run covers a square in about a tenth of a second) until your column (`axis` 0) or
- * row (1) is at least `n` squares from `from`'s.
+ * row (1) is at least `n` squares from `from`'s. Its `drawnMs` are the page's drawn time, not the wall's: each gap between frames counts
+ * for at most a second. (Dec 18, PR #1477's run: the phone page drew no frame for about 10 s just as the run began. Your square is
+ * written in a drawn frame, so none showed it moving, and the first frame after put you 30 squares on, at the run's end ("no run 1 from
+ * 36,28 (at 12,28)"). The game can't show a run while the device draws nothing, as with a power's beat: 2026-12-13-scene-stalls.md.)
  */
-const ranOn = (page: Page, from: readonly number[], axis: 0 | 1, n: number, timeout = 10_000) =>
+const ranOn = (page: Page, from: readonly number[], axis: 0 | 1, n: number, drawnMs = 10_000) =>
   page.waitForFunction(
-    ([f, a, k]) => {
+    ([f, a, k, ms]) => {
+      const w = window as unknown as { __ranOn?: { at: number; drawn: number } };
+      const now = performance.now();
+      const t = (w.__ranOn ??= { at: now, drawn: 0 });
+      t.drawn += Math.min(now - t.at, 1000);
+      t.at = now;
       const v = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!.dataset.you!.split(",").map(Number);
-      return Math.abs(v[a]! - f[a]!) >= k;
+      const ran = Math.abs(v[a]! - f[a]!) >= k;
+      if (ran || t.drawn > ms) delete w.__ranOn;
+      if (!ran && t.drawn > ms) throw new Error(`not in ${Math.round(t.drawn)} ms of frames`);
+      return ran;
     },
-    [from, axis, n] as const,
-    { polling: "raf", timeout },
+    [from, axis, n, drawnMs] as const,
+    // (No wall-clock limit of its own: the test's timeout is the cap if the page never draws again.)
+    { polling: "raf", timeout: 0 },
   ).catch(async (e) => {
     throw new Error(`no run ${n} from ${from} (at ${(await you(page)).join(",")}): ${String(e).split("\n")[0]}`);
   });

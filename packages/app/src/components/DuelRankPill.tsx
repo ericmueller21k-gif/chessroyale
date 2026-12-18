@@ -6,11 +6,22 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RankEmblem } from "./RankEmblem.tsx";
 import { Sheet } from "./Sheet.tsx";
 
-/** A 1 v 1 rank as a small pill in its tier's color: "Gold II – 45", "Transcendent – 120", "Placement 2/5". */
+/**
+ * A 1 v 1 rank as a small pill in its tier's color: "Gold II – 45", "Transcendent – 120", "Placement 2/5". The points are their own span, so
+ * a narrow strip can drop them and give the name the room (Dec 17, styles.css `.dv-rank-pts`); the text is the same everywhere.
+ */
 export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?: string }) {
+  const cut = rank.label.lastIndexOf(" – ");
   return (
     <span class={`dv-rank ${cls}`} style={{ "--rank": rank.color }}>
-      {rank.label}
+      {cut < 0 ? (
+        rank.label
+      ) : (
+        <>
+          {rank.label.slice(0, cut)}
+          <span class="dv-rank-pts">{rank.label.slice(cut)}</span>
+        </>
+      )}
     </span>
   );
 }
