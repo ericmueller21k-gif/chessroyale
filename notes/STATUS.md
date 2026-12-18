@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:40 UTC
+- ERIC (02:36): "All sessions can run for 28 more minutes then shut off all but 2." At about 03:03, keep only the token maze (session_01JuCWRtUuFg6hVhVtyknxS5) and challenges (session_01JuCWRrU46rzEURuDpEN33S); after that, at most 2 helpers at once until Eric says otherwise. Told the #1508 delta, locker fix, Cyrillic font and ru helpers to push and report by 03:00. Reminder set for 03:03.
+- ERIC: "Fuck the dice I meant the maze yea lol": no dice switch. The maze stays as built.
+- Archived es (claude/i18n-es 0fbf516b), de (claude/i18n-de 67ac1fa3; Back, Dark, Exit stay English) and pt-BR (claude/i18n-pt-br 0edf9e2e; Back, Soon, Dark, Music, HELP stay English). Their PRs open after #1515 merges; bodies still to write. All are waiting on Eric's length-rule answer.
+
 ## Dec 18, 02:34 UTC (real clock; the entries labeled 02:35 to 03:05 below were written before this, their labels ran ahead)
 - Check-in: CI still starved (main 9f117673 queued since 02:14; 36 runs queued, 3 running). Nothing merged: no PR has a finished green e2e but Duet's stills draft #1499.
 - Duet: minions draft #1513 (gingerbread-man, little-snowman, little-reindeer; snowman's roster id abominable-snowman). Answered in to-duet.md (0451b30e7): reuse existing king attacks, no new art; the maze places them (600 to 1200; snowman 1800); dark nose stays (red reads as Rudolph); no sounds yet; no server save yet; Duet confirms Santa with Eric. #1499 closes unmerged once Duet says its pictures are kept.
