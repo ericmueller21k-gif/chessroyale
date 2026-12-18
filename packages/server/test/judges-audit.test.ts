@@ -709,11 +709,16 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
       const tried = [...t.tried];
       expect(tried.length).toBeGreaterThan(2);
       for (const id of L.ids) back(L, id);
-      expect([...t.judges].sort()).toEqual([...tried].sort());
+      // (Back on it only while it's short of judges: the first two back that were given it. Before, every device back was on it again,
+      // each recomputing the job: round 2 of the review, S1.)
+      const first = L.ids.filter((id) => tried.includes(id)).slice(0, 2);
+      expect(t.judges).toEqual(first);
       for (const id of tried) await L.answerLate(id);
       L.serve();
       expect(t.done).toBeDefined();
-      expect(t.judges).toHaveLength(2);
+      expect(t.judges).toEqual(first);
+      // (The others' answers, come while it had its judges or after it settled, aren't heard.)
+      for (const id of tried.filter((x) => !first.includes(x))) expect(t.reports[id]).toBeUndefined();
       expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
       expect(L.core.record.unaudited).toBeUndefined();
     });
@@ -754,6 +759,91 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
       expect(L.core.record.unaudited).toBeUndefined();
     });
 
+    it("S1 (round 2): a judge that drops, comes back and drops again draws nobody new: back while a replacement has its place, it stays off the job", async () => {
+      // (Before: each return put it on the job again and each drop drew one more device, so a device could cycle until its partner was
+      // drawn beside it, and the two answering first trimmed the honest judge.)
+      const L = ringMatch({ k: 4 });
+      const [job] = await L.judgeNext((judges) => judges);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const [a] = job!.judges as [string, string];
+      L.advance(1_000);
+      L.core.disconnect(a);
+      expect(t.judges).toHaveLength(2);
+      expect(t.judges).not.toContain(a);
+      const tried = [...t.tried];
+      expect(tried).toHaveLength(3);
+      const replaced = L.core.record.judges!.stats.replaced;
+      const given = L.last(a, "judge")!.now;
+      for (let i = 0; i < 3; i++) {
+        L.advance(500);
+        back(L, a);
+        expect(t.judges).not.toContain(a);
+        // (Not sent the job again, and its answer, from before it dropped, isn't heard.)
+        expect(L.last(a, "judge")!.now).toBe(given);
+        await L.answerLate(a);
+        expect(t.reports[a]).toBeUndefined();
+        L.core.disconnect(a);
+      }
+      expect(t.tried).toEqual(tried);
+      expect(L.core.record.judges!.stats.replaced).toBe(replaced);
+      for (const id of [...t.judges]) await L.answerLate(id);
+      L.serve();
+      expect(t.done).toBeDefined();
+      expect(t.judges).not.toContain(a);
+      expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
+      expect(L.core.record.unaudited).toBeUndefined();
+    });
+
+    it("S1 (round 2): a judge back while a replacement had its place gets the job again once nobody else is on it, in the window it had", async () => {
+      const L = ringMatch({ k: 3 });
+      const [job] = await L.judgeNext((judges) => judges);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const [a, b] = job!.judges as [string, string];
+      const c = L.ids.find((id) => !job!.judges.includes(id))!;
+      L.advance(1_000);
+      L.core.disconnect(a);
+      expect([...t.judges].sort()).toEqual([b, c].sort());
+      back(L, a);
+      expect(t.judges).not.toContain(a);
+      const window = t.sent[a];
+      L.advance(1_000);
+      for (const id of [b, c]) L.core.disconnect(id);
+      // (Before: it waited out the windows with a here but never given the job, then failed it closed for all three.)
+      expect(t.judges).toEqual([a]);
+      expect(t.sent[a]).toBe(window);
+      expect(L.last(a, "judge")!.now).toBe(L.now);
+      expect((L.last(a, "judge")!.jobs as JudgeJob[]).map((j) => j.id)).toEqual([job!.id]);
+      back(L, b);
+      expect(t.judges).toEqual([a, b]);
+      for (const id of [a, b]) await L.answerLate(id);
+      L.serve();
+      expect(t.done).toBeDefined();
+      expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
+      expect(L.core.record.unaudited).toBeUndefined();
+    });
+
+    it("N3 (round 2): the third device of a dispute answering on the job's own id isn't heard: its answer is a second opinion", async () => {
+      const L = ringMatch({ k: 3 });
+      let liar: string | undefined;
+      const [job] = await L.judgeNext((judges) => {
+        liar = judges[0];
+        return [];
+      }, (r, judge) => (judge === liar ? flat(r) : r));
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const third = t.refereeBy!;
+      expect(third).toBeDefined();
+      const m = L.last(third, "judge")!;
+      const ref = (m.jobs as JudgeJob[]).find((j) => j.id.endsWith("~ref"))!;
+      const plain = { ...ref, id: job!.id };
+      L.core.message(third, { t: "judged", key: m.key, id: plain.id, report: await runJudgeJob(honest, plain) });
+      expect(t.reports[third]).toBeUndefined();
+      expect([...t.judges].sort()).toEqual([...job!.judges].sort());
+      L.serve();
+      expect(t.done).toBeDefined();
+      L.core.message(third, { t: "judged", key: m.key, id: plain.id, report: await runJudgeJob(honest, plain) });
+      expect(t.reports[third]).toBeUndefined();
+    });
+
     it("2: the board's own people who were never given the job (they never judge) fail closed too, not only its silent judges", async () => {
       const L = ringMatch({ k: 2, bystanders: 1 });
       const [job] = await L.judgeNext(["p1", "p2"]);
@@ -767,6 +857,18 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
       // (Not counted as a judge whose job went unchecked: JudgesRecord.unchecked.)
       expect(L.core.record.judges!.unchecked?.["v1"]).toBeUndefined();
       expect(L.core.record.unvouched).toBeUndefined();
+    });
+
+    it("N2 (round 2): one of the board's people with no pick in the job (nothing of theirs was scored) isn't marked", async () => {
+      // (p3's pick doesn't go in: an illegal move.)
+      const L = ringMatch({ k: 2, bystanders: 1, timed: true, pick: (best, id) => (id === "p3" ? "a1a1" : best[best.length - 1]!) });
+      const [job] = await L.judgeNext(["p1", "p2"]);
+      const sj = L.core.record.scoreRequest!.jobs.find((j) => j.boardId === L.core.record.judges!.tasks![job!.id]!.boardId)!;
+      expect(sj.humanPicks).toHaveProperty("p3", null);
+      L.advance(15_000 + 100);
+      expect(L.core.record.judges!.stats.fallback).toBe(1);
+      for (const id of ["p1", "p2"]) expect(unauditedFor(L.core.record, id)).toBe("nobody could score a job it was given");
+      expect(unauditedFor(L.core.record, "p3")).toBeUndefined();
     });
 
     it("4: a board nobody could score builds no fair-play case: its picks all scored the same", async () => {

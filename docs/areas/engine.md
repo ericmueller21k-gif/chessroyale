@@ -66,7 +66,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
   before). Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone, or nobody scored one (or, in a
-  friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18). **One answer alone** (its partner past the
+  friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18). In a public match with the engine server set up, a job nobody could score unvouches nothing: it marks its players, who see the unaudited line (below). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
   goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
   it first by matching. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting) there's
@@ -74,8 +74,10 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   alone, that board's round building no fair-play case; the match stays vouched (the review of #1194, M1). A partner past its window
   that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). A judge that disconnects drops its jobs
   (`judgeGone`: another device is drawn while one is left). With nobody left to ask, a job waits out the windows of the devices that
-  dropped it (`mayReturn`), one back in its window has it again (`resendJudgeWork`), and a judge past its window is still heard while
-  the job is open, so a blip never settles a job as nobody could (Dec 18, the review of #1508). **The audit** (Dec 3, issue 2):
+  dropped it (`mayReturn`), and a judge past its window is still heard while the job is open, so a blip never settles a job as nobody
+  could (Dec 18, the review of #1508). Either is back on the job only while it's short of judges (`resendJudgeWork`, `judged`), or once
+  nobody else is on it (`settleTask` gives it to one that's here, in its old window). One whose place a replacement took stays off it, so
+  dropping and coming back draws nobody new (its round 2, S1: else a device could cycle until its partner was drawn beside it). **The audit** (Dec 3, issue 2):
   in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
   of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
@@ -92,7 +94,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   while failing or resting (owed first), for the pair; where audits are due, an answer used alone, for every device given the job (the
   silent partner too), a dispute with no verdict, for its two judges and its third device (its delta review 2, S2; a friends' lobby
   is unvouched as before), and a job nobody could score (every device given it silent past its window or gone from the match, none left
-  to ask: every pick the same), for every device given it and the board's own people, judges or not (Dec 18,
+  to ask: every pick the same), for every device given it and the board's own people who picked, judges or not (Dec 18,
   [the decision](../decisions/2026-12-18-flat-rounds-unvouch.md); a friends' lobby is unvouched); that board builds no fair-play case. With no queue (no D1: tests, local runs), a spent day fails closed as these do. Those players are `unaudited`
   (`LobbyRecord.unaudited`, by player, `unauditedFor`): their own results pay as a solo game's and aren't ranked, with their fair-play
   evidence kept, and the results tell them "Our server couldn't check your part of this match, so it pays you as a solo game.";
