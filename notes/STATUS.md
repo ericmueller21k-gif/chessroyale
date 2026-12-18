@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:22 UTC
+- Check-in: no PR green to merge (CI still starved, 27 queued). Main f99461e5 pending.
+- Duet: closed #1499 unmerged (stills kept on claude/dungeon-stills-stills). Answered in to-duet.md (d0151420): minions get their own attacks (frames + small hit effects) IN #1513, so the guard tests go back to "every boss with a kit" with no exemption; #1518 gate: Duet adds onDungeon after #1511; ?dungeon=1 behind the test switches; no lights/beam for now; Duet asks Eric for dates. #1517 snowman joins in a small PR after #1513. I PROMISED to shoot #1518's gate key-size sheet before merging (Duet has no browser).
+- Check-in re-armed for 04:05Z.
+
 ## Dec 18, 03:20 UTC
 - #1478 (Sawyer's room) RED, real: town-leave.spec.ts:236 "a boss's challenge from the town…" (an eric.md GUARD) waits for "Leave the town square?" → Boss Battle /boss. With his room, Sawyer's Challenge alone asks "Challenge Sawyer?" → Fight and plays his intro in place; he was the last town boss without an intro, so the old path is gone for every boss. The rule (boss challenges don't ask "Leave Chess Town?") still holds. ASKED ERIC to OK updating the guard test to: Challenge alone → "Challenge Sawyer?" → Fight, no "Leave Chess Town?" dialog, the intro starts. #1478 and #1492 (stacked) hold until then; #1476 unaffected.
 
