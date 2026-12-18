@@ -66,7 +66,9 @@ test("two players: a request accepted, online in each other's list, the invites 
   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
   // (Online, with what she's doing: she's on a front-door page, Bo's profile.)
   await expect(bo.page.locator(".fr-page .fr-row", { hasText: "Ann Friend" })).toContainText("On the home screen", NEWS);
-  // Ann, still on his profile, hears it in the invite's toast (Dec 18): Close takes it away.
+  // Ann, back on her home (no reload: the app saw her request open), hears it in the invite's toast (Dec 18); Close takes it away.
+  // (Home asks for news every 5 s; a phone's other pages with the 30 s heartbeat.)
+  await ann.page.getByRole("button", { name: "Back" }).first().click();
   const accepted = ann.page.locator(".fr-toast");
   await expect(accepted).toContainText("Bo Friend accepted your friend request", NEWS);
   await expect(accepted).toContainText("You're friends now.");

@@ -220,7 +220,7 @@ export function FriendToast() {
  * Your friend request accepted: "Bo accepted your friend request" over "You're friends now.", then Close and Invite. What Invite did
  * (or why it couldn't) takes the second line's place, so the box keeps its size.
  */
-function AcceptedToast({ friend }: { friend: { id: string; name: string } }) {
+export function AcceptedToast({ friend }: { friend: { id: string; name: string } }) {
   const [note, setNote] = useState<string | null>(null);
   return (
     <div class="fr-toast" role="status" aria-label={`${friend.name} accepted your friend request`}>

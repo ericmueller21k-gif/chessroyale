@@ -32,6 +32,7 @@ import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage } from "./components/Trade.tsx";
+import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
@@ -563,6 +564,12 @@ export const VIEWS: Record<string, () => VNode> = {
   trade: () => tradeScene("trade"),
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),
+  // (Your friend request accepted, Dec 18: the toast over home, as a long name shows it; Invite greyed, nothing to invite to here.)
+  friendAccepted: () => (
+    <FrontFrame page="home" nav={NO_NAV}>
+      <AcceptedToast friend={{ id: "scene-friend", name: "Maximilian Okonkwo" }} />
+    </FrontFrame>
+  ),
   // Scoresheets (Dec 17): the walrus's window, the forge's flow, the item card's plate, the end page's line and popup (scoresheets/scenes.tsx).
   forgeWindow: () => <ForgeWindowScene />,
   forgeWindowGreyed: () => <ForgeWindowScene greyed />,

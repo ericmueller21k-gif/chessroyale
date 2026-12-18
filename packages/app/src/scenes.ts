@@ -62,6 +62,7 @@ export const SCENES: readonly Scene[] = [
   { id: "trade", name: "Friend trade: the trade page", view: "trade" },
   { id: "trade-final", name: "Friend trade: Check your trade", view: "tradeFinal" },
   { id: "trade-gift", name: "Friend trade: a gift", view: "tradeGift" },
+  { id: "friend-accepted", name: "Friends: your request accepted (the toast)", view: "friendAccepted" },
   { id: "forge-window", name: "Forge: the walrus's window", view: "forgeWindow" },
   { id: "forge-window-greyed", name: "Forge: the walrus's window, greyed (nothing to forge)", view: "forgeWindowGreyed" },
   { id: "forge-sword", name: "Forge: the sword, the light building", view: "forgeSword" },
