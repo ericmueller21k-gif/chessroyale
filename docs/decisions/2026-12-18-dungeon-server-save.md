@@ -8,6 +8,7 @@ The calls:
   Only the ids in `DUNGEON_TOKENS.saved` are kept, so an account can't make rows of its own.
 - Newest wins by the device's `savedAt` stamp, held to the server's clock. A tie keeps what's there. A device run with no stamp loses.
 - The device's copy paints first. The server's is taken only on coming in, when it's newer and nothing has been played yet this visit.
-- No fight is stored, because the match is played on the device. A run waiting on one goes as it stood before that move, token returned.
-- Checkpoints only, one request at a time, with leaving sent by `keepalive`. A move never saves.
+- No fight is stored. A run waiting on one goes as it stood before that move, token returned.
+- Checkpoints only, one request at a time. A move never saves.
 - Progress only: nothing that pays, ranks or unlocks reads the table. A guest's run isn't carried to an account, as since Dec 14.
+- The table keeps player data, so the privacy policy gains its line (`account-data.ts`'s rule), and the download and deleting cover it.
