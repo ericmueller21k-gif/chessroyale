@@ -1,20 +1,31 @@
 ## What changed
 
-The token dungeon, an admin-only prototype at `/dungeon-tokens` beside the walking Holiday Dungeon (Eric, Dec 18). A winding Christmas path drawn on the town's 3D engine, with a tray of round piece tokens in the corner (pawn, knight, bishop, rook, queen, king; unlimited for now). Tap a token and the tiles that piece can legally reach glow; tap one and your pawn slides there (a knight hops), using the token. A minion's sight line ends a move on its first tile: the "!", it walks up beside you, and **Fight** starts a solo boss battle (Ginger as the stand-in, at the minion's Maia rating). Back in the dungeon, a win leaves you where you stopped; a loss puts you back where the move started, token refunded. Progress is kept on this device.
+The token maze, the dungeon's movement (Eric, Dec 18: "I'm deciding that this mode is going to be the default mode"), admin-only at
+`/dungeon-tokens` for now. A Christmas maze drawn on the town's 3D engine, with dead ends, snowbanks, fences, ice and presents, and the
+golden present behind a side boss (the Abominable Snowman, Maia 1800 or higher). A tray of round piece tokens with limited counts, plus
+your extra life, sits in the corner. Tap a token and its reachable tiles glow. Tap a tile and your pawn walks there four ways (a diagonal
+as a staircase, a knight as its L), using the token. A minion's sight line ends the walk on the first walked tile it sees, for every
+piece. The minion walks up and **Fight** starts a solo boss battle (Ginger stands in, at the minion's Maia). A win keeps you where you
+stopped. A loss costs the extra life and puts you back with the token returned, and a second loss starts the run over. Presents open
+when a move ends on them: tokens, coal, a lost token or a candy-cane trap. The golden present shows "a boss crate" and grants nothing yet.
+The camera is locked close with fog, and the pixel minimap's fog of war is painted only after a move.
 
-- New: `packages/app/src/dungeon-tokens/` (`rules.ts` pure `reachable` / `route` / `stopOf`, `map.ts`, `state.ts`, `world.ts`, `art.ts`, `DungeonTokens.tsx`, CSS); `DUNGEON_TOKENS` in settings; `App.tsx` shows the page at `/dungeon-tokens` and wires its fights (`startSolo`'s `dungeon` option, "Back to the dungeon").
-- The `matchChallenges` hook is left on `FightAsk` for claude/match-challenges.
-- Docs: `docs/areas/dungeon-tokens.md`, `docs/decisions/2026-12-18-dungeon-tokens.md`.
+- New: `packages/app/src/dungeon-tokens/`: `rules.ts` (pure: `reachable`, `walkOf`, `stopOf`, `sightOf`), `maze.ts` (the maze as one
+  data file), `state.ts` (tokens, life, presents, the fog), `minimap.ts`, `world.ts`, `art.ts`, `DungeonTokens.tsx` (`TokenMaze`, the
+  dungeon's module: `maze`, `onFight`, `result`, `onLeave`). `DUNGEON_TOKENS` in settings.
+- `App.tsx` shows `/dungeon-tokens` and wires its fights (`startSolo`'s `dungeon` option, "Back to the dungeon").
+- Docs: `docs/areas/dungeon-tokens.md` (the API first), `docs/decisions/2026-12-18-dungeon-tokens.md`.
 
 ## Player-visible changes
 
-None outside the admin address `/dungeon-tokens` (shown where the test switches count: admins on the live site).
+None outside the admin address `/dungeon-tokens` (it opens where the test switches count: admins on the live site).
 
 ## Checks
 
-- New: `packages/app/test/dungeon-tokens.test.ts` (15: every piece's tiles, the stop rule, tokens, a fight's result).
-- New: `e2e/dungeon-tokens.spec.ts` (phone and computer: tokens glow, a tap moves you, Jingle stops a rook on his line's first tile, the fight and back). New area in `e2e/areas.json`.
-- New: `e2e/perf.spec.ts`, "the token dungeon on a slow phone…" (`@perf`, phone).
+- New: `packages/app/test/dungeon-tokens.test.ts` (19): the moves, the four-way walk, the stop rule for every piece, the maze (no way
+  around a minion; the golden present behind the snowman), tokens, lives, presents.
+- New: `e2e/dungeon-tokens.spec.ts` (phone and computer). A new area in `e2e/areas.json`.
+- New: `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`, phone).
 - No existing check changed or removed; no guard test touched.
 
 Stills (key-size sheets): branch `claude/dungeon-tokens-stills`, `stills/`.
