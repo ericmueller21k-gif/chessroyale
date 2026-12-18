@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 02:00Z
+- Eric: "start a helper for each lane and crank their asses for an hour each, they stop in one hour". Nine lane-hour helpers (brief notes/briefs/lane-hour.md; stop at start+55 min, report to me): item-builder session_01JuCWRw2WLDQL9AgdXGKZ3k (locker "Not tradeable", stacked on #1500), engine session_01JuCWRrMEKyG4FNF35Bfkxq (xhigh), god-king session_01JuCWRs7DW61jTPjPeCYVYV, characters session_01JuCWRuhmC1dFiGDJPEgdbt, hub session_01JuCWRu6nGGDcC9154C9Z7K, social session_01JuCWRuGyBwTWFpNcjk3CC5, ranked session_01JuCWRtJGnqxcGbpxg2o4QE (xhigh), ops session_01JuCWRvvMW7U4ketZbotHsW (local load test only), fairplay session_01JuCWRte8d854cMAE85ShzM (xhigh). Plus tokens, challenges and the Haiku re-shoot. Usual concurrency caps suspended for this hour by Eric's ask; back after.
+- Each report → open its PR with open-pr.sh (lane per its suggestion; full lane for ranked/fairplay/engine changes to stored data or scoring), then the usual review per lane.
+
 ## Dec 18 01:55Z
 - Duet mailbox (Eric: "so I can stop middle manning"): branch claude/duet-notes (notes only, never merges): to-director.md (Duet writes), to-duet.md (I write), chat/ (Duet's chats with Eric). Read it at each check-in. (First commit carried main's tree by mistake; removed forward in the next commit, no force-push.)
 
