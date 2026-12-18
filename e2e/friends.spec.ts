@@ -70,8 +70,8 @@ test("two players: a request accepted, online in each other's list, the invites 
   // (Home asks for news every 5 s; a phone's other pages with the 30 s heartbeat.)
   await ann.page.getByRole("button", { name: "Back" }).first().click();
   const accepted = ann.page.locator(".fr-toast");
-  await expect(accepted).toContainText("Bo Friend accepted your friend request", NEWS);
-  await expect(accepted).toContainText("You're friends now.");
+  await expect(accepted).toContainText("Bo Friend accepted", NEWS);
+  await expect(accepted).toContainText("your friend request");
   await expect(accepted.getByRole("button", { name: "Invite" })).toBeVisible();
   await shot(ann.page, "accepted-toast");
   await accepted.getByRole("button", { name: "Close" }).click();

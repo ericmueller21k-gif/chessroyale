@@ -217,8 +217,9 @@ export function FriendToast() {
 }
 
 /**
- * Your friend request accepted: "Bo accepted your friend request" over "You're friends now.", then Close and Invite. What Invite did
- * (or why it couldn't) takes the second line's place, so the box keeps its size.
+ * Your friend request accepted: "Bo accepted" over "your friend request" (the invite's "Bo invited you" over "to their 50 v 50 party":
+ * the name keeps the first line's room), then Close and Invite. What Invite did (or why it couldn't) takes the second line's place, so
+ * the box keeps its size.
  */
 export function AcceptedToast({ friend }: { friend: { id: string; name: string } }) {
   const [note, setNote] = useState<string | null>(null);
@@ -226,10 +227,10 @@ export function AcceptedToast({ friend }: { friend: { id: string; name: string }
     <div class="fr-toast" role="status" aria-label={`${friend.name} accepted your friend request`}>
       <div class="fr-toast-text">
         <strong>
-          <PlayerName name={friend.name} uid={friend.id} /> accepted your friend request
+          <PlayerName name={friend.name} uid={friend.id} /> accepted
         </strong>{" "}
         <span class="fr-toast-one" title={note ?? undefined}>
-          {note ?? "You're friends now."}
+          {note ?? "your friend request"}
         </span>
       </div>
       <div class="fr-toast-actions">
