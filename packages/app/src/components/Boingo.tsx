@@ -305,7 +305,7 @@ export const BOINGO_UI = {
     spin: {
       order: 3,
       kit: "ultimate",
-      line: (_kit, m) => SPIN_LINES[hash(m.key) % SPIN_LINES.length]!,
+      line: (_kit, m) => notTwice(SPIN_LINES, m.key, hash(m.key)),
       lineAt: SPIN.lineAt,
       view: spinMoment,
     },

@@ -21,6 +21,7 @@ import { squareXY } from "./GodKing.tsx";
 import { Flight, PIECE_WORD, SoundAt, hash, onComputer, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { STORM_SHORT } from "../refused.ts";
 import { CRITICAL } from "../speech.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * The Stranger's powers on screen (his rules: packages/chess/src/bosses/stranger.ts). Reused, not new (Eric, Oct 14: simple beats
@@ -1787,7 +1788,7 @@ function cycloneView({ boss, moment, t, now, orientation, banner }: MomentProps)
 }
 
 /** His line as the three pieces fly out (`STRANGER_CYCLONE_LINES`), picked by the moment's key, the same everywhere. */
-const cycloneLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_CYCLONE_LINES[hash(m.key) % STRANGER_CYCLONE_LINES.length]!;
+const cycloneLine = (_kit: unknown, m: Pick<Moment, "key">): string => notTwice(STRANGER_CYCLONE_LINES, m.key, hash(m.key));
 /** His line as a fake you took vanishes (`STRANGER_POOF_LINES`), by the event's pick from the seed, the same everywhere. */
 const poofLine = (_kit: unknown, m: Pick<Moment, "pick" | "key">): string => STRANGER_POOF_LINES[(m.pick ?? hash(m.key)) % STRANGER_POOF_LINES.length]!;
 
@@ -1847,7 +1848,7 @@ export function cycloneBoard(boss: Pick<BossView, "crowdSide" | "powers">, momen
 }
 
 /** His line as his hands go out (his own, for this move; `STRANGER_WELL_LINES`), picked by the moment's key, the same everywhere. */
-const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_WELL_LINES[hash(m.key) % STRANGER_WELL_LINES.length]!;
+const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => notTwice(STRANGER_WELL_LINES, m.key, hash(m.key));
 
 export const STRANGER_UI = {
   id: "stranger",

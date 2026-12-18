@@ -253,11 +253,11 @@ export function DashTap({ match }: { match: { boss: BossView | null; phase: { ki
   const bored = !!tl && now >= tl.boredAt && now < tl.upAt;
   useEffect(() => {
     if (!down || !tl) return;
-    if (tl.joke) bossVoice.say(DASH_TAP_JOKE_LINES[hash(key) % DASH_TAP_JOKE_LINES.length]!, `${key}:joke`, CRITICAL);
-    else if (now < tl.upAt) bossVoice.say(DASH_TAP_LINES[hash(key) % DASH_TAP_LINES.length]!, key, NORMAL);
+    if (tl.joke) bossVoice.say(notTwice(DASH_TAP_JOKE_LINES, key, hash(key)), `${key}:joke`, CRITICAL);
+    else if (now < tl.upAt) bossVoice.say(notTwice(DASH_TAP_LINES, key, hash(key)), key, NORMAL);
   }, [down && key]);
   useEffect(() => {
-    if (bored) bossVoice.say(DASH_TAP_BORED_LINES[hash(key) % DASH_TAP_BORED_LINES.length]!, `${key}:bored`, CRITICAL);
+    if (bored) bossVoice.say(notTwice(DASH_TAP_BORED_LINES, key, hash(key)), `${key}:bored`, CRITICAL);
   }, [bored && key]);
   useEffect(() => (shown && typeof document !== "undefined" ? holdDashAway() : undefined), [shown]);
   const ref = useRef<HTMLDivElement>(null);
