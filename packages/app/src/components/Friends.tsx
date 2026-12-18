@@ -14,6 +14,7 @@ import {
   invitePlayer,
   friendToast,
   joinInvite,
+  noticeKey,
   relationTo,
   removeFriend,
   saveFriendSettings,
@@ -176,18 +177,20 @@ const minutesLeft = (inv: InviteEntry, now = Date.now()) => `${Math.max(1, Math.
  * A new invite or friend request, for a moment in a small box at the top right of a front-door page (never over a match; Eric, Nov 16;
  * both kinds alike, Dec 17): the name and what they want on the first line, what it is on the second, then Decline and Accept. An
  * invite's Accept joins it, its Decline takes it off your list (a 50 v 50 party's seat for you is a "+" again); a request's make you
- * friends or turn it down.
+ * friends or turn it down. Your request accepted (Dec 18) shows in the same box with the same two buttons' row: Close, and Invite to
+ * your game (greyed where there's nothing to invite to, as on a profile).
  */
 export function FriendToast() {
   useFriends();
   const toast = friendToast();
-  const n = toast && (toast.kind === "request" || toast.inv.expiresAt > Date.now()) ? toast : null;
+  const n = toast && (toast.kind !== "invite" || toast.inv.expiresAt > Date.now()) ? toast : null;
   // (On screen now: it counts as shown, and goes after FRIENDS.toastMs. Waiting for this page, it hadn't.)
-  const key = n ? (n.kind === "invite" ? `${n.inv.from}:${n.inv.at}` : `r:${n.req.id}:${n.req.at}`) : null;
+  const key = n ? noticeKey(n) : null;
   useEffect(() => {
     if (n) toastOnScreen(n);
   }, [key]);
   if (!n) return null;
+  if (n.kind === "accepted") return <AcceptedToast friend={n.friend} />;
   const invite = n.kind === "invite";
   const who = invite ? { name: n.inv.name, uid: n.inv.from } : { name: n.req.name, uid: n.req.id };
   const line = invite ? "invited you" : "wants to be friends";
@@ -208,6 +211,32 @@ export function FriendToast() {
         <FdButton primary class="small" onClick={accept}>
           Accept
         </FdButton>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Your friend request accepted: "Bo accepted your friend request" over "You're friends now.", then Close and Invite. What Invite did
+ * (or why it couldn't) takes the second line's place, so the box keeps its size.
+ */
+function AcceptedToast({ friend }: { friend: { id: string; name: string } }) {
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <div class="fr-toast" role="status" aria-label={`${friend.name} accepted your friend request`}>
+      <div class="fr-toast-text">
+        <strong>
+          <PlayerName name={friend.name} uid={friend.id} /> accepted your friend request
+        </strong>{" "}
+        <span class="fr-toast-one" title={note ?? undefined}>
+          {note ?? "You're friends now."}
+        </span>
+      </div>
+      <div class="fr-toast-actions">
+        <FdButton class="small" onClick={hideToast}>
+          Close
+        </FdButton>
+        <InviteButton uid={friend.id} onNote={setNote} primary greyed />
       </div>
     </div>
   );
