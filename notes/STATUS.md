@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:20Z
+- #1491 layout done (d365244b0): Squads in the shared frame from 1100 px, standings column only from width ≥ height + 684 (SQ_SIDE); one top/bottom line, equal gaps; boards bigger (1280x800 544 → 704). NOW.squads numbers raised (not an eric.md guard). My call: 900x700 stays on the old layout (as the 50 v 50). Body rewritten (notes/pr-body-squads-frame.md). Helper archived; stills sent to Eric.
+- #1503 fixes in (896812ec): Maia retry/ref-count/drop, desktop side menu, strike via kingCan, nits. Helper now doing Eric's stacked/side-by-side layout.
+- Sleigh-colors helper started: session_01JuCWRrvoB8agK1HzHmr7wi (high).
+
 ## Dec 18 01:15Z
 - #1495 (Spring Crate, full suite) shard 12 red: town-street-render:906 (sharp pawn) failed twice, the two-frame read #1502 fixes. Once #1502 merges, merge main into #1495 for a fresh full run.
 - #1496 conflict (boss-character.test.ts, kept both victory tests; 118 pass), pushed 748d700ac. Merged #1481 (Big Boy/Chandy/Hidden Boss victories), 0 flaky.
