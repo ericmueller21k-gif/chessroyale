@@ -4,7 +4,7 @@ import { ARENA_AUTO_CARD } from "../src/home-art/arena-auto-card.ts";
 import { ARENA_TOWN_BADGE } from "../src/home-art/arena-town-badge.ts";
 import { sceneLayout } from "../src/home-art/layout.ts";
 import { starsFor, townLook, type Sky } from "../src/home-art/looks.ts";
-import { TOWN_PICTURES, pickSky, pickTownPicture, skyAt } from "../src/home-art/town.ts";
+import { TOWN_PICTURES, pickSky, pickSnow, pickTownPicture, skyAt } from "../src/home-art/town.ts";
 
 /**
  * Home's pictures (Eric, Oct 31 and Nov 1; docs/areas/hub.md): Chess Town's button has one of two scenes, picked 50/50 as the page
@@ -246,5 +246,31 @@ describe("the looks keep every pixel of the drawing where it was", () => {
     const colors = (ch: typeof night, k: string) => new Set(ch.anims.idle!.frames.map((fr) => fr.pal?.[k] ?? ch.palette[k]));
     expect(colors(night, "2").size).toBe(2);
     expect(colors(day, "2").size).toBe(2);
+  });
+});
+
+describe("snow on Chess Town's button (Eric, Dec 17)", () => {
+  it("every look of both pictures is snowy only while the town's snow is on (settings.ts SNOW, Central time, or ?snow=1|0), and plain after", () => {
+    // SNOW runs Nov 30 to Feb 27, both days in, by the date in Chicago (CST, UTC-6).
+    const at = (iso: string) => pickSnow("", new Date(iso));
+    expect(at("2026-11-30T05:59:00Z"), "Nov 29, 23:59 in Chicago").toBe(false);
+    expect(at("2026-11-30T06:00:00Z"), "Nov 30, 00:00 in Chicago").toBe(true);
+    expect(at("2027-02-28T05:59:00Z"), "Feb 27, 23:59 in Chicago").toBe(true);
+    expect(at("2027-02-28T06:00:00Z"), "Feb 28 in Chicago").toBe(false);
+    expect(pickSnow("?snow=1", new Date("2027-07-01T12:00:00Z"))).toBe(true);
+    expect(pickSnow("?snow=0", new Date("2026-12-25T12:00:00Z"))).toBe(false);
+    const snowKeys = (ch: Parameters<typeof frameKeys>[0]) =>
+      ch.anims.idle!.frames.map((fr) => frameKeys(ch, fr).flat().filter((k) => k === "=" || k === "-").length);
+    for (const pic of ["A", "B"] as const)
+      for (const sky of ["day", "dusk", "night"] as const) {
+        const plain = townLook(TOWN_PICTURES[pic].ch, sky, false);
+        const snowy = townLook(TOWN_PICTURES[pic].ch, sky, true);
+        for (const n of snowKeys(plain)) expect(n, `${pic} ${sky} plain`).toBe(0);
+        // Snow on the ground (its whole width) and caps on the tops of things, in every frame of the loop.
+        for (const n of snowKeys(snowy)) expect(n, `${pic} ${sky} snowy`).toBeGreaterThan(2 * 110 + 60);
+        // The same picture otherwise: its size and loop, and its windows and lamps still lit at night.
+        expect([snowy.w, snowy.h, snowy.anims.idle!.frames.length]).toEqual([plain.w, plain.h, plain.anims.idle!.frames.length]);
+        if (sky === "night") for (const k of ["Y", "y"]) expect(snowy.palette[k]).toBe(plain.palette[k]);
+      }
   });
 });

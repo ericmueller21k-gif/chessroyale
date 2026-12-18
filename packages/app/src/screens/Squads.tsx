@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
+import { PageLoading } from "../components/PageLoading.tsx";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
-import { squadsVotes, type NetSquadsLobby } from "@chessroyale/chess/squads";
+import { squadsVotes, type NetSquadsLobby, type SquadsPlacement } from "@chessroyale/chess/squads";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
 import { Bracket, Member, SquadTag, StandingsPanel, StandingsStrip, useNow } from "../components/SquadsParts.tsx";
@@ -43,17 +44,30 @@ import { squadsExit, type SquadsActions } from "./squads-exit.ts";
 function SquadsResigned({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
   const r = client.resigned;
   const sq = client.mySquad;
+  const test = !!client.lobby?.test;
+  const bot = sq ? ` A bot plays your seat for the ${squadName(sq.id)}.` : "";
+  // (Nothing moves when the server's answer comes, about a second in (the playtest's item 15, Dec 17: the buttons moved 13 to 16 px): the
+  // record's line holds its room from the first frame, the longest it can be, under "Leaving the lobby…", and "It counts as a loss." is
+  // there hidden until it applies.)
+  const record = (x: { placement: SquadsPlacement; players: number }) => (test ? "Test lobby: nothing goes on your record." : `On your record: ${placementText(x.placement)} of ${x.players} squads.`);
   return (
     <div class="screen results sq-results sq-resigned es-screen">
       <EndHeadline title="You resigned" line="" tone="loss" />
-      <p class="muted left-line">
-        {!r ? "Leaving the lobby…" : client.lobby?.test ? "Test lobby: nothing goes on your record." : `On your record: ${placementText(r.placement)} of ${r.players} squads.`}
-        {sq ? ` A bot plays your seat for the ${squadName(sq.id)}.` : ""}
+      <p class="muted left-line sq-resigned-line">
+        <span class={r ? undefined : "sq-hold"}>
+          {record(r ?? { placement: 5, players: SQUADS.squadCount })}
+          {bot}
+        </span>
+        {!r && (
+          <span>
+            Leaving the lobby…{bot}
+          </span>
+        )}
       </p>
       <div class="trophy resigned" aria-hidden="true">
         <FlagIcon size={56} />
       </div>
-      {r && !client.lobby?.test && <p class="team-result bad">It counts as a loss.</p>}
+      {!test && <p class={`team-result bad${r ? "" : " sq-hold"}`}>It counts as a loss.</p>}
       {/* (Stacked, Play again's place on top: `.es-screen .actions` lays them out bottom-up.) */}
       <div class="actions">
         <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
@@ -66,6 +80,9 @@ function SquadsResigned({ client, actions }: { client: SquadsClient; actions: Sq
     </div>
   );
 }
+
+/** The squads before they form: eight of them, every seat empty (the waiting room's box keeps their size from the start). */
+const EMPTY_SQUADS: { id: number; seats: (string | null)[] }[] = Array.from({ length: SQUADS.squadCount }, (_, id) => ({ id, seats: Array<string | null>(SQUADS.squadSize).fill(null) }));
 
 export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient; onCancel: () => void; onAway?: () => void }) {
   const now = useNow(250);
@@ -118,24 +135,25 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         <i style={{ width: `${(100 * (filled ? size : people.length)) / size}%` }} />
       </div>
       <div class="fd-queue-panel">
-        {squads ? (
-          <div class="sq-squads-grid">
-            {squads.map((sq) => (
+        {/* (The seats and the squads share one box, each drawn in it all along and the other hidden, so the box is the larger of the two and
+            nothing moves when the squads form: Eric's rule, nothing shifts. Before they form, the squads are eight empty ones.) */}
+        <div class={`sq-room${squads ? " formed" : ""}`}>
+          <div class="sq-squads-grid" aria-hidden={squads ? undefined : "true"}>
+            {(squads ?? EMPTY_SQUADS).map((sq) => (
               <div key={sq.id} class={`sq-squad-box${sq.seats.includes(me ?? "") ? " you" : ""}`} style={{ "--sq": squadColour(sq.id) }}>
                 <SquadTag id={sq.id} you={sq.seats.includes(me ?? "")} />
-                <div class="sq-squad-seats">{sq.seats.map((id) => pawn(id))}</div>
+                <div class="sq-squad-seats">{sq.seats.map((id, i) => (id ? pawn(id) : <span key={`e${i}`} class="fd-seat empty" />))}</div>
               </div>
             ))}
           </div>
-        ) : (
-          <div class="fd-seats sq-seats" role="img" aria-label={`${people.length} of ${size} seats filled`}>
+          <div class="fd-seats sq-seats" role="img" aria-hidden={squads ? "true" : undefined} aria-label={`${people.length} of ${size} seats filled`}>
             {Array.from({ length: size }, (_, i) => {
               const ordered = [...people.filter((p) => p.id === me), ...people.filter((p) => p.id !== me)];
-              const p = ordered[i];
+              const p = squads ? undefined : ordered[i];
               return p ? pawn(p.id) : <span key={`e${i}`} class="fd-seat empty" />;
             })}
           </div>
-        )}
+        </div>
         <div class="fd-queue-you">
           <DressedPawn size="card" look={myLook} own />
           <div>
@@ -410,6 +428,17 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
           }}
         />
       )}
+      {/* (Stacked, Play again on top, as on every end screen: `.es-screen .actions` lays them out bottom-up. Right under your rewards,
+          above the table of every squad, the bracket and the tokens (Dec 17, the playtest's item 8: last, they were 290 to 800 px below
+          the screen), as the 50 v 50's Play again sits above its table of everyone.) */}
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
+          Home
+        </button>
+        <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
+          {actions.party ? "Back to your party" : "Play again"}
+        </button>
+      </div>
       <ol class="sq-places">
         {order.map((id) => {
           const sq = lobby.squads.find((s) => s.id === id)!;
@@ -430,15 +459,6 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
       </ol>
       <MyTokens client={client} />
       <Bracket lobby={lobby} mine={mine} />
-      {/* (Stacked, Play again on top, as on every end screen: `.es-screen .actions` lays them out bottom-up.) */}
-      <div class="actions">
-        <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
-          Home
-        </button>
-        <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
-          {actions.party ? "Back to your party" : "Play again"}
-        </button>
-      </div>
     </div>
   );
 }
@@ -447,7 +467,12 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
 export function SquadsScreen({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
   const side = useMedia(SIDE_PANEL);
   const lobby = client.lobby;
-  if (!lobby) return <div class="screen center"><p class="muted">Connecting…</p></div>;
+  if (!lobby)
+    return (
+      <div class="screen">
+        <PageLoading />
+      </div>
+    );
   // You resigned (or are resigning): your record and what next, whatever the lobby does meanwhile.
   if (client.resigning || client.resigned) return <SquadsResigned client={client} actions={actions} />;
   const exit = squadsExit(client, actions);

@@ -1265,6 +1265,72 @@ function defeatLoopOf(stage: RifleStage): Anim {
   };
 }
 
+/**
+ * His victory's pose: the rifle slung on his back, both fists pumped up (`high`: at the top of a pump) or drawn back, his jaws open in a
+ * bellow, his feet on the ground. (Raised, the rifle would reach past his rest: into your pawn's gap on the result screen and past his
+ * box beside the board, Dec 17. A figure keeps its size, docs/rules/eric.md.)
+ */
+const cheer = (high: boolean, p: ChandyPose = {}): ChandyPose => ({
+  ...REST,
+  armN: high
+    ? [
+        [4, -7],
+        [6, -15],
+      ]
+    : [
+        [5, -2],
+        [7, -9],
+      ],
+  handN: "fist",
+  armF: high
+    ? [
+        [-5, -7],
+        [-3, -16],
+      ]
+    : [
+        [-6, -2],
+        [-4, -9],
+      ],
+  eye: "wide",
+  lens: high ? 2 : 1,
+  jaw: high ? 3 : 1,
+  head: [0, high ? -1 : 0],
+  sway: high ? 1 : -1,
+  ...p,
+});
+/**
+ * Victory (Eric, Dec 17: every boss its own celebration): both fists pumped high, his lens flaring, jaws wide in a crocodile's bellow
+ * (`bellow`); two pumps. `victoryLoop` keeps pumping them, silent, the lens glinting at the top. Every stage's rifle stays on his back.
+ */
+function victoryOf(stage: RifleStage): Anim {
+  const lensFlare = (r: number) => (b: Built) => flare([b.lens[0] - 1, b.lens[1] - 1], r);
+  return {
+    loop: false,
+    frames: [
+      frame(stage, 260, cheer(false, { jaw: 1, lens: 1 })),
+      frame(stage, 320, cheer(true), { cue: "bellow", specks: lensFlare(3) }),
+      frame(stage, 140, cheer(false)),
+      frame(stage, 200, cheer(true), { specks: lensFlare(2) }),
+      frame(stage, 140, cheer(false)),
+      frame(stage, 260, cheer(true, { jaw: 2 })),
+    ],
+  };
+}
+function victoryLoopOf(stage: RifleStage): Anim {
+  return {
+    loop: true,
+    frames: [
+      frame(stage, 150, cheer(false, { jaw: 1 })),
+      frame(stage, 220, cheer(true, { jaw: 2 }), { specks: (b) => flare([b.lens[0] - 1, b.lens[1] - 1], 2) }),
+      frame(stage, 150, cheer(false, { jaw: 1 })),
+      frame(stage, 220, cheer(true, { jaw: 2 })),
+      frame(stage, 500, cheer(true, { jaw: 1, lens: 1, sway: 0 })),
+      frame(stage, 120, cheer(true, { jaw: 1, lens: 1, sway: 0, eye: "blink" })),
+      frame(stage, 400, cheer(true, { jaw: 1, lens: 1, sway: 0.5 })),
+    ],
+  };
+}
+
 const MAKERS: Record<string, (stage: RifleStage) => Anim> = {
   idle: idleOf,
   rattled: rattledOf,
@@ -1274,6 +1340,8 @@ const MAKERS: Record<string, (stage: RifleStage) => Anim> = {
   fire: fireOf,
   aim: aimOf,
   stow: stowOf,
+  victory: victoryOf,
+  victoryLoop: victoryLoopOf,
 };
 
 /** The room the rifle needs held out level, fully upgraded: his frame is this much wider on our right (Dash's way). */
@@ -1472,6 +1540,7 @@ export const CHANDY_CUES: Readonly<Record<string, string>> = {
   flash: "three heavy, low alarm pulses",
   blast: "a big energy pop",
   upgrade: "the window: a part clicking on, a rising chord",
+  bellow: "his victory: both fists pumped high, a crocodile's bellow",
   laser: "Dodge's beams: a proton laser firing and holding (Eric's mock-up to come: the sound chandyBeam)",
   crack: "a Dodge hit on your king: a sharp crack (chandyCrack)",
   crackle: "the kill: a crackling energy loop, a beat every half second (chandyCrackle)",
@@ -1509,6 +1578,7 @@ export const CHANDY_SOUNDS: Record<string, SoundName> = {
   flash: "chandyAlarm",
   blast: "chandyBlast",
   upgrade: "chandyUpgrade",
+  bellow: "chandyBellow",
 };
 
 /**

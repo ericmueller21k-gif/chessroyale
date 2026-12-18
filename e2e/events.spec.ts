@@ -224,3 +224,44 @@ test("the pop-up opens by itself on a signed-in account's first home visit of th
   await expect(page.locator(".ev-page h1")).toHaveText("Weekly Cup");
   if (signUp) await expect(page.getByRole("button", { name: "Register" })).toBeVisible();
 });
+
+test("the loading view (Eric, Dec 17): a held Weekly Cup page shows the logo and Loading… in its content area on its own background, and nothing in its frame moves when the page comes", async ({ page }) => {
+  await page.goto("/?nolanding&noevents");
+  await asSignedIn(page, "cuphold");
+  const now = Date.now();
+  const id = eventId();
+  ownEvents.push(id);
+  await localSql(page, `INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 3 * DAY}, 'scheduled', ${now})`);
+  // (The event's own page held until released, its list too, so the page stays loading.)
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(new RegExp(`/api/events/${id}(\\?|$)`), async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/events/${id}?nolanding&noevents`);
+  const view = page.locator(".ev-page .page-loading.shown");
+  await expect(view).toBeVisible();
+  await expect(view.locator(".fd-logo")).toContainText("HunChess");
+  await expect(view.locator(".page-loading-line")).toHaveText("Loading…");
+  // (No fill of its own: the page's background shows through.)
+  expect(await view.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  // (Centered in the content area: under the head, inside the column.)
+  const [v, head, col] = await Promise.all([view.boundingBox(), page.locator(".ev-page .fd-page-head").boundingBox(), page.locator("main.fd-center").boundingBox()]);
+  expect(v!.y).toBeGreaterThanOrEqual(head!.y + head!.height - 1);
+  expect(Math.abs(v!.x + v!.width / 2 - (col!.x + col!.width / 2))).toBeLessThan(2);
+  const frame = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".fd-root > *, .ev-page .fd-page-head, .ev-page .fd-page-head > *")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return [e.className, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ");
+      }),
+    );
+  const before = await frame();
+  const bg = await page.locator(".ev-page").evaluate((e) => getComputedStyle(e).backgroundColor);
+  release();
+  await expect(page.locator(".ev-count strong")).toContainText(":");
+  await expect(page.locator(".page-loading")).toHaveCount(0);
+  expect(await frame()).toEqual(before);
+  expect(await page.locator(".ev-page").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(bg);
+});

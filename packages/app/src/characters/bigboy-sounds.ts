@@ -8,7 +8,7 @@
  */
 import { bandpass, lowpass, noise, osc, render, rng, sine, soft, type Voice, soundCache } from "./synth.ts";
 
-export type BigBoySound = "giggle" | "slurp" | "wail" | "boing" | "crash" | "nom" | "toss" | "clack" | "swish" | "bonk" | "stomp" | "poof";
+export type BigBoySound = "giggle" | "slurp" | "wail" | "boing" | "crash" | "nom" | "toss" | "clack" | "swish" | "bonk" | "stomp" | "poof" | "yay";
 
 /** Noise with its highs rolled off twice: a soft rumble or breath, never a hiss. */
 const murk = (rate: number, cut: number, seed: number): Voice => lowpass(rate, cut, lowpass(rate, cut, noise(seed)));
@@ -58,6 +58,14 @@ const SOUNDS: Record<BigBoySound, (rate: number) => Float32Array> = {
       }
       return env * v(t);
     });
+  },
+  // A cheer (his victory): "ya-aay!", the voice jumping up on the "aa" and sliding down into the "ay", a breathy giggle-bright toddler shout.
+  yay: (rate) => {
+    const pitch = (t: number) => (t < 0.12 ? 430 + 250 * (t / 0.12) : 680 - 160 * Math.min(1, (t - 0.12) / 0.5)) * (1 + 0.03 * Math.sin(2 * Math.PI * 7 * t));
+    // (The vowel: "y" (an ee), opening to "aa", closing again toward "ee" at the end.)
+    const open = (t: number) => (t < 0.1 ? t / 0.1 : t < 0.38 ? 1 : Math.max(0.35, 1 - (t - 0.38) / 0.3));
+    const v = babble(rate, pitch, (t) => 320 + 560 * open(t), (t) => 2300 - 1000 * open(t), 283, 0.35);
+    return render(rate, 0.7, (t) => Math.min(1, t / 0.04) * Math.max(0, 1 - t / 0.7) ** 0.8 * v(t));
   },
   // A slurp of the lollipop: a wet, bubbly suck rising in pitch, then the lips smack.
   slurp: (rate) => {
@@ -145,7 +153,7 @@ const SOUNDS: Record<BigBoySound, (rate: number) => Float32Array> = {
 };
 
 /** Trims each to sit a little under a move's loudness, as the other bosses' do; a soft ceiling keeps the peaks well under its. */
-const LEVEL: Record<BigBoySound, number> = { giggle: 0.117, slurp: 0.323, wail: 0.097, boing: 0.2, crash: 0.164, nom: 0.081, toss: 0.225, clack: 0.375, swish: 0.148, bonk: 0.213, stomp: 0.248, poof: 0.541 };
+const LEVEL: Record<BigBoySound, number> = { giggle: 0.117, slurp: 0.323, wail: 0.097, boing: 0.2, crash: 0.164, nom: 0.081, toss: 0.225, clack: 0.375, swish: 0.148, bonk: 0.213, stomp: 0.248, poof: 0.541, yay: 0.09 };
 
 const cache = soundCache("bigBoy");
 /** The samples for one of his sounds at a sample rate (made once, then reused). Each is 2.8 to 4.2 dB under a move's mean, peaks under half a move's. */

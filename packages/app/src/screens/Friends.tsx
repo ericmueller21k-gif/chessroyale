@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { PageLoading } from "../components/PageLoading.tsx";
 import { FRIENDS, pausedLine, type FriendEntry, type PlayerSearchEntry } from "@chessroyale/core";
 import { FdButton, BackButton } from "../components/FrontDoor.tsx";
 import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
-import { answerFriend, cancelFriendRequest, findPlayers, inviteMode, keepSearch, keptSearch, openInvites, unblockPlayer, useFriends } from "../friends.ts";
+import { answerFriend, cancelFriendRequest, findPlayers, inviteMode, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
 import { openProfile } from "../profile-nav.ts";
 import { watchLive } from "../live.ts";
 
@@ -35,6 +36,8 @@ export function FriendsScreen({
   // (The live line asks every few seconds while the page is open, as home's does: its inbox count is how a new request or invite
   // reaches this list, and its ?doing= keeps you "On the home screen" for your friends. Fix round, Nov 11.)
   useEffect(() => watchLive(), []);
+  // (Its invites and requests are in the list here, so none shows as a toast on this page, and each counts as seen. Dec 17.)
+  useEffect(() => noticesSeen(), [state]);
   useEffect(() => {
     if (location.pathname !== "/friends") history.replaceState(history.state, "", `/friends${location.search}${location.hash}`);
   }, []);
@@ -81,13 +84,13 @@ export function FriendsScreen({
         </div>
       )}
       {status === "off" && <p class="fd-note fp-empty">{pausedLine("friends")}</p>}
-      {(on || status === "unknown") && (
+      {status === "unknown" && <PageLoading />}
+      {on && (
         <>
           <section class="fd-section" aria-labelledby="fp-online">
             <h2 class="fd-label" id="fp-online">
               ONLINE{on ? ` · ${online.length}` : ""}
             </h2>
-            {!on && <Placeholders n={2} />}
             {on && !state.friends.length && <p class="fd-note fp-empty">No friends yet. Search for a player above, or tap a name anywhere, then Add Friend.</p>}
             {on && !!state.friends.length && !online.length && <p class="fd-note fp-empty">None of your friends are online right now.</p>}
             <div class="fr-list">
@@ -102,7 +105,6 @@ export function FriendsScreen({
             <h2 class="fd-label" id="fp-offline">
               OFFLINE{on ? ` · ${offline.length}` : ""}
             </h2>
-            {!on && <Placeholders n={2} />}
             <div class="fr-list fp-offline">
               {offline.map((f) => (
                 <FriendRow key={f.id} f={f}>
@@ -159,19 +161,6 @@ export function FriendsScreen({
           Who can invite you, and showing when you're online: Settings ›
         </button>
       </div>
-    </div>
-  );
-}
-
-/** Greyed rows where a list will be, while it loads (so what's under it moves as little as it can). */
-function Placeholders({ n }: { n: number }) {
-  return (
-    <div class="fr-list" aria-hidden="true">
-      {Array.from({ length: n }, (_, i) => (
-        <div key={i} class="fr-row fp-skel">
-          <span class="fp-skel-bar" />
-        </div>
-      ))}
     </div>
   );
 }
