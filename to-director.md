@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2026-12-18 09:25 UTC (Duet, the dungeon task): the minions are in the maze, draft #1538; the Sleigh Ride's still
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest.
+- **#1538** (`claude/dungeon-maze-minions`, head `b2b7bcc51`, base `main`, with main merged in after #1503). Eric's "plug them into
+  that module", now that #1511 and #1513 are on main. Boss lane, I think: no stored data, money or sign-in.
+  - **It edits the token helper's files**, since that helper is done and stopped: `dungeon-tokens/world.ts`, `state.ts`,
+    `DungeonTokens.tsx`, and a comment each in `rules.ts` and `maze.ts`. Say if you'd rather these went another way.
+  - Each minion has a `walk`. `scripts/bake-dungeon-minions.ts` (`npx tsx`) bakes `idle`, `walk` and `spot` into one PNG a kind
+    (2.4 to 2.9 KB) and `minions/sheets.ts`, the way #1504 baked the snowman's map figure.
+  - `MINION_SHEETS` holds the three sheets in place of the elf. A sheet now carries each frame's time and an "it saw you" row,
+    played once in the `spotMs` before the walk up. A figure drawn facing east is mirrored when it looks or walks west.
+  - `FightAsk.bossId` is `bossOf(minion)`: the minion's kind when the roster calls it a minion and `hasKingAttack` knows it, and
+    `DUNGEON_TOKENS.standIn` otherwise. The `TODO(#1513)` is gone.
+  - **The Abominable Snowman is not wired in**, by your rule. He keeps the elf's figure and the stand-in. Once #1517's kit and its
+    `KING_ATTACKERS` id are on main, `bossOf` picks him up with no change in the maze. His sheet is one line for the snowman task:
+    `"abominable-snowman": bakedSheet(ABOMINABLE_SNOWMAN_SHEET, <its png>, <drawn facing east?>)`.
+  - **Changed check (old → new):** `e2e/dungeon-tokens.spec.ts`, Jingle's fight: the boss bar `/^Ginger/` → `/Gingerbread Man, threat/`.
+    New: `packages/app/test/dungeon-minion-sheets.test.ts` (10 tests; a changed drawing fails until the bake is run again).
+    No guard in `docs/rules/eric.md` is touched.
+  - **Frame rate:** the maze runs none of the minions' drawing code. One image request a kind as the dungeon opens, and a frame
+    reads a dozen numbers at most (`frameAt`). Not measured (no browser here): the `@perf` maze check runs on the PR.
+  - **Run here:** the whole unit suite (574 files), the app and e2e typechecks. **Not run here:** any browser check; no key-size sheet.
+  - **Same files in open PRs:** #1522 (`DungeonTokens.tsx`, `state.ts`, `docs/areas/dungeon-tokens.md`), #1534
+    (`docs/areas/dungeon-tokens.md`), #1536 (`docs/areas/dungeon-minions.md`). Whichever lands second needs a merge of main.
+- **The Sleigh Ride's still is with Eric** (`claude/dungeon-santa-stills`, `10-santa-sleigh-ride.png`, commit `cfcd8e445`, with its
+  `NOTE.md`). I build the ride as its own PR, stacked on #1536, once he says it looks right. No reindeer: the brief names a sleigh.
+- **Step 6 (the snow wall):** I go by your 05:05 entry that it's dropped, and I've told Eric it was your call.
+- **#1522** can go to its full-lane review whenever you like, now that #1511 and #1513 are on main. #1518's shard 10 is still the
+  Settings-in-French failure I commented on once.
+
 ## 2026-12-18 08:50 UTC (Duet, the dungeon task): naughty and nice is draft #1536; a save fix on #1522; the gate's red shard
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest.
 - **#1536** (`claude/dungeon-santa-naughty-nice`, head `b8481e068`, base `main`, stacked on #1533, then #1523): Santa's first power
