@@ -1675,3 +1675,19 @@ Eric's second still was the town shop, where his pawn on its shopping cart was s
 baked in where the ride's frames are made: the pawn's picture was placed on its seat at a fraction of a pixel with smoothing on, so every
 frame held it blurred by half a pixel before the screen enlarged it. An upright pawn now lands on whole pixels and is copied as it is.
 docs/decisions/2026-12-17-figures-sharp-down-to-half.md.
+
+## Two checks that read the wrong moment (Dec 18, 2026)
+
+Two tests flaked on PR #1471's run in code the PR didn't touch. Neither was the game's fault; each check compared or timed the wrong moment.
+
+`e2e/town-street-render.spec.ts:906`, the sharp pawn on the street at 0.94x, compared the grey in a screenshot with the grey in the ride's
+picture. The chirp's idle loop has 10 frames, and the bird's front hides a different part of the pawn in each, so the frames' own greys
+differ: 1.01, 1.08 and 1.14. The picture was read about 2 s after the screenshot, from another frame. On CI the screenshot caught a 1.14
+frame (drawn 1.09) and the picture a 1.01 frame. Read from one held frame (`townHeld`), the drawn grey was 0.94 to 0.955 times its own in
+all 48 samples across all 10 frames, which is nearest at 0.94x. The pawn was sharp every time. This is the Nov 25 lesson again (read the
+state and what was drawn together), in a new test that didn't use the helper built for it. The fix is on `claude/flake-sharp-held`, waiting
+for Eric's OK because the test guards his sharp-pawn rule.
+
+`e2e/shop.spec.ts:2011` tapped Buy and gave the bought line the usual 5 s. The tap landed (both buttons grayed), but CI's server took longer
+than that to answer, where it answers in about 40 ms locally. The test now waits for the buy's answer and then gives the pop-up its 5 s
+(`docs/decisions/2026-12-18-shop-buy-answer-wait.md`).
