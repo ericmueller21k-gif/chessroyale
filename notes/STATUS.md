@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:35Z Dec 18 (director)
+- #1490's clipped Leaderboard sheet also stops crowd-scoring.spec.ts:107 in CI (its ✕ under the board); #1520 covers it (body updated).
+  #1508's red = profile:221, crowd-play:117, crowd-scoring:107, all #1490's; commented.
+- Note: crowd-scoring:107 fails LOCALLY in this container at 320 px (fire not "clear") even on 764cc4c3, main's last green: an
+  environment difference, not code. Don't bisect it locally.
+
 ## 04:20Z Dec 18 (director)
 - Top-up B1 fixed: claude/fairplay-judge-topup 05611062 (option c: armJudgeTimer times an untimed open job at `now`); body on
   claude/fairplay-judge-topup-stills e8c97699. Fixer archived (its commits carry its own session URL, not mine; not rewritten).
