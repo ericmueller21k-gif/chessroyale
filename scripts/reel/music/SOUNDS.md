@@ -1069,3 +1069,36 @@ the same soft piano (with one bass note a bar under it, on the bass, as all thro
   its beat and pitch). The bass's note a bar and the last bars' strings are not in it, as on the sheet. `b` makes
   the second solo's when he wants it.
 
+
+## A winter song (Dec 18, song_aq.py): first go sent, no verdict yet; what it is for is his to say
+
+Eric, with a write-up made with another assistant (a timeline of a reference track, "Late-90s Arctic Ambient Techno /
+Sci-Fi Synthwave", then a plan for one like it with every note named): "use this to build the song ... It's gotta be
+distinct from Ginger's theme. We're not trying to just recreate that, but it still needs to maintain some form of
+that holiday style, instrumentals and kind of tone ... It's got to have its own good, unique. We want some depth to
+this one too. Should be about 2 minutes and 45 seconds ... Anywhere between 2 minutes 45 to 3 minutes is fine."
+- **Which kind of brief:** a write-up of someone else's track with a plan drawn from it (the plan has the
+  reference's key, chord loop and note-by-note lines), so the style only, as for the Stranger's: its means are used
+  (141, a breakbeat with the snare in a hall, a 16th shaker, a bass pulsing in 16ths, a wide glassy pad on open
+  chords, an FM bell with a dotted-8th echo, a second voice answering and then joining, a fast arpeggio, a
+  breakdown of low pulses, clangs, wind and sonar pings); its key, chords, tunes, bass and breakdown patterns are not.
+  Said to him and in the docstring.
+- **What it is for:** he named no boss. The Holiday Dungeon was planned on main the day before and its plan says it
+  has no music, so the song is written for that, with no one character's sounds in it. Asked him with the file.
+- **His three asks, and the calls:**
+  - Holiday: sleigh bells are the 16th shaker (and shaken on the beat in the carol); a music box; a tower bell at the
+    big turns; wind; ice.
+  - Not Ginger's: F sharp minor, 141, a breakbeat; no hand bells, no choir, no round, no freeze; the bell's tune
+    opens on a leap of a fifth to a held note.
+  - Depth: a second tune (a carol of its own on five notes, first over A major's warm chords on the music box),
+    and the two tunes together at the end, a minor third up: the carol on top, the first tune on the square under it.
+  - The plan's answering voice is a synth brass; brass tunes have missed three times, so it is the square lead.
+  - All computed: nothing from the sample bank (after his question about the Stranger's instruments, Dec 3).
+- Measured on the master (-16.0 LUFS, peak -1.0, the loop point clean): intro -23.4, the beat alone -22.4, with
+  the bass -20.0, the tunes -17.9, the breakdown -19.7, the carol -18.0, the build -19.4, the last part -17.1 and
+  -17.5, the way out -18.5 then -20.0. The rhythm (kick, snare, sleigh bells, bass, arpeggio) is 1.5 to 3 dB over the
+  leads and 10 over the pad, as the Stranger's third go taught. The first render had half its energy under 60 Hz
+  (the bass on F sharp at 46 Hz): the bass, the kick and the low pulses are an octave or so up now.
+- To watch in his answer: whether the square reads as too "game" beside the bells; the music box up high over the
+  full band at 2:16; the 14 seconds without a beat at 1:08 and the 14 at 1:49 (he heard a gap as "it just died" in
+  the Stranger's; these are the plan's own breakdown, twice).
