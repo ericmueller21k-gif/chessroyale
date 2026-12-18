@@ -46,8 +46,11 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | cheater | читер | |
 | Light / Dark theme | День / Ночь | "Светлая" and "Тёмная" don't fit |
 | Match device (theme) | Системная | |
-| 1 V 1 (heading) | ДУЭЛЬ | "1 НА 1" is one character too long |
+| 1 V 1 (heading) | 1 V 1 | Russian players read it as is; "ДУЭЛЬ" and "1 НА 1" are much wider |
 | HELP (heading) | ИНФО | "ПОМОЩЬ" doesn't fit |
+| Vibration | Вибро | as phones' own settings say it; "Вибрация" is wider |
+| Play with friends (menu) | С друзьями | |
+| Quick board jump | Сразу к доске | |
 
 ## Keys that don't fit
 
@@ -60,3 +63,14 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 - `common.soon` (the greyed "Bots" option's line): "Ждём" instead of "Скоро" (5 letters against 4). Players read it as "coming".
 - `settings.music`: "Треки" instead of "Музыка" (6 against 5). The line under it says it's each boss's theme.
 - `settings.playSound`: "Тест {name}" (the play button's screen-reader label): "Слушать {name}" is three letters too long.
+
+## Width, not only letters
+
+Cyrillic letters run wider than Latin ones (ж, ш, ы and ю against i, l, t and f), so a Russian line with fewer letters can still be
+wider. In the same font (Inter, 14 px), the widest lines were reworded on Dec 18 until most are within a few percent of the English.
+These short labels stay wider, because Russian has no narrower word for them: Профиль (61 px against Profile's 43), Обычная,
+Ждём, Ивенты, Ладдер and В системе. The headings in capitals are wider too, but they sit in full-width rows.
+
+The front door's font, Archivo (`public/fonts/archivo.woff2`), has no Cyrillic letters, so every Russian line falls back to the
+system font, which has taller lines. Until the game ships a Cyrillic face with Archivo's sizes, `e2e/languages.spec.ts` fails for
+Russian on every line, whatever the wording.
