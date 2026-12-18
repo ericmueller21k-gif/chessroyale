@@ -14785,7 +14785,9 @@ a.fd-row-link {
   padding: 0;
   background: none;
   max-width: none;
-  width: calc(100vw - 32px);
+  /* (Never wider than its column (Dec 17, the ranked playtest's F05): from 600 px the side menu takes the window's left 60 px, so at
+     683 × 768 the window's width less 32 ran 44 px off the right edge and the page scrolled sideways.) */
+  width: min(calc(100vw - 32px), 100%);
   margin: 0 auto;
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
@@ -24629,12 +24631,13 @@ button.sq-tiny {
     grid-row: 1;
   }
   /* (The column's three rows: the gear by the top strip, the panel by the board, nothing by your strip. `contain: size`: its content never
-     makes the row taller than the board's.) */
+     makes the row taller than the board's. A size container (Dec 17): the panel reads the column's real width and height, `cqw`/`cqh`.) */
   .dv-frame > .dv-side {
     grid-column: 2;
     grid-row: 1;
     align-self: stretch;
     contain: size;
+    container-type: size;
     display: grid;
     grid-template-rows: 34px minmax(0, 1fr) 34px;
     row-gap: 8px;
@@ -24650,8 +24653,12 @@ button.sq-tiny {
     height: 34px;
   }
   .dv-side > .dv-box {
-    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop.) */
-    zoom: var(--dv-z, 1);
+    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop. Never more than the column's width
+       over the laptop's 340 px (Dec 17, the ranked playtest's F01): where the board is held by the window's width (960 × 1080, 1280 × 1024)
+       the column is 320 px, and the panel zoomed for the window's height had 218 to 230 px of room, its coin strip's words over each
+       other.) */
+    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(100cqw, 340px))));
+    zoom: var(--dv-k);
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -24671,7 +24678,28 @@ button.sq-tiny {
   .screen.game.dv-ended .dv-box > .dv-end-col {
     /* (A window taller than 768 px zooms the panel instead (board-size.css `--dv-z`): its column is the laptop's at 1366 × 768, 0.92,
        scaled, so it sits as the laptop's does.) */
-    --es-u: clamp(0.6px, calc((min(var(--app-h), 768px) - 285px) / 525), 1px);
+    /* (Never more than fits the column's own height (Dec 17, F01): where the width holds the board (960 × 1080: 536 px under a 1080 px
+       window) the window's height overstated the room, and Play again, Home and Download PGN ran under the board's foot. The panel's
+       height in its own pixels is the column's less the gear's and the strip's rows (84 px), over its zoom; the content measures 125 px
+       (133 with room for other fonts) + `--es-b` × the scale, `--es-b` growing 44 a quest row (the Item scoresheets line counts as one):
+       below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line). Nor
+       more than the laptop's 0.92 times the column's width over its 340 px (`--es-wide`): in a 320 px column "+18 RP" ran past the edge.) */
+    --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
+    --es-wide: calc(0.92px * tan(atan2(100cqw / var(--dv-k), 340px)));
+    --es-fit: max(0.55px, calc(((100cqh - 84px) / var(--dv-k) - 133px) / var(--es-b)));
+    --es-b: calc(372 + 44 * max(1, var(--es-rows, 1) + var(--es-foot, 0)));
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.es-q:nth-child(2 of .es-q)) {
+    --es-rows: 2;
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.es-q:nth-child(3 of .es-q)) {
+    --es-rows: 3;
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.es-q:nth-child(4 of .es-q)) {
+    --es-rows: 4;
+  }
+  .screen.game.dv-ended .dv-box > .dv-end-col:has(.ss-end-line) {
+    --es-foot: 1;
   }
   .dv-actions {
     flex: none;
