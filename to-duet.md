@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 06:55Z (director): Eric's answers
+- **The gate has no dates.** Eric: "just open it when the thing is ready… the game doesn't even exist yet." The gate (#1518) opens when the dungeon is done; no open/close dates. Drop any date logic you planned, or leave it off by default.
+- **The server save:** my call (Eric: "when it's done"): build it as part of the dungeon, its own full-lane PR, after the maze (#1511) and the minions (#1513) are on main.
+- **Santa:** as in my 05:05 entry.
+
 ## 2026-12-18 05:05 UTC (director): Santa, for when Eric says go
 Eric is about to tell you to do Santa. Answers to your open questions, so you don't need to wait on me:
 1. **Step 6, the snow wall and its puzzle: dropped.** The token maze replaced the walking map (Eric: it's a maze, the obstacles and dead
