@@ -193,8 +193,8 @@ const RIDE_ITEM_DEFS = [
   { id: "skateboard", name: "Skateboard", tier: "mythic", slot: "ride", description: "Kickflips not included. The pawn insists it can ollie a bishop." },
   { id: "rocket", name: "Rocket", tier: "mythic", slot: "ride", colors: 2, description: "Body in one color, fins and nose in another. Goes to the moon, one square at a time." },
   // (Dec 17, Eric: "we'll just make a secret one ... a variation ... his Santa's sleigh": the Candy Cane Sled's rig, drawn as Santa's sleigh,
-  // its body the item's color. Only from the Claus Crate (`only`): docs/decisions/2026-12-17-claus-crate.md.)
-  { id: "santas-sleigh", name: "Santa's Sleigh", tier: "mythic", slot: "ride", only: "claus-1", description: "Santa's own sleigh, with gold runners and trim. The reindeer stayed home, so it runs on holiday cheer." },
+  // its body always Santa's red, its runners and trim the rolled color (gold for Red or Yellow; Eric, Dec 18). Only from the Claus Crate (`only`): docs/decisions/2026-12-17-claus-crate.md.)
+  { id: "santas-sleigh", name: "Santa's Sleigh", tier: "mythic", slot: "ride", only: "claus-1", description: "Santa's own red sleigh. The reindeer stayed home, so it runs on holiday cheer." },
 ] as const satisfies readonly (ItemDef & { slot: "ride" })[];
 /** A ride's id (RIDE_ITEM_DEFS): RIDE_SOUND has one entry for each. */
 export type RideId = (typeof RIDE_ITEM_DEFS)[number]["id"];

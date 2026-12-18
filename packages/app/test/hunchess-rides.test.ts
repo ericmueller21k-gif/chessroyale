@@ -28,6 +28,19 @@ describe("the HunChess colorway (Nov 6)", () => {
     for (const d of HUNCHESS_RIDES) expect(RIDE_IDS).not.toContain(d.id);
   });
 
+  it("Santa's Sleigh is always red; its runners and trim take the roll, gold for Red and Yellow (Eric, Dec 18)", async () => {
+    // (Eric: "Keep it always red but the ski thing at the bottom can change color and the gold accent.")
+    const { sleighColors } = await import("../src/components/rides/santas-sleigh.tsx");
+    const gold = { c: "#f2c14e", hi: "#fff0b8", dk: "#a87a14" };
+    expect(sleighColors("red")).toEqual(gold);
+    expect(sleighColors("yellow")).toEqual(gold);
+    expect(sleighColors("cobalt").c).toBe("#2352c9");
+    const sleigh = (await loadRide("santas-sleigh"))!;
+    const cobalt = { ...paint, fill: "#2352c9", hex: "#2352c9", finish: { ...paint.finish, color: "cobalt" } };
+    const body = ((sleigh.Front({ ...props, p: cobalt as never }) as VNode<{ children: VNode<{ name?: string; p?: { fill: string } }>[] }>).props.children).flat();
+    expect(body.find((c) => c?.props?.name === "body")?.props.p?.fill).toBe("#d6342f");
+  });
+
   it("each draws: its ride's drawing, every layer of every view and its trail in the remap's filter (the ride's own levels)", async () => {
     for (const d of HUNCHESS_RIDES) {
       const base = hunchessBase(d.id)!;

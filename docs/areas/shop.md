@@ -249,7 +249,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Santa's Sleigh 10, a Mythic 20, a Legendary 70 (`CLAUS_CRATE_ODDS`), each tier shared evenly: the Winter Crate's Legendary and Mythic items,
   the Candy Cane Sled (ordinary colors: only its boss crate gives a boss ride an exclusive one) and **Santa's Sleigh**, a Mythic ride only
   it gives (`ItemDef.only`: no HunChess colorway, never the cup chest's, the Mythic or Forge Crate's; drawn in `components/rides/santas-sleigh.tsx`
-  on the Candy Cane Sled's rig, its body the item's color, its sound a copy of the sled's). Held in `series_crates` and opened by `openCrate`
+  on the Candy Cane Sled's rig, its body always Santa's red and its runners and trim the rolled color, gold for Red or Yellow (`sleighColors`;
+  Eric, Dec 18), its sound a copy of the sled's). Held in `series_crates` and opened by `openCrate`
   with **no key** (`CrateDef.keyless`; its row says "No key needed", and "Open another" needs no key); it rolls the bonus crate as any opening.
   **Listed only while held** (under Ready to open, no padlock), never under "Show unowned" (Eric's rule, `docs/rules/eric.md`), on no Shop
   card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`), and its row, page and reveal say **"Not tradeable"**

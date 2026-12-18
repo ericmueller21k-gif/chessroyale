@@ -1,14 +1,19 @@
 // Santa's Sleigh (Dec 17; Eric: "take the current sleigh ride we have, and we'll just make a secret one ... a variation"): the Candy Cane
 // Sled's rig (ginger-sled.tsx: its motion tables, poses, frames and views, copied as they are, so it moves exactly as the sled does), drawn
-// as Santa's sleigh: a body with a scrolled backrest and a swan-neck dash in the item's color, gold runners, struts and trim, and his sack
-// of toys peeking over the back. Only from the Claus Crate (core crates.ts `only`). Notes: docs/decisions/2026-12-17-claus-crate.md.
+// as Santa's sleigh: a body with a scrolled backrest and a swan-neck dash, runners, struts and trim, and his sack of toys peeking over the
+// back. Only from the Claus Crate (core crates.ts `only`). Notes: docs/decisions/2026-12-17-claus-crate.md.
+// Colors (Eric, Dec 18: "Keep it always red but the ski thing at the bottom can change color and the gold accent."): the body is always
+// Santa's red; the runners, struts and trim take the rolled color (`sleighColors`), and a Red or Yellow roll keeps them gold.
+import { itemColor } from "@chessroyale/core";
 import type { RiderDraft, RiderProps, RiderViewDraft, TrailProps } from "./kit.ts";
-import { Region, LINE, lw } from "../item-paint.tsx";
+import { Region, LINE, darken, lighten, lw, type Paint } from "../item-paint.tsx";
 
 const INK = "#1d1d1f";
 const GOLD = "#f2c14e";
 const GOLD_HI = "#fff0b8";
 const GOLD_DK = "#a87a14";
+/** Santa's red: the Red roll's own color, the body's whatever the roll. */
+const RED = itemColor("red").hex;
 const SACK = "#9a6a3a";
 const SACK_DK = "#6f4a26";
 
@@ -42,34 +47,61 @@ const TRIM = [
 // Santa's sack over the backrest, tied at the top.
 const SACK_BAG = "M4 38 C2 30 5 24 10 23 L12 20 L18 20 L19 23 C25 24 27 30 25 38 Z";
 
-/** A gold line with its ink edge (trim, a scroll, a runner): `w` the gold's width. */
-function Gold({ d, w = 2.4, dim }: { d: string; w?: number; dim?: boolean }) {
+/** The trim's colors: its own (`c`), a light shade for the runners' glint and the sparkles (`hi`), a dark one for the far side (`dk`). */
+export interface Trim {
+  c: string;
+  hi: string;
+  dk: string;
+}
+
+/** The runners' and trim's colors for a roll: gold for Red (the standard roll, on the red body) and Yellow (the gold's own color); else the roll's, with its shades. */
+export function sleighColors(color: string): Trim {
+  const c = itemColor(color);
+  if (c.id === "red" || c.id === "yellow") return { c: GOLD, hi: GOLD_HI, dk: GOLD_DK };
+  // (A very dark roll, Midnight, is lifted a shade, so its thin trim still shows against the ink edge; the roll itself shades the far side.)
+  if (luma(c.hex) < 0.2) return { c: lighten(c.hex, 0.24), hi: lighten(c.hex, 0.6), dk: c.hex };
+  return { c: c.hex, hi: lighten(c.hex, 0.6), dk: darken(c.hex, 0.32) };
+}
+
+/** A color's brightness, 0 (black) to 1 (white). */
+function luma(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+
+const trimOf = (p: Paint) => sleighColors(p.finish.color);
+
+/** The body's paint: the item's paint (its purity's blotches, shade and shine) in Santa's red, whatever the roll. */
+const redPaint = (p: Paint): Paint => ({ ...p, fill: RED, hex: RED, blotch: darken(RED, 0.42) });
+
+/** A trim line with its ink edge (trim, a scroll, a runner): `w` the trim's width. */
+function Gold({ d, t, w = 2.4, dim }: { d: string; t: Trim; w?: number; dim?: boolean }) {
   return (
     <g>
       <path d={d} fill="none" stroke={INK} stroke-linecap="round" stroke-linejoin="round" {...lw(w + 2.6)} />
-      <path d={d} fill="none" stroke={dim ? GOLD_DK : GOLD} stroke-linecap="round" stroke-linejoin="round" {...lw(w)} />
+      <path d={d} fill="none" stroke={dim ? t.dk : t.c} stroke-linecap="round" stroke-linejoin="round" {...lw(w)} />
     </g>
   );
 }
 
-/** The gold runner: a thick gold rail with a pale glint along its top. */
-function Rail({ d, dim }: { d: string; dim?: boolean }) {
+/** A runner: a thick rail with a pale glint along its top. */
+function Rail({ d, t, dim }: { d: string; t: Trim; dim?: boolean }) {
   return (
     <g>
       <path d={d} fill="none" stroke={INK} stroke-linecap="round" stroke-linejoin="round" style="stroke-width: calc(5.5px + var(--sw, 1) * 3px)" />
-      <path d={d} fill="none" stroke={dim ? GOLD_DK : GOLD} stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
-      {!dim && <path d={d} fill="none" stroke={GOLD_HI} stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -1.4)" opacity="0.8" />}
+      <path d={d} fill="none" stroke={dim ? t.dk : t.c} stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+      {!dim && <path d={d} fill="none" stroke={t.hi} stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -1.4)" opacity="0.8" />}
     </g>
   );
 }
 
-function Sack() {
+function Sack({ t }: { t: Trim }) {
   return (
     <g>
       <path d={SACK_BAG} fill={SACK} {...LINE} {...lw(2.2)} />
       <path d="M8 33 C12 35 18 35 22 32" fill="none" stroke={SACK_DK} stroke-linecap="round" {...lw(1.4)} />
       <path d="M10.5 23.5 L20 23.5" fill="none" stroke={INK} stroke-linecap="round" {...lw(4.2)} />
-      <path d="M10.5 23.5 L20 23.5" fill="none" stroke={GOLD} stroke-linecap="round" {...lw(2)} />
+      <path d="M10.5 23.5 L20 23.5" fill="none" stroke={t.c} stroke-linecap="round" {...lw(2)} />
     </g>
   );
 }
@@ -79,11 +111,11 @@ const star = (x: number, y: number, s: number) => {
   return `M${x} ${y - s} L${x + k} ${y - k} L${x + s} ${y} L${x + k} ${y + k} L${x} ${y + s} L${x - k} ${y + k} L${x - s} ${y} L${x - k} ${y - k} Z`;
 };
 
-/** A glint on the gold (its idle's), as the sled's sparkle, warm. */
-function Glint({ x, y, s }: { x: number; y: number; s: number }) {
+/** A glint on the trim (its idle's), as the sled's sparkle, in the trim's light shade. */
+function Glint({ x, y, s, t }: { x: number; y: number; s: number; t: Trim }) {
   return (
     <g>
-      <circle cx={x} cy={y} r={s * 0.9} fill="#ffe9a8" opacity="0.45" />
+      <circle cx={x} cy={y} r={s * 0.9} fill={t.hi} opacity="0.45" />
       <path d={star(x, y, s)} fill="#ffffff" stroke={INK} stroke-linejoin="round" {...lw(1.3)} />
     </g>
   );
@@ -113,22 +145,24 @@ const BODY_LIGHT = (
 );
 
 /* ---------- the side view ---------- */
-function Back(_: RiderProps) {
+function Back({ p }: RiderProps) {
+  const t = trimOf(p);
   return (
     <g>
       {/* the far runner and its struts, a step up and back */}
       <g transform="translate(-3 -3)">
-        <path d={STRUTS[0]!} fill={GOLD_DK} {...LINE} {...lw(2)} />
-        <path d={STRUTS[1]!} fill={GOLD_DK} {...LINE} {...lw(2)} />
-        <Rail d={RUNNER} dim />
+        <path d={STRUTS[0]!} fill={t.dk} {...LINE} {...lw(2)} />
+        <path d={STRUTS[1]!} fill={t.dk} {...LINE} {...lw(2)} />
+        <Rail d={RUNNER} t={t} dim />
       </g>
       {/* his sack, behind the backrest */}
-      <Sack />
+      <Sack t={t} />
     </g>
   );
 }
 
 function Front({ p, anim, f }: RiderProps) {
+  const t = trimOf(p);
   const glint =
     anim === "idle"
       ? f === 3
@@ -146,14 +180,14 @@ function Front({ p, anim, f }: RiderProps) {
   return (
     <g>
       {STRUTS.map((d) => (
-        <path key={d} d={d} fill={GOLD} {...LINE} {...lw(2)} />
+        <path key={d} d={d} fill={t.c} {...LINE} {...lw(2)} />
       ))}
-      <Region p={p} name="body" d={[BODY]} over={BODY_LIGHT} />
+      <Region p={redPaint(p)} name="body" d={[BODY]} over={BODY_LIGHT} />
       {TRIM.map((d) => (
-        <Gold key={d} d={d} />
+        <Gold key={d} d={d} t={t} />
       ))}
-      <Rail d={RUNNER} />
-      {glint && <Glint {...glint} />}
+      <Rail d={RUNNER} t={t} />
+      {glint && <Glint {...glint} t={t} />}
       {flake && <Snowflake {...flake} />}
       {spray && (
         <g opacity={f === 9 ? 1 : 0.7}>
@@ -224,33 +258,34 @@ const END_LIGHT = (top: number) => (
 function FrontViewBack({ p }: RiderProps) {
   return (
     <g>
-      <Region p={p} name="backrest" d={[FN_TUB]} over={<path d={FN_TUB_IN} fill="#000" opacity="0.24" />} />
+      <Region p={redPaint(p)} name="backrest" d={[FN_TUB]} over={<path d={FN_TUB_IN} fill="#000" opacity="0.24" />} />
       <path d={FN_TUB_IN} fill="none" stroke={INK} stroke-linejoin="round" {...lw(1.6)} />
-      <Gold d={FN_RIM} w={2} />
+      <Gold d={FN_RIM} t={trimOf(p)} w={2} />
     </g>
   );
 }
 
 function FrontViewFront({ p, anim, f }: RiderProps) {
+  const t = trimOf(p);
   const glint = endGlint(anim, f, { x: 40, y: 60 }, { x: 25, y: 47 });
   const flake = endFlake(anim, f, 5.5);
   return (
     <g>
       {END_STRUTS.map((d) => (
-        <path key={d} d={d} fill={GOLD} {...LINE} {...lw(2)} />
+        <path key={d} d={d} fill={t.c} {...LINE} {...lw(2)} />
       ))}
-      <Region p={p} name="dash" d={[FN_PANEL]} over={END_LIGHT(58)} />
+      <Region p={redPaint(p)} name="dash" d={[FN_PANEL]} over={END_LIGHT(58)} />
       {FN_SCROLLS.map((d) => (
-        <Gold key={d} d={d} />
+        <Gold key={d} d={d} t={t} />
       ))}
-      <Gold d="M22 60.5 L78 60.5" />
-      <Gold d="M22 78 L78 78" />
-      <Gold d="M38 72 C38 66 46 65 48 69 C49 72 45 73.5 44 71.5" w={2} />
-      <Gold d="M62 72 C62 66 54 65 52 69 C51 72 55 73.5 56 71.5" w={2} />
+      <Gold d="M22 60.5 L78 60.5" t={t} />
+      <Gold d="M22 78 L78 78" t={t} />
+      <Gold d="M38 72 C38 66 46 65 48 69 C49 72 45 73.5 44 71.5" t={t} w={2} />
+      <Gold d="M62 72 C62 66 54 65 52 69 C51 72 55 73.5 56 71.5" t={t} w={2} />
       {END_RUNNERS.map((d) => (
-        <Rail key={d} d={d} />
+        <Rail key={d} d={d} t={t} />
       ))}
-      {glint && <Glint {...glint} />}
+      {glint && <Glint {...glint} t={t} />}
       {flake && <Snowflake {...flake} />}
       {anim === "move" && <CurlSpray f={f} />}
     </g>
@@ -260,33 +295,34 @@ function FrontViewFront({ p, anim, f }: RiderProps) {
 function BackViewBack({ p }: RiderProps) {
   return (
     <g>
-      <Region p={p} name="nose" d={[BK_TUB]} over={<path d={BK_TUB_IN} fill="#000" opacity="0.24" />} />
+      <Region p={redPaint(p)} name="nose" d={[BK_TUB]} over={<path d={BK_TUB_IN} fill="#000" opacity="0.24" />} />
       <path d={BK_TUB_IN} fill="none" stroke={INK} stroke-linejoin="round" {...lw(1.6)} />
-      <Gold d={BK_RIM} w={2} />
+      <Gold d={BK_RIM} t={trimOf(p)} w={2} />
     </g>
   );
 }
 
 function BackViewFront({ p, anim, f }: RiderProps) {
+  const t = trimOf(p);
   const glint = endGlint(anim, f, { x: 62, y: 53 }, { x: 26, y: 46 });
   const flake = endFlake(anim, f, 4.8);
   return (
     <g>
       {END_STRUTS.map((d) => (
-        <path key={d} d={d} fill={GOLD} {...LINE} {...lw(2)} />
+        <path key={d} d={d} fill={t.c} {...LINE} {...lw(2)} />
       ))}
       {END_RUNNERS.map((d) => (
-        <Rail key={d} d={d} />
+        <Rail key={d} d={d} t={t} />
       ))}
-      <Region p={p} name="backrest" d={[BK_PANEL]} over={END_LIGHT(51)} />
+      <Region p={redPaint(p)} name="backrest" d={[BK_PANEL]} over={END_LIGHT(51)} />
       {BK_SCROLLS.map((d) => (
-        <Gold key={d} d={d} />
+        <Gold key={d} d={d} t={t} />
       ))}
-      <Gold d="M24 53.5 L76 53.5" />
-      <Gold d="M23 78 L77 78" />
-      <Gold d="M38 70 C38 64 46 63 48 67 C49 70 45 71.5 44 69.5" w={2} />
-      <Gold d="M62 70 C62 64 54 63 52 67 C51 70 55 71.5 56 69.5" w={2} />
-      {glint && <Glint {...glint} />}
+      <Gold d="M24 53.5 L76 53.5" t={t} />
+      <Gold d="M23 78 L77 78" t={t} />
+      <Gold d="M38 70 C38 64 46 63 48 67 C49 70 45 71.5 44 69.5" t={t} w={2} />
+      <Gold d="M62 70 C62 64 54 63 52 67 C51 70 55 71.5 56 69.5" t={t} w={2} />
+      {glint && <Glint {...glint} t={t} />}
       {flake && <Snowflake {...flake} />}
       {anim === "move" && <CurlSpray f={f} />}
     </g>
@@ -329,7 +365,7 @@ export const santasSleigh: RiderDraft = {
   id: "santas-sleigh",
   name: "Santa's Sleigh",
   tier: "mythic",
-  description: "Santa's own sleigh, with gold runners and trim. The reindeer stayed home, so it runs on holiday cheer.",
+  description: "Santa's own red sleigh. The reindeer stayed home, so it runs on holiday cheer.",
   frame: [0, 10, 106, 90],
   idle: { ms: IDLE_MS },
   move: { ms: MOVE_MS },
@@ -343,11 +379,12 @@ export const santasSleigh: RiderDraft = {
   trail: { ms: [160, 160, 160, 170], w: 34, h: 28, Mark: SleighTrack },
 };
 
-/* ---------- trail: two runner tracks with gold glints ---------- */
+/* ---------- trail: two runner tracks with glints in the runners' color ---------- */
 const TRACK_EDGE = "#8f9aa6";
 const TRACK_SNOW = "#eef2f6";
-const GLINTS = [GOLD, "#ffffff", GOLD_HI, GOLD];
-function SleighTrack({ f, view, n }: TrailProps) {
+function SleighTrack({ p, f, view, n }: TrailProps) {
+  const t = trimOf(p);
+  const glints = [t.c, "#ffffff", t.hi, t.c];
   const side = view === "side";
   const trackO = [1, 0.72, 0.45, 0.2][f]! ?? 0;
   const glintO = [1, 0.9, 0.4, 0][f]! ?? 0;
@@ -369,7 +406,7 @@ function SleighTrack({ f, view, n }: TrailProps) {
       {glintO > 0 && (
         <g opacity={glintO}>
           {pts.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r={f === 2 ? 1.2 : 1.6} fill={GLINTS[i]!} stroke={INK} {...lw(0.9)} />
+            <circle key={i} cx={x} cy={y} r={f === 2 ? 1.2 : 1.6} fill={glints[i]!} stroke={INK} {...lw(0.9)} />
           ))}
         </g>
       )}
