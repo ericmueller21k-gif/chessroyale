@@ -40,7 +40,7 @@ export interface MinionDef {
   across: readonly number[];
   /** Its strength in the fight: the Maia rating its moves are picked at. */
   maia: number;
-  /** Its own sprite sheet's name (world.ts `MINION_SHEETS`); none: the elf's. */
+  /** Its kind's roster id (Duet's minions, PR #1513): its sheet (world.ts `MINION_SHEETS`; none there: the elf's), and its boss once those land. */
   sheet?: string;
   /** A side boss off the way to the goal (the golden present's guard). */
   side?: boolean;

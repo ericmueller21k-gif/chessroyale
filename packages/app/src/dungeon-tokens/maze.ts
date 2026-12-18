@@ -4,7 +4,8 @@
  * `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden present, a capital letter a minion.
  *
  * The way to the goal passes all four minions (J, T, P, H): nothing walks around them (test: dungeon-tokens.test.ts). The golden present
- * sits in the west pocket behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this boss always run 1800 or higher").
+ * sits in the west pocket behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this boss always run 1800 or higher"). Each
+ * minion's `sheet` is its kind's roster id (Duet's minions, PR #1513): its art, and its boss once that lands.
  */
 import type { MazeData } from "./rules.ts";
 
@@ -44,10 +45,10 @@ export const HOLIDAY_MAZE: MazeData = {
     "#####################",
   ],
   minions: {
-    J: { id: "jingle", name: "Jingle", facing: "S", sight: 3, across: [0, 1], maia: 600 },
-    T: { id: "tinsel", name: "Tinsel", facing: "S", sight: 3, across: [0], maia: 700 },
-    P: { id: "sprout", name: "Sprout", facing: "W", sight: 3, across: [0, -1], maia: 900 },
-    H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1200 },
+    J: { id: "jingle", name: "Jingle", facing: "S", sight: 3, across: [0, 1], maia: 600, sheet: "gingerbread-man" },
+    T: { id: "tinsel", name: "Tinsel", facing: "S", sight: 3, across: [0], maia: 700, sheet: "little-snowman" },
+    P: { id: "sprout", name: "Sprout", facing: "W", sight: 3, across: [0, -1], maia: 900, sheet: "little-reindeer" },
+    H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1200, sheet: "gingerbread-man" },
     A: { id: "abominable-snowman", name: "The Abominable Snowman", facing: "N", sight: 2, across: [0], maia: 1800, sheet: "abominable-snowman", side: true },
   },
 };

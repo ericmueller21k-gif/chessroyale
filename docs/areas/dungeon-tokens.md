@@ -27,8 +27,10 @@ The run (your tile, tokens, life, beaten minions, opened presents, the tiles see
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
 result's "Back to the dungeon" (also Leave and "again") hands `result` back.
 
-A minion's art: `MinionDef.sheet` names its sheet in `world.ts` `MINION_SHEETS` (rows idle then walk, a frame a column, the sidekicks'
-layout); a name not there plays the elf's. The Abominable Snowman's (`ABOMINABLE_SNOWMAN_SHEET`, PR #1504) goes there when it lands.
+A minion's kind: `MinionDef.sheet` is its kind's roster id (Duet's minions, PR #1513: `gingerbread-man`, `little-snowman`,
+`little-reindeer`, `abominable-snowman`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800). Its art is that
+name's sheet in `world.ts` `MINION_SHEETS` (rows idle then walk, a frame a column, the sidekicks' layout; a name not there plays the
+elf's). Once #1513 is on main, `FightAsk.bossId` becomes that roster id in place of `DUNGEON_TOKENS.standIn` (the TODO in `fight`).
 
 ## How it works
 
@@ -49,8 +51,9 @@ layout); a name not there plays the elf's. The Abominable Snowman's (`ABOMINABLE
   (back two tiles along the way you came), by the weights in settings. The golden present shows "Inside is a boss crate." and grants
   nothing yet (the decision note says how it will).
 - **The camera** is locked close on your pawn (the town's street zoom step 3), and fog ends the view a few tiles away. There's no zoom.
-- **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`. Tiles within 3 of every tile
-  you walk are revealed. It paints only after a move, and only the tiles that changed; never in the frame loop.
+- **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 11 tiles across
+  framed on you (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
+  within 4 of every tile you walk are revealed. It paints only after a move, and only the tiles that changed; never in the frame loop.
 - **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`, unchanged) with the maze as a world (snow, path, ice, goal; the
   woods only within two tiles of a path; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and
   sight lines as ground marks. Your pawn and the minions are the town's sizes. Nothing is made a frame.

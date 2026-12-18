@@ -8823,5 +8823,5 @@ export const DUNGEON_TOKENS = {
   fogNear: 3.5,
   fogFar: 6,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
-  reveal: 3,
+  reveal: 4,
 } as const;

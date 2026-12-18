@@ -208,20 +208,27 @@
   fill: #6a6f7a;
   opacity: 0.6;
 }
-/* The minimap: one canvas pixel a tile, shown bigger with each pixel kept square (its fog of war is plain squares). */
+/* The minimap: one canvas pixel a tile, shown bigger with each pixel kept square (its fog of war is plain squares), in a window framed
+   on you (the canvas moved inside it after a move). */
 .dt-map {
+  --dt-map-px: 8px;
   position: absolute;
   right: 8px;
   top: calc(112px + env(safe-area-inset-top, 0px));
-  height: auto;
-  image-rendering: pixelated;
-  border: 2px solid rgba(22, 24, 29, 0.78);
-  border-radius: 4px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
   background: #1b2230;
+  box-shadow: var(--shadow);
   pointer-events: none;
+}
+.dt-map canvas {
+  display: block;
+  image-rendering: pixelated;
+  transform-origin: 0 0;
 }
 @media (min-width: 700px) {
   .dt-map {
-    --dt-map-px: 6px;
+    --dt-map-px: 11px;
   }
 }

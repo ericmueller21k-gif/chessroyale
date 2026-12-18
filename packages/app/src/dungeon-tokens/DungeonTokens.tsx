@@ -10,7 +10,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "./maze.ts";
-import { Minimap } from "./minimap.ts";
+import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, isGoal, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
 import { canSpend, clearRun, loadRun, newRun, openPresent, reveal, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
 import type { Scene, TokenWorld } from "./world.ts";
@@ -130,8 +130,13 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
 
   // The minimap: painted as the run changes (after a move), only what changed (minimap.ts); never in the frame loop.
   useLayoutEffect(() => {
-    if (!mapRef.current) return;
-    (minimap.current ??= new Minimap(mapRef.current, P)).paint(run);
+    const cv = mapRef.current;
+    if (!cv) return;
+    const m = (minimap.current ??= new Minimap(cv, P));
+    m.paint(run);
+    // (Framed on you: the canvas moved in its window, nothing painted for it.)
+    const px = parseFloat(getComputedStyle(cv.parentElement!).getPropertyValue("--dt-map-px")) || 8;
+    cv.style.transform = m.frame(run.fight?.at ?? run.at, px);
   }, [run]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
@@ -355,6 +360,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const fight = () => {
     if (!fightMinion) return;
     const maia = fightMinion.side ? Math.max(fightMinion.maia, DUNGEON_TOKENS.sideMaiaMin) : fightMinion.maia;
+    // TODO(#1513): once Duet's minions are on main, `bossId: fightMinion.sheet ?? DUNGEON_TOKENS.standIn` (the minion's roster id).
     onFight({ minion: fightMinion, bossId: DUNGEON_TOKENS.standIn, maia });
   };
   const restart = () => {
@@ -422,7 +428,9 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       <p class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
-      <canvas ref={mapRef} class="dt-map" style={{ width: `calc(var(--dt-map-px, 4px) * ${P.w})` }} aria-label="Map of the tiles you've seen" />
+      <div class="dt-map" style={{ width: `calc(var(--dt-map-px) * ${MAP_SPAN})`, height: `calc(var(--dt-map-px) * ${MAP_SPAN})` }} aria-label="Map of the tiles you've seen" role="img">
+        <canvas ref={mapRef} style={{ width: `calc(var(--dt-map-px) * ${P.w})`, height: `calc(var(--dt-map-px) * ${P.d})` }} />
+      </div>
       <div class="dt-tray" role="group" aria-label="Your tokens">
         {PIECES.map((p) => {
           const count = p === "king" ? null : run.tokens[p];

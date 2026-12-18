@@ -3,12 +3,19 @@
  * that's smart and not slowing down frames or redrawing bullshit, even if that means the fog of war is literal square pixels"). One
  * canvas pixel a tile, shown bigger by CSS with nearest filtering (`image-rendering: pixelated`). It's painted only after a move, and only
  * the tiles that changed: the ones newly seen, your old and new tile, a minion beaten, a present opened. Never in the frame loop.
+ * It's framed on you (`frame`): the whole maze's canvas sits in a window `MAP_SPAN` tiles across, moved by a CSS transform after a move,
+ * so nothing is painted again for the window to follow you.
  */
 import { Kind, kindAt, isGoal, same, type Place, type Tile } from "./rules.ts";
 import { keyOf, type Run } from "./state.ts";
 
+/** Unseen tiles: dark. Seen ones: light paths on dark woods, so the way reads at a glance; you a bright dot. */
 const FOG = "#1b2230";
-const COLOR: Record<Kind, string> = { [Kind.Wall]: "#2f5d3a", [Kind.Path]: "#c9ad8a", [Kind.Snowbank]: "#f4f8fc", [Kind.Fence]: "#8f6239", [Kind.Ice]: "#bfe0f2" };
+const YOU = "#22e0ff";
+const COLOR: Record<Kind, string> = { [Kind.Wall]: "#2c5236", [Kind.Path]: "#f3e6cc", [Kind.Snowbank]: "#ffffff", [Kind.Fence]: "#a5743f", [Kind.Ice]: "#a9dcf7" };
+
+/** Tiles across the minimap's window, centered on you. */
+export const MAP_SPAN = 11;
 
 export class Minimap {
   private seen = "";
@@ -32,7 +39,7 @@ export class Minimap {
   /** What tile (c, r) shows for this run. */
   private colorOf(run: Run, c: number, r: number): string {
     if (run.seen[r * this.p.w + c] !== "1") return FOG;
-    if (run.at.c === c && run.at.r === r) return "#ffffff";
+    if (run.at.c === c && run.at.r === r) return YOU;
     const t = { c, r };
     const m = this.p.minions.find((x) => x.c === c && x.r === r);
     if (m && !run.beaten.includes(m.id)) return m.side ? "#ff9f1c" : "#b03030";
@@ -45,6 +52,12 @@ export class Minimap {
     this.g.fillStyle = this.colorOf(run, c, r);
     this.g.fillRect(c, this.p.d - 1 - r, 1, 1);
     this.tiles++;
+  }
+
+  /** The CSS transform that puts tile `t` in the window's middle, at `px` CSS pixels a tile. */
+  frame(t: Tile, px: number): string {
+    const half = (MAP_SPAN - 1) / 2;
+    return `translate(${(half - t.c) * px}px, ${(half - (this.p.d - 1 - t.r)) * px}px)`;
   }
 
   /** Brings the map up to `run`, painting only what changed since the last time (all of it the first time, or after a new run). */
