@@ -14,6 +14,11 @@ CFG=wrangler.staging.jsonc
 STATE=.wrangler/staging.env
 mkdir -p .wrangler
 
+# Whether the staging Worker still answers as HunChess (its /api/status JSON): a deleted Worker's workers.dev address doesn't.
+answers() {
+  curl -s --max-time 10 "$1/api/status" 2>/dev/null | grep -q '"paused"'
+}
+
 d1_id() {
   npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).find(d=>d.name==="hunchess-staging");process.stdout.write(r?r.uuid:"")})'
 }
@@ -46,14 +51,40 @@ case "${1:-}" in
     procs=${5:-$(( (n + 1499) / 1500 ))}
     access=()
     if [ -n "${CF_ACCESS_CLIENT_ID:-}" ]; then access=(--access); fi
+    # (Each run's report is named for its date and time, so a run never writes over an older report of the same size.)
+    name="staging-$n-$(date -u +%Y%m%d-%H%M)"
     npx tsx scripts/load/run.ts --url "$STAGING_URL" --players "$n" --ramp "$ramp" --session "$session" --procs "$procs" \
-      --home 10 --ops-key "$STAGING_KEY" --name "staging-$n" "${access[@]}"
+      --home 10 --ops-key "$STAGING_KEY" --name "$name" "${access[@]}"
+    echo "Report: reports/load/$name.md"
     ;;
   down)
+    url=""
+    if [ -f "$STATE" ]; then
+      # shellcheck disable=SC1090
+      source "$STATE"
+      url=$STAGING_URL
+    fi
+    # (wrangler delete can print an error after the Worker is gone, e.g. listing KV namespaces the token can't read, so what's
+    # checked below is whether the Worker and the database are really gone.)
     npx wrangler delete -c "$CFG" --env staging --force || true
     npx wrangler d1 delete hunchess-staging -y || true
+    left=()
+    if [ -n "$url" ]; then
+      for _ in 1 2 3 4 5 6; do answers "$url" || break; sleep 5; done
+      if answers "$url"; then left+=("the Worker still answers at $url"); fi
+    else
+      left+=("no saved address ($STATE), so the Worker couldn't be checked")
+    fi
+    dbs=$(npx wrangler d1 list --json 2>/dev/null) || dbs=""
+    if [ -z "$dbs" ]; then left+=("D1's databases couldn't be listed, so the database couldn't be checked")
+    elif grep -q '"hunchess-staging"' <<<"$dbs"; then left+=("the D1 database hunchess-staging is still listed"); fi
+    if [ ${#left[@]} -gt 0 ]; then
+      printf 'Staging NOT fully deleted: %s.\n' "${left[@]}"
+      echo "Run it again, or delete it in the Cloudflare dashboard. $STATE and $CFG are kept for that."
+      exit 1
+    fi
     rm -f "$STATE" "$CFG"
-    echo "Staging deleted (Worker, Durable Objects, D1)."
+    echo "Staging deleted and checked: the Worker no longer answers and the database is gone."
     ;;
   *)
     sed -n '2,9p' "$0"
