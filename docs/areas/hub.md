@@ -239,7 +239,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     every boss you can meet and a random one, and for an admin the Hidden Boss after them; the difficulty), over home.
   - Your icon (no coins at the top: the shop shows them, Eric, Oct 18; the profile's coins pill went Nov 17), and the live line ("1,234 games played today"; the online count hidden by `LIVE_LINE.showOnline`, Eric, Nov 28, which follows `PLAYER_COUNTS.show`) with the typical
   - **On a game's screen** (Nov 1, Eric: "the side menu… on the desktop still"; docs/decisions/2026-11-01-game-screens-computer.md):
-    a computer with a mouse has the same side menu beside every game screen (`GameFrame`, `game-frame.css`): 232 px with labels
+    a computer with a mouse has the same side menu beside every game screen from 1024 px, where home's frame starts (`GameFrame`, `GAME_MENU`, `game-frame.css`; 900 to 1023 has none, as home: Dec 17, [decision](../decisions/2026-12-17-crowd-match-layout.md)): 232 px with labels
     wherever the board keeps its size (Eric's order, Nov 25 round 2, [decision](../decisions/2026-11-25-menu-labels-2.md): the board never
     shrinks for the menu; the labels show; the column beside the board narrows first, to its least, 280 px; icons only where the board would
     still shrink). The frame tries them and keeps them where the board is the same size inside its column (`useMenuLabels`), at every width;
@@ -407,9 +407,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     server is asked whether they'd take an invite, then a lobby (or, with Squads picked, a party) is made in the home
     screen's mode and they're invited into it. Not during a match. A lobby and a party have "Invite friends" (a sheet
     of your friends) under their link.
-  - **A new invite** shows in a small box at the top right of a front-door page (never over a match or the queue; Eric, Nov 16; a
-    phone's under its top bar), on top, pushing nothing, for `FRIENDS.toastMs`: "<Name> invited you", Accept (into the lobby or
-    party; off your list) or Decline.
+  - **A new invite or friend request** shows in one small box at the top right of a front-door page (never over a match or the queue;
+    Eric, Nov 16; requests too since Dec 17, [decision](../decisions/2026-12-17-friend-notices.md)), on top, pushing nothing, for
+    `FRIENDS.toastMs`: "<Name> invited you" over "to a Crowd lobby", or "<Name> wants to be friends" over "Friend request"; Decline and
+    Accept (into the lobby or party, off your list; or friends). A phone's is under its top bar, the town's included; a computer's is in
+    the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once. None
+    shows on the friends page: its list has them with their buttons, so they count as seen there (`noticesSeen`).
   - **A friends list load older than an action is dropped** (Dec 17, `friends.ts` `acted`): a load already out when a setting is saved
     or a request answered is asked for again, so it can't turn the new setting back ([2026-12-17-friends-load-race.md](../decisions/2026-12-17-friends-load-race.md)).
   - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
@@ -428,7 +431,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (`fbot-` ids) to the asking admin's own list, or removes them. Their online, busy, `doing` and "Last online" come from
     `friend-bot-schedule.ts` (the time and the bot's id: a seeded schedule, nothing written, no live hub) in `presenceRows`, `friendsState`
     and `publicProfile`. Tests: `packages/server/test/friend-bots.test.ts`; `e2e/friends.spec.ts`, "friend bots".
-  - **The toast waits** for a front-door page: an invite that arrives during a match or in the queue shows when you're
+  - **The toast waits** for a front-door page: an invite or request that arrives during a match or in the queue shows when you're
     back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen.
 - **Light and dark:** follows the device until you pick (Settings); same layout and accents in both.
 - **Gone from Settings (Eric, Oct 15):** "Relaxed pace" (each mode plays its own pace; `?pace=quick` is a test switch)

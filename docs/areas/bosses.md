@@ -1057,6 +1057,8 @@ below):
   and a tower floor on a computer (a mouse) from 900 px take the 1100 px layout:** the boss's column (`.tower-space`, 170 px), the boss
   at his real size and your pawn and the God King sized as there (`SIDES`, `sidesOn`; the scoped block at the end of styles.css), the
   column beside the board at its least (190 px) and the board the rest (900 × 700: 336 → 400 px; 1024 × 768: 464 → 528 px). A raid there and a tablet on its side keep the 1× rules below.
+  Under 1024 px there's no side menu (Dec 17), so the boss's column is 230 px there, the menu's 60 px with it: the board and figures as before,
+  and Chandy and the Stranger (side-size.ts `overMenu`) whole in the window (board-size.css).
   docs/decisions/2026-12-08-tower-side-panel.md.
   With no eval bar (every player's board: the board takes its 24 px) he stands 24 px further out (`--bs-out`), as far
   from the board as beside the bar, so no boss's drawing goes under the board; Folio, the widest toward the board, stands
@@ -1095,9 +1097,11 @@ below):
 - **Every boss's own hurt and victory** (Eric, Dec 17; the audit's table: `claude/boss-audit-stills`, `stills/REPORT.md`). Sawyer's
   (Dec 17): `hurt`, his saw kicks back and chokes (`kick`); `victory`, he springs up with the saw held high (`cheer`, two revs), then
   `loops.victory` (`victoryLoop`, silent) holds it there, buzzing. Both inside his old rest bounds (bar and side numbers unchanged);
-  sawyer.test.ts checks the wiring.
+  sawyer.test.ts checks the wiring. Big Boy's, Chandy's and the Hidden Boss's (Dec 17) the same way, sounds once in `victory`, then a
+  silent loop: Big Boy's happy dance (`bigboyYay`, `victoryLoop`), Chandy's fists pumped with a bellow (`victoryLoop`), the Hidden
+  Boss's laugh (`laughLoop`); his hurt is his `consult`. boss-character.test.ts checks the three.
 - **A boss's attack on a king** (Eric, Oct 10; Hollow's first, Alfil's Oct 17, Boingo's, Sawyer's and Wrangler's Oct 18;
-  Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King; Chandy's, Birdie's and the
+  Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King (his since Dec 17, for the loss screen only: his slam, the book shut on the king at arm's length, `pageHit`); Chandy's, Birdie's and the
   Stranger's Nov 28, `characters/king-strikes.ts`, in the God King's save and on the loss screen only, not at their mate; each drawn
   as his figure is then, `liveKingAttack`: Chandy's with his rifle's stage, `stages`, and Armored Birdie's, `poweredAnim`):
   purely cosmetic, no rule changes. Its kit's `kingAttack` (`KingAttackKit` in `kits.ts`: the character it's drawn
@@ -1157,7 +1161,7 @@ below):
     the king, for a king on every file.
   - **Adding one for another boss:** its kit's `kingAttack` (an animation whose hits land on `kingAttackHits()`, cued,
     lasting `KING_ATTACK.ms`), its hit effect, its `kingAttack` lines, and its id in `KING_ATTACKERS` for it at his mate too (a unit
-    test keeps the two lists the same but for Chandy, Birdie and the Stranger); its face's keys in the facing test, and its line in the "every square" test (both in
+    test keeps the two lists the same but for Chandy, Birdie, the Stranger and the Hidden Boss); its face's keys in the facing test, and its line in the "every square" test (both in
     `packages/app/test/king-attack.test.ts`). Its cues' sounds are the kit's `sounds`, or the attack's own `sounds` map when a
     cue's name means something else in the kit (Timber: his attack's `whack` is his hammer, his kit's is the gnaw).
   - **Timber's** (Nov 2; the art's notes `scripts/boss-art/out/timber-king-attack-nov2.md` on `claude/boss-art`): `BOSS_BEAVER_ATTACK`
@@ -1334,8 +1338,10 @@ top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss
   (`CHANDY_SHOT_LINES`), never "Upgrade online." (now the upgrade window's alone); a lock is pointed from where he stands, his bar or
   beside the board (`lockMoment`: `pm-stay`, his `point` in place), never a jump to the board's corner; his meter's moves on a phone
   cast in his own frame's shape at his bar's size (kits.ts `castFit`, PowerParts.tsx `Cast`/`casterSide`, styles.css `.pm-fit`), whole
-  over the board's top on the side away from what they hit, facing it (was squeezed into the shared 72:94 box). Every figure that rests in
-  a loop it has no drawing for (his thinking, smug, victory) rests in the kit's own idle, at his rifle's stage (BossCharacter.tsx
+  over the board's top on the side away from what they hit, facing it (was squeezed into the shared 72:94 box). His victory (Dec 17): both
+  fists pumped, a bellow (`chandyBellow`), then a silent `victoryLoop`, the rifle slung at every stage everywhere: raised, it reached past
+  his rest box beside the board and into your pawn's gap on the result screen. Every figure that rests in
+  a loop it has no drawing for (his thinking, smug) rests in the kit's own idle, at his rifle's stage (BossCharacter.tsx
   `showing`), and a phone's cast ends in it too: the bare rifle no longer shows while he thinks.
 - **Birdie** (Nov 23; rules 2026-11-23-birdie-rules.md, his fall 2026-11-23-birdie-fall.md, art 2026-11-23-birdie-art.md): rules
   `bosses/birdie.ts` (and `birdieBattle`: the ride and the fall after the crowd's move; the ride every time the warning comes due, a
