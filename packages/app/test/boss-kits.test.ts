@@ -55,3 +55,12 @@ describe("bosses' sounds play on their own moments, never as your move (Eric, Oc
     for (const sound of Object.values(BOSS_KITS.Hollow!.sounds)) expect(sound).toMatch(/^hollow/);
   });
 });
+
+describe("a kit's figure goes by its boss's roster id", () => {
+  it("every kit belongs to a boss on the roster, and its figure's id is that boss's id (a test link's ?boss=<id> meets the figure the browser checks measure: e2e/boss-side.spec.ts)", () => {
+    // (Dec 18: the holiday dungeon's minions had figure ids of their own, so the browser checks asked for bosses that don't exist and met a random one.)
+    const off = BOSS_ROSTER.filter((b) => b.kit && BOSS_KITS[b.kit] && BOSS_KITS[b.kit]!.ch.id !== b.id).map((b) => `${b.id}: ${BOSS_KITS[b.kit!]!.ch.id}`);
+    const stray = Object.keys(BOSS_KITS).filter((name) => !BOSS_ROSTER.some((b) => b.kit === name));
+    expect([off, stray]).toEqual([[], []]);
+  });
+});

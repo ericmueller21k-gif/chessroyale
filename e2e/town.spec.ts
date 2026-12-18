@@ -413,9 +413,10 @@ test("the lights at dusk and night: at ?sky=night a park lamp's glass and Babur'
   expect(errors).toEqual([]);
 });
 
-// (Sawyer's: a boss whose home has no inside, so no challenge in it: Babur's, Puddles' and Alfil's are e2e/boss-challenge.spec.ts's.
-// Folio's was this test's boss until its home got an inside, Nov 5.)
-test("a boss's card: 'Challenge alone', then 'Leave the town square?'; Stay keeps you, Leave opens the Boss raid screen with that boss's tile picked", { tag: "@phone-only" }, async ({ page }) => {
+// (Sawyer's card. Every boss's home has an inside since Sawyer's and Moo's, Dec 18, so his challenge is his room's: the intro itself is
+// e2e/boss-challenge.spec.ts's. Until then this test was a boss with no inside, its confirm 'Leave the town square?' and the Boss raid
+// screen; Eric OK'd the move, Dec 18.)
+test("a boss's card: 'Challenge alone', then 'Challenge Sawyer?'; Stay keeps you, Fight takes you into his Woodshed", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => ((window as any).__soundLog = []));
   await page.goto("/town?sky=day");
@@ -428,27 +429,22 @@ test("a boss's card: 'Challenge alone', then 'Leave the town square?'; Stay keep
   const said = () => page.evaluate(() => ((window as any).__soundLog as string[]).filter((l) => /^sawyerRev/.test(l)).length);
   await expect.poll(said).toBe(1);
   await card.getByRole("button", { name: "Challenge alone" }).click();
-  let confirm = page.getByRole("dialog", { name: "Leave the town square?" });
-  await expect(confirm.getByRole("heading", { name: "Leave the town square?" })).toBeVisible();
+  let confirm = page.getByRole("dialog", { name: "Challenge Sawyer?" });
+  await expect(confirm.getByRole("heading", { name: "Challenge Sawyer?" })).toBeVisible();
   expect(await said()).toBe(1);
-  await expect(confirm.getByText("You'll fight Sawyer in Boss Battle.")).toBeVisible();
+  await expect(confirm.getByText("You'll fight Sawyer in Boss Battle, then come back here.")).toBeVisible();
   // Stay: the confirm closes, and you're still in the town square.
   await confirm.getByRole("button", { name: "Stay" }).click();
   await expect(confirm).toBeHidden();
   await expect(page.getByRole("heading", { name: "Town square" })).toBeVisible();
-  // Again, and Leave: the Boss raid screen (its tiles and stage), Sawyer's tile picked.
+  // Again, and Fight: into his Woodshed, where his intro starts (no Boss raid screen, no "Leave the town square?").
   card = await openCard(page, "boss", "Sawyer", "sawyer");
   await card.getByRole("button", { name: "Challenge alone" }).click();
-  confirm = page.getByRole("dialog", { name: "Leave the town square?" });
-  await confirm.getByRole("button", { name: "Leave" }).click();
-  const tiles = page.getByRole("radiogroup", { name: "Bosses" });
-  await expect(tiles).toBeVisible();
-  await expect(tiles.getByRole("radio", { name: "Sawyer", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator(".bs-name")).toHaveText("Sawyer");
-  // (Boss Battle's own address since Dec 3, #1216, with Eric's OK: docs/decisions/2026-12-03-history-steps.md; his guard in town-leave.spec
-  // expects it too.)
-  expect(new URL(page.url()).pathname).toBe("/boss");
-  await expect(page.getByRole("heading", { name: "Town square" })).toHaveCount(0);
+  confirm = page.getByRole("dialog", { name: "Challenge Sawyer?" });
+  await confirm.getByRole("button", { name: "Fight" }).click();
+  await expect(page.locator("canvas.town-shop-canvas")).toHaveAttribute("data-room", "sawyer", { timeout: 20_000 });
+  await expect(page.getByRole("dialog", { name: "Leave the town square?" })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Bosses" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
