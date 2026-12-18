@@ -1875,6 +1875,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+
+## Dec 18, 00:42 UTC
+- Merged since 00:10: #1466, #1497, #1472, #1486 (10 tonight). Open PRs new: #1500 Claus Crate (full-e2e; review clean of blockers, fix helper session_01JuCWRtVPmKiaeBvJGERd71 on S1-S3), #1501 flake fixes x2 (shop buy, town run), #1502 sharp-pawn test (guard: needs Eric's OK), #1503 two-board kit (boss lane review session_01JuCWRubWQKRM3Jh28HjQHM).
+- #1490 fixed (header 28 px with 40 px tap boxes reaching up) + main merged by me (styles.css tail). #1491: test expectation fixed; held for lines-and-gaps rule at 1280x800 (helper session_01JuCWRsHvvJZP5vcnWKhVQg).
+- Lesson (mine): after resolving a test-file conflict, read vitest's "Test Files" line too (a parse error showed as "Tests 61 passed"); and the remerge worktree needs its own node_modules/@chessroyale links (now set up) or tsc checks main's packages.
+- Follow-up: the tablet-across (1024x768) cell shows black bands top and bottom in two key-size sheets (Squads relay, two boards). Check whether that's the sheet tool or the app.
+- Eric asks pending: OK #1502; sleigh always red or any color; two-board option B (built) or A.
+- A helper's rate-limit info showed seven_day "allowed_warning" at 00:39: the week's usage is nearing its cap.
+
 ## Dec 18, 00:10 UTC
 - Merged tonight: #1471, #1465, #1477 (town-controls:251 flake outside diff -> flake helper), #1482 (sharp-pawn flake), #1474, #1493. Main merged into #1467 #1468 #1476 #1478 #1492 #1496 #1485 #1483 #1489 (conflicts were test lists/imports/ranked.md; resolved).
 - #1488 fixed at 46dc84d (strip chip padding gives back the 1.8 px the bigger names took; 6 rows at 428x746, margin ~0.3 px, thin as on main). Helper archived. Follow-up: its sheet showed black bands in the tablet-across Relay cell (not from the fix; check). #1490 held: panel.spec:286 3 rows (fix helper session_01JuCWRrfzCXfV4n6mUuy47Q).
