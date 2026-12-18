@@ -8,6 +8,7 @@
  * each hat is one small still drawing (no animation, no timer, nothing per frame).
  */
 import type { PieceDecor } from "../../board/types.ts";
+import type { SantaHats } from "@chessroyale/core";
 import type { BossView } from "../../game.ts";
 import "./santa-hats.css";
 
@@ -49,10 +50,11 @@ export function HatArt({ kind, dark }: { kind: Hat; dark: boolean }) {
 /**
  * The hats on his two pawns, as a board decor (components/BossPowers.tsx battleDecor), from the view's two squares. Only ever on
  * one of his own pawns: a screen that shows your capture before the rules count it draws your piece there, and no hat on it.
- * Undefined: he isn't the boss, or both hats are off.
+ * Undefined: he isn't the boss, or both hats are off. `shown`: the hats' squares to draw instead of the state's (while his Sleigh
+ * Ride plays, a hatted pawn that rides keeps its hat where the board still shows it: SantaSleigh.tsx hatsShown).
  */
-export function santaDecor(boss: Pick<BossView, "id" | "crowdSide" | "powers"> | null | undefined): PieceDecor | undefined {
-  const hats = boss?.id === "santa" ? boss.powers?.santa : null;
+export function santaDecor(boss: Pick<BossView, "id" | "crowdSide" | "powers"> | null | undefined, shown?: SantaHats | null): PieceDecor | undefined {
+  const hats = boss?.id === "santa" ? (shown ?? boss.powers?.santa) : null;
   if (!hats || (!hats.naughty && !hats.nice)) return undefined;
   const dark = boss!.crowdSide === "w";
   const pawn = `${dark ? "b" : "w"}p`;

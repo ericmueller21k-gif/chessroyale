@@ -307,6 +307,48 @@ test("Big Boy on a slow phone: his snack, his toy block and the whole Big Bounce
   }
 });
 
+test("Santa on a slow phone: his missing piece's scene and the whole Ultimate Sleigh Ride stay within budget, the first time they show (Dec 18)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(4 * 60_000);
+  await page.addInitScript(instrument);
+  // (An admin's test link: no menu shows him until his dungeon opens.)
+  await asAdmin(page);
+  // (?power=sleighride: the warning as the 2nd turn begins, the ride after your 2nd move.)
+  await page.goto("/?debug&nolanding&clock=60&boss=santa&power=sleighride&laststand=0");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await bossAloneFromHome(page);
+  /** The frames from now until `until` holds. */
+  const through = async (until: () => Promise<boolean>, ms = 90_000) => {
+    await page.evaluate(() => ((window as any).__perf.frames = []));
+    await expect.poll(until, { timeout: ms }).toBe(true);
+    return frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((f) => f[0]));
+  };
+  const move = async () => {
+    const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
+    const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && (!allowed || allowed.includes(m.from + m.to)));
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
+    await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
+  };
+  // The intro: his card, then his missing piece (the first time his figure, his bag and his throw show).
+  await page.locator(".boss-intro").waitFor({ timeout: 30_000 });
+  const scene = await through(() => phase(page).then((p) => p === "play"));
+  await move();
+  // His reply and the warning.
+  const warning = await through(() => phase(page).then((p) => p === "play"));
+  await move();
+  // The ride: getting ready (the list of rides, the engine's look), the ride itself (the sleigh, the two reindeer, the reins, his
+  // riders on and off), then his move.
+  const ride = await through(() => phase(page).then((p) => p === "play"));
+  const powers = await page.evaluate(() => (window as any).match.boss.powers);
+  expect(powers.ride).toBeTruthy();
+  console.log(`Santa (slowed phone): missing piece ${f(scene)}; reply and warning ${f(warning)}; sleigh ride (${powers.ride.moves.length} rode) ${f(ride)}`);
+  for (const [what, s] of [["missing piece", scene], ["warning", warning], ["sleigh ride", ride]] as const) {
+    expect(s.p95, `${what}: 95th percentile frame (ms)`).toBeLessThan(50);
+    expect(s.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
+  }
+});
+
 test("Big Boy's tower on a slow phone: a block dropping on (the 9th), its wobble at 10 and its topple (the tip, ten blocks flying out) stay within budget, the first time they show (Nov 18)", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(4 * 60_000);

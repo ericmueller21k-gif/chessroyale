@@ -46,7 +46,8 @@ describe("Santa on the roster", () => {
 
 describe("Santa's figure", () => {
   it("has every animation a boss battle plays, each made on first use, the loops looping and the rest playing once", () => {
-    const loops = ["idle", "thinking", "smug", "rattled", "victory"];
+    // (`drive`: his pose at the reins of his sleigh, for his Ultimate Sleigh Ride: santa-sleigh.test.ts.)
+    const loops = ["idle", "thinking", "smug", "rattled", "victory", "drive"];
     // (His missing piece's two, one for the knight and one for the bishop he pulls from his bag: below.)
     const once = ["entrance", "move", "capture", "hurt", "check", "defeat", "missingKnight", "missingBishop"];
     expect(Object.keys(SANTA.anims).sort()).toEqual([...loops, ...once].sort());
@@ -105,7 +106,7 @@ describe("Santa's figure", () => {
 
 describe("Santa's lines", () => {
   it("has at least three for every moment of a battle, none said twice, none another boss's", () => {
-    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack"] as const;
+    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack", "ultimateWarn", "ultimate"] as const;
     for (const b of beats satisfies readonly Beat[]) {
       // (The battle's own picker finds one of his.)
       expect(SANTA_LINES[b]).toContain(pickLine({ lines: kit.lines, chance: { [b]: 1 } }, b, "a match"));
@@ -116,7 +117,7 @@ describe("Santa's lines", () => {
       for (const [other, k] of Object.entries(BOSS_KITS)) if (other !== "Santa") for (const l of lines) expect(k.lines[b] ?? [], `${other} ${b}`).not.toContain(l);
     }
     expect(kit.lines).toBe(SANTA_LINES);
-    // (No power yet, so no power or ultimate lines: each comes with its power.)
+    // (His Ultimate Sleigh Ride's two came with it; his missing piece and his hats have no moment of their own, so no line.)
     expect(Object.keys(SANTA_LINES).sort()).toEqual([...beats].sort());
     expect(SANTA_CHANCE.entrance).toBe(1);
     expect(SANTA_CHANCE.defeat).toBe(1);

@@ -1117,7 +1117,7 @@
       "paths": ["packages/app/src/dungeon/holiday/kits.ts", "packages/app/src/dungeon/holiday/lines.ts", "packages/app/src/dungeon/holiday/effects.ts", "packages/app/src/dungeon/holiday/minions/**"],
       "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
     },
-    "Santa, the holiday dungeon's boss (Dec 18: his figure, lines, kit and his attack on a king; his missing piece, its rules and its scene before START!; his naughty and nice pawns' hats)": {
+    "Santa, the holiday dungeon's boss (Dec 18: his figure, lines, kit and his attack on a king; his missing piece, its rules and its scene before START!; his naughty and nice pawns' hats; his Ultimate Sleigh Ride, its rules and its sleigh, reindeer and reins on the board)": {
       "paths": [
         "packages/app/src/characters/santa.ts",
         "packages/app/src/dungeon/holiday/santa-kit.ts",
@@ -1127,6 +1127,10 @@
         "packages/app/src/dungeon/holiday/santa-missing.css",
         "packages/app/src/dungeon/holiday/SantaHats.tsx",
         "packages/app/src/dungeon/holiday/santa-hats.css",
+        "packages/app/src/dungeon/holiday/SantaSleigh.tsx",
+        "packages/app/src/dungeon/holiday/santa-sleigh.css",
+        "packages/app/src/dungeon/holiday/santa-sleigh-art.ts",
+        "packages/app/src/dungeon/holiday/santa-reindeer.ts",
         "packages/chess/src/bosses/santa.ts"
       ],
       "specs": ["e2e/santa.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]

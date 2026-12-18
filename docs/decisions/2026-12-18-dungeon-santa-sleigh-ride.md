@@ -1,0 +1,19 @@
+# Santa's Ultimate Sleigh Ride (Dec 18)
+
+Eric's brief (Dec 17): two of Santa's pawns and one more piece ride his sleigh to new squares, and "the new position should
+give Santa a small edge, never a crushing one". Eric, Dec 18: "it's got to have reindeer ... 2 reindeer next to each other
+that pull it", and Santa "grabbing the reins".
+
+What we chose:
+
+- **Who rides.** Never his king or his naughty pawn (the hats' rule would ride on where the sleigh sets it down). The nice
+  pawn may, with its hat.
+- **Where they land.** Empty, quiet squares in your half. Pawns on his fifth rank, his sixth one time in four.
+- **The pick.** The engine's, among 48 seeded rides: nearest a gain of 100 centipawns inside 60 to 150, else the nearest
+  below, down to a ride that costs him 60. Never past an edge of 250.
+- **When nothing fits, nobody rides** and the sleigh crosses empty. The plan had the riders hop one rank; the hop is now only
+  for a device with no engine answer.
+- **Measured** on 54 open positions: a ride in 46, 27 in the band, about 1.7 s on one engine thread. Four times deeper, 11
+  of the 46 cost him, 3 passed 250, one was crushing.
+- **On screen** the rig is one box moved by one animation a leg, built once per beat.
+- **No red nose**: the reindeer have dark noses (the legal-calls note, Nov 30).

@@ -431,7 +431,7 @@ describe("Santa's Sleigh Ride in a battle", () => {
     expect(rideDue(r.boss)).toBe(false);
     expect(r.boss!.powers!.ultAt).toBe(2);
     expect(r.boss!.powers!.ults).toBe(1);
-    expect(r.boss!.powers!.events.at(-1)).toEqual({ kind: "sleigh", turn: 2 });
+    expect(r.boss!.powers!.events.at(-1)).toEqual(res.moves.length ? { kind: "sleigh", turn: 2 } : { kind: "sleigh", turn: 2, empty: true });
     expect(r.bossView()!.powers!.ride).toEqual(res);
     // (The ride has played before his move: your banner for his queen isn't waited for a second time.)
     expect(queenSlain({ ...r.bossView()!, board: r.boards.get(id)! } as never)).toBe(false);
@@ -481,7 +481,7 @@ describe("Santa's Sleigh Ride in a battle", () => {
       expect(res.gain).toBeNull();
       expect(fenOf(r)).toBe(hop?.fen ?? before);
       expect(dueKind(r)).toBeNull();
-      expect(r.boss!.powers!.events.at(-1)).toEqual({ kind: "sleigh", turn: r.boss!.powers!.turn });
+      expect(r.boss!.powers!.events.at(-1)).toEqual(res.moves.length ? { kind: "sleigh", turn: r.boss!.powers!.turn } : { kind: "sleigh", turn: r.boss!.powers!.turn, empty: true });
       await r.playBoss();
     }
   });
@@ -496,7 +496,8 @@ describe("Santa's Sleigh Ride in a battle", () => {
     expect(r.boss!.powers!.santa).toEqual(hats);
     expect(dueKind(r)).toBeNull();
     expect(r.boss!.powers!.ultAt).toBe(r.boss!.crowdMoves);
-    expect(r.boss!.powers!.events.at(-1)).toEqual({ kind: "sleigh", turn: r.boss!.powers!.turn });
+    // (Its event says nobody rode: the screen's dock line.)
+    expect(r.boss!.powers!.events.at(-1)).toEqual({ kind: "sleigh", turn: r.boss!.powers!.turn, empty: true });
     expect(r.bossView()!.powers!.ride).toEqual(res);
     await r.playBoss();
   });

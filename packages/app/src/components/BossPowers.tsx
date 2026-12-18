@@ -28,6 +28,7 @@ import { ZEBRA_UI } from "./Zebra.tsx";
 import { CHANDY_UI } from "./Chandy.tsx";
 import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { santaDecor } from "../dungeon/holiday/SantaHats.tsx";
+import { SANTA_UI, hatsShown } from "../dungeon/holiday/SantaSleigh.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
 import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
 import { DICE_CAST_MOMENT, DICE_MOMENT, DiceHover, diceDecor, diceShownBoard } from "./DiceBlock.tsx";
@@ -79,12 +80,12 @@ export { kingBlocked } from "./Recluse.tsx";
  * Every boss with powers on screen, by its BOSS_ROSTER id, in the screens' order: the order the board's fold reads (shownBoardOf,
  * joltOf), so it decides whose board shows when two bosses on a floor both answer (the old chain's order: Chandy's and the Stranger's
  * boards go under everyone's, so they come first; then Big Boy, Sawyer, Wrangler, Alfil, Chub & Chirp, Smudgy, Puddles, Folio, Timber,
- * Don Dough, Birdie, and Dash's "Hang on" last).
+ * Don Dough, Birdie, Dash's "Hang on", and Santa's Sleigh Ride last: the dungeon's boss is never on a floor with another).
  */
 let bossUis: ReadonlyMap<string, BossUi> | null = null;
 // (Made on first use, not as this file loads: a boss's own file can load first (its figure, BossCharacter, asks this file for his
 // prewarm), before his sheet exists.)
-const BOSS_UI = (): ReadonlyMap<string, BossUi> => (bossUis ??= new Map(([CHANDY_UI, STRANGER_UI, GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, ZEBRA_UI, BIRDIE_UI, DASH_UI] as BossUi[]).map((u) => [u.id, u])));
+const BOSS_UI = (): ReadonlyMap<string, BossUi> => (bossUis ??= new Map(([CHANDY_UI, STRANGER_UI, GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, ZEBRA_UI, BIRDIE_UI, DASH_UI, SANTA_UI] as BossUi[]).map((u) => [u.id, u])));
 /** A boss's own UI (its moments, bar pieces, props); null without one. */
 export const bossUi = (boss: Pick<BossView, "id"> | null | undefined): BossUi | null => (boss?.id ? (BOSS_UI().get(boss.id) ?? null) : null);
 /** Every boss's screen, in the screens' order. */
@@ -175,6 +176,7 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   ...CHANDY_UI.moments,
   ...BIRDIE_UI.moments,
   ...STRANGER_UI.moments,
+  ...SANTA_UI.moments,
   // (A Battle Tower piece item's landing, Dec 5: not a boss's power; TowerItem.tsx.)
   item: ITEM_MOMENT,
   // (The Dice Block's roll landing, Dec 6: a piece, or a boss move cast for you; DiceBlock.tsx.)
@@ -557,8 +559,8 @@ export function battleDecor(
     const follow = <M extends { square: string; piece: string; n: number }>(m: M[] | undefined) => (m?.length ? followSplats(m, pending.move, pending.fen, b.crowdSide) : m);
     return { ...b, powers: { ...p, splats: follow(p.splats), charred: follow(p.charred) } };
   };
-  // (The Dice Block's holds on his pieces, the side's, from the view's top level: DiceBlock.tsx. Santa's two hats: dungeon/holiday/SantaHats.tsx.)
-  return joinDecor(boingoDecor(part("clown"), moments, now), grexDecor(part("grex"), burnt, since, now), birdieDecor(part("birdie"), moments, now), santaDecor(part("santa")), diceDecor(boss, moments, now));
+  // (The Dice Block's holds on his pieces, the side's, from the view's top level: DiceBlock.tsx. Santa's two hats: dungeon/holiday/SantaHats.tsx; where his Sleigh Ride has them meanwhile: SantaSleigh.tsx.)
+  return joinDecor(boingoDecor(part("clown"), moments, now), grexDecor(part("grex"), burnt, since, now), birdieDecor(part("birdie"), moments, now), santaDecor(part("santa"), hatsShown(part("santa"), moments, now)), diceDecor(boss, moments, now));
 }
 
 /**

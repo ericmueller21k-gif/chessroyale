@@ -1,7 +1,7 @@
 /**
  * Santa as a match draws him (characters/kits.ts spreads this into BOSS_KITS, by the name the roster gives: packages/core/src/boss.ts).
- * A boss kit with nothing a power needs yet: his figure, his lines and his portrait. His powers each add their own part in their own
- * change (Eric's brief, Dec 17: "until a power is described he plays without it").
+ * His figure, his lines and his portrait; his powers each add their own part in their own change (Eric's brief, Dec 17: "until a
+ * power is described he plays without it"). His Ultimate Sleigh Ride added its warning and his pose at the reins (Dec 18).
  *
  * - No sounds yet: no frame of his has a cue, so `sounds` is empty (he never borrows another boss's sound: boss-sounds-own.test.ts).
  *   His own pack comes in its own change.
@@ -22,7 +22,8 @@ export const HOLIDAY_SANTA_KIT: Readonly<Record<string, BossKit>> = {
     barShift: 14,
     barName: 13,
     ch: SANTA,
-    anims: { strike: "capture" },
+    // (His Sleigh Ride: its warning where he stands; the ride itself is his pose at the reins, drawn in his sleigh: SantaSleigh.tsx.)
+    anims: { strike: "capture", ultimateWarn: "check", ultimate: "drive" },
     sounds: {},
     lines: SANTA_LINES,
     chance: SANTA_CHANCE,

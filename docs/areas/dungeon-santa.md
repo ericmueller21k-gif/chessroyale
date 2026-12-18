@@ -4,8 +4,9 @@ Lane: the director. This page is Santa himself: who he is on the roster, how his
 are. The maze and the moment his match starts are the token maze's (`docs/areas/dungeon-tokens.md`); the minions are
 [dungeon-minions.md](dungeon-minions.md). What was decided:
 [2026-12-18-dungeon-santa-character.md](../decisions/2026-12-18-dungeon-santa-character.md),
-[2026-12-18-dungeon-santa-missing-piece.md](../decisions/2026-12-18-dungeon-santa-missing-piece.md) and
-[2026-12-18-dungeon-santa-naughty-nice.md](../decisions/2026-12-18-dungeon-santa-naughty-nice.md).
+[2026-12-18-dungeon-santa-missing-piece.md](../decisions/2026-12-18-dungeon-santa-missing-piece.md),
+[2026-12-18-dungeon-santa-naughty-nice.md](../decisions/2026-12-18-dungeon-santa-naughty-nice.md) and
+[2026-12-18-dungeon-santa-sleigh-ride.md](../decisions/2026-12-18-dungeon-santa-sleigh-ride.md).
 
 ## How it works today
 
@@ -27,8 +28,27 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   guard. Never a line that walks into a mate. The numbers are `BOSS_POWERS.santa` (`packages/core/src/settings.ts`). Solo, the
   runner passes `bossHats()`; online, the server's boss request carries the same hats (`hats`), so the host's move is steered the
   same way. An older app ignores the field and plays him unsteered.
-- **His ultimate isn't built yet.** His opening sets `noUlt`, so his meter stays empty and dimmed and nothing fires. The Sleigh
-  Ride takes that flag off in its own change.
+- **His ultimate, the Ultimate Sleigh Ride** (Eric's brief, Dec 17; the two reindeer and the reins are Eric's, Dec 18). His
+  rage meter fills as every boss's does, and its warning comes a turn ahead. At the start of his turn, after your move and
+  before his, two of his pawns and one more piece of his ride to empty squares in your half. Never his king, and never his
+  naughty pawn; the nice pawn may ride, and its hat rides with it. A pawn lands on his fifth rank, or his sixth one time in
+  four. Each rider lands on a quiet square: it isn't simply taken there, and it attacks nothing it would simply take.
+- **How the ride is picked** (`rideCandidates`, `pickRide`, `rideFrom`). The rules build 48 rides from the battle's seed, the
+  same list on every device. The engine glances at each and looks properly at the four nearest the target. The pick is the ride
+  whose gain for him is nearest 100 centipawns inside the band of 60 to 150 (`BOSS_POWERS.santa.rideBand`, **the number to
+  tune**). With none in the band it takes the nearest below, down to a ride that costs him 60. His edge after it never passes
+  250, or his edge before plus 60 when he was already ahead. When the engine has looked and no ride is small enough, nobody
+  rides and the sleigh crosses empty. With no engine answer at all, the riders each hop one rank forward. The ride is not a
+  move, and nothing is scored for it. Online, the host's pick is applied as Big Boy's bounce is (`sleigh` in the protocol).
+- **The ride on screen** (`dungeon/holiday/SantaSleigh.tsx`, on `SLEIGH_RIDE`'s clock, 6.7 s). After its banner his two
+  reindeer pull the empty sleigh in from the left along his side of the board and stop. He drops into it and takes the reins,
+  and says his line. His riders hop on one after another. The team gallops off the right edge and comes back in from the left a
+  row lower, and the riders drop off onto their new squares as the sleigh glides by, the leftmost square first. Then he is back
+  in his spot and plays his move. The board under it shows the position before the ride, less each rider from the beat it hops,
+  plus each on its new square once it lands (`rideBoard`). The dock says "His riders get off on new squares." or "Nobody rode
+  his sleigh this time."
+- **This sleigh is not the town's ride.** `components/rides/santas-sleigh.tsx` is the town's Santa's Sleigh, another drawing
+  for another place. The dungeon's sleigh, its two dark-nosed reindeer and the reins are their own drawings here.
 - **The God King's Last Stand** sits out a turn on which his hats take a move of yours away, as for every boss that limits a
   turn (`boardAltered`), and comes as ever on any other turn.
 - **His missing piece** (Eric's brief, Dec 17). His match starts from the first move with one of his own pawns gone, a random one,
@@ -56,7 +76,7 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 ## Files
 
 - `packages/app/src/characters/santa.ts`: his figure (`SANTA`: `idle`, `entrance`, `thinking`, `move`, `capture`, `hurt`, `check`,
-  `smug`, `rattled`, `defeat`, `victory`), the part a portrait shows, and his attack (`SANTA_ATTACK`), all from one `draw(pose)`
+  `smug`, `rattled`, `defeat`, `victory`, `drive`), the part a portrait shows, and his attack (`SANTA_ATTACK`), all from one `draw(pose)`
   with the minions' small drawing kit (`dungeon/holiday/minions/kit.ts`).
 - `packages/app/src/dungeon/holiday/santa-kit.ts`: his boss kit, spread into `BOSS_KITS` (`characters/kits.ts`).
 - `packages/app/src/dungeon/holiday/santa-lines.ts`: three lines a moment, how often a moment speaks, his goodbyes, and the
@@ -67,6 +87,11 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 - `packages/app/src/dungeon/holiday/SantaMissing.tsx` and `santa-missing.css`: the scene. His bag animations are
   `missingKnight` and `missingBishop` in `characters/santa.ts`, their frames cut on the same clock.
 - `packages/app/src/dungeon/holiday/santa-effects.ts`: `giftHit`, listed in `characters/effects.ts` and `characters/power-art.ts`.
+- `packages/app/src/dungeon/holiday/SantaSleigh.tsx` and `santa-sleigh.css`: the ride on the board, and `SANTA_UI`, his part
+  in `components/BossPowers.tsx` (his moment, the board under it, the hats during it, what is drawn ahead).
+- `packages/app/src/dungeon/holiday/santa-sleigh-art.ts`: the sleigh (its far side, its near side, the snow off its runners),
+  the rig's measures (`RIG`) and the reins and traces (`REINS`). `santa-reindeer.ts`: the team (`TEAM`, standing and a
+  three-frame gallop). His pose at the reins is `drive` in `characters/santa.ts`.
 
 ## What a frame costs
 
@@ -84,6 +109,15 @@ animation and no timer. The decor's key is the two squares, so the board draws i
 off. The rule is worked out from the two squares when a turn's allowed moves are, as every board layer's is. His steered move
 reads the lines his search already scored and asks the engine for nothing more.
 
+The Sleigh Ride. Its drawings are made once as his battle loads (`SANTA_UI.warm`) and drawn ahead once his figure is up
+(`prewarmSleigh`), so its first frame draws nothing new. The sleigh, the team, the reins, Santa and his seated riders are one box
+moved by one CSS animation a leg, on `translate`; a rider in the air is one element with its own. The screen draws every frame, so
+the ride's whole picture is built once per beat (`stageOf`) and handed back unchanged in between, and each animation's delay is set
+once (a delay set anew each frame retimes a running animation: `Birdie.tsx` `Timed`). While it plays, two small canvases change a
+few times a second: the team's gallop and Santa's two-frame pose. The list of 48 rides is built once per ride (about 14 ms in
+node), and the search runs in the engine's workers: about 1.7 s on one engine thread at the start of his turn, before the ride's
+moment shows, capped by `rideTimeMs`. Not measured in a browser yet: `e2e/perf.spec.ts` has its slow-phone check.
+
 ## Tests
 
 - `packages/app/test/dungeon-santa.test.ts`: his roster entry, every animation, the crown on his buckle in every frame, his
@@ -95,14 +129,22 @@ reads the lines his search already scored and asks the engine for nothing more.
 - `packages/app/test/santa-hats.test.ts`: the hats' decor on the right pawns alone, its key, and the dock's line.
 - `packages/chess/test/santa.test.ts`: the missing piece's rules over 400 seeds and both colors (one pawn gone, one knight or
   bishop on an empty square, never a check or a mate in one, random as asked), his battle's view and the intro's time.
-- `e2e/santa.spec.ts`: the scene on a phone and a computer, in order, the position after it, and the two hats on their pawns.
+- `packages/chess/test/santa-sleigh.test.ts`: who rides and where they land (both colors, many seeds), the pick against a
+  scripted engine (the band, the nearest below, the cap, nobody rides, the hop), the hats riding, the step in a whole battle.
+- `packages/app/test/santa-sleigh.test.ts`: the sleigh's legs on the rules' clock, every seat over the board when its rider
+  gets on or off, the riders' order for both sides, the board under the ride, the hats during it, the picture's key changing
+  only at a beat, and his kit's pose and lines for it.
+- `e2e/santa.spec.ts`: the scene on a phone and a computer, in order, the position after it, and the two hats on their pawns;
+  the ride by the admins' trigger (the sleigh and team, Santa aboard, riders in the air and seated, both passes, the new
+  position). `e2e/perf.spec.ts`: the ride on a slowed phone (`@perf`).
   `e2e/sawyer.spec.ts` measures the dock's line with every other refusal at 320 px.
 - The roster-wide app tests cover his kit (lines' counts and widths, portraits, the bar's size, facing, his place at all 64
   squares), and `e2e/boss-side.spec.ts` stands him beside the board at every key size.
 
 ## Open
 
-- The Ultimate Sleigh Ride, its own change (it takes `noUlt` off and gives him his moments on screen).
+- The ride in his server-refereed match: the server needs its own step for it (today the host's pick is applied, as with
+  Big Boy's bounce). The band is the number to tune once he has been played.
 - A line of his for the refused capture and one for the naughty pawn falling: drafts go to Eric; the dock's line is the hint today.
 - His sounds, his entrance in the maze (the thuds, the trees, the snow), and his server-refereed match with the Claus Crate.
 - His lines are drafts for Eric, the scene's fourth question and fourth verdict among them.

@@ -193,9 +193,10 @@ export function hatSteer(fen: string, pick: string, top: readonly MoveScore[], h
  *   boardAt  he jumps into the seat (`boardMs`) and takes the reins.
  *   hopAt    each rider hops on in turn (`hopMs` each): its square is empty from its beat.
  *   offAt    the reindeer gallop off; the sleigh is past the right edge by `goneAt`.
- *   backAt   it comes back in from the right, over the crowd's half, facing the other way, and crosses without stopping.
- *   dropAt   each rider drops off in turn (`dropMs` each): it stands on its new square from the end of its drop.
- *   outAt    the sleigh is past the left edge.
+ *   backAt   it comes back in from the left, a row lower, toward the crowd's half.
+ *   glideAt  it is over the board and glides on slowly, never stopping, until `leaveAt`.
+ *   dropAt   each rider drops off in turn as it glides (`dropMs` each): it stands on its new square from the end of its drop.
+ *   leaveAt  the reindeer gallop off again; the sleigh is past the right edge by `outAt`.
  *   homeAt   he is back in his spot, and says his line.
  *   total    the whole moment (POWER_FX.sleigh): his move comes after it.
  * A ride with fewer riders keeps the same beats (the later ones go unused).
@@ -210,8 +211,10 @@ export const SLEIGH_RIDE = {
   offAt: 3300,
   goneAt: 3950,
   backAt: 4100,
+  glideAt: 4500,
   dropAt: [4550, 4900, 5250],
   dropMs: 380,
+  leaveAt: 5300,
   outAt: 6000,
   homeAt: 6100,
   total: 6700,
@@ -623,7 +626,7 @@ export const santaBattle = {
    * The ride lands (from the host's engine online): his riders where the picked candidate has them. RIDE_STAY (the search looked
    * and no ride was small enough): nobody rides. Anything else (no answer: no engine searched; or something that isn't one of the
    * candidates, or one he couldn't play on from: rideSound): each rider a rank forward where that holds together (rideHop), else
-   * nobody rides. The sleigh crosses either way. The board gets a base (the position changes between moves), a hat rides with its
+   * nobody rides. The sleigh crosses either way (its event `empty` when nobody rode). The board gets a base (the position changes between moves), a hat rides with its
    * pawn, and the meter is spent (it fills again from the next turn). It isn't a move: nothing is scored, fair play never sees it,
    * and he plays his move after it.
    */
@@ -649,7 +652,7 @@ export const santaBattle = {
         santa = { naughty: ridden(santa.naughty), nice: ridden(santa.nice) };
       }
     }
-    b.state = { ...b.state, boss: { ...boss, powers: unleashed({ ...p, ...(santa !== undefined ? { santa } : {}), ultAt: boss.crowdMoves, ride: result, events: [...p.events, { kind: "sleigh", turn: p.turn }] }) } };
+    b.state = { ...b.state, boss: { ...boss, powers: unleashed({ ...p, ...(santa !== undefined ? { santa } : {}), ultAt: boss.crowdMoves, ride: result, events: [...p.events, { kind: "sleigh", turn: p.turn, ...(result.moves.length ? {} : { empty: true as const }) }] }) } };
     return result;
   },
 };
