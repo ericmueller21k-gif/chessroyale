@@ -112,15 +112,15 @@ function spotOf(sel: string): Spot | null {
  * The first-time tips (Eric, Nov 5, round 2): three coach marks, one at a time, like games do (move-replay.ts,
  * `COACH_MARKS`): the screen dims but for the one thing, a short line points to it from a small box with its words and
  * OK; a tap anywhere or OK goes to the next. At a player's Relay, until the last one's "Don't show these again" is
- * ticked (`coachDue`). `at`: a test switch's start (stills).
+ * ticked (`coachDue`). `at`: a test switch's start (stills). `paused`: you have a move to make now; the tips never cover your turn.
  */
-export function CoachMarks({ code, at = 0 }: { code: string | null; at?: number }) {
+export function CoachMarks({ code, at = 0, paused = false }: { code: string | null; at?: number; paused?: boolean }) {
   const [i, setI] = useState<number | null>(() => (coachDue(code) ? at : null));
   const [spot, setSpot] = useState<Spot | null>(null);
   const [never, setNever] = useState(false);
   const mark = i === null ? null : COACH_MARKS[i]!;
   useLayoutEffect(() => {
-    if (!mark) return;
+    if (!mark || paused) return;
     const place = () => setSpot(spotOf(mark.target));
     place();
     // (The top line can settle a frame later, and the window can turn.)
@@ -130,8 +130,9 @@ export function CoachMarks({ code, at = 0 }: { code: string | null; at?: number 
       clearTimeout(t);
       removeEventListener("resize", place);
     };
-  }, [mark?.id]);
-  if (!mark || !spot) return null;
+  }, [mark?.id, paused]);
+  // (Paused while you have a move to make: hidden, the tip kept for after it.)
+  if (!mark || !spot || paused) return null;
   const go = () => {
     const n = nextCoachMark(i!);
     if (n === null) coachDone(never);

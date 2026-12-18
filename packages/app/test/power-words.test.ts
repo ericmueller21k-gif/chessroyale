@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, POWER_IDS, playableBosses } from "@chessroyale/core";
+import { BOSS_ROSTER, POWER_IDS, playableBosses, ultimatesWon } from "@chessroyale/core";
 import { POWER_WORDS, SECOND_ULTIMATE, powersLine } from "../src/power-words.ts";
 
 describe("the boss menu's cards: each boss's powers in words", () => {
@@ -19,6 +19,18 @@ describe("the boss menu's cards: each boss's powers in words", () => {
       const second = SECOND_ULTIMATE[b.id];
       expect(parts[1], `${b.name}: ${b.powers.ultimate}`).toBe(second ? `${POWER_WORDS[b.powers.ultimate]} or ${POWER_WORDS[second]}` : POWER_WORDS[b.powers.ultimate]);
     }
+  });
+
+  it("the Stranger's line names the ultimates your tower climbs have won, each once a battle (Eric, Dec 17)", () => {
+    const b = BOSS_ROSTER.find((x) => x.id === "stranger")!;
+    const frost = POWER_WORDS.frostfire;
+    expect(powersLine(b, ultimatesWon("stranger", 10))).toBe(`${frost} · Storm of Two Worlds`);
+    expect(powersLine(b, ultimatesWon("stranger", 20))).toBe(`${frost} · Storm of Two Worlds and Gravity Well`);
+    expect(powersLine(b, ultimatesWon("stranger", 30))).toBe(`${frost} · Storm of Two Worlds, Gravity Well and Soul Blade`);
+    expect(powersLine(b, [])).toBe(frost);
+    // (Any other boss: its line as ever.)
+    const hollow = BOSS_ROSTER.find((x) => x.id === "hollow")!;
+    expect(powersLine(hollow, ["storm"])).toBe(powersLine(hollow));
   });
 
   it("gives every boss the menu lists a line (Hollow's included)", () => {

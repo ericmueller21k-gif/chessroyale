@@ -767,6 +767,36 @@ const giggle: Anim = lazyAnim(() => ({
   ],
 }));
 
+/** A rainbow sparkle twinkling round him at the `n`-th of its spots (frame px), small or big: inside his idle's reach on each side. */
+const SPARKLE_AT: readonly Pt[] = [[OX + 2, OY + 26], [OX + 51, OY + 46], [OX + 3, OY + 42], [OX + 53, OY + 53], [OX + 6, OY + 33], [OX + 49, OY + 58]];
+const sparkles = (t: number): Speck[] =>
+  [0, 1, 2].flatMap((k) => {
+    const [x, y] = SPARKLE_AT[(t + k * 2) % SPARKLE_AT.length]!;
+    return star(x, y, "123456"[(t + k) % 6]!, (t + k) % 3 === 0);
+  });
+/**
+ * Victory (Eric, Dec 17: every boss its own celebration): a happy dance on the spot, both arms up, foot to foot, his lollipop waving
+ * overhead, rainbow sparkles round him and a "yay!" (`yay`); then he twirls it up high, bouncing at the knees, a squat and a pop up, and
+ * a giggle (`giggle`). `victoryLoop` dances it again and again, silent. His feet stay on the ground, the candy no higher than his idle's
+ * wave, and his body sways only to our left (his free arm up, a sway right reaches a column past his rest), so in a phone's bar he stays
+ * under its heading and beside the board he keeps his size.
+ */
+const victory: Anim = lazyAnim(() => ({
+  loop: false,
+  frames: [
+    ...(["liftL", "stand", "liftR", "stand", "liftL", "stand", "liftR", "stand"] as const).map((feet, i) =>
+      f(130, { feet, free: "up", lolly: i % 4 < 2 ? "waveL" : "waveR", spin: i * 2, sway: feet === "liftL" ? -1 : 0, headDx: feet === "liftR" ? 1 : 0, bob: feet === "stand" ? 1 : 0, mood: i % 4 === 3 ? "grin" : "giggle" }, { cue: i === 0 ? "yay" : undefined, specks: sparkles(i) }),
+    ),
+    ...[0, 1, 2, 3, 4, 5].map((i) => f(100, { lolly: "up", free: "up", spin: i * 2 + 1, bob: i % 2, mood: "giggle" }, { specks: sparkles(8 + i) })),
+    f(110, { lolly: "shakeUp", free: "up", bob: 2, feet: "wide", mood: "squish" }),
+    f(110, { lolly: "up", free: "up", spin: 3, mood: "ooh" }, { specks: sparkles(15) }),
+    f(130, { lolly: "up", free: "up", spin: 5, mood: "giggle" }, { cue: "giggle", specks: sparkles(16) }),
+    f(130, { lolly: "up", free: "up", spin: 7, bob: 1, mood: "giggle" }, { specks: sparkles(17) }),
+    f(180, { lolly: "up", free: "up", spin: 9, mood: "grin" }),
+  ],
+}));
+const victoryLoop: Anim = lazyAnim(() => ({ loop: true, frames: victory.frames.map(({ cue: _, ...fr }) => fr) }));
+
 /** The tantrum as approved, with its wail as he goes red. */
 const wail: Anim = lazyAnim(() => ({ loop: false, frames: tantrum.frames.map((fr, i) => (i === 2 ? { ...fr, cue: "wail" } : fr)) }));
 
@@ -896,7 +926,7 @@ export const BIGBOY: Character = {
   halo: "#2c2622",
   looks: LOOKS,
   parts: PARTS,
-  anims: { idle, swing, tantrum, snack, toss, bigBounce, lick, giggle, wail, rattled, defeat, defeatLoop },
+  anims: { idle, swing, tantrum, snack, toss, bigBounce, lick, giggle, wail, rattled, defeat, defeatLoop, victory, victoryLoop },
   reads: ["shirtWord"],
 };
 

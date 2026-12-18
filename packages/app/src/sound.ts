@@ -1011,6 +1011,7 @@ export type SoundName =
   | "bigboyBonk"
   | "bigboyStomp"
   | "bigboyPoof"
+  | "bigboyYay"
   // Sawyer (a raid boss, the raccoon with a saw): synthesised, see characters/sawyer-sounds.ts.
   | "sawyerRev"
   | "sawyerSwing"
@@ -1147,6 +1148,7 @@ export type SoundName =
   | "chandySurface"
   | "chandyCrate"
   | "chandySplash"
+  | "chandyBellow"
   // The Stranger, the fire-and-ice swordsman (a raid boss, art first): synthesized, see characters/stranger-sounds.ts.
   | "strangerDraw"
   | "strangerSheathe"
@@ -1545,6 +1547,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   bigboyBonk: bigBoy("bonk"),
   bigboyStomp: bigBoy("stomp"),
   bigboyPoof: bigBoy("poof"),
+  bigboyYay: bigBoy("yay"),
   sawyerRev: sawyer("rev"),
   sawyerSwing: sawyer("swing"),
   sawyerCut: sawyer("cut"),
@@ -1725,6 +1728,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   chandySurface: chandyBoss("surface"),
   chandyCrate: chandyBoss("crate"),
   chandySplash: chandyBoss("splash"),
+  chandyBellow: chandyBoss("bellow"),
   gardenerGrunt: gardenerBoss("grunt"),
   gardenerBellow: gardenerBoss("bellow"),
   gardenerCheer: gardenerBoss("cheer"),
@@ -1964,6 +1968,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   bigboyBonk: [["bigBoy", "bonk"]],
   bigboyStomp: [["bigBoy", "stomp"]],
   bigboyPoof: [["bigBoy", "poof"]],
+  bigboyYay: [["bigBoy", "yay"]],
   sawyerRev: [["sawyer", "rev"]],
   sawyerSwing: [["sawyer", "swing"]],
   sawyerCut: [["sawyer", "cut"]],
@@ -2144,6 +2149,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   chandySurface: [["chandy", "surface"]],
   chandyCrate: [["chandy", "crate"]],
   chandySplash: [["chandy", "splash"]],
+  chandyBellow: [["chandy", "bellow"]],
   gardenerGrunt: [["gardener", "grunt"]],
   gardenerBellow: [["gardener", "bellow"]],
   gardenerCheer: [["gardener", "cheer"]],
