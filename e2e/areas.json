@@ -1109,6 +1109,10 @@
       "paths": ["packages/server/src/stripe.ts", "packages/server/src/checkout.ts"],
       "specs": ["e2e/profile.spec.ts", "e2e/fairplay.spec.ts"]
     },
+    "the holiday dungeon's minions (Dec 18: bosses with no powers, their figures, lines and kits; a match draws one as it draws a boss)": {
+      "paths": ["packages/app/src/dungeon/holiday/kits.ts", "packages/app/src/dungeon/holiday/lines.ts", "packages/app/src/dungeon/holiday/effects.ts", "packages/app/src/dungeon/holiday/minions/**"],
+      "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
+    },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],
       "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts", "e2e/ranked-1v1.spec.ts"]
