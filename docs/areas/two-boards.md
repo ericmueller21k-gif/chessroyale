@@ -40,11 +40,15 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     once no board uses it. When this device's Stockfish doesn't start again beside it (`pauseEngines`' revive), a board drops it: it
     closes for every board, and both bosses play Stockfish. The match closes it as it ends.
 - **The top board only:** the dock's admin buttons (Engine move, Win) and your pawn's hop read the top board's game (the dock's proxy).
-- **The screen** (`screens/TwoBoards.tsx`, `two-boards.css`): one column on every size. The top line (title, Leave), the boards
-  stacked with each boss's portrait, name and state at its left, and the boss battle's dock under them (`BossDock`: your pawn, your
-  clock, the God King and his menu). There's no boss bar. The boards take all the room between the top line and the dock, sized from
-  it (`useBoardSize`), so nothing scrolls. Squares: 28 px at 360 x 640, 37 px at 390 x 844, 48 px at 1440 x 900. A phone's dock is the
-  strip, with no move list in it; on a computer your pawn and the God King stand by the bottom board's right corner.
+- **The screen** (`screens/TwoBoards.tsx`, `two-boards.css`): the top line (title, Leave), the boards, and the boss battle's dock under
+  them (`BossDock`: your pawn, your clock, the God King and his menu). There's no boss bar. The boards take all the room between the top
+  line and the dock, sized from it (`useBoardSize`), so nothing scrolls, in whichever layout gives the bigger squares (Eric, Dec 18:
+  "vertical on phones and horizontal on wider"): **stacked**, each boss's portrait, name and state at its board's left, or **side by
+  side** (`.tb-side`), each board's portrait, name and state in a row above it. The screen takes the window's whole width (`--win-w`
+  beside a computer's side menu), not the usual 1100 px column. Squares at the key sizes: stacked 28 px (360 x 640), 37 (390 x 844),
+  42 (430 x 932), 52 (768 x 1024); side by side 43 (900 x 700), 67 (1366 x 768, and the tablet across, laid out as the laptop), 92
+  (1920 x 1080). A phone's dock is the strip, with no move list in it. From 900 px wide, your pawn and the God King stand right of the
+  last board's bottom corner, in room kept for them (`--tb-aside`, 170 px).
 - **Words** players read: `two-boards-lines.ts` (the boards are named "top" and "bottom").
 - **Not kept on the device.** A reload starts the match again; nothing is saved, paid or sent to the server here (the caller decides).
 - **Not drawn yet:** a boss's power moments (banners, cinematics) and the Last Stand's dive. A power still acts by its rules, and a Last
@@ -69,7 +73,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 - `packages/app/test/maia-gate.test.ts`, "a two-board match's one Maia": a memory failure's second try on one fresh worker for both
   boards, the worker closing once no board uses it, and a drop closing it for every board.
 - `e2e/two-boards.spec.ts`: a match won (a move by taps, the God King's pick and its cancel, a won board waiting), a lost board with
-  Try again, a computer's side menu leaving after its confirm, the clock running out, nothing scrolling. Its paths are in `e2e/areas.json`.
+  Try again, a computer's side menu leaving after its confirm, the layout (stacked at 390 x 844, side by side at 1440 x 900), the clock
+  running out, nothing scrolling. Its paths are in `e2e/areas.json`.
 - `e2e/perf.spec.ts`, "the two-board match on a slow phone": both boards waiting, a move and its answer, the pick's glow.
 
 ## Lessons

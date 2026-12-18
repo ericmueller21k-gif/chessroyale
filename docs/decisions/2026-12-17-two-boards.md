@@ -3,8 +3,8 @@
 Eric: "start a new helper for the dual board thing, because we're gonna use that in the future for other dungeons and stuff."
 How it works: `docs/areas/two-boards.md`.
 
-1. **Layout B:** the boards also take the boss bar's room and the dock's spare height, so squares are 28 / 37 / 48 px (360 x 640,
-   390 x 844, 1440 x 900); a strict split gives 18 / 22 px, too small for a thumb. For Eric; A is one rule in `two-boards.css`.
+1. **Layout** (Eric, Dec 18: "vertical on phones and horizontal on wider for 2 boards"): whichever gives bigger squares. Stacked:
+   28 / 37 / 42 / 52 px (the phones, the upright tablet); side by side: 43 / 67 / 92 px (900 x 700, 1366 x 768, 1920 x 1080).
 2. The +10 is added as each of your moves begins, as in Boss Battle, but not on each board's first move (Dec 18): the match
    starts at the 10:00 it shows. A move after your clock ran out loses on time.
 3. Only the boards the God King can act on glow.

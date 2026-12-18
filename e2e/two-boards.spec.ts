@@ -127,6 +127,29 @@ test.describe("the two-board match", () => {
     expect(await phases(page)).toEqual(["play", "play"]);
   });
 
+  test("stacked on a phone (390 x 844), side by side on a computer (1440 x 900): both boards whole, nothing scrolling", async ({ browser }) => {
+    test.skip(test.info().project.name !== "phone", "its own two windows: once is enough");
+    test.setTimeout(3 * 60_000);
+    for (const [w, h, phone] of [[390, 844, true], [1440, 900, false]] as const) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone });
+      const page = await ctx.newPage();
+      await page.goto(TB);
+      await bothYourMove(page);
+      await nothingScrolls(page);
+      const [a, b] = await page.locator(".tb-board").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width })));
+      if (phone) {
+        await expect(page.locator(".tb-side")).toHaveCount(0);
+        expect(b!.x, "stacked: one column").toBe(a!.x);
+        expect(b!.y, "stacked: the second under the first").toBeGreaterThanOrEqual(a!.y + a!.w);
+      } else {
+        await expect(page.locator(".tb-side")).toHaveCount(1);
+        expect(b!.y, "side by side: one row").toBe(a!.y);
+        expect(b!.x, "side by side: the second right of the first").toBeGreaterThanOrEqual(a!.x + a!.w);
+      }
+      await ctx.close();
+    }
+  });
+
   test("a computer's side menu leaves the match after its confirm: a loss, then the page asked for", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "a computer's side menu: the desktop project");
     test.setTimeout(2 * 60_000);

@@ -1,10 +1,14 @@
 /*
- * The two-board match's screen (TwoBoards.tsx; docs/areas/two-boards.md). One column on every screen: the top line, the boards
- * (stacked, each with its boss's portrait at its left) taking the room left, the boss battle's dock under them. The page never scrolls:
- * the column is the app's height, and the boards are sized from the room they're given (useBoardSize), never the other way round.
+ * The two-board match's screen (TwoBoards.tsx; docs/areas/two-boards.md). One column on every screen: the top line, the boards taking
+ * the room left, the boss battle's dock under them. The boards are stacked, each with its boss's portrait at its left, or side by side
+ * (`.tb-side`), each with its portrait's row above it: whichever gives the bigger squares (useBoardSize). The page never scrolls: the
+ * column is the app's height, and the boards are sized from the room they're given, never the other way round.
  */
 .tb-screen {
+  /* (The portrait's column beside a stacked board; its row's height above a board side by side; the room kept right of the boards.) */
   --tb-who: 64px;
+  --tb-who-h: 52px;
+  --tb-aside: 0px;
   --tb-gap: 8px;
   display: flex;
   flex-direction: column;
@@ -13,8 +17,9 @@
   overflow: hidden;
   box-sizing: border-box;
   padding: 6px var(--gutter, 14px) 8px;
-  max-width: 1100px;
-  margin: 0 auto;
+  /* (The window's whole width (a computer's: beside the side menu, game-frame.css --win-w), past the screens' usual column (--col,
+     1100 px): side by side, the boards are as big as the room lets them be. Never wider than the window: a tablet would zoom out.) */
+  width: var(--win-w, 100vw);
   position: relative;
 }
 .tb-top {
@@ -45,7 +50,27 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  row-gap: var(--tb-gap);
+  gap: var(--tb-gap);
+}
+/* (Side by side: each board with its boss's portrait, name and state in a row above it.) */
+.tb-side .tb-boards {
+  flex-direction: row;
+}
+.tb-side .tb-row {
+  flex-direction: column;
+}
+.tb-side .tb-who {
+  width: var(--tb-size);
+  height: var(--tb-who-h);
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 0 6px;
+  text-align: left;
+}
+.tb-side .tb-name {
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 .tb-row {
   display: flex;
@@ -185,6 +210,8 @@
 @media (min-width: 900px) and (min-height: 600px) {
   .tb-screen {
     --tb-who: 120px;
+    --tb-who-h: 80px;
+    --tb-aside: 170px;
     --tb-gap: 10px;
   }
   .tb-face {
@@ -197,11 +224,16 @@
   .tb-name {
     font-size: 0.95rem;
   }
-  /* (The dock's line under the boards, as wide as them and their portraits; your pawn and the God King by the bottom board's right
-     corner, as Boss alone has them by its board's.) */
+  /* (The dock's line under the boards, as wide as them and their portraits; your pawn and the God King by the bottom (or right) board's
+     right corner, as Boss alone has them by its board's.) */
   .tb-dock {
     align-self: center;
-    width: calc(var(--tb-who) + var(--tb-size));
+    width: var(--tb-span);
+    margin-right: var(--tb-aside);
+  }
+  /* (The room for your pawn and the God King right of the boards: the boards and the dock centered in what's left.) */
+  .tb-boards {
+    padding-right: var(--tb-aside);
   }
   .tb-dock .boss-dock {
     position: relative;

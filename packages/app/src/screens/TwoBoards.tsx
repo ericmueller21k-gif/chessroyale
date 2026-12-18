@@ -12,11 +12,11 @@ import type { TwoBoardMatch } from "../two-boards.ts";
 import "./two-boards.css";
 
 /**
- * The two-board match's screen (Eric, Dec 17; docs/areas/two-boards.md): the boards stacked, top and bottom, on a phone and a computer
- * alike, each with its boss's small portrait, name and state at its left; under them the boss battle's dock, as in every boss battle
- * (your pawn, your clock, the God King and his menu). There's no boss bar: each board shows its own boss. The boards take the room
- * between the top line and the dock (docs/decisions/2026-12-17-two-boards.md, call 1: on a phone that's the bar's room and the dock's
- * spare height too, so a square is 25 px on a 360 x 640 phone, 36 px on a 390 x 844 one), sized from that room as it changes.
+ * The two-board match's screen (Eric, Dec 17; docs/areas/two-boards.md): the boards stacked on a phone, each with its boss's small
+ * portrait, name and state at its left, and side by side on a wider screen, each with them above it (Eric, Dec 18); under them the boss
+ * battle's dock, as in every boss battle (your pawn, your clock, the God King and his menu). There's no boss bar: each board shows its
+ * own boss. The boards take the room between the top line and the dock (docs/decisions/2026-12-17-two-boards.md, call 1), sized from that
+ * room as it changes, in whichever of the two layouts gives the bigger squares (useBoardSize).
  *
  * His board pick: once his command is picked from his menu, the boards he can act on glow and the dock asks for one; a tap on a glowing
  * board sends him there, a tap anywhere else drops the pick (the charge kept).
@@ -31,6 +31,8 @@ export function TwoBoardsScreen({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: (
     return () => clearInterval(t);
   }, [tb, !!tb.result]);
   const size = useBoardSize();
+  // (The boards' width together, for a computer's dock under them.)
+  const span = size.side ? 2 * size.px + size.gap : size.who + size.px;
   const layout = useBossLayout();
   const now = Date.now();
   const games = tb.boards.map((b) => b.view!).filter(Boolean);
@@ -52,7 +54,7 @@ export function TwoBoardsScreen({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: (
   const side = games[0]?.boss?.crowdSide ?? "w";
   const status = dockLine(tb, games, waiting);
   return (
-    <div class={`screen tb-screen${picking ? " tb-picking" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.px}px` }}>
+    <div class={`screen tb-screen${picking ? " tb-picking" : ""}${size.side ? " tb-side" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.px}px`, "--tb-span": `${span}px` }}>
       <TopLine tb={tb} />
       <div class="tb-boards" ref={size.ref}>
         {games.map((g, i) => (
@@ -117,26 +119,36 @@ function TopLine({ tb }: { tb: TwoBoardMatch }) {
   );
 }
 
-/** The boards' side (px, a whole number of eighths): the most two stacked boards and their portraits' column fit in the room. */
+/**
+ * The boards' layout and side (px, a whole number of eighths), from the room they're given: stacked, each with its portrait's column at
+ * its left, or side by side, each with its portrait's row above it (`side`), whichever gives the bigger squares (a phone: stacked; a
+ * tablet across and the computer windows: side by side). `--tb-aside`: the room a computer keeps right of the boards for your pawn and
+ * the God King.
+ */
 function useBoardSize() {
   const ref = useRef<HTMLDivElement>(null);
-  const [px, setPx] = useState(0);
+  const [fit, setFit] = useState({ px: 0, side: false, gap: 0, who: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
       const s = getComputedStyle(el);
-      const gap = parseFloat(s.rowGap) || 0;
-      const who = parseFloat(s.getPropertyValue("--tb-who")) || 0;
-      const room = Math.min((el.clientHeight - gap) / 2, el.clientWidth - who);
-      setPx(Math.max(64, Math.floor(room / 8) * 8));
+      const v = (k: string) => parseFloat(s.getPropertyValue(k)) || 0;
+      const gap = v("--tb-gap");
+      const who = v("--tb-who");
+      const w = el.clientWidth - v("--tb-aside");
+      const h = el.clientHeight;
+      const stacked = Math.min((h - gap) / 2, w - who);
+      const across = Math.min(h - v("--tb-who-h"), (w - gap) / 2);
+      const side = across > stacked;
+      setFit({ px: Math.max(64, Math.floor((side ? across : stacked) / 8) * 8), side, gap, who });
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return { ref, px };
+  return { ref, ...fit };
 }
 
 /** What board `game` shows now: its position, its last move, whether it takes your move, and the moves it takes. */
