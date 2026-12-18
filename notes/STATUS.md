@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:05Z Dec 18, later (director)
+- #1490 broke a second phone test on main: crowd-play.spec.ts:117 (« » 40 px spilled 8 px). Fixed in #1520 too (2807c61a; « » keep 32 px
+  with a 40 px ::after tap box). Both tests pass locally with #1520. Commented on #1511 and #1516 (their reds are main's).
+- Held green until main is green: #1483 (1455/0/0), #1485 (1455/0/0), #1506 (347/0/0).
+- Judge top-up review: 1 blocker (B1: a Classic public match can freeze in scoring), 6 nits. Reviewer archived. Fix round:
+  session_01JuCWRtRHTxfgT4Qv2himi3 (Opus xhigh, alone), brief notes/briefs/fix-topup-b1.md. Then a delta re-review (full lane).
+- #1504's boss-lane review still waits for the xhigh slot.
+
 ## 04:05Z Dec 18 (director)
 - **Main is red**: e2e/profile.spec.ts:221 (crowd Leaderboard sheet clipped under the board). Cause #1490's clip-path on the mini
   tower (bisected locally). Fix: #1520 (claude/fix-crowd-leaderboard-clip 44fa7f73, light lane, one CSS rule). Only fixes merge until then.
