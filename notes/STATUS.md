@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:45 UTC
+- Merged #1501 (flake fixes; 101/0/0).
+- Item-builder lane hour: claude/items-locker-not-tradeable 7910d1d, stacked on claus-crate (#1500). NO PR YET: open it after #1500 merges (body notes/pr-body-locker-not-tradeable.md; full lane, full-e2e, since copyTradeableAt changed). Review already running: session_01JuCWRuf6hcA59iHsvnsK7K (Opus xhigh).
+
 ## Dec 18, 02:42 UTC
 - #1508 review: 0 blockers, 2 should-fix. (1) In judge mode a disconnect settles "nobody" at once, so a 1 s blip unaudits honest judges. (2) A non-judge player on a nobody-scored board still pays as checked (the #1453 hole moved to a third account). Nits: narrow the lobby-types stub; flat boards feed evidence; the "Only one device checked" text. Fix round session_01JuCWRrgXCScRNsSbLq3qfp (Opus xhigh, all items, new text line). Then delta re-review.
 
