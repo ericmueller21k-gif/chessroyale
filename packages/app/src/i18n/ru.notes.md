@@ -9,7 +9,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 |---|---|---|
 | HunChess, Classic Gold, boss and character names, the God King | unchanged | the README's rule |
 | Chess Town | Шахград | a short, city-like name; "Шахматный город" is too long |
-| Boss Battle | Босс-битва | "Битва с боссом" is too long; in a sentence "бой с боссом" is fine |
+| Boss Battle | Босс-битва | "Битва с боссом" is too long; in a sentence "бой с боссом" is fine; the side menu says "Боссы" to fit |
 | boss | босс | |
 | Ladder | Лига | "Ладдер" is wider than "Ladder" in pixels and "Лестница" reads as stairs; the game has no leagues, so the word is free |
 | Squads | Отряды | |
@@ -80,9 +80,8 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 
 Cyrillic letters run wider than Latin ones (ж, ш, ы and ю against i, l, t and f), so a Russian line with fewer letters can still be
 wider. In the same font (Inter, 14 px), the widest lines were reworded on Dec 18 until most are within a few percent of the English.
-Checked with the languages guard forcing one font on both languages (a local run, Dec 18): only three side-menu labels stay
-wider, because Russian has no narrower word for them: Профиль (68 px against Profile's 47), Ивенты (57 against 49) and
-Босс-битва (86 against 81). Ждём, В системе and, in the queue, Уйти, Соло and Ты в очереди are a few pixels wider too; there is no narrower word. The headings in capitals are wider too, but they sit in full-width rows.
+Checked with the languages guard forcing one font on both languages (a local run, Dec 18): only two side-menu labels stay
+wider, because Russian has no narrower word for them: Профиль (68 px against Profile's 47) and Ивенты (57 against 49). Ждём, В системе and, in the queue, Уйти, Соло and Ты в очереди are a few pixels wider too; there is no narrower word. The headings in capitals are wider too, but they sit in full-width rows.
 
 The front door's font, Archivo (`public/fonts/archivo.woff2`), has no Cyrillic letters, so every Russian line falls back to the
 system font, which has taller lines. Until the game ships a Cyrillic face with Archivo's sizes, `e2e/languages.spec.ts` fails for
