@@ -5378,7 +5378,7 @@ export class LobbyCore {
       for (const j of this.mayReturn(t, now)) times.push((t.sent[j] ?? t.sentAt) + SCORE_TIMEOUT_MS);
       // (An open job with nothing left to wait for is settled now (judgeTick → settleTask): what it waited for changed after its own
       // settleTask, a device it waited on benched or put at its unchecked jobs' limit (mayJudge) by another job's outcome in the same
-      // tick (an unaudit, an owed audit, a strike). Before, nothing timed it, alarm() had cleared the lobby's timer, and the match stayed
+      // tick (an unaudit, an owed audit; strikes come outside the tick, where the timer stands). Before, nothing timed it, alarm() had cleared the lobby's timer, and the match stayed
       // in scoring for good. The top-up's review, B1.)
       if (times.length === before) times.push(now);
     }

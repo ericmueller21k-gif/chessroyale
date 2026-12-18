@@ -19,9 +19,11 @@ Lane: fairplay. The delta review of #1508's round 2 (S-a, N-1, N-3, N-4, N-5).
   `armJudgeTimer` gives an open job with nothing left to wait for the time now, and `judgeTick` settles it at once, as "the job doesn't wait
   for one" says. Chosen over a second `settleTask` pass in `judgeTick` (the reviewer's (b)): it is two lines, it covers every path that
   arms the timer, and a second pass could itself leave an earlier job untimed. A path that turns a device ineligible outside `judgeTick`
-  leaves the lobby's timer as it was, which still times every open job, so the job is settled when it fires.
+  and ends in `afterJudging` (an invalid report, a leave, an async `serverScored`) re-arms the timer with the job at now, so it is
+  settled at once; one that doesn't (a spot check's or a late answer's strike, the strike after `refereeAnswer`, `owedScored`) leaves
+  the earlier timer standing, no later than any window it was computed from, so the job is settled when it fires.
 - The `unscored` line's wording in the decision note and engine.md: it shows only when a job or round nobody scored was the match's first
   unvouch reason (N-5).
 
 Tests: `judges-audit.test.ts`, three new ones (S-a, N-1/N-4, N-3), each failing on e5051c05, and B1's on Classic's 8 jobs (failing on
-dd7e577: the timer gone, still in scoring 2 minutes later).
+dd7e577: the timer gone and the job still open at the 15 s tick).
