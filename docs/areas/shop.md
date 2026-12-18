@@ -28,7 +28,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   other open trade. Holds (core `traderHold`, `copyTradeableAt`; an admin skips the device and way-in waits): an email on the account, a device signed in `sessionHours` (72), no email or
   Google added in `wayInDays` (7, `users.way_in_at`), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
   waits `receivedDays` (7). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
-  Weekly Cup chest's item), a crate in `lockedCrates`, residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
+  Weekly Cup chest's item), a crate in `lockedCrates` (the Claus Crate's, Dec 17), residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
 in fair play's review or pool trades like anyone until a ban (the pool is quiet: no gate or line only it meets; the delta review of #1438).
 Once the switch is on, an admin trades only with admins (an admin's locker can make free copies: the review of #1438, M1). **Before an
 account comes off ADMIN_EMAILS, delete it or clear its locker**: the copies it made as an admin would become tradeable. Unfriending or blocking cancels the pair's open trade, and a trade shows the other's
@@ -244,6 +244,19 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   (2) of the Mythic share (`CrateDef.prize`, `fischerOdds`). Held in `series_crates` ("mythic") and opened with a key by `openCrate`; not in
   `CRATES`, so no reward or bonus gives it; the Shop's bundle does (Dec 13). The Crates tab lists it held, or greyed with a padlock when none is held, as the series crates (behind "Show unowned" since Dec 2, as every crate you don't hold), its page saying the Shop's bundle can give one; its page and the FAQ show its odds; admins'
   grants give it. Tests: core `crates.test.ts`, server `mythic-crate.test.ts`, `e2e/shop.spec.ts` ("the Mythic Crate").
+- **The Claus Crate** (Dec 17, Santa's prize; [2026-12-17-claus-crate.md](../decisions/2026-12-17-claus-crate.md); core's `CLAUS_CRATE`, id
+  `claus-1`, look `claus`, `ClausCrateArt`: red with a green lid, white fur, a gold "C" seal with holly): every opening a Transcendent spin,
+  Santa's Sleigh 10, a Mythic 20, a Legendary 70 (`CLAUS_CRATE_ODDS`), each tier shared evenly: the Winter Crate's Legendary and Mythic items,
+  the Candy Cane Sled (ordinary colors: only its boss crate gives a boss ride an exclusive one) and **Santa's Sleigh**, a Mythic ride only
+  it gives (`ItemDef.only`: no HunChess colorway, never the cup chest's, the Mythic or Forge Crate's; drawn in `components/rides/santas-sleigh.tsx`
+  on the Candy Cane Sled's rig, its body the item's color, its sound a copy of the sled's). Held in `series_crates` and opened by `openCrate`
+  with **no key** (`CrateDef.keyless`); it rolls the bonus crate as any opening. **Listed only while held** (under Ready to open, no padlock),
+  never under "Show unowned", on no Shop card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`).
+  **Granted only by the server**, once per account ever: server `locker.ts` `grantClausCrate(sql, user, matchId)`, its ledger op keyed by the
+  account alone (`opKeys.clausCrate`), so a retry, a race or a second win grants nothing more; answers `{ granted }`. **Not wired yet**: no
+  route calls it; the Holiday Dungeon's server-refereed Santa win will, after its fair-play check (a flagged win holds it for review).
+  Admins' "+5 crates" gives it for testing (never counting as the prize). Tests: core `crates.test.ts` ("the Claus Crate"), server
+  `claus-crate.test.ts` (idempotence and races), `e2e/shop.spec.ts` ("the Claus Crate").
 - **Rides** (Oct 31: [2026-10-31-rides.md](../decisions/2026-10-31-rides.md); Nov 1, every boss's:
   [2026-11-01-rides-v2.md](../decisions/2026-11-01-rides-v2.md)): items in the `ride` slot, one at a time, that your pawn sits on,
   all Mythic, with a color, a purity and shine like every item: **Riding Chirp**, **Moon's Ride**, and (Nov 1) **Hollow's Smog** (id `hollow-bulb`; two
@@ -253,7 +266,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   twice as fast in the town), **The Log Roller** (Timber's), **Pen Pony** (Wrangler's, Nov 4, in his crate from the start: a pen
   knight saddled, the knight your pawn's color, only its blanket the item's color) and **Birdie's Train** (Nov 23, in his crate from the
   start: his little diesel, long and low, its body the item's color, Yellow his train's own; its moving sound his own train run, made in
-  code: [2026-11-23-birdie-ride-crate.md](../decisions/2026-11-23-birdie-ride-crate.md)). Their names and lines are the drawings' own. **In no crate yet** (the
+  code: [2026-11-23-birdie-ride-crate.md](../decisions/2026-11-23-birdie-ride-crate.md)), and **Santa's Sleigh** (Dec 17, only from the Claus
+  Crate: above). Their names and lines are the drawings' own. **In no crate yet** (the
   crate comes later): only admins have them, as admin copies (red, emerald second color, 100%: "Admins own one of every item", below).
   **Where the drawings came from:** copied as drawn from `claude/boss-art` (`scripts/boss-art/out/<ride>/<ride>.tsx`; their
   `summary.md`, `views-summary.md` and `trail-summary.md` there have the artist's notes; Nov 1; Moon's Ride redrawn as a rounded star Nov 17, from `out/star-ride/`, its id kept; the same day its pawn sunk into a hollowed-out seat, cut 70, and the edge round the seat curved so nothing beside the pawn is cut straight; then the star drawn once, behind the pawn, which a ride's `pose.hide` clips below the seat's lip: nothing of a ride's drawing over the pawn, [2026-11-17-star-seat-one-layer.md](../decisions/2026-11-17-star-seat-one-layer.md)) into

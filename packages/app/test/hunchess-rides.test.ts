@@ -20,9 +20,11 @@ const props: RiderProps = { p: paint as never, p2: paint as never, side: "w", f:
 const filterOf = (node: unknown) => ((node as VNode<{ filter?: string }>)?.props?.filter ?? null) as string | null;
 
 describe("the HunChess colorway (Nov 6)", () => {
-  it("every ride has one but the crate riders, and only rides do", () => {
-    // (Rides only: an outfit, drawn with the rides' kit since Nov 10, has no colorway; nor a crate rider, Nov 27: the Beta Crate's own.)
-    expect(HUNCHESS_RIDES.map((d) => hunchessBase(d.id)).sort()).toEqual(RIDE_IDS.filter((id) => itemDef(id)?.slot === "ride" && !CRATE_RIDES.includes(id)).sort());
+  it("every ride has one but the crate riders and a one-crate ride (Santa's Sleigh), and only rides do", () => {
+    // (Rides only: an outfit, drawn with the rides' kit since Nov 10, has no colorway; nor a crate rider, Nov 27: the Beta Crate's own; nor,
+    // Dec 17, a ride that comes from one crate only (`only`: Santa's Sleigh, the Claus Crate's).)
+    expect(HUNCHESS_RIDES.map((d) => hunchessBase(d.id)).sort()).toEqual(RIDE_IDS.filter((id) => itemDef(id)?.slot === "ride" && !CRATE_RIDES.includes(id) && !itemDef(id)?.only).sort());
+    expect(RIDE_IDS).toContain("santas-sleigh");
     for (const d of HUNCHESS_RIDES) expect(RIDE_IDS).not.toContain(d.id);
   });
 

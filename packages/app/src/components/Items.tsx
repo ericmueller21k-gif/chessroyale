@@ -2169,6 +2169,74 @@ export function MythicCrateArt() {
 }
 
 /**
+ * The Claus Crate (Dec 17; Santa's prize: core CLAUS_CRATE): the Mythic Crate's shape in Christmas red with a green lid, its gold frame
+ * and corners, a strip of white fur under the lid as on Santa's coat, on its front a gold "C" on a green seal with a sprig of holly, and
+ * "CLAUS" under it; the HunChess crate's idle glint, warm (still under reduced motion: `.hc-crate-glint`).
+ */
+export function ClausCrateArt() {
+  return (
+    <span class="item-art crate-art claus-crate-art">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="cl-crate-body" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d42a35" />
+            <stop offset="1" stop-color="#5e0a12" />
+          </linearGradient>
+          <linearGradient id="cl-crate-lid" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#2f8a4c" />
+            <stop offset="1" stop-color="#14552b" />
+          </linearGradient>
+          <linearGradient id="cl-crate-gold" x1="0" y1="0" x2="1" y2="1">
+            <GoldStops />
+          </linearGradient>
+          <clipPath id="cl-crate-clip">
+            <rect x="4" y="20" width="92" height="68" rx="4" />
+          </clipPath>
+        </defs>
+        <rect x="8" y="30" width="84" height="58" rx="4" fill="url(#cl-crate-body)" {...LINE} />
+        <rect x="4" y="20" width="92" height="14" rx="4" fill="url(#cl-crate-lid)" {...LINE} />
+        {/* (Santa's coat's fur, under the lid: a white band with a soft scalloped edge.) */}
+        <path
+          d="M9 33 H91 V36 Q88.5 39 86 36 Q83.5 39 81 36 Q78.5 39 76 36 Q73.5 39 71 36 Q68.5 39 66 36 Q63.5 39 61 36 Q58.5 39 56 36 Q53.5 39 51 36 Q48.5 39 46 36 Q43.5 39 41 36 Q38.5 39 36 36 Q33.5 39 31 36 Q28.5 39 26 36 Q23.5 39 21 36 Q18.5 39 16 36 Q13.5 39 11 36 Q10 37.5 9 36 Z"
+          fill="#fbfbf8"
+          stroke="#1d1d1f"
+          stroke-linejoin="round"
+          {...lw(1.4)}
+        />
+        <g fill="none" stroke="url(#cl-crate-gold)" {...lw(2.4)}>
+          <path d="M6 27 H94" />
+          <rect x="12" y="41" width="76" height="42" rx="3" />
+        </g>
+        {/* (The seal: a gold ring round a green disc, a gold "C" on it, and a sprig of holly at its top right.) */}
+        <circle cx="50" cy="58" r="14" fill="url(#cl-crate-gold)" stroke="#1d1d1f" {...lw(2.2)} />
+        <circle cx="50" cy="58" r="11.4" fill="#1d6b38" stroke="#1d1d1f" {...lw(1.2)} />
+        <text x="50" y="65.4" text-anchor="middle" font-size="20" font-weight="900" fill="#f2c14e" stroke="#1d1d1f" {...lw(1.1)} font-family="Arial Black, Archivo, system-ui, sans-serif">
+          C
+        </text>
+        <g stroke="#1d1d1f" stroke-linejoin="round" {...lw(1.2)}>
+          <path d="M60 46 C62 42 67 41 70 43 C68 44 68 46.5 66.5 47 C65 46.5 63 48 60 46 Z" fill="#2f8a4c" />
+          <path d="M60 46 C58.5 42 60 37.5 63.5 36 C63.5 38.5 65.5 39.5 64.5 41.5 C63 41.5 62 44 60 46 Z" fill="#2f8a4c" />
+          <circle cx="58.6" cy="47.6" r="2.1" fill="#e11d48" />
+          <circle cx="61.8" cy="48.8" r="1.8" fill="#e11d48" />
+        </g>
+        <text x="50" y="80" text-anchor="middle" font-size="8.5" font-weight="900" letter-spacing="2.2" fill="#f2c14e" font-family="ui-monospace, Menlo, Consolas, monospace">
+          CLAUS
+        </text>
+        <g fill="url(#cl-crate-gold)" stroke="#1d1d1f" {...lw(1.4)}>
+          <path d="M8 76 V88 H20 V84 H12 V76 Z" />
+          <path d="M92 76 V88 H80 V84 H88 V76 Z" />
+          <path d="M4 30 V20 H16 V24 H8 V30 Z" />
+          <path d="M96 30 V20 H84 V24 H92 V30 Z" />
+        </g>
+        <g clip-path="url(#cl-crate-clip)">
+          <path class="hc-crate-glint" d="M-30 100 L0 100 L40 10 L10 10 Z" fill="#fff4dc" opacity="0" />
+        </g>
+      </svg>
+    </span>
+  );
+}
+
+/**
  * The Forge Crate (Dec 17; the Item Forger quest's: core FORGE_CRATE_NAME): the Mythic Crate's shape in forge iron, its gold frame and
  * corners, on its front a sword point down in an ember's glow and "FORGE" under it. Drawn on the 100 × 100 square, as every crate.
  */

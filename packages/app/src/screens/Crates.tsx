@@ -7,6 +7,7 @@ import {
   CRATES,
   LOCKER_ART,
   MYTHIC_CRATE,
+  CLAUS_CRATE,
   FISCHER,
   EXCLUSIVE_COLORS,
   BOSS_CRATE_RIDERS,
@@ -85,7 +86,7 @@ import {
 } from "@chessroyale/core";
 import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
-import { Avatar, BetaCrateArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
+import { Avatar, BetaCrateArt, ClausCrateArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
 import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -145,6 +146,8 @@ export const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p:
   hunchess: { Crate: HunchessCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Boxes", lid: 0.38 },
   // (The Mythic Crate, Nov 27: every opening a Transcendent spin, so no tier's box shows; its Box is the HunChess crate's.)
   mythic: { Crate: MythicCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Transcendent", lid: 0.38 },
+  // (The Claus Crate, Dec 17: the Mythic Crate's shape, every opening a Transcendent spin too.)
+  claus: { Crate: ClausCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Transcendent", lid: 0.38 },
 };
 
 /**
@@ -267,14 +270,15 @@ export function CratesPanel() {
   const picks = locker?.bossPicks ?? 0;
   const pickRow = <BossPickRow picks={picks} onOpen={() => setPicking(true)} />;
   const readyWelcome = welcomeShown.filter((r) => r.state === "ready");
-  const heldSeries = [...CRATES, MYTHIC_CRATE].filter((c) => heldOf(locker, c) > 0);
+  // (The Claus Crate, Dec 17: Santa's prize, here only while you hold it; never in More crates, "Show unowned" or not.)
+  const heldSeries = [...CRATES, MYTHIC_CRATE, CLAUS_CRATE].filter((c) => heldOf(locker, c) > 0);
   const boostCrates = locker?.boostCrates ?? 0;
   const boostRow = <BoostCrateRow held={boostCrates} onOpen={() => setBoostOpen(true)} />;
   // ("Nothing to open" counts only what opens: a Welcome Crate held below level 5, or a series crate with no key, is listed but can't;
   // reviews of #1012, N4 and D3.)
   // (The Item Forger quest's Forge Crate, Dec 17: under Ready to open while you hold it; once opened it's gone.)
   const forgeCrate = locker?.scoresheets?.crate?.status === "ready";
-  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !(heldSeries.length && keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate;
+  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some((c) => c.keyless || keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate;
   const welcomeRow = (row: WelcomeRowView) => <WelcomeRow key={`w${row.n}`} row={row} onOpen={() => setWelcomeOpen(row.n)} />;
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
@@ -365,10 +369,10 @@ function CratesScore({ keys, minutes, levels }: { keys: number; minutes: number;
   );
 }
 
-/** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key), greyed at none. */
+/** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key but for the Claus Crate), greyed at none. */
 function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate: CrateDef; held: number; bonus?: number; keys: number; onOpen: () => void }) {
   const { Crate } = CRATE_LOOKS[c.look];
-  const locked = !n || !keys;
+  const locked = !n || (!keys && !c.keyless);
   return (
     <button type="button" class={`ff-window crate-row series-crate-row${n ? "" : " none"}${locked ? " locked" : ""}`} data-crate={c.id} data-held={n} onClick={onOpen}>
       <span class="crate-row-art">
@@ -616,7 +620,7 @@ function AdminGrants() {
       </div>
       <div class="admin-grants-row">
         <select aria-label="Crate" value={crate} onChange={(e) => setCrate((e.target as HTMLSelectElement).value)}>
-          {[...CRATES, MYTHIC_CRATE, ...BOSS_CRATES].map((c) => (
+          {[...CRATES, MYTHIC_CRATE, CLAUS_CRATE, ...BOSS_CRATES].map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -645,7 +649,7 @@ function AdminGrants() {
  * the series crates' blue, the Mythic Crate's purple, the Welcome Crate's gold, and each boss crate its boss's own. A boss crate not in
  * the list (a new boss) gets the series blue until it's given one.
  */
-const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296" };
+const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296", claus: "#1d5e36" };
 const BOSS_ROOM_TINT: Record<string, string> = {
   tiger: "#a2541a",
   gardener: "#2e7a3c",
@@ -800,7 +804,9 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   const admin = !!profile?.admin;
   const held = heldOf(locker, crate);
   const keys = keysOf(locker);
-  const canOpen = boss ? held > 0 : held > 0 && keys > 0;
+  // (The Claus Crate, Dec 17: Santa's prize opens with no key.)
+  const keyless = !boss && !!crate.keyless;
+  const canOpen = boss || keyless ? held > 0 : held > 0 && keys > 0;
   const [peek, openPeek] = usePeek();
   // Test switches (the server checks too): ?fischer=1, ?shiny=1 force the roll, until changed with the boxes below; only where the
   // server's TEST_SWITCHES is on (crateSwitchesHere). (Read on every render: whether you may is known once the config is.)
@@ -831,7 +837,9 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
       : !held
         ? crate.id === MYTHIC_CRATE.id
           ? "You have none. The Shop's Crate + Key Bundle can give you one."
-          : "You have none. Leveling up and the daily reward give you crates."
+          : keyless
+            ? "You have none. Santa gives one to each player who beats him."
+            : "You have none. Leveling up and the daily reward give you crates."
         : `You need a crate key to open one. ${everyLevel(XP.levelRewardEvery).replace(/^e/, "E")} gives you one, and the Shop sells them for ${keyPrice()} coins.`;
   const [opening, setOpening] = useState(!!resume);
   // The pop-up a tap on the crate's art asks first (Open this crate?), shown only when the crate can open.
@@ -856,7 +864,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
     setOpening(true);
   };
   const look = CRATE_LOOKS[crate.look];
-  const label = boss ? "▶ Open" : "▶ Open · 1 key";
+  const label = boss || keyless ? "▶ Open" : "▶ Open · 1 key";
   return (
     <div class={`crate-page crate-room crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": roomTint(crate) }}>
       {peek}
@@ -886,7 +894,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
         <div class="crate-confirm-overlay" onClick={() => setAskOpen(false)}>
           <Confirm
             heading="Open this crate?"
-            note={boss ? `You have ${heldWords}.` : "It uses 1 crate key."}
+            note={boss || keyless ? `You have ${heldWords}.` : "It uses 1 crate key."}
             go="Open"
             onCancel={() => setAskOpen(false)}
             onGo={() => {

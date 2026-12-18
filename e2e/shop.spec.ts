@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
+import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -1519,6 +1519,69 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
   expect(mine).toHaveLength(1);
   expect(MYTHIC_CRATE.items).toContain(mine[0]!.def);
   expect([locker.seriesCrates.mythic, locker.keys]).toEqual([4, 0]);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The Claus Crate (Dec 17; Eric: "it won't show up in like your unowned crates. It just shows up if you beat him, and then it'll show in your
+ * inventory"; docs/decisions/2026-12-17-claus-crate.md): listed nowhere while you don't hold it, "Show unowned" ticked or not, and on no Shop
+ * card; held (given straight in the local database here, as beating Santa will give it), it's under Ready to open with no padlock though you
+ * have no key, its page shows its odds (one Transcendent spin, Santa's Sleigh 10%) and it opens with no key to one of its items. Opened, it's
+ * listed nowhere again. SHOP_SHOTS: its row, its page and its reveal.
+ */
+test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held, under Ready to open with no key; its odds, the sleigh 10%; it opens with no key, a Transcendent spin", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await asSignedIn(page, "claus"); // (A fresh account: no keys, no crates.)
+  await page.goto("/shop");
+  await expect(page.locator(".shop-card").first()).toBeVisible();
+  await expect(page.locator("main, body").first()).not.toContainText("Claus");
+  await page.goto("/shop?crates");
+  const claus = page.locator('[data-crate="claus-1"]');
+  const unowned = page.getByRole("checkbox", { name: "Show unowned" });
+  await expect(page.locator(".crates")).toContainText("Ready to open");
+  await expect(claus).toHaveCount(0);
+  await unowned.check();
+  await expect(page.getByRole("region", { name: "More crates" }).locator('.series-crate-row[data-crate="mythic"]')).toHaveCount(1);
+  await expect(claus).toHaveCount(0);
+  await unowned.uncheck();
+  // Held, with no key: under Ready to open, no padlock, and the tab doesn't say there's nothing to open.
+  await giveCrates(page, CLAUS_CRATE.id, 1, 0);
+  await page.reload();
+  const ready = page.getByRole("region", { name: "Ready to open" });
+  const row = ready.locator('.series-crate-row[data-crate="claus-1"]');
+  await expect(row).toContainText("Claus Crate");
+  await expect(row).toContainText("You have 1");
+  await expect(row.locator(".crate-lock")).toHaveCount(0);
+  await expect(page.getByTestId("keys-stat")).toContainText("0");
+  await expect(page.locator(".crates-none")).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-row-${test.info().project.name}.png`, fullPage: true });
+  // Its page: one Transcendent spin, 100%; Santa's Sleigh among its items at 10% (CLAUS_CRATE_ODDS.sleigh); its Open needs no key.
+  await row.click();
+  const spin = page.locator(".tier-row");
+  await expect(spin).toHaveCount(1);
+  await expect(spin).toContainText("Transcendent spin");
+  await expect(spin.locator(".tier-pct")).toHaveText("100%");
+  await spin.click();
+  await expect(page.locator(".crate-tile")).toHaveCount(CLAUS_CRATE.items.length);
+  await expect(page.locator(".crate-tile").filter({ hasText: "Santa's Sleigh" }).locator(".crate-tile-pct")).toHaveText("10%");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-page-${test.info().project.name}.png`, fullPage: true });
+  const open = page.getByRole("button", { name: "▶ Open", exact: true });
+  await expect(open).toBeEnabled();
+  await open.click();
+  await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-reveal-${test.info().project.name}.png` });
+  const locker = (await (await page.request.get("/api/locker")).json()) as { items: { id: string; def: string }[]; seriesCrates: Record<string, number>; keys: number };
+  expect(locker.items.map((i) => i.def).filter((d) => CLAUS_CRATE.items.includes(d))).toHaveLength(1);
+  expect([locker.seriesCrates[CLAUS_CRATE.id] ?? 0, locker.keys]).toEqual([0, 0]);
+  // Opened: listed nowhere again, "Show unowned" ticked or not.
+  await page.goto("/shop?crates");
+  await expect(page.locator(".crates")).toContainText("Ready to open");
+  await unowned.check();
+  await expect(claus).toHaveCount(0);
+  await unowned.uncheck();
   expect(errors).toEqual([]);
 });
 

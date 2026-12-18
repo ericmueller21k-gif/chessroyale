@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
-import { CRATE_RIDES, ITEM_DEFS, RIDE_SOUND, hunchessBase, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
+import { CRATE_RIDES, ITEM_DEFS, RIDE_SOUND, hunchessBase, itemDef, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
 
 // The audio graph, faked (as music.test.ts fakes it): what was started, and every move of the loop's gain and speed.
 type Call = [string, ...number[]];
@@ -448,10 +448,11 @@ describe("the pogo's boings: one a step, on the hop (Eric, Nov 15: \"from one sq
 
 describe("a ride's HunChess colorway sounds as its ride (Eric, Nov 22: the gold pogo had no boing)", () => {
   it("every ride with a sound: its -hunchess item maps to it, and items with no colorway keep their own id", () => {
-    // (The crate riders have no colorway: CRATE_RIDES.)
-    for (const id of Object.keys(RIDE_SOUND.rides).filter((id) => !CRATE_RIDES.includes(id))) expect(rideSoundId(`${id}-hunchess`), id).toBe(id);
+    // (The crate riders have no colorway: CRATE_RIDES; nor, Dec 17, a one-crate ride, Santa's Sleigh: `only`.)
+    for (const id of Object.keys(RIDE_SOUND.rides).filter((id) => !CRATE_RIDES.includes(id) && !itemDef(id)?.only)) expect(rideSoundId(`${id}-hunchess`), id).toBe(id);
     expect(rideSoundId("boingo-pogo")).toBe("boingo-pogo");
     expect(rideSoundId("shopping-cart")).toBe("shopping-cart");
+    expect(rideSoundId("santas-sleigh")).toBe("santas-sleigh");
     expect(rideSoundId(null)).toBeNull();
   });
 
