@@ -40,7 +40,7 @@
   "settings.musicOff": "Ligue o Som para ouvir música.",
   "settings.musicInfo": "O tema de cada chefe na batalha.",
   "settings.vibration": "Vibração",
-  "settings.vibrationInfo": "Um toque leve ao pegar e mover uma peça, e um tremor em momentos de chefe.",
+  "settings.vibrationInfo": "Um toque leve ao mover uma peça e um tremor em momentos de chefe.",
   "settings.moveSound": "Lance",
   "settings.moveSoundInfo": "O som da peça ao pousar. Toque em {play} para ouvir.",
   "settings.captureSound": "Captura",
