@@ -64,11 +64,16 @@ elf's). Once #1513 is on main, `FightAsk.bossId` becomes that roster id in place
   path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
   marks. Your pawn and the minions are the town's sizes. Nothing is made a frame.
 - **The forest** (Eric, Dec 18: "bigger trees ... as tall as the eye can see ... it needs to look more like a forest"): a tree on every
-  woods tile within `DUNGEON_TOKENS.woods` (4) of a path, tall pixel spruces 6 to 8 tiles high (`art.ts` `spruce`), staggered rows
+  woods tile within `DUNGEON_TOKENS.woods` (2) of a path, tall pixel spruces 6 to 8 tiles high (`art.ts` `spruce`), staggered rows
   fading into the fog. A tree's height goes by how near a path is ahead of it in its column (`treeOf`; the camera always looks north):
   right in front of a path a snow drift (or a candy cane), then a small pine, a low spruce and a middling one, so none hides a tile, a
   minion or your pawn. The camera leaves out what stands more than 2.4 tiles behind its focus (`CUT_BACK`). The sprites go to the
   engine nearest first.
+- **What the forest costs** (Dec 18, [2026-12-18-maze-fill.md](../decisions/2026-12-18-maze-fill.md)): the five tree pictures are on one
+  page; a tree is drawn as pieces of its picture (`art.ts` `piecesOf`, `world.ts` `drawnOf`): bands down the crown, each a solid middle
+  (no alpha test, so the GPU skips it where it's hidden) and two thin alpha-tested sides. A tree past the fog's end isn't drawn at all
+  (the engine). What the GPU pays is pixels, layer on layer: `__dungeonFill()` gives the forest's overdraw (screens of quads drawn,
+  `tested` and `solid`), and the e2e holds it at each view. About 29,000 triangles and 9 draw calls a frame.
 
 ## Settings
 
@@ -86,9 +91,13 @@ minion's Maia and sight are in the maze.
   corridor all on screen above the tray and at least 10 px apart, tokens glow, a tap walks you
   (the token stays ∞), the minimap paints once a move,
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back.
-- `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on.
+- `e2e/dungeon-tokens.spec.ts` also holds the forest's overdraw at the start, the queen picked and the first room: under 2.8 screens,
+  under 1.25 of it alpha-tested (main before Dec 18's fill work: 5.6, all alpha-tested).
+- `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on; and the GPU's
+  part: the frame rate at 2x pixels against the same maze with no trees (`?notrees`), over 0.45 (main: 0.27; since: 0.6).
 - Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, and `cam`), `__dungeonTile(c, r)`, `__dungeonMap()` (paints,
-  tiles), `__dungeonFrames()`.
+  tiles), `__dungeonFrames()`, `__dungeonFill()` (the forest's overdraw, the draw calls and triangles). `?notrees`: the maze with no
+  forest (a test switch).
 
 ## Lessons
 
@@ -100,3 +109,6 @@ minion's Maia and sight are in the maze.
 - Tall trees cost a phone's GPU by how much screen they cover, layer on layer (each is alpha-tested, so the depth test can't skip the
   ones behind). Measured in the container's software GPU on Dec 18: main's maze 17 fps, the forest at 10 rows deep 5, at 4 rows 6.4
   (no trees: 22). Keep the woods shallow; `woods` is the knob.
+- The CPU's frame time never saw that (Dec 18): the @perf test passed while the GPU ran at 7 fps. A drawing change is checked by what
+  the GPU draws (`__dungeonFill`) and by the frame rate at 2x pixels against a bare maze, not by our part of a frame alone. Most of
+  the cost was trees past the fog, rasterized only to be discarded; the engine now drops them whole.

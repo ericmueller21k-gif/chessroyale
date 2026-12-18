@@ -21,6 +21,18 @@ async function move(page: Page, piece: string, c: number, r: number) {
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight|done)$/, { timeout: 15_000 });
 }
 
+/**
+ * The forest's overdraw (Dec 18, docs/decisions/2026-12-18-maze-fill.md; Eric: "we need to have something in place to test these
+ * things"): the screen area of every forest quad the GPU draws, over the screen's (`__dungeonFill`), checked at each view. A phone's GPU
+ * pays by the pixel, layer on layer; an alpha-tested pixel is shaded however deep it lies. Main before the fix: 5.6 screens, all
+ * alpha-tested, at the start on the phone (6.8 on the computer); since: about 2, under 1 of it alpha-tested.
+ */
+async function fillWithin(page: Page, view: string) {
+  const f = await page.evaluate(() => (window as any).__dungeonFill() as { tested: number; solid: number });
+  expect(f.tested + f.solid, `${view}: the forest's overdraw (screens)`).toBeLessThan(2.8);
+  expect(f.tested, `${view}: of it alpha-tested (screens)`).toBeLessThan(1.25);
+}
+
 test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/dungeon-tokens");
@@ -37,6 +49,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   }
   const tray = (await page.locator(".dt-tray").boundingBox())!;
   expect(tray.x + tray.width).toBeLessThanOrEqual(vw);
+  await fillWithin(page, "the start");
 
   // The rook from the start (10, 1): up the corridor to the room's far side; nothing through the woods.
   await page.locator('[data-piece="rook"]').click();
@@ -54,6 +67,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   for (const p of up) expect(p.x > 0 && p.x < vw && p.y < tray.y, `${p.x}, ${p.y}`).toBe(true);
   const ys = up.map((p) => p.y).sort((a, b) => a - b);
   expect(ys[1]! - ys[0]!, "the far rows' spacing (px)").toBeGreaterThanOrEqual(10);
+  await fillWithin(page, "the queen picked");
   await page.locator('[data-piece="queen"]').click();
   // A pawn steps up or sideways, never down: in the corridor, only up.
   await page.locator('[data-piece="pawn"]').click();
@@ -64,6 +78,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   const before = await map();
   await move(page, "rook", 10, 6);
   expect((await state(page)).you).toEqual({ c: 10, r: 6 });
+  await fillWithin(page, "the first room");
   // (Unlimited for now: the token shows ∞ and stays.)
   expect((await state(page)).tokens.rook).toBeNull();
   await expect(page.locator('[data-piece="rook"] .dt-count')).toHaveText("∞");
