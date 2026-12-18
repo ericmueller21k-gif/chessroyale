@@ -29928,11 +29928,12 @@ body.mo-on .mm-scrim {
   font-size: 10px;
   padding: 0 4px;
 }
-/* A copy that never trades but shows its color and purity (the Claus Crate's, the Forge Crate's; Dec 18): its tag over the drawing's
-   lower edge, so the tile keeps the size of every other tile (e2e/shop.spec.ts). */
+/* A copy that never trades but shows its color and purity (the Claus Crate's, the Forge Crate's; Dec 18): its tag a ribbon on the tile's
+   bottom edge, over the tier's stripe, so it covers none of the drawing or the words, and the tile keeps the size of every other tile
+   (e2e/shop.spec.ts). It reaches 6 px into the 8 px gap below. */
 .locker-never {
   position: absolute;
-  top: 56px;
+  bottom: -8px;
   left: 0;
   right: 0;
   display: flex;
