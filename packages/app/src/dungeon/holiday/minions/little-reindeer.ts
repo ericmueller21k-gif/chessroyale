@@ -205,9 +205,9 @@ export const LITTLE_REINDEER_PORTRAIT = { x: 15, y: 5, w: 26, h: 26 } as const;
 // then a hop that lands on it, by turns (the board strikes a gold spark off the king's square each time: `hoofItem`); then a wag,
 // and he hops back the way he came. The king to our right, where he faces; the board mirrors him when the king is on his left.
 
-/** Where he stands from the king: frame pixels to a square, squares off. */
-export const LITTLE_REINDEER_ATTACK_PER_SQUARE = 28;
-export const LITTLE_REINDEER_ATTACK_STAND = 0.94;
+/** Where he stands from the king: frame pixels to a square (a little figure, about a square tall), and squares off (his nose on it at each charge). */
+export const LITTLE_REINDEER_ATTACK_PER_SQUARE = 34;
+export const LITTLE_REINDEER_ATTACK_STAND = 0.8;
 /** Room on the left for his trot in, on the right for his charge, and above for his hops. */
 const A_RUN = 10;
 const A_LUNGE = 10;
@@ -223,7 +223,7 @@ const kingAttack: Anim = attackOnBeats({
   beat: (i) =>
     i % 2
       ? [[a({ lift: 1, mouth: "grin", eyes: "happy" }, A_LUNGE), 0.5], [a({ lift: 1, bob: 1, wag: true }, 3), 0.5]]
-      : [[a({ lift: -1, mouth: "o", flick: true }, A_LUNGE), 0.5], [a({ hop: 4, lift: 2, wag: true, mouth: "grin" }, 5), 0.5]],
+      : [[a({ lift: -2, mouth: "o", flick: true }, A_LUNGE), 0.5], [a({ hop: 4, lift: 2, wag: true, mouth: "grin" }, 5), 0.5]],
   done: a({ lift: 2, mouth: "grin", eyes: "happy", wag: true }, 3),
   leave: [a({ hop: 4, lift: 1, wag: true }, -2), a({ hop: 1 }, -6), a({ hop: 5, lift: 1, wag: true, mouth: "grin" }, -A_RUN)],
 });
@@ -237,7 +237,8 @@ export const LITTLE_REINDEER_ATTACK: Character = {
   id: "minion-little-reindeer-attack",
   name: "Little Reindeer (his attack)",
   w: W + A_RUN + A_LUNGE,
-  h: H + A_TOP,
+  // (A row under his hooves' outline, so no frame touches the frame's edge.)
+  h: H + A_TOP + 1,
   foot: [FX + A_RUN, FY + A_TOP],
   anims: { idle: lazyAnim(() => ({ loop: true, frames: [a({}, 0)(1000)] })), kingAttack },
 };

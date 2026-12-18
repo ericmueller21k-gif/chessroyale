@@ -195,11 +195,11 @@ export const LITTLE_SNOWMAN_PORTRAIT = { x: 7, y: 4, w: 26, h: 26 } as const;
 // head and then lower by turns (the board bursts each on the king's square: `snowItem`); then he tips his hat and melts back down.
 // The king to our right, where he faces; the board mirrors him when the king is on his left.
 
-/** Where he stands from the king: frame pixels to a square, squares off. */
-export const SNOWMAN_ATTACK_PER_SQUARE = 28;
-export const SNOWMAN_ATTACK_STAND = 1.15;
+/** Where he stands from the king: frame pixels to a square (a little figure, about a square tall), and squares off (his body clear of it). */
+export const SNOWMAN_ATTACK_PER_SQUARE = 34;
+export const SNOWMAN_ATTACK_STAND = 1.1;
 /** Room on the right for a snowball's flight to the king. */
-const A_REACH = 18;
+const A_REACH = 22;
 /** His head's canvas among `draw`'s, named so the facing test finds his face (king-attack.test.ts). */
 const A_HEAD = 2;
 /** The middle of a snowball on the king: a little past the king's middle, at its head or lower. */

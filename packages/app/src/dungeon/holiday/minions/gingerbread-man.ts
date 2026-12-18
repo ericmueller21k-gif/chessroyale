@@ -211,9 +211,9 @@ export const GINGERBREAD_MAN_PORTRAIT = { x: 7, y: 4, w: 26, h: 24 } as const;
 // arms up, his near hand on it, then a step back (the board bursts crumbs off the king's square each time: `crumbItem`); then he
 // waves and runs off the way he came. The king to our right; the board mirrors him when the king is on his left.
 
-/** Where he stands from the king: frame pixels to a square, squares off. */
-export const GINGERBREAD_MAN_ATTACK_PER_SQUARE = 28;
-export const GINGERBREAD_MAN_ATTACK_STAND = 0.9;
+/** Where he stands from the king: frame pixels to a square (a little figure, about a square tall), and squares off (his hand on it at each tag). */
+export const GINGERBREAD_MAN_ATTACK_PER_SQUARE = 34;
+export const GINGERBREAD_MAN_ATTACK_STAND = 0.76;
 /** Room on the left for his run in, on the right for his hop at the king, and above for his hops. */
 const A_RUN = 12;
 const A_LUNGE = 11;
@@ -243,7 +243,8 @@ export const GINGERBREAD_MAN_ATTACK: Character = {
   id: "minion-gingerbread-man-attack",
   name: "Gingerbread Man (his attack)",
   w: W + A_RUN + A_LUNGE + 1,
-  h: H + A_TOP,
+  // (A row under his feet's outline, so no frame touches the frame's edge.)
+  h: H + A_TOP + 1,
   foot: [FX + A_RUN, FY + A_TOP],
   anims: { idle: lazyAnim(() => ({ loop: true, frames: [a({}, 0)(1000)] })), kingAttack },
 };

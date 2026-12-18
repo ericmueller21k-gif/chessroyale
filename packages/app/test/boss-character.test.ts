@@ -211,9 +211,8 @@ describe("every boss Eric meets has his three moments (Eric, Nov 28: a strike, a
   it.each(met.map((b) => [b.name, b.kit!] as const))("%s", (_name, kitName) => {
     const kit = BOSS_KITS[kitName]!;
     const anim = (beat: "idle" | "hurt" | "defeat" | "rattled") => kit.anims[beat] ?? beat;
-    // His own attack in the God King's save and on the loss screen, never the default slashes. (But a dungeon's minion, Dec 17: it has
-    // no attack of its own yet, so the save's default slashes play in its match; its defeat and its nervous loop are checked as a boss's.)
-    if (!BOSS_ROSTER.find((b) => b.kit === kitName)?.minion) expect(kit.kingAttack?.ch.anims[kit.kingAttack.anim]).toBeDefined();
+    // His own attack in the God King's save and on the loss screen, never the default slashes.
+    expect(kit.kingAttack?.ch.anims[kit.kingAttack.anim]).toBeDefined();
     // Beaten: an animation of its own (not his rest, not his hurt), and the loop he lies in after it.
     expect(kit.ch.anims[anim("defeat")]).toBeDefined();
     expect(anim("defeat")).not.toBe(anim("idle"));
