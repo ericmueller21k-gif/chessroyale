@@ -921,6 +921,11 @@ export class SoloMatch implements GameView {
 
   /** Maia's worker, when the boss plays with the Maia brain (BOSS_BRAIN); closed after the battle. */
   private maia: HumanUciEngine | null = null;
+  /**
+   * A two-board match's one Maia (two-boards.ts, Dec 17): set, this board's boss plays on the worker it gives (one for every board, so a
+   * phone never holds two), and the board never closes it; the match does, at its end. Unset (every other battle), its own worker.
+   */
+  maiaFrom: ((after?: Promise<unknown>) => HumanUciEngine | null) | null = null;
   /** The admins' debug line is on. */
   private brainShown = false;
   /** The battle's Maia brain, when it has one (the admins' line, while Maia's worker isn't started yet). */
@@ -952,7 +957,7 @@ export class SoloMatch implements GameView {
     prefetchMaia();
     const gate = new MaiaGate({
       start: (after) => {
-        const engine = startMaia(BOSS_BRAIN.loadTimeoutMs, after);
+        const engine = this.maiaFrom ? this.maiaFrom(after) : startMaia(BOSS_BRAIN.loadTimeoutMs, after);
         this.maia = engine;
         this.runner.humanBrain = engine ? { ...brain, engine } : null;
         return engine;
@@ -1003,7 +1008,8 @@ export class SoloMatch implements GameView {
   private freeBrain() {
     this.gate?.stop();
     this.gate = null;
-    this.maia?.close();
+    // (A two-board match's shared Maia is the match's to close: maiaFrom.)
+    if (!this.maiaFrom) this.maia?.close();
     this.maia = null;
     this.brainPlan = null;
     if (this.runner) this.runner.humanBrain = null;

@@ -1357,6 +1357,25 @@ export const RAID_SETTINGS: Partial<Settings> = {
 export const BOSS_CLOCK = { bankSeconds: 600, incrementSeconds: 10 } as const;
 
 /**
+ * The two-board match (Eric, Dec 17: the Holiday Dungeon's rounds 3 and 6, and later other dungeons'): you play several opponents
+ * at once, each on its own board (packages/app/src/two-boards.ts; docs/areas/two-boards.md).
+ * - `clock`: your one bank for every board, 10 minutes plus 10 seconds a move (the director's call, Dec 17). It runs whenever at
+ *   least one board waits for your move, at normal speed even when both wait; each move you're given adds the increment once, as
+ *   Boss Battle's clock adds it as a move begins. Each opponent has its own clock, as a boss has.
+ * - `drawLoses`: a drawn board ends the match as a loss (Eric's design: win every board to win).
+ * - `glowMs`: one breath of the soft glow on the boards the God King can play on, while you pick one for his move.
+ * - `boards`: how many boards the layout holds (two for now).
+ * - `testMaia`: the opponents' Maia rating at the test address (/?twoboards=1).
+ */
+export const TWO_BOARDS = {
+  clock: { bankSeconds: 600, incrementSeconds: 10 },
+  drawLoses: true,
+  glowMs: 1600,
+  boards: 2,
+  testMaia: 900,
+} as const;
+
+/**
  * Boss Battle's live party (Eric, Oct 29 and 30; docs/decisions/2026-10-30-boss-party.md):
  * - `max`: you and two on the platforms behind you;
  * - `closeCp`: with no majority, the engine's best pick is played unless another is within this many centipawns of it,

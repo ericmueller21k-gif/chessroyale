@@ -1,0 +1,382 @@
+import { TWO_BOARDS } from "@chessroyale/core";
+import type { Phase } from "./game.ts";
+
+/**
+ * The two-board match (Eric, Dec 17; docs/areas/two-boards.md): you play several opponents at once, each on its own board (two for now).
+ * The Holiday Dungeon's rounds 3 and 6, and later other dungeons'. A kit anything starts with one call (startTwoBoardMatch), not part
+ * of the dungeon.
+ *
+ * Each board is a solo boss battle of its own (SoloMatch, Boss alone's), with its own boss, Maia rating and clock for the boss. This
+ * coordinator adds what the boards share:
+ * - **your one clock** (TWO_BOARDS.clock): it runs whenever at least one board waits for your move, at normal speed even when both wait,
+ *   and each move you're given adds the increment once. Each board's own move clock is set past any bank (boardSettings), so this one
+ *   decides; out of time loses the match.
+ * - **the God King's charges**, one pool for the match: a charge spent on one board is gone from every board.
+ * - **the God King's board pick**: his command is picked from his menu as usual, then the boards he can act on glow and you tap one
+ *   (pickBoard); a tap anywhere else cancels it, the charge kept (cancelPick).
+ * - **the joint result**: win every board to win. The match ends the moment one board is lost or drawn (a draw is a loss:
+ *   TWO_BOARDS.drawLoses) or your clock runs out. A board you've won stays on screen, marked won, while you finish the other.
+ * - **one Maia worker** for every board, answering them in turn (its requests queue: HumanUciEngine), never two at once (a phone's
+ *   memory): the app passes it to each board (SoloMatch.maiaFrom) and closes it at the end.
+ * A reload restarts the match (nothing is kept on the device); Try again (again) restarts every board.
+ */
+
+/** One opponent: a boss from the roster, the Maia rating it plays at, and whether its powers are on (off by default). */
+export interface TwoBoardOpponent {
+  bossId: string;
+  maia: number;
+  /**
+   * The boss's powers (default off). Off, its ultimate never comes (the runner's `bossNoUltTest`); a boss without rules of its own (a
+   * dungeon's minion) has no powers at all. docs/decisions/2026-12-17-two-boards.md, call 4.
+   */
+  powers?: boolean;
+}
+
+/** How a board ended, from your side. */
+export type BoardOutcome = "won" | "lost" | "draw";
+
+/** How the match ended: every board won; a board lost or drawn (`board` says which); your clock ran out; or you left it. */
+export interface TwoBoardResult {
+  won: boolean;
+  end: "won" | "lost" | "draw" | "time" | "left";
+  /** The board that ended it (a loss or a draw), else null. */
+  board: number | null;
+  /** Each board's outcome when the match ended (null: still being played). */
+  boards: (BoardOutcome | null)[];
+}
+
+/** What a caller passes to start a match (startTwoBoardMatch). */
+export interface TwoBoardOptions {
+  /** The opponents, one board each, top to bottom. Two: the only count the layout holds (TWO_BOARDS.boards). */
+  opponents: readonly TwoBoardOpponent[];
+  /** Your clock (default TWO_BOARDS.clock). */
+  clock?: { bankSeconds: number; incrementSeconds: number };
+  /** The match is over (once a match: Try again starts a new one, which calls it again at its own end). */
+  onResult?: (r: TwoBoardResult) => void;
+  /** Leaving the result (its Back button), for the caller to take the player where it wants (default: home). */
+  onLeave?: () => void;
+}
+
+/**
+ * One board's game as the coordinator drives it: a solo boss battle (SoloMatch, through boardGame in App.tsx), or a stand-in in the
+ * unit tests.
+ */
+export interface BoardGame {
+  readonly phase: Phase;
+  /** Its result from the moment it's decided (SoloMatch.decided); its `bossResult` says who won. */
+  readonly decided: { bossResult?: "crowd" | "boss" | "draw" } | null;
+  readonly kingCalled: boolean;
+  subscribe(fn: () => void): () => void;
+  start(): void;
+  callKing(strike?: boolean): void;
+  dispose(): void;
+  /** The God King's charges on this board (null before its boss is there). */
+  kingCharges(): number | null;
+  /** Sets them (the match's pool). */
+  setKingCharges(n: number): void;
+}
+
+/** Your clock as the dock draws it (BossDock's DockClockRun): running from `startsAt` to `deadline`; undefined while it stands still. */
+export interface BankRun {
+  startsAt: number;
+  deadline: number;
+}
+
+/** The God King's command picked from his menu, waiting for a board (`at`: when). */
+export interface KingPick {
+  strike: boolean;
+  at: number;
+}
+
+/** How long before now a run that resumes without an increment says it started, so the dock's "+10" (BossDock DOCK_PLUS_MS) never shows for it. */
+const NO_PLUS_MS = 60_000;
+
+export class TwoBoardMatch {
+  /** The app's screens tell a two-board match apart by this (App.tsx). */
+  readonly twoBoards = true;
+  boards: BoardGame[] = [];
+  /** Each board's outcome so far (null: being played). */
+  outcomes: (BoardOutcome | null)[] = [];
+  result: TwoBoardResult | null = null;
+  /** The God King's command waiting for a board, while you pick one. */
+  pick: KingPick | null = null;
+  /** How many times the match has started (Try again adds one): the screen's boards start afresh with each. */
+  round = 0;
+  /** His charges, the match's pool (null until a board's boss is there). */
+  private charges: number | null = null;
+  /** Your bank while it stands still (ms). */
+  private bank = 0;
+  /** Your bank while it runs: from `startsAt` to `deadline`. */
+  private run: BankRun | null = null;
+  /** The turn each board last added the increment for (its position's ply), so each move adds it once. */
+  private turns: (string | null)[] = [];
+  private listeners = new Set<() => void>();
+  private unsubs: (() => void)[] = [];
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly clock: { bankSeconds: number; incrementSeconds: number };
+
+  constructor(
+    readonly options: TwoBoardOptions,
+    /** Makes board `i`'s game against its opponent (a solo boss battle in the app). */
+    private readonly make: (opponent: TwoBoardOpponent, i: number) => BoardGame,
+    /** Called once the match is over or left, after the boards are stopped: the app closes the shared Maia here. */
+    private readonly onStop: () => void = () => {},
+  ) {
+    if (options.opponents.length !== TWO_BOARDS.boards) throw new Error(`A two-board match takes ${TWO_BOARDS.boards} opponents`);
+    this.clock = options.clock ?? TWO_BOARDS.clock;
+  }
+
+  /** Starts every board at once, your clock full, the God King's charges the first board's. */
+  start(): void {
+    this.round++;
+    this.result = null;
+    this.pick = null;
+    this.bank = this.clock.bankSeconds * 1000;
+    this.run = null;
+    this.boards = this.options.opponents.map((o, i) => this.make(o, i));
+    this.outcomes = this.boards.map(() => null);
+    this.turns = this.boards.map(() => null);
+    this.unsubs = this.boards.map((b) => b.subscribe(() => this.update()));
+    this.charges = null;
+    for (const b of this.boards) b.start();
+    this.update();
+  }
+
+  /** Try again: every board from the start, your clock full again. */
+  again(): void {
+    this.stopBoards();
+    this.start();
+  }
+
+  /** You left mid-match (the menu's Leave): a loss, every board stopped. Nothing once it's over. */
+  leave(): void {
+    if (this.result) return;
+    this.finish({ won: false, end: "left", board: null, boards: [...this.outcomes] });
+  }
+
+  /** Done with it (the screen closed): every board stopped, no result sent. */
+  dispose(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.stopBoards();
+    this.listeners.clear();
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  }
+
+  // ---------------- Your clock ----------------
+
+  /** Your clock's time left at `now` (ms). */
+  bankLeft(now = Date.now()): number {
+    return this.run ? Math.max(0, this.run.deadline - now) : this.bank;
+  }
+
+  /** Your clock as the dock draws it: its run while it runs; undefined while it stands still (the dock holds what it showed). */
+  clockRun(): BankRun | undefined {
+    return this.run ?? undefined;
+  }
+
+  /** The increment your clock adds as each move of yours begins (seconds). */
+  get incrementSeconds(): number {
+    return this.clock.incrementSeconds;
+  }
+
+  /**
+   * Board `i` waits for your move at `now`: your turn there, its clock started, not while the God King strikes there (nothing he does
+   * costs you time), and the match not over.
+   */
+  waiting(i: number, now = Date.now()): boolean {
+    const p = this.boards[i]?.phase;
+    if (!p || p.kind !== "play" || this.result || this.outcomes[i]) return false;
+    if (now < p.startsAt) return false;
+    const s = p.strike;
+    return !(s?.at !== undefined && s.until !== undefined && now >= s.at && now < s.until);
+  }
+
+  // ---------------- The God King ----------------
+
+  /** His charges left, the match's one pool. */
+  get kingCharges(): number {
+    return this.charges ?? 0;
+  }
+
+  /** He can act on board `i` now: your move there, a charge left, and none called there already. */
+  canTakeKing(i: number, now = Date.now()): boolean {
+    const b = this.boards[i];
+    return !!b && (this.charges ?? 0) > 0 && !b.kingCalled && this.waiting(i, now);
+  }
+
+  /** A board he can act on now (his menu opens while there's one). */
+  kingReady(now = Date.now()): boolean {
+    return this.boards.some((_, i) => this.canTakeKing(i, now));
+  }
+
+  /** His command picked from his menu: the boards he can act on glow until you tap one (pickBoard) or anywhere else (cancelPick). */
+  callKing(strike = false): void {
+    if (!this.kingReady()) return;
+    this.pick = { strike, at: Date.now() };
+    this.emit();
+  }
+
+  /** Board `i` tapped while you pick one: his command goes there (a board he can't act on now: nothing, the pick stays). */
+  pickBoard(i: number): void {
+    const p = this.pick;
+    if (!p || !this.canTakeKing(i)) return;
+    this.pick = null;
+    this.boards[i]!.callKing(p.strike);
+    this.update();
+  }
+
+  /** A tap anywhere but a glowing board: the pick is dropped, the charge kept. */
+  cancelPick(): void {
+    if (!this.pick) return;
+    this.pick = null;
+    this.emit();
+  }
+
+  // ---------------- Each board's news ----------------
+
+  /** Any board changed (and the clock's own timer): the pool, the outcomes, the clock and the pick brought up to date. */
+  private update(): void {
+    if (this.result) return this.emit();
+    const now = Date.now();
+    // (His charges: a charge spent on one board is spent on every board.)
+    const known = this.boards.map((b) => b.kingCharges()).filter((n): n is number => n !== null);
+    if (known.length) {
+      const least = Math.min(this.charges ?? Infinity, ...known);
+      this.charges = least;
+      for (const b of this.boards) {
+        const n = b.kingCharges();
+        if (n !== null && n !== least) b.setKingCharges(least);
+      }
+    }
+    // (Each board's result, as it's decided.)
+    this.boards.forEach((b, i) => {
+      const d = b.decided;
+      if (!d || this.outcomes[i]) return;
+      this.outcomes[i] = d.bossResult === "crowd" ? "won" : d.bossResult === "draw" ? "draw" : "lost";
+    });
+    const ended = this.outcomes.findIndex((o) => o === "lost" || (o === "draw" && TWO_BOARDS.drawLoses));
+    if (ended >= 0) return this.finish({ won: false, end: this.outcomes[ended] as "lost" | "draw", board: ended, boards: [...this.outcomes] });
+    if (this.outcomes.every((o) => o !== null)) return this.finish({ won: true, end: "won", board: null, boards: [...this.outcomes] });
+    this.tick(now);
+    // (The pick ends by itself once no board can take him: its move went in, its clock ran out.)
+    if (this.pick && !this.kingReady(now)) this.pick = null;
+    this.emit();
+  }
+
+  /**
+   * Your clock brought up to `now`: the increment for each move of yours that began since (once a move), then it runs while any board
+   * waits for you and stands still otherwise. Its timer is set for when it runs out or when a God King's strike ends (a board waiting
+   * again).
+   */
+  private tick(now: number): void {
+    const inc = this.clock.incrementSeconds * 1000;
+    let left = this.bankLeft(now);
+    let added = false;
+    this.boards.forEach((b, i) => {
+      const p = b.phase;
+      if (p.kind !== "play") return;
+      const turn = `${p.board.id}:${p.board.ply}`;
+      if (this.turns[i] === turn) return;
+      this.turns[i] = turn;
+      left += inc;
+      added = inc > 0;
+    });
+    const runs = this.boards.some((_, i) => this.waiting(i, now));
+    if (!runs) {
+      this.bank = left;
+      this.run = null;
+    } else if (!this.run || added) this.run = { startsAt: added ? now : now - NO_PLUS_MS, deadline: now + left };
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const next = Math.min(this.run ? this.run.deadline : Infinity, ...this.boards.map((b) => this.strikeEnd(b, now)), ...this.boards.map((b) => this.clockStart(b, now)));
+    if (Number.isFinite(next)) this.timer = setTimeout(() => this.timeUp(), Math.max(0, next - now));
+  }
+
+  /** When a God King's strike on board `b` ends (Infinity: none running). */
+  private strikeEnd(b: BoardGame, now: number): number {
+    const p = b.phase;
+    const s = p.kind === "play" ? p.strike : undefined;
+    return s?.until !== undefined && s.until > now ? s.until : Infinity;
+  }
+
+  /** When board `b`'s turn's clock starts, if later (Infinity: none to come). */
+  private clockStart(b: BoardGame, now: number): number {
+    const p = b.phase;
+    return p.kind === "play" && p.startsAt > now ? p.startsAt : Infinity;
+  }
+
+  /** The clock's timer: out of time ends the match; else (a strike over, a turn's clock started) it's brought up to date. */
+  private timeUp(): void {
+    this.timer = null;
+    if (this.result) return;
+    if (this.run && this.bankLeft() <= 0) return this.finish({ won: false, end: "time", board: null, boards: [...this.outcomes] });
+    this.update();
+  }
+
+  private finish(r: TwoBoardResult): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    // (The clock stops where it stood.)
+    this.bank = this.bankLeft();
+    this.run = null;
+    this.pick = null;
+    this.result = r;
+    this.stopBoards();
+    this.emit();
+    this.options.onResult?.(r);
+  }
+
+  /** Every board stopped (its timers, its engine answers); the shared Maia closed (onStop). */
+  private stopBoards(): void {
+    for (const u of this.unsubs) u();
+    this.unsubs = [];
+    for (const b of this.boards) b.dispose();
+    this.onStop();
+  }
+
+  private emit(): void {
+    this.listeners.forEach((l) => l());
+  }
+}
+
+/** Whether a match is a two-board match (App.tsx tells them apart without loading this module's users). */
+export const isTwoBoards = (m: unknown): m is TwoBoardMatch => !!(m as { twoBoards?: boolean } | null)?.twoBoards;
+
+// ---------------- The start call ----------------
+
+let starter: ((o: TwoBoardOptions) => void) | null = null;
+
+/** The app's way in (App.tsx registers it once, as the tower's floors: tower.ts onEnterFloor). */
+export function onTwoBoards(fn: (o: TwoBoardOptions) => void): () => void {
+  starter = fn;
+  return () => {
+    if (starter === fn) starter = null;
+  };
+}
+
+/**
+ * Starts a two-board match: the one call a dungeon (or anything else) makes. The app takes the screen to it at once and calls
+ * `onResult` when it's over; `onLeave` when the player leaves its result (default: home).
+ *
+ *   startTwoBoardMatch({ opponents: [{ bossId: "gingerbread", maia: 900 }, { bossId: "grex", maia: 900 }], onResult: (r) => … })
+ */
+export function startTwoBoardMatch(options: TwoBoardOptions): void {
+  starter?.(options);
+}
+
+/**
+ * The test address's opponents (/?twoboards=1): two bosses from the roster at TWO_BOARDS.testMaia, powers off. Switches: `tb1` and
+ * `tb2` pick each board's boss (an id), `tbmaia` their rating, `tbpowers=1` turns their powers on.
+ */
+export function testOpponents(params: URLSearchParams): TwoBoardOpponent[] {
+  const maia = Number(params.get("tbmaia")) || TWO_BOARDS.testMaia;
+  const powers = params.get("tbpowers") === "1";
+  return [params.get("tb1") || "gingerbread", params.get("tb2") || "grex"].map((bossId) => ({ bossId, maia, powers }));
+}
