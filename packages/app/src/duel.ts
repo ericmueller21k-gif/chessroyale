@@ -1,6 +1,8 @@
 import { BOSS_BRAIN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelZone, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
+  DUEL_PING,
+  DUEL_PONG,
   DUEL_PROTOCOL,
   botTakesDraw,
   canOfferDraw,
@@ -241,7 +243,14 @@ export class NetDuel implements DuelSession {
   private offset = 0;
   private offsetAt: number | null = null;
   private retry = 0;
+  /** The next try to connect again, while one waits (null once it has run, so coming back to the page never opens a second socket). */
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * The heartbeat (Dec 18, DUEL_LINK): when the oldest ping nothing has answered went (null: none waiting; anything heard on the socket
+   * answers it), and the timer that pings and judges. A socket that stays open with nothing getting through is dropped and reconnected.
+   */
+  private pingAt: number | null = null;
+  private beat: ReturnType<typeof setInterval> | null = null;
   private closed = false;
   private listeners = new Set<() => void>();
 
@@ -309,28 +318,70 @@ export class NetDuel implements DuelSession {
       this.retry = 0;
       this.send({ t: "hello", v: DUEL_PROTOCOL });
     };
-    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as DuelServerMessage);
+    ws.onmessage = (e) => {
+      // (Anything heard answers the heartbeat's ping; its own answer is nothing more.)
+      this.pingAt = null;
+      if (e.data === DUEL_PONG) return;
+      this.onMessage(JSON.parse(e.data as string) as DuelServerMessage);
+    };
     ws.onclose = (e) => {
       if (this.closed) return;
       if (e.code === 4000) return this.goneNow("That game has ended.");
       // (A refused watch, #1027's review, S5: a guest, a full game, or one not from the town. Its reason on the watch screen, and no more
       // tries: before, the refusal said nothing and it tried again for as long as the game lasted.)
       if (this.watch && (e.code === WATCH_REFUSED.full || e.code === WATCH_REFUSED.notAllowed)) return this.goneNow(e.reason || watchRefusedLine(e.code));
-      // (Said on screen at once, F04: before, a drop showed nothing, and a move made meanwhile looked played.)
-      if (this.linked) {
-        this.linked = false;
-        this.emit();
-      }
-      const again = () => {
-        if (this.closed) return;
-        this.retryTimer = setTimeout(() => this.connect(), Math.min(DUEL_LINK.reconnectMaxMs, 500 * 2 ** this.retry++));
-      };
-      if (opened) return again();
+      if (opened) return this.lost();
       // Refused before it opened (a refused socket says nothing about why): ask.
-      void duelStatus(this.code).then((s) => (s && !s.open ? this.goneNow(s.message ?? "That game has ended.") : again()));
+      void duelStatus(this.code).then((s) => (s && !s.open ? this.goneNow(s.message ?? "That game has ended.") : this.lost()));
     };
     document.addEventListener("visibilitychange", this.onVisible);
+    this.beat ??= setInterval(this.heartbeat, DUEL_LINK.pingEveryMs);
   }
+
+  /** The socket is gone (closed, or silent: `heartbeat`): "Reconnecting…" at once (F04: before, a drop showed nothing), and a try again. */
+  private lost() {
+    if (this.closed) return;
+    this.pingAt = null;
+    if (this.linked) {
+      this.linked = false;
+      this.emit();
+    }
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.connect();
+    }, Math.min(DUEL_LINK.reconnectMaxMs, 500 * 2 ** this.retry++));
+  }
+
+  /**
+   * The heartbeat (Dec 18): a socket can stay open with nothing getting through (a phone changing networks), the browser saying nothing for
+   * minutes, while the player's clock runs. While linked and on screen: a ping when none waits; one with nothing heard back for
+   * `deadAfterMs` drops the socket (its handlers first, so its late close is never read) and reconnects. Hidden, it waits: timers are slowed
+   * then, and coming back pings afresh (`onVisible`).
+   */
+  private heartbeat = () => {
+    const ws = this.ws;
+    if (this.closed || !ws || !this.linked || ws.readyState !== WebSocket.OPEN || document.visibilityState !== "visible") return;
+    const now = Date.now();
+    if (this.pingAt === null) {
+      this.pingAt = now;
+      try {
+        ws.send(DUEL_PING);
+      } catch {
+        // Closing already: its close reconnects.
+      }
+      return;
+    }
+    if (now - this.pingAt < DUEL_LINK.deadAfterMs) return;
+    crumb("1v1 socket silent: reconnecting");
+    ws.onopen = ws.onmessage = ws.onclose = null;
+    try {
+      ws.close();
+    } catch {
+      // Already closed.
+    }
+    this.lost();
+  };
 
   /** Page switches while it's your move (fair play's case page only, never scored, nothing shown: Dec 1): the ply, and how many. */
   private awayPly = -1;
@@ -345,7 +396,13 @@ export class NetDuel implements DuelSession {
       }
       this.awayN++;
     }
-    if (document.visibilityState !== "visible" || this.closed || !this.retryTimer) return;
+    if (document.visibilityState !== "visible" || this.closed) return;
+    // (Back on the page with the game linked: a ping at once, which gets deadAfterMs from now. A phone's socket is often dead after it slept.)
+    if (this.linked) {
+      this.pingAt = null;
+      return this.heartbeat();
+    }
+    if (!this.retryTimer) return;
     clearTimeout(this.retryTimer);
     this.retryTimer = null;
     this.connect();
@@ -364,6 +421,7 @@ export class NetDuel implements DuelSession {
     // so your profile, home's note and line, is read again a moment later.)
     if (!this.watch && this.view?.end?.result === "aborted" && !this.outcome) setTimeout(() => void refreshProfile().catch(() => undefined), 2000);
     if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (this.beat) clearInterval(this.beat);
     document.removeEventListener("visibilitychange", this.onVisible);
     this.chat.dispose();
     try {
@@ -571,6 +629,8 @@ export class NetDuel implements DuelSession {
     if (!p) return;
     const away = this.awayPly === p.ply ? this.awayN : 0;
     this.send({ t: "move", uci: p.uci, ply: p.ply, ...(away ? { away } : {}) });
+    // (A ping with it, unless one waits: a silent link is found within deadAfterMs of the move, while its clock runs.)
+    if (this.pingAt === null) this.heartbeat();
   }
 
   resign() {

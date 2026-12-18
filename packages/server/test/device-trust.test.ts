@@ -369,6 +369,20 @@ describe("a host that doesn't answer a round's score request (the outside review
     // (Alone, as ever: one window, then every pick the same.)
     const alone = match(["computer"], () => true);
     expect(alone.round()).toEqual({ asked: ["p1"], ms: WINDOW });
+    // (No device's numbers stand behind those rounds: each match pays as a solo game, as when a host scores alone.)
+    for (const m of [two, many, alone]) expect(m.L.core.record.unvouched).toBe("nobody scored a round: every pick scored the same");
+  });
+
+  it("a lone device that never answers can't have its match paid as checked: the first round scored as nobody could unvouches it (the follow-ups of #1453)", () => {
+    // (Before: every round flat, its bots picking at random, and the match still paid and ranked as checked.)
+    const { L, round } = match(["computer"], () => true);
+    expect(L.core.record.unvouched).toBeUndefined();
+    round();
+    expect(L.core.record.unvouched).toMatch(/nobody scored/);
+    // (A round a second device scores keeps it unvouched, as one device's word alone did before.)
+    const pair = match(["computer", "phone"], (id) => id === "p1");
+    pair.round();
+    expect(pair.L.core.record.unvouched).toMatch(/host scored a round alone/);
   });
 
   it("the boss's moves are hosted as ever: a score request missed moves only who scores", () => {

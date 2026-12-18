@@ -23,6 +23,7 @@ import { watchStaleChunks } from "./stale.ts";
 import { prepareAudio, wakeAudio } from "./sound.ts";
 import { holdTheme, watchTheme } from "./theme.ts";
 import { sceneOf, scenePath, type Scene } from "./scenes.ts";
+import { chosenLang, loadLang, matchLang } from "./i18n/index.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
 import { boardOfItem, mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
@@ -141,15 +142,17 @@ if (location.pathname === "/chandy") {
 } else if (location.pathname === SIZES_PATH) {
   // The sizes page (Eric, Dec 13; admins only: sizes/SizesPage.tsx), in place of the app.
   void import("./sizes/SizesPage.tsx").then((m) => m.openSizesPage(document.getElementById("app")!));
-} else openApp();
+} else void openApp();
 
 /**
  * The app, or a scene (scenes.ts, `?scene=<id>`). A sizes frame's `&theme=` shows at once, nothing remembered. A path scene takes the
  * address to its page (and the page's step) before the app reads it. A drawn scene is a test switch: once the account says the switches
  * count here, its screen alone; otherwise the app, as if the switch weren't there.
  */
-function openApp() {
+async function openApp() {
   const asked = new URLSearchParams(location.search);
+  // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
+  await loadLang(matchLang(asked.get("lang")) ?? chosenLang());
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
   if (sizesFrame()) held();

@@ -22,6 +22,7 @@ and `docs/history/`.
 | Events: the Weekly Cup (a free Saturday Swiss tournament, coin prizes, the secret chest; home's Events card and its pop-up) | [events.md](events.md) | the director, `hub` (card, pop-up), `fairplay` (prize hold) |
 | Accounts and sign-in | [accounts.md](accounts.md) | `hub` |
 | Chat: quick chat, lobby chat, global chat | [chat.md](chat.md) | `social` |
+| Languages: the strings, `t()`, the picker, and the rule that every language fits the English box | [languages.md](languages.md) | the director |
 | The shop, crates, the locker and the icon builder | [shop.md](shop.md) | `item-builder` |
 | Payments: buying coins (packs, purchases, earned-first spending, refunds; Stripe later) | [payments.md](payments.md) | the director |
 | Scoresheets: etchings on items, the Forge, counting at a match's end (part 1: no screens yet) | [scoresheets.md](scoresheets.md) | the director |
