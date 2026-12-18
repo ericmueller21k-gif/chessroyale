@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:20Z Dec 18 (director)
+- #1521 review: no blockers; S1 (engine.md sentence) and N1 (note wording) fixed by me, docs only (d7bed2d0). My call: no delta
+  re-review for a docs-only wording fix. #1521 merges on its green full suite. Reviewer archived.
+- Follow-up (optional, low): N2, one shared guarded alarm loop for the other test loops (judges.test.ts:81, review-fable-b3:102,
+  delta2-review-fable-b3:94, boss-check:102, judges-ring.ts:100).
+- No helpers running.
+
 ## 05:10Z Dec 18 (director)
 - Judge timer spin fixed: #1521 (claude/fairplay-judge-spin ae87f6ec, from main; full-e2e). Fixer archived. Independent review
   running: session_01JuCWRrwhWH9pym5mBLwrjE (Opus xhigh, alone), brief notes/briefs/review-1521.md. Note: the top-up branch still has
