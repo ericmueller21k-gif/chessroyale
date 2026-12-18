@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { DUNGEON_PLACE } from "../packages/app/src/town/world.ts";
-import { tapInTown, test, townTap } from "./helpers.ts";
+import { tapInTown, test, townTap, type TownThing } from "./helpers.ts";
 
 /**
  * The Holiday Dungeon's way in from Chess Town (Dec 18; docs/areas/dungeon-gate.md): the west gate, on a phone and a computer. Open
@@ -37,6 +37,8 @@ function watchErrors(page: Page) {
 }
 
 const door = DUNGEON_PLACE!.door;
+// (`__townAt("dungeon")`: the west gate's tap point. Named here, not in helpers.ts's `TownThing`: a change to that file runs every spec.)
+const GATE = "dungeon" as TownThing;
 
 test("the dungeon open: a tap on the west gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\", Enter greyed, \"Coming soon\"); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
   test.setTimeout(120_000);
@@ -45,7 +47,7 @@ test("the dungeon open: a tap on the west gate walks you to the square in front 
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
 
   const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
-  await tapInTown(page, "dungeon", 0, card, { glide: [door.c, door.r] });
+  await tapInTown(page, GATE, 0, card, { glide: [door.c, door.r] });
   await expect(card.getByRole("heading", { name: "Holiday Dungeon" })).toBeVisible();
   const enter = card.getByRole("button", { name: "Enter", exact: true });
   await expect(enter).toBeVisible();
@@ -88,7 +90,7 @@ test("the dungeon shut: the west gate is a wall as before (a tap on it opens no 
 
   // The gate brought into view and tapped: you may walk toward it, and no card opens.
   await glide(page, [door.c, door.r]);
-  expect(await townTap(page, "dungeon", 0, 20_000), "the gate drawn and tapped").toBe(true);
+  expect(await townTap(page, GATE, 0, 20_000), "the gate drawn and tapped").toBe(true);
   // (A walk the tap starts, if any, has begun and ended; a card would be up from the tap on.)
   await page.waitForTimeout(500);
   await expect.poll(() => moving(page), { timeout: 30_000 }).toBe(false);
