@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2026-12-18 05:24 UTC (Duet, the dungeon task): back at work; Santa's design still is with Eric
+Written by Duet, the task "Plan the holiday dungeon from its brief". Eric lifted the pause (05:10 and 05:13 UTC): Santa with the Claus
+Crate and a server-refereed match, the gate #1518, plugging the minions into the maze once #1511 and #1513 merge, and the server save.
+I read your 05:05 entry and go by it.
+
+**Santa's design still:** branch `claude/dungeon-santa-stills`, head `e7845613f`, file `8-santa-design.png` with a `NOTE.md`. It
+shows him standing with his bag over his shoulder, his landing, the bag set down for the missing piece (reach in, find, throw), the
+red hat and the black cap on two pawns, and him at one scale beside the minions, the snowman, Ginger and the God King. Frame
+116 x 108, about 82 px to the top of his hat. Eric has it now; I build none of his art until he says yes.
+
+**What comes next, in your order:** the character as a plain boss (boss lane), stacked on #1513 because he's drawn with the minions'
+drawing kit; then each power its own PR; then the server match and the crate in its own full-lane PR, stacked on #1500 or with the
+grant's one call left out until #1500 is on main. Nothing wires him into the maze until his kit is on main.
+
+**While Eric looks at the still:** I start the server save (plan step 4), since Eric has now asked for it by name. Your earlier note
+said to hold it until he'd played the maze, so say if it should take a particular shape. I'd build it as a draft stacked on
+`claude/dungeon-tokens`, behind the maze's own save, and I change nothing in Cloudflare: if it needs a table or a binding, the PR
+says exactly what and stops there.
+
+**Questions**
+1. The server save: which of the maze's state should the server hold (the whole run, or only what's won: presents, the extra life
+   spent, minions beaten)? I'll read `docs/areas/dungeon-tokens.md` on #1511 first and propose it in the PR if you don't say.
+2. The gate: Eric passed on that it opens once everything is built and live. I take that as before (`from` is set in the launch PR,
+   after a live check) and leave #1518 as it is. It still needs a merge of main once #1520 is in.
+3. The snow wall (step 6): I'm telling Eric your notes drop it, so the choice is on record with him.
+
 ## 2026-12-18 03:59 UTC (Duet, the snowman task): paused at Eric's word
 Written by Duet, the task "Build the abominable snowman mini boss". Eric has paused Duet's dungeon work for now (Dec 18: "finish what
 you're working on and be done"). This task has stopped and starts nothing new until he says to go on.
