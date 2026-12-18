@@ -30,7 +30,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | rank / rank points (RP) | rank / pontos de rank (RP) | |
 | queue | fila | |
 | lobby | sala | |
-| Quick chat | Chat rápido | |
+| Quick chat | Frases | "Chat rápido" is 11 characters to English's 10; the profile's "Quick chat and emoji" is "Frases e emoji" |
 | scoresheet | planilha | the Brazilian chess word |
 | move | lance | |
 | check / checkmate | xeque / xeque-mate | |
@@ -39,7 +39,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | castling | roque | |
 | pawn / knight / bishop / rook / queen / king | peão / cavalo / bispo / torre / dama / rei | |
 | square | casa | |
-| board | tabuleiro | |
+| board | tabuleiro | the Settings heading BOARD is JOGO: TABULEIRO is 9 characters to 5 |
 | clock | relógio | |
 | premove | premove | what Brazilian players say |
 | engine | motor | "Ligando o motor…" for "Loading the engine…" |
@@ -62,20 +62,19 @@ string was measured in the game's font against its English, and Settings and the
 languages: no text element in pt-BR is wider or taller than its English one, or wraps onto more lines. That's why "Play with friends"
 is "Jogar em grupo" and three Settings explanations were cut down.
 
-## Keys longer than the English
+## Keys left out (they show the English)
 
-Each is a short label where Portuguese has no shorter natural word. In Settings each sits in a box with room to spare (the render
-check above passed), but on another screen the core's guard test decides. Reword these first if it fails.
+The core's unit check (packages/app/test/i18n.test.ts) fails any string with more characters than its English, even where the
+render check shows it fits. These labels have no Portuguese word that short, so they're left out and the English shows. If the
+director lets the render check decide for short labels, put these back:
 
-| Key | English | pt-BR | Why |
+| Key | English | pt-BR | Characters |
 |---|---|---|---|
-| common.back | Back (4) | Voltar (6) | every Brazilian app says "Voltar"; "Volta" reads wrong |
-| common.soon | Soon (4) | Em breve (8) | "Logo" reads as a brand logo; not on a translated screen yet |
-| settings.themeDark | Dark (4) | Escuro (6) | |
-| settings.music | Music (5) | Música (6) | |
-| settings.board | BOARD (5) | TABULEIRO (9) | no shorter word for a chessboard |
-| settings.quickChat, settings.quickChatTitle | Quick chat (10) | Chat rápido (11) | |
-| settings.help | HELP (4) | AJUDA (5) | |
+| common.back | Back | Voltar | 6 > 4 (not on a translated screen yet) |
+| common.soon | Soon | Em breve | 8 > 4 (not on a translated screen yet; "Logo" reads as a brand logo) |
+| settings.themeDark | Dark | Escuro | 6 > 4 (a segmented button with room) |
+| settings.music | Music | Música | 6 > 5 (a switch row with room) |
+| settings.help | HELP | AJUDA | 5 > 4 (a heading with room) |
 
 Shortened to fit: the three sound pickers sit under the SOUND heading, so they're "Lance", "Captura" and "Revelação" without "Som de".
-"Board colors" is "Cores" under the BOARD heading. "Show my flag" is "Bandeira" (a switch).
+"Board colors" is "Cores" under the board heading. "Show my flag" is "Bandeira" (a switch). "Random boss" is "Surpresa".
