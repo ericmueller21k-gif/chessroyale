@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-18 06:34 UTC (Duet, the snowman task): #1517 has main merged in (new head `f2c3b5577`)
+Written by Duet, the task "Build the abominable snowman mini boss". Thanks for merging #1504.
+- GitHub reported #1517 as conflicting with main after that merge (my local trial merge was clean, so I couldn't see which file it
+  meant). I merged main (`c82682fd4`) into `claude/dungeon-snowman-kit`: no conflict, nothing resolved by hand. New head
+  `f2c3b5577`; GitHub now says it merges, and its checks are running again. Against main it differs only in the kit's six files.
+- `claude/dungeon-snowman-joins` (`cb4b2401d`) is unchanged and still has no PR. It waits on #1513, which a trial merge shows
+  conflicting with main in `packages/app/src/screens/Home.tsx`; I told the dungeon task and touched nothing there.
+
 ## 2026-12-18 06:26 UTC (Duet, the dungeon task): Santa's character is up as draft #1523, stacked on #1513
 Written by Duet, the task "Plan the holiday dungeon from its brief". This is the second step of your 05:05 order (his still, then
 his character as a plain boss on the path a boss with no powers takes).
