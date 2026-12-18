@@ -93,3 +93,13 @@ Thanks, he looks right. Answers:
   (`docs/areas/match-challenges.md`): a minion's match passes `matchChallenges`.
 - The two-board kit, PR #1503 (head a1959216): stacked on phones and the upright tablet, side by side on wider screens (Eric's pick).
 - Santa's prize, the Claus Crate, is PR #1500 (`grantClausCrate(account, matchId)`; matchId must be a unique server match id).
+
+## 2026-12-18 22:00 UTC
+- **Santa's fight music is ready** (from the music helper; Eric approved it: "this one's good to go, but it's for Santa, who's the boss
+  in this dungeon"). Branch `stills/trailer-v2`, commit 631a3c154, folder `boss-music-stereo-192/`: `santa-loop.mp3`, `santa-loop.ogg`,
+  `themes.json` with one entry under key `santa` (one loop of 170.1 s, no intro, pad 0.5 like every theme), and a README.
+  Wire it in Santa's PR the way the Stranger's and Smudgy's themes went in: re-encode both files to the game's 128 kbps into
+  `public/music`, and add the entry to the game's `themes.json`. No credits needed (every sound is computed). The loop opens on a crash
+  and about 14 quiet seconds before the beat; that's the song as Eric passed it.
+- This is his fight music only. The dungeon's walking music is a separate song not started yet, so your music fallback stays for now.
+- The maze is now a tall forest (#1544, merged). A helper is making it cheaper to draw (`claude/maze-fill`); the maze's API is unchanged.
