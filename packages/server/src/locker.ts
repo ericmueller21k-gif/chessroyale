@@ -318,10 +318,11 @@ export const needToOpen = (name: string, keyless = false) =>
  * Santa's prize (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account ... It just shows up if you beat him, and then it'll show
  * in your inventory"; docs/decisions/2026-12-17-claus-crate.md): puts one Claus Crate (core CLAUS_CRATE) in the account's inventory, unopened,
  * at most once per account, ever. Its one ledger op is keyed by the account alone (opKeys.clausCrate), so the ledger's primary key lets it in
- * once: a retry, a second win or two calls at once grant nothing more. `matchId`: the won match, kept as the grant's source. Answers whether
- * this win granted it: true for the call that did, and for a retry of the same match (Dec 18, #1500's review S3: its batch committed but its
- * answer was lost, so the player who won it isn't told "already won"); false for any other match (the account had it already) or no such
- * account.
+ * once: a retry, a second win or two calls at once grant nothing more. `matchId`: the won match, kept as the grant's source. It must be
+ * unique per match (a server match id, never a reused lobby code), because a retried grant answers "granted" only when its stored source
+ * matches `matchId`. Answers whether this win granted it: true for the call that did, and for a retry of the same match (Dec 18, #1500's
+ * review S3: its batch committed but its answer was lost, so the player who won it isn't told "already won"); false for any other match (the
+ * account had it already) or no such account.
  *
  * Only the server calls it: no route gives it. The Holiday Dungeon's Santa match, refereed by the server with its fair-play check, will call
  * it on a win (that PR wires it; a flagged win holds it for review). Admins' test grants give the crate too, as any series crate, and never
