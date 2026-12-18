@@ -88,7 +88,7 @@
   "settings.musicOff": "Для музыки включи Звук.",
   "settings.musicInfo": "Тема каждого босса во время боя.",
   "settings.vibration": "Вибро",
-  "settings.vibrationInfo": "Лёгкий толчок, когда берёшь и ставишь фигуру, и дрожь в ряде сцен с боссом.",
+  "settings.vibrationInfo": "Лёгкий толчок при ходе и дрожь в сценах с боссом.",
   "settings.moveSound": "Звук хода",
   "settings.moveSoundInfo": "Стук фигуры о доску. Нажми {play}, чтобы услышать.",
   "settings.captureSound": "Звук взятия",

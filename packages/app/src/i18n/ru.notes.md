@@ -71,8 +71,9 @@ Eric's Dec 18 rule lets a translation run longer as long as no box grows (docs/r
 arrow's screen-reader label), `common.soon` "Скоро", `settings.music` "Музыка", `settings.playSound` "Слушать {name}", `settings.help`
 "ПОМОЩЬ", Settings "Настройки" (the page's title, in free room in its header, and the side menu's item), Events "События".
 
-Two sentences wrapped onto a new line on phones, growing their rows, and are shorter now: `settings.marksInfo` (the mouse's arrows and
-squares) and `settings.emailUpdatesInfo` ("возврат очков за читера").
+Three sentences wrapped onto a new line on phones, growing their rows, and are shorter now: `settings.marksInfo` (the mouse's arrows and
+squares), `settings.emailUpdatesInfo` ("возврат очков за читера") and `settings.vibrationInfo` ("Лёгкий толчок при ходе и дрожь в
+сценах с боссом.", where the vibration line shows: a small phone).
 
 ## Width, not only letters
 
