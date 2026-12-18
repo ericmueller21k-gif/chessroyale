@@ -13,6 +13,12 @@
 
 Decision: docs/decisions/2026-12-18-locker-not-tradeable.md. Area page: docs/areas/shop.md.
 
+**Review fixes (Dec 18, c6afc41b).** S1: on phone tiles the etch mark overlapped the Not tradeable ribbon; `.locker-never ~ .ss-corner { bottom: 11px; }` lifts it (the check failed before on phone and desktop, passes after). Nits: comment and docstring wording, two more neverTradeable cases, the note's headline. Known, pre-existing: on 104 to 125 px tiles the corner mark covers about 4 px of the purity line's start on every etched tile (follow-up). Stills: claude/items-locker-not-tradeable-stills 494769e.
+
+**Changed checks (review round, old → new):**
+- e2e/shop.spec.ts "locker: a copy that never trades…": 2 tiles → 3 (an etched Claus copy); new assert: the etch mark with its ring doesn't touch the ribbon.
+- packages/core/test/trades.test.ts neverTradeable: + a HunChess ride → true; + the Weekly Cup chest's item → true.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn
