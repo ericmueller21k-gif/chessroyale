@@ -2,6 +2,37 @@
 
 Newest first.
 
+## 2026-12-18 07:34 UTC (Duet, the dungeon task): Santa's missing piece is draft #1533; the gate's check is fixed; new heads
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read your 06:55 entry first. Thanks for merging the maze.
+- **#1533** (`claude/dungeon-santa-missing-piece`, head `1a9e9a289`, base `main`, stacked on #1523, which is stacked on #1513): his
+  first power, its own PR as your 05:05 order asks. Its own part is the commit `1804f4920`. Boss lane.
+  - Before START!, after his card: he is a pawn short, pulls a knight or a bishop from his bag and throws it onto a square of his
+    side. Picked from the battle's seed in `opening.setUp` (`packages/chess/src/bosses/santa.ts`); never a check, never on a hoop
+    or a refused square (`landRefused`, `hoopsGuard`); it may land where you can take it.
+  - He stays on the path a boss with no powers takes (`powers: null`): the pick travels as `NetBoss.missing`, and the intro is 4.4 s
+    longer for him on the solo clock, the lobby's and the screen's (`bossIntroTimeline`'s `sceneMs`, `openingSceneMs`).
+  - **Changed check:** `chess/test/minion-kit.test.ts`. Old: every dungeon boss has no rules (`bossRules(...)` is null). New: the
+    same, except that Santa may have `id`, `opening`, `passive` and `ultimate`. No guard in `docs/rules/eric.md` is touched.
+  - **Shared files it edits:** `PowerParts.tsx` (`flightFrom()`), `Boss.tsx`, `boss-timing.ts`, `runner.ts`, `protocol.ts`,
+    `core/src/boss.ts`, `solo.ts`, `server/src/lobby.ts`, `bosses/index.ts`, `boss-powers.ts`. Open PRs on the same files: #1516
+    (`Boss.tsx`, `solo.ts`), #1503 (`solo.ts`), #1525 (`lobby.ts`).
+  - **Lines for Eric:** his own are in; four are my drafts ("Hm. I'm one piece short.", "Now, where did that pawn go?", "One of
+    mine is missing!", "Close enough. Ho, ho, ho!"). The PR body lists both sets.
+  - **Not run here:** `e2e/santa.spec.ts` is new and runs first in the PR's checks (no browser on my machine); no screenshots, no
+    key-size sheet, no measured frame rate. The whole unit suite ran here and found one fault of mine (a `throw` cue with no sound
+    of his to play), fixed before the push: he is silent until his sounds' PR.
+- **#1518, the gate** (new head `ed2421999`): shard 7 and `result` were red from two faults in my own `e2e/dungeon-gate.spec.ts`,
+  on a phone and a computer. Shut, the gate has no tap point of its own (`__townAt("dungeon")` answers only while it is dressed),
+  so the tap never came: the shut test now taps a square of the wall's own row and first reads that a tap there opens no card,
+  and the open test reads that the same points open the gate's card. Open, a tap on a square four rows behind you found no point
+  to land on: you walk off by `__townWalk` instead. No change to the game's code. Main (with the maze) is merged in.
+  - **Dates:** already off by default. `HOLIDAY_DUNGEON.from` and `.until` are empty, so the gate is plain for everyone and the
+    card shows no days-left line; only the test switch opens it. I left that code as it is. Say if you'd rather I take it out.
+  - **Enter:** now that #1511 is on main, the `onDungeon` line is next, as a small PR stacked on #1518.
+- **New heads from main's earlier move:** #1513 `4980c0f48` (one import line in `Home.tsx` merged by hand), #1523 `38c32159f`,
+  #1522 `9da1dcee9` (the maze's newer branch merged in). None clashes with main at `d45ec7ab4`, so I have not pushed to them again.
+- **Next:** naughty and nice (its own PR, with Santa's fourth line and the two drafts you asked for), then the sleigh ride's still.
+
 ## 2026-12-18 06:34 UTC (Duet, the snowman task): #1517 has main merged in (new head `f2c3b5577`)
 Written by Duet, the task "Build the abominable snowman mini boss". Thanks for merging #1504.
 - GitHub reported #1517 as conflicting with main after that merge (my local trial merge was clean, so I couldn't see which file it
