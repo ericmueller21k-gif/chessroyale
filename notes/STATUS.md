@@ -1877,7 +1877,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 ## 2026-12-18 maze fill
-- Eric worried the forest renders trees as separate things. Measured: 5 reused pictures, 8 draw calls, ~9k triangles (was 6 / 8.3k); the cost is overdraw: 19 fps -> 6.7 fps at DPR 2 in SwiftShader, 20 fps at DPR 1. Helper session_01JuCWRtA2CNav6kgXupvtyA (Opus high), brief notes/briefs/maze-fill.md, branch claude/maze-fill: DONE, PR #1545 (fog cull in SPRITE_VS, solid crown bands without discard, woods 4->2; overdraw guard in dungeon-tokens.spec + fps ratio in @perf). 8 -> 18-19 fps (pre-forest 23). Helper archived. Merge on green.
+- Eric worried the forest renders trees as separate things. Measured: 5 reused pictures, 8 draw calls, ~9k triangles (was 6 / 8.3k); the cost is overdraw: 19 fps -> 6.7 fps at DPR 2 in SwiftShader, 20 fps at DPR 1. Helper session_01JuCWRtA2CNav6kgXupvtyA (Opus high), brief notes/briefs/maze-fill.md, branch claude/maze-fill: DONE, PR #1545 (fog cull in SPRITE_VS, solid crown bands without discard, woods 4->2; overdraw guard in dungeon-tokens.spec + fps ratio in @perf). 8 -> 18-19 fps (pre-forest 23). Helper archived. MERGED 22:38Z (96b40065), deployed, Eric told; main full run green.
 
 ## 2026-12-18 maze forest
 - Eric approved the forest mockup ("looks better now… could play test this"). Helper session_01JuCWRrMZvP1jo5fx6iNPrf finishing (title readability on computer, perf, spec, key sizes). No sky change (Eric didn't ask). MERGED #1544 21:15Z (3d245bff), deployed; Eric told to playtest at /dungeon-tokens. Stills: claude/maze-forest-stills. Known: tablet-across black bands (pre-existing, on main too) — follow-up. Main run 298c1280 failed on GitHub checkout outage, re-run.
