@@ -11,7 +11,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | Chess Town | Échecville | a place name |
 | Boss Battle | Défi boss | the mode; "Combat boss" ran wider than "Boss Battle" |
 | boss | boss | French gamers use "boss" |
-| Squads | Escouades | the mode (its Settings heading is left out for now: see below) |
+| Squads | Escouades | the mode; its Settings heading is ESCOUADES |
 | Relay | Relais | Squads' part |
 | Ladder | Ligue | the ranked ladder (tiers and divisions) |
 | Events | Coupe (plural Coupes) | the Weekly Cup; "Tournois" and "Événements" ran wider than "Events" |
@@ -60,29 +60,29 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | report (a player) | signaler | |
 | tap | touchez | |
 | On / Off | Activé / Désactivé | |
-| Light / Dark (theme) | Jour / Nuit | "Sombre" would run longer than "Dark" |
+| Light / Dark (theme) | Clair / Sombre | the usual French labels for a theme |
 
-## Left out (they show the English for now)
+## Once left out, now in (Dec 18)
 
-Core's unit check (`packages/app/test/i18n.test.ts`) fails any text with more characters than its English, and no French word as
-short keeps the meaning in these, so they aren't in `fr.json`. On a guest's Settings, measured at every key size (Dec 18), PLATEAU,
-Musique and ESCOUADES each fit their English boxes in pixels (full-width rows). If the rule comes to allow a noted key that the
-on-screen guard passes, these are the French:
+Until Dec 18 the core's unit check failed any text with more characters than its English, so these showed the English. Eric's Dec 18 rule
+lets a translation run longer as long as no box grows (docs/rules/eric.md), so they're in. The buttons among them (Déconnexion, Quitter,
+Annuler, Sortir) are `Fit` labels: where the word would grow its button, it gets a smaller font. `common.back` is the back arrow's
+screen-reader label, and `queue.leaveParty` the party's back arrow's.
 
-| Key | English | French | Why no shorter word |
-| --- | --- | --- | --- |
-| `common.back` | Back (4) | Retour (6) | the only usual word for a back button |
-| `common.soon` | Soon (4) | Bientôt (7) | "À venir" is as long |
-| `settings.music` | Music (5) | Musique (7) | no shorter word |
-| `settings.board` | BOARD (5) | PLATEAU (7) | "ÉCHIQUIER" is 9; "JEU" would read as the whole game |
-| `settings.squads` | SQUADS (6) | ESCOUADES (9) | "ÉQUIPES" would mix the mode up with teams |
-| `settings.signOut` | Sign out (8) | Déconnexion (11) | the standard label; "Quitter" reads as leaving a game |
-| `queue.leave` | Leave (5) | Partir (6) | leaving the party; "Quitter" is 7 |
-| `queue.cancel` | Cancel (6) | Annuler (7) | the only usual word for it |
-| `queue.exit` | Exit (4) | Sortir (6) | no 4-letter word |
-| `queue.leaveParty` | Leave the party (15) | Quitter le groupe (17) | "Sortir du groupe" is 16 |
+| Key | English | French |
+| --- | --- | --- |
+| `common.back` | Back | Retour |
+| `common.soon` | Soon | Bientôt |
+| `settings.music` | Music | Musique |
+| `settings.board` | BOARD | PLATEAU |
+| `settings.squads` | SQUADS | ESCOUADES |
+| `settings.signOut` | Sign out | Déconnexion |
+| `queue.leave` | Leave | Quitter |
+| `queue.cancel` | Cancel | Annuler |
+| `queue.exit` | Exit | Sortir |
+| `queue.leaveParty` | Leave the party | Quitter le groupe |
 
-## Meaning trimmed to fit
+## Meaning trimmed to fit (under the Dec 17 count; may be restored where the screen check passes)
 
 - `settings.guestSignIn`: "keep your profile on any device" became "keep your profile" (garder votre profil).
 - `menu.shop`: "Shop & crates" is just "Boutique"; the crates are in it.
@@ -103,3 +103,6 @@ on-screen guard passes, these are the French:
 Settings, at every key size, French against English: every text element's box measured (width, height, overflow). After the changes
 above none is wider or taller than its English. Core's guard (`e2e/languages.spec.ts`, phone project: Settings and the Handbook at every key size) passed for French. The queue has
 no scene to open yet, so its strings are checked by character count only.
+
+Dec 18, with the keys once left out: the guard as it changed that day (no box bigger than its English, nothing reaching out of its box)
+passed for French at every key size. The queue still has no screen the guard opens; its buttons are `Fit` labels.

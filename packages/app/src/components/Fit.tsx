@@ -1,0 +1,107 @@
+import { useLayoutEffect, useRef } from "preact/hooks";
+import { english, lang, t, type Key } from "../i18n/index.ts";
+
+/**
+ * A label whose words may run longer in another language than in English (Eric, Dec 18: "it can go longer as long as it doesn't throw
+ * anything off ... or we just have to shrink the size of the text ... for the container"; docs/rules/eric.md, the languages rule). It
+ * shows `t(k)` on one line. When those words would make its box bigger than the English words make it, or spill out of the box, the
+ * words get a smaller font until they fit, and the box keeps the English's size and place. English is never touched.
+ *
+ * Measured once when the words change and once more after a window resize settles (never per frame), against an English twin put in
+ * the label's place for a moment: the box's size with the English words is the size it keeps. Use it for a label in a box sized by its
+ * words (a button) or a tight one (the side menu); a sentence in a paragraph needs none, as the guard (e2e/languages.spec.ts) measures it.
+ */
+export function Fit({ k, vars }: { k: Key; vars?: Record<string, string | number> }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = t(k, vars);
+  const en = english(k, vars);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || lang() === "en" || shown === en) return;
+    const go = () => fit(el, en);
+    go();
+    fitting.set(el, go);
+    // (A font that arrives after the first paint changes the words' width: once more when the fonts are in.)
+    void document.fonts?.ready.then(() => fitting.has(el) && go());
+    return () => {
+      fitting.delete(el);
+    };
+  }, [shown, en]);
+  return (
+    <span class="fit" ref={ref}>
+      {shown}
+    </span>
+  );
+}
+
+/** The labels being fitted, each with its fit: all fitted again once a resize settles (a phone turned, a window dragged). */
+const fitting = new Map<HTMLElement, () => void>();
+let settle = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener("resize", () => {
+    clearTimeout(settle);
+    settle = window.setTimeout(() => fitting.forEach((go) => go()), 200);
+  });
+}
+
+/** The smallest the words get, as a share of their font: below it they'd be hard to read, and the guard shows the miss instead. */
+const SMALLEST = 0.6;
+
+/** How far the label, or what sits beside it, reaches past the box's padding (a centered label spills both ways, a pushed one at the end). */
+function spill(box: HTMLElement): number {
+  const b = box.getBoundingClientRect();
+  const cs = getComputedStyle(box);
+  const left = b.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+  const right = b.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+  let pastLeft = 0;
+  let pastRight = 0;
+  for (const child of box.children) {
+    const r = child.getBoundingClientRect();
+    if (r.width === 0) continue;
+    pastLeft = Math.max(pastLeft, left - r.left);
+    pastRight = Math.max(pastRight, r.right - right);
+  }
+  return pastLeft + pastRight;
+}
+
+/** How much bigger the label's box is with these words than with the English: wider, or spilling out further. */
+function growth(el: HTMLElement, box: HTMLElement, en: string): number {
+  const now = box.getBoundingClientRect().width;
+  const spills = spill(box);
+  // (The English twin: a copy of the label with the English words at the label's own font, in its place for a moment. The label
+  // itself is only hidden, never changed, as Preact keeps its words.)
+  const twin = el.cloneNode(false) as HTMLElement;
+  twin.style.fontSize = "";
+  twin.style.lineHeight = "";
+  twin.textContent = en;
+  el.style.display = "none";
+  box.insertBefore(twin, el);
+  const was = box.getBoundingClientRect().width;
+  const spilled = spill(box);
+  twin.remove();
+  el.style.display = "";
+  return Math.max(now - was, spills - spilled, 0);
+}
+
+function fit(el: HTMLElement, en: string): void {
+  const box = el.parentElement;
+  if (!box) return;
+  el.style.fontSize = "";
+  el.style.lineHeight = "";
+  const style = getComputedStyle(el);
+  const size = parseFloat(style.fontSize);
+  // (The line keeps its height when the font gets smaller, so nothing under it moves up.)
+  const line = el.getBoundingClientRect().height;
+  let px = size;
+  // (A few rounds, as a font's width doesn't scale exactly with its size.)
+  for (let round = 0; round < 4; round++) {
+    const over = growth(el, box, en);
+    if (over < 0.5) return;
+    const width = el.getBoundingClientRect().width;
+    if (width <= 0) return;
+    px = Math.max(size * SMALLEST, (px * (width - over - 0.5)) / width);
+    el.style.fontSize = `${px}px`;
+    el.style.lineHeight = `${line}px`;
+    if (px <= size * SMALLEST) return;
+  }
+}

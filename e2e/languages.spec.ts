@@ -1,14 +1,20 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { KEY_SIZES } from "../packages/app/src/sizes/key-sizes.ts";
 import { test } from "./helpers.ts";
+import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
 
 /**
- * Every language fits the English box (Eric, Dec 17, a standing rule: docs/rules/eric.md; docs/areas/languages.md). The translated
- * screens are opened in each language (`?lang=<code>`, shown at once and not remembered) and in English at every key size, and every
- * element with text of its own is measured: none may be wider or taller than its English twin (a taller one wrapped), or spill out of
- * its own box. The two pages have the same elements in the same order, as only the words change.
+ * A translation may run longer than its English, and nothing grows or moves out of place for it (Eric, Dec 18, a standing rule:
+ * docs/rules/eric.md; docs/areas/languages.md). The translated screens are opened in each language (`?lang=<code>`, shown at once and not
+ * remembered) and in English at every key size, and the two pages are measured element by element (they have the same elements in the same
+ * order, as only the words change). No box (an element laid out as a block, a flex or grid item, a button, a row) is bigger than in
+ * English: a longer text never grows its box, wraps onto a new line or pushes the page down. One exception: a box of words only, with
+ * nothing drawn around them (a title), may grow into free room when nothing beside it moves or changes size. Smaller is fine (Eric, Dec 17: "if it's
+ * shorter, that's fine"), and so is what a smaller box moves up or over. The words themselves (inline text, and a label made to run long,
+ * components/Fit.tsx) may be wider than the English, but nothing reaches further out of the box it sits in than in English, and nothing
+ * holds more than fits in it.
  */
 
 const I18N = fileURLToPath(new URL("../packages/app/src/i18n/", import.meta.url));
@@ -16,6 +22,7 @@ const I18N = fileURLToPath(new URL("../packages/app/src/i18n/", import.meta.url)
 const LANGS = readdirSync(I18N)
   .filter((f) => /^[a-z]{2}(-[A-Z]{2})?\.json$/.test(f) && f !== "en.json")
   .map((f) => f.replace(/\.json$/, ""));
+const EN = JSON.parse(readFileSync(`${I18N}en.json`, "utf8")) as Record<string, string>;
 
 /** The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the Handbook. */
 const SCREENS = [
@@ -28,13 +35,24 @@ const SLACK = 1;
 
 interface Box {
   path: string;
+  /** Its own words, if any. */
   text: string;
+  /** Words (inline text, or a Fit label), which may be wider than the English; every other element is a box, never bigger than the English. */
+  words: boolean;
+  /** A box of words only, with nothing drawn around them (no background or border, no elements inside: a title): it may grow when
+   * nothing beside it moves or changes size for it. */
+  plain: boolean;
+  x: number;
+  y: number;
   w: number;
   h: number;
+  /** How far it reaches out of the box it sits in (0 when whole inside it). */
+  out: number;
+  /** What's in it doesn't fit: cut off where it clips, else spilling out of it (a wrapped line below a box of fixed height). */
   spills: boolean;
 }
 
-/** Every visible element with text of its own, in document order: its place, its text, its size, and whether its text spills out. */
+/** Every visible element, in document order: its place, its size, its own words, and whether its words fit. */
 function measure(page: Page): Promise<Box[]> {
   return page.evaluate(() => {
     const out: Box[] = [];
@@ -43,16 +61,25 @@ function measure(page: Page): Promise<Box[]> {
       for (let e: Element | null = el; e && e.id !== "app"; e = e.parentElement) parts.unshift(`${e.tagName.toLowerCase()}:${Array.prototype.indexOf.call(e.parentElement?.children ?? [], e)}`);
       return parts.join(">");
     };
+    const isWords = (el: Element) => el.classList.contains("fit") || getComputedStyle(el).display === "inline";
     for (const el of document.querySelectorAll("#app *")) {
       if (el instanceof HTMLOptionElement || el.closest("svg")) continue;
-      const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? "").join("").trim();
-      if (!own) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
+      const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? "").join("").trim();
+      const words = isWords(el);
+      let reach = 0;
+      let box = el.parentElement;
+      while (box && box.id !== "app" && isWords(box)) box = box.parentElement;
+      if (box) {
+        const b = box.getBoundingClientRect();
+        reach = Math.max(0, b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom);
+      }
       const h = el as HTMLElement;
-      const style = getComputedStyle(h);
-      const clips = style.overflowX !== "visible" || style.textOverflow === "ellipsis";
-      out.push({ path: where(el), text: own, w: r.width, h: r.height, spills: clips && (h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1) });
+      const cs = getComputedStyle(el);
+      const drawn = cs.backgroundImage !== "none" || !/^rgba\(.*, 0\)$|^transparent$/.test(cs.backgroundColor) || ["Top", "Right", "Bottom", "Left"].some((s) => parseFloat(cs.getPropertyValue(`border-${s.toLowerCase()}-width`)) > 0);
+      const plain = !!own && el.children.length === 0 && !drawn;
+      out.push({ path: where(el), text: own, words, plain, x: r.left, y: r.top, w: r.width, h: r.height, out: reach, spills: h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 });
     }
     return out;
   });
@@ -81,12 +108,15 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
   }
 }
 
-test("every language fits the English box, on every translated screen at every key size (Eric, Dec 17: docs/rules/eric.md) @phone-only", async ({ browser }) => {
+test("a translation may run longer, but no box grows and the words stay inside their box, on every translated screen at every key size (Eric, Dec 18: docs/rules/eric.md) @phone-only", async ({ browser }) => {
   test.skip(LANGS.length === 0, "no language but English yet");
   test.setTimeout(60_000 + LANGS.length * SCREENS.length * KEY_SIZES.length * 8_000);
-  // (One line per text that doesn't fit, with the sizes where it doesn't: a language's file is fixed text by text.)
+  // (One line per miss, with the sizes where it happens: a language's file is fixed text by text, or the label is made a Fit.)
   const misses = new Map<string, string[]>();
   const miss = (what: string, size: string) => misses.set(what, [...(misses.get(what) ?? []), size]);
+  /** Each language's words seen on a measured screen, for the list of the ones that run long (Eric's "extra check"). */
+  const seen = new Map<string, Set<string>>(LANGS.map((l) => [l, new Set()]));
+  const px = (n: number) => Math.round(n);
   for (const screen of SCREENS) {
     for (const size of KEY_SIZES) {
       const english = await boxes(browser, size, screen, "en");
@@ -96,13 +126,52 @@ test("every language fits the English box, on every translated screen at every k
         expect(theirs.map((b) => b.path), `${where}: the same elements as English`).toEqual(english.map((b) => b.path));
         theirs.forEach((b, i) => {
           const en = english[i]!;
-          const text = `${lang} ${screen.path}: "${b.text}" (English "${en.text}")`;
-          if (b.w > en.w + SLACK) miss(`${text} is wider`, `${size.name} ${Math.round(b.w)} > ${Math.round(en.w)} px`);
-          if (b.h > en.h + SLACK) miss(`${text} is taller (it wrapped, or its font's lines are taller)`, `${size.name} ${Math.round(b.h)} > ${Math.round(en.h)} px`);
-          if (b.spills && !en.spills) miss(`${text} spills out of its box`, size.name);
+          if (b.text) seen.get(lang)!.add(b.text);
+          const name = b.text ? `"${b.text}" (English "${en.text}")` : `the box around "${firstWords(theirs, i)}"`;
+          const what = `${lang} ${screen.path}: ${name} (${b.path})`;
+          if (!b.words && (b.w > en.w + SLACK || b.h > en.h + SLACK)) {
+            const was = `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`;
+            // (A plain box of words, a title, may grow into free room: what's beside it keeps its English size and place.)
+            const pushed = b.plain ? siblings(theirs, i).find((j) => moved(theirs[j]!, english[j]!)) : undefined;
+            if (!b.plain) miss(`${what} is bigger (a longer text grew it or wrapped)`, was);
+            else if (pushed !== undefined) miss(`${what} grew and pushed ${theirs[pushed]!.text ? `"${theirs[pushed]!.text}"` : theirs[pushed]!.path}`, was);
+          }
+          if (b.out > en.out + SLACK) miss(`${what} reaches out of its box`, `${size.name} by ${px(b.out)} px, English ${px(en.out)}`);
+          if (b.spills && !en.spills) miss(`${what}: what's in it doesn't fit (cut off, or spilling out)`, size.name);
         });
       }
     }
   }
-  expect([...misses].map(([what, sizes]) => `${what}: ${sizes.join(", ")}`), "a translation took more room than its English: reword it to fit (packages/app/src/i18n/README.md)").toEqual([]);
+  // (Eric's "extra check": each text well past its English is listed with whether a measured screen showed it. Nothing fails here.)
+  for (const lang of LANGS) {
+    const theirs = JSON.parse(readFileSync(`${I18N}${lang}.json`, "utf8")) as Record<string, string>;
+    const long = longerKeys(EN, theirs);
+    if (!long.length) continue;
+    const lines = long.map((l) => {
+      const shown = new RegExp(`^${l.theirs.trim().replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+\}/g, ".+")}$`);
+      const on = [...seen.get(lang)!].some((t) => shown.test(t));
+      return `  ${l.key}: "${l.theirs}" (English "${l.english}"): ${on ? "measured on screen" : "not on a measured screen yet"}`;
+    });
+    const note = `${lang}: more than ${LONGER_BY * 100}% longer than the English:\n${lines.join("\n")}`;
+    test.info().annotations.push({ type: "longer", description: note });
+    console.info(note);
+  }
+  expect([...misses].map(([what, sizes]) => `${what}: ${sizes.join(", ")}`), "a translation grew a box or reaches out of one: reword it, or make the label a Fit (packages/app/src/i18n/README.md)").toEqual([]);
 });
+
+/** The other measured elements with the same parent as element `i` (its neighbors). */
+function siblings(all: Box[], i: number): number[] {
+  const parent = all[i]!.path.replace(/>[^>]+$/, "");
+  return all.flatMap((b, j) => (j !== i && b.path.replace(/>[^>]+$/, "") === parent ? [j] : []));
+}
+
+/** It's not where it was in English, or not the same size. */
+function moved(b: Box, en: Box): boolean {
+  return Math.max(Math.abs(b.x - en.x), Math.abs(b.y - en.y), Math.abs(b.w - en.w), Math.abs(b.h - en.h)) > SLACK;
+}
+
+/** The first words in or after box `i` (to name a box that has none of its own). */
+function firstWords(all: Box[], i: number): string {
+  const inside = all.slice(i).find((b) => b.text && b.path.startsWith(all[i]!.path));
+  return inside?.text ?? "";
+}

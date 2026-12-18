@@ -11,6 +11,7 @@ export { RevealScreen } from "./Reveal.tsx";
 export { CrowdCut, CrowdReveal, WatchScreen } from "./Crowd.tsx";
 export { VoteScreen } from "./Vote.tsx";
 export { BossScreen } from "./Boss.tsx";
+export { TwoBoardsScreen } from "./TwoBoards.tsx";
 export { SpectateScreen } from "./Spectate.tsx";
 export { StageBreakScreen } from "./StageBreak.tsx";
 export { SquadsQueue, SquadsScreen } from "./Squads.tsx";

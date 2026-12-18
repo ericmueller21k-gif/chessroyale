@@ -191,6 +191,8 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   bigboy: () => chunk(import("./bigboy-art.ts")).then((m) => ({ layout: m.SHOP_BIGBOY_LAYOUT, pieces: m.SHOP_BIGBOY_PIECES, crateAt: m.SHOP_BIGBOY_CRATE_AT, lights: m.SHOP_BIGBOY_LIGHTS, pools: m.SHOP_BIGBOY_POOLS, upright: ["airplane"], marks: m.SHOP_BIGBOY_MARKS })),
   // (The giant king being carved, 4 x 2 squares, stands up whole at its foot.)
   timber: () => chunk(import("./timber-art.ts")).then((m) => ({ layout: m.SHOP_TIMBER_LAYOUT, pieces: m.SHOP_TIMBER_PIECES, crateAt: m.SHOP_TIMBER_CRATE_AT, lights: m.SHOP_TIMBER_LIGHTS, pools: m.SHOP_TIMBER_POOLS, upright: ["showpiece"], marks: m.SHOP_TIMBER_MARKS })),
+  // (Sawyer's Woodshed, Dec 17: Timber's lodge recolored, its windows boarded, his blades, stumps and logs; sawyer-art.ts.)
+  sawyer: () => chunk(import("./sawyer-art.ts")).then((m) => ({ layout: m.SHOP_SAWYER_LAYOUT, pieces: m.SHOP_SAWYER_PIECES, crateAt: m.SHOP_SAWYER_CRATE_AT, lights: m.SHOP_SAWYER_LIGHTS, pools: m.SHOP_SAWYER_POOLS, marks: m.SHOP_SAWYER_MARKS })),
   // (The halfpipe, 4 x 2 squares, its skateboard rolling by itself: deep, so it stands up whole at its foot.)
   dash: () => chunk(import("./blitz-art.ts")).then((m) => ({ layout: m.SHOP_BLITZ_LAYOUT, pieces: m.SHOP_BLITZ_PIECES, crateAt: m.SHOP_BLITZ_CRATE_AT, lights: m.SHOP_BLITZ_LIGHTS, pools: m.SHOP_BLITZ_POOLS, upright: ["showpiece"], marks: m.SHOP_BLITZ_MARKS })),
   // (A cave, not a box: walkable only on its floor's shape. The tree of presents, 3 x 2 squares, stands up whole at its foot.)
