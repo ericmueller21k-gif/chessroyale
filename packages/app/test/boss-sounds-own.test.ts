@@ -70,6 +70,10 @@ const PACKS: Record<string, { prefix: string; module: string }> = {
   birdie: { prefix: "birdie", module: "birdie" },
   stranger: { prefix: "stranger", module: "stranger" },
   recluse: { prefix: "recluse", module: "recluse" },
+  // (The holiday dungeon's minions, Dec 17: no sounds yet. A sound of theirs would be named after these and made from its own module.)
+  "gingerbread-man": { prefix: "gingerbreadMan", module: "gingerbreadMan" },
+  "little-snowman": { prefix: "littleSnowman", module: "littleSnowman" },
+  "little-reindeer": { prefix: "littleReindeer", module: "littleReindeer" },
 };
 
 /** Each boss's effects files (its board art), by roster id. */

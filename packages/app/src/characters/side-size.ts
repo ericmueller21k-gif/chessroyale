@@ -89,6 +89,10 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   birdie: [37, 83, 35, 1],
   // (The Stranger, Nov 27: his swords crossed on his back reach past his shoulders.)
   stranger: [50, 120, 51, 2],
+  // (The holiday dungeon's minions, Dec 18: small figures, well inside every boss's room.)
+  "minion-gingerbread-man": [19, 41, 19, 3],
+  "minion-little-snowman": [17, 40, 19, 2],
+  "minion-little-reindeer": [14, 41, 21, 3],
 };
 
 /**
@@ -122,6 +126,9 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   birdie: [37, 36],
   // (The Stranger: his slash and cast reach past his rest; 63 and 62 (was 61 and 61, Nov 27) with his twirl and sweep.)
   stranger: [63, 62],
+  "minion-gingerbread-man": [19, 19],
+  "minion-little-snowman": [17, 19],
+  "minion-little-reindeer": [14, 21],
 };
 
 /**

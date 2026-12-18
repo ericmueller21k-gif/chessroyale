@@ -28,6 +28,7 @@ and `docs/history/`.
 | The engine and the judge (scoring, many judges, the engine server) | [engine.md](engine.md) | `engine` |
 | Fair play | [fairplay.md](fairplay.md) | `fairplay` |
 | Ops: hosting, deploy, capacity, limits | [ops.md](ops.md) | `ops` |
+| The holiday dungeon's minions: bosses with no powers, met only in the dungeon (their roster entries, art, lines and kits) | [dungeon-minions.md](dungeon-minions.md) | the director |
 | Screen containers: what each match screen and the front door hold, where, per size class, and what the Dec 11 audit found moving | [screen-containers.md](screen-containers.md) | the director |
 
 Rules for every area: `CLAUDE.md` and `.claude/LESSONS.md`. Every tunable is in `packages/core/src/settings.ts`.
