@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:37 UTC
+- All 5 translators and the Cyrillic font helper reported and are archived. Branches: es 0fbf516b, de 67ac1fa3, pt-br 0edf9e2e, ru b3be13dc, cyrillic-font 9281575e (carries ru.json too; stills on -stills 84a8a4d, sent to Eric). Bodies: notes/pr-body-i18n-{es,de,pt-br,ru,cyrillic-font}.md. All open AFTER #1515 merges (cyrillic-font is based on i18n-core). Open cyrillic-font before ru.
+- Left in English pending Eric's length answer: es 7 (Back, Soon, Exit, Dark, Music, BOARD, HELP), de 3 (Back, Dark, Exit), pt-BR 5 (Back, Soon, Dark, Music, HELP), fr 10, ru 1 (Back). With the font, ru has 8 guard misses: Профиль/Ивенты in the side menu on wide screens, Лавка, кейсы 1 px over, two Settings help lines 1 line taller on phones. The guard doesn't cover the queue yet (follow-up: add Queue to languages.spec SCREENS).
+- Still running: token maze, challenges, #1508 delta, locker fix (the last two stop at 03:00).
+
 ## Dec 18, 02:40 UTC
 - ERIC (02:36): "All sessions can run for 28 more minutes then shut off all but 2." At about 03:03, keep only the token maze (session_01JuCWRtUuFg6hVhVtyknxS5) and challenges (session_01JuCWRrU46rzEURuDpEN33S); after that, at most 2 helpers at once until Eric says otherwise. Told the #1508 delta, locker fix, Cyrillic font and ru helpers to push and report by 03:00. Reminder set for 03:03.
 - ERIC: "Fuck the dice I meant the maze yea lol": no dice switch. The maze stays as built.
