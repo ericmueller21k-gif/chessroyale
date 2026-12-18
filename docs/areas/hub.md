@@ -159,6 +159,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     palette swap of the same drawings (`townLook` in `home-art/looks.ts`: the same parts at the same places, the same idle loop; only the night
     adds loose pixels, on pixels that are empty in every frame), picked once as the page loads, so it never swaps while you look; the sky is
     `.fd-town[data-sky]` in `styles.css`. The same in the light and the dark theme.
+    **Snowy while the town's snow is on** (Eric, Dec 17, [decision](../decisions/2026-12-17-home-town-snow.md)): the same `snowOn` as the street
+    (settings.ts `SNOW`, Central time; `?snow=1|0`), read as the page loads (`TOWN_SNOW`, `data-snow`). `townLook(ch, sky, true)` turns the ground
+    part to snow and caps each part's top under its outline (`snowCaps`; the lights, cloth, pieces, pawns and bird stay bare), tinted by the sky;
+    `.fd-town[data-snow]::before` is the snowfall (one CSS layer sliding down, still under reduced motion). After the window, the plain looks.
     The scene (`Scene` in `home-art/Pic.tsx`, its math `sceneLayout` in `home-art/layout.ts`, unit-tested) is drawn on a canvas,
     nearest-neighbor, at the biggest whole-pixel scale whose height fits the button (3 css px an art pixel on a phone, 2 on a computer; B's
     plain last 3 rows are cut when the box is a little short), down on the button's foot and centered; where the button is wider than the
@@ -560,7 +564,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   `/bosses` fitting 1280×600 to 1920×1080 and phones at 320-390 px, its last row reachable; one number per boss, the
   stage's and the menu's and the battle's), `landing.spec.ts`, `home-layout.spec.ts`, `live-window.spec.ts`, `profile.spec.ts`, `public-profile.spec.ts` (the public profile on a phone and a computer at 1280 and 1440: every card, the 1v1 menu with the card the same height in every mode, the icon behind the pawn, the level line, nothing shifting while it loads, your own page greyed, Challenge, Add Friend, Block and Report),
   `profile.spec.ts` also checks that home's pawn and your ring ride your ride in the same boxes (Nov 1), at every ride's 0.75 and as drawn too (`?rideScale=1`), and ("rides lazy", Nov 1) that while a ride's drawing (its own chunk) is held back home's pawn and ring, your profile's pawn and the locker's tile keep the same boxes, the pawn sitting where it will ride, the ride appearing under it; `crate-banner.spec.ts` also the crate pages' gambling warning (shop.md);
-  unit: `packages/app/test/home-art.test.ts` (the 50/50 pick and `?town=`, the scene's whole-pixel layout at phone, computer and short-laptop sizes, the four drawings' frames, the clock's three skies and `?sky=`, and that each look keeps every pixel in its place); `home-polish.spec.ts` also checks Chess Town's button under the three skies (the clock's edges, `?sky=`, nothing moving, no swap while you look);
+  unit: `packages/app/test/home-art.test.ts` (the 50/50 pick and `?town=`, the scene's whole-pixel layout at phone, computer and short-laptop sizes, the four drawings' frames, the clock's three skies and `?sky=`, and that each look keeps every pixel in its place; snow only in the SNOW window, in every look); `home-polish.spec.ts` also checks Chess Town's button under the three skies (the clock's edges, `?sky=`, nothing moving, no swap while you look; snow by date and `?snow=`);
   `install.spec.ts`, `crate-banner.spec.ts`, `friends.spec.ts` (two players: request, accept, online, the invites
   setting, an invite joined from its toast, a block; the friends page: search, profile, accept, "In Chess Town", phone and computer), `eval-bar.spec.ts` (never shown, testers
   too: the Testing row shown, off and disabled, the board's room, phone and computer; players: no bar, no switch), `piece-sounds.spec.ts`

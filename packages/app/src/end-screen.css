@@ -55,14 +55,14 @@
 }
 /* Clear of the match's gear (Dec 5: at 360 px "You resigned" ran under it and read "You resignec"; docs/decisions/2026-12-05-small-fixes.md).
    The gear stands over the screen's top corner (.mm-corner: 44 px in the gutter), so a centered title has the window less that corner
-   on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
+   and a 14 px gap (its 3 px shadow inside it; Dec 17: 4 px read as touching) on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
    the size that does, by its letter count (--es-n, EndHeadline; the pixel type's letters are 1 em wide). From the window's width, so
    it's set from the first frame and never changes. */
 .results-top > .es-head > .es-title[style] {
-  font-size: min(22px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+  font-size: min(22px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
 .results-top > .es-head > .es-title.es-title-long[style] {
-  font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+  font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
 .es-line {
   margin: 0;
@@ -188,19 +188,17 @@
   }
 }
 
-/* The bosses (1-2-1) and your pawn, one row of a fixed height. */
+/* The bosses (1-2-1) and your pawn, one row of a fixed height: 108 px plus the room the bosses' end beats take, set inline with the lineup's
+   size, its margins and the figures' places (EndScreen.tsx, `LINEUP`, `lineupRoom`). */
 .es-duo {
   display: flex;
   justify-content: center;
   align-items: flex-end;
   gap: 22px;
-  height: 108px;
   margin: 0 auto;
 }
 .es-lineup {
   position: relative;
-  width: 220px;
-  height: 104px;
   flex: none;
 }
 .es-front,
@@ -216,7 +214,6 @@
   z-index: 2;
 }
 .es-back {
-  bottom: 14px;
   z-index: 1;
   filter: brightness(0.7) saturate(0.85);
 }
@@ -225,10 +222,6 @@
 }
 .es-back-1 {
   right: 0;
-}
-/* (Two bosses: the one behind on the left, the front one a little right of the middle.) */
-.es-n2 .es-front {
-  left: 58%;
 }
 .es-fig {
   position: relative;
@@ -390,8 +383,8 @@
   border: 1px solid #ffd54a;
   border-radius: 3px;
   background: #3a2a00;
-  font-size: 6px;
-  line-height: 7px;
+  font-size: 7px;
+  line-height: 8px;
   white-space: nowrap;
   color: #ffe9a3;
 }
@@ -399,15 +392,17 @@
   font-weight: normal;
   color: #ffd54a;
 }
+/* (The day's total and the parts at 9 px (Dec 17, the ranked playtest's F11: they were 7, 5.5 to 7.4 px on screen). The pixel type's
+   capitals fill its whole size, so 9 px of it stands as tall as the capitals of 12 px body text.) */
 .es-cs-today {
-  font-size: 7px;
-  line-height: 9px;
+  font-size: 9px;
+  line-height: 11px;
   color: #c9d2ff;
   white-space: nowrap;
 }
 .es-cs-parts {
-  font-size: 7px;
-  line-height: 10px;
+  font-size: 9px;
+  line-height: 12px;
   color: #fff;
 }
 .es-cs-part {
@@ -422,13 +417,16 @@
   font-weight: normal;
   color: #ffd54a;
 }
+/* (10 px, Dec 17, the Crowd playtest: "No coins: resigned before move 10." was 8 px in its 80 px strip. Two lines where it is long, split
+   evenly.) */
 .es-cs-why {
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: 8px;
-  line-height: 13px;
+  font-size: 10px;
+  line-height: 14px;
+  text-wrap: balance;
   color: #fff;
 }
 .es-cs-waiting {
@@ -445,8 +443,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 7px;
-  line-height: 11px;
+  font-size: 9px;
+  line-height: 12px;
   color: #fff;
 }
 .es-cs-none {
@@ -876,11 +874,13 @@
   font-size: 10px;
   color: #fff;
 }
+/* (The bar 40 px and the gaps 6 (were 56 and 8; Dec 17, the ranked playtest's F18): in the 340 px column the goal had 96 px and was cut,
+   "Complete 10 g…"; now 122, its longest whole.) */
 .es-q {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 56px 36px auto;
+  grid-template-columns: 32px minmax(0, 1fr) 40px 36px auto;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 6px;
   padding: 0 6px 0 4px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -1324,38 +1324,50 @@
   .dv-end-col .es-q-reward {
     font-size: calc(11 * var(--es-u));
   }
+  /* (The count at the scale of its 36 px column, Dec 17: at 12 px in a column scaled to 0.6, "1/10" ran into "+1,500 XP".) */
+  .dv-end-col .es-q-count {
+    font-size: calc(12 * var(--es-u));
+  }
   .dv-end-col .es-quests-none,
   .dv-end-col .es-q-text strong {
     font-size: calc(13 * var(--es-u));
   }
   .dv-end-col .es-q {
-    grid-template-columns: calc(32 * var(--es-u)) minmax(0, 1fr) calc(56 * var(--es-u)) calc(36 * var(--es-u)) auto;
-    column-gap: calc(8 * var(--es-u));
+    grid-template-columns: calc(32 * var(--es-u)) minmax(0, 1fr) calc(40 * var(--es-u)) calc(36 * var(--es-u)) auto;
+    column-gap: calc(6 * var(--es-u));
   }
-  /* (The coin strip: the design's compact one, as on a boss result's (Nov 25: at its full 76 the chat fell under its 40 px of messages at
-     1536 × 730). Two rows: the count with the day's total at its right, then the parts; 44 design px tall (its frame's 6 and the rows'
-     37), all of it (words, coins) drawn at the column's scale (`zoom`: --es-u as a number; `tan(atan2(a, b))` is a / b).) */
+  /* (The picture at the column's scale, as its column is (Dec 17, F11: at 900 × 700 it kept 32 px in a 25 px column, over its words and
+     touching the next row's).) */
+  .dv-end-col .es-q-pic {
+    zoom: tan(atan2(var(--es-u), 1px));
+  }
+  /* (So are the Item scoresheets line at the quest box's foot, which took a row's place but kept its 38 px, out of the card on a short
+     column, and the row of links under Home: the column's height then fits its content at every scale, styles.css `--es-b`.) */
+  .dv-end-col .ss-end-line {
+    zoom: tan(atan2(var(--es-u), 1px));
+  }
+  .dv-end-col .dv-end-links,
+  .dv-end-col .dv-end-link {
+    min-height: calc(32 * var(--es-u));
+  }
+  /* (The coin strip: shorter than a phone's (Nov 25: at its full 76 the chat fell under its 40 px of messages at 1536 × 730), 66 design
+     px, its rows as a phone's: the count, the day's total, the parts (two lines when there are three), all of it drawn at the column's scale
+     (`zoom`: --es-u as a number; `tan(atan2(a, b))` is a / b). Dec 17, the ranked playtest's F11: its words were 7 design px, 6.4 on a
+     laptop; at the phone's 9 the day's total no longer fits beside the count, so it has its own row.) */
   /* (Inset by its frame (Eric, Dec 13: "looks cut off on its left"): the column clips at its edges (`overflow: hidden`, so nothing runs past
      the board's foot), and the strip's dark ring (2 px) and drop shadow (4 px right) are drawn outside its box, so at the column's full
      width they were cut. 2 px in on the left and 4 on the right keeps them whole, greyed or blue.) */
   .dv-end-col .es-coin-strip {
-    --cs-h: 44px;
+    --cs-h: 66px;
     width: calc(100% - 6px);
     margin: 0 4px 0 2px;
     zoom: tan(atan2(var(--es-u), 1px));
   }
   .dv-end-col .es-cs-text {
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 10px;
-    row-gap: 3px;
-  }
-  .dv-end-col .es-cs-today {
-    grid-area: 1 / 2;
-    align-self: center;
-    justify-self: end;
+    row-gap: 2px;
   }
   .dv-end-col .es-cs-parts {
-    grid-column: 1 / -1;
+    line-height: 11px;
   }
   /* (Your strip: the moves' ◀ ▶ in your clock's place; the opponent's clock as it ended.) */
   .dv-ended .dv-strip .dv-steps {

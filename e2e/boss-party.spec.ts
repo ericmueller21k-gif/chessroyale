@@ -194,3 +194,50 @@ test("on a computer the party's pawns and the God King are whole, clear of the c
   await eric.ctx.close();
   await maya.ctx.close();
 });
+
+/** The figures' and the board's drawn sizes (px, to the half): the boss, your pawn, the God King, the board; and the teammates shown. */
+function figureSizes(page: Page) {
+  return page.evaluate(() => {
+    const size = (q: string) => {
+      const e = [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().width > 0);
+      const b = e?.getBoundingClientRect();
+      return b ? `${Math.round(b.width * 2) / 2}x${Math.round(b.height * 2) / 2}` : "none";
+    };
+    return { boss: size(".boss-char .boss-char-sprite"), pawn: size(".you-pawn .you-pawn-bob"), king: size(".boss-dock .gk-canvas"), board: size(".board-row .board-wrap"), mates: document.querySelectorAll(".dk-mate").length };
+  });
+}
+
+test("Eric's rule (Dec 17): a solo boss battle's boss, your pawn and the God King are the same size with 0, 1 and 2 bot teammates, on a phone and a computer", async ({ browser }, info) => {
+  test.setTimeout(6 * 60_000);
+  test.skip(info.project.name === "phone", "one run makes both sizes");
+  const { devices } = await import("@playwright/test");
+  for (const [where, opts] of [["phone", { ...devices["iPhone 13"] }], ["computer", { viewport: { width: 1366, height: 768 } }]] as const) {
+    let alone: Awaited<ReturnType<typeof figureSizes>> | null = null;
+    for (const bots of [0, 1, 2]) {
+      const ctx = await browser.newContext(opts);
+      const page = await ctx.newPage();
+      await named(page, "Eric");
+      await page.goto("/?debug");
+      await openSoloBoss(page);
+      await page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio", { name: "Folio", exact: false }).first().click();
+      if (bots) {
+        await page.getByRole("button", { name: "Invite a friend", exact: true }).first().click();
+        const sheet = page.getByRole("dialog", { name: "Invite friends" });
+        for (let i = 1; i <= bots; i++) {
+          await sheet.getByRole("button", { name: "Add a bot" }).click();
+          await expect(sheet.getByRole("listitem")).toHaveCount(i + 1);
+        }
+        await sheet.getByRole("button", { name: "Close" }).click();
+      }
+      await page.locator(".bs-start").click();
+      await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind ?? "none"), { timeout: 120_000 }).toBe("play");
+      // (Settled: the same sizes twice, half a second apart.)
+      let now = await figureSizes(page);
+      await expect.poll(async () => { const was = now; now = await figureSizes(page); return JSON.stringify(now) === JSON.stringify(was) && now.boss !== "none"; }, { intervals: [500], timeout: 20_000 }).toBe(true);
+      expect(now.mates, `${where}, ${bots} bots: the teammates shown`).toBe(bots);
+      if (!alone) alone = now;
+      else expect({ ...now, mates: 0 }, `${where}, ${bots} bots: every figure and the board as big as alone`).toEqual({ ...alone, mates: 0 });
+      await ctx.close();
+    }
+  }
+});
