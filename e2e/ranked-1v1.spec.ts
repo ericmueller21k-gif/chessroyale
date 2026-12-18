@@ -967,6 +967,8 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
     let held = false;
     server.onMessage((m) => {
       if (held) return;
+      // The 1 v 1 heartbeat's "pong" (Dec 18) isn't JSON: it goes to the page as it came.
+      if (!String(m).startsWith("{")) return ws.send(m);
       const msg = JSON.parse(String(m));
       const g = msg.game;
       if (g?.players) for (const c of ["w", "b"]) g.players[c] = { ...g.players[c], name: WIDE, rank: gm };
