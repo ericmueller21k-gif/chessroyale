@@ -15,14 +15,14 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | Squads | Отряды | |
 | Relay | Эстафета | |
 | Daily Quests / quests | Задания дня / задания | the side menu says just "Задания" to fit |
-| Events | Ивенты | gamer word; "События" is one letter too long |
+| Events | События | the menu item and home's card (was the gamer word "Ивенты", while letters were counted) |
 | Shop | Лавка | "Магазин" doesn't fit "Shop & crates" ("Лавка, кейсы") |
 | crate | кейс | what Russian players call loot crates |
 | Auto chess | Авточесс | the genre's name among Russian players |
 | Handbook | Справка | |
 | Language | Язык | |
-| music | треки (the toggle), музыка in sentences | "Музыка" doesn't fit "Music" |
-| Settings | Опции | "Настройки" is one letter too long |
+| music | музыка | |
+| Settings | Настройки | |
 | Profile | Профиль | |
 | Main menu | Главная | |
 | Quick chat | Фразы | preset lines; "Быстрый чат" is one letter too long |
@@ -48,7 +48,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | Classic / Green (board colors) | Песок / Трава | named for their colors like themes; "Обычная" is wider than "Classic" |
 | Match device (theme) | Системная | |
 | 1 V 1 (heading) | 1 V 1 | Russian players read it as is; "ДУЭЛЬ" and "1 НА 1" are much wider |
-| HELP (heading) | ИНФО | "ПОМОЩЬ" doesn't fit |
+| HELP (heading) | ПОМОЩЬ | |
 | Vibration | Вибро | as phones' own settings say it; "Вибрация" is wider |
 | Play with friends (menu) | С друзьями | |
 | Quick board jump | Сразу к доске | |
@@ -64,25 +64,22 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | Handbook contents | Разделы | "Содержание" and "Оглавление" don't fit |
 | Privacy policy / Terms of service | Приватность / Условия | |
 
-## Keys that don't fit
+## Once left out or reworded, now as Russian says it (Dec 18)
 
-- `common.back` is left out, so it shows "Back" in English. "Назад" (5 letters against 4) is the only Russian word for it, and the
-  core's check allows nothing longer than the English. If the back button can take one more letter, add `"common.back": "Назад"`;
-  an arrow "←" would also work.
+Until Dec 18 the core's check allowed nothing longer than the English, so `common.back` showed "Back" and a few labels were bent to fit.
+Eric's Dec 18 rule lets a translation run longer as long as no box grows (docs/rules/eric.md), so: `common.back` "Назад" (the back
+arrow's screen-reader label), `common.soon` "Скоро", `settings.music` "Музыка", `settings.playSound` "Слушать {name}", `settings.help`
+"ПОМОЩЬ", Settings "Настройки" (the page's title, in free room in its header, and the side menu's item), Events "События".
 
-## Rewordings to fit
-
-- `common.soon` (the greyed "Bots" option's line): "Ждём" instead of "Скоро" (5 letters against 4). Players read it as "coming".
-- `settings.music`: "Треки" instead of "Музыка" (6 against 5). The line under it says it's each boss's theme.
-- `settings.playSound`: "Тест {name}" (the play button's screen-reader label): "Слушать {name}" is three letters too long.
+Two sentences wrapped onto a new line on phones, growing their rows, and are shorter now: `settings.marksInfo` (the mouse's arrows and
+squares) and `settings.emailUpdatesInfo` ("возврат очков за читера").
 
 ## Width, not only letters
 
 Cyrillic letters run wider than Latin ones (ж, ш, ы and ю against i, l, t and f), so a Russian line with fewer letters can still be
-wider. In the same font (Inter, 14 px), the widest lines were reworded on Dec 18 until most are within a few percent of the English.
-Checked with the languages guard forcing one font on both languages (a local run, Dec 18): only two side-menu labels stay
-wider, because Russian has no narrower word for them: Профиль (68 px against Profile's 47) and Ивенты (57 against 49). Ждём, В системе and, in the queue, Уйти, Соло and Ты в очереди are a few pixels wider too; there is no narrower word. The headings in capitals are wider too, but they sit in full-width rows.
+wider. Since Dec 18 that's fine where the box has room: the side menu's Профиль and События are wider than Profile and Events but sit
+in the menu's fixed width, and its items are `Fit` labels, so a word that ever wouldn't fit gets a smaller font. The guard
+(`e2e/languages.spec.ts`) passes for Russian at every key size with the Cyrillic font.
 
-The front door's font, Archivo (`public/fonts/archivo.woff2`), has no Cyrillic letters, so every Russian line falls back to the
-system font, which has taller lines. Until the game ships a Cyrillic face with Archivo's sizes, `e2e/languages.spec.ts` fails for
-Russian on every line, whatever the wording.
+The front door's font, Archivo, has no Cyrillic letters; the game ships a Cyrillic face with Archivo's sizes (#1526,
+`archivo-cyrillic.woff2`), so Russian lines are as tall as the English.
