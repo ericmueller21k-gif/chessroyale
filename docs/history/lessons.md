@@ -1676,6 +1676,18 @@ baked in where the ride's frames are made: the pawn's picture was placed on its 
 frame held it blurred by half a pixel before the screen enlarged it. An upright pawn now lands on whole pixels and is copied as it is.
 docs/decisions/2026-12-17-figures-sharp-down-to-half.md.
 
+## Three flakes on Dec 17: two loads on first use, and a freeze the rules couldn't give (Dec 17, 2026)
+
+PR runs on Dec 17 passed three tests only on their retry. **The town's item loop** (`e2e/town-looks.spec.ts`, the Gift-Wrap Tube): the
+loading card's warm-up frame put on the GPU only the loop frame showing then; each other frame went up between frames the first time the
+clock picked it, drawing the still alone that once. Locally every run had four to eight such frames; on a runner drawing a frame every
+300 to 700 ms nearly every frame was one ("frames drawn standing (5, 0, -1)"). Now a dressed pawn's whole loop is queued with its first
+frame (`warmLoop`). **The search over the town** (`e2e/town-ranked.spec.ts`): its stage lives in the match's chunk, loaded only on
+Ranked's tap, so a busy runner showed an empty dialog for 5 s; the table's card now loads it, as home's play buttons do. Both failed on
+main under four busy loops (3 and 2 of 10), never at normal speed. **The Freeze** (`e2e/boss-powers.spec.ts`): the engines played
+5… Bxf2+ 6. Kxf2 Ng4+, turn 7 began with only king moves, and the freeze rightly waited (never the king); the test now steers the crowd's
+sixth move so the freeze has a piece to take (`freezeCanCome`).
+
 ## Three checks that read the wrong moment (Dec 18, 2026)
 
 Three tests flaked on PR #1471's and #1477's runs in code those PRs didn't touch. None was the game's fault; each check compared or timed

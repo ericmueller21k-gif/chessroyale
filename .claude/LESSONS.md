@@ -688,6 +688,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   (`town/sharp.ts` `SHARP_DOWN`: the rooms and the street's shader). A picture made from other pictures (a ride's frame) can hold a blur
   before anyone draws it: copying a picture at its own size onto a fraction of a pixel with smoothing on blurs it by half a pixel, so
   put it on whole pixels and copy it nearest (`rides.ts` `frame`).
+- **What can show next is loaded before it's asked for, whole** (Dec 17, [story](../docs/history/lessons.md#three-flakes-on-dec-17-two-loads-on-first-use-and-a-freeze-the-rules-couldnt-give-dec-17-2026)):
+  a picture set (an item's loop, a ride's frames) goes up with its first frame, all of it; a screen's code loads when the tap to it becomes
+  possible (a table's card, home's play buttons), not on the tap. A load on first use costs a blank or a still on a slow phone, and shows
+  in CI only on a slow runner. A test checks the first use itself (no frame drew the still alone), not only that it passes in time.
 - **A check reads one moment** (Dec 18, [story](../docs/history/lessons.md#three-checks-that-read-the-wrong-moment-dec-18-2026)): a
   screenshot and the picture it's compared with come from one held frame (`townHeld`), never two reads seconds apart: an animated
   figure's frames differ (the chirp's idle frames hide different parts of the pawn). A check of what a tap shows after a server write
