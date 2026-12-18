@@ -580,8 +580,12 @@ export async function applyOp(sql: Sql, a: LedgerAccount, op: Op): Promise<Outco
   return opOutcome(sql, op.id, nonce);
 }
 
-/** An op's first leg as stored (a replay answers what the first attempt did, e.g. which boss's token dropped). */
-export const firstLeg = (sql: Sql, opId: string) => sql.first<{ asset_kind: string; asset_id: string; delta: number }>("SELECT asset_kind, asset_id, delta FROM ledger WHERE op_id = ? AND leg = 0", opId);
+/**
+ * An op's first leg as stored (a replay answers what the first attempt did, e.g. which boss's token dropped, or which match won the Claus
+ * Crate: its `source_id`).
+ */
+export const firstLeg = (sql: Sql, opId: string) =>
+  sql.first<{ asset_kind: string; asset_id: string; delta: number; source_id: string | null }>("SELECT asset_kind, asset_id, delta, source_id FROM ledger WHERE op_id = ? AND leg = 0", opId);
 
 /**
  * Deletes items you own, for good (the locker's hold-to-delete): op `delete:<item id>` each, in one batch, whatever the count (the ids

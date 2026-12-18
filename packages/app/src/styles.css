@@ -29880,6 +29880,10 @@ body.mo-on .mm-scrim {
   font-size: 10px;
   padding: 0 4px;
 }
+/* On a series crate's page whose items never trade (the Claus Crate, Dec 18): centered under its name, its own width. */
+.crate-room > .not-tradeable {
+  justify-self: center;
+}
 .welcome-progress {
   margin: 6px 0;
 }

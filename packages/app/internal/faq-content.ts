@@ -117,6 +117,7 @@ import {
   tierItems,
   fischerOdds,
   MYTHIC_CRATE,
+  CLAUS_CRATE,
   itemDef,
   maiaRatingFor,
   scoreGroup,
@@ -168,6 +169,8 @@ export interface FaqSources {
   crates: readonly CrateDef[];
   /** The Mythic Crate (Nov 27): every opening a Transcendent spin, and its secret prize. */
   mythicCrate: CrateDef;
+  /** The Claus Crate (Dec 17): Santa's prize, one per account, keyless, every opening a Transcendent spin with Santa's Sleigh its prize. */
+  clausCrate: CrateDef;
   /** Boss crates (sold in the bosses' shops for their tokens), boss tokens' rules and a boss crate's price. */
   bossCrates: readonly BossCrateDef[];
   bossTokens: typeof BOSS_TOKENS;
@@ -228,6 +231,7 @@ export const FAQ_DEFAULTS: FaqSources = {
   rankedShare: RANKING.rankedMinHumanShare,
   crates: CRATES,
   mythicCrate: MYTHIC_CRATE,
+  clausCrate: CLAUS_CRATE,
   // (Not the crate of a boss in the game for admins first, Timber's: his block shows once he's live for everyone.)
   bossCrates: BOSS_CRATES.filter((c) => !adminFirst({ id: c.boss })),
   bossTokens: BOSS_TOKENS,
@@ -1303,15 +1307,19 @@ function crates(src: FaqSources): FaqSection {
   // (The ones no other roll gives, from EXCLUSIVE_COLORS: the review, Dec 5, found two of four hard-coded.)
   const onlyColors = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map((id) => itemColor(id).name);
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
-  // The Mythic Crate (Nov 27): each item's share of its one Transcendent spin, by tier, and its secret prize's.
-  const my = src.mythicCrate;
-  const myOdds = fischerOdds(my);
-  const myPrize = my.prize ? (myOdds.find((x) => x.item === my.prize!.item)?.weight ?? 0) / 100 : 0;
-  const myTier = (t: string) => {
-    const list = myOdds.filter((x) => x.item !== my.prize?.item && itemDef(x.item)?.tier === t);
-    return list.length ? `${n(list.length, `${name(t)} item`)}, ${pct(list[0]!.weight / 100, 1)} each` : "";
+  // The Mythic Crate (Nov 27) and the Claus Crate (Dec 17): each item's share of its one Transcendent spin, by tier, and its secret prize's.
+  const spinWords = (c: CrateDef) => {
+    const odds = fischerOdds(c);
+    const tier = (t: string) => {
+      const list = odds.filter((x) => x.item !== c.prize?.item && itemDef(x.item)?.tier === t);
+      return list.length ? `${n(list.length, `${name(t)} item`)}, ${pct(list[0]!.weight / 100, 1)} each` : "";
+    };
+    const prize = c.prize ? (odds.find((x) => x.item === c.prize!.item)?.weight ?? 0) / 100 : 0;
+    return { tiers: [tier("legendary"), tier("mythic")].filter(Boolean).join("; "), prize, prizeName: c.prize ? (itemDef(c.prize.item)?.name ?? c.prize.item) : "" };
   };
-  const mythicWords = [myTier("legendary"), myTier("mythic")].filter(Boolean).join("; ");
+  const my = spinWords(src.mythicCrate);
+  const claus = spinWords(src.clausCrate);
+  const clausItems = listOf(src.clausCrate.items.filter((id) => id !== src.clausCrate.prize?.item).map((id) => itemDef(id)?.name ?? id), "and");
   return {
     id: "crates",
     title: "Crates and items",
@@ -1344,7 +1352,9 @@ ${purity}
 
 **Boss tokens and boss crates.** A boss battle, won or lost, counts once it reaches ${bt.moves} of your moves or ${bt.minutes} minutes. In any ${bt.windowHours} hours, your first counted battle always gives you a boss's token (one of the bosses you can meet, each as likely), and each one after that gives one ${pct(bt.chance, 0)} of the time, up to ${bt.cap}. Our server decides, never your device. A boss battle played on your device (Boss alone, a Solo raid, a boss challenged in his home) gives no boss token, and neither does a Boss Battle party of only friends or a boss raid nobody else joins: one device's word could be made up. A boss's shop in the town sells its crate for ${n(bp.tokens, "token")} of that boss, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "crate key")}: ${bossCrates}. Every boss crate's strip: ${bossStrip}. The Rider tile gives one of ${boss?.riders?.length ?? 0} crate riders, each as likely (${riderNames}), in an ordinary color roll; these rides come from no other crate. Its boss's ride from its own crate always comes in one of ${rideColors}, each as likely; ${listOf(onlyColors, "and")} ${onlyColors.length > 1 ? "come" : "comes"} from nothing else. One boss-crate opening in ${Math.round(1 / BOSS_CRATE_RIDERS.tease)} teases (only ever one whose strip lands on a box): the strip teeters on a rider tile beside the winner, then shoots on, slides back or stops short (the device's own dice: the item is the server's roll). A rider landing plays the same teeter, then lands on the rider. A crate you buy goes into your inventory (the Crates tab), where you open it like any crate, once.
 
-**The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${mythicWords}${myPrize ? `; and its own prize, a Mythic item in no other crate, ${pct(myPrize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
+**The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${my.tiers}${my.prize ? `; and its own prize, a Mythic item in no other crate, ${pct(my.prize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
+
+**The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prize ? `; and its own prize, ${claus.prizeName}, a Mythic ride in no other crate, ${pct(claus.prize, 1)}` : ""}. Its other items are ${clausItems}, in the ordinary colors. An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`): its row, its page and its reveal say "Not tradeable".
 
 **Bonus crates.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 

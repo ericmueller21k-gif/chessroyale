@@ -1526,8 +1526,9 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
  * The Claus Crate (Dec 17; Eric: "it won't show up in like your unowned crates. It just shows up if you beat him, and then it'll show in your
  * inventory"; docs/decisions/2026-12-17-claus-crate.md): listed nowhere while you don't hold it, "Show unowned" ticked or not, and on no Shop
  * card; held (given straight in the local database here, as beating Santa will give it), it's under Ready to open with no padlock though you
- * have no key, its page shows its odds (one Transcendent spin, Santa's Sleigh 10%) and it opens with no key to one of its items. Opened, it's
- * listed nowhere again. SHOP_SHOTS: its row, its page and its reveal.
+ * have no key, its page shows its odds (one Transcendent spin, Santa's Sleigh 10%) and it opens with no key to one of its items. Its row says
+ * "No key needed", and its row, page and reveal say "Not tradeable" (Dec 18, #1500's review S1 and N2). Opened, it's listed nowhere again.
+ * SHOP_SHOTS: its row, its page and its reveal.
  */
 test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held, under Ready to open with no key; its odds, the sleigh 10%; it opens with no key, a Transcendent spin", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
@@ -1552,13 +1553,15 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   const ready = page.getByRole("region", { name: "Ready to open" });
   const row = ready.locator('.series-crate-row[data-crate="claus-1"]');
   await expect(row).toContainText("Claus Crate");
-  await expect(row).toContainText("You have 1");
+  await expect(row).toContainText("You have 1 · No key needed");
+  await expect(row.locator(".not-tradeable")).toHaveText("Not tradeable");
   await expect(row.locator(".crate-lock")).toHaveCount(0);
   await expect(page.getByTestId("keys-stat")).toContainText("0");
   await expect(page.locator(".crates-none")).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-row-${test.info().project.name}.png`, fullPage: true });
   // Its page: one Transcendent spin, 100%; Santa's Sleigh among its items at 10% (CLAUS_CRATE_ODDS.sleigh); its Open needs no key.
   await row.click();
+  await expect(page.locator(".crate-page > .not-tradeable")).toHaveText("Not tradeable");
   const spin = page.locator(".tier-row");
   await expect(spin).toHaveCount(1);
   await expect(spin).toContainText("Transcendent spin");
@@ -1572,6 +1575,7 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   await open.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".reveal-card .not-tradeable")).toHaveText("Not tradeable");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-reveal-${test.info().project.name}.png` });
   const locker = (await (await page.request.get("/api/locker")).json()) as { items: { id: string; def: string }[]; seriesCrates: Record<string, number>; keys: number };
   expect(locker.items.map((i) => i.def).filter((d) => CLAUS_CRATE.items.includes(d))).toHaveLength(1);

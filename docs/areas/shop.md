@@ -250,10 +250,13 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   the Candy Cane Sled (ordinary colors: only its boss crate gives a boss ride an exclusive one) and **Santa's Sleigh**, a Mythic ride only
   it gives (`ItemDef.only`: no HunChess colorway, never the cup chest's, the Mythic or Forge Crate's; drawn in `components/rides/santas-sleigh.tsx`
   on the Candy Cane Sled's rig, its body the item's color, its sound a copy of the sled's). Held in `series_crates` and opened by `openCrate`
-  with **no key** (`CrateDef.keyless`); it rolls the bonus crate as any opening. **Listed only while held** (under Ready to open, no padlock),
-  never under "Show unowned", on no Shop card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`).
+  with **no key** (`CrateDef.keyless`; its row says "No key needed", and "Open another" needs no key); it rolls the bonus crate as any opening.
+  **Listed only while held** (under Ready to open, no padlock), never under "Show unowned" (Eric's rule, `docs/rules/eric.md`), on no Shop
+  card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`), and its row, page and reveal say **"Not tradeable"**
+  (core `neverTrades(crate)`: NEVER_CRATES or `lockedCrates`, which the trade rules ask too; Dec 18).
   **Granted only by the server**, once per account ever: server `locker.ts` `grantClausCrate(sql, user, matchId)`, its ledger op keyed by the
-  account alone (`opKeys.clausCrate`), so a retry, a race or a second win grants nothing more; answers `{ granted }`. **Not wired yet**: no
+  account alone (`opKeys.clausCrate`), so a retry, a race or a second win grants nothing more; answers `{ granted }`, true for the win that
+  granted it, also when that same match is retried after a lost answer (its ledger row's `source_id`), false for any other. **Not wired yet**: no
   route calls it; the Holiday Dungeon's server-refereed Santa win will, after its fair-play check (a flagged win holds it for review).
   Admins' "+5 crates" gives it for testing (never counting as the prize). Tests: core `crates.test.ts` ("the Claus Crate"), server
   `claus-crate.test.ts` (idempotence and races), `e2e/shop.spec.ts` ("the Claus Crate").

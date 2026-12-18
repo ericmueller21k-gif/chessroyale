@@ -50,6 +50,7 @@ import {
   TRADES,
   bonusPool,
   copyTradeableAt,
+  neverTrades,
   cupChestRides,
   forgeCrateItems,
   opensWithKey,
@@ -865,5 +866,10 @@ describe("the Claus Crate, Santa's prize (Eric, Dec 17)", () => {
     const copy = (crate: string, def: string) => ({ id: "abc123", def, crate, gotAt: null, createdAt: 0 });
     for (const def of CLAUS_CRATE.items) expect(copyTradeableAt(copy("claus-1", def), []), def).toBeNull();
     expect(copyTradeableAt(copy("winter-1", "candy-cane"), [])).toBe(0);
+    // (neverTrades, which the app's row, page and reveal ask for "Not tradeable" (Dec 18, #1500's review S1): the locked crates and
+    // NEVER_CRATES, and no other.)
+    expect(neverTrades("claus-1")).toBe(true);
+    for (const id of NEVER_CRATES) expect(neverTrades(id), id).toBe(true);
+    for (const c of [...CRATES, MYTHIC_CRATE, ...BOSS_CRATES]) expect(neverTrades(c.id), c.id).toBe(false);
   });
 });

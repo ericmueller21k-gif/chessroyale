@@ -29,8 +29,9 @@ describe("the Claus Crate on the server", () => {
     const { sql, db, user } = await world();
     expect(await grantClausCrate(sql, user.id, "santa-match-1", T0)).toEqual({ granted: true });
     expect((await lockerState(sql, user.id)).seriesCrates[CLAUS_CRATE.id]).toBe(1);
-    // (The same match again, another match, and a call long after: none grants.)
-    expect(await grantClausCrate(sql, user.id, "santa-match-1", T0 + 1)).toEqual({ granted: false });
+    // (The same match again grants nothing more, though it still answers that this win granted it; another match, and a call long after,
+    // grant nothing.)
+    expect(await grantClausCrate(sql, user.id, "santa-match-1", T0 + 1)).toEqual({ granted: true });
     expect(await grantClausCrate(sql, user.id, "santa-match-2", T0 + 2)).toEqual({ granted: false });
     expect(await grantClausCrate(sql, user.id, "santa-match-3", T0 + 86_400_000 * 400)).toEqual({ granted: false });
     expect((await lockerState(sql, user.id)).seriesCrates[CLAUS_CRATE.id]).toBe(1);
@@ -45,6 +46,24 @@ describe("the Claus Crate on the server", () => {
       { asset_kind: "series_crate", asset_id: CLAUS_CRATE.id, delta: 1, reason: "claus crate", source_id: "santa-match-1" },
     ]);
     expect(await ledgerMismatches(sql, user.id)).toEqual([]);
+  });
+
+  it("the same win retried after its answer was lost answers granted, with one crate; another match answers not granted (Dec 18, review S3)", async () => {
+    const { sql, db, user } = await world();
+    // (The first call's batch commits; say its answer never reached the dungeon, which retries the same match.)
+    await grantClausCrate(sql, user.id, "santa-match-1", T0);
+    expect(await grantClausCrate(sql, user.id, "santa-match-1", T0 + 1)).toEqual({ granted: true });
+    expect(await grantClausCrate(sql, user.id, "santa-match-1", T0 + 2)).toEqual({ granted: true });
+    expect((await lockerState(sql, user.id)).seriesCrates[CLAUS_CRATE.id]).toBe(1);
+    expect(await grantClausCrate(sql, user.id, "santa-match-2", T0 + 3)).toEqual({ granted: false });
+    expect((await lockerState(sql, user.id)).seriesCrates[CLAUS_CRATE.id]).toBe(1);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM ledger WHERE reason = 'claus crate'").get()).toEqual({ n: 1 });
+    // (Another account's same match id is its own grant, and the first account's answer doesn't change.)
+    const { user: other } = await createGuest(sql, T0, "Other");
+    expect(await grantClausCrate(sql, other.id, "santa-match-1", T0 + 4)).toEqual({ granted: true });
+    expect(await grantClausCrate(sql, user.id, "santa-match-1", T0 + 5)).toEqual({ granted: true });
+    expect(await ledgerMismatches(sql, user.id)).toEqual([]);
+    expect(await ledgerMismatches(sql, other.id)).toEqual([]);
   });
 
   it("many calls at once grant exactly one, and each account gets its own", async () => {

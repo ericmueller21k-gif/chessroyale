@@ -24,7 +24,7 @@ import {
 import type { Sql } from "./accounts.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
-import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, keyFor, leg, ledgerAccount, openedBonus, opKeys, type Cond } from "./ledger.ts";
+import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, openedBonus, opKeys, type Cond } from "./ledger.ts";
 import { etchingInsert, etchingsOf, forgeCrateOf, forgesOf, trackersOpen, type EtchingView, type ForgeCrateView, type ForgeView } from "./scoresheets-store.ts";
 import { seriesFromWallet, seriesHoldings } from "./rewards.ts";
 
@@ -319,7 +319,9 @@ export const needToOpen = (name: string, keyless = false) =>
  * in your inventory"; docs/decisions/2026-12-17-claus-crate.md): puts one Claus Crate (core CLAUS_CRATE) in the account's inventory, unopened,
  * at most once per account, ever. Its one ledger op is keyed by the account alone (opKeys.clausCrate), so the ledger's primary key lets it in
  * once: a retry, a second win or two calls at once grant nothing more. `matchId`: the won match, kept as the grant's source. Answers whether
- * this call granted it (false: the account had it already, or there's no such account).
+ * this win granted it: true for the call that did, and for a retry of the same match (Dec 18, #1500's review S3: its batch committed but its
+ * answer was lost, so the player who won it isn't told "already won"); false for any other match (the account had it already) or no such
+ * account.
  *
  * Only the server calls it: no route gives it. The Holiday Dungeon's Santa match, refereed by the server with its fair-play check, will call
  * it on a win (that PR wires it; a flagged win holds it for review). Admins' test grants give the crate too, as any series crate, and never
@@ -328,13 +330,11 @@ export const needToOpen = (name: string, keyless = false) =>
 export async function grantClausCrate(sql: Sql, userId: string, matchId: string, now = Date.now()): Promise<{ granted: boolean }> {
   const me = await ledgerAccount(sql, userId);
   if (!me) return { granted: false };
-  const done = await applyOp(sql, me, {
-    id: keyFor(opKeys.clausCrate, me),
-    reason: "claus crate",
-    now,
-    legs: [leg.seriesCrates(userId, CLAUS_CRATE.id, 1, matchId)],
-  });
-  return { granted: done === "applied" };
+  const op = keyFor(opKeys.clausCrate, me);
+  const done = await applyOp(sql, me, { id: op, reason: "claus crate", now, legs: [leg.seriesCrates(userId, CLAUS_CRATE.id, 1, matchId)] });
+  if (done !== "replay") return { granted: done === "applied" };
+  // (A replay: granted already, by this match (a retry whose first answer was lost) or by an earlier one.)
+  return { granted: (await firstLeg(sql, op))?.source_id === matchId };
 }
 
 /** An opening's etching as stored (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */

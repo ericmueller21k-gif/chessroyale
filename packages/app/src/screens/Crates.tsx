@@ -8,6 +8,7 @@ import {
   LOCKER_ART,
   MYTHIC_CRATE,
   CLAUS_CRATE,
+  neverTrades,
   FISCHER,
   EXCLUSIVE_COLORS,
   BOSS_CRATE_RIDERS,
@@ -128,7 +129,10 @@ export const finishLine = (it: Colored & { blemish: number }) => (showsPurity(it
 /** A HunChess ride's finish, in place of its color and purity (Eric, Nov 6: "Purity isn't listed for these"). */
 const HUNCHESS_FINISH_NAME = "HunChess gold & black";
 
-/** "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show. */
+/**
+ * "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show; on the Forge Crate's copy; and on any crate whose
+ * items never trade (core neverTrades: the Claus Crate's, Dec 18), on its row, its page and its reveal.
+ */
 export function NotTradeable() {
   return <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>;
 }
@@ -369,7 +373,11 @@ function CratesScore({ keys, minutes, levels }: { keys: number; minutes: number;
   );
 }
 
-/** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key but for the Claus Crate), greyed at none. */
+/**
+ * A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key but for the Claus Crate), greyed at
+ * none. A keyless crate (the Claus Crate) says "No key needed" as the Forge Crate's row does, and a crate whose items never trade says so
+ * (Dec 18, #1500's review S1 and N2).
+ */
 function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate: CrateDef; held: number; bonus?: number; keys: number; onOpen: () => void }) {
   const { Crate } = CRATE_LOOKS[c.look];
   const locked = !n || (!keys && !c.keyless);
@@ -389,7 +397,12 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
         </strong>
         <span class="crate-row-blurb">{c.blurb}</span>
         <span class="crate-row-held">{/* (How many are bonus ones, "You have 2 (1 bonus)", here since Dec 2: the crate's page no longer says how many you have.) */}
-          {n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""} · ${c.items.length} items` : `You have none · ${c.items.length} items`}</span>
+          {`${n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""}` : "You have none"} · ${c.keyless ? "No key needed" : `${c.items.length} items`}`}</span>
+        {neverTrades(c.id) && (
+          <span>
+            <NotTradeable />
+          </span>
+        )}
       </span>
       <span class="ff-cursor" aria-hidden="true">
         ▶
@@ -881,6 +894,8 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
       <h2 class="crate-title">
         <CrateName name={crate.name} />
       </h2>
+      {/* (A crate whose items never trade, under its name as on the Welcome Crate's page: the Claus Crate's, Dec 18.) */}
+      {neverTrades(crate.id) && <NotTradeable />}
       {/* (Greyed with its reason when it can't open: shown, not hidden. Its name is its label; the reason describes it.) */}
       <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} aria-label={label} aria-describedby={why ? "crate-open-why" : undefined} onClick={startOpen}>
         <span class="crate-open-label">{label}</span>
@@ -1337,11 +1352,11 @@ export function CrateOpening({
 }) {
   const forceTease = tease ?? (crateSwitchesHere() ? TEASE_ASKED : undefined);
   const [result, setResult] = useState<Opened | null>(resume ?? null);
-  // "Open another": only while you hold one more (greyed at none), a series crate also a key (Nov 9). (A Welcome Crate: another only
-  // while a second waits.)
+  // "Open another": only while you hold one more (greyed at none), a series crate also a key (Nov 9) unless it's keyless (the Claus
+  // Crate, Dec 18). (A Welcome Crate: another only while a second waits.)
   const lockerNow = useAccount().profile?.locker;
   const welcomeLeft = lockerNow?.welcome?.unopened ?? 0;
-  const more = isWelcomeCrate(crate.id) ? welcomeLeft > 0 : heldOf(lockerNow, crate) > 0 && (isBossCrate(crate) || keysOf(lockerNow) > 0);
+  const more = isWelcomeCrate(crate.id) ? welcomeLeft > 0 : heldOf(lockerNow, crate) > 0 && (isBossCrate(crate) || !!crate.keyless || keysOf(lockerNow) > 0);
   const [error, setError] = useState<string | null>(null);
   // The strip (and, for a present, its box and the card), Fischer Random's banner, its second strip.
   const [stage, setStage] = useState<"spin" | "fischer" | "spin2">("spin");
@@ -1519,7 +1534,9 @@ export function CrateOpening({
   }, [strips]);
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
-  const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />;
+  // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18.)
+  const noTrade = neverTrades(crate.id);
+  const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />;
   const one = strips?.one ?? decoys;
   return (
     <OpenLayer label={crate.name}>
@@ -1534,7 +1551,7 @@ export function CrateOpening({
       </div>
       <div class="cox-room">
         <div class="cox-stages" ref={stages}>
-          {still && result && <Reveal item={result.item} etching={result.etching} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />}
+          {still && result && <Reveal item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />}
           {!still && (stage !== "spin2" || !twoUp) && (
             <CrateStage
               // (A tease's path or a rider landing is built at mount, as every strip is: those answers set it up anew, under "Opening…".)
@@ -1662,7 +1679,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-function Reveal({ item, etching, again = true, quiet = false, forge = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const t = tierInfo(d.tier);
   const cls = revealClass(item);
@@ -1675,7 +1692,7 @@ function Reveal({ item, etching, again = true, quiet = false, forge = false, onA
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1683,8 +1700,9 @@ function Reveal({ item, etching, again = true, quiet = false, forge = false, onA
 /**
  * The reveal's words and buttons, under its picture: the item, its tier, color, purity and (if so) its shine; Wear, Open another, Done.
  * `quiet`: its buttons inert (the bonus card over it, and a beat after: CrateOpening). (Its opening clears the unseen record: CrateOpening.)
+ * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1700,7 +1718,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, onAgain, on
         {shiny && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
       </span>
       {shiny && <span class="reveal-shiny">Shiny!</span>}
-      {(hc || forge) && <NotTradeable />}
+      {(hc || forge || noTrade) && <NotTradeable />}
       {/* (Scoresheets, Dec 17: the item's own etching from its crate, on scoresheet paper, at 0.) */}
       {etching && (
         <div class="reveal-etch" data-testid="reveal-etching">
