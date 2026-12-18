@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
@@ -241,7 +242,7 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
   );
   const toContents = (
     <p class="faq-top">
-      <Link href="#contents">↑ Contents</Link>
+      <Link href="#contents">{t("handbook.toContents")}</Link>
     </p>
   );
   const own = page.sections.length;
@@ -249,18 +250,18 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
     <div class="fd-page fd-faq">
       <header class="fd-page-head">
         <BackButton onClick={onBack} label={backLabel} />
-        <h1>HunChess Handbook</h1>
+        <h1>{t("handbook.title")}</h1>
         <span class="fd-head-spacer" />
       </header>
       <p class="faq-intro">{HANDBOOK_INTRO}</p>
 
       {/* Plain text links, no boxes: one per section. */}
-      <nav class="faq-toc" id={anchor("contents")} aria-label="Contents">
-        <p class="faq-toc-label">Contents</p>
+      <nav class="faq-toc" id={anchor("contents")} aria-label={t("handbook.contents")}>
+        <p class="faq-toc-label">{t("handbook.contents")}</p>
         <ul>
-          {page.toc.map((t) => (
-            <li key={t.id}>
-              <Link href={`#${t.id}`}>{t.title}</Link>
+          {page.toc.map((e) => (
+            <li key={e.id}>
+              <Link href={`#${e.id}`}>{e.id === "privacy" || e.id === "terms" || e.id === "contact" ? t(`handbook.${e.id}`) : e.title}</Link>
             </li>
           ))}
         </ul>
@@ -278,13 +279,13 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
 
       {/* The privacy policy and the terms, word for word (screens/Legal.tsx); the credits close the terms. */}
       <section class="faq-section legal" aria-labelledby={anchor("privacy")} onClick={onLegalClick}>
-        {sectionHead("privacy", "Privacy policy", own)}
+        {sectionHead("privacy", t("handbook.privacy"), own)}
         <Draft admin={admin} />
         <Privacy />
         {toContents}
       </section>
       <section class="faq-section legal" aria-labelledby={anchor("terms")} onClick={onLegalClick}>
-        {sectionHead("terms", "Terms of service", own + 1)}
+        {sectionHead("terms", t("handbook.terms"), own + 1)}
         <Draft admin={admin} />
         <Terms />
         <h3 id={anchor("credits")} class="faq-h3">
@@ -296,7 +297,7 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
         {toContents}
       </section>
       <section class="faq-section legal" aria-labelledby={anchor("contact")} onClick={onLegalClick}>
-        {sectionHead("contact", "Contact", own + 2)}
+        {sectionHead("contact", t("handbook.contact"), own + 2)}
         <Draft admin={false} />
         <Contact />
         {toContents}
