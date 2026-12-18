@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:10Z Dec 18 (director)
+- Judge timer spin fixed: #1521 (claude/fairplay-judge-spin ae87f6ec, from main; full-e2e). Fixer archived. Independent review
+  running: session_01JuCWRrwhWH9pym5mBLwrjE (Opus xhigh, alone), brief notes/briefs/review-1521.md. Note: the top-up branch still has
+  the old `if (!lone)` line; whichever merges second keeps the new line (they merge cleanly per the fixer).
+
 ## 05:00Z Dec 18 (director)
 - Boss-lane review of #1504/#1513 done (reviewer archived): no blockers. Folded in: #1513 ef49828b (the little snowman's line, no
   "stood"); #1504 8b1ae4f3 (decision note: settled). Both merge on green once main is.
