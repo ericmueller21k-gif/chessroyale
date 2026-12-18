@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { devices, expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { ITEM_DEFS, RECLUSE_PHASE2, TRACKERS, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
@@ -1215,7 +1215,7 @@ test("the 1 v 1's scoresheet pops on a slow phone (Dec 17): a move read and both
  * walking, the glowing tiles pulsing, the minions' sight lines, and the minimap (painted only after a move). Our part of a frame (the
  * scene worked out and the engine's draw) stays within budget, and nothing is made a frame.
  */
-test("the token maze on a slow phone: moves, glowing tiles, the minions' lines and the minimap stay within budget (Dec 18)", { tag: "@perf" }, async ({ page }) => {
+test("the token maze on a slow phone: moves, glowing tiles, the minions' lines and the minimap stay within budget (Dec 18)", { tag: "@perf" }, async ({ page, browser }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
   await page.goto("/dungeon-tokens");
@@ -1245,6 +1245,30 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   expect(s.p95, "our part a frame, 95th percentile (ms)").toBeLessThan(12);
   // (The minimap: once as it opened and once a move, never a frame.)
   expect(m.paints, "the minimap's paints").toBeLessThanOrEqual(8);
+
+  // The GPU's part (Dec 18, docs/decisions/2026-12-18-maze-fill.md): the frame rate at a phone's 2x pixels, the forest against the same
+  // maze with no trees (`?notrees`), unslowed. A ratio, so the runner's speed cancels out; the CPU part above never saw the forest's fill.
+  // Measured here in the container's software GPU: main's forest 9.2 fps against 39.5 with no trees (0.23); since the fill work 21.9
+  // against 39.7 (0.55).
+  // (The CPU back at full speed: the slowdown above would hold both frame rates to the CPU's.)
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await page.close();
+  const fps = async (q: string) => {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 2, baseURL: test.info().project.use.baseURL, serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    await p.goto(`/dungeon-tokens${q}`);
+    await p.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+    await p.reload();
+    await expect(p.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await p.waitForTimeout(1500);
+    const n = await p.evaluate(() => new Promise<number>((done) => { let k = 0; const t0 = performance.now(); const f = (t: number) => (++k, t - t0 < 4000 ? requestAnimationFrame(f) : done((k * 1000) / (t - t0))); requestAnimationFrame(f); }));
+    await ctx.close();
+    return n;
+  };
+  const forest = await fps("");
+  const bare = await fps("?notrees");
+  console.log(`The token maze's GPU part (2x pixels): the forest ${forest.toFixed(1)} fps, no trees ${bare.toFixed(1)} fps, ratio ${(forest / bare).toFixed(2)}`);
+  expect(forest / bare, "the forest's frame rate over the bare maze's").toBeGreaterThan(0.4);
 });
 
 test("match challenges' intro on a slow phone (Dec 18): the three cards sliding in, holding and flying to the tab stay within budget", { tag: "@perf" }, async ({ page }) => {

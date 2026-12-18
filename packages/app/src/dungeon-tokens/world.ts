@@ -12,7 +12,7 @@ import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
-import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn } from "./art.ts";
+import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
 import { Kind, isGoal, kindAt, type Place, type Tile } from "./rules.ts";
 
 /** The world's margin round the map (tiles): the forest's floor past the map's edge, to the fog's end, so the camera never looks off the world. */
@@ -76,9 +76,10 @@ const sprite = (x: number, y: number, pic: (typeof ART)[keyof typeof ART], cut: 
 /**
  * The maze as a world: the ground's kinds (0 the forest's floor, 1 the path, 2 the goal, 3 ice), the snowbanks and fences standing on the
  * path, and a tree on every woods tile within `DUNGEON_TOKENS.woods` of a path (deeper ones would be hidden by nearer trees and the fog,
- * and still cost the GPU). The presents are drawn as figures (`draw`), so an opened one goes.
+ * and still cost the GPU). The presents are drawn as figures (`draw`), so an opened one goes. `trees` false: no forest (the perf test's
+ * yardstick, `?notrees`).
  */
-export function worldOf(p: Place): WorldData {
+export function worldOf(p: Place, trees = true): WorldData {
   const w = p.w + 2 * OX;
   const d = p.d + 2 * OY;
   const kind = new Uint8Array(w * d);
@@ -99,7 +100,7 @@ export function worldOf(p: Place): WorldData {
         if (k === Kind.Fence) sprites.push(sprite(x, y, ART.fence, false));
         continue;
       }
-      if (pathNear(p, c, r, DUNGEON_TOKENS.woods) > DUNGEON_TOKENS.woods) continue;
+      if (!trees || pathNear(p, c, r, DUNGEON_TOKENS.woods) > DUNGEON_TOKENS.woods) continue;
       // (The big tree past the goal stands on its own.)
       if (r === gy + 1 && Math.abs(c - gx) < 1) continue;
       const h = hash(c, r);
@@ -152,6 +153,38 @@ export function treesOf(world: WorldData): (Sprite | undefined)[] {
   return out;
 }
 
+/** How far inside its rectangle a solid middle's picture starts (texels). */
+const INSET = 0.02;
+/** The forest's trees, cut into pieces as they're drawn (`drawnOf`). A drift and a cane stay whole: they're small. */
+const SPLIT: ReadonlySet<Sprite["pic"]> = new Set([...TALL, ART.spruceMid, ART.spruceLow, ART.smallPine]);
+/**
+ * The world's sprites as the engine draws them: each of the forest's trees in its pieces (art.ts `piecesOf`), its solid middles marked
+ * `solid` (no alpha test: the GPU skips their hidden pixels), every piece on the tree's foot where it was in the whole picture, so the
+ * tree looks the same. The rest as they are.
+ */
+export function drawnOf(world: WorldData, page: HTMLCanvasElement): WorldData {
+  const cache = new Map<Sprite["pic"], Piece[]>();
+  const sprites: Sprite[] = [];
+  for (const s of world.sprites) {
+    if (!s.cut || !SPLIT.has(s.pic)) {
+      sprites.push(s);
+      continue;
+    }
+    let ps = cache.get(s.pic);
+    if (!ps) cache.set(s.pic, (ps = piecesOf(page, s.pic)));
+    for (const q of ps) {
+      const w = q.w / ART_PX;
+      const h = q.h / ART_PX;
+      // (A solid middle's picture a hair inside its rectangle: at its edge the GPU could sample the clear pixel past it, drawn black
+      // with no alpha test. Seen Dec 18 as dark lines at a band's foot.)
+      const e = q.solid ? INSET : 0;
+      const pic = { ...s.pic, x: s.pic.x + q.x + e, y: s.pic.y + q.y + e, w: q.w - 2 * e, h: q.h - 2 * e };
+      sprites.push({ ...s, w, h, ax: (s.ax * s.w - q.x / ART_PX) / w, ay: (s.ay * s.h - q.y / ART_PX) / h, pic, ...(q.solid ? { solid: true } : {}) });
+    }
+  }
+  return { ...world, sprites };
+}
+
 /** What stands where this frame (tile coordinates; fractions mid-move). */
 export interface Scene {
   you: { x: number; y: number; z: number };
@@ -189,6 +222,8 @@ export class TokenWorld {
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly gp = { x: 0, y: 0 };
   private last = 0;
+  /** The camera's focus in the last frame (tiles). */
+  private readonly focus = { x: 0, y: 0 };
 
   private constructor(
     readonly engine: Engine,
@@ -200,6 +235,8 @@ export class TokenWorld {
     mod: typeof import("../world/engine.ts"),
     /** The tree standing on each of the world's tiles (`treesOf`), for `frame`'s check of what a tree hides. */
     private readonly trees: readonly (Sprite | undefined)[],
+    /** The forest as drawn: every piece of every tree (`drawnOf`), for `fill`. */
+    private readonly forest: readonly Sprite[],
   ) {
     this.fig = mod.newFigure();
     this.bang = paintBang(1);
@@ -210,8 +247,11 @@ export class TokenWorld {
     engine.setSnow(500, 0xf4f8fc, 0);
   }
 
-  /** The engine on `canvas` with the map's world, its page on the GPU and the elf's sheet loaded. Throws if WebGL won't start. */
-  static async start(canvas: HTMLCanvasElement, p: Place): Promise<TokenWorld> {
+  /**
+   * The engine on `canvas` with the map's world, its page on the GPU and the elf's sheet loaded. Throws if WebGL won't start. `trees`
+   * false: no forest (`worldOf`).
+   */
+  static async start(canvas: HTMLCanvasElement, p: Place, trees = true): Promise<TokenWorld> {
     const mod = await import("../world/engine.ts");
     const byUrl = new Map<string, HTMLImageElement>();
     const sheets = p.minions.map((m) => {
@@ -222,10 +262,11 @@ export class TokenWorld {
     });
     const art = paintArt();
     const pages = [{ img: art, w: ART_W, h: ART_H }];
-    const world = worldOf(p);
-    const engine = new mod.Engine(canvas, world, pages);
+    const world = worldOf(p, trees);
+    const drawn = drawnOf(world, art);
+    const engine = new mod.Engine(canvas, drawn, pages);
     await Promise.all([engine.load(pages), ...[...byUrl.values()].map((i) => i.decode().catch(() => undefined))]);
-    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world));
+    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut));
   }
 
   resize(W: number, H: number, DPR: number): void {
@@ -318,9 +359,41 @@ export class TokenWorld {
     return true;
   }
 
+  /**
+   * (Tests) The forest's overdraw in the last frame: the on-screen area of every forest quad the GPU drew (a tree's piece, a drift, a
+   * cane: not cut, its foot nearer than the fog's end), clipped to the screen, summed, over the screen's area. `tested`: the alpha-tested
+   * quads, every pixel shaded however deep it lies; `solid`: the solid middles, whose hidden pixels the depth test drops unshaded.
+   * Deterministic, so CI can check it without a real GPU (e2e/dungeon-tokens.spec.ts).
+   */
+  fill(): { tested: number; solid: number } {
+    const pt = this.pt;
+    const far = DUNGEON_TOKENS.fogFar;
+    let tested = 0;
+    let solid = 0;
+    for (const s of this.forest) {
+      const dx = s.x - OX - this.focus.x;
+      const dy = s.y - OY - this.focus.y;
+      if (dy < -CUT_BACK || dx * dx + dy * dy >= far * far || !this.engine.project(s.x, s.y, 0, pt)) continue;
+      const w = s.w * pt.k;
+      const h = s.h * pt.k;
+      const x0 = Math.max(0, pt.x - w * s.ax);
+      const x1 = Math.min(this.W, pt.x + w * (1 - s.ax));
+      const y0 = Math.max(0, pt.y - h * s.ay);
+      const y1 = Math.min(this.H, pt.y + h * (1 - s.ay));
+      if (x1 > x0 && y1 > y0) {
+        if (s.solid) solid += (x1 - x0) * (y1 - y0);
+        else tested += (x1 - x0) * (y1 - y0);
+      }
+    }
+    const a = this.W * this.H;
+    return { tested: tested / a, solid: solid / a };
+  }
+
   /** Draws the frame. */
   draw(now: number, sc: Scene): void {
     const e = this.engine;
+    this.focus.x = sc.cam.x;
+    this.focus.y = sc.cam.y;
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     this.aim(sc.cam.x, sc.cam.y);
