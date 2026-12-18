@@ -20912,9 +20912,8 @@ img.qicon {
 .sq-strip-chip .sq-clock b {
   display: none;
 }
-/* (Where Squads' frame has the standings' column: SQ_FRAME, board-size.css "Squads' frame".) */
-@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 534px)),
-  (min-width: 1100px) and (min-height: 600px) and (pointer: coarse) and (orientation: landscape) and (min-width: 1366px) {
+/* (Where Squads' frame has the standings' column: SQ_SIDE, board-size.css "Squads' frame".) */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 684px)) {
   .sq-arena .sq-strip {
     display: none;
   }
@@ -22291,7 +22290,7 @@ button.sq-tiny {
     grid-row: 2;
   }
   /* (The strip over the panel, Dec 11: under it, it jumped 94 px each half as the panel swapped the rules line for your duty card.
-     Where the frame starts (SQ_FRAME) the strip gives way to the standings' column; the panel stays the column's top there.) */
+     Where the standings have their column (SQ_SIDE) the strip gives way to it.) */
   .screen.game.sq-game .sq-strip {
     grid-column: 2;
     grid-row: 3;
@@ -22320,8 +22319,7 @@ button.sq-tiny {
     width: min(100%, calc(var(--app-h) - 250px));
   }
 }
-@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 534px)),
-  (min-width: 1100px) and (min-height: 600px) and (pointer: coarse) and (orientation: landscape) and (min-width: 1366px) {
+@media (min-width: 1100px) and (min-height: 600px) {
   .screen.game.sq-game .sq-panel {
     grid-row: 3;
     margin-top: 24px;

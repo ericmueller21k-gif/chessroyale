@@ -379,7 +379,7 @@ test("your turn snaps you live (Eric, Nov 9): stepped back with « while waiting
   await play(page, quiet(s.fen!));
 });
 
-test("a computer window from 1099 to 1366 px (Dec 17): the board never steps down as the window widens (448 px at 1100 × 700, was 320), the « » clear of the clocks under it, the frame's board where the votes' is, and \"You\" whole in the turn order", async ({ page }) => {
+test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never steps down as the window widens (608 px at 1100 × 700, was 320), the « » clear of the clocks under it, the match's board where the votes' is, \"You\" whole in the turn order, and from 1100 px Eric's column rule: the board and the column on one top and one bottom line, the gaps either side of the board equal (the votes too, at 1280 × 800)", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's windows");
   test.setTimeout(240_000);
   const look = () =>
@@ -393,26 +393,50 @@ test("a computer window from 1099 to 1366 px (Dec 17): the board never steps dow
       const you = document.querySelector<HTMLElement>(".sq-to-row.you .sq-to-name")!;
       return { board: Math.round(r(".board-area .board-row > .board-wrap").width), top: Math.round(r(".board-area .board-row > .board-wrap").top), over, youCut: you.scrollWidth > you.clientWidth + 0.5 };
     });
-  await page.setViewportSize({ width: 1366, height: 768 });
+  // (Eric's column rule, docs/rules/eric.md, as its guard measures it (desktop-board.spec.ts): the board's lines are its squares' top and
+  // their foot with the clock's bar; the column is the tiny boards (the votes: the line that says what to do) to the panel's foot (the votes'
+  // list's); the gap on the left is from the standings' column, or the side menu where there is none.)
+  const lines = (votes: boolean) =>
+    page.evaluate((votes) => {
+      const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      const sq = r(".board-area .board-row > .board-wrap .hb-container");
+      const bar = parseFloat(getComputedStyle(document.querySelector(".board-area .board-row > .board-wrap")!).getPropertyValue("--timer-bar-h")) || 0;
+      const top = r(votes ? ".screen.game > .board-area > .vote-hint" : ".screen.game > .sq-boards");
+      const foot = r(votes ? ".screen.game > .sq-votes" : ".screen.game > .sq-panel");
+      const left = document.querySelector(".arena > .tower-side") ? r(".arena > .tower-side") : r(".gm-frame > .fd-side");
+      return { top: [top.top, sq.top], foot: [foot.bottom, sq.bottom + bar], gaps: [sq.left - left.right, top.left - sq.right] };
+    }, votes);
+  const ruled = async (at: string, votes = false) => {
+    const g = await lines(votes);
+    expect(Math.abs(g.top[0]! - g.top[1]!), `${at}: the column's top on the board's (${g.top.join(" v ")})`).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.foot[0]! - g.foot[1]!), `${at}: the column's foot on the board's (${g.foot.join(" v ")})`).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.gaps[0]! - g.gaps[1]!), `${at}: the gaps either side of the board equal (${g.gaps.join(" v ")})`).toBeLessThanOrEqual(1);
+  };
+  await page.setViewportSize({ width: 1280, height: 800 });
   await named(page, "Tess");
   await page.goto("/squads/test/relay?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic");
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 40_000 });
+  await page.waitForTimeout(400);
+  await ruled("the votes at 1280 × 800", true);
   // (The votes' board, in the frame: the match's starts in its place.)
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(400);
   const voteTop = await page.evaluate(() => Math.round(document.querySelector(".board-area .board-row > .board-wrap")!.getBoundingClientRect().top));
   await page.getByRole("button", { name: "Skip votes" }).click();
   await nextDuty(page);
   await realNames(page);
-  // (Wider at one height, the board never smaller: 1302 × 768 is where the frame starts at that height.)
+  // (Wider at one height, the board never smaller: 1452 × 768 is where the standings' column starts at that height, SQ_SIDE.)
   let last = { h: 0, board: 0 };
-  for (const [w, h] of [[1099, 700], [1100, 700], [1200, 700], [1301, 768], [1302, 768], [1366, 768]] as [number, number][]) {
+  for (const [w, h] of [[1099, 700], [1100, 700], [1200, 700], [1280, 800], [1366, 768], [1451, 768], [1452, 768]] as [number, number][]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(400);
     const at = await look();
     expect(at.over, `${w} × ${h}: « » over the clocks`).toBe(false);
     expect(at.youCut, `${w} × ${h}: "You" cut`).toBe(false);
     if (last.h === h) expect(at.board, `${w} × ${h}: the board ${at.board} px, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(last.board);
-    if (w === 1100) expect(at.board).toBeGreaterThanOrEqual(448);
+    if (w === 1100) expect(at.board).toBeGreaterThanOrEqual(608);
     if (w === 1366) expect(at.top).toBe(voteTop);
+    if (w >= 1100) await ruled(`${w} × ${h}`);
     last = { h, board: at.board };
   }
 });

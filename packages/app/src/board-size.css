@@ -123,8 +123,7 @@
   .tower-side {
     flex: 0 0 340px;
   }
-  /* (Not Squads' arena: its standings' column comes with its frame (SQ_FRAME), and a window under that keeps the 1099 px layout.) */
-  .arena:not(.sq-arena) .screen.game {
+  .arena .screen.game {
     --scr: min(var(--win-w) - 360px, max(1000px, var(--scr-need)));
   }
   .tower-space {
@@ -198,6 +197,7 @@
   /* (Boss alone and a raid too, `bf-frame` (Nov 26, the third job): the same sizes, gap and step, their own rows and room below.) */
   .screen.game.crowd-50,
   .screen.game.cf-vote,
+  .screen.game.sq-game,
   .screen.game.bf-frame {
     --cf-gap: 28px;
     /* (The least room either side of the block, as the old layout had at 1280 × 800: every board is at least its old size.) */
@@ -212,7 +212,8 @@
     column-gap: var(--cf-gap);
   }
   .screen.game.crowd-50,
-  .screen.game.cf-vote {
+  .screen.game.cf-vote,
+  .screen.game.sq-game {
     --bd-room: 92px;
     --crowd-slot: 250px;
     padding: 4px 0 0 var(--cf-gap);
@@ -224,7 +225,7 @@
     --cf-bw: calc(round(down, min(var(--bd-h), var(--cf-free) - 280px - 48px), var(--cf-step, 1px)) + var(--cf-snap, 0px));
     grid-template-columns: calc(var(--cf-bw) + 48px) var(--side-w);
   }
-  .screen.game:is(.crowd-50, .cf-vote, .bf-frame) .board-area .board-wrap,
+  .screen.game:is(.crowd-50, .cf-vote, .sq-game, .bf-frame) .board-area .board-wrap,
   .screen.game:is(.crowd-50, .cf-vote) .board-row .eval-bar ~ .board-wrap {
     width: var(--cf-bw);
     flex: none;
@@ -457,25 +458,11 @@
  * (your pick or vote, a gray "Waiting…" when there's none; a Relay's turn order at its top, its own size) to the board's foot (board-foot.ts measures it, as the 50 v
  * 50's chat). The board's lines are the 50 v 50's: its squares' top, and their foot with the clock's bar under them. The move arrows and
  * both squads' clocks stay under the board. A phone, a tablet and a computer under 1100 px are unchanged.
- * Where it starts (Dec 17, docs/decisions/2026-12-17-squads-frame-start.md): only where its board is at least the layout under it gives
- * (the window's height less 250 px). The frame's board is the window's width less 776 px (the side menu's icons, the standings, the
- * column's least, the gaps and edges), so the frame starts where the width is the height plus 534 px (526, and its 8 px step): 1302 px
- * at 768 px tall. Narrower, from 1100 px up, Squads keeps the layout a 1099 px window has, so its board grows with the window and never
- * steps down. `SQ_FRAME` (SquadsParts.tsx) is the same query for the code. A tablet on its side keeps the frame (tablet-across.ts). */
-@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 534px)),
-  (min-width: 1100px) and (min-height: 600px) and (pointer: coarse) and (orientation: landscape) and (min-width: 1366px) {
-  /* (The 50 v 50's frame, above.) */
-  .screen.game.sq-game {
-    --cf-gap: 28px;
-    --cf-edge: 10px;
-    --cf-free: calc(var(--win-w) - 2 * var(--cf-edge) - var(--cf-left, 340px) - 2 * var(--cf-gap));
-    --cf-bw: calc(round(down, min(var(--bd-h), var(--cf-free) - 280px), var(--cf-step, 1px)) + var(--cf-snap, 0px));
-    --side-w: clamp(280px, calc(var(--cf-free) - var(--cf-bw)), var(--cf-side-most, 300px));
-    width: calc(2 * var(--cf-gap) + var(--cf-bw) + var(--side-w));
-    grid-template-columns: var(--cf-bw) var(--side-w);
-    column-gap: var(--cf-gap);
-    padding: 4px 0 0 var(--cf-gap);
-  }
+ * The standings' column (Dec 18, docs/decisions/2026-12-18-squads-frame-narrow.md): only where the frame's board is the window's height less
+ * 92 px with it (`SQ_SIDE`, SquadsParts.tsx: the width at least the height plus 684 px, as the side menu's icons, the standings, the column's
+ * least, the gaps and edges take 776 px of it). Narrower, the frame has no left column (below, "Squads' frame without the standings"): the
+ * standings are the strip in the column, so the board never steps down as the window widens, from 1100 px up. */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   /* (The top row 32 px and its 8 px gap: the board's squares and the tiny boards 44 px down, where the votes have them, so nothing
      moves as the match begins. The strips over them keep their 40 px, the gap's 8 under their foot.) */
   .screen.game.sq-game,
@@ -484,10 +471,8 @@
     grid-template-rows: 32px auto 1fr;
     row-gap: 8px;
   }
-  .screen.game.sq-game .board-area .board-wrap,
   .screen.game.sq-game.sq-relay .board-area .board-wrap {
     width: var(--cf-bw);
-    flex: none;
   }
   .screen.game.sq-game > .board-area {
     grid-column: 1;
@@ -655,6 +640,56 @@
   .sq-votes-list > li.on > i {
     background: var(--accent);
     color: #fff;
+  }
+}
+/* ---- Squads' frame without the standings (Dec 18, docs/decisions/2026-12-18-squads-frame-narrow.md) ----
+ * A window narrower than `SQ_SIDE` (above; 1280 × 800, 1366 × 768, 1440 × 900): no left column, the standings the strip in the column.
+ * Eric's column rule (docs/rules/eric.md): the side menu's edge to the board, the board to the column, and the column to the window's edge
+ * are one gap (`--cf-gap`, the room the board and the column leave, in three); the board is the window's height less 92 px (the frame's)
+ * where the width allows it with the column's least and three 28 px gaps, else the width's. The column: the score line, the tiny boards on
+ * the board's top line, the strip, then the panel (in the votes, the line that says what to do, the cards, the strip, the lobby's votes)
+ * to the board's foot (board-foot.ts). */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game:is(.sq-game, .cf-vote) {
+    --sq-free: calc(var(--win-w) - 3 * 28px);
+    --cf-bw: calc(round(down, min(var(--bd-h), var(--sq-free) - 280px), var(--cf-step, 1px)) + var(--cf-snap, 0px));
+    --side-w: clamp(280px, calc(var(--sq-free) - var(--cf-bw)), 300px);
+    --cf-gap: calc((var(--win-w) - var(--cf-bw) - var(--side-w)) / 3);
+    width: calc(3 * var(--cf-gap) + var(--cf-bw) + var(--side-w));
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.sq-game {
+    grid-template-rows: 32px auto auto 1fr;
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.cf-vote {
+    grid-template-rows: 40px auto auto auto 1fr;
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.sq-game > .board-area {
+    grid-row: 1 / 5;
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.cf-vote > .board-area {
+    grid-row: 3 / 6;
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.sq-game > .sq-strip {
+    grid-row: 3;
+    margin: 0;
+  }
+  /* (In the votes too, the strip's two rows of four, as the match's: styles.css.) */
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.cf-vote > .sq-strip {
+    grid-column: 2;
+    grid-row: 4;
+    margin: 8px 0 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.cf-vote > .sq-strip :is(.sq-strip-name, .sq-clock) {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.sq-game > .sq-panel {
+    grid-row: 4;
+  }
+  .arena.sq-arena:not(:has(> .tower-side)) > .screen.game.cf-vote > .sq-votes {
+    grid-row: 5;
   }
 }
 /* ---- Boss alone and a raid on a computer (Nov 26, the shared frame's third job: the 50 v 50's frame above, reused;

@@ -8,3 +8,5 @@ A Squads playtest: at 1100 × 700 the board dropped from 448 px to 320 as the fr
 - Also: the match's board 44 px down, as the votes'; "You" always whole in the turn order; the strip in two rows of four in a
   computer's column; an upright tablet's tiny boards on one line.
 - Details: [squads.md](../areas/squads.md).
+- **Dec 18:** where the frame starts is replaced by [2026-12-18-squads-frame-narrow.md](2026-12-18-squads-frame-narrow.md): the frame from
+  1100 px, the standings' column only from the height plus 684 px.

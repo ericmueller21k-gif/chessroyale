@@ -35,15 +35,13 @@ import { Glyph } from "./Glyph.tsx";
  */
 
 /**
- * Squads' frame on a computer (board-size.css, "Squads' frame", the same query): the standings a column beside the board, the board by
- * the window's height less 92 px. Elsewhere the standings are a strip (a phone, a tablet upright, a window under it). It starts only where
- * its board is at least the layout under it gives (Dec 17: at 1100 × 700 the frame's was 320 px and the 1099 px window's 448): the frame's
- * board is the window's width less 776 px, the other's its height less 250, so from the height plus 534 px (526 and the frame's 8 px
- * step). A tablet on its side, laid out as the laptop (tablet-across.ts), keeps the frame. docs/decisions/2026-12-17-squads-frame-start.md.
+ * The standings' column beside Squads' frame on a computer (board-size.css, "Squads' frame", the same query): only where the frame's board
+ * is the window's height less 92 px with it, the width at least the height plus 684 px (the side menu's icons, the standings, the column's
+ * least, the gaps and edges take 776 px). Narrower, from 1100 px, the frame has no left column and the standings are the strip in the
+ * column, so the board never steps down as the window widens (Dec 18, docs/decisions/2026-12-18-squads-frame-narrow.md). A phone, a
+ * tablet upright and a window under 1100 px: the strip. A tablet on its side is the 1366 × 768 laptop's (the strip).
  */
-export const SQ_FRAME =
-  "(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 534px)), " +
-  "(min-width: 1100px) and (min-height: 600px) and (pointer: coarse) and (orientation: landscape) and (min-width: 1366px)";
+export const SQ_SIDE = "(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 684px))";
 
 /** Now, every `ms` (the clocks: ten times a second, without redrawing the whole screen). */
 export function useNow(ms = 100, active = true): number {
@@ -190,7 +188,7 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
   const [open, setOpen] = useState(false);
   const lobby = client.lobby;
   // (Not where the side panel shows them: every Squads screen is in the arena, which has it there.)
-  const hidden = useMedia(SQ_FRAME);
+  const hidden = useMedia(SQ_SIDE);
   const clocks = useClocks(client, !hidden);
   if (hidden || !lobby || !lobby.squads.length) return null;
   const mine = client.mySquad?.id ?? null;

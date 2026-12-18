@@ -27,9 +27,10 @@ move.
 - **The board on a computer** (Oct 29; docs/decisions/2026-10-29-desktop-board-size.md, [board.md](board.md)): the window's height
   less 230 px (the tiny boards over it, the clocks' line under it; a relay 250), never wider than its column. Since Nov 26, the 50 v 50's
   frame (below, "On a computer"): the window's height less 92, as wide as the standings, the column's least (280) and the gaps leave: 634
-  at 1536 × 730 (125%), 864 at 1920 × 960, 984 at 1920 × 1080. Since Dec 17 only where that board is the bigger (`SQ_FRAME`: 1100 px and up,
-  a mouse, the width at least the height plus 534 px), so the board never steps down as a window widens: 1100 × 700 and 1280 × 800 keep
-  the layout under it (450 and 550 for a relay). docs/decisions/2026-12-17-squads-frame-start.md.
+  at 1536 × 730 (125%), 864 at 1920 × 960, 984 at 1920 × 1080. Since Dec 18 the standings' column only where that board is the height's
+  (`SQ_SIDE`: a mouse, the width at least the height plus 684 px); narrower, from 1100 px, the frame without it, the board the height's
+  less 92 where the width allows: 608 at 1100 × 700, 704 at 1280 × 800, 672 at 1366 × 768, 808 at 1440 × 900. The board never steps down as
+  a window widens. docs/decisions/2026-12-18-squads-frame-narrow.md (it replaces 2026-12-17-squads-frame-start.md's start).
 - **Its kill switch** (`PAUSE_SQUADS`, [ops.md](ops.md) "Kill switches"): no new queue or party (503 with "Squads is
   resting for a bit. Back soon."); a party already in line waits with that line and goes in once it's back; lobbies
   already running finish; admins' test lobbies stay open.
@@ -566,7 +567,7 @@ door's look; every class is `sq-`.
   loss, and a bot takes your seat"). The match's top line ends in the match's control as in every mode
   (`MatchMenu`: the gear, with Sound, Animations and Resign, on a phone and a computer; `squadsExit` says what it offers), and the
   votes' top line too; resigning shows "You resigned" (your record, the bot in your seat), then Queue again or Home: an end screen since Nov 25 (round 2c: the headline, the flag, the buttons stacked, one gap, centered; the results' buttons stacked too).
-- **On a computer** (`SQ_FRAME`, above; Nov 26, [2026-11-26-squads-frame.md](../decisions/2026-11-26-squads-frame.md);
+- **On a computer** (1100 px and up with a mouse; Nov 26, [2026-11-26-squads-frame.md](../decisions/2026-11-26-squads-frame.md);
   `board-size.css`, "Squads' frame"): the 50 v 50's frame, reused. Eric's column rule ([eric.md](../rules/eric.md)): the standings,
   the board and the column beside it start and end on the board's two lines (its squares' top, and their foot with the clock's bar),
   with one 28 px gap either side of the board. No title line: the board line is the top strip, centered on the board. The score and
@@ -578,7 +579,12 @@ door's look; every class is `sq-`.
   use the 50 v 50's vote frame (`VoteScreen frame`): its title is the top row, its line and cards are in the column, and then the
   lobby's votes (`VoteSteps`) run to the board's foot. Squads has no chat. Guard: `e2e/desktop-board.spec.ts`, "Eric's column rule…"
   (the votes, Pairs and Relay at 1536 × 730 and 1920 × 960). The match's board and tiny boards 44 px down, as the votes' (Dec 17: they sat
-  8 px lower). A phone, a tablet upright and a narrower window keep the layout under it.
+  8 px lower). **Without the standings' column** (Dec 18, under `SQ_SIDE`: 1280 × 800, 1366 × 768, 1440 × 900, a tablet on its side; "Squads'
+  frame without the standings" in board-size.css): the side menu's edge to the board, the board to the column, and the column to the
+  window's edge are one gap (what the board and the column leave, in three); the strip (two rows of four) sits in the column under the tiny
+  boards (in the votes, under the cards), the panel (the votes' list) under it to the board's foot. Its check:
+  `e2e/squads-three-boards.spec.ts`, "a computer window from 1099 to 1452 px…" (the lines and gaps from 1100 px, the votes at 1280 × 800).
+  A phone, a tablet upright and a window under 1100 px keep the layout under it.
 - **A match** (`screens/SquadsMatch.tsx`): the score and round on top, the strip, every board in the lobby as tiny
   boards (`TinyBoard`, match by match, your squad's ringed, YOU on your board and NEXT on the next board you'll move on (Relay skips a finished one, as the quick jump does: Nov 18); tappable only once
   you've moved or locked in: one opens full size with "Back to my board"; a new half that asks something of you brings
