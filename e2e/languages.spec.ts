@@ -13,7 +13,7 @@ import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
  * English: a longer text never grows its box, wraps onto a new line or pushes the page down. Smaller is fine (Eric, Dec 17: "if it's
  * shorter, that's fine"), and so is what a smaller box moves up or over. The words themselves (inline text, and a label made to run long,
  * components/Fit.tsx) may be wider than the English, but nothing reaches further out of the box it sits in than in English, and nothing
- * that clips its words is cut off.
+ * holds more than fits in it.
  */
 
 const I18N = fileURLToPath(new URL("../packages/app/src/i18n/", import.meta.url));
@@ -42,7 +42,7 @@ interface Box {
   h: number;
   /** How far it reaches out of the box it sits in (0 when whole inside it). */
   out: number;
-  /** It clips its words, and they don't fit. */
+  /** What's in it doesn't fit: cut off where it clips, else spilling out of it (a wrapped line below a box of fixed height). */
   spills: boolean;
 }
 
@@ -70,9 +70,7 @@ function measure(page: Page): Promise<Box[]> {
         reach = Math.max(0, b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom);
       }
       const h = el as HTMLElement;
-      const style = getComputedStyle(h);
-      const clips = style.overflowX !== "visible" || style.textOverflow === "ellipsis";
-      out.push({ path: where(el), text: own, words, w: r.width, h: r.height, out: reach, spills: clips && (h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1) });
+      out.push({ path: where(el), text: own, words, w: r.width, h: r.height, out: reach, spills: h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 });
     }
     return out;
   });
@@ -124,7 +122,7 @@ test("a translation may run longer, but no box grows and the words stay inside t
           const what = `${lang} ${screen.path}: ${name} (${b.path})`;
           if (!b.words && (b.w > en.w + SLACK || b.h > en.h + SLACK)) miss(`${what} is bigger (a longer text grew it or wrapped)`, `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`);
           if (b.out > en.out + SLACK) miss(`${what} reaches out of its box`, `${size.name} by ${px(b.out)} px, English ${px(en.out)}`);
-          if (b.spills && !en.spills) miss(`${what} is cut off in its box`, size.name);
+          if (b.spills && !en.spills) miss(`${what}: what's in it doesn't fit (cut off, or spilling out)`, size.name);
         });
       }
     }

@@ -47,17 +47,27 @@ if (typeof window !== "undefined") {
 /** The smallest the words get, as a share of their font: below it they'd be hard to read, and the guard shows the miss instead. */
 const SMALLEST = 0.6;
 
-/** How far the label and what's beside it reach out of the box: past its scroll width, or past its edges (a centered label spills both ways). */
-function spill(el: HTMLElement, box: HTMLElement): number {
+/** How far the label, or what sits beside it, reaches past the box's padding (a centered label spills both ways, a pushed one at the end). */
+function spill(box: HTMLElement): number {
   const b = box.getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  return Math.max(box.scrollWidth - box.clientWidth, Math.max(0, b.left - r.left) + Math.max(0, r.right - b.right));
+  const cs = getComputedStyle(box);
+  const left = b.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+  const right = b.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+  let pastLeft = 0;
+  let pastRight = 0;
+  for (const child of box.children) {
+    const r = child.getBoundingClientRect();
+    if (r.width === 0) continue;
+    pastLeft = Math.max(pastLeft, left - r.left);
+    pastRight = Math.max(pastRight, r.right - right);
+  }
+  return pastLeft + pastRight;
 }
 
 /** How much bigger the label's box is with these words than with the English: wider, or spilling out further. */
 function growth(el: HTMLElement, box: HTMLElement, en: string): number {
   const now = box.getBoundingClientRect().width;
-  const spills = spill(el, box);
+  const spills = spill(box);
   // (The English twin: a copy of the label with the English words at the label's own font, in its place for a moment. The label
   // itself is only hidden, never changed, as Preact keeps its words.)
   const twin = el.cloneNode(false) as HTMLElement;
@@ -67,7 +77,7 @@ function growth(el: HTMLElement, box: HTMLElement, en: string): number {
   el.style.display = "none";
   box.insertBefore(twin, el);
   const was = box.getBoundingClientRect().width;
-  const spilled = spill(twin, box);
+  const spilled = spill(box);
   twin.remove();
   el.style.display = "";
   return Math.max(now - was, spills - spilled, 0);
