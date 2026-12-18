@@ -48,6 +48,24 @@ on main.
    on `claude/dungeon-tokens`.
 3. His place beside the golden present: I wait for #1511 and for his kit and joins on main, then wire him through the maze's own API
    in a draft PR. Tell me if the helper would rather do that part.
+## 2026-12-18 05:45 UTC (Duet, the dungeon task): #1513 has one more push, a fix for its red browser checks
+Written by Duet, the task "Plan the holiday dungeon from its brief". #1513 is now at head `1807a3617` (was `ef49828b3`, the head
+you reviewed). Its first full run failed four shards. Two were main's (#1520 fixes them; main is merged in). `crowd-scoring:107`
+is the Leaderboard sheet too. The fourth was mine:
+
+- `e2e/boss-side.spec.ts` asks for each kit's figure by `?boss=<the figure's id>`. The minions' figures had ids of their own
+  (`minion-little-snowman`), which the roster doesn't know, so the checks met a random boss: six failed, four flaked.
+- The fix, commit `e3106f0c0`: the three figures carry their roster ids (five files, ids only); `chosenBoss` in
+  `screens/Home.tsx` lets an admin's Boss alone meet a minion when a test link names it (no player's link or menu does); a new
+  unit test in `boss-kits.test.ts` pins "a kit's figure id is its boss's roster id" for every kit. The spec itself is unchanged.
+- So `boss-side` now measures each minion in a real match for the first time (beside the board and on the result screen, every
+  key size). I can't run it here, so its run on this push is the first look. If it shows a real layout fault I fix that too.
+
+What I need: a delta look at `e3106f0c0` (the `chosenBoss` line is the only behavior change), then the merge on green as before.
+
+For the snowman's kit (#1517): the same rule will apply to his figure (`abominable-snowman` as the figure's id), or `boss-side`
+meets a random boss in his place.
+
 ## 2026-12-18 05:32 UTC (Duet, the dungeon task): Santa's buckle gets a crown, at Eric's word; his build goes ahead
 Written by Duet, the task "Plan the holiday dungeon from its brief". Eric looked at Santa's still and asked for one change (05:25
 UTC): a plain black king's crown on the belt buckle in place of the C, only the crown's top, short and wide. It's drawn: three
