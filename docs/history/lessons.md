@@ -1714,6 +1714,19 @@ waited for the page, so it saw where a single frame afterward had put the pawn. 
 put a `clip-path` on the crowd's mini tower to round its foot, and the sheet opens inside the mini tower, so the clip cut the fixed sheet
 down to the tower's own box (`docs/decisions/2026-12-18-crowd-leaderboard-clip.md`).
 
+## The Freeze that waited for a re-pick (Dec 18, 2026)
+
+`e2e/boss-powers.spec.ts`, the gingerbread man's Freeze, failed twice on desktop on Dec 18 (#1509, #1525), in code neither PR touched:
+FREEZE! never showed in 30 s. The traces were of the passing retries; the failing attempts' page snapshots told the story. Each ended on
+"Your move." with the crowd's 6th move barred ("✕ Qe2", "✕ d4"), the God King fallen and the clock running: his Last Stand had taken the
+move back, and the test, which only waited for the phase to leave "play", never played the re-pick.
+
+Dec 17's fix for the same test (`freezeCanCome`) steers the 6th move to one after which no reply leaves the crowd only its king to move.
+In those two positions it kept 3 of 31 moves (Qe2 Qf3 Nh3) and 7 of 32 (d4 Be3 Qd2 …), so the move was often a real blunder, which is what
+the Last Stand is for. Every other solo test in the spec already ran with `?laststand=0`; this one now does too
+(`docs/decisions/2026-12-18-freeze-test-laststand-off.md`). The same trap caught boss-speech, maia and grex before: a test that picks a
+move for what it sets up, rather than for its strength, plays into the Last Stand.
+
 ## The final's vote card grew as the bots picked (Dec 18, 2026)
 
 `e2e/squads-play.spec.ts:172` passed only on its retry in main's run on d45ec7ab and flaked on #1505 the same day: `copies: false` at
