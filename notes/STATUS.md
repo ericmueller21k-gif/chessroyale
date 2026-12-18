@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:00 UTC
+- Token maze: all of Eric's calls are in at d3e8631 (maze.ts ASCII with dead ends, snowbanks and ice, presents 58/14/14/14, extra life, snowman side boss raised to 1800, staircase walking, camera locked at step 3, pixel fog minimap, TokenMaze API for Duet). @perf phone: mean 1.51 ms, p95 3.80. Sent back: token defaults to null (Eric: unlimited for now); tray tokens at least 44 px; minimap reads as a dark box; note 277 → under 250 words. ASK ERIC: on phones the locked close view shows about 4 tiles each side, so a slide's far tiles glow off screen and can't be tapped.
+
 ## Dec 18, 02:55 UTC
 - #1505 delta re-review CLEAN (0 blockers, 0 should-fix). Merges on its own green with the full suite. Follow-up nits (small ops job later): gate the trigger catch on /SQLITE_(ERROR|AUTH)\b/ (SQLITE_BUSY locally); memoryDb words errors like D1; staging.sh passes the Access secret via -H @- and drops the last 5 s wait.
 - #1509 fix round done (39046be; beats picked only where said). Body updated. Boss lane: merges on green.
