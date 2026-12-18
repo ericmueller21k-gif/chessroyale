@@ -1167,3 +1167,38 @@ test("the 1 v 1's scoresheet pops on a slow phone (Dec 17): a move read and both
   expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
   expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
 });
+
+test("the two-board match on a slow phone (Dec 17): two boards waiting, a move on one while the other waits, and the God King's board pick glowing stay within budget", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(3 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/?nolanding&debug&twoboards=1&brain=stockfish");
+  const both = () => page.evaluate(() => !!(window as any).twoBoards?.waiting(0) && !!(window as any).twoBoards?.waiting(1)).catch(() => false);
+  await expect.poll(both, { timeout: 90_000 }).toBe(true);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.waitForTimeout(1000);
+  // Both boards waiting, your clock running, 4 s.
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await page.waitForTimeout(4000);
+  const idle = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
+  // A move on the top board (its boss thinking and answering) while the bottom one waits.
+  const t = await page.evaluate(() => {
+    const g = (window as any).twoBoards.boards[0].view;
+    return { fen: g.phase.board.fen as string, allowed: (g.runner.crowdAllowed() ?? null) as string[] | null };
+  });
+  await page.evaluate((m) => (window as any).twoBoards.boards[0].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+  await expect.poll(both, { timeout: 60_000 }).toBe(true);
+  const move = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
+  // The God King's board pick: both boards glowing, 4 s.
+  await page.evaluate(() => (window as any).twoBoards.callKing(false));
+  await expect(page.locator(".tb-row.tb-glow")).toHaveCount(2);
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await page.waitForTimeout(4000);
+  const glow = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
+  console.log(`two boards on a 4x-slowed phone: both waiting ${f(idle)}; a move and its answer ${f(move)}; the board pick's glow ${f(glow)}`);
+  for (const [what, s] of [["both boards waiting", idle], ["a move and its answer", move], ["the board pick's glow", glow]] as const) {
+    expect(s.p95, `${what}: 95th percentile frame (ms)`).toBeLessThan(50);
+    expect(s.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
+  }
+});

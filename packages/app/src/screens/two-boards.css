@@ -1,0 +1,228 @@
+/*
+ * The two-board match's screen (TwoBoards.tsx; docs/areas/two-boards.md). One column on every screen: the top line, the boards
+ * (stacked, each with its boss's portrait at its left) taking the room left, the boss battle's dock under them. The page never scrolls:
+ * the column is the app's height, and the boards are sized from the room they're given (useBoardSize), never the other way round.
+ */
+.tb-screen {
+  --tb-who: 64px;
+  --tb-gap: 8px;
+  display: flex;
+  flex-direction: column;
+  height: var(--app-h, 100dvh);
+  max-height: var(--app-h, 100dvh);
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 6px var(--gutter, 14px) 8px;
+  max-width: 1100px;
+  margin: 0 auto;
+  position: relative;
+}
+.tb-top {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tb-title {
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+.tb-leave {
+  flex: none;
+  width: auto;
+  min-width: 88px;
+  min-height: 32px;
+}
+.tb-leave.sure {
+  color: var(--bad, #c0392b);
+}
+.tb-boards {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  row-gap: var(--tb-gap);
+}
+.tb-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.tb-who {
+  width: var(--tb-who);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding-right: 6px;
+  box-sizing: border-box;
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
+.tb-face {
+  width: 44px;
+  height: 44px;
+}
+.tb-name {
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.tb-state {
+  color: var(--muted, #6d6470);
+  min-height: 1.15em;
+}
+.tb-waiting .tb-state {
+  color: var(--good, #2e8b57);
+  font-weight: 700;
+}
+.tb-board {
+  position: relative;
+  flex: none;
+}
+.tb-board > * {
+  width: 100%;
+}
+/* (A won board stays on screen while you finish the other: dimmed, its line over it.) */
+.tb-won .tb-board {
+  opacity: 0.75;
+}
+.tb-mark,
+.tb-note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(20, 18, 24, 0.85);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+  max-width: 85%;
+}
+/* The God King's board pick: a soft glow breathing on each board he can act on (TWO_BOARDS.glowMs), a tap anywhere on it picks it. */
+.tb-glow .tb-board {
+  border-radius: 4px;
+  animation: tb-glow 1.6s ease-in-out infinite;
+}
+@keyframes tb-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(255, 214, 90, 0.75),
+      0 0 10px 2px rgba(255, 214, 90, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(255, 224, 138, 1),
+      0 0 22px 7px rgba(255, 214, 90, 0.85);
+  }
+}
+.tb-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.tb-ask {
+  color: var(--gold-text, #8a6a00);
+}
+.tb-dock {
+  flex: none;
+  position: relative;
+}
+/* (A phone's strip: the panel left of the God King holds nothing here, so it's drawn as nothing.) */
+.tb-dock .dk-panel {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+/* (The result over the boards: its line, Try again and Back.) */
+.tb-result {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  width: min(320px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 18px 16px;
+  border-radius: 12px;
+  background: var(--card, #fff);
+  color: var(--text, #222);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+.tb-result-line {
+  font-size: 1.05rem;
+}
+.tb-result-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.tb-result-buttons .btn {
+  flex: 1;
+  min-height: 44px;
+}
+/* A computer: the portraits' column wider, the faces bigger. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .tb-screen {
+    --tb-who: 120px;
+    --tb-gap: 10px;
+  }
+  .tb-face {
+    width: 72px;
+    height: 72px;
+  }
+  .tb-who {
+    font-size: 0.85rem;
+  }
+  .tb-name {
+    font-size: 0.95rem;
+  }
+  /* (The dock's line under the boards, as wide as them and their portraits; your pawn and the God King by the bottom board's right
+     corner, as Boss alone has them by its board's.) */
+  .tb-dock {
+    align-self: center;
+    width: calc(var(--tb-who) + var(--tb-size));
+  }
+  .tb-dock .boss-dock {
+    position: relative;
+  }
+  .tb-dock .you-pawn,
+  .tb-dock .gk-unit {
+    position: absolute;
+    bottom: 100%;
+  }
+  .tb-dock .you-pawn {
+    left: calc(100% + 12px);
+  }
+  .tb-dock .gk-unit {
+    left: calc(100% + 84px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-glow .tb-board {
+    animation: none;
+    box-shadow:
+      0 0 0 3px rgba(255, 224, 138, 1),
+      0 0 16px 5px rgba(255, 214, 90, 0.7);
+  }
+}

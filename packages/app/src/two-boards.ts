@@ -1,5 +1,6 @@
 import { TWO_BOARDS } from "@chessroyale/core";
-import type { Phase } from "./game.ts";
+import type { GameView, Phase } from "./game.ts";
+import type { SoloMatch } from "./solo.ts";
 
 /**
  * The two-board match (Eric, Dec 17; docs/areas/two-boards.md): you play several opponents at once, each on its own board (two for now).
@@ -62,6 +63,8 @@ export interface TwoBoardOptions {
  * unit tests.
  */
 export interface BoardGame {
+  /** The game itself, for the screen (its boss, its moves); none in the unit tests. */
+  readonly view?: GameView;
   readonly phase: Phase;
   /** Its result from the moment it's decided (SoloMatch.decided); its `bossResult` says who won. */
   readonly decided: { bossResult?: "crowd" | "boss" | "draw" } | null;
@@ -346,6 +349,34 @@ export class TwoBoardMatch {
   }
 }
 
+/** A solo boss battle as one board of the match (App.tsx makes each; its God King's charges read and set on its runner). */
+export function soloBoard(m: SoloMatch): BoardGame {
+  return {
+    view: m,
+    get phase() {
+      return m.phase;
+    },
+    get decided() {
+      return m.decided;
+    },
+    get kingCalled() {
+      return m.kingCalled;
+    },
+    subscribe: (fn) => m.subscribe(fn),
+    start: () => m.start(),
+    callKing: (strike) => m.callKing(strike),
+    dispose: () => m.dispose(),
+    kingCharges: () => {
+      const b = m.runner?.state.boss;
+      return b ? (b.kingCharges ?? 0) : null;
+    },
+    setKingCharges: (n) => {
+      const b = m.runner?.state.boss;
+      if (b) m.runner.state = { ...m.runner.state, boss: { ...b, kingCharges: n } };
+    },
+  };
+}
+
 /** Whether a match is a two-board match (App.tsx tells them apart without loading this module's users). */
 export const isTwoBoards = (m: unknown): m is TwoBoardMatch => !!(m as { twoBoards?: boolean } | null)?.twoBoards;
 
@@ -373,7 +404,8 @@ export function startTwoBoardMatch(options: TwoBoardOptions): void {
 
 /**
  * The test address's opponents (/?twoboards=1): two bosses from the roster at TWO_BOARDS.testMaia, powers off. Switches: `tb1` and
- * `tb2` pick each board's boss (an id), `tbmaia` their rating, `tbpowers=1` turns their powers on.
+ * `tb2` pick each board's boss (an id), `tbmaia` their rating, `tbpowers=1` turns their powers on (and App.tsx's `tbclock`, `tbinc`: your
+ * clock's bank and increment, in seconds).
  */
 export function testOpponents(params: URLSearchParams): TwoBoardOpponent[] {
   const maia = Number(params.get("tbmaia")) || TWO_BOARDS.testMaia;

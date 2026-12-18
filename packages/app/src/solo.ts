@@ -79,6 +79,21 @@ export function boardView(b: BoardState): BoardView {
  * MatchRunner round by round. Solo starts on the queue screen: you in seat 1, then the bots who'll play pop into their
  * seats (`fill`), then the match.
  */
+/**
+ * One Maia for a two-board match's boards (two-boards.ts, Dec 17): started by the first board that asks (SoloMatch.maiaFrom), answering
+ * every board in turn (its requests queue), closed by the match when it ends, never by a board.
+ */
+export function sharedMaia(): { from: (after?: Promise<unknown>) => HumanUciEngine | null; close: () => void } {
+  let engine: HumanUciEngine | null = null;
+  return {
+    from: (after) => (engine ??= startMaia(BOSS_BRAIN.loadTimeoutMs, after)),
+    close: () => {
+      engine?.close();
+      engine = null;
+    },
+  };
+}
+
 export class SoloMatch implements GameView {
   phase: Phase = { kind: "loading" };
   /** Solo games never count for your ranking (all bots, and no server sees them). */
