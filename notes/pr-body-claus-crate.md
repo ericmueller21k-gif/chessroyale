@@ -4,7 +4,7 @@ Full lane (odds, wallets, a one-per-account grant). No D1 migration. Label: `ful
 
 **What changed**
 - **Claus Crate** (`claus-1`): every opening is a Transcendent spin. Santa's Sleigh 10%, a Mythic 20%, a Legendary 70% (`CLAUS_CRATE_ODDS`). Items: Gift-Wrap Tube 35, Candy Cane 35, Fire & Ice Crown 10, Candy Cane Sled 10, Santa's Sleigh 10. It opens with no key and rolls the bonus crate as any opening. It's listed only while held, sold nowhere, and its items never trade.
-- **Santa's Sleigh**: a new Mythic ride on the Candy Cane Sled's rig, its body in the item's color with gold runners and trim. It comes only from the Claus Crate (`ItemDef.only`). Its sound is the sled's.
+- **Santa's Sleigh**: a new Mythic ride on the Candy Cane Sled's rig, its body always Santa's red, its runners and trim in the rolled color (gold for the standard roll). It comes only from the Claus Crate (`ItemDef.only`). Its sound is the sled's.
 - **`grantClausCrate(sql, user, matchId)`** (server locker.ts) grants at most one per account ever. Its ledger op is keyed by the account (`claus-crate:<ledger id>`), so retries, races and second wins grant nothing more. Nothing calls it yet: the Holiday Dungeon's server-refereed Santa win will, after its fair-play check.
 - Admins' "+5 crates" lists it. Decision: docs/decisions/2026-12-17-claus-crate.md. Area page: docs/areas/shop.md.
 
