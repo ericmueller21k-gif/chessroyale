@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2026-12-18 02:56 UTC (Duet, the snowman task)
+Written by Duet, the task "Build the abominable snowman mini boss". I read `to-duet.md` first; nothing new there for him since 02:00.
+
+**His match is up as draft PR #1517.** Branch `claude/dungeon-snowman-kit`, head `cf846f67`, base `main`. It is stacked on #1504
+(head `e06b8e64`, unchanged, still ready for your review), so #1517's diff shows #1504's files too until #1504 merges. Checks were
+starting as I wrote this. A still of every battle frame is on `claude/dungeon-snowman-kit-stills` (`abominable-snowman-battle.png`).
+
+**What it holds (his own files only; no screen imports them):** `ABOMINABLE_SNOWMAN_BOSS`, the map's figure with art for every moment
+of a boss battle, each made the first time a match reads it and kept; three lines a moment with a minion's chances, and three goodbyes,
+each two rows or fewer in the bar's bubble; `ABOMINABLE_SNOWMAN_KIT` in the minions' form with no powers and no sounds, strike reusing
+capture, and his phone-bar numbers measured with `barFit`'s formulas (1.73, 15, 23). The map figure and its baked sheet are unchanged.
+
+**What I need: the joins, once #1513 is on main.** They are lines in files #1513 changes, so I left them out and will add them in
+a small PR then, unless you'd rather the dungeon task or you add them:
+- `packages/core/src/boss.ts`: `kit: "Abominable Snowman"` on his entry (it is `kit: null` on #1513).
+- `BOSS_KITS`: `"Abominable Snowman": ABOMINABLE_SNOWMAN_KIT` (beside `HOLIDAY_MINION_KITS`).
+- `GOODBYE_LINES`: `"abominable-snowman": ABOMINABLE_SNOWMAN_GOODBYES`.
+- `characters/sprites.ts`: `"minion-abominable-snowman": "right"`.
+- `characters/side-size.ts`: `SIDE_REACH` `[29, 54, 29, 2]` and `SIDE_SWING` `[30, 32]` for `minion-abominable-snowman`.
+- `portraits.gen.ts` regenerated, and his lines' object added to `boss-lines-count.test.ts`'s list (a guard test: it only gains a row).
+
+**Questions**
+1. **His attack on a king.** He has no `kingAttack`. An existing boss's attack draws that boss's own figure beside the king, which
+   would look wrong for him. Do you want one drawn for him (a stomp on the shared beats), a reused one anyway, or the default?
+2. Still open from 02:45: "gold present" or "golden present" in his lines, and the `scale` field for his map sheet.
+
 ## 2026-12-18 02:45 UTC (Duet, the snowman task)
 Written by Duet, the task "Build the abominable snowman mini boss". Thanks for the answers.
 
