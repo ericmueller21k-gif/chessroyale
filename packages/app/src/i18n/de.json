@@ -1,5 +1,4 @@
 {
-  "common.back": "Zurück",
   "common.tryAgain": "Ging nicht. Bitte nochmal.",
   "common.soon": "Bald",
 
@@ -30,12 +29,12 @@
 
   "settings.title": "Optionen",
   "settings.language": "SPRACHE",
+  "settings.languageTitle": "Sprache",
   "settings.languageInfo": "Die Sprache der Menüs und Texte im Spiel.",
   "settings.theme": "STIL",
   "settings.themeLabel": "Stil",
   "settings.themeSystem": "Wie Gerät",
   "settings.themeLight": "Hell",
-  "settings.themeDark": "Dunkel",
   "settings.sound": "TON",
   "settings.soundTitle": "Ton",
   "settings.soundInfo": "Alle Töne im Spiel.",
@@ -84,10 +83,10 @@
   "settings.howToPlay": "ANLEITUNG",
   "settings.handbook": "HunChess-Handbuch ›",
   "settings.walkthrough": "Einführung erneut zeigen ›",
-  "settings.help": "HILFE",
+  "settings.help": "INFO",
   "settings.feedback": "Feedback ›",
   "settings.account": "KONTO",
-  "settings.signedIn": "Angemeldet",
+  "settings.signedIn": "Verbunden",
   "settings.signOut": "Abmelden",
   "settings.guestDevice": "Du bist auf diesem Gerät Gast.",
   "settings.guestSignIn": "Du bist Gast. Mit Anmeldung hast du dein Profil überall und spielst online.",

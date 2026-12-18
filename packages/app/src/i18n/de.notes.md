@@ -41,21 +41,20 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | sign in / sign out | anmelden / abmelden | |
 | account | Konto | |
 | theme (light/dark) | Stil | "Design" is one letter too long for THEME. |
-| Light / Dark / Match device | Hell / Dunkel / Wie Gerät | |
+| Light / Dark / Match device | Hell / Dunkel / Wie Gerät | "Dunkel" waits for room: see below. |
 | sound | Ton | |
 | Auto chess | Autoschach | |
 | fair play | Fairplay | |
 | cheater | Betrüger | |
 | ban | Sperre | |
 
-## Keys longer than the English
+## Keys that don't fit
 
-No shorter German word says the same thing for these. Each is one or two letters over:
+The core's check counts characters and allows none over the English, so:
 
-- `common.back` "Zurück" (Back +2). Every German app says "Zurück"; an arrow alone would lose the word.
-- `settings.themeDark` "Dunkel" (Dark +2). The German word for a dark theme.
-- `settings.help` "HILFE" (HELP +1). A capitals heading; "INFO" would fit but means something else.
-- `settings.signedIn` "Angemeldet" (Signed in +1). "Eingeloggt" is the same length.
-
-If the guard test finds one of them wider than its English box, the core can give that box room for its longest language, or we
-pick a shorter label there.
+- `common.back` (Back, 4): left out, so it shows "Back". The German word is "Zurück" (6), and no shorter one means the same. Fix: give
+  the back button room for 6 characters, or make it an arrow with "Zurück" as its label for screen readers.
+- `settings.themeDark` (Dark, 4): left out, so it shows "Dark" beside "Hell". The German word is "Dunkel" (6). Fix: let the three theme
+  buttons share one width (German's three, "Wie Gerät", "Hell" and "Dunkel", are shorter in total than English's), then add "Dunkel".
+- `settings.help` (HELP, 4): "INFO". "HILFE" is 5. INFO reads naturally above the Feedback link.
+- `settings.signedIn` (Signed in, 9): "Verbunden" ("connected"), above "Google · your email". "Angemeldet" is 10.
