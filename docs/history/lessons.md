@@ -1713,3 +1713,13 @@ waited for the page, so it saw where a single frame afterward had put the pawn. 
 `e2e/profile.spec.ts:221` (main, Dec 18) couldn't tap a bot's name in a crowd match's Leaderboard sheet: the board took the tap. #1490 had
 put a `clip-path` on the crowd's mini tower to round its foot, and the sheet opens inside the mini tower, so the clip cut the fixed sheet
 down to the tower's own box (`docs/decisions/2026-12-18-crowd-leaderboard-clip.md`).
+
+## The final's vote card grew as the bots picked (Dec 18, 2026)
+
+`e2e/squads-play.spec.ts:172` passed only on its retry in main's run on d45ec7ab and flaked on #1505 the same day: `copies: false` at
+768 × 1024. A teammate's row is 17 px while they think and 30 px once their pick brings a Copy button, so the vote card grew 39 px as the
+three bots picked. The Dec 17 fit was sized and checked with whatever picks were in when the first Copy showed, usually one. With all
+three in, Lock in was 11 px below a 360 × 640 phone's foot and the last Copy 6 px below an upright tablet's; the check failed only when
+the bots happened to pick fast. Locally it passed 20 of 20 until the test waited for all three picks, then failed every time. Each
+teammate's row is now a Copy's height from the start, the final's board is sized for that card (also on an upright tablet, where no
+Classic rule had sized it), and the spec checks that Lock in holds its place as picks arrive (`docs/decisions/2026-12-18-squads-final-card-holds.md`).
