@@ -12,11 +12,27 @@ cd "$(dirname "$0")/../.."
 : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN to a token with Workers Scripts, D1 and Account Analytics edit rights (DEPLOY.md, Load testing)}"
 CFG=wrangler.staging.jsonc
 STATE=.wrangler/staging.env
+WORKER=chessroyale-staging
 mkdir -p .wrangler
 
-# Whether the staging Worker still answers as HunChess (its /api/status JSON): a deleted Worker's workers.dev address doesn't.
-answers() {
-  curl -s --max-time 10 "$1/api/status" 2>/dev/null | grep -q '"paused"'
+# The HTTP status the address answers /api/status with ("000" for no answer), with the Access headers when they're set, as
+# run.ts --access sends them. Redirects aren't followed, so an Access login page reads as 302.
+status_of() {
+  local h=()
+  if [ -n "${CF_ACCESS_CLIENT_ID:-}" ] && [ -n "${CF_ACCESS_CLIENT_SECRET:-}" ]; then
+    h=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+  fi
+  curl -s -o /dev/null --max-time 10 -w '%{http_code}' ${h[@]+"${h[@]}"} "$1/api/status" 2>/dev/null || true
+}
+
+# Whether the staging Worker is gone, by a positive sign only. The main check is wrangler saying it doesn't exist (the API's
+# code 10007). When wrangler can't say (no network, a token without the right), the saved address must answer 404. A timeout,
+# a DNS failure, a proxy's refusal or an Access login page proves nothing.
+worker_gone() {
+  local out
+  if out=$(npx wrangler deployments list --name "$WORKER" 2>&1); then return 1; fi
+  if grep -qE '\[code: 10007\]|Worker does not exist' <<<"$out"; then return 0; fi
+  [ -n "${1:-}" ] && [ "$(status_of "$1")" = 404 ]
 }
 
 d1_id() {
@@ -64,17 +80,23 @@ case "${1:-}" in
       source "$STATE"
       url=$STAGING_URL
     fi
-    # (wrangler delete can print an error after the Worker is gone, e.g. listing KV namespaces the token can't read, so what's
-    # checked below is whether the Worker and the database are really gone.)
-    npx wrangler delete -c "$CFG" --env staging --force || true
+    # (The Worker by its staging config, or by its name when the config is gone, e.g. after a restart. wrangler delete can fail
+    # when there's nothing left to delete, or print an error after the Worker is gone (listing KV namespaces the token can't
+    # read), so what's checked below is whether the Worker and the database are really gone.)
+    if [ -f "$CFG" ]; then
+      npx wrangler delete -c "$CFG" --env staging --force || true
+    else
+      npx wrangler delete --name "$WORKER" --force || true
+    fi
     npx wrangler d1 delete hunchess-staging -y || true
     left=()
-    if [ -n "$url" ]; then
-      for _ in 1 2 3 4 5 6; do answers "$url" || break; sleep 5; done
-      if answers "$url"; then left+=("the Worker still answers at $url"); fi
-    else
-      left+=("no saved address ($STATE), so the Worker couldn't be checked")
-    fi
+    gone=""
+    for _ in 1 2 3 4 5 6; do
+      if worker_gone "$url"; then gone=1; break; fi
+      sleep 5
+    done
+    if [ -z "$gone" ] && [ -n "$url" ]; then left+=("the Worker $WORKER isn't shown gone: wrangler still lists it or couldn't say, and $url didn't answer 404")
+    elif [ -z "$gone" ]; then left+=("the Worker $WORKER isn't shown gone: wrangler still lists it or couldn't say, and there's no saved address ($STATE) to try"); fi
     dbs=$(npx wrangler d1 list --json 2>/dev/null) || dbs=""
     if [ -z "$dbs" ]; then left+=("D1's databases couldn't be listed, so the database couldn't be checked")
     elif grep -q '"hunchess-staging"' <<<"$dbs"; then left+=("the D1 database hunchess-staging is still listed"); fi
@@ -84,7 +106,7 @@ case "${1:-}" in
       exit 1
     fi
     rm -f "$STATE" "$CFG"
-    echo "Staging deleted and checked: the Worker no longer answers and the database is gone."
+    echo "Staging deleted and checked: the Worker and the database are gone."
     ;;
   *)
     sed -n '2,9p' "$0"

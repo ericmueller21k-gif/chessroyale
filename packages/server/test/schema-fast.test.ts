@@ -29,7 +29,8 @@ function countingD1(inner: D1Database, counts: Counts, fakes: Fakes = {}): D1Dat
   const check = (q: string) => {
     const no = d1Refuses(q);
     if (no) throw new Error(`D1_ERROR: ${no}`);
-    if (fakes.refuse?.(q)) throw new Error(fakes.error ?? `refused: ${q.slice(0, 60)}`);
+    // (A refused statement, as D1 words one: SQLite's code at the end.)
+    if (fakes.refuse?.(q)) throw new Error(fakes.error ?? `D1_ERROR: refused: ${q.slice(0, 60)}: SQLITE_ERROR`);
   };
   type Wrapped = { inner: D1PreparedStatement; sql: string };
   const wrap = (q: string, s: D1PreparedStatement) =>
@@ -246,8 +247,10 @@ describe("the schema run's statements: the same schema and rows as one at a time
 
 /** What D1 answers when it throttles a database (staging, Dec 17: reports/load/staging-1000-dec.md). */
 const OVERLOADED = "D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.";
+/** What D1 answers when it resets a database (its code updated): no statement refused either. */
+const RESET = "D1_ERROR: D1 DB reset because its code was updated.";
 
-describe("an overloaded D1: the schema run adds no work (the Dec 17 load test's item 1)", () => {
+describe("an overloaded D1: the schema run adds no work (the Dec 17 load test's item 1); a fallback runs only on a refused statement", () => {
   it("the version read overloaded on a current database: the request fails in that one round trip, with no schema batch", async () => {
     const db = await current();
     const key = {};
@@ -281,6 +284,32 @@ describe("an overloaded D1: the schema run adds no work (the Dec 17 load test's 
     const { sql, counts } = counted(db, { refuse: (q) => q.includes("pragma_table_info"), error: OVERLOADED });
     await expect(ensureSchema(sql, {})).rejects.toThrow(/overloaded/);
     expect(counts.trips).toBe(3);
+  });
+
+  it.each([
+    ["overloaded", OVERLOADED],
+    ["reset", RESET],
+  ])("the ledger's triggers one at a time %s (after the batch refused them): the run fails, the version stays, and the next run makes them", async (_, error) => {
+    // (Review of #1505: a trigger's failure was logged and the version written, so the triggers were never made again.)
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const want = await current();
+    const db = await lessOneColumn();
+    db.db.exec("DROP TRIGGER ledger_no_update; DROP TRIGGER ledger_no_delete");
+    let down = true;
+    const fakes: Fakes = {
+      // (The batch with the triggers refused as a statement, as D1 words it; then D1 itself fails each trigger's own run.)
+      beforeBatch: (sqls) => {
+        if (sqls.some((s) => s.startsWith("CREATE TRIGGER"))) throw new Error("D1_ERROR: refused: CREATE TRIGGER: SQLITE_ERROR");
+      },
+      refuse: (q) => down && q.startsWith("CREATE TRIGGER"),
+      error,
+    };
+    await expect(ensureSchema(counted(db, fakes).sql, {})).rejects.toThrow(error);
+    expect(versionOf(db)).toBe("older");
+    down = false;
+    await ensureSchema(counted(db, fakes).sql, {});
+    expect(schemaOf(db)).toEqual(schemaOf(want));
+    expect(versionOf(db)).toBe(schemaParts.version);
   });
 });
 
