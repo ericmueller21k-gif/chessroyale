@@ -52,6 +52,17 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | Vibration | Вибро | as phones' own settings say it; "Вибрация" is wider |
 | Play with friends (menu) | С друзьями | |
 | Quick board jump | Сразу к доске | |
+| party | пати (feminine: "твоя пати") | the gamer word; short |
+| Solo | Соло | |
+| Classic (the mode) | Классика | "Классика · на {size}" avoids the number's case ("64 игрока", "100 игроков") |
+| Crowd | Толпа | "Толпа · 50 v 50", kept like "1 V 1" |
+| Find match | Искать | "Найти матч" is wider than "Find match" |
+| Cancel (the search) | Стоп | "Отмена" is wider |
+| invite | звать / позвать | |
+| real players | люди | "людей меньше {n}" |
+| bots | боты | " · 0 ботов" for "Bots off" |
+| Handbook contents | Разделы | "Содержание" and "Оглавление" don't fit |
+| Privacy policy / Terms of service | Приватность / Условия | |
 
 ## Keys that don't fit
 
@@ -71,7 +82,7 @@ Cyrillic letters run wider than Latin ones (ж, ш, ы and ю against i, l, t an
 wider. In the same font (Inter, 14 px), the widest lines were reworded on Dec 18 until most are within a few percent of the English.
 Checked with the languages guard forcing one font on both languages (a local run, Dec 18): only three side-menu labels stay
 wider, because Russian has no narrower word for them: Профиль (68 px against Profile's 47), Ивенты (57 against 49) and
-Босс-битва (86 against 81). Ждём and В системе are wider too, but they don't show on Settings yet. The headings in capitals are wider too, but they sit in full-width rows.
+Босс-битва (86 against 81). Ждём, В системе and, in the queue, Уйти, Соло and Ты в очереди are a few pixels wider too; there is no narrower word. The headings in capitals are wider too, but they sit in full-width rows.
 
 The front door's font, Archivo (`public/fonts/archivo.woff2`), has no Cyrillic letters, so every Russian line falls back to the
 system font, which has taller lines. Until the game ships a Cyrillic face with Archivo's sizes, `e2e/languages.spec.ts` fails for
