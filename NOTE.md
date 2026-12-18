@@ -5,6 +5,7 @@ plan says his design goes to Eric before his art is built.
 
 What it shows:
 - Santa standing, his bag over his shoulder: frame 116 x 108, about 82 px to the top of his hat (the God King's height, wider).
+- His belt buckle carries a plain black king's crown, only its top, short and wide (Eric's change, Dec 18; it replaced a letter C).
 - His landing, as he drops from the tree in his entrance.
 - The missing piece: the bag set down at his front, he reaches in, finds a piece and throws it.
 - Naughty and nice: the red hat and the black cap on two of his pawns, each with a small face.
