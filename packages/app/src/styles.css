@@ -16125,6 +16125,11 @@ button.fd-seat {
   .fd-root.framed .fd-profile > .fd-page-head {
     grid-column: 1 / -1;
   }
+  /* (While it loads: the page's own column, so the loading view is centered under the head, Dec 17.) */
+  .fd-root.framed .fd-profile:has(> .page-loading) {
+    display: flex;
+    align-items: stretch;
+  }
   .fd-root.framed .fd-profile-col {
     display: flex;
     flex-direction: column;
@@ -22103,6 +22108,16 @@ button.sq-tiny {
 .sq-results {
   gap: 12px;
 }
+/* "You resigned" (Dec 17): its record's line and the stand-in under it share one cell, and what's still to come holds its room. */
+.sq-resigned-line {
+  display: grid;
+}
+.sq-resigned-line > * {
+  grid-area: 1 / 1;
+}
+.sq-resigned .sq-hold {
+  visibility: hidden;
+}
 .sq-places {
   list-style: none;
   margin: 0;
@@ -22132,6 +22147,21 @@ button.sq-tiny {
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+/*
+ * The waiting room's box (Dec 17, the playtest's item 5): the seats and the squads drawn in one cell, the one not in use hidden, so the box is
+ * the larger of the two from the first frame and Exit never moves when the squads form (Eric's rule: nothing shifts). Each is centered in it.
+ */
+.sq-room {
+  display: grid;
+}
+.sq-room > * {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.sq-room.formed > .sq-seats,
+.sq-room:not(.formed) > .sq-squads-grid {
+  visibility: hidden;
 }
 /* The waiting room: the squads once formed. */
 .sq-squads-grid {
@@ -22163,8 +22193,26 @@ button.sq-tiny {
   outline-offset: 1px;
   border-radius: 6px;
 }
+/*
+ * A computer's lobby (the home frame, 1024 px and up): the box is the seats' cell of the queue's grid, as wide as its column, on the panel;
+ * the seats keep their width inside it (--q-grid), and the squads use the whole width, four across (until Dec 17 they had no cell of their
+ * own and were squeezed into your seat's card's width, about 340 px at 1366).
+ */
 @media (min-width: 1024px) {
-  .sq-squads-grid {
+  .fd-root.framed .fd-home .fd-queue .sq-room {
+    grid-area: seats;
+    min-width: 0;
+    background: var(--fd-panel);
+    border-radius: 22px;
+    padding: 14px;
+  }
+  .fd-root.framed .fd-home .fd-queue .sq-room > .fd-seats {
+    grid-area: 1 / 1;
+    width: min(100%, calc(var(--q-grid) - 28px));
+    padding: 0;
+    background: none;
+  }
+  .fd-root.framed .fd-home .fd-queue .sq-squads-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -34647,4 +34695,36 @@ body:has(.lp) {
     /* (Stacked, one over the other, in the room between him and the board: a row of two reached back over his figure. Eric, Nov 27.) */
     flex-direction: column-reverse;
   }
+}
+
+/* -- The loading view (components/PageLoading.tsx, Eric, Dec 17): the logo and "Loading…" centered in a page's content area, on the
+   page's own background (no fill of its own), hidden for its first moments so a fast load never flashes it. -- */
+.page-loading {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px 16px;
+  background: none;
+  text-align: center;
+  visibility: hidden;
+}
+.page-loading.shown {
+  visibility: visible;
+}
+.page-loading .fd-logo {
+  font-size: clamp(28px, 7vw, 40px);
+}
+.page-loading-line {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fd-sub);
+}
+/* (A list that holds it fills its column, so the view is centered in the content area: the Weekly Cup's Past winners.) */
+.ev-list:has(> .page-loading) {
+  flex: 1;
 }

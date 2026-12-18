@@ -4155,6 +4155,11 @@ export const FRONT_DOOR = {
   loadBarAfterMs: 2_000,
   /** No step done for this long: the bar's line says so, with "Try again" (a reload), never an endless bar. */
   loadBarStallMs: 20_000,
+  /**
+   * The loading view (Eric, Dec 17: "the HunChess logo, and underneath it 'Loading…', on any page as it's loading"): a menu page whose
+   * content isn't here yet shows it in its content area, on its own background, once it has waited this long (a fast load never flashes it).
+   */
+  loadingViewAfterMs: 200,
 } as const;
 
 /**
