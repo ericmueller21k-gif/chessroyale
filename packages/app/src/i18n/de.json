@@ -89,7 +89,7 @@
   "settings.musicOff": "Für Musik den Ton einschalten.",
   "settings.musicInfo": "Die Musik jedes Bosses im Kampf.",
   "settings.vibration": "Vibration",
-  "settings.vibrationInfo": "Ein leichter Tick beim Ziehen einer Figur und Summen bei manchen Bossmomenten.",
+  "settings.vibrationInfo": "Ein leichter Tick beim Ziehen und ein Summen bei Bossmomenten.",
   "settings.moveSound": "Zugton",
   "settings.moveSoundInfo": "Der Ton einer landenden Figur. Tippe auf {play} zum Anhören.",
   "settings.captureSound": "Schlagton",
