@@ -1051,24 +1051,23 @@ const haul: Anim = lazyAnim(() => (() => {
 
 
 /**
- * His move ("Giddy-up."; Dec 18: he stood in his idle as he moved): he looks to our right, toward the board, and waves the piece on
- * twice with his coil hand, the coil swinging; on the second wave he clicks a spur down (cue `jingle`, a glint off it); then he looks
- * back and spins on into his idle. The loop spins the whole time. Made last, after every other animation, so their frames stay as
- * they were (the parts are cached by the first frame that makes them).
+ * His move ("Giddy-up."; Dec 18: he stood in his idle as he moved): looking at the board as drawn (every place turns him to face it),
+ * he leans toward it and pumps his coil fist twice, the coil swinging; on the second pump he clicks a spur down (cue `jingle`, a
+ * glint off it); then he spins on into his idle. The loop spins the whole time. Made last, after every other animation, so their
+ * frames stay as they were (the parts are cached by the first frame that makes them).
  */
-const WAVE_UP = { fistR: [62, 37] as Pt, elbowR: [58, 40.5] as Pt };
-const WAVE_OUT = { fistR: [65, 41] as Pt, elbowR: [59, 43] as Pt };
+const PUMP_LOW = { fistR: [62, 37] as Pt, elbowR: [58, 40.5] as Pt };
+const PUMP_HIGH = { fistR: [61, 32] as Pt, elbowR: [58, 38.5] as Pt };
 const move: Anim = lazyAnim(() => (() => {
   const frames: Frame[] = [];
   let s = 0;
   const F = (ms: number, p: PigPose, extra: Partial<Frame> = {}) => frames.push(f(ms, { spin: s++ % 8, ...p }, extra));
-  const R = { look: "right" as const };
-  F(80, { mood: "sneer", ...R });
-  F(80, { mood: "fierce", ...R, ...WAVE_UP, coil: -1 });
-  F(90, { mood: "fierce", ...R, ...WAVE_OUT, coil: 1, lean: 1 });
-  F(80, { mood: "sneer", ...R, ...WAVE_UP, coil: -1, feet: { r: [0, -2] } });
-  F(110, { mood: "smug", ...R, ...WAVE_OUT, coil: 1, lean: 1, bob: 1 }, { cue: "jingle", specks: glint(SPUR_R, true) });
-  F(100, { mood: "smug", ...R, ...WAVE_OUT, lean: 1 }, { specks: glint(SPUR_R, false) });
+  F(80, { mood: "sneer", lean: -1 });
+  F(80, { mood: "fierce", lean: -1, ...PUMP_LOW, coil: -1 });
+  F(90, { mood: "wild", lean: -1, headDy: -1, ...PUMP_HIGH, coil: 1 });
+  F(80, { mood: "fierce", lean: -1, ...PUMP_LOW, coil: -1, feet: { r: [0, -2] } });
+  F(110, { mood: "laugh", lean: -1, headDy: -1, bob: 1, ...PUMP_HIGH, coil: 1 }, { cue: "jingle", specks: glint(SPUR_R, true) });
+  F(100, { mood: "smug", ...PUMP_LOW }, { specks: glint(SPUR_R, false) });
   while (s % 8) F(85, { mood: "smug" });
   return { loop: false, frames };
 })());

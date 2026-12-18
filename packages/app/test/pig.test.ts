@@ -146,7 +146,7 @@ describe("Wrangler, the cowboy pig", () => {
 });
 
 describe("his moments' animations", () => {
-  it("moves with his own animation (Dec 18: he stood in his idle): a wave toward the board and a spur's jingle, then back into his idle", () => {
+  it("moves with his own animation (Dec 18: he stood in his idle): his coil fist pumped and a spur's jingle, then back into his idle", () => {
     const name = kit.anims.move ?? "move";
     expect(name).toBe("move");
     const move = PIG.anims[name]!;

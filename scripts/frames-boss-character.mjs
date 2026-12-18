@@ -29,7 +29,7 @@ mkdirSync(outDir, { recursive: true });
 const server = await createServer({ root: "packages/app", configFile: "packages/app/vite.config.ts", server: { port: 5196, strictPort: false, fs: { allow: [resolve(".")] } }, logLevel: "error" });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 
 async function run(name, context) {
   const p = await browser.newPage(context);
