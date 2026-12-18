@@ -7151,14 +7151,14 @@ body:has(.gk-command) > .dk-plus {
 .shop-cards-room {
   container: shop-cards / inline-size;
 }
-/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
-   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
-   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+/* (Six a row on a computer where the cards' room is 540 px or more (five until the Spring Crate's card, Dec 17), the key's card with the
+   crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Its art, words,
+   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   @container shop-cards (min-width: 540px) {
     .shop-cards {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
     }
     .shop-cards .shop-card {
       padding: 24px 5px 10px;
@@ -7168,7 +7168,7 @@ body:has(.gk-command) > .dk-plus {
       height: 74px;
     }
     .shop-cards .shop-card strong {
-      font-size: 15px;
+      font-size: 14px;
     }
     .shop-cards .shop-card-line {
       font-size: 12px;
@@ -9272,6 +9272,10 @@ body:has(.gk-command) > .dk-plus {
 .crate-series {
   display: block;
 }
+/* (Under a title, whose lines touch (line-height 1): room for the name's descenders, the "g" of "Spring" under "#1". Dec 17.) */
+.ff-title .crate-series {
+  margin-top: 4px;
+}
 .crate-row-text strong {
   font-family: "Press Start 2P", ui-monospace, monospace;
   font-size: 11px;
@@ -10513,7 +10517,8 @@ body:has(.gk-command) > .dk-plus {
 .ia-mote,
 .ia-pop,
 .ia-confetti,
-.ia-puff {
+.ia-puff,
+.ia-squirt {
   opacity: 0;
 }
 /* The Candy Cane's strand: at rest its dash sits past the path's end, unseen (pathLength 100). */
@@ -10574,6 +10579,14 @@ body:has(.gk-command) > .dk-plus {
   }
   .ia-live .ia-puff {
     animation: ia-puff 7s ease-out infinite;
+  }
+  /* Rabbit in a Hat: the rabbit ducks into the hat and pops back up (7 s). */
+  .ia-live .ia-peek {
+    animation: ia-peek 7s ease-in-out infinite;
+  }
+  /* Puddles' Watering Hose: three drops squirt from the nozzle and fall away (8 s, at rest for the first 6). */
+  .ia-live .ia-squirt {
+    animation: ia-squirt 8s ease-out infinite;
   }
 }
 /* The Gift-Wrap Tube's twist (Eric, Nov 27: "like a barber shop pole"): its stripes scroll up it, one cell (TUBE_TWIST: two turns, 27.6
@@ -10732,6 +10745,41 @@ body:has(.gk-command) > .dk-plus {
   58%,
   100% {
     transform: rotate(180deg);
+  }
+}
+@keyframes ia-peek {
+  0%,
+  70%,
+  92%,
+  100% {
+    transform: translateY(0);
+  }
+  75%,
+  84% {
+    transform: translateY(8px);
+  }
+  88% {
+    transform: translateY(-1.2px);
+  }
+}
+@keyframes ia-squirt {
+  0%,
+  78% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 0.5)) scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 1.4), calc(var(--dy) * 0.3)) scale(0.8);
   }
 }
 @keyframes ia-puff {
@@ -15095,6 +15143,16 @@ a.fd-row-link {
   flex: none;
   min-width: 110px;
 }
+/* (A 360 px phone: "Keep me in the queue" whole, the Dec 17 playtest read "Keep me in the que…".) */
+@media (max-width: 379px) {
+  .fd-keep {
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .fd-exit-row .fd-exit {
+    min-width: 92px;
+  }
+}
 /*
  * A phone's queue fits a common phone (390 x 664, 375 x 667) with the count, the grid and Cancel in view: your seat is
  * one line under the grid (your pawn is the gold-ringed one), and the lobby's chat goes under Cancel, filling the rest
@@ -15129,6 +15187,18 @@ a.fd-row-link {
   .fd-seat {
     aspect-ratio: 4 / 3;
   }
+  /* (Dec 17 playtest: 360 × 640 still scrolled 43 px and 900 × 700 133 px.) Tighter gaps, a chat of one whole line at the least,
+     and the grid no wider than the height left for it: the rest of the page takes about 414 px. */
+  .fd-page.fd-queue {
+    gap: 8px;
+    padding-top: calc(env(safe-area-inset-top) + 12px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+  .fd-queue .fd-seats {
+    width: min(100%, calc((var(--app-h) - 414px) * 4 / 3));
+    margin-inline: auto;
+  }
+
   .fd-seat.empty::before,
   .fd-seat.pop::before {
     width: auto;
@@ -15139,13 +15209,26 @@ a.fd-row-link {
     aspect-ratio: 1;
   }
 }
+/* (The room the rest of the page leaves, never its content's: the box doesn't grow when the quick lines open.) */
 .fd-queue-chat {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 150px;
   display: flex;
   flex-direction: column;
 }
 .fd-queue-chat:empty {
   display: none;
+}
+/* (A short screen: one size, so the "Unranked" line that comes with the bots moves the box without resizing it.) */
+@media (max-width: 1023px) and (max-height: 799px) {
+  .fd-queue-chat {
+    flex: none;
+    height: 124px;
+    min-height: 0;
+  }
+  .fd-queue-chat .qchat-lobby .qfeed-wrap {
+    min-height: 28px;
+  }
 }
 /* An empty seat's dot stays until its pawn pops in, then fades. */
 .fd-seat.pop::before {
@@ -16033,6 +16116,20 @@ button.fd-seat {
   .fd-root.framed .fd-home.queueing .fd-wait-side .fd-hero-sub {
     font-size: 13px;
   }
+  /* "View profile" on a line of its own under your name and rank, at the card's right (the Dec 17 playtest: out of the flow, it was
+     drawn over "50 v 50 · Unranked"). Its 40 px tap box overlaps the card's padding, so the card grows only by the words' line. */
+  .fd-root.framed .fd-home.queueing .fd-wait-side > .fd-hero {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .fd-root.framed .fd-home.queueing .fd-wait-side .fd-hero-profile {
+    position: static;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    min-height: 40px;
+    margin: -8px -4px -12px 0;
+    font-size: 14px;
+  }
   .fd-root.framed .fd-home .fd-queue {
     --q-grid: min(100%, calc(var(--app-h) - 320px));
   }
@@ -16145,7 +16242,7 @@ button.fd-seat {
 }
 /* The lobby's chat, under your card (it fills the rest of the column; under the lobby below 1280 px). */
 .fd-wait-chat {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 280px;
   display: flex;
   flex-direction: column;
@@ -16749,6 +16846,12 @@ img.qicon {
   flex: none;
   height: 132px;
 }
+/* (Its options and "chat off" fill the feed's and buttons' place: QuickChat.tsx holds the box's height while they show. This is
+   their room if they're already open when the page draws.) */
+.qchat-page > .qoptions,
+.qchat-page > .qoff {
+  min-height: 172px;
+}
 :root[data-theme="light"] .qchat-page {
   --qc-bg: var(--surface);
   --qc-head: var(--surface-2);
@@ -16815,14 +16918,17 @@ img.qicon {
   flex: none;
   font-size: 13px;
 }
+/* (Two lines where the header is narrow, as in a computer's queue column: the Dec 17 playtest found it cut at 280 px.) */
 .qhead-sub {
   min-width: 0;
   margin-left: 8px;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--qc-muted);
   font-size: 11px;
+  line-height: 12px;
 }
 .qchat-lobby .qhead-btn {
   color: var(--qc-muted);
@@ -16840,6 +16946,21 @@ img.qicon {
 .qchat-lobby .qfeed-wrap {
   flex: 1 1 0;
   min-height: calc(var(--lines, 2) * 23px + 5px);
+}
+/* The quick lines open inside the box, which keeps its size (the Dec 17 playtest: they grew it from 183 to 312 px on a phone and
+   pushed the page past the screen). They take the feed's room and scroll if they need more. */
+.qchat-lobby .qtype {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.qchat-lobby .qtype > .qbuttons {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.qchat-lobby:has(.qtype > .qbuttons) .qfeed-wrap {
+  min-height: 0;
 }
 /* A private lobby (screens/Lobby.tsx): a box of its own under the players. */
 .lobby-chat-box {
@@ -21017,7 +21138,8 @@ img.qicon {
     padding: 1px 2px 2px;
   }
 }
-@media (min-width: 1100px) and (min-height: 600px) {
+/* (Where Squads' frame has the standings' column: SQ_SIDE, board-size.css "Squads' frame".) */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 684px)) {
   .sq-arena .sq-strip {
     display: none;
   }
@@ -21435,6 +21557,11 @@ button.sq-tiny {
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
   .sq-boards {
     --col: 560px;
+  }
+  /* (A Relay's four matches on one line, Dec 17: at 768 × 1024 they wrapped three and one, and the turn order under the board got 77 px,
+     4 of its 8 rows. Each a little smaller where the window is too narrow for four at the phone's size; the board keeps its size.) */
+  .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
+    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 72px) / 12));
   }
 }
 .sq-clockline {
@@ -22494,12 +22621,22 @@ button.sq-tiny {
     grid-row: 2;
   }
   /* (The strip over the panel, Dec 11: under it, it jumped 94 px each half as the panel swapped the rules line for your duty card.
-     From 1100 px the strip gives way to the standings' column; the panel stays the column's top there.) */
+     Where the standings have their column (SQ_SIDE) the strip gives way to it.) */
   .screen.game.sq-game .sq-strip {
     grid-column: 2;
     grid-row: 3;
     align-self: start;
     margin-top: 24px;
+    /* (Two rows of four, Dec 17: eight across the column's 280 px set the names in 9 px type, "Kniq…".) */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .screen.game.sq-game .sq-strip-name {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .screen.game.sq-game .sq-strip-chip .sq-clock {
+    font-size: 12px;
   }
   .screen.game.sq-game .sq-panel {
     grid-column: 2;
@@ -29858,8 +29995,10 @@ body.mo-on .mm-scrim {
   }
 }
 .sq-to-row {
+  /* (The last move's column: room for the longest SAN, "exd8=Q+", in the widest of the system fonts.) */
+  --sq-move: 6.3em;
   display: grid;
-  grid-template-columns: 4px minmax(0, 1fr) auto 6.3em;
+  grid-template-columns: 4px minmax(0, 1fr) auto var(--sq-move);
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -29895,6 +30034,14 @@ body.mo-on .mm-scrim {
 }
 .sq-to-row.you .sq-to-name {
   font-weight: 800;
+}
+/* Your row: "You" always whole (Dec 17: a computer's column showed "Y…" beside "Your turn · play now"), its words in the rest. */
+.sq-to-row.you {
+  grid-template-columns: 4px max-content minmax(0, 1fr) var(--sq-move);
+}
+.sq-to-row.you .sq-to-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sq-to-row.shown {
   outline: 1.5px solid var(--accent);
@@ -29973,6 +30120,8 @@ body.mo-on .mm-scrim {
     padding: 4px;
   }
   .sq-to-row {
+    /* (14 px type: "exd8=Q+" is at most 5.34em wide, so the names get the rest.) */
+    --sq-move: 5.4em;
     font-size: 14px;
   }
   .sq-to-badge {
@@ -34944,6 +35093,152 @@ body:has(.lp) {
   }
 }
 
+/*
+ * Tap targets on a touch screen (the Dec 17 playtest: quick chat, emoji and Send were 30 px, the power-ups 26 to 30, the
+ * scoreboard's tabs 28 tall, Team / All 22, the chat's ⋯ 26 tall and the match's gear 36). About 40 px each, and nothing above
+ * them moves: the board keeps its size and place. The headers are 40 px tall (the box under the board gives the 12 px); the
+ * power-ups, Team / All and the gear keep their look and box with a 40 to 44 px tap box around them.
+ */
+@media (hover: none) {
+  .qtype-field {
+    height: 40px;
+  }
+  .qtype-emo,
+  .qtype-quick {
+    width: 40px;
+    height: 40px;
+  }
+  .qtype-send {
+    height: 40px;
+    padding: 0 12px;
+  }
+  .qhead,
+  .qchat-lobby .qhead,
+  .mini-tower-head,
+  .qhead-back {
+    height: 40px;
+  }
+  .qhead-btn,
+  .mini-tower-head .qhead-btn,
+  .qchat-lobby .qhead-btn,
+  .qchat-split .qhead-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .mini-tower-head .mini-pick {
+    min-width: 40px;
+  }
+  .mini-tower-toggle {
+    width: 44px;
+  }
+  .screen.game .mini-tower {
+    min-height: 40px;
+  }
+  .qto {
+    overflow: visible;
+  }
+  .qto button {
+    position: relative;
+    min-width: 40px;
+  }
+  .qto button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+  .qto button:last-child {
+    border-radius: 0 6px 6px 0;
+  }
+  .qto button::after,
+  .screen.game.crowd-50 .pu-dot::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 20px);
+    bottom: calc(50% - 20px);
+    left: 0;
+    right: 0;
+  }
+  /* (The power-ups' row and « » in a 50 v 50 only: the boss screens' rows are laid out to the pixel.) */
+  .screen.game.crowd-50 .pu-row {
+    gap: 14px;
+  }
+  .screen.game.crowd-50 .pu-dot {
+    position: relative;
+  }
+  .screen.game.crowd-50 .pu-dot::after {
+    left: calc(50% - 20px);
+    right: calc(50% - 20px);
+  }
+  /* (« » keep their 32 px box, a 40 px tap box around it: a 40 px box spilled 8 px out of the 50 v 50's middle box, Dec 18,
+     crowd-play.spec "the scoreboard never moves".) */
+  .screen.game.crowd-50 .history-nav > .nav-btn {
+    position: relative;
+  }
+  .screen.game.crowd-50 .history-nav > .nav-btn::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+}
+/* (The gear keeps its 36 px box, Eric's guard in match-menu.spec.ts; its tap box reaches 4 px past it.) */
+@media (hover: none) and (max-width: 899px) {
+  .screen.game .mm-more {
+    position: relative;
+  }
+  .screen.game .mm-more::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+}
+@media (hover: none) and (max-width: 359px) {
+  .qchat-tab .qhead .qhead-btn {
+    width: 28px;
+  }
+}
+/* A phone's 50 v 50 box (the scoreboard or the chat tab, KeptBox): one fixed size under the result line, so a 40 px header cost the
+   scoreboard its fourth row whenever a "⋯" gap or the cut line showed (panel.spec, "a phone's 50 v 50 box"). Its headers keep their
+   28 px look; each button's tap box is 40 px tall, reaching 12 px up over the line above the box (nothing there takes a tap but the
+   screen's skip). clip-path rounds the box's foot in place of overflow: hidden, which would cut those tap boxes off. */
+@media (hover: none) and (max-width: 899px) {
+  .screen.game.crowd-50 > .under-board.ub-tab > .mini-tower,
+  .screen.game.crowd-50 > .under-board.ub-tab > .qchat {
+    overflow: visible;
+    min-height: 28px;
+    clip-path: inset(-12px 0 0 0 round 0 0 10px 10px);
+  }
+  /* (A clip-path clips every child, a fixed one too: the full Leaderboard sheet opens inside the mini tower, so the clip is off while
+     it shows, Dec 18; profile.spec "in a match: a bot's name…" caught it.) */
+  .screen.game.crowd-50 > .under-board.ub-tab > .mini-tower:has(.tower-overlay) {
+    clip-path: none;
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead {
+    height: 28px;
+    border-radius: 10px 10px 0 0;
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead-btn,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead-back {
+    height: 28px;
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head > *,
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-pick,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead button {
+    position: relative;
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head button::after,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead button::after {
+    content: "";
+    position: absolute;
+    top: -12px;
+    bottom: 0;
+    left: 0;
+    right: 0;
+  }
+  /* (Team / All: 24 px, centered in the 28 px header.) */
+  .screen.game.crowd-50 > .under-board.ub-tab .qto button::after {
+    top: -14px;
+    bottom: -2px;
+  }
+}
 /* -- The loading view (components/PageLoading.tsx, Eric, Dec 17): the logo and "Loading…" centered in a page's content area, on the
    page's own background (no fill of its own), hidden for its first moments so a fast load never flashes it. -- */
 .page-loading {

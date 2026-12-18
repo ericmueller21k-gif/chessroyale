@@ -54,6 +54,7 @@ import {
   TIMEOUT_MOVE,
   BOSS_POWERS,
   ITEM_COLORS,
+  ownColorsLine,
   GUEST,
   LEAVES,
   LEAVING,
@@ -132,7 +133,7 @@ export interface HandbookSources {
    * The crates and the bundle the Shop sells for coins (Dec 13): their prices as the cards show them and the server charges them (core's
    * offerPrice), and what the Boss Crate and the bundle give with their odds, in the words their buy pop-ups show (core's offerLine).
    */
-  shopCrates: { winter: number; beta: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
+  shopCrates: { winter: number; beta: number; spring: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
   /** The quiet around an ultimate (BOSS_POWERS.ultQuiet): no other power of a boss's the turn before, during, and after it. */
@@ -174,6 +175,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   shopCrates: {
     winter: offerPrice("gift"),
     beta: offerPrice("beta"),
+    spring: offerPrice("spring"),
     boss: offerPrice("boss"),
     bundle: offerPrice("bundle"),
     bossLine: offerLine("boss"),
@@ -467,7 +469,12 @@ function crates(src: HandbookSources): HandbookSection {
   const bp = src.bossCratePrice;
   // (The Shop's crates for coins, Dec 13: each price, and the Boss Crate's and the bundle's odds as their pop-ups say them.)
   const S = src.shopCrates;
-  const series = S.winter === S.beta ? `A Winter Crate or a Beta Crate costs ${n(S.winter, "coin")}` : `A Winter Crate costs ${n(S.winter, "coin")} and a Beta Crate ${n(S.beta, "coin")}`;
+  const series =
+    S.winter === S.beta && S.beta === S.spring
+      ? `A Winter Crate, a Beta Crate or a Spring Crate costs ${n(S.winter, "coin")}`
+      : `A Winter Crate costs ${n(S.winter, "coin")}, a Beta Crate ${n(S.beta, "coin")} and a Spring Crate ${n(S.spring, "coin")}`;
+  // (Crates whose items are their own, Dec 17: the Spring Crate; and its Carrot Sword's own color odds.)
+  const only = src.crates.filter((c) => c.only).map((c) => `**The ${c.name.split(" · ")[0]}'s items** come from no other crate.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}`);
   // (The Mythic Crate: each item's share of its one spin, by tier, and its own prize's.)
   const my = src.mythicCrate;
   const myOdds = fischerOdds(my);
@@ -499,7 +506,7 @@ ${stripRows}
 **Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each as likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each as likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
-
+${only.map((line) => `\n${line}\n`).join("")}
 **Bonus crates:** ${bonusOddsLine(src.crateBonus)}
 
 | Color | Chance |

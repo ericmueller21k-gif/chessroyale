@@ -34,8 +34,14 @@ import { Glyph } from "./Glyph.tsx";
  * of the whole table), every board in the lobby as tiny boards, and the bracket.
  */
 
-/** Where the standings are a side panel (a computer); below it, a strip (a phone). The stylesheet's line too. */
-export const SIDE_PANEL = "(min-width: 1100px) and (min-height: 600px)";
+/**
+ * The standings' column beside Squads' frame on a computer (board-size.css, "Squads' frame", the same query): only where the frame's board
+ * is the window's height less 92 px with it, the width at least the height plus 684 px (the side menu's icons, the standings, the column's
+ * least, the gaps and edges take 776 px). Narrower, from 1100 px, the frame has no left column and the standings are the strip in the
+ * column, so the board never steps down as the window widens (Dec 18, docs/decisions/2026-12-18-squads-frame-narrow.md). A phone, a
+ * tablet upright and a window under 1100 px: the strip. A tablet on its side is the 1366 × 768 laptop's (the strip).
+ */
+export const SQ_SIDE = "(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 684px))";
 
 /** Now, every `ms` (the clocks: ten times a second, without redrawing the whole screen). */
 export function useNow(ms = 100, active = true): number {
@@ -182,7 +188,7 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
   const [open, setOpen] = useState(false);
   const lobby = client.lobby;
   // (Not where the side panel shows them: every Squads screen is in the arena, which has it there.)
-  const hidden = useMedia(SIDE_PANEL);
+  const hidden = useMedia(SQ_SIDE);
   const clocks = useClocks(client, !hidden);
   // (Escape closes the sheet as its ✕ does, as the gear's list and the party sheet do (the playtest's item 14, Dec 17). A layout effect, as
   // MatchMenu's: listening before the sheet can be seen, so an Escape pressed straight after the tap isn't lost.)
