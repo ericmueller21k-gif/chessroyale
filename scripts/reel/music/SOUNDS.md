@@ -1131,3 +1131,13 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   itself 2 dB under the bell and a struck voice at the same RMS reads quieter still. An answering voice goes level
   with the voice it answers: measure the two passages on the master, overall and in the band both voices live in.
 - Next, his to say: which of the four goes where (he means to use several through the song).
+- **His pick (Dec 18): the silver bells, everywhere.** "I think we need to go with the silver bells ... let's just do
+  a full replacement. Yeah, swap it out for the silver bells, and then I'm going to look at where we can add a
+  30-second sort of thing that layers maybe a bit more instrument for some of the pieces." The song's default is the
+  silver bells at the louder level he heard (the render is the same file as that clip's); the square, the piano and
+  the vibraphone are out of the code; the toy piano, the celesta and the wooden glockenspiel stay as options for the
+  section he means to add. Second go sent whole (2:50, -16.0 LUFS, peak -1.1). With the bells, the leads together sit
+  1 to 2.4 dB under the rhythm.
+- Liked so far in this song: the intro ("the best part": a crash ringing off, a glassy pad, wind, far sleigh bells,
+  sonar chimes, a few music-box notes: "this kind of darker winter vibe"); small silver bells struck twice like a
+  sleigh bell's pellet, as a second melodic voice.

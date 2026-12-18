@@ -19,27 +19,29 @@ and long; a second voice answering it and then joining it; a fast quiet arpeggio
 clangs in echo, wind sweeping across and sonar pings; the chords a bar each under the tunes, two bars each before.
 And his own asks. Holiday: the shaker is sleigh bells; a music box; a tower bell at the big turns; wind and ice.
 Not Ginger's (song_t.py: D minor, a sleigh's trot, hand bells, a hymn, a round, a freeze): another key, pace and
-beat, no hand bells, no choir, no round, no freeze, and tunes of other shapes. The answering voice is the square lead
-(the plan's is a synth brass: brass tunes have missed three times). Depth: two tunes, and they meet at the end.
+beat, no hand bells, no choir, no round, no freeze, and tunes of other shapes. The answering voice is small silver
+bells (the plan's is a synth brass, and brass tunes have missed three times; the first go's was the square lead,
+which he heard as "a synth, like classic video game ... that's got to go ... more bell sound, more like whimsical":
+of six voices tried in its place he chose the silver bells, twice as loud as first sent, level with the bell). Depth: two tunes, and they meet at the end.
 
 Written here: F sharp minor. The first tune's chords sit over a bass that stays on F sharp for two bars before it
 moves (F sharp minor with its ninth; E over F sharp; D with its seventh and ninth; B minor and C sharp with its
 fourth hanging). The bell's tune opens on a leap of a fifth to a held note. The second tune is a carol of its own in
 the same five notes (A, B, C sharp, E, F sharp), first over A major's warm chords on a music box, then, a minor third
-up with everything else, over the first tune's cold ones while the square plays the first tune under it.
+up with everything else, over the first tune's cold ones while the silver bells play the first tune under it.
 
   0:00  a crash and a tower bell ringing off; the pad, wind, far sleigh bells, sonar chimes, three notes of a music box
   0:14  the beat: kick and snare, sleigh bells on every 16th; the pad's chords two bars each
   0:27  the bass and the fast arpeggio come in
-  0:41  the bell's tune, four bars; the square answers, four; then both together
+  0:41  the bell's tune, four bars; the silver bells answer, four; then both together
   1:08  everything stops: low pulses, clangs in echo, wind, sonar pings, ice
-  1:22  the carol: a music box and the bell over warm chords, the square's long notes under it
+  1:22  the carol: a music box and the bell over warm chords, the silver bells' long notes under it
   1:49  the low pulses again, the pings closer and closer; a roll and a rise
-  2:03  a minor third up: the bell's tune with the square under it; then (2:16) the carol on top and the bell's tune
-        on the square under it
+  2:03  a minor third up: the bell's tune with the silver bells under it; then (2:16) the carol on top and the
+        bell's tune on the silver bells under it
   2:30  the bell alone with its tune, over chords stepping back down; the beat thinning
   2:43  clangs closer and closer, a roll, a rise: into the crash at the top
-  python3 song_aq.py <out.wav>
+  python3 song_aq.py <out.wav> [silver|toy|celesta|wood]
 """
 import sys
 
@@ -89,12 +91,12 @@ assert _b == BEATS
 # ---- the lines ----
 # The bell's tune: a leap of a fifth to a held note; the same leap going on up; and down to the second, left hanging.
 CALL = "F#5:1 C#6:2.5 B5:.5 | G#5:1.5 B5:.5 E5:2 | F#5:1 C#6:1.5 E6:1.5 | C#6:1 B5:1 G#5:2"
-CALL_LOW = "C#5:1 A5:2.5 G#5:.5 | E5:1.5 G#5:.5 B4:2 | D5:1 A5:1.5 C#6:1.5 | A5:1 F#5:1 E5:2"  # the square under it
-# The square's answer, climbing; and the second time, higher and home.
+CALL_LOW = "C#5:1 A5:2.5 G#5:.5 | E5:1.5 G#5:.5 B4:2 | D5:1 A5:1.5 C#6:1.5 | A5:1 F#5:1 E5:2"  # the silver bells under it
+# The silver bells' answer, climbing; and the second time, higher and home.
 ANSWER = "C#5:.5 E5:.5 F#5:1 A5:1.5 G#5:.5 | B5:1.5 A5:.5 G#5:1 E5:1 | F#5:.5 A5:.5 C#6:1 D6:1.5 C#6:.5 | B5:1 C#6:1 F#6:2"
 ANSWER_2 = "C#5:.5 E5:.5 F#5:1 A5:1.5 G#5:.5 | B5:1.5 C#6:.5 E6:1 C#6:1 | F#6:1.5 E6:.5 C#6:1 A5:1 | B5:1 G#5:1 F#5:2"
 OVER = "C#6:4 | B5:2 E6:2 | F#6:3 C#6:1 | B5:1 G#5:1 F#5:2"  # the bell's long notes over the answer
-# The carol, four phrases, all on A, B, C sharp, E and F sharp; and the square's long notes under each.
+# The carol, four phrases, all on A, B, C sharp, E and F sharp; and the silver bells' long notes under each.
 CAROL_T = ["A5:1.5 B5:.5 C#6:2 | E6:1 C#6:1 A5:2 | B5:1.5 A5:.5 F#5:1 A5:1 | B5:3 -:1",
            "A5:1.5 B5:.5 C#6:2 | E6:1 F#6:1 E6:2 | C#6:1.5 B5:.5 A5:1 F#5:1 | E5:2 G#5:2",
            "C#6:2 A5:1 C#6:1 | F#6:2.5 E6:.5 C#6:1 | E6:1.5 C#6:.5 A5:2 | B5:2 A5:1 B5:1",
@@ -112,26 +114,20 @@ ARP = (0, 1, 2, 3, 4, 3, 2, 1, 0, 2, 1, 3, 2, 4, 3, 1)
 PULSE = ((0, 0), (3, 0), (6, 0), (10, 12), (12, 7), (14, 10), (16, 0), (19, 0), (22, 0), (24, 3), (27, 5), (30, 7))  # the breakdown's two bars: step, half steps over F sharp
 
 
-# The voice that answers the bell and then plays under it. The first go's was the square lead; Eric: "more of like a
-# synth, like classic video game ... that's got to go ... more bell sound, more like whimsical ... even a piano ...
-# almost like bell, like a jingle bell, the piano, maybe even a glockenspiel, but more like almost like a wooden one
-# ... maybe just like a few originals". So it can be any of these, for him to pick by ear: how long each rings on
-# after its note is let go, and how loud it is made so that all sit where the square did (measured on the answer).
-SECOND = {"square": (0.0, 1.0), "piano": (0.9, 3.6), "toy": (1.0, 2.66), "celesta": (1.2, 2.0), "wood": (0.5, 4.0), "silver": (0.9, 4.0), "vibes": (1.2, 2.0)}
+# The voice that answers the bell and then plays under it: small silver bells, Eric's pick of six (above). The other
+# three he kept are still here, each as loud as the silver bells by its ringing (he means to use several through the
+# song): how long each rings on after its note is let go, and how loud it is made.
+SECOND = {"silver": (0.9, 4.0), "toy": (1.0, 2.66), "celesta": (1.2, 2.0), "wood": (0.5, 4.0)}
 
 
 def second_wave(x, kind, m, d, made):
-    """One note of that voice, its loudest point 1. "piano": a grand (song_ao.py's: three strings, overtones a little
-    sharp, the hammer an eighth along, a felt knock). "toy": a toy piano's metal rod (its overtones far up and off the
-    note) and the key's clack. "celesta": a metal bar under a felt hammer, nearly all its own note. "wood": a wooden
-    glockenspiel's bar, its second overtone tuned a twelfth up, a hard mallet, quick to die. "silver": a small silver
-    bell struck twice close together, as a sleigh bell's pellet does, its overtones bright and not agreeing. "vibes":
-    a vibraphone's bar, its motor turning (synth.py's)."""
-    if kind == "square":
-        return x.chip(m, d, 1.0)
+    """One note of that voice, its loudest point 1. "silver": a small silver bell struck twice close together, as a
+    sleigh bell's pellet does, its overtones bright and not agreeing. "toy": a toy piano's metal rod (its overtones
+    far up and off the note) and the key's clack. "celesta": a metal bar under a felt hammer, nearly all its own
+    note. "wood": a wooden glockenspiel's bar, its second overtone tuned a twelfth up, a hard mallet, quick to die."""
     if (kind, m) not in made:
         sr, tau = x.sr, 2 * np.pi
-        k = int((4.0 if kind == "piano" else 2.5) * sr)
+        k = int(2.5 * sr)
         t = np.arange(k) / sr
         f0 = x.hz(m)
         gen = np.random.default_rng(2000 + int(m))
@@ -145,36 +141,24 @@ def second_wave(x, kind, m, d, made):
             soft = np.convolve(gen.uniform(-1, 1, k + 2 * size), np.ones(size) / size, "same")[size : size + k]
             return soft / (np.sqrt(np.mean(soft**2)) + 1e-9) * 0.5 * np.exp(-t / secs)
 
-        if kind == "piano":
-            h = np.arange(1, int(np.clip(11000 / f0, 3, 40)) + 1)
-            sharp = np.sqrt(1 + min(0.006, 0.00028 * (f0 / 262) ** 1.3) * h * h)
-            loud = np.exp(-h * f0 / 2600) / h * (0.35 + 0.65 * np.abs(np.sin(np.pi * h / 8.3)))
-            last = 2.0 * (262 / f0) ** 0.6 / (1 + 0.12 * (h - 1))
-            fall = 0.6 * np.exp(-np.outer(5 / last, t)) + 0.4 * np.exp(-np.outer(1 / last, t))
-            w = np.zeros(k)
-            for off, share in ((0.0, 1.0), (-0.4, 0.7), (0.6, 0.5)):
-                w += share * (loud[:, None] * np.sin(np.outer(h * sharp, tau * f0 * 2 ** (off / 1200) * t) + (1.9 * h)[:, None]) * fall).sum(axis=0)
-            w = w / np.abs(w).max() + 0.16 * knock(0.008, 1800) + 0.06 * np.sin(tau * (70 + f0 / 6) * t) * np.exp(-t / 0.02)
-        elif kind == "toy":
-            w = ring([(1, 1.0, 0.8), (2.0, 0.1, 0.35), (6.27, 0.25, 0.1), (17.5, 0.05, 0.025)]) + 0.25 * knock(0.004, 5000)
-        elif kind == "celesta":
-            w = ring([(1, 1.0, 1.1), (2.76, 0.12, 0.14), (5.4, 0.04, 0.05)]) + 0.1 * knock(0.006, 1500)
-        elif kind == "wood":
-            w = ring([(1, 1.0, 0.26), (3, 0.4, 0.07), (6.1, 0.14, 0.025)]) + 0.3 * knock(0.004, 3500)
-        elif kind == "silver":
+        if kind == "silver":
             one = ring([(1, 1.0, 0.45), (2.0, 0.5, 0.3), (2.76, 0.4, 0.22), (4.1, 0.28, 0.14), (5.4, 0.22, 0.09), (8.9, 0.1, 0.05)]) * np.minimum(1, t / 0.001)
             late = int(0.022 * sr)
             w = one + 0.2 * knock(0.003, 9000)
             w[late:] += 0.6 * one[:-late]
+        elif kind == "toy":
+            w = ring([(1, 1.0, 0.8), (2.0, 0.1, 0.35), (6.27, 0.25, 0.1), (17.5, 0.05, 0.025)]) + 0.25 * knock(0.004, 5000)
+        elif kind == "celesta":
+            w = ring([(1, 1.0, 1.1), (2.76, 0.12, 0.14), (5.4, 0.04, 0.05)]) + 0.1 * knock(0.006, 1500)
         else:
-            w = np.pad(x.struck("vibes", m), (0, 0))[:k]
+            w = ring([(1, 1.0, 0.26), (3, 0.4, 0.07), (6.1, 0.14, 0.025)]) + 0.3 * knock(0.004, 3500)
         made[(kind, m)] = w / np.abs(w).max() * np.minimum(1, np.arange(len(w)) / (0.0015 * sr))
     w = made[(kind, m)]
     k = min(len(w), x.k(d) + int(SECOND[kind][0] * x.sr))
     return w[:k] * np.minimum(1, (k - 1 - np.arange(k)) / (0.25 * x.sr))
 
 
-def render(voice: str = "square") -> np.ndarray:
+def render(voice: str = "silver") -> np.ndarray:
     """The song (stereo, at the mix's own level). `voice`: which of SECOND answers the bell."""
     x = Mix(SECS, BEATS, os=2, seed=1218)
     put, sr = x.put, x.sr
@@ -295,9 +279,9 @@ def render(voice: str = "square") -> np.ndarray:
 
     rung = {}
 
-    def square(b, d, m, vol=0.12, pan=0.2):
-        """The answering voice (the square, or whichever of SECOND)."""
-        put("square", b, second_wave(x, voice, m, d, rung) * vol * SECOND[voice][1], pan)
+    def second(b, d, m, vol=0.12, pan=0.2):
+        """The answering voice (the silver bells, or whichever of SECOND)."""
+        put("second", b, second_wave(x, voice, m, d, rung) * vol * SECOND[voice][1], pan)
 
     def box(b, m, vol=0.06, pan=0.15):
         put("box", b, x.struck("box", m) * vol, pan)
@@ -403,9 +387,9 @@ def render(voice: str = "square") -> np.ndarray:
     for b, m in ((GROOVE + 6, 85), (GROOVE + 14.5, 88), (GROOVE + 22, 90), (GROOVE + 30, 85), (GROOVE + 31, 88)):
         ping(b, m, 0.08, 0.4)
     tower(TUNE, 42, 0.09), x.crash(TUNE, 0.14, 0.5, bus="crash")
-    line(TUNE, CALL, chime), line(TUNE + 16, ANSWER, square)
-    line(TUNE + 32, CALL, chime), line(TUNE + 32, CALL_LOW, square, vol=0.085)
-    line(TUNE + 48, ANSWER_2, square), line(TUNE + 48, OVER, chime, vol=0.08)
+    line(TUNE, CALL, chime), line(TUNE + 16, ANSWER, second)
+    line(TUNE + 32, CALL, chime), line(TUNE + 32, CALL_LOW, second, vol=0.085)
+    line(TUNE + 48, ANSWER_2, second), line(TUNE + 48, OVER, chime, vol=0.08)
 
     # ---- 1:08 the breakdown ----
     def cave(first, bars, pings, clangs=((1.5, -0.6), (3, 0.6))):
@@ -435,7 +419,7 @@ def render(voice: str = "square") -> np.ndarray:
     for i, (tune, under) in enumerate(zip(CAROL_T, CAROL_U)):
         for b, d, m in notes(CAROL + 16 * i, tune):
             box(b, m + 12, 0.06), chime(b, d, m, 0.07, pan=-0.2)
-        line(CAROL + 16 * i, under, square, vol=0.075)
+        line(CAROL + 16 * i, under, second, vol=0.075)
     roll(CAROL + 62, 2, 0.06, 0.2)
 
     # ---- 1:49 the pulses again, the pings closing in; the rise ----
@@ -462,13 +446,13 @@ def render(voice: str = "square") -> np.ndarray:
         if bar % 8 == 7:
             for i in (13, 14, 15):
                 snare(4 * bar + i / 4, 0.1 + 0.03 * (i - 13))
-    line(FINAL, CALL, chime, up=3), line(FINAL, CALL_LOW, square, up=3, vol=0.085)
-    line(FINAL + 16, ANSWER, square, up=3), line(FINAL + 16, OVER, chime, up=3, vol=0.08)
+    line(FINAL, CALL, chime, up=3), line(FINAL, CALL_LOW, second, up=3, vol=0.085)
+    line(FINAL + 16, ANSWER, second, up=3), line(FINAL + 16, OVER, chime, up=3, vol=0.08)
     tower(FINAL + 32, 45, 0.1), x.crash(FINAL + 32, 0.16, 0.6, bus="crash")
     for start, tune, under in ((FINAL + 32, CAROL_T[0], CALL), (FINAL + 48, CAROL_END, ANSWER_2)):
         for b, d, m in notes(start, tune):
             box(b, m + 15, 0.055), chime(b, d, m + 3, 0.085, pan=-0.2)
-        line(start, under, square, up=3 - 12, vol=0.1)
+        line(start, under, second, up=3 - 12, vol=0.1)
 
     # ---- 2:30 the way back down: the bell alone with its tune; 2:43 the clangs closing in ----
     x.crash(OUT, 0.14, 0.6, bus="crash")
@@ -499,15 +483,15 @@ def render(voice: str = "square") -> np.ndarray:
         f = np.fft.rfftfreq(bus.shape[1], 1 / sr)
         x.buses[name] = bus + wet * np.fft.irfft(np.fft.rfft(bus, axis=1) * np.fft.rfft(ir, axis=1) / (1 + (f / 5000) ** 2) * (f > 200), n=bus.shape[1], axis=1)
 
-    x.echo("bell", 0.75, 0.35, 0.18), x.echo("square", 0.75, 0.16, 0.07), x.echo("arp", 0.75, 0.3, 0.14), x.echo("box", 0.75, 0.24, 0.1)
+    x.echo("bell", 0.75, 0.35, 0.18), x.echo("second", 0.75, 0.16, 0.07), x.echo("arp", 0.75, 0.3, 0.14), x.echo("box", 0.75, 0.24, 0.1)
     x.echo("ping", 1.5, 0.5, 0.3), x.echo("clang", 0.75, 0.45, 0.25), x.echo("ice", 1.0, 0.3, 0.12)
     hall("snare", 1.6, 0.3), hall("clang", 2.6, 0.4), hall("ping", 3.5, 0.6), hall("tower", 3.0, 0.4), hall("bell", 2.2, 0.2)
     levels = {"kick": 0.63, "snare": 1.15, "sleigh": 1.15, "toms": 1.3, "crash": 1.5, "boom": 1.0, "bass": 0.5, "sub": 0.55, "pad": 0.8,
-              "bell": 1.95, "square": 0.9, "box": 1.8, "arp": 1.85, "ping": 1.4, "clang": 1.4, "tower": 1.2, "wind": 1.0, "ice": 1.6}
+              "bell": 1.95, "second": 0.9, "box": 1.8, "arp": 1.85, "ping": 1.4, "clang": 1.4, "tower": 1.2, "wind": 1.0, "ice": 1.6}
     return x.mixdown(levels, lowpass=9500, room=0.2, room_s=2.2)
 
 
-def main(out: str, voice: str = "square") -> None:
+def main(out: str, voice: str = "silver") -> None:
     write_wav(out, render(voice))
 
 
