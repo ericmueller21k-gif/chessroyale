@@ -13,7 +13,7 @@ import { powerLine } from "../src/components/BossPowers.tsx";
 import { squareXY } from "../src/components/GodKing.tsx";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { holdMs } from "../src/speech.tsx";
-import { bossBeat, type BeatState } from "../src/characters/boss-beats.ts";
+import { beatLine, bossBeat, type BeatState } from "../src/characters/boss-beats.ts";
 import type { BossView } from "../src/game.ts";
 
 // Wrangler (code id `pig`): his art (the checks characters.test.ts makes of every character, and his own), his kit, his
@@ -146,6 +146,20 @@ describe("Wrangler, the cowboy pig", () => {
 });
 
 describe("his moments' animations", () => {
+  it("moves with his own animation (Dec 18: he stood in his idle): his coil fist pumped and a spur's jingle, then back into his idle", () => {
+    const name = kit.anims.move ?? "move";
+    expect(name).toBe("move");
+    const move = PIG.anims[name]!;
+    expect(move.loop).toBe(false);
+    expect(move.frames.filter((f) => f.cue).map((f) => f.cue)).toEqual(["jingle"]);
+    expect(kit.sounds.jingle).toBe("pigJingle");
+    // Short enough to finish before the crowd's next turn shows.
+    expect(animLength(move)).toBeLessThan(1000);
+    // Its last frame's loop is where the idle's first frame takes it on (a turn of eight), so the spin never jumps.
+    const loopOf = (f: (typeof idle.frames)[number]) => f.layers.find((l) => l.part.startsWith("loop:"))!.part;
+    expect(loopOf(move.frames.at(-1)!)).toBe(loopOf(idle.frames[7]!));
+  });
+
   it("leaps: off the ground at upAt (his boots tucked up), down at landAt with a hop's thump", () => {
     const leap = PIG.anims.leap!;
     expect(cueAt(leap, "hop")).toBe(PIG_LEAP.landAt);
@@ -323,7 +337,7 @@ describe("his lines", () => {
 
   it("his meter full: his line once a fill, then his ready loop (both ropes swinging, no throw) until he fires", () => {
     const base: BeatState = { stage: "crowd", fen: START_FEN, history: [], crowdSide: "w", lastMove: null };
-    expect(PIG_LINES.ready).toContain(bossBeat(kit, { ...base, ready: 0 }).line);
+    expect(PIG_LINES.ready).toContain(beatLine(kit, bossBeat(kit, { ...base, ready: 0 })));
     expect(bossBeat(kit, { ...base, ready: 0 })).toMatchObject({ anim: "ready", loop: "ready", key: "ready:0" });
     // Later turns of the same fill: the same moment (said once; the loop runs by the clock).
     expect(bossBeat(kit, { ...base, history: ["e2e4", "d7d5"], ready: 0 }).key).toBe("ready:0");

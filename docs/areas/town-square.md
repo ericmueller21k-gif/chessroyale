@@ -729,6 +729,11 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's
   night tone. His home's card keeps his line (the next each time) over "Go in". The tree of presents, 3 × 2, stands up whole
   (`RoomArt.upright`). docs/decisions/2026-11-03-hollow-shop.md.
+- **Chub & Chirp's burrow (Dec 17).** Hollow's cave recolored as theirs (`shops/hopper-art.ts`): earth, moss and hanging roots, the pond
+  a clover lawn (their carrot mark, your gold one); his tree, sled, heap, stocking, bulbs, crack and calendar left out; their knoll,
+  shamrocks and flowers cut from `houses/hopper.ts`, carrot crates drawn at room scale. Roof `"burrow"` (roots). Bun & Bug keep the shop in
+  the dog's spot; no crate yet: Talk says one of `says` in a bubble (any crate-less room without a scene of its own: `__shopKeeperSay()`).
+  Intro (`intros/hopper.ts`): line and chirp, Chirp kicks a carrot onto the table's spot, the table pops up, the shamrock wave rises.
 - **Lights at every placement (Nov 3, every shop).** A light (`*_LIGHTS`, `*_POOLS`, named by its piece) shines on every place its
   piece stands (`lightsAt`, made once as the room loads: Hollow's five lanterns, Alfil's two braziers, Dash's shelves and windows),
   mirrored with a mirrored piece (`litDx`), moved with the crate on its counter, and fading with its piece near the camera. Until then
@@ -1237,9 +1242,14 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   intro, `custom: true`), Big Boy (his own, Nov 2), Timber (his own, Nov 3; in an admin's town only while he's in the game for admins
   first), Hollow (his own, Nov 3, everyone's), Wrangler (his own, Nov 4, everyone's: below), Grex (his own, Nov 4, everyone's: below), Ginger (his own, Nov 5, everyone's: above), Folio (its own, Nov 5, everyone's: above; its transition the crumple), Dash (his own, Nov 5, in an admin's town only: above; no God
   King attack was drawn for him, so he stands in his idle through the swing's beat, turned to you by his intro's `facesLeft`), Babur
-  (his own, Dec 17: below) and Puddles (the default intro). Every
+  and Puddles (their own, Dec 17: below). Every
   other boss's card works as before (its confirm, Leave, the Boss
   raid screen). Per player: it all happens on your own screen; the boss stays at its home for everyone else.
+- **Puddles' own (Dec 17, `shops/intros/gardener.ts`, data on the timeline; [decision](../decisions/2026-12-17-puddles-intro.md)):** his line
+  with his hello; a seed tossed from his side onto the circle (`CHALLENGE_FEEL.gardener`), its plop, a sprout, a bud that pops, and the
+  table is there from the pop (you both hop back); his jet; the default flash and wipe (his splash). The seed and plant are his board
+  art (`characters/effects/gardener.ts`) at his town figure's pixels (`scale: "boss"`); every sound his own. About 6.8 s from the marks
+  to the wipe. Tests: `intro-gardener.test.ts`, the Puddles check in `e2e/boss-challenge.spec.ts`.
 - **The battle's start under the transition (measured Dec 9, [decision](../decisions/2026-12-09-challenge-loading.md)):** the cover holds
   for the town closing, Stockfish starting (ended while the town is open) and the match's first drawing: about 0.5 s, 1.2 s on a phone
   slowed 4x. Nothing of the battle loads before the cover: each way tried cost frames or more black than it saved. A start still going

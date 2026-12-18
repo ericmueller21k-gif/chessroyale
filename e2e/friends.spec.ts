@@ -66,6 +66,16 @@ test("two players: a request accepted, online in each other's list, the invites 
   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
   // (Online, with what she's doing: she's on a front-door page, Bo's profile.)
   await expect(bo.page.locator(".fr-page .fr-row", { hasText: "Ann Friend" })).toContainText("On the home screen", NEWS);
+  // Ann, back on her home (no reload: the app saw her request open), hears it in the invite's toast (Dec 18); Close takes it away.
+  // (Home asks for news every 5 s; a phone's other pages with the 30 s heartbeat.)
+  await ann.page.getByRole("button", { name: "Back" }).first().click();
+  const accepted = ann.page.locator(".fr-toast");
+  await expect(accepted).toContainText("Bo Friend accepted", NEWS);
+  await expect(accepted).toContainText("your friend request");
+  await expect(accepted.getByRole("button", { name: "Invite" })).toBeVisible();
+  await shot(ann.page, "accepted-toast");
+  await accepted.getByRole("button", { name: "Close" }).click();
+  await expect(accepted).toHaveCount(0);
 
   // Ann turns on Do Not Disturb (Streamer mode), first in Settings → Friends (Dec 3). It hides her lobby's code below.
   await ann.page.goto("/settings?nolanding");

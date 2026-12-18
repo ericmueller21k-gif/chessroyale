@@ -78,6 +78,8 @@ test("the versus screen shows both ranks' emblems; the result of a division up s
     const server = ws.connectToServer();
     ws.onMessage((m) => server.send(m));
     server.onMessage((m) => {
+      // The 1 v 1 heartbeat's "pong" (Dec 18) isn't JSON: it goes to the page as it came.
+      if (!String(m).startsWith("{")) return ws.send(m);
       const msg = JSON.parse(String(m));
       const g = msg.game;
       if (g?.players) for (const c of ["w", "b"]) g.players[c] = { ...g.players[c], rank: ranks[g.players[c].name] ?? g.players[c].rank };
@@ -195,6 +197,8 @@ test("a ranked game lost (Eric, Nov 20): \"RP LOST 14\" counting in red, the bar
     const server = ws.connectToServer();
     ws.onMessage((m) => server.send(m));
     server.onMessage((m) => {
+      // The 1 v 1 heartbeat's "pong" (Dec 18) isn't JSON: it goes to the page as it came.
+      if (!String(m).startsWith("{")) return ws.send(m);
       const msg = JSON.parse(String(m));
       if (msg.t === "outcome" && msg.outcome) msg.outcome.change = { before: GOLD3_9, after: GOLD4_75, points: -14, placed: false };
       ws.send(JSON.stringify(msg));
@@ -351,6 +355,67 @@ test("a new tier opens the rank-up over the end page and closes back to it; a di
   await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
   await expect(emblem()).toHaveAttribute("data-emblem", "pearlescent");
   await expect(up).toHaveCount(0);
+});
+
+test("into and out of a top tier the points count; a division lost shows the lower one at its top at once; an unranked game says why (Dec 17)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const rewards = page.getByTestId("es-rewards");
+  const track = page.getByTestId("es-track-rp");
+  const up = page.getByTestId("rank-up");
+  // (Every change of the row's name and number, frame by frame.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __rows: string[] };
+    w.__rows = [];
+    const f = () => {
+      const row = document.querySelector("[data-testid=es-track-rp]");
+      const t = row ? `${row.querySelector("[data-testid=es-who-rp]")?.textContent}|${row.querySelector("[data-testid=es-now-rp]")?.textContent}` : "";
+      if (t && t !== w.__rows.at(-1)) w.__rows.push(t);
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  const rows = () => page.evaluate(() => (window as unknown as { __rows: string[] }).__rows);
+
+  // A division lost (Gold II 10, −26): Gold II down to 0, then Gold III at 79 in the same frame, never "Gold III, 0 / 80".
+  await page.goto("/?scene=duel-division-down");
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  const down = await rows();
+  expect(down[down.indexOf("Gold II|0 / 80 RP") + 1]).toBe("Gold III|79 / 80 RP");
+  const spot = (await page.getByTestId("es-spot").boundingBox())!.height;
+  expect(down.at(-1)).toBe("Gold III|64 / 80 RP");
+
+  // Into Transcendent (Radiant I 70, +20): "+20" counted, the rank-up, then its 10 RP with the bar full and no "/ 80".
+  await page.goto("/?scene=duel-top-in");
+  await expect(up).toBeVisible({ timeout: 30_000 });
+  await expect(up.locator(".ru-new")).toHaveAttribute("data-emblem", "transcendent");
+  await up.click({ position: { x: 4, y: 4 } });
+  await page.getByTestId("rank-up-done").click();
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  await expect(page.locator(".es-earned-rp .es-earned-num")).toHaveText("+20");
+  await expect(track.locator(".es-gain")).toHaveText("+20 RP");
+  await expect(track.getByTestId("es-who-rp")).toHaveText("Transcendent");
+  await expect(track.getByTestId("es-now-rp")).toHaveText("10 RP");
+  // (A computer's strip: the new rank, never the one the game began with beside it.)
+  if (isComputer()) await expect(page.locator(".dv-strip.dv-you .dv-rank")).toHaveText("Transcendent – 10");
+
+  // Out of it (Transcendent 6, −21): "RP LOST 21", then Radiant I at 65 of its 80.
+  await page.goto("/?scene=duel-top-out");
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  await expect(page.locator(".es-earned-rp .es-earned-label")).toHaveText("RP LOST");
+  await expect(page.locator(".es-earned-rp .es-earned-num")).toHaveText("21");
+  await expect(track.locator(".es-gain")).toHaveText("−21 RP");
+  expect((await rows()).at(-1)).toBe("Radiant I|65 / 80 RP");
+
+  // The same pair's 4th game today (unranked): your rank as it stands, and the spot ends on why the game didn't count.
+  await page.goto("/?scene=duel-unranked");
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  await expect(page.getByTestId("es-spot")).toHaveAttribute("data-show", "rp");
+  // (Its spot the height of any end page's, the number's with its line under it: nothing under it moves as an unranked result lands.)
+  expect(Math.abs((await page.getByTestId("es-spot").boundingBox())!.height - spot)).toBeLessThanOrEqual(1);
+  await expect(page.locator(".es-earned-rp")).toHaveText(`UNRANKEDThis game didn't count for rank.Only ${R.pair.gamesPerDay} games a day with the same person are ranked.`);
+  await expect(track.getByTestId("es-who-rp")).toHaveText("Gold III");
+  await expect(track.getByTestId("es-now-rp")).toHaveText("45 / 80 RP");
+  await expect(track.locator(".re-box")).toHaveAttribute("data-emblem", "gold-d3");
 });
 
 test("the end page fits its window (the ranked playtest, Dec 17): at 960 × 1080 every button under the result can be clicked and the coin strip's words stand apart; at 683 × 768 the review board stays inside the page", async ({ browser }) => {

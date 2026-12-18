@@ -136,7 +136,9 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **The database** is Cloudflare D1. The schema is made at runtime (`CREATE TABLE IF NOT EXISTS`, once per Worker
   instance; later columns by `ALTER TABLE` migrations that tolerate re-runs), so a deploy needs no migration step. One
   run per instance (requests meanwhile wait for it), in 4 round trips after a schema change, 1 on a current database
-  (`ensureSchema`; `schema-fast.test.ts`; [2026-11-10-schema-fast.md](../decisions/2026-11-10-schema-fast.md)). Check
+  (`ensureSchema`; `schema-fast.test.ts`; [2026-11-10-schema-fast.md](../decisions/2026-11-10-schema-fast.md)). Only "no such
+  table" on the version read means a fresh database: any other failure there fails the request, and the one-at-a-time fallbacks run
+  only for a statement D1 refused (`refusedStatement`, Dec 18; [2026-12-18-schema-run-overload.md](../decisions/2026-12-18-schema-run-overload.md)). Check
   new SQL on the local D1 too: it refuses some that node:sqlite takes (more than 5 UNION terms, `pragma_table_info(col)`).
 - **Results.** The server records online matches when a lobby reaches results, for every connected player with an
   account (`results.ranked` says whether it counts for ranking). The browser posts solo matches (`online = 0`): the
@@ -261,7 +263,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   resets on Mondays (08:00 UTC). One free reroll a day per daily (POST /api/quests/reroll; Nov 10): the replacement keeps the slot and is marked `quests.rerolled_day`, so it can't be rerolled again that day; two tabs reroll a quest once. Progress (`quest_progress`, one row per quest per game, only from the attempt that first counted the game:
   `quest_games`) and
   completion (op `quest:<kind>:<quest id>:<ledger id>`: 300 XP a daily, some a Winter Crate; the weekly 1,500 XP, a crate and a key) go in the
-  game's own XP batch, only for a counted game (online by the room's facts; solo only "finish games" quests and, for a solo Boss Battle (the result's `mode: "boss"`, quest mode `soloBoss`, Nov 10), the boss quests, with 3 of the server's minutes and only while its time XP is paid (not past the day's solo minutes); a
+  game's own XP batch, only for a counted game (online by the room's facts; solo only "finish games" quests and, for a solo Boss Battle (the result's `mode: "boss"`, quest mode `soloBoss`, Nov 10), the boss quests (with solo's party's bots, `party`, quest mode `soloParty`, Dec 17: never "bossWin"), with 3 of the server's minutes and only while its time XP is paid (not past the day's solo minutes); a
   win only when its win XP went in), so each quest pays once. Its XP is a part of the box ("Quest +300") and can level you up; the quests are in
   the result's rewards (`XpRewards.quests`). Nothing while `PAUSE_REWARDS` is on. Deleting removes
   them; the download has them (store `quests`). The screens: [hub.md](hub.md) (the overlay opens by itself only on the day's first visit, at most once per 48 hours, `QUESTS.autoOpenGapHours`, Nov 24 and Dec 17; a moved quest shows a green dot on the Quests button).
@@ -444,7 +446,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | Fair play's tables (made with the rest of the schema) | `packages/server/src/fairplay-schema.ts` |
 | The Battle Tower's climbs, bests and bosses unlocked there (`tower_runs`, `tower_best`, `boss_unlocks`), `/api/tower*`, the download and deleting | `packages/server/src/tower.ts`, routed from `api.ts`; [battle-tower.md](battle-tower.md) |
 | Friends: requests, blocks, invites, settings, caps (D1); the API (`/api/friends`, its kill switch) | `packages/server/src/friends.ts`, `friends-api.ts`; shared types `packages/core/src/friends.ts` |
-| App side: the friends list, actions, the toast for an invite or request, who's blocked | `packages/app/src/friends.ts`; screens on [hub.md](hub.md) |
+| App side: the friends list, actions, the toast for an invite, a request or your request accepted, who's blocked | `packages/app/src/friends.ts`; screens on [hub.md](hub.md) |
 
 ## Settings
 

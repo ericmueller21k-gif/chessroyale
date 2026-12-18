@@ -5,7 +5,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
-import { controlLabel, duelControl, type RankView } from "@chessroyale/core";
+import { RANKED_1V1, controlLabel, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
 import { Board } from "../components/Board.tsx";
@@ -22,7 +22,7 @@ import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
 import { clockAt, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
-import { account } from "../account.ts";
+import { account, fetchProfile } from "../account.ts";
 import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
@@ -253,6 +253,32 @@ function calledOff(end: DuelEnd, you: Color, them: string, left?: DuelConduct, o
   if (end.reason === "no_show") return mine ? `You didn't arrive in time.${free}` : `Your opponent didn't arrive.${free}`;
   if (end.reason === "no_first_move" && about === end.by) return (mine ? "Your first move didn't come in time." : `${them}'s first move didn't come in time.`) + free;
   return (mine ? "You left before the first moves." : `${them} left before the first moves.`) + free;
+}
+
+/**
+ * Why an unranked game didn't count, for its end page (Dec 17, the ranked playtest's F02), as the server decides it (duel-do.ts,
+ * ranked.ts recordDuel): a test's clock on the live server, which pays no XP either; otherwise the same two players past their day's ranked
+ * games (RANKED_1V1.pair; the Handbook says it the same way).
+ */
+export function unrankedWhy(o: Pick<DuelOutcome, "xp">): string {
+  return o.xp ? `Only ${RANKED_1V1.pair.gamesPerDay} games a day with the same person are ranked.` : "Test games are never ranked.";
+}
+
+/**
+ * The other player's rank once the game's result has landed (Dec 17, the ranked playtest's F17): their profile, read once, so a computer's
+ * end page shows their new rank in their strip. Null until it comes, or if it can't (their rank as the game began stays).
+ */
+function useTheirRankNow(uid: string | null, landed: boolean): RankView | null {
+  const [rank, setRank] = useState<RankView | null>(null);
+  useEffect(() => {
+    if (!landed || !uid) return;
+    let live = true;
+    fetchProfile(uid)
+      .then((p) => live && p.ranked1v1?.rank && setRank(p.ranked1v1.rank))
+      .catch(() => undefined);
+    return () => void (live = false);
+  }, [landed, uid]);
+  return rank;
 }
 
 /** Your rank after the game (an admin's `?rank=` in its place), or null: none to show (yet). */
@@ -542,6 +568,9 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   // while it's the other side's move in play: the first plays the moment your turn comes (docs/areas/board.md). Nothing
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
+  // (A played ranked game ends on its own page, below; any other ends with its result over the board.)
+  const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted";
+  const cardOver = over && !!snap.end && !endPage;
   const board = (
     <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
@@ -555,6 +584,13 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
           title="Loading the bot…"
           onLeave={onHome}
         />
+      )}
+      {/* The result of a game with no end page (an aborted game, a bot's, the town's) over the board (Dec 17, Eric's "nothing shifts"): the
+          footer, the row under the chat and the chat keep their boxes; under the board it pushed the chat down and shrank it. */}
+      {cardOver && (
+        <div class="dv-result-over">
+          <DuelResult snap={snap} onHome={onHome} onAgain={onAgain} home={home} />
+        </div>
       )}
       {/* The vote, then its result and the countdown on the same layer (Dec 13): its pawns are never drawn again. */}
       {(snap.phase === "vote" || snap.phase === "overlay") && !snap.loading && snap.voteAt !== null && snap.voteEndsAt !== null && (
@@ -575,7 +611,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     </Board>
   );
   // (A ranked game that was played (not aborted): its own end page, as the boss battles' (Eric, Nov 20), its move-by-move below.)
-  if (over && snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted")
+  if (endPage)
     return <DuelEndPage session={session} snap={snap} people={people} computer={computer} wide={wide} title={clockLine} exit={exit} onHome={onHome} onAgain={onAgain} home={home} />;
   const chat = session.chat && session.chat.enabled && (
     <div class="lchat dv-chat">
@@ -590,10 +626,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's
-    // over (an aborted game, a bot's or the town's), the result in its place.
-    const row = over ? (
-      snap.end && <DuelResult snap={snap} onHome={onHome} onAgain={onAgain} home={home} />
-    ) : snap.drawOffer === them ? (
+    // over (an aborted game, a bot's or the town's), both greyed, the result over the board.
+    const row = !over && snap.drawOffer === them ? (
       <div class="dv-actions dv-draw" role="alert">
         <span class="dv-draw-words">{theirName} offers a draw</span>
         <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
@@ -605,15 +639,15 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       </div>
     ) : (
       <div class="dv-actions">
-        {snap.drawOffer === you || declined ? (
+        {!over && (snap.drawOffer === you || declined) ? (
           <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>
         ) : (
-          <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+          <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
             Offer a draw
           </button>
         )}
         <button type="button" class="btn btn-secondary dv-small dv-resign" disabled={!exit} onClick={openExitConfirm}>
-          {exit?.kind === "leave" ? "Leave" : "Resign"}
+          {(exit ? exit.kind === "leave" : snap.moves.length < 2 && !snap.event) ? "Leave" : "Resign"}
         </button>
       </div>
     );
@@ -654,14 +688,13 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         {/* (Nothing shifts, Dec 11: the status line and the draw row keep their room from the vote to the end, so the chat under them
             never moves. Through the vote's result and the countdown the line says the control; Offer a draw shows greyed until play, as on a
             computer.) */}
-        {!over && (
-          <p class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-            {status ?? " "}
-          </p>
-        )}
-        {!over && (
-          <div class="dv-draw-slot">
-            {snap.drawOffer === them ? (
+        {/* (Once it's over (an aborted game, a bot's or the town's) both stay, the line empty and Offer a draw greyed: the result is over the
+            board, Dec 17.) */}
+        <p class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
+          {status ?? " "}
+        </p>
+        <div class="dv-draw-slot">
+          {!over && snap.drawOffer === them ? (
               <div class="dv-draw" role="alert">
                 <span>{theirName} offers a draw</span>
                 <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
@@ -671,16 +704,14 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
                   Decline
                 </button>
               </div>
-            ) : snap.drawOffer === you || declined ? (
+            ) : !over && (snap.drawOffer === you || declined) ? (
               <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>
             ) : (
-              <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+              <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
                 Offer a draw
               </button>
             )}
-          </div>
-        )}
-        {over && snap.end && <DuelResult snap={snap} onHome={onHome} onAgain={onAgain} home={home} />}
+        </div>
       </div>
       {chat}
     </div>
@@ -698,18 +729,28 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
   const them = other(you);
   const tone = resultTitle(end, you) === "You won" ? "win" : resultTitle(end, you) === "You lost" ? "loss" : "draw";
   const o = snap.outcome;
-  // (The rank's change: coming until the outcome; none for an unranked game or one fair play holds: your rank as it stands. A Weekly
-  // Cup game has no rank slot at all: it's never rated.)
+  // (The rank's change: coming until the outcome; none for an unranked game or one fair play holds: your rank as it stands, and for an
+  // unranked game why it didn't count (Dec 17). A Weekly Cup game has no rank slot at all: it's never rated.)
   const change = o ? (o.unranked ? null : o.change) : undefined;
-  const now = o?.unranked ? null : ranked1v1Rank();
+  // (An unranked game moved nothing: your rank as the game began is your rank as it stands.)
+  const now = o?.unranked ? yourRankShown(snap.players[you].rank) : ranked1v1Rank();
   const steps = useSteps(snap.moves);
+  // (The strips on a computer (Dec 17, F17): each player's rank once the result has landed, never the one from the game's start beside the
+  // panel's new one. Yours from your outcome; theirs from their profile.)
+  const ranked = !snap.town && !snap.bot;
+  const theirs = useTheirRankNow(ranked && computer ? snap.players[them].uid : null, !!o && !o.unranked);
+  const mine = rankAfter(snap);
+  const side = (c: Color): DuelSide => {
+    const r = c === you ? mine : theirs;
+    return r ? { ...snap.players[c], rank: r } : snap.players[c];
+  };
   const orientation = you === "w" ? "white" : "black";
   const head = <EndHeadline title={tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o, !!snap.event)} tone={tone} plain />;
   const rewards = (
     <EndRewards
       xp={o ? (o.xp ?? null) : undefined}
       none={o?.unranked && !snap.event ? XP_NONE_LINES.test : undefined}
-      rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now: o?.unranked ? null : now }}
+      rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now, unranked: o?.unranked ? unrankedWhy(o) : null }}
     />
   );
   // A computer (and a sideways tablet, which has its layout): the chat in its own window, opened from "Open chat" at Home's bottom right
@@ -755,9 +796,9 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
       <DuelWide
         class=" over dv-ended"
         exit={exit}
-        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
+        top={<DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
         board={<Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false} />}
-        bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
+        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
       />
     );
@@ -776,11 +817,11 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
           <MatchMenu exit={exit} />
         </div>
         <div class="board-area">
-          <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
+          <DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
           <div class="board-row">
             <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false} />
           </div>
-          <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />
+          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />
         </div>
         {endCol}
       </div>

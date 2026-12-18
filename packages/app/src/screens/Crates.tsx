@@ -7,7 +7,10 @@ import {
   CRATES,
   LOCKER_ART,
   MYTHIC_CRATE,
+  CLAUS_CRATE,
+  neverTrades,
   FISCHER,
+  CARROT_COLORS,
   EXCLUSIVE_COLORS,
   BOSS_CRATE_RIDERS,
   RIDER,
@@ -28,6 +31,8 @@ import {
   TIERS,
   bossCrateDef,
   crateDef,
+  ownColors,
+  ownColorsLine,
   fischerOdds,
   isAdminCopy,
   hiddenByOutfit,
@@ -85,7 +90,7 @@ import {
 } from "@chessroyale/core";
 import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
-import { Avatar, BetaCrateArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
+import { Avatar, BetaCrateArt, ClausCrateArt, EggBoxArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SpringCrateArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
 import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -107,9 +112,14 @@ import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
 // (An exclusive color, Dec 5, after every ordinary one: the rarest.)
+// (The carrot's own colors, Dec 17, by their odds among the ordinary ones: its 80% Orange with the commonest, its 10% Yellow and
+// Purple just above it.)
 const colorIndex = (c: string) => {
   const i = ITEM_COLORS.findIndex((x) => x.id === c);
-  return i >= 0 ? i : ITEM_COLORS.length + EXCLUSIVE_COLORS.findIndex((x) => x.id === c);
+  if (i >= 0) return i;
+  const own = CARROT_COLORS.findIndex((x) => x.id === c);
+  if (own >= 0) return ITEM_COLORS.filter((x) => x.weight > CARROT_COLORS[own]!.weight).length + own / 10;
+  return ITEM_COLORS.length + EXCLUSIVE_COLORS.findIndex((x) => x.id === c);
 };
 /** FISCHER RANDOM!'s banner (ms): 2.5 s since Oct 15, and the banners' extra since Oct 24 (bannerPlusMs). */
 const fischerBannerMs = () => 2500 + bannerPlusMs();
@@ -127,7 +137,10 @@ export const finishLine = (it: Colored & { blemish: number }) => (showsPurity(it
 /** A HunChess ride's finish, in place of its color and purity (Eric, Nov 6: "Purity isn't listed for these"). */
 const HUNCHESS_FINISH_NAME = "HunChess gold & black";
 
-/** "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show. */
+/**
+ * "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show; on the Forge Crate's copy; and on any crate whose
+ * items never trade (core neverTrades: the Claus Crate's, Dec 18), on its row, its page and its reveal.
+ */
 export function NotTradeable() {
   return <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>;
 }
@@ -142,9 +155,13 @@ export const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p:
   // (`lid`: where the box's lid ends, as a share of its drawing's height: the opening's lid flies off there. The mockup's, measured.)
   winter: { Crate: WinterCrateArt, Box: PresentArt, box: "present", boxes: "Presents", lid: 0.46 },
   beta: { Crate: BetaCrateArt, Box: SupplyBoxArt, box: "supply box", boxes: "Supply boxes", lid: 0.36 },
+  // (The Spring Crate, Dec 17: each tier comes in an Easter egg, which cracks across its middle.)
+  spring: { Crate: SpringCrateArt, Box: EggBoxArt, box: "egg", boxes: "Eggs", lid: 0.5 },
   hunchess: { Crate: HunchessCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Boxes", lid: 0.38 },
   // (The Mythic Crate, Nov 27: every opening a Transcendent spin, so no tier's box shows; its Box is the HunChess crate's.)
   mythic: { Crate: MythicCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Transcendent", lid: 0.38 },
+  // (The Claus Crate, Dec 17: the Mythic Crate's shape, every opening a Transcendent spin too.)
+  claus: { Crate: ClausCrateArt, Box: HunchessBoxArt, box: "box", boxes: "Transcendent", lid: 0.38 },
 };
 
 /**
@@ -267,14 +284,15 @@ export function CratesPanel() {
   const picks = locker?.bossPicks ?? 0;
   const pickRow = <BossPickRow picks={picks} onOpen={() => setPicking(true)} />;
   const readyWelcome = welcomeShown.filter((r) => r.state === "ready");
-  const heldSeries = [...CRATES, MYTHIC_CRATE].filter((c) => heldOf(locker, c) > 0);
+  // (The Claus Crate, Dec 17: Santa's prize, here only while you hold it; never in More crates, "Show unowned" or not.)
+  const heldSeries = [...CRATES, MYTHIC_CRATE, CLAUS_CRATE].filter((c) => heldOf(locker, c) > 0);
   const boostCrates = locker?.boostCrates ?? 0;
   const boostRow = <BoostCrateRow held={boostCrates} onOpen={() => setBoostOpen(true)} />;
   // ("Nothing to open" counts only what opens: a Welcome Crate held below level 5, or a series crate with no key, is listed but can't;
   // reviews of #1012, N4 and D3.)
   // (The Item Forger quest's Forge Crate, Dec 17: under Ready to open while you hold it; once opened it's gone.)
   const forgeCrate = locker?.scoresheets?.crate?.status === "ready";
-  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !(heldSeries.length && keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate;
+  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some((c) => c.keyless || keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate;
   const welcomeRow = (row: WelcomeRowView) => <WelcomeRow key={`w${row.n}`} row={row} onOpen={() => setWelcomeOpen(row.n)} />;
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
@@ -365,10 +383,14 @@ function CratesScore({ keys, minutes, levels }: { keys: number; minutes: number;
   );
 }
 
-/** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key), greyed at none. */
+/**
+ * A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key but for the Claus Crate), greyed at
+ * none. A keyless crate (the Claus Crate) says "No key needed" as the Forge Crate's row does, and a crate whose items never trade says so
+ * (Dec 18, #1500's review S1 and N2).
+ */
 function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate: CrateDef; held: number; bonus?: number; keys: number; onOpen: () => void }) {
   const { Crate } = CRATE_LOOKS[c.look];
-  const locked = !n || !keys;
+  const locked = !n || (!keys && !c.keyless);
   return (
     <button type="button" class={`ff-window crate-row series-crate-row${n ? "" : " none"}${locked ? " locked" : ""}`} data-crate={c.id} data-held={n} onClick={onOpen}>
       <span class="crate-row-art">
@@ -385,7 +407,12 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
         </strong>
         <span class="crate-row-blurb">{c.blurb}</span>
         <span class="crate-row-held">{/* (How many are bonus ones, "You have 2 (1 bonus)", here since Dec 2: the crate's page no longer says how many you have.) */}
-          {n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""} · ${c.items.length} items` : `You have none · ${c.items.length} items`}</span>
+          {`${n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""}` : "You have none"} · ${c.keyless ? "No key needed" : `${c.items.length} items`}`}</span>
+        {neverTrades(c.id) && (
+          <span>
+            <NotTradeable />
+          </span>
+        )}
       </span>
       <span class="ff-cursor" aria-hidden="true">
         ▶
@@ -616,7 +643,7 @@ function AdminGrants() {
       </div>
       <div class="admin-grants-row">
         <select aria-label="Crate" value={crate} onChange={(e) => setCrate((e.target as HTMLSelectElement).value)}>
-          {[...CRATES, MYTHIC_CRATE, ...BOSS_CRATES].map((c) => (
+          {[...CRATES, MYTHIC_CRATE, CLAUS_CRATE, ...BOSS_CRATES].map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -645,7 +672,7 @@ function AdminGrants() {
  * the series crates' blue, the Mythic Crate's purple, the Welcome Crate's gold, and each boss crate its boss's own. A boss crate not in
  * the list (a new boss) gets the series blue until it's given one.
  */
-const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296" };
+const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296", claus: "#1d5e36", spring: "#2f7d3a" };
 const BOSS_ROOM_TINT: Record<string, string> = {
   tiger: "#a2541a",
   gardener: "#2e7a3c",
@@ -800,7 +827,9 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   const admin = !!profile?.admin;
   const held = heldOf(locker, crate);
   const keys = keysOf(locker);
-  const canOpen = boss ? held > 0 : held > 0 && keys > 0;
+  // (The Claus Crate, Dec 17: Santa's prize opens with no key.)
+  const keyless = !boss && !!crate.keyless;
+  const canOpen = boss || keyless ? held > 0 : held > 0 && keys > 0;
   const [peek, openPeek] = usePeek();
   // Test switches (the server checks too): ?fischer=1, ?shiny=1 force the roll, until changed with the boxes below; only where the
   // server's TEST_SWITCHES is on (crateSwitchesHere). (Read on every render: whether you may is known once the config is.)
@@ -831,7 +860,9 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
       : !held
         ? crate.id === MYTHIC_CRATE.id
           ? "You have none. The Shop's Crate + Key Bundle can give you one."
-          : "You have none. Leveling up and the daily reward give you crates."
+          : keyless
+            ? "You have none. Santa gives one to each player who beats him."
+            : "You have none. Leveling up and the daily reward give you crates."
         : `You need a crate key to open one. ${everyLevel(XP.levelRewardEvery).replace(/^e/, "E")} gives you one, and the Shop sells them for ${keyPrice()} coins.`;
   const [opening, setOpening] = useState(!!resume);
   // The pop-up a tap on the crate's art asks first (Open this crate?), shown only when the crate can open.
@@ -856,7 +887,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
     setOpening(true);
   };
   const look = CRATE_LOOKS[crate.look];
-  const label = boss ? "▶ Open" : "▶ Open · 1 key";
+  const label = boss || keyless ? "▶ Open" : "▶ Open · 1 key";
   return (
     <div class={`crate-page crate-room crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": roomTint(crate) }}>
       {peek}
@@ -873,6 +904,8 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
       <h2 class="crate-title">
         <CrateName name={crate.name} />
       </h2>
+      {/* (A crate whose items never trade, under its name as on the Welcome Crate's page: the Claus Crate's, Dec 18.) */}
+      {neverTrades(crate.id) && <NotTradeable />}
       {/* (Greyed with its reason when it can't open: shown, not hidden. Its name is its label; the reason describes it.) */}
       <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} aria-label={label} aria-describedby={why ? "crate-open-why" : undefined} onClick={startOpen}>
         <span class="crate-open-label">{label}</span>
@@ -886,7 +919,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
         <div class="crate-confirm-overlay" onClick={() => setAskOpen(false)}>
           <Confirm
             heading="Open this crate?"
-            note={boss ? `You have ${heldWords}.` : "It uses 1 crate key."}
+            note={boss || keyless ? `You have ${heldWords}.` : "It uses 1 crate key."}
             go="Open"
             onCancel={() => setAskOpen(false)}
             onGo={() => {
@@ -961,6 +994,7 @@ const CrateOdds = memo(
         </summary>
         <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny <Glyph id="sparkle" /> (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
         {isBossCrate(crate) && <p class="small odds-exclusive">{exclusiveColorsLine(crate)}</p>}
+        {ownColorsLine(crate) && <p class="small odds-exclusive">{ownColorsLine(crate)}</p>}
         <div class="color-odds">
           {ITEM_COLORS.map((c) => (
             <span key={c.id} class="color-chip">
@@ -1188,7 +1222,9 @@ const itemTile = (crate: CrateDef) => {
     // (A HunChess ride's decoy in its own finish: no blotches, no other colors. A boss crate's own ride in one of its exclusive colors.)
     if (isHunchess(def)) return { kind: "item", def, finish: { ...HUNCHESS_FINISH, seed: 1 } };
     const finish = decoyFinish();
-    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : finish };
+    // (An item with colors of its own, the Carrot sword: a decoy in one of them, by their odds.)
+    const own = ownColors(def);
+    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : own ? { ...finish, color: pickWeighted(own).id } : finish };
   };
 };
 
@@ -1329,11 +1365,11 @@ export function CrateOpening({
 }) {
   const forceTease = tease ?? (crateSwitchesHere() ? TEASE_ASKED : undefined);
   const [result, setResult] = useState<Opened | null>(resume ?? null);
-  // "Open another": only while you hold one more (greyed at none), a series crate also a key (Nov 9). (A Welcome Crate: another only
-  // while a second waits.)
+  // "Open another": only while you hold one more (greyed at none), a series crate also a key (Nov 9) unless it's keyless (the Claus
+  // Crate, Dec 18). (A Welcome Crate: another only while a second waits.)
   const lockerNow = useAccount().profile?.locker;
   const welcomeLeft = lockerNow?.welcome?.unopened ?? 0;
-  const more = isWelcomeCrate(crate.id) ? welcomeLeft > 0 : heldOf(lockerNow, crate) > 0 && (isBossCrate(crate) || keysOf(lockerNow) > 0);
+  const more = isWelcomeCrate(crate.id) ? welcomeLeft > 0 : heldOf(lockerNow, crate) > 0 && (isBossCrate(crate) || !!crate.keyless || keysOf(lockerNow) > 0);
   const [error, setError] = useState<string | null>(null);
   // The strip (and, for a present, its box and the card), Fischer Random's banner, its second strip.
   const [stage, setStage] = useState<"spin" | "fischer" | "spin2">("spin");
@@ -1511,7 +1547,9 @@ export function CrateOpening({
   }, [strips]);
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
-  const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />;
+  // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18.)
+  const noTrade = neverTrades(crate.id);
+  const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />;
   const one = strips?.one ?? decoys;
   return (
     <OpenLayer label={crate.name}>
@@ -1526,7 +1564,7 @@ export function CrateOpening({
       </div>
       <div class="cox-room">
         <div class="cox-stages" ref={stages}>
-          {still && result && <Reveal item={result.item} etching={result.etching} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />}
+          {still && result && <Reveal item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />}
           {!still && (stage !== "spin2" || !twoUp) && (
             <CrateStage
               // (A tease's path or a rider landing is built at mount, as every strip is: those answers set it up anew, under "Opening…".)
@@ -1654,7 +1692,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-function Reveal({ item, etching, again = true, quiet = false, forge = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const t = tierInfo(d.tier);
   const cls = revealClass(item);
@@ -1667,7 +1705,7 @@ function Reveal({ item, etching, again = true, quiet = false, forge = false, onA
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1675,8 +1713,9 @@ function Reveal({ item, etching, again = true, quiet = false, forge = false, onA
 /**
  * The reveal's words and buttons, under its picture: the item, its tier, color, purity and (if so) its shine; Wear, Open another, Done.
  * `quiet`: its buttons inert (the bonus card over it, and a beat after: CrateOpening). (Its opening clears the unseen record: CrateOpening.)
+ * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1692,7 +1731,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, onAgain, on
         {shiny && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
       </span>
       {shiny && <span class="reveal-shiny">Shiny!</span>}
-      {(hc || forge) && <NotTradeable />}
+      {(hc || forge || noTrade) && <NotTradeable />}
       {/* (Scoresheets, Dec 17: the item's own etching from its crate, on scoresheet paper, at 0.) */}
       {etching && (
         <div class="reveal-etch" data-testid="reveal-etching">

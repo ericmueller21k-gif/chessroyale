@@ -52,7 +52,7 @@ export interface QuestsAnswer {
  */
 export interface QuestGame {
   /** ("tower": a Battle Tower party's floor, the room's word: any and win quests, never the boss quests: Eric, Nov 20.) */
-  mode: "classic" | "crowd" | "boss" | "squads" | "duel" | "solo" | "soloBoss" | "tower";
+  mode: "classic" | "crowd" | "boss" | "squads" | "duel" | "solo" | "soloBoss" | "soloParty" | "tower";
   /** Won, and its win XP paid (the server checks the ledger: a friends' lobby's win pays once a day per opponent). */
   won: boolean;
   /** Your time in it by the server's clock, ms (a solo game needs QUESTS.soloMinMinutes of it). */
@@ -67,11 +67,12 @@ export function questDef(id: string): QuestDef | null {
 /**
  * Whether a counted game moves a quest of this kind (online games by their room's facts). A solo game needs QUESTS.soloMinMinutes of
  * the server's time and moves "any"; a solo Boss Battle also "boss" and, won, "bossWin" (Eric, Nov 10: "they just follow our normal rules").
+ * Solo's party ("soloParty", Dec 17: your bots beside you) moves "boss" too, never "bossWin": bots at their top rating could carry the win.
  */
 export function questCounts(counts: QuestCounts, g: QuestGame): boolean {
-  if (g.mode === "solo" || g.mode === "soloBoss") {
+  if (g.mode === "solo" || g.mode === "soloBoss" || g.mode === "soloParty") {
     if (g.ms < QUESTS.soloMinMinutes * 60_000) return false;
-    return counts === "any" || (g.mode === "soloBoss" && (counts === "boss" || (counts === "bossWin" && g.won)));
+    return counts === "any" || (g.mode !== "solo" && counts === "boss") || (g.mode === "soloBoss" && counts === "bossWin" && g.won);
   }
   switch (counts) {
     case "any":
@@ -90,10 +91,12 @@ export function questCounts(counts: QuestCounts, g: QuestGame): boolean {
 }
 
 /**
- * A solo game's mode for the quests, from what the device names (its result's `mode` and `tower`): a solo Boss Battle "soloBoss", a
- * Battle Tower floor plain "solo" (Eric, Nov 20: a floor counts for XP and the profile, never the boss quests; floor 1 plays at 800).
+ * A solo game's mode for the quests, from what the device names (its result's `mode`, `tower` and `party`): a solo Boss Battle "soloBoss",
+ * with solo's party's bots "soloParty" (Dec 17: never a boss win), a Battle Tower floor plain "solo" (Eric, Nov 20: a floor counts for XP
+ * and the profile, never the boss quests; floor 1 plays at 800).
  */
-export const soloQuestMode = (mode: unknown, tower: unknown): QuestGame["mode"] => (mode === "boss" && tower !== true ? "soloBoss" : "solo");
+export const soloQuestMode = (mode: unknown, tower: unknown, party?: unknown): QuestGame["mode"] =>
+  mode === "boss" && tower !== true ? (party === true ? "soloParty" : "soloBoss") : "solo";
 
 const DAY = 86_400_000;
 

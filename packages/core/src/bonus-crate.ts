@@ -22,8 +22,8 @@ export function bonusPool(admin = false): CrateDef[] {
   return [...CRATES, ...BOSS_CRATES.filter((c) => admin || !adminFirst({ id: c.boss }))];
 }
 
-/** Whether a crate opens with a crate key (a series crate does; a boss crate doesn't), so its bonus comes with one. */
-export const opensWithKey = (crate: string): boolean => !!crateDef(crate) && !bossCrateDef(crate);
+/** Whether a crate opens with a crate key (a series crate does; a boss crate and the Claus Crate don't), so its bonus comes with one. */
+export const opensWithKey = (crate: string): boolean => !!crateDef(crate) && !crateDef(crate)!.keyless && !bossCrateDef(crate);
 
 /** A bonus: which crate (its id: "winter-1", "boss-tiger") and whether a crate key comes with it. */
 export interface BonusRoll {

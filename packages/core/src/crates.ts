@@ -1,5 +1,5 @@
 import { mulberry32, type Rng } from "./rng.ts";
-import { BOSS_CRATE_RIDERS, MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK } from "./settings.ts";
+import { BOSS_CRATE_RIDERS, CLAUS_CRATE_ODDS, MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK, SPRING_CRATE } from "./settings.ts";
 
 /**
  * Crates: cosmetic items in stacked layers of rarity. Every drop rolls three things independently:
@@ -68,8 +68,41 @@ export const EXCLUSIVE_COLORS: readonly { id: string; name: string; hex: string;
   { id: "galaxy", name: "Galaxy", hex: "#3a2a7a", stops: ["#120c35", "#3a2a8a", "#8a3fc8", "#e070d8", "#3a2a8a", "#120c35"], stars: true, weight: 0 },
 ];
 
+/**
+ * The Carrot sword's own colors (Eric, Dec 17: "always orange, except a 10% chance of yellow and 10% of a light-medium purple"; the odds
+ * are SPRING_CRATE.carrot). Kept out of ITEM_COLORS, so no other item can roll them and the carrot rolls nothing else (OWN_COLORS).
+ */
+export const CARROT_COLORS: readonly { id: string; name: string; hex: string; weight: number }[] = [
+  { id: "carrot-orange", name: "Orange", hex: "#f08a24", weight: SPRING_CRATE.carrot.orange },
+  { id: "carrot-yellow", name: "Yellow", hex: "#f4cf45", weight: SPRING_CRATE.carrot.yellow },
+  { id: "carrot-purple", name: "Purple", hex: "#8b5cc7", weight: SPRING_CRATE.carrot.purple },
+];
+
+/** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword. */
+const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; hex: string; weight: number }[]>> = { "carrot-sword": CARROT_COLORS };
+/** An item's own color list (the Carrot sword's), or undefined: it rolls the usual colors. */
+export const ownColors = (def: string): readonly { id: string; name: string; hex: string; weight: number }[] | undefined =>
+  Object.hasOwn(OWN_COLORS, def) ? OWN_COLORS[def] : undefined;
+
+/**
+ * A crate's items that roll colors of their own, in plain and exact words (an odds disclosure: the crate's odds panel and the Handbook
+ * say it): "The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%." Null: the crate has none.
+ */
+export function ownColorsLine(crate: { items: readonly string[] }): string | null {
+  const lines = crate.items.flatMap((id) => {
+    const own = ownColors(id);
+    if (!own) return [];
+    const total = own.reduce((s, c) => s + c.weight, 0);
+    const odds = own.map((c) => `${c.name} ${Math.round((c.weight / total) * 1000) / 10}%`);
+    return [`The ${itemDef(id)?.name ?? id} comes in its own colors: ${odds.slice(0, -1).join(", ")} or ${odds.at(-1)}.`];
+  });
+  return lines.length ? lines.join(" ") : null;
+}
+
 export const itemColor = (id: string): { id: string; name: string; hex: string; hex2?: string; stops?: readonly string[]; stars?: true } =>
-  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
+  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? CARROT_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
+/** A stored color's name for an admin's page ("Sage", "Rainbow", the carrot's "Orange"); an id nothing knows stays as it is. */
+export const itemColorName = (id: string): string => [...ITEM_COLORS, ...EXCLUSIVE_COLORS, ...CARROT_COLORS].find((c) => c.id === id)?.name ?? id;
 
 /**
  * Items whose second color isn't stored but drawn from the item's own seed: the Gift-Wrap Tube's second stripe color
@@ -141,6 +174,11 @@ export interface ItemDef {
    * cells and size, in the HunChess gold-and-black colorway). Never tradeable, never listed, no purity shown.
    */
   hunchess?: string;
+  /**
+   * The one crate it comes from, in no other crate or pool (Dec 17: Santa's Sleigh, the Claus Crate's): no HunChess colorway (so never the
+   * Welcome Crate's), never the Weekly Cup chest's, the Mythic Crate's or the Forge Crate's.
+   */
+  only?: string;
 }
 
 /** Whether an item is drawn behind the piece. */
@@ -187,6 +225,9 @@ const RIDE_ITEM_DEFS = [
   { id: "magic-carpet", name: "Magic Carpet", tier: "mythic", slot: "ride", colors: 2, description: "Hand-woven, tassels and all, in two colors. Flies anywhere; still won't let you skip a square." },
   { id: "skateboard", name: "Skateboard", tier: "mythic", slot: "ride", description: "Kickflips not included. The pawn insists it can ollie a bishop." },
   { id: "rocket", name: "Rocket", tier: "mythic", slot: "ride", colors: 2, description: "Body in one color, fins and nose in another. Goes to the moon, one square at a time." },
+  // (Dec 17, Eric: "we'll just make a secret one ... a variation ... his Santa's sleigh": the Candy Cane Sled's rig, drawn as Santa's sleigh,
+  // its body always Santa's red, its runners and trim the rolled color (gold for Red or Yellow; Eric, Dec 18). Only from the Claus Crate (`only`): docs/decisions/2026-12-17-claus-crate.md.)
+  { id: "santas-sleigh", name: "Santa's Sleigh", tier: "mythic", slot: "ride", only: "claus-1", description: "Santa's own red sleigh. The reindeer stayed home, so it runs on holiday cheer." },
 ] as const satisfies readonly (ItemDef & { slot: "ride" })[];
 /** A ride's id (RIDE_ITEM_DEFS): RIDE_SOUND has one entry for each. */
 export type RideId = (typeof RIDE_ITEM_DEFS)[number]["id"];
@@ -240,6 +281,26 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: "katana", name: "Katana", tier: "rare", slot: "weapon", description: "Folded a thousand times. Still can't cut through a fortress." },
   { id: "ninja-hood", name: "Ninja Hood", tier: "epic", slot: "head", description: "Only the eyes show, and they're calculating." },
   { id: "ninja-gi", name: "Ninja Gi", tier: "epic", slot: "skin", description: "A wrap-front gi. The belt is black; you've earned it." },
+  // Spring Crate #1 (Eric, Dec 17; docs/decisions/2026-12-17-spring-crate.md): an Easter set, a magician set and a garden piece.
+  // Helper A's: Easter and spring.
+  { id: "bunny-ears", name: "Bunny Ears", tier: "common", slot: "head", description: "A headband with two tall ears. Hearing is not improved." },
+  { id: "bunny-nose", name: "Bunny Nose", tier: "common", slot: "face", faceLayer: "below", description: "A button nose, whiskers and two big front teeth." },
+  { id: "tulip", name: "Tulip", tier: "uncommon", slot: "weapon", description: "Picked fresh this morning. Please don't tell the gardener." },
+  { id: "flower-crown", name: "Flower Crown", tier: "rare", slot: "head", description: "A ring of daisies. Promotion would only ruin it." },
+  { id: "eggshell", name: "Eggshell Helmet", tier: "epic", slot: "head", colors: 2, description: "Half a painted eggshell, shell in one color and stripe in another. It hatched a plan." },
+  { id: "umbrella", name: "Umbrella", tier: "epic", slot: "weapon", colors: 2, description: "For April showers, in two colors. It has never once been opened indoors." },
+  { id: "easter-basket", name: "Easter Basket", tier: "legendary", slot: "weapon", colors: 2, description: "A basket full of painted eggs, the body in one color and the handle in another. Finders keepers." },
+  { id: "carrot-sword", name: "Carrot Sword", tier: "legendary", slot: "weapon", description: "Freshly pulled and very pointy. Nearly always orange; now and then yellow or purple." },
+  { id: "easter-bunny-hood", name: "Easter Bunny Hood", tier: "mythic", slot: "head", description: "A fuzzy white egg of a hood with big bunny ears. Your face pops out of the middle." },
+  // The magician and the garden (docs/decisions/2026-12-17-spring-crate-magic.md).
+  { id: "bow-tie", name: "Bow Tie", tier: "common", slot: "face", faceLayer: "below", description: "Every magician needs one. It's a clip-on, but that secret is safe." },
+  { id: "sun-hat", name: "Sun Hat", tier: "uncommon", slot: "head", description: "A wide straw brim for long afternoons in the garden. The daisy came with it." },
+  { id: "card-fan", name: "Card Fan", tier: "rare", slot: "weapon", description: "Pick a card, any card. They're all the same card." },
+  { id: "magician-cape", name: "Magician's Cape", tier: "epic", slot: "skin", colors: 2, description: "Your pawn in a high-collared cape, the outside in one color and the lining in another. Nothing up the sleeves, because there aren't any." },
+  { id: "garden-overalls", name: "Garden Overalls", tier: "epic", slot: "skin", colors: 2, description: "Overalls in one color over a shirt in another, with a fresh carrot in the pocket. The knees are already muddy." },
+  { id: "rabbit-top-hat", name: "Rabbit in a Hat", tier: "legendary", slot: "head", description: "A magician's top hat with a rabbit who lives in it. He was supposed to stay hidden until the big finish." },
+  { id: "magician-staff", name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2, description: "A black staff with tips in one color and a twirl of light in another. The light is real magic; the rest is misdirection." },
+  { id: "puddles-hose", name: "Puddles' Watering Hose", tier: "mythic", slot: "weapon", colors: 2, description: "Borrowed from Puddles' shed, nozzle in one color and hose in another. It only leaks a little." },
   ...RIDE_ITEM_DEFS,
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.
@@ -261,9 +322,9 @@ export const HUNCHESS_SUFFIX = "-hunchess";
  * The HunChess colorway of every ride (Eric, Nov 6: "a special HunChess-colored random rider"; docs/decisions/2026-11-06-welcome-crate.md):
  * an item of its own (`<ride>-hunchess`), drawn from its ride's drawing in gold and black (the app's `components/rides/hunchess.tsx`),
  * only ever from the Welcome Crate (welcome.ts), in no other crate. A new boss ride gets its colorway here with no change; the crate riders
- * (`CRATE_RIDES`, Nov 27) have none.
+ * (`CRATE_RIDES`, Nov 27) have none, and neither has a ride that comes from one crate only (`only`: Santa's Sleigh, Dec 17).
  */
-export const HUNCHESS_RIDES: readonly ItemDef[] = BASE_ITEM_DEFS.filter((d) => d.slot === "ride" && !CRATE_RIDES.includes(d.id)).map((d) => ({
+export const HUNCHESS_RIDES: readonly ItemDef[] = BASE_ITEM_DEFS.filter((d) => d.slot === "ride" && !CRATE_RIDES.includes(d.id) && !d.only).map((d) => ({
   id: d.id + HUNCHESS_SUFFIX,
   name: `HunChess ${d.name}`,
   tier: d.tier,
@@ -292,7 +353,7 @@ export type PresentTier = "common" | "uncommon" | "rare" | "epic";
 export type FischerTier = "legendary" | "mythic";
 
 /** How a crate looks in the app: its own box on the crate page, and the box each tier comes in on the strip. */
-export type CrateLook = "winter" | "beta" | "hunchess" | "mythic";
+export type CrateLook = "winter" | "beta" | "hunchess" | "mythic" | "claus" | "spring";
 
 export interface CrateDef {
   id: string;
@@ -314,11 +375,18 @@ export interface CrateDef {
   fischer: readonly { tier: FischerTier; weight: number }[];
   /**
    * A secret prize (the Mythic Crate's Banana Suit, Nov 27): one of its Legendary or Mythic items, with this weight out of Fischer
-   * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. No other crate has one.
+   * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. (And the Claus Crate's Santa's Sleigh, Dec 17.)
    */
   prize?: { item: string; weight: number };
   /** The rides its rider tile (RIDER on the strip) gives, one evenly (a boss crate's: CRATE_RIDES). Not in `items`. */
   riders?: readonly string[];
+  /** Opens with no crate key (Dec 17: the Claus Crate, Santa's prize, which is won and never bought). */
+  keyless?: true;
+  /**
+   * Its items come from this crate only (Spring Crate #1; Eric, Dec 17: "the only place these items come from"): its Legendary and
+   * Mythic items stay out of the Mythic Crate, and so out of the Forge Crate, which draws from the Mythic Crate's list.
+   */
+  only?: true;
 }
 
 export const CRATES: readonly CrateDef[] = [
@@ -410,6 +478,49 @@ export const CRATES: readonly CrateDef[] = [
       { tier: "mythic", weight: 20 },
     ],
   },
+  {
+    // Spring Crate #1 (Eric, Dec 17): the only place its items come from (`only`). Winter's strip and Transcendent odds, and Winter's
+    // count per tier with three Legendary and three Mythic items (3, 2, 2, 4, 3, 3).
+    id: "spring-1",
+    // (Eric's name is "Spring Crate #1"; the " · " is where every crate's name splits from its series: crateName, the reveal.)
+    name: "Spring Crate · #1",
+    blurb: "Easter eggs, a magician's tricks and a garden hose",
+    look: "spring",
+    only: true,
+    strip: [
+      { tier: "common", weight: 40 },
+      { tier: "uncommon", weight: 26 },
+      { tier: "rare", weight: 18 },
+      { tier: "epic", weight: 14 },
+      { tier: FISCHER, weight: 2 },
+    ],
+    items: [
+      // Easter and spring (Helper A).
+      "bunny-ears",
+      "bunny-nose",
+      "tulip",
+      "flower-crown",
+      "eggshell",
+      "umbrella",
+      "easter-basket",
+      "carrot-sword",
+      "easter-bunny-hood",
+      // Magician and garden (Helper B).
+      "bow-tie",
+      "sun-hat",
+      "card-fan",
+      "magician-cape",
+      "garden-overalls",
+      "rabbit-top-hat",
+      "magician-staff",
+      "puddles-hose",
+    ],
+    // (The three Legendary items share 80, about 26.7 each; the three Mythic share 20, about 6.7 each.)
+    fischer: [
+      { tier: "legendary", weight: 80 },
+      { tier: "mythic", weight: 20 },
+    ],
+  },
 ];
 
 /** A crate's items of one tier: what that tier's box holds, or (Legendary, Mythic) its share of Fischer Random. */
@@ -461,7 +572,8 @@ export const MYTHIC_CRATE: CrateDef = {
   blurb: "Only Legendary and Mythic items, and a secret",
   look: "mythic",
   strip: [{ tier: FISCHER, weight: 100 }],
-  items: [...new Set([...CRATES.flatMap((c) => c.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier))), ...MYTHIC_CRATE_ITEMS])],
+  // (Not a crate whose items are its own: `only`, Spring Crate #1.)
+  items: [...new Set([...CRATES.filter((c) => !c.only).flatMap((c) => c.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier))), ...MYTHIC_CRATE_ITEMS])],
   fischer: [
     { tier: "legendary", weight: 80 },
     { tier: "mythic", weight: 20 },
@@ -469,8 +581,39 @@ export const MYTHIC_CRATE: CrateDef = {
   prize: { item: "banana-suit", weight: MYTHIC_CRATE_ODDS.bananaSuit },
 };
 
-/** A series crate by its id (one held opens with a crate key): the Crates tab's (CRATES), or the Mythic Crate. */
-export const crateDef = (id: string) => CRATES.find((c) => c.id === id) ?? (id === MYTHIC_CRATE.id ? MYTHIC_CRATE : undefined);
+/**
+ * The Claus Crate (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account ... it won't show up in like your unowned crates";
+ * docs/decisions/2026-12-17-claus-crate.md): beating Santa in the Holiday Dungeon gives it, one per account ever (the server's
+ * grantClausCrate). Every opening is a Transcendent spin (CLAUS_CRATE_ODDS): Santa's Sleigh 10, a Mythic item 20, a Legendary item 70, each
+ * tier's items sharing its part evenly. Its items: the Winter Crate's Legendary and Mythic ones (Eric: "keep ... whatever's in our current
+ * ... winter one"), the other Christmas Legendary and Mythic item in the game (the Candy Cane Sled, Ginger's ride, in its ordinary colors:
+ * rollCrate gives a boss ride an exclusive color only from its own boss crate), and the sleigh, its prize. Held in `series_crates` as the
+ * Mythic Crate is and opened by the same open, but with no key (`keyless`), and in no list a player sees unowned: not in CRATES (so no
+ * daily reward, level crate, bonus crate or Shop card gives it), never sold.
+ */
+export const CLAUS_CRATE_ITEMS: readonly string[] = [
+  ...CRATES.find((c) => c.id === "winter-1")!.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier)),
+  "ginger-sled",
+  "santas-sleigh",
+];
+export const CLAUS_CRATE: CrateDef = {
+  id: "claus-1",
+  name: "Claus Crate",
+  blurb: "Santa's own prize, with Legendary and Mythic gifts and his sleigh",
+  look: "claus",
+  strip: [{ tier: FISCHER, weight: 100 }],
+  items: CLAUS_CRATE_ITEMS,
+  fischer: [
+    { tier: "legendary", weight: CLAUS_CRATE_ODDS.legendary },
+    { tier: "mythic", weight: CLAUS_CRATE_ODDS.mythic + CLAUS_CRATE_ODDS.sleigh },
+  ],
+  prize: { item: "santas-sleigh", weight: CLAUS_CRATE_ODDS.sleigh },
+  keyless: true,
+};
+
+/** A series crate by its id (one held opens with a crate key, but the Claus Crate): the Crates tab's (CRATES), the Mythic Crate or the Claus Crate. */
+export const crateDef = (id: string) =>
+  CRATES.find((c) => c.id === id) ?? (id === MYTHIC_CRATE.id ? MYTHIC_CRATE : id === CLAUS_CRATE.id ? CLAUS_CRATE : undefined);
 
 /** Whether a locker holds any outfit (the Outfit slot is secret until you own one: Eric, Nov 10). */
 export const ownsOutfit = (items: readonly { def: string }[]) => items.some((i) => itemDef(i.def)?.slot === "outfit");
@@ -687,7 +830,8 @@ const evenly = <T>(rng: Rng, list: readonly T[]): T => list[Math.min(list.length
 /**
  * Opens a crate: the strip lands on a tier's present (which opens to one of its items, evenly), Fischer Random, or (a boss crate's,
  * Dec 5) the rider tile, which gives one of the crate's riders evenly. A boss's own ride won from its own crate comes in one of
- * BOSS_CRATE_RIDERS.exclusiveColors, evenly; every other item rolls its color from ITEM_COLORS. `force` (testing only): land on
+ * BOSS_CRATE_RIDERS.exclusiveColors, evenly; the Carrot sword rolls its own colors (CARROT_COLORS); every other item rolls its color
+ * from ITEM_COLORS. `force` (testing only): land on
  * Fischer Random, and/or a shiny purity.
  */
 export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean; shiny?: boolean } = {}): CrateRoll {
@@ -695,7 +839,8 @@ export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean;
   const first = force.fischer && odds.length ? FISCHER : pick(rng, liveStrip(crate)).tier;
   const fischer = first === FISCHER;
   const def = fischer ? pick(rng, odds).item : first === RIDER ? evenly(rng, crate.riders!) : evenly(rng, presentItems(crate, first));
-  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : rollItemColor(rng);
+  const own = ownColors(def);
+  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : own ? pick(rng, own).id : rollItemColor(rng);
   const blemish = force.shiny ? Math.round(rng() * 99) / 10 : rollBlemish(rng);
   const seed = Math.floor(rng() * 2 ** 31);
   const roll: CrateRoll = { fischer, def, color, blemish, seed };
@@ -755,6 +900,8 @@ export const mountOf = (look: ItemLook | null | undefined) => look?.outfit ?? lo
 
 /** One of ITEM_COLORS by id, or red: the colors any item can roll. */
 const ordinaryColor = (id: string) => (ITEM_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!).id;
+/** A boss ride's first color: an ordinary or an exclusive one. (Never the carrot's: the review, Dec 17.) */
+const rideColor = (id: string) => (ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!).id;
 
 /** Keeps only well-formed slots (a look from another player, or from storage). */
 export function cleanLook(raw: unknown): ItemLook {
@@ -768,7 +915,9 @@ export function cleanLook(raw: unknown): ItemLook {
     const blemish = Math.max(0, Math.min(100, Number(v.blemish) || 0));
     // (An exclusive color only as a boss ride's first color, the one way a roll gives it (rollCrate); anything else that names one, or
     // an unknown color, goes to red. The review, Dec 5: a modified client could otherwise show a Rainbow hat to a whole match.)
-    const color = BOSS_CRATES.some((c) => c.ride === d.id) ? itemColor(String(v.color)).id : ordinaryColor(String(v.color));
+    // (An item with colors of its own, the Carrot sword: one of those, or its first.)
+    const own = ownColors(d.id);
+    const color = own ? (own.find((c) => c.id === v.color) ?? own[0]!).id : BOSS_CRATES.some((c) => c.ride === d.id) ? rideColor(String(v.color)) : ordinaryColor(String(v.color));
     const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
     if (d.colors === 2) item.color2 = ordinaryColor(String(v.color2 ?? v.color));
     out[slot] = item;
