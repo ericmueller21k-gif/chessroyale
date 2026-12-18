@@ -22,8 +22,12 @@ Colosseum. This page covers the gate only. The maze behind it is `dungeon-tokens
   sides, back, roof and every other wall are the plain ones.
 - **Its card**: a tap on the gate (or on the wall's own squares) walks you to the square in front of the arch (15, 43) and opens a card
   with the dungeon's name, a clock with the days left ("42 days left", "1 day left", "Last day"; no line with no last day set) and
-  **Enter**. Enter is greyed with "Coming soon" until `TownScreen` is given `onDungeon`: nothing passes it yet, because the dungeon's
-  page isn't on main. You never walk through the gate.
+  **Enter**. You never walk through the gate.
+- **Enter**: out of the town and into the dungeon's maze (`docs/areas/dungeon-tokens.md`), at its address `/dungeon-tokens`. The maze's
+  **Back** puts you back in Chess Town on the square where you stood at the gate; a minion's fight in between changes nothing about
+  that. The app gives the town this way in (`App.tsx`, `enterDungeon` as `onDungeon`) only where the dungeon's page itself is allowed
+  (`dungeonAllowed`: admins and the test switches for now, one answer for the page and for Enter). Anywhere else Enter is greyed and
+  says "Coming soon".
 - **The map**: the large map marks the gate with a wreath (`TownMap.tsx`, `data-icon="dungeon"`); a tap on it closes the map and walks
   you to the gate. The small map's picture is the same every day.
 
@@ -49,9 +53,11 @@ per frame.
 - `__townAt("dungeon")`: where to tap the gate (test switches on).
 - `packages/app/test/dungeon-gate.test.ts`: the dates, the days-left lines, the dress being the west gate's alone, the bake's three new
   names, the card and the map mark.
-- `e2e/dungeon-gate.spec.ts`: open, the tap, the card and the map's wreath; shut, no card and no wreath.
+- `e2e/dungeon-gate.spec.ts`: open, the tap, the card and the map's wreath; Enter into the maze and its Back to the gate; shut, no
+  card and no wreath.
 
 ## Still to do
 
-- Pass `onDungeon` from the app once the dungeon's page is on main, and show progress on the card ("3 of 8 won") once its saving is.
+- Show progress on the card ("3 of 8 won") once the dungeon's saving is on main.
+- At launch, open the dungeon's page to everyone in the one place that answers for it and for Enter (`App.tsx`, `dungeonAllowed`).
 - Set `HOLIDAY_DUNGEON`'s dates at launch.

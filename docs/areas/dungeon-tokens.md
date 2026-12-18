@@ -25,7 +25,9 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, a fight waiting) is kept on the device under
 `hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. Today App.tsx is the host:
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
-result's "Back to the dungeon" (also Leave and "again") hands `result` back.
+result's "Back to the dungeon" (also Leave and "again") hands `result` back. Chess Town's west gate is the second way in (its card's
+Enter, `docs/areas/dungeon-gate.md`): from there `onLeave` puts you back in the town where you stood, and by the address it goes home
+as before. Leaving drops the last `result`, so coming back in can't settle a fight it wasn't for.
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (Duet's minions, PR #1513: `gingerbread-man`, `little-snowman`,
 `little-reindeer`, `abominable-snowman`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800). Its art is that

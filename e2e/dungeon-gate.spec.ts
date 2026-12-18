@@ -5,8 +5,9 @@ import { tapInTown, test, townLetGo, townTapPoint, type TownThing } from "./help
 /**
  * The Holiday Dungeon's way in from Chess Town (Dec 18; docs/areas/dungeon-gate.md): the west gate, on a phone and a computer. Open
  * (`?dungeon=1`; settings.ts `HOLIDAY_DUNGEON`'s dates otherwise): a tap on the gate walks you to the square in front of its arch and
- * opens its card (the name and Enter, greyed with "Coming soon" until the dungeon's own page is on main), and the large map marks it with
- * a wreath, a tap on which walks you there. Shut (`?dungeon=0`, and any day outside the dates): the gate is a wall as before, no card
+ * opens its card (the name and Enter), and the large map marks it with a wreath, a tap on which walks you there. Enter takes you into the
+ * dungeon's maze (docs/areas/dungeon-tokens.md; where its page is allowed, as it is under the test switches here), and the maze's Back
+ * puts you back in the town in front of the gate. Shut (`?dungeon=0`, and any day outside the dates): the gate is a wall as before, no card
  * and no mark.
  *
  * Dec 18, after this spec's first run in a PR: shut, the gate has no tap point of its own (`__townAt("dungeon")` answers only while it's
@@ -73,7 +74,7 @@ async function wallPoint(page: Page, card: "dungeon" | null, waitMs: number): Pr
   return null;
 }
 
-test("the dungeon open: a tap on the west gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\", Enter greyed, \"Coming soon\"); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
+test("the dungeon open: a tap on the west gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\" and Enter); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day&dungeon=1");
@@ -89,8 +90,9 @@ test("the dungeon open: a tap on the west gate walks you to the square in front 
   await expect(card.getByRole("heading", { name: "Holiday Dungeon" })).toBeVisible();
   const enter = card.getByRole("button", { name: "Enter", exact: true });
   await expect(enter).toBeVisible();
-  await expect(enter).toBeDisabled();
-  await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
+  // (The dungeon's page is allowed here, so the app gave the gate its way in: Enter is live and nothing says "Coming soon".)
+  await expect(enter).toBeEnabled();
+  await expect(card.getByText("Coming soon", { exact: true })).toHaveCount(0);
   // You stand in front of the arch, outside the wall: the gate's own squares (its row) are never walked.
   expect(await you(page), "at the gate's door square").toEqual([door.c, door.r]);
 
@@ -112,6 +114,34 @@ test("the dungeon open: a tap on the west gate walks you to the square in front 
   await expect(big, "the map closes").toHaveCount(0);
   await expect.poll(async () => (await you(page)).join(","), { message: "you walk to the gate", timeout: 30_000 }).toBe(`${door.c},${door.r}`);
   expect(errors).toEqual([]);
+});
+
+test("the gate's Enter takes you into the dungeon's maze, and the maze's Back puts you back in Chess Town in front of the gate", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day&dungeon=1");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+
+  const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
+  await tapInTown(page, GATE, 0, card, { glide: [door.c, door.r] });
+  expect(await you(page), "at the gate's door square").toEqual([door.c, door.r]);
+  await card.getByRole("button", { name: "Enter", exact: true }).click();
+
+  // The maze, on its own page; the town is gone meanwhile.
+  const maze = page.getByTestId("dungeon-tokens");
+  await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  await expect(canvas(page)).toHaveCount(0);
+
+  // Its Back: the town again, you in front of the gate where you stood, no card up.
+  await maze.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(maze).toHaveCount(0);
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(page).toHaveURL(/\/town$/);
+  expect(await you(page), "back at the gate's door square").toEqual([door.c, door.r]);
+  await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(0);
+  // (As colosseum.spec.ts: a canvas torn down and another started can log the browser's own WebGL notes.)
+  expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });
 
 test("the dungeon shut: the west gate is a wall as before (a tap on it opens no card) and the large map has no wreath", async ({ page }) => {

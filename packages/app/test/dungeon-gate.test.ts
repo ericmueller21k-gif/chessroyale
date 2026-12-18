@@ -201,13 +201,25 @@ describe("the gate's card (Town.tsx; town.css)", () => {
     for (const r of rules) expect(r).not.toMatch(/text-align/);
     expect(rules[1]).toMatch(/justify-content: center;/);
   });
-  it("shows the dungeon's name, the days left beside a clock, and Enter; with no way in given yet, Enter is greyed and says 'Coming soon'", () => {
+  it("shows the dungeon's name, the days left beside a clock, and Enter, which takes you in with where you stand; with no way in given, Enter is greyed and says 'Coming soon'", () => {
     const at = tsx.indexOf('{card?.kind === "dungeon" && (');
     expect(at).toBeGreaterThan(0);
     const block = tsx.slice(at, tsx.indexOf('{card?.kind === "coliseum" && (', at));
     expect(block).toMatch(/<h2>\{HOLIDAY_DUNGEON\.name\}<\/h2>/);
     expect(block).toMatch(/<ClockIcon \/>\s*<span>\{dungeonLeft\}<\/span>/);
-    expect(block).toMatch(/disabled=\{!onDungeon\} onClick=\{\(\) => onDungeon\?\.\(\)\}>\s*Enter\s*<\/button>/);
+    expect(block).toMatch(/disabled=\{!onDungeon\} onClick=\{\(\) => onDungeon\?\.\(ctl\.current\?\.standNow\(\) \?\? null\)\}>\s*Enter\s*<\/button>/);
     expect(block).toMatch(/\{!onDungeon && <div class="town-soon">Coming soon<\/div>\}/);
+  });
+  it("the app gives the gate its way in only where the dungeon's page is allowed, and the maze's Back puts you back in the town where you stood", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    // One answer for the page and for Enter: Enter can never open a page that then refuses you.
+    expect(app).toMatch(/const dungeonAllowed = testSwitchesAllowed\(\);/);
+    expect(app).toMatch(/<DungeonTokensScreen\s+allowed=\{dungeonAllowed\}/);
+    expect(app).toMatch(/onDungeon=\{dungeonAllowed \? enterDungeon : undefined\}/);
+    const leave = app.slice(app.indexOf("onLeave={() => {", app.indexOf("<DungeonTokensScreen")));
+    const back = leave.slice(0, leave.indexOf("/>"));
+    expect(back).toMatch(/setDungeonResult\(null\);/);
+    expect(back).toMatch(/const back = dungeonFromTown\.current;\s*dungeonFromTown\.current = null;\s*if \(back\) \{\s*setTownStand\(back\.c >= 0 \? back : null\);/);
+    expect(back).toMatch(/history\.replaceState\(null, "", "\/town"\);/);
   });
 });

@@ -270,8 +270,11 @@ export function TownScreen({
   /** The 1 v 1 search from a table is up over the town: it holds the away clock (as a challenge does) and keeps the keys from the town. */
   searching?: boolean;
   onColosseum?: () => void;
-  /** (Dec 18) The Holiday Dungeon's card's Enter (the west gate, while the dungeon is open). None: Enter is greyed, "Coming soon". */
-  onDungeon?: () => void;
+  /**
+   * (Dec 18) The Holiday Dungeon's card's Enter (the west gate, while the dungeon is open): into the dungeon, with where you stand now
+   * (its Back puts you back there). None: Enter is greyed, "Coming soon".
+   */
+  onDungeon?: (stand: Stand | null) => void;
   seat?: string | null;
   /** Back from a boss's challenge: where you stood as you challenged it (you start there, facing the same way). */
   stand?: Stand | null;
@@ -1553,7 +1556,8 @@ export function TownScreen({
               </>
             )}
             {/* The Holiday Dungeon's (Dec 18, Eric's brief: "like how the Coliseum is"; dungeon-gate.ts): its name, a clock and the days it
-                has left, and Enter. Enter is greyed with "Coming soon" until the app gives the town a way in (`onDungeon`). */}
+                has left, and Enter: into the dungeon's maze (the app's `onDungeon`, given where the dungeon's page is allowed). Without it, Enter
+                is greyed with "Coming soon". */}
             {card?.kind === "dungeon" && (
               <>
                 <h2>{HOLIDAY_DUNGEON.name}</h2>
@@ -1563,7 +1567,7 @@ export function TownScreen({
                     <span>{dungeonLeft}</span>
                   </p>
                 )}
-                <button type="button" class="town-btn primary" disabled={!onDungeon} onClick={() => onDungeon?.()}>
+                <button type="button" class="town-btn primary" disabled={!onDungeon} onClick={() => onDungeon?.(ctl.current?.standNow() ?? null)}>
                   Enter
                 </button>
                 {!onDungeon && <div class="town-soon">Coming soon</div>}
