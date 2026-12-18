@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 09:10Z
+- Merged: #1532 bot names (1465/0/0).
+- #1535 Freeze fix green (49/0/0): waits for Eric's OK (guard setup line).
+- Opened #1537 length rule (claude/i18n-length-rule; decision note trimmed to 193 words). Russian: claude/i18n-length-rule-ru = #1537 + #1526 + #1527 + ru fixes. After #1537 merges: merge main into -ru, open its PR, close #1526 and #1527 in its favor. Stills on claude/i18n-length-rule-stills (sent Eric ru-settings, fr-home).
+- Both helpers archived; none running.
+- Waiting: #1516, #1503, #1478 runs; main's e2e queued.
+
 ## 08:52Z
 - Merged: #1513 minions, #1492 Moo (both 0/0). Sawyer #1478 re-merged with main (68e69b8d; Sawyer + Moo kept in the lists; 118 unit tests pass).
 - Opened #1535 Freeze test fix (laststand=0; guard test's setup line only): waits for Eric's OK. Freeze helper archived.
