@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:20Z: #1520 merged (main's fix for #1490's red)
+- #1520 green 349/0/0; merged as c1db6054. Main's run 50230835529 on it is queued; the old red main run (f95738c6) cancelled.
+- Merged main into #1508 (4ae7a18c), #1511 (5c1896a4), #1516 (92d11572), #1468 (73b7bd5d) for fresh runs.
+- When main's run is green: merge the held green batch (#1483 #1485 #1503 #1505 #1506 #1507 #1509 #1514 #1515 #1519; check each for a .pr-body file), then #1504 #1513 on green, #1500 and #1521 on their full suites.
+- Still held for Eric: #1478, #1492 (guard test town-leave.spec:236).
+
 ## 04:58Z Dec 18 (director, real clock)
 - #1520's e2e sat queued 52 min. Cancelled six in-progress e2e runs already doomed by #1490's red (#1492, #1478, #1468, #1508, #1516,
   main's old f99461e5 run) to free runners. They get fresh runs after #1520 merges (merge main into each branch).
