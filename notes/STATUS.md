@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:15 UTC
+- #1483 conflict after #1489 (docs/areas/ranked.md only): resolved, both kept; pushed 3371b7504.
+- Ranked lane hour done: PR #1507 (claude/ranked-duel-heartbeat ffece16; 1v1 ping/pong auto-response, 5 s ping, 10 s dead → F04 reconnect; retryTimer double-socket fix). Targeted lane. Helper archived.
+
 ## Dec 18, 02:10 UTC
 - Hub lane hour done: PR #1506 (claude/hub-lane 3ef322a; sideways-tablet home fits, pawn follows --app-h; light lane). Still sent to Eric. Hub helper archived.
 - ru: languages.spec fails on all lines because archivo.woff2 has no Cyrillic, so the text falls back to system-ui. My call: keep the guard measuring real rendering. Core adds an OFL Cyrillic face under the same family via unicode-range, plus explicit line-heights if needed. Told core and ru.
