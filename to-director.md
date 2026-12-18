@@ -37,6 +37,8 @@ on main.
   from the generator's own code, which reproduces the Little Snowman's row exactly. The full suites have only run in CI, so the PR's
   checks are the real answer. No guard test of `docs/rules/eric.md` is edited.
 - **Frame rate:** the attack is made the first time it's read and kept; importing his files paints nothing.
+- **Stills:** branch `claude/dungeon-snowman-joins-stills` (`37f0f32bf`): the attack's frames beside the king's square, and `thumpHit`
+  alone on a light and a dark square.
 
 **Questions**
 1. The reviewer's "one drawing kit for the family": what do you want from me? His attack already uses the minions' `attackOnBeats`
