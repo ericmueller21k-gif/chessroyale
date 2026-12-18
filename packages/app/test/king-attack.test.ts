@@ -58,7 +58,7 @@ describe("the kit's kingAttack", () => {
     const withAttack = Object.entries(BOSS_KITS)
       .filter(([, k]) => k.kingAttack)
       .map(([name]) => BOSS_ROSTER.find((b) => b.kit === name)!.id);
-    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "stranger"]);
+    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "stranger", "gingerbread-man", "little-snowman", "little-reindeer"]);
     // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once; the Hidden Boss's has no attack.
     // Only the save and the loss screen.)
     expect(withAttack.filter((id) => !["chandy", "birdie", "stranger", "recluse"].includes(id))).toEqual([...KING_ATTACKERS]);
@@ -550,6 +550,12 @@ const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze
   Stranger: { keys: "ri", front: true, head: "fig:", face: "abcd" },
   // (The Hidden Boss faces front, as all his art does: his eyes either side of his face.)
   "Hidden Boss": { keys: "x", front: true, head: "head:" },
+  // (The holiday dungeon's minions, Dec 18. The gingerbread man faces front, as all his art does: his icing eyes either side of his face.)
+  "Gingerbread Man": { keys: "e", front: true },
+  // (The little snowman's carrot nose points to our right, toward the king, as in all his art.)
+  "Little Snowman": { keys: "c" },
+  // (The little reindeer's head is turned to our right, toward the king, as in all his art: his nose at his muzzle's end.)
+  "Little Reindeer": { keys: "nN" },
 };
 /** Where his eyes look in a frame (the mean of his two pupils' x, in eye pixels; - toward our left), from the eye layers' own poses. */
 function gazeTurn(f: Anim["frames"][number]): number {

@@ -32,6 +32,7 @@ import { CHANDY_FX, ZAP_HIT } from "./effects/chandy.ts";
 import { BIRDIE_CROSSING, BIRDIE_SMASH, BUMP_HIT } from "./effects/birdie.ts";
 import { CUT_HIT, STRANGER_SQUARE } from "./effects/stranger.ts";
 import { PAGE_HIT } from "./effects/recluse.ts";
+import { CRUMB_HIT, HOOF_HIT, SNOW_HIT } from "../dungeon/holiday/effects.ts";
 
 // Each boss's effects are drawn in its own file (effects/<boss>.ts); what they share is in effects/common.ts.
 export { BOARD_CELL, SQUARE } from "./effects/common.ts";
@@ -138,4 +139,8 @@ export const EFFECT_SPRITES = {
   cutHit: CUT_HIT,
   // The Hidden Boss's (Dec 17): his book slammed on the king.
   pageHit: PAGE_HIT,
+  // (The holiday dungeon's minions' hits on a king: dungeon/holiday/effects.ts.)
+  snowHit: SNOW_HIT,
+  crumbHit: CRUMB_HIT,
+  hoofHit: HOOF_HIT,
 } as const satisfies Record<string, Character>;
