@@ -129,13 +129,17 @@ describe("the Holiday Dungeon's maze", () => {
 });
 
 describe("tokens, lives and presents", () => {
-  it("tokens count down; the king is always free", () => {
+  it("tokens are unlimited by default (Eric: \"for now just make it unlimited\"); switched on, they count down; the king is always free", () => {
     const r = newRun(P);
+    expect(Object.values(r.tokens).every((n) => n === null)).toBe(true);
+    expect(spend(r.tokens, "queen")).toEqual(r.tokens);
+    expect(canSpend(r.tokens, "queen")).toBe(true);
     expect(spend({ ...r.tokens, rook: 2 }, "rook").rook).toBe(1);
     expect(canSpend({ ...r.tokens, queen: 0 }, "queen")).toBe(false);
     expect(canSpend({ ...r.tokens, queen: 0 }, "king")).toBe(true);
   });
   it("a win leaves you where the move stopped; a loss costs the extra life and puts you back, token returned; a second loss starts over", () => {
+    // (Counts switched on: the queen's token was spent on the move.)
     const r0 = { ...newRun(P), tokens: { ...newRun(P).tokens, queen: 0 } };
     const fighting = { ...r0, fight: { minion: "m", from: { c: 1, r: 4 }, at: { c: 3, r: 4 }, piece: "queen" as const } };
     const won = settle(fighting, P, true).run;
@@ -154,9 +158,11 @@ describe("tokens, lives and presents", () => {
     const t = H.presents[0]!;
     const back = { c: t.c, r: t.r - 2 };
     const r = { ...newRun(H), at: t };
-    const first = openPresent(r, H, back, () => 0); // weight 0: the first entry, pawn tokens
+    // (Counts switched on, so the prize shows: 3 pawns.)
+    const counted = { ...r, tokens: { ...r.tokens, pawn: 3 } };
+    const first = openPresent(counted, H, back, () => 0); // weight 0: the first entry, pawn tokens
     expect(first.prize).toEqual({ kind: "tokens", piece: "pawn", n: 2 });
-    expect(first.run.tokens.pawn).toBe((DUNGEON_TOKENS.start.pawn ?? 0) + 2);
+    expect(first.run.tokens.pawn).toBe(5);
     expect(openPresent(first.run, H, back, () => 0).prize).toBeNull();
     const trap = openPresent(r, H, back, () => 0.999);
     expect(trap.prize).toEqual({ kind: "trap", to: back });

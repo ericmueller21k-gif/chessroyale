@@ -35,7 +35,8 @@ layout); a name not there plays the elf's. The Abominable Snowman's (`ABOMINABLE
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
   present, a capital letter a minion. Dead ends hold a present, nothing, or a trap. The way to the goal passes all four minions and the
   golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
-- **Tokens.** The tray (bottom left) holds a round token per piece with its count and your extra life (a heart, greyed once used). Tap
+- **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
+  extra life (a heart, greyed once used). Tap
   a token: the tiles it can reach glow. Tap one: your pawn walks there and the token is used. Tap the token again, or anywhere else, to
   put it back. A token with no count or no tile shows greyed. The king is always free.
 - **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board)`: a pawn one tile up the screen or sideways, never down; a king
@@ -56,15 +57,18 @@ layout); a name not there plays the elf's. The Abominable Snowman's (`ABOMINABLE
 
 ## Settings
 
-`DUNGEON_TOKENS` in `packages/core/src/settings.ts`: starting tokens (null is unlimited), lives, the presents' weights, the side boss's
+`DUNGEON_TOKENS` in `packages/core/src/settings.ts`: starting tokens (null is unlimited, every piece's default for now; the limited
+counts are the commented line beside it, one change to switch on), lives, the presents' weights, the side boss's
 lowest Maia, the walk's and the minion's timings, the stand-in boss, the camera's zoom step, the fog and the minimap's reveal. Each
 minion's Maia and sight are in the maze.
 
 ## Tests
 
 - `packages/app/test/dungeon-tokens.test.ts`: every piece's tiles, the four-way walk (staircase, L, ice), the stop rule for every piece,
-  the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens, lives, presents.
-- `e2e/dungeon-tokens.spec.ts` (phone and computer): tokens glow, a tap walks you and uses the token, the minimap paints once a move,
+  the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens (unlimited by default;
+  switched on, they count down), lives, presents.
+- `e2e/dungeon-tokens.spec.ts` (phone and computer): every token 44 px or more and the tray on screen, tokens glow, a tap walks you
+  (the token stays ∞), the minimap paints once a move,
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back.
 - `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on.
 - Hooks: `__dungeonTokens()`, `__dungeonTile(c, r)`, `__dungeonMap()` (paints, tiles), `__dungeonFrames()`.

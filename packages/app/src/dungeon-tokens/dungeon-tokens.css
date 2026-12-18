@@ -138,17 +138,19 @@
   color: #fff;
   font: 700 12px/20px system-ui, sans-serif;
 }
+/* A phone: the tokens a thumb's 44 px, the gaps tighter, so the tray still fits a 360 px screen. */
 @media (max-width: 440px) {
   .dt-token {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
   }
   .dt-tray {
     gap: 4px;
+    padding: 5px;
   }
   .dt-life {
-    width: 30px;
-    height: 42px;
+    width: 28px;
+    height: 44px;
   }
 }
 /* A card over the world (a minion's fight, the end), under the line at the top, so you and the minion stay in view below it: on top,

@@ -8781,10 +8781,11 @@ export const WEEKLY_CUP_TEXT = {
  */
 export const DUNGEON_TOKENS = {
   /**
-   * Tokens you start with, by piece (null: unlimited). Limited so a token spent the wrong way costs you (Eric: "the wrong direction can
-   * fuck you over"); presents give more. The king is always free and never counted, so you can never be stuck.
+   * Tokens you start with, by piece (null: unlimited). Unlimited for now (Eric: "for now just make it unlimited"); the limits come later
+   * with the match challenges. To switch them on, use the line below instead. The king is always free and never counted.
    */
-  start: { pawn: 8, knight: 2, bishop: 2, rook: 3, queen: 1 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  // start: { pawn: 8, knight: 2, bishop: 2, rook: 3, queen: 1 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
   lives: 1,
   /**

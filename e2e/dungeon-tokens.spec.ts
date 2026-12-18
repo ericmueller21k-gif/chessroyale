@@ -21,7 +21,7 @@ async function move(page: Page, piece: string, c: number, r: number) {
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight|done)$/, { timeout: 15_000 });
 }
 
-test("the token maze: a token's tiles glow, a tap walks you there and uses it, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
+test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/dungeon-tokens");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
@@ -29,6 +29,14 @@ test("the token maze: a token's tiles glow, a tap walks you there and uses it, J
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.getByTestId("dt-line")).toHaveText("Tap a token to see where that piece can go.");
   await expect(page.getByRole("img", { name: "Extra life left" })).toBeVisible();
+  // Every token is a thumb's size, 44 px or more, and the tray fits the screen.
+  const vw = page.viewportSize()!.width;
+  for (const p of ["pawn", "knight", "bishop", "rook", "queen", "king"]) {
+    const b = (await page.locator(`[data-piece="${p}"]`).boundingBox())!;
+    expect(Math.min(b.width, b.height), p).toBeGreaterThanOrEqual(44);
+  }
+  const tray = (await page.locator(".dt-tray").boundingBox())!;
+  expect(tray.x + tray.width).toBeLessThanOrEqual(vw);
 
   // The rook from the start (10, 1): up the corridor to the room's far side; nothing through the woods.
   await page.locator('[data-piece="rook"]').click();
@@ -46,7 +54,9 @@ test("the token maze: a token's tiles glow, a tap walks you there and uses it, J
   const before = await map();
   await move(page, "rook", 10, 6);
   expect((await state(page)).you).toEqual({ c: 10, r: 6 });
-  expect((await state(page)).tokens.rook).toBe(2);
+  // (Unlimited for now: the token shows ∞ and stays.)
+  expect((await state(page)).tokens.rook).toBeNull();
+  await expect(page.locator('[data-piece="rook"] .dt-count')).toHaveText("∞");
   // The minimap painted once for the move, and not again while you stand still.
   const after = await map();
   expect(after.paints).toBe(before.paints + 1);
@@ -58,10 +68,7 @@ test("the token maze: a token's tiles glow, a tap walks you there and uses it, J
   await move(page, "rook", 17, 6);
   expect((await state(page)).you).toEqual({ c: 17, r: 6 });
 
-  // The rooks are spent (three to start). The queen sent up to (17, 10) walks into Jingle's line (he looks south from (17, 12)): it stops
-  // on the first tile, (17, 9).
-  expect((await state(page)).tokens.rook).toBe(0);
-  await expect(page.locator('[data-piece="rook"]')).toBeDisabled();
+  // The queen sent up to (17, 10) walks into Jingle's line (he looks south from (17, 12)): it stops on the first tile, (17, 9).
   await move(page, "queen", 17, 10);
   const s = await state(page);
   expect(s.stage).toBe("fight");
@@ -85,7 +92,7 @@ test("the token maze: a token's tiles glow, a tap walks you there and uses it, J
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   const after2 = await state(page);
   expect(after2).toMatchObject({ you: { c: 17, r: 6 }, fight: null, beaten: [], lives: 0 });
-  expect(after2.tokens.queen).toBe(1);
+  expect(after2.tokens.queen).toBeNull();
   await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time");
   await expect(page.getByRole("img", { name: "Extra life used" })).toBeVisible();
 });
