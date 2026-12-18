@@ -98,6 +98,20 @@ describe("his lines", () => {
     expect(hash("abc")).toBe(hash("abc"));
   });
 
+  it("never say a moment's line twice running, and keep each moment's pick (Eric, Dec 13)", () => {
+    const cfg = { lines: { power: ["a", "b", "c"] }, chance: { power: 1 } };
+    let last: string | null = null;
+    for (let i = 0; i < 200; i++) {
+      const l = pickLine(cfg, "power", `power:${i}`);
+      expect(l).not.toBe(last);
+      expect(pickLine(cfg, "power", `power:${i}`)).toBe(l);
+      last = l;
+    }
+    // (One line: said every time.)
+    const one = { lines: { power: ["only"] }, chance: { power: 1 } };
+    expect([pickLine(one, "power", "x"), pickLine(one, "power", "y")]).toEqual(["only", "only"]);
+  });
+
   it("are short taunts, never instructions, for every moment he reacts to", () => {
     const moments: Beat[] = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike"];
     for (const m of moments) {

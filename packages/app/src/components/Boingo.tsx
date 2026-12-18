@@ -11,6 +11,7 @@ import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { PieceDecor } from "../board/types.ts";
 import type { BossView } from "../game.ts";
 import { Flight, PIECE_WORD, hash, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Boingo's powers on screen: the pie (Eric, Nov 12: his throw, the pie in the face of one of your pieces, two pieces of it
@@ -125,7 +126,7 @@ const linesFor = (m: Pick<Moment, "height" | "shape">): keyof typeof STACK_LINES
 /** His line on the verdict, picked by the moment's key (the same on every screen). */
 export function stackLine(m: Pick<Moment, "key" | "height" | "shape">): string {
   const lines = STACK_LINES[linesFor(m)];
-  return lines[hash(m.key) % lines.length]!;
+  return notTwice(lines, m.key, hash(m.key));
 }
 
 /** The verdict's banner: its word, and what it does to the board. */

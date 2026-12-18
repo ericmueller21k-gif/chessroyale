@@ -24,6 +24,7 @@ let battled = false;
 export function newVisit(): void {
   said.clear();
   picked.clear();
+  lastOf.clear();
   battled = false;
 }
 
@@ -35,6 +36,24 @@ export function battleStarts(): void {
   if (battled) said.clear();
   picked.clear();
   battled = true;
+}
+
+/** The line each of a battle moment's pools gave last (by the pool), for `notTwice`. */
+const lastOf = new Map<readonly string[], string>();
+
+/**
+ * A battle moment's line (`key`, unique to the moment): the pool's line at `i` (the key's hash, so every device that saw the same
+ * moments picks the same), except that it's never the line this pool gave last: that one moves on to the next. Picked once for
+ * the moment, so drawing it again gives the same line. Eric, Dec 13: every boss moment has several lines, never the same twice running.
+ */
+export function notTwice(pool: readonly string[], key: string, i: number): string {
+  const at = `2|${key}|${pool[0]}`;
+  if (picked.has(at)) return picked.get(at)!;
+  let line = pool[i % pool.length]!;
+  if (pool.length > 1 && lastOf.get(pool) === line) line = pool[(i + 1) % pool.length]!;
+  lastOf.set(pool, line);
+  picked.set(at, line);
+  return line;
 }
 
 /** The lines of `pool` not yet said this visit. */

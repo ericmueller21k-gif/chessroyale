@@ -3,6 +3,7 @@ import { createPortal } from "preact/compat";
 import { DASH_STALL, DASH_TAP } from "@chessroyale/core";
 import { applyMove, passTurn, stallTimeline } from "@chessroyale/chess";
 import { hash } from "../characters/boss-beats.ts";
+import { notTwice } from "../characters/said.ts";
 import { DASH_FIGURE } from "../characters/dash-figure.ts";
 import { DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../characters/dash-lines.ts";
 import { DASH_LIE, DASH_LIE_AT } from "../characters/dash-lie.ts";
@@ -23,7 +24,7 @@ import { playInPlace, stopInPlace } from "./BossCharacter.tsx";
  */
 
 /** One of his lines for a beat, the same on every screen (by the battle and the move). */
-const lineOf = (lines: readonly string[], key: string): string => lines[hash(key) % lines.length]!;
+const lineOf = (lines: readonly string[], key: string): string => notTwice(lines, key, hash(key));
 
 /** Each beat's lines' key: the battle, the move and the beat. */
 const keyOf = (boss: BossView, beat: string) => `dash-stall:${boss.startMove}:${boss.crowdMoves}:${beat}`;

@@ -4,7 +4,7 @@
  * function of that shared state, so online every player sees the same animation and the same line at the same
  * moment (but the entrance's line: said.ts), with nothing added to the protocol. Lines are picked by a hash of the moment (its key), not at random.
  */
-import { onceFor } from "./said.ts";
+import { notTwice, onceFor } from "./said.ts";
 import { fenAtPly, inCheck, type Base } from "@chessroyale/chess";
 
 /**
@@ -199,7 +199,8 @@ export function pickLine(cfg: BeatLines, beat: Beat, key: string): string | null
   // (Its entrance: a line not yet said this visit, in the town, its building or the select stage, picked once for the moment; all
   // said, the one said longest ago, so a battle never starts silent. Eric, Dec 5: "he should only say that once". characters/said.ts.)
   if (beat === "entrance") return onceFor(`${key}|${lines[0]}`, lines, (left) => left[(h >>> 10) % left.length]!, true);
-  return lines[(h >>> 10) % lines.length]!;
+  // (Any other beat: by the moment's key, but never the line this beat said last. Eric, Dec 13. characters/said.ts `notTwice`.)
+  return notTwice(lines, `${beat}|${key}`, h >>> 10);
 }
 
 /** The position before the last move (or null at the start). */
