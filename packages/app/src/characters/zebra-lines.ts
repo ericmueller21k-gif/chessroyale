@@ -11,6 +11,7 @@
  * - The rest are every boss's beats.
  */
 import type { Beat } from "./boss-beats.ts";
+import { notTwice } from "./said.ts";
 
 export const ZEBRA_LINES: Partial<Record<Beat, readonly string[]>> = {
   entrance: ["Nothing here but a bakery.", "You want a game? Sit down, kid.", "Pop! Ha! Relax, it's just a roll."],
@@ -157,5 +158,5 @@ export function openingLine(name: string | null | undefined, pick: number): stri
 export function goldClose(key: string, queen: boolean): string {
   let h = 0;
   for (const c of key) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
-  return speechParts(goldFor(GOLD_CLOSE[h % GOLD_CLOSE.length]!, queen)).join("\n");
+  return speechParts(goldFor(notTwice(GOLD_CLOSE, key, h), queen)).join("\n");
 }

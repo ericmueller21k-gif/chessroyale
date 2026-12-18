@@ -11,6 +11,7 @@ import { CRITICAL } from "../speech.tsx";
 import { BoardEffects, BossEffect, BossMoment, prewarm, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { squareXY } from "./GodKing.tsx";
 import { Cast, PIECE_WORD, SoundAt, casterPoint, hash, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Chub & Chirp's powers on screen (the code id: hopper; their rules: packages/chess/src/bosses/hopper.ts and carrots.ts;
@@ -654,7 +655,7 @@ function winMoment({ boss, moment, banner }: MomentProps) {
 /** A line from his kit's lines for one of his race's own moments (the same for everyone: by the moment's key). */
 const raceLine = (beat: "carrotHis" | "carrotYours" | "spinBig" | "spinSmall" | "spinEmpty" | "carrotsAll" | "pawnBounce" | "turfHop" | "doubleHop", kit: ReturnType<typeof bossKit>, key: string): string | null => {
   const lines = kit?.lines[beat];
-  return lines?.length ? lines[hash(key) % lines.length]! : null;
+  return lines?.length ? notTwice(lines, key, hash(key)) : null;
 };
 
 /**

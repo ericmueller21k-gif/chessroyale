@@ -176,7 +176,7 @@ async function befriend(sql: Sql, meId: string, fromId: string, now: number): Pr
   );
   await sql.run("DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", meId, fromId, fromId, meId);
   if (!(await areFriends(sql, meId, fromId))) return fail(FRIEND_TEXT.noRequest, 404);
-  // (Their list changes: a new friend. No toast for it, only a fresh list.)
+  // (Their list changes: a new friend. An app that had the request in its list shows a toast for it, Dec 18.)
   return { ok: true, notify: [fromId] };
 }
 

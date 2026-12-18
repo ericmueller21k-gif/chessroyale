@@ -11,6 +11,7 @@ import { CRITICAL, bossVoice } from "../speech.tsx";
 import { ownPowers, type BossView, type RushView } from "../game.ts";
 import { squareXY } from "./GodKing.tsx";
 import { InPlace } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Dash's Scramble Rush on screen (Eric, Nov 6; his rules: packages/chess/src/bosses/dash.ts; docs/decisions/2026-11-06-dash-v2.md).
@@ -189,11 +190,11 @@ export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: Bos
   // His line as the sweep ends, then the God King's (fallen or not); the verdict's word once it's known.
   useEffect(() => {
     if (!rush) return;
-    if (t >= tl.linesAt) once(`${key}:done`, () => bossVoice.say(DASH_RUSH_LINES.done[hash(key) % DASH_RUSH_LINES.done.length], `${key}:done`, CRITICAL));
+    if (t >= tl.linesAt) once(`${key}:done`, () => bossVoice.say(notTwice(DASH_RUSH_LINES.done, key, hash(key)), `${key}:done`, CRITICAL));
     if (t >= tl.askAt) once(`${key}:ask`, () => kingSay("rushAsk", `${key}:ask`));
     if (rush.correct !== undefined && !rush.extra) once(`${key}:well`, () => kingSay("rushWell", `${key}:well`));
     // (Too few back: his word as time's up; his extra move follows at once.)
-    if (rush.extra === "due" || rush.extra === "played") once(`${key}:fail`, () => bossVoice.say(DASH_RUSH_LINES.fail[hash(key) % DASH_RUSH_LINES.fail.length], `${key}:fail`, CRITICAL));
+    if (rush.extra === "due" || rush.extra === "played") once(`${key}:fail`, () => bossVoice.say(notTwice(DASH_RUSH_LINES.fail, key, hash(key)), `${key}:fail`, CRITICAL));
   });
   // The clock's tick each second of both countdowns (his "1.00" too: five of them).
   const tick = t < tl.countdownMs ? Math.floor(t / 1000) : t >= tl.placeAt && t < tl.placeUntil ? 100 + Math.floor((t - tl.placeAt) / 1000) : -1;

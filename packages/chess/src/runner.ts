@@ -216,7 +216,7 @@ import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
 import { quietOf, ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
-import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
+import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, botsUnderBest, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
 export * from "./runner-tools.ts";
@@ -1268,8 +1268,14 @@ export class MatchRunner {
     // Close calls are re-checked where a person is playing (a group of bots affects nobody real).
     const people = playerIds.some((id) => !this.player(id).isBot && humanPicks.get(id)?.move);
     const evaluation = { bestMove: top[0]!.move, bestExpected: top[0]!.expected, expectedAfter: Object.fromEntries(known) };
+    // (Solo's party, its bots on this device (SOLO_PARTY): only the person's picks are re-checked, so a bot's close call never reaches
+    // the engine server (Eric's computing priorities, Oct 8), and a move only a bot picked never scores above the best (botsUnderBest).
+    // Online modes re-check every pick, as before.)
+    const party = this.settings.soloParty ? playerIds.filter((id) => !this.player(id).isBot).map((id) => picks[id] ?? null) : null;
+    const botOnly = party ? playerIds.flatMap((id) => (this.player(id).isBot && picks[id] && !party.includes(picks[id]) ? [picks[id]!] : [])) : [];
     // (Sawyer's Saw Swap: on the final numbers, the moves that set it off never searched again: recheckView.)
-    const checked = people ? await recheckCloseCalls(engine, board.fen, evaluation, Object.values(picks), this.settings, [], swapMap(swap)) : evaluation;
+    const rechecked = people ? await recheckCloseCalls(engine, board.fen, evaluation, party ?? Object.values(picks), this.settings, [], swapMap(swap)) : evaluation;
+    const checked = botsUnderBest(rechecked, botOnly);
     return this.resolveBoard(boardId, playerIds, picks, {
       bestMove: checked.bestMove,
       bestExpected: checked.bestExpected,

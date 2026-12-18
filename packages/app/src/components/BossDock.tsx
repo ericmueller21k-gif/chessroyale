@@ -351,7 +351,8 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
   }, [liveAt]);
   useEffect(() => setAsking(null), [match.phase.kind]);
   const leader = party.leader;
-  const mayKick = (id: string) => playing && !!me && !picked(id) && (me === leader || (!!leader && !picked(leader) && picked(me)) || (leader === id && picked(me)));
+  // (Online only: solo's party is bots, who always pick, and has no `partyKick`.)
+  const mayKick = (id: string) => !!match.partyKick && playing && !!me && !picked(id) && (me === leader || (!!leader && !picked(leader) && picked(me)) || (leader === id && picked(me)));
   const mates = Object.entries(party.seats)
     // (Once the Hidden Boss's phase 1 ends, the match places everyone, "out": in his phase change and phase 2 they're still your
     // team, on the four boards, so they stay. Eric, Nov 14: "your pawns aren't here anymore".)
