@@ -1,4 +1,4 @@
-import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
+import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
@@ -8,7 +8,7 @@ import { playInPlace, resetBeats, setSuitAt, setFigureRun } from "./components/B
 import { resetBattleBanners } from "./battle-banners.ts";
 import { clearPremoves } from "./board/yours.ts";
 import { BLACKOUT, DARK_FORCED } from "./components/Hollow.tsx";
-import { play, warmSounds } from "./sound.ts";
+import { play, warmQuestSounds, warmSounds } from "./sound.ts";
 import { trackCamo } from "./camo.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { RoundProgress } from "./progress.ts";
@@ -22,12 +22,13 @@ import { steadyBots } from "./first-games.ts";
 import { crumb } from "./problems.ts";
 import { engineMoveAllowed, isAdmin, maiaAllowed, soloBrain, winFormAllowed } from "./boss-brain.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
-import { MaiaGate, type GateEnd } from "./maia-gate.ts";
+import { MaiaGate, sharedMaia as shareOne, type GateEnd, type MaiaSource } from "./maia-gate.ts";
 import { testParams, timingOnDevice } from "./test-switches.ts";
 import { gardenClock, setGardenSource } from "./garden-clock.ts";
 import { chunk } from "./stale.ts";
 import { type FloorPlay, type KeptGame, floorOutcome, leaveIsFree } from "./tower.ts";
 import type { SoloKeep } from "./solo-kept.ts";
+import { ChallengeTracker } from "./match-challenges.ts";
 
 export const HUMAN = "you";
 /** A solo match's result, as its result screen shows it (and SoloMatch.decided, from the moment it's known). */
@@ -73,6 +74,9 @@ function openings(): readonly Opening[] {
 export function boardView(b: BoardState): BoardView {
   return netBoard(b, true);
 }
+
+/** One Maia for a two-board match's boards (two-boards.ts, Dec 17; maia-gate.ts sharedMaia): each board takes it with shareMaia. */
+export const sharedMaia = () => shareOne((after) => startMaia(BOSS_BRAIN.loadTimeoutMs, after));
 
 /**
  * You against bots, entirely in the browser (Solo; and Boss alone, you against the boss). Drives the shared
@@ -163,6 +167,12 @@ export class SoloMatch implements GameView {
     // Against Hollow, Boss alone plays his ten bulbs instead of points (Eric, Nov 5: `hollowBulbs`, solo only).
     this.engines = engines.map((e) => whileOn(e, () => this.stopped));
     if (baseSettings.raid && !raidBots) this.baseSettings = { ...baseSettings, ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, ...(baseSettings.bossAloneClock ? bossClockSettings(baseSettings) : {}) };
+    // (Match challenges, Dec 18: a boss battle's three, named by its settings so a resumed battle keeps them.)
+    if (baseSettings.raid && baseSettings.matchChallenges?.length) {
+      this.challenges = new ChallengeTracker(baseSettings.matchChallenges);
+      // (Its sound loaded now, before a challenge is done: it plays on the move that does it.)
+      warmQuestSounds();
+    }
     // (The hippo gardener's seeds count by this page's visible time, not an earlier online match's server.)
     setGardenSource(null);
     // (A game on this device: a tester's ?bannerplus= counts.)
@@ -344,6 +354,7 @@ export class SoloMatch implements GameView {
     this.keepShown();
     if (this.stopped && !was) return;
     this.noteEnded();
+    this.readChallenges();
     this.listeners.forEach((l) => l());
   }
 
@@ -937,6 +948,12 @@ export class SoloMatch implements GameView {
 
   /** Maia's worker, when the boss plays with the Maia brain (BOSS_BRAIN); closed after the battle. */
   private maia: HumanUciEngine | null = null;
+  /**
+   * A two-board match's one Maia (two-boards.ts, Dec 17; maia-gate.ts sharedMaia): set (shareMaia), this board's boss plays on the
+   * worker it gives (one for every board, so a phone never holds two), and the board releases it rather than closing it. Unset (every
+   * other battle), its own worker.
+   */
+  private maiaFrom: MaiaSource | null = null;
   /** The admins' debug line is on. */
   private brainShown = false;
   /** The battle's Maia brain, when it has one (the admins' line, while Maia's worker isn't started yet). */
@@ -968,7 +985,7 @@ export class SoloMatch implements GameView {
     prefetchMaia();
     const gate = new MaiaGate({
       start: (after) => {
-        const engine = startMaia(BOSS_BRAIN.loadTimeoutMs, after);
+        const engine = this.maiaFrom ? this.maiaFrom.from(after) : startMaia(BOSS_BRAIN.loadTimeoutMs, after);
         this.maia = engine;
         this.runner.humanBrain = engine ? { ...brain, engine } : null;
         return engine;
@@ -1019,7 +1036,9 @@ export class SoloMatch implements GameView {
   private freeBrain() {
     this.gate?.stop();
     this.gate = null;
-    this.maia?.close();
+    // (A two-board match's shared Maia: released, closed once no board uses it.)
+    if (this.maiaFrom) this.maiaFrom.release();
+    else this.maia?.close();
     this.maia = null;
     this.brainPlan = null;
     if (this.runner) this.runner.humanBrain = null;
@@ -1028,10 +1047,29 @@ export class SoloMatch implements GameView {
   /** This device's Stockfish didn't answer again beside Maia (short of memory): Maia goes, the battle plays on Stockfish. */
   private dropBrain() {
     if (!this.maia) return;
+    // (A shared Maia closes for every board, so its memory is freed: the others play on Stockfish too, sharedMaia.)
+    this.maiaFrom?.drop();
     this.freeBrain();
     this.brainDropped = true;
     this.emit();
   }
+  /** A two-board match's boards share one Maia (maia-gate.ts sharedMaia): this board's boss plays on it. Set before start. */
+  shareMaia(shared: { board: (onDrop: () => void) => MaiaSource }): void {
+    this.maiaFrom = shared.board(() => this.sharedDropped());
+  }
+
+  /**
+   * Another board dropped the shared Maia (its dropBrain): this board's boss plays on Stockfish from now. A loading step still under way
+   * isn't stopped: its worker closed, it ends by itself and the battle begins.
+   */
+  private sharedDropped() {
+    if (!this.maia) return;
+    this.maia = null;
+    if (this.runner) this.runner.humanBrain = null;
+    this.brainDropped = true;
+    this.emit();
+  }
+
 
   /** Testing, admins: what the boss's brain did with its last move ("Maia 1450 · no guard · Maia's #1 · 120 ms"). */
   get brainLine(): string | null {
@@ -1067,6 +1105,18 @@ export class SoloMatch implements GameView {
    * phase 1; the dock has him mock it, and your move goes on (its clock too). In phase 2 the God King can't be called: he stays
    * in his place, greyed (Eric, Nov 14).
    */
+  /**
+   * The God King's command (`strike`: his Strike) would be taken on this board now: the tests callKing, callStrike and the runner's
+   * callStrike make (a charge, not called already, his help not blocked, not while Dash's fake move or stall beat holds the board; a
+   * strike: the boss not struck already, none called this turn). A two-board match's board pick glows only where it holds.
+   */
+  kingCan(strike = false, now = Date.now()): boolean {
+    const p = this.phase;
+    const b = this.runner?.boss;
+    if (p.kind !== "play" || !b?.kingCharges || this.kingCalled || kingHelpBlocked(b) || bossRules(b)?.blocksKing) return false;
+    if (!strike) return !this.stallHolding(now);
+    return !p.strike?.mine && !b.staggerNext && now >= this.playStartedAt - 300 && !this.stallBeatOn(now);
+  }
   callKing(strike = false) {
     if (kingHelpBlocked(this.runner?.boss)) {
       if (this.phase.kind === "play" && this.runner.kingTried()) this.emit();
@@ -2555,7 +2605,43 @@ export class SoloMatch implements GameView {
     this.finish();
   }
 
+  // ---------------- Match challenges (match-challenges.ts; Eric, Dec 18) ----------------
+
+  /** This battle's three challenges and their progress (null: a battle without them). */
+  challenges: ChallengeTracker | null = null;
+  /** Told the challenges' result once, at the battle's end (the start's `onChallenges`: the dungeon's tokens). */
+  onChallenges: ((r: ChallengeResult) => void) | null = null;
+
+  /** The boss battle's board, as the challenges read it, and the side you play. */
+  private challengeBoard(): { board: BoardState; you: "w" | "b"; from: number } | null {
+    const boss = this.runner?.boss;
+    const id = this.runner?.state.boards[0];
+    const board = id === undefined ? undefined : this.runner.boards.get(id);
+    return boss && board ? { board, you: boss.crowdSide, from: boss.startPly ?? 0 } : null;
+  }
+
+  /** At every update: the moves played since the last, and a short sound for each challenge they complete. */
+  private readChallenges() {
+    const t = this.challenges;
+    const at = t && !t.result ? this.challengeBoard() : null;
+    if (!t || !at) return;
+    if (t.update(at.board.history, at.board.bases, at.from, at.you).length) play("questDone");
+  }
+
+  /** The battle's end: the challenges' verdict (a win-only one comes now) and what they earned, told once. */
+  private finishChallenges() {
+    const t = this.challenges;
+    const at = this.challengeBoard();
+    if (!t || t.result || !at) return;
+    const had = t.doneAt.size;
+    t.update(at.board.history, at.board.bases, at.from, at.you);
+    const r = t.finish(at.you, this.runner.boss?.result === "crowd");
+    if (t.doneAt.size > had) play("questDone");
+    this.onChallenges?.(r);
+  }
+
   private finish() {
+    this.finishChallenges();
     // (A tower floor: its result, kept until the server takes it.)
     // (Boingo's towers on the floor, Dec 14: your taps for each, from his part of the side.)
     const stacks = this.runner.boss ? this.runner.sideBosses().flatMap((b) => (b.powers?.stacks ?? []).map((x) => x.taps ?? [])) : [];

@@ -162,6 +162,15 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
       storm: "timberSwoosh",
     },
   },
+  // (Dec 17: his own, shops/intros/sawyer.ts: his tape measure run out from his mark to yours as he says his line, snapped back; his rev,
+  // the table's pop where the tape lay; his spinning blades' wipe. His line is the boss rooms' plan's.)
+  sawyer: {
+    name: "Sawyer",
+    line: "Measure twice, cut once.",
+    layout: "across",
+    custom: true,
+    cues: { tape: "sawyerTape", rev: "sawyerRev", table: "pop", storm: "sawyerBigSaw" },
+  },
   // (Nov 5, round 3: his own, Eric's design (Nov 3): you both walk to your spots and he says his line; he bolts off four times in a
   // trail of dust and races back each time to toss something onto the spot: the shoe-box table, the board, the pieces with a pop,
   // both stools; his brag; the clock rush. docs/decisions/2026-11-05-dash-intro.md. His line is his entrance's first
@@ -301,6 +310,16 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
       jingle: "pigJingle",
       pop: "pigPop",
     },
+  },
+  // (Dec 17: his own, Eric's design, shops/intros/moo.ts: the star pops out from behind the hay stack and smacks the cowbell over it; the
+  // bell rings and beams the board down onto the stack, UFO style. Moo moos as the Moon says his line (icon-free entrance lines).)
+  moo: {
+    name: "Moo",
+    line: "Hi! I'm Moo, best friend. (Moo!)",
+    lines: ["Hi! I'm Moo, best friend. (Moo!)", "I watched your farm. Let's play! (Moo?)"],
+    layout: "across",
+    custom: true,
+    cues: { moo: "mooHappy", zip: "mooZap", smack: "mooThump", ring: "mooBell", beam: "mooBeam", land: "mooPlop", wipe: "mooFlare" },
   },
   // (Nov 4: his own, Eric's design: in his firework warehouse he hollers for his crew, who stop work and come round the table to
   // watch; the floor tile at your mark lifts you level with the board on its crates; his brag; the wipe of sparklers and fireworks.

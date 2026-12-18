@@ -716,3 +716,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   Last Stand takes it back: the crowd must pick again, and the test waits for a turn that never begins. Solo, load it with
   `?laststand=0`, unless the Last Stand is what's tested; online, where there's no switch, pick the best of the moves you keep by the
   engine's scores (pig.spec `bestDuel`). A test waiting on the next turn after a move checks the move landed, not only that the phase moved.
+- **A box sized to fit holds its fullest state from the start** (Dec 18, [story](../docs/history/lessons.md#the-finals-vote-card-grew-as-the-bots-picked-dec-18-2026)):
+  when what arrives live (a pick, a name, a button) can make a box taller, keep the room for its fullest state from the first frame, so nothing
+  below it moves and a fit check reads the same at any moment. A fit check made while live data is still arriving is a check of luck: size it
+  and check it at the fullest state (every Copy showing), and check that the box holds still as the data comes in.

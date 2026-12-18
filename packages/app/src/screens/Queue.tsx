@@ -1,5 +1,6 @@
 import { Component } from "preact";
 import { t } from "../i18n/index.ts";
+import { Fit } from "../components/Fit.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
 import type { LobbyPlayer } from "@chessroyale/chess";
@@ -327,7 +328,7 @@ export function QueueScreen({
     <div class="fd-party-actions">
       <div class="fd-party-row">
         <FdButton class="fd-party-leave" onClick={party.onLeave}>
-          {t("queue.leave")}
+          <Fit k="queue.leave" />
         </FdButton>
         {!party.leading ? (
           <FdButton class="fd-party-go" disabled>
@@ -339,7 +340,7 @@ export function QueueScreen({
           </FdButton>
         ) : (
           <FdButton class="fd-party-go" disabled={filled} onClick={party.onCancel}>
-            {t("queue.cancel")}
+            <Fit k="queue.cancel" />
           </FdButton>
         )}
       </div>
@@ -393,7 +394,7 @@ export function QueueScreen({
       {partyRow ??
         exit.row ?? (
           <button type="button" class="fd-btn fd-cancel" onClick={onCancel}>
-            {t("queue.cancel")}
+            <Fit k="queue.cancel" />
           </button>
         )}
       {/* (A phone: the lobby's chat under Cancel, so the count, the grid and Cancel are all in view; it fills the rest.) */}
@@ -462,7 +463,7 @@ export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefi
         <span>{t("queue.keepMe")}</span>
       </label>
       <button type="button" class="fd-btn fd-cancel fd-exit" disabled={stays} onClick={go}>
-        {t("queue.exit")}
+        <Fit k="queue.exit" />
       </button>
     </div>
   );
