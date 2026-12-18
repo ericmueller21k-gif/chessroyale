@@ -5,7 +5,7 @@ import { BOINGO_FX } from "./bosses/boingo.ts";
 import { FIRE_BURN_MS, GREX_FX } from "./bosses/grex.ts";
 import { CLAIM_MS, HOLLOW_FX, HOLLOW_FX_EXTRA } from "./bosses/hollow.ts";
 import { BIGBOY_FX, SNACK_MS } from "./bosses/bigboy.ts";
-import { SANTA_MISSING } from "./bosses/santa.ts";
+import { SANTA_FX, SANTA_MISSING } from "./bosses/santa.ts";
 import { SAW_SWAP, SAWYER_FX } from "./bosses/sawyer.ts";
 import { PIG_FX } from "./bosses/pig.ts";
 import { RECLUSE_FX } from "./bosses/recluse.ts";
@@ -85,7 +85,7 @@ export function bossShowMs(lastMove: { captured?: string } | null | undefined, a
  * step, `spin`: its banner, then the board turns again); the Roman candle: Grex drops onto the board, slams the candle down and fires
  * its 24 shots (see the app's PowerMoment for the beats).
  */
-export const POWER_FX = { warn: 1700, rushWarn: 1700, ...GINGER_FX, ...BOINGO_FX, ...GREX_FX, ...HOLLOW_FX, ...BIGBOY_FX, ...SAWYER_FX, ...PIG_FX, ...RECLUSE_FX, ...ALFIL_FX, ...HOPPER_FX, ...SMUDGY_FX, ...MOO_FX, ...GARDENER_FX, ...TIGER_FX, ...FOLIO_FX, ...TIMBER_FX, ...DASH_FX, ...ZEBRA_FX, ...CHANDY_FX, ...BIRDIE_FX, ...STRANGER_FX, ...ITEM_FX, ...DICE_FX } as const;
+export const POWER_FX = { warn: 1700, rushWarn: 1700, ...GINGER_FX, ...BOINGO_FX, ...GREX_FX, ...HOLLOW_FX, ...BIGBOY_FX, ...SAWYER_FX, ...PIG_FX, ...RECLUSE_FX, ...ALFIL_FX, ...HOPPER_FX, ...SMUDGY_FX, ...MOO_FX, ...GARDENER_FX, ...TIGER_FX, ...FOLIO_FX, ...TIMBER_FX, ...DASH_FX, ...ZEBRA_FX, ...CHANDY_FX, ...BIRDIE_FX, ...STRANGER_FX, ...ITEM_FX, ...DICE_FX, ...SANTA_FX } as const;
 
 /** What a moment's length reads of its event: its kind, Hollow's first cover, the hippo gardener's watering's outcomes. */
 type FxEvent = { kind: keyof typeof POWER_FX; first?: boolean; growth?: readonly { kind: string }[] };
@@ -125,6 +125,7 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   extra: [[0, 1500]],
   block: [[0, 1450]],
   bounce: [[0, 1300]],
+  sleigh: [[0, 1300]],
   split: [[0, 1300]],
   cut: [[0, 1500]],
   boardsaw: [[0, 1500]],
@@ -304,8 +305,8 @@ export function newestCapture(board: { history: readonly string[]; captures?: re
  * no square, no screen): once one has played, the turn's thinking is a second one. (His fusion that landed was his
  * move, as the crowd's turn began: not one of these.)
  */
-// (The Stranger's Soul Blade, Dec 14: the same, a step of his before his move.)
-const HIS_TURN_STEPS: readonly string[] = ["tusks", "slam", "soulblade"];
+// (The Stranger's Soul Blade, Dec 14: the same, a step of his before his move. Santa's Sleigh Ride, Dec 18: the same.)
+const HIS_TURN_STEPS: readonly string[] = ["tusks", "slam", "soulblade", "sleigh"];
 const hisStepPlayed = (boss: { crowdMoves: number; powers?: { events?: readonly { kind: string }[]; fusion?: { at: number; why?: string } | null } | null }): boolean =>
   !!boss.powers?.events?.some((e) => HIS_TURN_STEPS.includes(e.kind)) || (boss.powers?.fusion?.at === boss.crowdMoves && boss.powers.fusion.why === "nowhere");
 
