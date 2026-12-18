@@ -20,6 +20,13 @@ describe("the results table's rows", () => {
     expect(lossRows({ settings: crowd(), lossesByStage: [[1], [3], []] })).toEqual([{ label: "Knockouts", avg: 2 }]);
     expect(lossRows({ settings: crowd(), lossesByStage: [[]] })).toEqual([]);
   });
+  it("resigned mid-match (no word from the server): your own judged moves; none judged, no rows (finding 4, Dec 17)", () => {
+    const mv = (stage: number, loss: number | null, move: string | null = "e2e4") => ({ stage, round: 0, fen: "", move, san: "e4", loss, roundScore: 1 });
+    expect(lossRows({ settings: crowd(), lossesByStage: [], moves: [mv(0, 2), mv(0, null), mv(1, 4), mv(1, 9, null)] })).toEqual([{ label: "Knockouts", avg: 3 }]);
+    // (The server's word, when it came, is the truth.)
+    expect(lossRows({ settings: crowd(), lossesByStage: [[5]], moves: [mv(0, 1)] })).toEqual([{ label: "Knockouts", avg: 5 }]);
+    expect(lossRows({ settings: crowd(), lossesByStage: [[]], moves: [mv(0, null)] })).toEqual([]);
+  });
   it("Classic: each stage by number, then its final", () => {
     const settings = DEFAULT_SETTINGS;
     const n = settings.knockoutsPerStage.length;

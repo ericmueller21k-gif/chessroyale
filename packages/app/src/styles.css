@@ -1144,11 +1144,17 @@ p {
   text-align: left;
 }
 
+/* (Two boards side by side, or one, centered; each no bigger than a large phone's (Dec 17: at 1366 each was 530 px and the page
+   scrolled 620 px, and a lone one sat at the left under a centered column).) */
 .best-worst {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  justify-content: center;
   gap: 12px;
   width: 100%;
+}
+.best-worst > div {
+  flex: 0 1 200px;
+  min-width: 0;
 }
 
 .best-worst h2 {
@@ -12511,6 +12517,38 @@ button.fd-logo {
 }
 .fd-town[data-sky="night"] {
   background: linear-gradient(180deg, #050a1e 0%, #0b1433 55%, #16224a 100%);
+}
+/*
+ * A light snowfall while the town's snow is on (Dec 17; home-art/town.ts `TOWN_SNOW`, `data-snow`): small white flakes in two tiles
+ * (48 and 72 px, so the pattern doesn't read as a grid), the whole layer sliding down one shared repeat (144 px) and starting over,
+ * on the compositor (a transform). Over the picture, under the words. Still under reduced motion.
+ */
+.fd-town[data-snow]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -144px;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 9px 12px, rgba(255, 255, 255, 0.9) 1.2px, transparent 1.9px),
+    radial-gradient(circle at 33px 37px, rgba(255, 255, 255, 0.7) 1px, transparent 1.6px),
+    radial-gradient(circle at 21px 55px, rgba(255, 255, 255, 0.85) 1.4px, transparent 2.1px),
+    radial-gradient(circle at 57px 20px, rgba(255, 255, 255, 0.6) 0.9px, transparent 1.5px);
+  background-size: 48px 48px, 48px 48px, 72px 72px, 72px 72px;
+  animation: fd-snowfall 6s linear infinite;
+}
+@keyframes fd-snowfall {
+  to {
+    transform: translateY(144px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fd-town[data-snow]::before {
+    animation: none;
+  }
 }
 .fd-town::after {
   content: "";
@@ -32597,6 +32635,12 @@ body.cs-on .mm-scrim {
   white-space: nowrap;
   font-size: 14px;
   font-weight: 700;
+}
+/* (The name is a button: it's the box that cuts, with its "…", never mid-letter at the step's edge, Dec 17.) */
+.pod-name > .player-name {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
 }
 .pod-pts {
   font-size: 12px;

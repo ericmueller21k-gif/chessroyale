@@ -121,7 +121,7 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
           {meters && (
             <>
               <span class="boss-ult">
-                <RageMeter boss={boss} />
+                <RageMeter boss={boss} floor={!!(match?.tower || match?.towerParty)} />
                 <BossBarExtra boss={boss} until={until} part="ult" />
               </span>
               <span class="boss-passive">
