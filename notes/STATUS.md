@@ -1874,6 +1874,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 
 
+
+## Dec 18, 00:10 UTC
+- Merged tonight: #1471, #1465, #1477 (town-controls:251 flake outside diff -> flake helper), #1482 (sharp-pawn flake), #1474, #1493. Main merged into #1467 #1468 #1476 #1478 #1492 #1496 #1485 #1483 #1489 (conflicts were test lists/imports/ranked.md; resolved).
+- #1488 fixed at 46dc84d (strip chip padding gives back the 1.8 px the bigger names took; 6 rows at 428x746, margin ~0.3 px, thin as on main). Helper archived. Follow-up: its sheet showed black bands in the tablet-across Relay cell (not from the fix; check). #1490 held: panel.spec:286 3 rows (fix helper session_01JuCWRrfzCXfV4n6mUuy47Q).
+- Eric's map notes for Duet posted on #1499 (trees only along the path, more walking).
+
 ## Dec 18, 00:00 UTC
 - Merged #1471 (Boingo intro): 312 passed, 2 flaky, both in specs its diff doesn't touch (shop.spec.ts:2011 crate buy; town-street-render.spec.ts:906 sharp pawn, landed today). Call: a flake outside a PR's diff doesn't hold that PR; it's fixed at its cause right away. Fix helper session_01JuCWRuo5fo7HYyZExVtnVr (branch claude/flake-shop-sharp).
 - New: two-board kit helper session_01JuCWRuvPTRneenU8zpwfyh (claude/two-boards, brief notes/briefs/two-boards.md; Duet told to skip its PR 5). #1488 fix helper session_01JuCWRuBF92RQuCiSdL5xMo (turn-order rows at 428x746). Claus Crate session_01JuCWRtyUUH24iH4SSZfXiQ.
