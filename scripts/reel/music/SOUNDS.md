@@ -1225,5 +1225,18 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     as before. The octave is a call I can't make by ear and the plan's octave is a piano's, so it is his to pick.
   - Rule: an instrument named in a brief is measured from a real one before it is built, and its register comes
     from the instrument, not from the notes' octave on paper; when the two differ, send both.
+- **Then: no fiddle at all; a struck voice in its place (Dec 18).** Eric, before answering the three clips: "just
+  make it take dungeon walk A, like the first one you did, and replace the main instrument. It's the one that's like
+  playing at 18 seconds ... wherever it's all playing, swap that with a toy piano box instrument. Give me a little
+  20-second sample, just to confirm."
+  - "Toy piano box" has two readings, the toy piano and the music box (both from Santa's song), so the sample is two
+    samples, one of each, the same 21 s (0:12 to 0:33): `song_ar.py <out.wav> toy` and `... box`. At the plan's
+    octave, as the first version; in the hook, two an octave apart, as the fiddles were.
+  - The lead is -20.7 (toy piano) and -20.8 dB RMS (music box) in the tune, where the fiddle was -20.9. Everything
+    else is the first version sample for sample: where no lead plays, the new files differ from the first by 77 to
+    86 dB under the music. (The first try did not: the lead's hall drew a different amount from the shared dice, so
+    every later hall changed and the cello's held notes dropped 1.3 dB. The lead's hall has its own dice now. Rule:
+    when one voice is swapped, check a passage without it against the old file before sending.)
+  - The file's default is still the rebuilt fiddle, an octave down, until he picks; the three fiddle clips are unanswered.
 - **Not done until he picks:** the handover. The director asked for the dungeon's music "the same way" as Santa's; the
   id for it is the director's to give.

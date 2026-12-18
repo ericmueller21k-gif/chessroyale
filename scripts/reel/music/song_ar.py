@@ -90,6 +90,7 @@ PULSE = ((0, 0), (3, 0), (6, 0), (10, 12), (12, 7), (14, 10), (16, 0), (19, 0), 
 # from 190 to 290 Hz, a second and third hump near 700 and 1100, little above 1500 and next to nothing above 4000.
 BODY_HZ = np.array([90, 141, 188, 250, 285, 340, 422, 562, 703, 844, 984, 1125, 1300, 1500, 2000, 2900, 3800, 5000, 7000, 10000.0])
 BODY_DB = np.array([-26, -18, -2, 5, 6, 0, -5, -4, 1, -4, -4, 1, -6, -12, -14, -16, -20, -25, -31, -38.0])
+TOY = {"toy": 1.07, "box": 1.17}  # the struck voices' levels in the fiddle's place
 RASP = 0.1  # the bow's hair on the string, against the note (both at their held levels)
 
 
@@ -170,12 +171,15 @@ def khuur_stroke(x, run, seed=0, drone=None):
 
 
 def render(voice: str = "low") -> np.ndarray:
-    """The song (stereo, at the mix's own level). `voice`: where the horsehead fiddle plays the tune. "low": an octave
-    under where the plan writes it, which is where the instrument sings; "written": the plan's octave; "drone": low,
-    with its open A string sounding under the tune."""
+    """The song (stereo, at the mix's own level). `voice`: who has the tune. The horsehead fiddle: "low", an octave
+    under where the plan writes it, which is where the instrument sings; "written", the plan's octave; "drone", low,
+    with its open A string sounding under the tune. Or, at the plan's octave, a struck voice in the fiddle's place
+    wherever it plays (Eric, Dec 18: "swap that with a toy piano box instrument"): "toy", Santa's song's toy piano;
+    "box", the music box."""
     x = Mix(SECS, BEATS, os=2, seed=1219)
-    down = 0 if voice == "written" else -12
+    down = -12 if voice in ("low", "drone") else 0
     open_a = 57 if voice == "drone" else None
+    struck = voice in ("toy", "box")
     put, sr = x.put, x.sr
     rng = np.random.default_rng(1219)
     tau = 2 * np.pi
@@ -256,6 +260,16 @@ def render(voice: str = "low") -> np.ndarray:
                 runs.append([(b, d, m + up + down)])
         for i, run in enumerate(runs):
             put("fiddle", run[0][0], khuur_stroke(x, run, seed=31 * seed + i, drone=drone) * vol, pan)
+
+    def lead(start, text, up=0, vol=0.1, pan=0.0, seed=0, drone=None):
+        """The tune's voice: the horsehead fiddle, or the struck voice in its place."""
+        if not struck:
+            return khuur(start, text, up, vol, pan, seed, drone)
+        for b, d, m in notes(start, text):
+            if voice == "toy":
+                put("toy", b, second_wave(x, "toy", m + up, d, rung) * vol * SECOND["toy"][1], pan)
+            else:
+                put("toy", b, x.struck("box", m + up) * vol * 2.0, pan)
 
     # ---- the kit (a soft one) ----
     def kick(b, vol=0.4, deep=False):
@@ -403,7 +417,7 @@ def render(voice: str = "low") -> np.ndarray:
             line(top, PHRASE_1, silver, vol=0.1)
         # His tune.
         for i, text in enumerate((PHRASE_1, PHRASE_2, PHRASE_3)):
-            khuur(top + TUNE + 16 * i, text, seed=1 + i + 50 * turn, drone=open_a)
+            lead(top + TUNE + 16 * i, text, seed=1 + i + 50 * turn, drone=open_a)
         line(top + TUNE + 48, REPLY, silver if again else chime)
         if again:
             line(top + TUNE + 48, REPLY, chime, up=12, vol=0.04)
@@ -412,7 +426,7 @@ def render(voice: str = "low") -> np.ndarray:
             fiddle(top + TUNE, UNDER, up=down, vol=0.045, pan=0.25, slow=True, low=True, seed=9, bus="cello")
         # His hook, two fiddles an octave apart; then his first phrase the same way.
         for text, at in ((HOOK, CLIMAX), (PHRASE_1, CLIMAX + 16)):
-            khuur(top + at, text, vol=0.075, pan=0.12, seed=4 + at + 50 * turn), khuur(top + at, text, up=-12, vol=0.075, pan=-0.12, seed=5 + at + 50 * turn)
+            lead(top + at, text, vol=0.075, pan=0.12, seed=4 + at + 50 * turn), lead(top + at, text, up=-12, vol=0.075, pan=-0.12, seed=5 + at + 50 * turn)
         if again:
             line(top + CLIMAX, HOOK, silver, up=12, vol=0.07)
         # The cavern: low pulses on A, clangs in echo, wind, the fiddle and a cello holding A and E, sonar bells, a soft fill.
@@ -431,28 +445,33 @@ def render(voice: str = "low") -> np.ndarray:
         for i, m in enumerate((50, 47, 45, 43)):
             tom(top + LAST - 1 + i / 4, m, 0.2 + 0.03 * i)
         # The last phrases: his third, and the hook in octaves, bells over them; E minor, and round.
-        khuur(top + LAST, PHRASE_3, seed=8 + 50 * turn, drone=open_a)
-        khuur(top + LAST + 16, HOOK, vol=0.075, pan=0.12, seed=10 + 50 * turn), khuur(top + LAST + 16, HOOK, up=-12, vol=0.075, pan=-0.12, seed=11 + 50 * turn)
+        lead(top + LAST, PHRASE_3, seed=8 + 50 * turn, drone=open_a)
+        lead(top + LAST + 16, HOOK, vol=0.075, pan=0.12, seed=10 + 50 * turn), lead(top + LAST + 16, HOOK, up=-12, vol=0.075, pan=-0.12, seed=11 + 50 * turn)
         line(top + LAST, OVER_3, chime, vol=0.06), line(top + LAST + 16, OVER_HOOK, chime, vol=0.06)
         if again:
             line(top + LAST, OVER_3, silver, vol=0.06), line(top + LAST + 16, OVER_HOOK, silver, vol=0.06)
 
     # ---- the mix: echoes from side to side, a hall on the fiddle, the snare and the metal ----
-    def hall(name, secs, wet):
+    def hall(name, secs, wet, gen=rng):
         bus = x.buses[name]
         k = int(secs * sr)
         t = np.arange(k) / sr
         ir = np.zeros(bus.shape)
-        ir[:, :k] = rng.normal(0, 1, (2, k)) * np.exp(-t / (secs / 6.9)) * np.minimum(1, t / 0.02)
+        ir[:, :k] = gen.normal(0, 1, (2, k)) * np.exp(-t / (secs / 6.9)) * np.minimum(1, t / 0.02)
         ir /= np.sqrt(np.sum(ir**2, axis=1, keepdims=True))
         f = np.fft.rfftfreq(bus.shape[1], 1 / sr)
         x.buses[name] = bus + wet * np.fft.irfft(np.fft.rfft(bus, axis=1) * np.fft.rfft(ir, axis=1) / (1 + (f / 5000) ** 2) * (f > 200), n=bus.shape[1], axis=1)
 
-    x.echo("fiddle", 0.75, 0.16, 0.07), x.echo("bell", 0.75, 0.35, 0.18), x.echo("silver", 0.75, 0.2, 0.09)
+    x.echo("bell", 0.75, 0.35, 0.18), x.echo("silver", 0.75, 0.2, 0.09)
     x.echo("ping", 1.5, 0.5, 0.3), x.echo("clang", 0.75, 0.45, 0.25)
-    hall("fiddle", 3.0, 0.35), hall("cello", 3.0, 0.3), hall("snare", 1.6, 0.3), hall("clang", 2.6, 0.4), hall("ping", 3.5, 0.6), hall("bell", 2.2, 0.2)
+    if struck:
+        x.echo("toy", 0.75, 0.16, 0.07), hall("toy", 2.2, 0.2, np.random.default_rng(77))
+        rng.normal(0, 1, (2, int(3.0 * sr)))  # the fiddle's hall's share of the dice, so every other hall is as it was
+    else:
+        x.echo("fiddle", 0.75, 0.16, 0.07), hall("fiddle", 3.0, 0.35)
+    hall("cello", 3.0, 0.3), hall("snare", 1.6, 0.3), hall("clang", 2.6, 0.4), hall("ping", 3.5, 0.6), hall("bell", 2.2, 0.2)
     levels = {"fiddle": 1.0, "cello": 2.0, "pad": 0.8, "bass": 0.42, "sub": 0.55, "kick": 0.6, "snare": 1.1, "sleigh": 1.1, "toms": 1.2,
-              "bell": 2.3, "silver": 1.5, "ping": 2.0, "clang": 1.3, "wind": 1.0}
+              "bell": 2.3, "silver": 1.5, "ping": 2.0, "clang": 1.3, "wind": 1.0, "toy": TOY[voice] if struck else 1.0}
     return x.mixdown(levels, lowpass=9500, room=0.2, room_s=2.2)
 
 
