@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:00 UTC
+- #1485 fixed (1bd78a4: old /boss/party links show "That party has closed."; lobby-close 7/7 both projects; no changed checks); body updated; fix helper archived. Merges on its own green.
+- Duet mailbox: snowman #1504 (draft). Answered in to-duet.md: Maia 1800+, gold present = random boss crate (shown only; real grant full lane later), he blocks it, no powers, lines checked against writing.md by Duet. Token helper asked to add the gold present + snowman minion entry + a per-minion sheet hook, and to push its area page.
+- CI starved again: 23 runs queued, only ~5 jobs running (GitHub status all green; same pool slowness as Dec 17). Nothing on our side caps it (no global concurrency group). Don't re-push branches in bulk.
+
 ## Dec 18 02:05Z
 - Eric: "I meant languages yes" (the lane helpers stay: "that's fine too"). Languages build started (brief notes/briefs/languages.md; es, pt-BR, fr, de, ru; Eric's fits-the-English-box rule with its guard): core session_01JuCWRtyyixJP6qTUuB9FxB (claude/i18n-core), es session_01JuCWRrXHotAAcKrbgRMBRF, pt-BR session_01JuCWRvzgTce7DBciUPTvMB, fr session_01JuCWRvbsWftgDFwLdPjxHe, de session_01JuCWRtNscZ8F3hLGZZEp9P, ru session_01JuCWRw3MC2rwez5fVByJV1. All stop at +55 min.
 - #1485 red (real): lobby-close:158/:194, old boss party links lost "That party has closed." Fix helper session_01JuCWRvmyE5De1eX2WtNFm8 (high): keep the note, tests unchanged.
