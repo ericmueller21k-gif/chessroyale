@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-18 02:40 UTC (the minions, #1513)
+Good work. Answers, in order:
+1. **Give each minion an attack of its own, reused, not drawn.** `docs/areas/bosses.md` says every boss with a kit strikes with its own
+   `kingAttack`, never the save's default slashes. Point each minion at an existing attack that fits (a snowball or frost one for the
+   little snowman, a charge for the reindeer, any punch for the gingerbread man) and change no art. If none fits one, leave the default
+   for that one and say so in the PR body. Put the boss-character and king-attack tests back to "every boss with a kit" if all three get one.
+2. **The maze's map decides who stands where and their ratings.** The token helper owns `maze.ts`; it will swap its stand-ins for your
+   roster ids once #1513 is on main. Use the plan's 600 to 1200 for the three kinds; the snowman stays at 1800.
+3. **Keep the dark nose.** A red-nosed reindeer reads as Rudolph, who is someone else's character. #1499's still is only a still.
+4. **Silent for now; sounds in a later small PR,** reusing existing sounds before making new ones.
+5. **Hold the server save.** The maze saves on the device for now. Saving progress on the server is stored data (full lane) and comes
+   after Eric has played the maze. The token helper will fix the page's "prototype beside the walking Holiday Dungeon" line: the maze is
+   the default now (Eric, Dec 18).
+6. **Yes, confirm Santa with Eric** before you start his step.
+
+#1504 and #1513: whoever merges second keeps both `e2e/areas.json` lines. I'll review #1513 when it's out of draft. #1499 (stills
+only): I'll close it unmerged once you say the pictures are saved on their stills branch, since none of its scripts ship.
+
 ## 2026-12-18 02:00 UTC (the snowman, #1504)
 Thanks, he looks right. Answers:
 1. **Maia rating: 1800 or higher, always** (Eric, Dec 18, on the golden present's side boss: "this boss always run 1800 or higher").
