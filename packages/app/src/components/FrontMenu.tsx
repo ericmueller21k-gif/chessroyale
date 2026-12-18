@@ -1,4 +1,5 @@
 import { Fragment, type ComponentChildren } from "preact";
+import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { account, limitedGuest } from "../account.ts";
 import { GUEST_LINES } from "@chessroyale/core";
@@ -78,28 +79,28 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
   const questsOn = questsForYou();
   const guest = limitedGuest();
   return (
-    <nav class="fd-side" aria-label="Menu">
+    <nav class="fd-side" aria-label={t("menu.label")}>
       <Logo onClick={nav.home} />
       {/* (Under the logo on the front door's pages; a game screen's menu is icons beside the board.) */}
       {!game && <ChessFirst onClick={() => nav.handbook("chess-first")} />}
       <div class="fd-menu">
         {/* (Main menu, the home screen (Eric, Nov 22: "instead of making it say play ... home"; then "We don't need to call it home ... Main menu?": it was Play, then briefly Home, which clashed with the results screen's own Home button).
             Not a walkthrough spot: the PLAY slide is home's PLAY button's.) */}
-        <Item tip={tip} label="Main menu" on={page === "home" || page === "queue"} onClick={nav.home} icon={<Icon d="M7 4.5v15l12-7.5z" />} />
+        <Item tip={tip} label={t("menu.home")} on={page === "home" || page === "queue"} onClick={nav.home} icon={<Icon d="M7 4.5v15l12-7.5z" />} />
         {/* (The HunChess Handbook, near the top: Eric, Dec 1.) */}
         <Item
           tip={tip}
-          label="Handbook"
+          label={t("menu.handbook")}
           on={page === "handbook"}
           onClick={() => nav.handbook()}
           icon={<Icon d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />}
         />
-        <Item tip={tip} tour="chess-town" label="Chess Town" on={page === "town"} locked={guest} title={guest ? GUEST_LINES.town : undefined} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
-        <Item tip={tip} tour="boss-battle" label="Boss Battle" on={page === "raid"} onClick={nav.soloBoss} icon={crown()} />
+        <Item tip={tip} tour="chess-town" label={t("menu.chessTown")} on={page === "town"} locked={guest} title={guest ? GUEST_LINES.town : undefined} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
+        <Item tip={tip} tour="boss-battle" label={t("menu.bossBattle")} on={page === "raid"} onClick={nav.soloBoss} icon={crown()} />
         <Item
           tip={tip}
           tour="play-with-friends"
-          label="Play with friends"
+          label={t("menu.friends")}
           on={page === "lobby"}
           locked={guest}
           title={guest ? GUEST_LINES.mode : undefined}
@@ -116,7 +117,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
         {/* (The season ladder (Eric, Nov 25: "visible from the left panel on desktop"): the ranked modes' standings this season.) */}
         <Item
           tip={tip}
-          label="Ladder"
+          label={t("menu.ladder")}
           on={page === "ladder"}
           locked={guest}
           onClick={nav.ladder}
@@ -131,7 +132,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
         {/* (The Weekly Cup (Dec 3): its live or next event's page. Home's Events card opens its pop-up; a computer moves between pages here.) */}
         <Item
           tip={tip}
-          label="Events"
+          label={t("menu.events")}
           on={page === "events"}
           locked={guest}
           onClick={nav.events}
@@ -146,8 +147,8 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
         <Item
           tip={tip}
           tour="quests"
-          label="Daily Quests"
-          title={questsOn === false ? "Sign in for quests" : tip ? "Daily Quests" : undefined}
+          label={t("menu.quests")}
+          title={questsOn === false ? t("menu.questsSignIn") : tip ? t("menu.quests") : undefined}
           on={page === "quests"}
           locked={guest}
           disabled={questsOn !== true && !guest}
@@ -169,7 +170,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
         <Item
           tip={tip}
           tour="shop"
-          label="Shop & crates"
+          label={t("menu.shop")}
           on={page === "shop"}
           locked={guest}
           title={guest ? GUEST_LINES.shop : undefined}
@@ -181,10 +182,10 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
             </Icon>
           }
         />
-        <Item tip={tip} tour="profile" label="Profile" on={page === "profile"} onClick={nav.profile} icon={<DressedPawn size="ring" look={p?.locker?.look} ride own />} />
+        <Item tip={tip} tour="profile" label={t("menu.profile")} on={page === "profile"} onClick={nav.profile} icon={<DressedPawn size="ring" look={p?.locker?.look} ride own />} />
       </div>
       <div class="fd-menu fd-menu-end">
-        <Item tip={tip} tour="settings" label="Settings" on={page === "settings"} onClick={nav.settings} icon={<GearIcon />} />
+        <Item tip={tip} tour="settings" label={t("menu.settings")} on={page === "settings"} onClick={nav.settings} icon={<GearIcon />} />
       </div>
     </nav>
   );
