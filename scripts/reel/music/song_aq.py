@@ -27,7 +27,7 @@ of six voices tried in its place he chose the silver bells, twice as loud as fir
 Written here: F sharp minor. The first tune's chords sit over a bass that stays on F sharp for two bars before it
 moves (F sharp minor with its ninth; E over F sharp; D with its seventh and ninth; B minor and C sharp with its
 fourth hanging). The bell's tune opens on a leap of a fifth to a held note. The second tune is a carol of its own in
-the same five notes (A, B, C sharp, E, F sharp), first over A major's warm chords on a music box, then, a minor third
+the same five notes (A, B, C sharp, E, F sharp), first over A major's warm chords on a celesta, then, a minor third
 up with everything else, over the first tune's cold ones while the silver bells play the first tune under it.
 
   0:00  a crash and a tower bell ringing off; the pad, wind, far sleigh bells, sonar chimes, three notes of a music box
@@ -35,13 +35,13 @@ up with everything else, over the first tune's cold ones while the silver bells 
   0:27  the bass and the fast arpeggio come in
   0:41  the bell's tune, four bars; the silver bells answer, four; then both together
   1:08  everything stops: low pulses, clangs in echo, wind, sonar pings, ice
-  1:22  the carol: a music box and the bell over warm chords, the silver bells' long notes under it
+  1:22  the carol: a celesta over warm chords, the silver bells' long notes under it
   1:49  the low pulses again, the pings closer and closer; a roll and a rise
   2:03  a minor third up: the bell's tune with the silver bells under it; then (2:16) the carol on top and the
         bell's tune on the silver bells under it
   2:30  the bell alone with its tune, over chords stepping back down; the beat thinning
   2:43  clangs closer and closer, a roll, a rise: into the crash at the top
-  python3 song_aq.py <out.wav> [silver|toy|celesta|wood] [bells|celesta]
+  python3 song_aq.py <out.wav> [silver|toy|celesta|wood] [celesta|bells]
 """
 import sys
 
@@ -158,10 +158,11 @@ def second_wave(x, kind, m, d, made):
     return w[:k] * np.minimum(1, (k - 1 - np.arange(k)) / (0.25 * x.sr))
 
 
-def render(voice: str = "silver", carol: str = "bells") -> np.ndarray:
+def render(voice: str = "silver", carol: str = "celesta") -> np.ndarray:
     """The song (stereo, at the mix's own level). `voice`: which of SECOND answers the bell. `carol`: who has the
-    carol's tune at 1:22: "bells" (the music box and the crystal bell, as sent), or "celesta", a try Eric asked for
-    ("replace just this part with the main instrument being the Celesta"): the celesta alone, and its octave."""
+    carol's tune at 1:22: "celesta", the celesta alone and its octave (Eric asked to "replace just this part with the
+    main instrument being the Celesta", heard it and kept it), or "bells", the music box and the crystal bell it
+    had before."""
     x = Mix(SECS, BEATS, os=2, seed=1218)
     put, sr = x.put, x.sr
     rng = np.random.default_rng(1218)
@@ -499,7 +500,7 @@ def render(voice: str = "silver", carol: str = "bells") -> np.ndarray:
     return x.mixdown(levels, lowpass=9500, room=0.2, room_s=2.2)
 
 
-def main(out: str, voice: str = "silver", carol: str = "bells") -> None:
+def main(out: str, voice: str = "silver", carol: str = "celesta") -> None:
     write_wav(out, render(voice, carol))
 
 

@@ -1150,3 +1150,7 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   make way, or the celesta would not be the main thing); the silver bells' long notes, the pad, the pattern and the
   beat are as they were. The celesta is 1.3 dB over the pair it replaces (-20.2 against -21.4); the rest of the song
   is the second go sample for sample. Sent whole. The default is still the second go until he says.
+- **Kept (Dec 18): "Keep the celesta".** The celesta has the carol's tune at 1:22; it is the song's default now (the
+  render matches the file he heard, sample for sample); `bells` as the third argument makes the earlier one. Liked:
+  a celesta as a verse's main voice, alone with its own octave, about 1 dB over the pair of bells it replaced.
+  Still his to say: where the extra 30 seconds go and what layers in them; what the song is for.
