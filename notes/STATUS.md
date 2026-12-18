@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:40 UTC
+- #1512 review: no blockers or should-fix; 3 nits (fist drops 9 px between frames 6 and 7; jingle at 330 ms vs others ~120 ms; the test checks the spin, not the pose; kits.ts:540 comment wording). My call: merge on green, nits go to a follow-up characters job (queued).
+
 ## Dec 18, 02:35 UTC
 - #1509 review: 1 should-fix (a beat's line picked but unsaid, e.g. quiet power moments, still updates lastOf, so a repeat gets through), nits (tips, funhouse/poof pickers, cache key, reset tests). Fix round session_01JuCWRt7aMSyUjTzd15Mbj9 (Opus high), boss lane: no second review.
 - Characters lane hour: PR #1512 (claude/characters-hour cb3457d; Wrangler's move animation). Gif sent to Eric. Review session_01JuCWRuG9a4jZXCVREJLrSX (Opus medium). Helper archived. Its report: stale.test serverBuild ('another' vs null) failed locally on clean main too (likely local env; check whether main's `check` shows it).
