@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 19:45Z
+- Eric OK'd the guard-test changes ("We got to get things moving"): merged #1535 (Freeze laststand=0) and #1540 (languages settle wait). Then #1543 two-board challenges (257/0/0).
+- Eric takes the Cloudflare billing alert himself (dropped from our asks).
+- Eric on the maze (Dec 18): trees "horrendous", wants a real forest, trees "as tall as the eye can see", immersive. Helper session_01JuCWRrMZvP1jo5fx6iNPrf (Opus high, brief notes/briefs/maze-forest.md, branch claude/maze-forest): tall dense woods, low camera behind the pawn, a phone framing of its own; mockup stills first, which go to Eric.
+- Watch main's next run: should be green now.
+
 ## 11:22Z
 - Main RED from flakies only: a514abc0 (Freeze x2, languages race), 5b9aa144 (Freeze). 0 failed. Fixes #1535 + #1540 green; need Eric's OK (guard tests). While main is red only these merge.
 - Opened #1543 two-board challenges (helper archived; stills on claude/two-boards-challenges-stills). Waits for main green.
