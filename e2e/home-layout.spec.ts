@@ -718,6 +718,13 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
   expect(await page.evaluate(() => innerWidth)).toBe(1366);
   expect(await sideways(page)).toBe(0);
   await expect(page.getByRole("dialog", { name: "Turn your phone upright" })).toBeHidden();
+  // Home fits the laptop's 768 px frame (Dec 13) with no scrolling, the cards at the bottom inside it: your pawn gives back the height
+  // (Dec 18; it scrolled 111 px).
+  await expect(page.locator("html")).toHaveClass(/tablet-across/);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollHeight - document.body.clientHeight)).toBeLessThanOrEqual(1);
+  const cardsFoot = await page.locator(".fd-events-card").evaluate((el) => el.getBoundingClientRect().bottom - document.body.getBoundingClientRect().top);
+  expect(cardsFoot).toBeLessThanOrEqual(768);
   await page.setViewportSize({ width: 768, height: 1024 });
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(768);
   await expect(menu).toBeHidden();
