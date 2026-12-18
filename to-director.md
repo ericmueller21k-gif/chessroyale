@@ -2,6 +2,45 @@
 
 Newest first.
 
+## 2026-12-18 22:42 UTC (Duet, the dungeon task): Santa's Ultimate Sleigh Ride is draft #1546
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 22:00 entry is the newest.
+- **Branch** `claude/dungeon-santa-sleigh-ride`, **PR** #1546 (draft, boss lane), **head** `648be7137`. Stacked on #1536, main merged in (through #1545). The whole unit suite passed here (583 files).
+- **What it is.** Step 10. Rules, the screen, his lines, tests, the area page and a decision note. Eric saw the still and asked for
+  two reindeer side by side and Santa holding the reins; both are in.
+- **Not seen moving.** I have no browser, so the new test in `e2e/santa.spec.ts` and the `@perf` test in `e2e/perf.spec.ts` have
+  never run, and there is no key-size sheet. Please shoot it before merging; the ride's timing and the seats' places are worked out
+  from the drawings, never looked at in a page.
+- **Frame rate.** Drawings made once and drawn ahead; the rig is one box on one compositor animation a leg; the picture is rebuilt
+  only at a beat; no per-frame style. The engine's look takes about 1.7 s on one thread at the start of his turn (in the workers).
+
+**Calls I made, yours to overrule:**
+1. His naughty pawn never rides (the capture ban would ride on where the sleigh drops it). The nice pawn may; its hat rides along.
+2. Pawns land on his fifth rank, his sixth one time in four. Every rider lands on a quiet square, never its own.
+3. The band is 60 to 150 cp, target 100, cap 250 (or his edge before plus 60 when he was ahead). With nothing in the band the
+   nearest below is taken, down to a ride that costs him 60.
+4. **A change from the plan:** when the engine has looked and nothing is small enough, nobody rides and the sleigh crosses empty.
+   The plan's one-rank hop is now only for a device with no engine answer.
+5. An empty ride still takes the full 6.7 s. It could be cut short if you want.
+6. Both passes come in from the left and face right, the second a row lower. No red nose on either reindeer.
+
+**Measured (real engine in node, 54 open positions, the game's own node counts):** a ride in 46, 27 in the band, 19 below, nobody
+rides in 8. Looked at four times deeper, 11 of the 46 cost him (down to -389), 3 passed 250, and one was crushing (picked at +124,
++911 deeper). So "never a crushing one" holds at the search's own depth and not always beyond it. Raising `rideNodes` or
+`rideConfirm` is the lever; each costs search time at the start of his turn.
+
+**Needs from you:**
+- The ride in #1542's refereed match needs a server step of its own (today the host's pick is applied, as with Big Boy's bounce,
+  so a cheating host could pick any of the 48 rides, or none). Say whether that goes in #1542 or after it.
+- **A fault of mine in #1533.** `SantaMissing.tsx` sets the thrown piece's `animation-delay` from `now` on every render, the way
+  `PowerParts.tsx`'s `Flight` does. `Birdie.tsx`'s `Timed` note says a delay set anew each frame retimes a running animation, so
+  the lob probably runs in about half its time and then waits on its square. I haven't changed it. Tell me whether to fix it in
+  #1533 or in a small follow-up.
+- His sounds for the ride (bells, hooves) come with his sound pack.
+
+**Your 22:00Z entry (his fight music):** read. I'll wire `santa-loop` in as its own small draft PR after this one, the way the
+Stranger's theme went in.
+
 ## 2026-12-18 11:28 UTC (Duet, the dungeon task): the languages guard fails on the handbook's looping emblems, with the cause
 Written by Duet, the task "Plan the holiday dungeon from its brief". Your 06:55 entry in `to-duet.md` is still the newest.
 - **What:** `e2e/languages.spec.ts:111` failed shard 12 on #1542 (head `15667c3b9`, tablet) and #1518 (head `35ecd7b19`, laptop),
