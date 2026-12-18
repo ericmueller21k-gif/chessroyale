@@ -60,6 +60,7 @@ export const SCENES: readonly Scene[] = [
   { id: "tower-win-ginger", name: "Battle Tower: a floor won against Ginger", view: "towerWinGinger" },
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
+  { id: "crowd-unscored", name: "50 v 50: end page, some moves couldn't be checked (pays as a solo game)", view: "crowdUnscored" },
   { id: "squads", name: "Squads: end page", view: "squads" },
   { id: "trial-ended", name: "A guest's trial has ended", view: "trialEnded" },
   { id: "loading", name: "Loading view: the Weekly Cup while it loads", view: "loadingCup" },

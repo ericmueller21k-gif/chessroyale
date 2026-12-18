@@ -422,7 +422,8 @@ function TowerScene({ ids = ["clown"], won = true }: { ids?: readonly string[]; 
 }
 
 /** A 50 v 50's end (the podium): your team won, you 7th of 100; ranked (your rank's change) or not. */
-function CrowdScene({ ranked }: { ranked: boolean }) {
+/** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
+function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean }) {
   const [match] = useState(() => {
     const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
     const total = 100;
@@ -448,6 +449,7 @@ function CrowdScene({ ranked }: { ranked: boolean }) {
         placement: 7,
         serverPaced: true,
         ranked,
+        ...(unscored ? { unvouched: true, unscored: true } : {}),
         moves: sampleMoves(),
         slots: () => [{ fen: fenAfter(UCI) } as never],
         phase: { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
@@ -564,6 +566,11 @@ export const VIEWS: Record<string, () => VNode> = {
   crowdUnranked: () => (
     <GameFrame nav={NO_NAV}>
       <CrowdScene ranked={false} />
+    </GameFrame>
+  ),
+  crowdUnscored: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked={false} unscored />
     </GameFrame>
   ),
   squads: () => <SquadsScene />,
