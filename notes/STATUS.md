@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:40 UTC
+- MERGED #1476 Chub & Chirp's burrow (own run 1455/0/0). #1478/#1492 still held on Eric's guard-test answer.
+
 ## Dec 18, 03:36 UTC
 - Judge top-up DONE: claude/fairplay-judge-topup dd7e577 (on #1508's e5051c05); body on -stills f03ab15. S-a topUp, N-1/N-4 cap+sort, N-3 mayJudge (also on `back`), N-5 docs; 3 new tests fail on e5051c05; server 131 passed. Helper archived. No sim: my call (drop/return timing only; sim bots never disconnect). Independent review running (Opus xhigh, alone). Open its PR (full-e2e, LONG=1) after #1508 merges.
 
