@@ -204,7 +204,12 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   answers with the game, and the app's board goes back to it. **A dropped socket** (Dec 17, F04; [decision](../decisions/2026-12-17-duel-reconnect.md);
   `NetDuel`, `linkShown`, `DUEL_LINK`): your status line says "Reconnecting…" (red, in its place); your move is drawn at once over the server's
   game, the turn and your clock running the server's until it answers, its squares in the premove color while reconnecting or after
-  `pendingShowMs` ("Sending your move…" then; test: `ranked-1v1.spec.ts` "a dropped socket"; scene `duel-reconnecting`). No lag compensation: the server times each move as it
+  `pendingShowMs` ("Sending your move…" then; test: `ranked-1v1.spec.ts` "a dropped socket"; scene `duel-reconnecting`). **A silent socket**
+  (Dec 18; [decision](../decisions/2026-12-18-duel-heartbeat.md)): open on both ends with nothing getting through (a phone changing networks),
+  which a browser can take minutes to notice. While linked and on screen the app pings (`DUEL_PING`) every `pingEveryMs` (5 s), with each move,
+  and at once when the page comes back; the game object answers through the runtime's auto-response (`setWebSocketAutoResponse`: no wake, no
+  socket limit). A ping with nothing heard back for `deadAfterMs` (10 s) drops the socket and reconnects as above (tests: `duel.test.ts` "a
+  silent socket", `duel-do.test.ts` "heartbeat", the same e2e). No lag compensation: the server times each move as it
   arrives. **Premoves** (chess.com's, the board's own: [board.md](board.md), "Arrows, highlights and premoves"): sent as
   an ordinary move the moment your turn shows, so the clock charges one the time from your opponent's move reaching the
   server to yours reaching it, about a round trip (chess.com charges 0.1 s); the bot game, on the device, about a frame.

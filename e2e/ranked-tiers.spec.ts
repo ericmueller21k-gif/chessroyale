@@ -78,6 +78,8 @@ test("the versus screen shows both ranks' emblems; the result of a division up s
     const server = ws.connectToServer();
     ws.onMessage((m) => server.send(m));
     server.onMessage((m) => {
+      // The 1 v 1 heartbeat's "pong" (Dec 18) isn't JSON: it goes to the page as it came.
+      if (!String(m).startsWith("{")) return ws.send(m);
       const msg = JSON.parse(String(m));
       const g = msg.game;
       if (g?.players) for (const c of ["w", "b"]) g.players[c] = { ...g.players[c], rank: ranks[g.players[c].name] ?? g.players[c].rank };
@@ -195,6 +197,8 @@ test("a ranked game lost (Eric, Nov 20): \"RP LOST 14\" counting in red, the bar
     const server = ws.connectToServer();
     ws.onMessage((m) => server.send(m));
     server.onMessage((m) => {
+      // The 1 v 1 heartbeat's "pong" (Dec 18) isn't JSON: it goes to the page as it came.
+      if (!String(m).startsWith("{")) return ws.send(m);
       const msg = JSON.parse(String(m));
       if (msg.t === "outcome" && msg.outcome) msg.outcome.change = { before: GOLD3_9, after: GOLD4_75, points: -14, placed: false };
       ws.send(JSON.stringify(msg));
