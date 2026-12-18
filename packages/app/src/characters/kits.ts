@@ -537,7 +537,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     anims: {
       entrance: "taunt",
       thinking: "idle",
-      move: "idle",
+      // (His move: he waves the piece on, a spur's jingle. Dec 18: he stood in his idle as he moved.)
       capture: "lasso",
       hurt: "hurt",
       check: "taunt",

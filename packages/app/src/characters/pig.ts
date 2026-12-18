@@ -1050,6 +1050,29 @@ const haul: Anim = lazyAnim(() => (() => {
 })());
 
 
+/**
+ * His move ("Giddy-up."; Dec 18: he stood in his idle as he moved): he looks to our right, toward the board, and waves the piece on
+ * twice with his coil hand, the coil swinging; on the second wave he clicks a spur down (cue `jingle`, a glint off it); then he looks
+ * back and spins on into his idle. The loop spins the whole time. Made last, after every other animation, so their frames stay as
+ * they were (the parts are cached by the first frame that makes them).
+ */
+const WAVE_UP = { fistR: [62, 37] as Pt, elbowR: [58, 40.5] as Pt };
+const WAVE_OUT = { fistR: [65, 41] as Pt, elbowR: [59, 43] as Pt };
+const move: Anim = lazyAnim(() => (() => {
+  const frames: Frame[] = [];
+  let s = 0;
+  const F = (ms: number, p: PigPose, extra: Partial<Frame> = {}) => frames.push(f(ms, { spin: s++ % 8, ...p }, extra));
+  const R = { look: "right" as const };
+  F(80, { mood: "sneer", ...R });
+  F(80, { mood: "fierce", ...R, ...WAVE_UP, coil: -1 });
+  F(90, { mood: "fierce", ...R, ...WAVE_OUT, coil: 1, lean: 1 });
+  F(80, { mood: "sneer", ...R, ...WAVE_UP, coil: -1, feet: { r: [0, -2] } });
+  F(110, { mood: "smug", ...R, ...WAVE_OUT, coil: 1, lean: 1, bob: 1 }, { cue: "jingle", specks: glint(SPUR_R, true) });
+  F(100, { mood: "smug", ...R, ...WAVE_OUT, lean: 1 }, { specks: glint(SPUR_R, false) });
+  while (s % 8) F(85, { mood: "smug" });
+  return { loop: false, frames };
+})());
+
 /** Where his lasso's loop lands (CATCH) in his frame (frame pixels, as `foot` is): the board puts it on the piece he drags. */
 export const CATCH_AT: Pt = [CATCH[0] + OX, CATCH[1] + OY];
 
@@ -1063,7 +1086,7 @@ export const PIG: Character = {
   palette: PIG_PALETTE,
   halo: "#2c2624",
   parts: PARTS,
-  anims: { idle, lasso, taunt, windup, leap, haul, ready, rattled, hurt, defeat, defeatLoop, victory, victoryLoop },
+  anims: { idle, lasso, taunt, windup, leap, haul, ready, rattled, hurt, defeat, defeatLoop, victory, victoryLoop, move },
 };
 
 /**
