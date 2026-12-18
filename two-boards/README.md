@@ -12,6 +12,7 @@ dock asking for a board). Drawn over a real Boss alone screenshot of each size; 
 
 ## The built screen
 
-`two-boards-key-sizes.png`: the screen as built (branch claude/two-boards), at every key size (`scripts/key-sizes.mjs`'s list), with the
-God King's board pick showing: both boards glowing, the dock asking "Tap the board he plays on." Option B as built: squares of 28 px at
-360 x 640, 37 px at 390 x 844 and 48 px at 1440 x 900.
+`two-boards-key-sizes.png` (Dec 18): the screen as built (branch claude/two-boards), at every key size (`scripts/key-sizes.mjs`'s list),
+both boards waiting for your move. Eric, Dec 18: "vertical on phones and horizontal on wider for 2 boards": the boards are stacked or
+side by side, whichever gives the bigger squares. Stacked: 28 px (360 x 640), 37 px (390 x 844), 42 px (430 x 932), 52 px (768 x 1024).
+Side by side: 43 px (900 x 700), 67 px (1366 x 768, and the tablet across, laid out as the laptop and scaled), 92 px (1920 x 1080).
