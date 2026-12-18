@@ -72,7 +72,8 @@ import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.t
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
-import { debugSwitch, queuePool, spareSwitch, testParams, unlimitedSwitch } from "./test-switches.ts";
+import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
+import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
 import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
@@ -121,6 +122,8 @@ const pageLoading = (
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen", pageLoading);
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen", pageLoading);
+/** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
+const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx")).screen("DungeonTokensScreen", pageLoading);
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
 const isSolo = (m: unknown): m is SoloMatch => !!(m as { isSolo?: boolean } | null)?.isSolo;
 
@@ -574,6 +577,13 @@ export function App() {
    * floor room: town/Town.tsx). The match on screen is a tower floor: leaving it goes back into the town's tower (`towerBack`).
    */
   const towerReturn = useRef(false);
+  /**
+   * The token dungeon (/dungeon-tokens, admins only, Dec 18: docs/areas/dungeon-tokens.md). A minion's fight is a solo boss battle; leaving
+   * its result puts you back in the dungeon with the result (`dungeonResult`).
+   */
+  const [dungeonTokens, setDungeonTokens] = useState(() => location.pathname === "/dungeon-tokens");
+  const dungeonReturn = useRef(false);
+  const [dungeonResult, setDungeonResult] = useState<FightResult | null>(null);
   const [towerBack, setTowerBack] = useState<TowerBack | null>(null);
   /**
    * Where the town opens you, back from a game with a town bot: its seat ("6.0.3": the table, your stool, the bot; the
@@ -1829,7 +1839,7 @@ export function App() {
    * bots first, and a raid has 49 of them in the crowd with a boss matched to you. Boss alone: you against the boss
    * picked from the menu, at once.
    */
-  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; party?: readonly SoloBot[] } = {}) => {
+  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; dungeon?: FightAsk; party?: readonly SoloBot[] } = {}) => {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
@@ -1858,7 +1868,9 @@ export function App() {
     const child = testParams().get("form") !== "adult" && testParams().get("phase") !== "2";
     // (`waiting`: a random boss, never the Hidden Boss.)
     const random = opts.waiting ? { bossId: "", bossHidden: false } : {};
-    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random };
+    // (A token dungeon minion's fight: the stand-in boss at the minion's Maia rating, Boss alone's way of setting a difficulty.)
+    const minion = opts.dungeon ? { bossId: opts.dungeon.bossId, bossHidden: false, bossDifficulty: 0, bossAloneMaia: opts.dungeon.maia } : {};
+    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random, ...minion };
     // (Solo's party, the bots you brought on the Boss Battle screen (Eric, Dec 17): Boss alone's battle with them in it, a party's rules.
     // Never against the Hidden Boss, whose fight is Boss alone's: partyMayMeet.)
     const party = mode === "raid" && !opts.waiting && opts.party?.length && partyMayMeet(base.bossId) ? opts.party : null;
@@ -2304,6 +2316,15 @@ export function App() {
       setTownStand(null);
       setShowTown(true);
       history.replaceState(null, "", `/town${location.search}`);
+      return;
+    }
+    // A token dungeon minion's fight: back into the dungeon with its result (a draw or a leave counts as a loss).
+    if (dungeonReturn.current) {
+      dungeonReturn.current = false;
+      const won = match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won";
+      setDungeonResult((old) => ({ won, n: (old?.n ?? 0) + 1 }));
+      setDungeonTokens(true);
+      history.replaceState(null, "", "/dungeon-tokens");
       return;
     }
     // A boss's battle from the town's challenge: back to the town square, where you stood as you challenged it.
@@ -2819,6 +2840,23 @@ export function App() {
   };
   // Watching a ranked game from the town (its table's Spectate, Nov 27): the town is left meanwhile; Back to town puts you where you stood.
   if (!match && watching) return <DuelWatch session={watching.session} onBack={backFromWatch} />;
+  if (!match && dungeonTokens)
+    return (
+      <DungeonTokensScreen
+        allowed={testSwitchesAllowed()}
+        result={dungeonResult}
+        onFight={(ask) => {
+          dungeonReturn.current = true;
+          setDungeonTokens(false);
+          history.replaceState(null, "", "/");
+          void startSolo("raid", { dungeon: ask });
+        }}
+        onLeave={() => {
+          setDungeonTokens(false);
+          history.replaceState(null, "", "/");
+        }}
+      />
+    );
   if (!match && showTown) {
     // A player's profile from the town chat's menu: over the town, which stays as it was underneath (Back closes it). With a page layer
     // open (a computer's), in the layer instead (your profile's "View public profile", a name in the chat beside it).
@@ -3225,8 +3263,9 @@ export function App() {
     },
     // (Solo again as it was: through the queue screen, or Boss alone straight in.)
     // (A random boss fight while the search goes on: another, if it's still going.)
-    again: () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : leave()),
-    homeText: townReturn.current ? "Back to town" : undefined,
+    // (A dungeon fight's "again" goes back to the dungeon too: the minion is fought from there.)
+    again: () => (dungeonReturn.current ? leave() : match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : leave()),
+    homeText: dungeonReturn.current ? "Back to the dungeon" : townReturn.current ? "Back to town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the
   // board is in the same place when the game begins).
