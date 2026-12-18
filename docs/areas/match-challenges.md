@@ -25,7 +25,9 @@ each earning pieces. You still have to win. Decision: [2026-12-18-match-challeng
   - At the battle's first playable frame the three come over the board one at a time: each slides in, holds and flies into the
     corner (`introCardMs` each). Taps go through to the board.
   - Then a tab ("0/3") sits above the board's top-right corner, on the boss's strip, never over a square. A tap opens the list
-    over the board's corner (required or bonus, the words, progress such as "4/6", the reward); another tap closes it.
+    over the board's corner (required or bonus, the words, progress such as "4/6", the reward); another tap closes it. The boss
+    bar keeps the tab's room for the whole battle (`mc-room`: a computer's bar gives up the prop slot's right, a phone's its bottom),
+    so a boss's prop there (Babur's pump, Hollow's bulbs, Chub & Chirp's counts) sits clear of it.
   - A challenge done opens the list by itself with a check for `doneOpenMs`, then it closes. That list takes no taps.
   - Each moment is timed from when it began (kept on the tracker), so a screen drawn again mid-way carries on.
   - The result screen shows a Challenges card (the end screen's width) with each one done or missed and the pieces earned.
