@@ -12,3 +12,5 @@ and no key, on the local server:
 - `santas-sleigh-fitting.png`: the fitting sheet (`npm run preview:items -- out.png items=santas-sleigh,ginger-sled`): the sleigh beside
   the Candy Cane Sled it's built on, on white and black pawns, every skin, and the purities.
 - `santas-sleigh-pearl-midnight.png`: the sleigh in Pearl, then Midnight (95, 50 and 0% purity).
+- `claus-crate-not-tradeable-phone.png` (Dec 18, the review's fixes): the phone's row ("You have 1 · No key needed" and "Not tradeable"),
+  page ("Not tradeable" under its name) and reveal ("Not tradeable"), from the e2e test's SHOP_SHOTS at half size.
