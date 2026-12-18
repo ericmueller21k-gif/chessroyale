@@ -81,7 +81,7 @@ export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
 /** One mesh: a chunk's blocks, or a coarser chunk's sprites or lights of a kind. */
 export interface MeshData {
   /** (`soft`: the sprites whose pictures have see-through pixels, again, for the blended pass: Dec 8, neon's second audit, #2.) */
-  kind: "block" | "sprite" | "soft" | "glow" | "spriteGlow" | "halo";
+  kind: "block" | "sprite" | "solid" | "soft" | "glow" | "spriteGlow" | "halo";
   /** Its chunk: its squares are [cx * size, (cx + 1) * size) east and the same north (`size`: its side, `chunkSide`). */
   cx: number;
   cy: number;
@@ -365,10 +365,10 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK, sof
   for (const s of world.sprites) {
     const x0 = -s.ax * s.w;
     const z1 = s.ay * s.h;
-    const sm = at("sprite", s.x, s.y);
+    const sm = at(s.solid ? "solid" : "sprite", s.x, s.y);
     spriteQuad(sm, s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
     if (s.frames) moving(sm, s.frames, [[0, 1], [1, 1], [1, 0], [0, 0]]);
-    if (soft(s)) {
+    if (!s.solid && soft(s)) {
       const so = at("soft", s.x, s.y);
       spriteQuad(so, s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
       if (s.frames) moving(so, s.frames, [[0, 1], [1, 1], [1, 0], [0, 0]]);

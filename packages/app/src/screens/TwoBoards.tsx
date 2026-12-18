@@ -3,6 +3,7 @@ import { applyMove, toSan } from "@chessroyale/chess";
 import { Board } from "../components/Board.tsx";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
+import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { seatKey } from "../board/yours.ts";
 import { useBossLayout } from "../components/MovePanel.tsx";
 import { play } from "../sound.ts";
@@ -55,7 +56,7 @@ export function TwoBoardsScreen({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: (
   const status = dockLine(tb, games, waiting);
   return (
     <div class={`screen tb-screen${picking ? " tb-picking" : ""}${size.side ? " tb-side" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.px}px`, "--tb-span": `${span}px` }}>
-      <TopLine tb={tb} />
+      <TopLine tb={tb} ready={waiting.some(Boolean)} />
       <div class="tb-boards" ref={size.ref}>
         {games.map((g, i) => (
           <BoardRow key={`${tb.round}:${i}`} tb={tb} i={i} game={g} size={size.px} waiting={waiting[i]!} />
@@ -92,8 +93,12 @@ function dockLine(tb: TwoBoardMatch, games: GameView[], waiting: boolean[]) {
   return games.some((g) => g.phase.kind === "loading" || (g.phase.kind === "boss" && g.phase.intro)) ? <strong>{L.starting}</strong> : null;
 }
 
-/** The top line: the title, and Leave (a second tap within 3 s leaves: the match is lost). */
-function TopLine({ tb }: { tb: TwoBoardMatch }) {
+/**
+ * The top line: the title, the match's challenges (their tab left of Leave, as a board's sits above its corner: on a phone the top board's
+ * corner is under Leave), and Leave (a second tap within 3 s leaves: the match is lost). `ready`: a board waits for your move, so the
+ * challenges' intro can begin (over the screen, as over a board).
+ */
+function TopLine({ tb, ready }: { tb: TwoBoardMatch; ready: boolean }) {
   const [sure, setSure] = useState(false);
   useEffect(() => {
     if (!sure) return;
@@ -103,6 +108,8 @@ function TopLine({ tb }: { tb: TwoBoardMatch }) {
   return (
     <div class="tb-top">
       <strong class="tb-title">{L.title}</strong>
+      {/* (One tracker a round: Try again's starts its intro afresh.) */}
+      {tb.challenges && <MatchChallenges key={tb.round} tracker={tb.challenges} ready={ready} />}
       <button
         type="button"
         class={`btn btn-small tb-leave${sure ? " sure" : ""}`}

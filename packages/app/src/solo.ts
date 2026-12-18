@@ -29,6 +29,8 @@ import { chunk } from "./stale.ts";
 import { type FloorPlay, type KeptGame, floorOutcome, leaveIsFree } from "./tower.ts";
 import type { SoloKeep } from "./solo-kept.ts";
 import { ChallengeTracker } from "./match-challenges.ts";
+// (The two-board match makes its one tracker with the game's code: App.tsx, startTwoBoards.)
+export { ChallengeTracker };
 
 export const HUMAN = "you";
 /** A solo match's result, as its result screen shows it (and SoloMatch.decided, from the moment it's known). */
@@ -2611,6 +2613,15 @@ export class SoloMatch implements GameView {
   challenges: ChallengeTracker | null = null;
   /** Told the challenges' result once, at the battle's end (the start's `onChallenges`: the dungeon's tokens). */
   onChallenges: ((r: ChallengeResult) => void) | null = null;
+  /** A two-board match's board (shareChallenges): its slot in the match's one tracker, which the match ends, not the board. */
+  private challengeSlot: number | null = null;
+
+  /** One board of a two-board match: its moves count toward the match's challenges (`t`, shared by every board) in slot `i`. */
+  shareChallenges(t: ChallengeTracker, i: number) {
+    this.challenges = t;
+    this.challengeSlot = i;
+    warmQuestSounds();
+  }
 
   /** The boss battle's board, as the challenges read it, and the side you play. */
   private challengeBoard(): { board: BoardState; you: "w" | "b"; from: number } | null {
@@ -2625,17 +2636,18 @@ export class SoloMatch implements GameView {
     const t = this.challenges;
     const at = t && !t.result ? this.challengeBoard() : null;
     if (!t || !at) return;
-    if (t.update(at.board.history, at.board.bases, at.from, at.you).length) play("questDone");
+    if (t.update(at.board.history, at.board.bases, at.from, at.you, Date.now(), this.challengeSlot ?? 0).length) play("questDone");
   }
 
   /** The battle's end: the challenges' verdict (a win-only one comes now) and what they earned, told once. */
   private finishChallenges() {
     const t = this.challenges;
     const at = this.challengeBoard();
-    if (!t || t.result || !at) return;
+    // (A two-board match's board: the match ends its challenges, once every board is done: TwoBoardMatch.)
+    if (!t || t.result || !at || this.challengeSlot !== null) return;
     const had = t.doneAt.size;
     t.update(at.board.history, at.board.bases, at.from, at.you);
-    const r = t.finish(at.you, this.runner.boss?.result === "crowd");
+    const r = t.finish(this.runner.boss?.result === "crowd");
     if (t.doneAt.size > had) play("questDone");
     this.onChallenges?.(r);
   }

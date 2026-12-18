@@ -101,7 +101,21 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     await page.goto(`${path}?lang=${lang}`);
     await expect(page.locator(ready)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(300);
+    // The screen's late parts are in before measuring (Dec 18: Settings' account and email sections wait on the server's answers, and a
+    // capture taken before them failed "the same elements as English" now and then): the same element count three reads in a row.
+    let last = -1;
+    let same = 0;
+    await expect
+      .poll(
+        async () => {
+          const n = await page.evaluate(() => document.getElementsByTagName("*").length);
+          same = n === last ? same + 1 : 0;
+          last = n;
+          return same >= 2;
+        },
+        { intervals: [300], timeout: 15_000 },
+      )
+      .toBe(true);
     return await measure(page);
   } finally {
     await ctx.close();
