@@ -1876,6 +1876,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 07:05Z: Eric's answers (Dec 18, about 06:50Z)
+- Guard test: yes ("it sounds like it's something we need to do"). Done on #1478 (11d54dfc): town-leave:238 and town.spec:419 on the room flow (Challenge Sawyer? → Fight → Woodshed); note docs/decisions/2026-12-18-boss-challenge-guard.md; PR body lists the changed checks. #1478 and #1492 merge on green now. Only Hidden Boss and Battle Tower keep no intro.
+- Language length: yes, longer is fine if the container doesn't move or break; an extra layout check, or shrink the text. Helper session_01JuCWRrJVcvuuk1k843GNRw (Opus high), brief notes/briefs/lang-length-rule.md, branch claude/i18n-length-rule; also translates the left-in-English keys once #1526-#1531 merge.
+- Dungeon gate: no dates, "just open it when the thing is ready". Server save: my call, after #1511 and #1513, its own full-lane PR. Told Duet (to-duet 06:55Z).
+- ENGINE_DAILY_SEARCHES raise: yes, but not pre-launch; revisit at launch.
+- Maze phone view: Eric didn't know what it meant; sent him the phone still with the queen picked (her far tiles shrink up the path). Waiting on his look.
+- Not answered: the Cloudflare billing alert ($20 → about $150).
+- Pt-BR #1530: the vibration line reworded to fit (4e946598).
+- Helpers: 2 running (crowd name cut, medium; length rule, high). At Eric's cap.
+
 ## 06:40Z: main green on #1520; 14 merged; new PRs open
 - Main's run on c1db6054: 1459/0/0. Merged (06:25Z): #1483 #1485 #1505 #1506 #1507 #1509 #1514 #1515 #1519 #1504 #1500 #1508 #1468 #1521.
   Flaky outside the diff, merged per the standing call: squads-play:172 (#1505), boss-powers:158 (#1509), crowd.spec:117 (#1500 AND #1508: twice, a real flake from #1490's Crowd chat box era; follow-up to fix at its cause).
