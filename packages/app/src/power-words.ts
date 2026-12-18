@@ -68,9 +68,21 @@ export const POWER_WORDS: Record<PowerId, string> = {
 /** A boss whose ultimates take turns (Boingo's, Dec 14): his second, after the one on his BOSS_ROSTER line. */
 export const SECOND_ULTIMATE: Readonly<Partial<Record<string, PowerId>>> = { clown: "stack" };
 
-/** A boss's card line for its powers: its passive, then its ultimate (two that take turns: both); empty for a boss without powers yet. */
-export function powersLine(boss: Pick<BossDef, "powers"> & { id?: string }): string {
+/** The Stranger's ultimates by name (BATTLE_TOWER.soloUltimates' words), as their warnings name them. */
+export const STRANGER_ULT_WORDS: Readonly<Record<string, string>> = { storm: POWER_WORDS.storm, gravity: "Gravity Well", soulblade: "Soul Blade" };
+
+/**
+ * A boss's card line for its powers: its passive, then its ultimate (two that take turns: both); empty for a boss without powers yet.
+ * `won`: the Stranger's ultimates your tower climbs have won (Eric, Dec 17; unlocks.ts strangerUltsNow), each once a battle, so all of
+ * them are named ("Storm of Two Worlds and Gravity Well"); none won, his passive alone.
+ */
+export function powersLine(boss: Pick<BossDef, "powers"> & { id?: string }, won?: readonly string[]): string {
   if (!boss.powers) return "";
+  if (boss.id === "stranger" && won) {
+    const names = won.map((u) => STRANGER_ULT_WORDS[u] ?? u);
+    const ults = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+    return `${POWER_WORDS[boss.powers.passive]}${ults ? ` · ${ults}` : ""}`;
+  }
   const second = boss.id ? SECOND_ULTIMATE[boss.id] : undefined;
   return `${POWER_WORDS[boss.powers.passive]} · ${POWER_WORDS[boss.powers.ultimate]}${second ? ` or ${POWER_WORDS[second]}` : ""}`;
 }
