@@ -11,11 +11,8 @@ const FR = fr as Record<string, string>;
 const OVER = new Set([
   "common.back",
   "common.soon",
-  "menu.events",
-  "home.events",
   "settings.music",
   "settings.board",
-  "settings.boardClassic",
   "settings.squads",
   "settings.quickChat",
   "settings.quickChatTitle",
