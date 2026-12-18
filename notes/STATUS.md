@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:30 UTC
+- #1505 review: 0 blockers, 2 should-fix (trigger catch swallows overloads; staging.sh down counts any non-answer as gone), nits. Fix round session_01JuCWRtVicmBTBBMvz2ArSa (Opus xhigh). Then delta re-review.
+- Engine lane hour: PR #1510 (claude/engine-search-budget; docs and report only, light). Findings: engine-1 queue peaks at 120-135% in the first UTC hour at 1,000 players; FALLBACK GAP: a spent or silent server leaves lobby close calls unchecked (the host doesn't re-check), which unfairly cuts top-quarter players 4.6x as often. QUEUE step 1b (mend the host's fallback, lobby.ts/lobby-do) after #1508 merges, Opus xhigh, full lane. Fix .claude/agents/engine.md's "host re-checks" line (mine). Eric's calls asked: ENGINE_DAILY_SEARCHES 3,000-6,000 at launch (+$5.40/mo); billing alert $20 → ~$150; standard-3 later.
+- Token dungeon first step: PR #1511 (claude/dungeon-tokens 47867ca; LONG=1 for the new area page). Stills sent to Eric. The helper is still running Eric's later calls on the same branch; told it tray tokens ≥44 px on phones.
+
 ## Dec 18, 02:25 UTC
 - God-king lane hour done: PR #1509 (claude/god-king-rough-edge; notTwice: no boss line twice running, Eric Dec 13). Decision note trimmed by me (caps). Boss lane; review session_01JuCWRsNFsLZpbYSQP4CN1L (Opus high). Helper archived. Follow-up for Eric's OK: a guard line in eric.md under "Boss lines (Eric, Dec 13)".
 
