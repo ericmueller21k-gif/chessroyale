@@ -20,6 +20,8 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | crate | кейс | what Russian players call loot crates |
 | Auto chess | Авточесс | the genre's name among Russian players |
 | Handbook | Справка | |
+| Language | Язык | |
+| music | треки (the toggle), музыка in sentences | "Музыка" doesn't fit "Music" |
 | Settings | Опции | "Настройки" is one letter too long |
 | Profile | Профиль | |
 | Main menu | Главная | |
@@ -47,11 +49,14 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | 1 V 1 (heading) | ДУЭЛЬ | "1 НА 1" is one character too long |
 | HELP (heading) | ИНФО | "ПОМОЩЬ" doesn't fit |
 
-## Keys longer than the English
+## Keys that don't fit
 
-- `common.back`: "Назад" (5) against "Back" (4). Russian has no shorter word for it. If the button can't take one more letter,
-  an arrow "←" alone would do.
-- `common.soon`: "Скоро" (5) against "Soon" (4). Every Russian word for it is at least five letters.
-- `settings.music`: "Музыка" (6) against "Music" (5). There's no shorter word.
-- `settings.playSound`: "Слушать {name}" against "Play {name}". It's only the play button's label for screen readers
-  (`aria-label`), so it takes no room on screen; "Играть" would mean playing a game.
+- `common.back` is left out, so it shows "Back" in English. "Назад" (5 letters against 4) is the only Russian word for it, and the
+  core's check allows nothing longer than the English. If the back button can take one more letter, add `"common.back": "Назад"`;
+  an arrow "←" would also work.
+
+## Rewordings to fit
+
+- `common.soon` (the greyed "Bots" option's line): "Ждём" instead of "Скоро" (5 letters against 4). Players read it as "coming".
+- `settings.music`: "Треки" instead of "Музыка" (6 against 5). The line under it says it's each boss's theme.
+- `settings.playSound`: "Тест {name}" (the play button's screen-reader label): "Слушать {name}" is three letters too long.

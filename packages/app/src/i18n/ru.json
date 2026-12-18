@@ -1,7 +1,6 @@
 {
-  "common.back": "Назад",
   "common.tryAgain": "Не вышло. Попробуй ещё раз.",
-  "common.soon": "Скоро",
+  "common.soon": "Ждём",
 
   "menu.label": "Меню",
   "menu.home": "Главная",
@@ -30,6 +29,7 @@
 
   "settings.title": "Опции",
   "settings.language": "ЯЗЫК",
+  "settings.languageTitle": "Язык",
   "settings.languageInfo": "Язык меню и текстов игры.",
   "settings.theme": "ТЕМА",
   "settings.themeLabel": "Тема",
@@ -39,7 +39,7 @@
   "settings.sound": "ЗВУК",
   "settings.soundTitle": "Звук",
   "settings.soundInfo": "Все звуки в игре.",
-  "settings.music": "Музыка",
+  "settings.music": "Треки",
   "settings.musicOff": "Для музыки включи Звук.",
   "settings.musicInfo": "Тема каждого босса во время боя.",
   "settings.vibration": "Вибрация",
@@ -50,7 +50,7 @@
   "settings.captureSoundInfo": "Звук, когда фигура бьёт другую.",
   "settings.revealSound": "Звук выбора",
   "settings.revealSoundInfo": "Звук, пока толпа выбирает ход.",
-  "settings.playSound": "Слушать {name}",
+  "settings.playSound": "Тест {name}",
   "settings.board": "ДОСКА",
   "settings.boardColors": "Цвета доски",
   "settings.boardColorsInfo": "Цвета всех досок, где ты играешь. Твой выбор видишь только ты.",
