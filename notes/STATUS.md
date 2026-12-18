@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:42 UTC (b)
+- MERGED #1490 Crowd chat box/queue/40 px targets (cf17d13a; own run 392/0/0).
+
 ## Dec 18, 02:42 UTC
 - Token maze fixes in: claude/dungeon-tokens 36f139e1 (tokens null by default with the limited counts as a commented line; tray tokens 44 px on phones; note 235 words; a kept run reveals the minimap around you on load). #1511 body updated with "Still to come". Sheet sent to Eric. Waiting on its TODO for the minion swap (my second message). CI queued.
 
