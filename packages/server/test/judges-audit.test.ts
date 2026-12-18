@@ -794,7 +794,7 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
       expect(L.core.record.unaudited).toBeUndefined();
     });
 
-    it("S1 (round 2): a judge back while a replacement had its place gets the job again once nobody else is on it, in the window it had", async () => {
+    it("S1 (round 2): a judge back while a replacement had its place gets the job again as soon as the job is short, in the window it had", async () => {
       const L = ringMatch({ k: 3 });
       const [job] = await L.judgeNext((judges) => judges);
       const t = L.core.record.judges!.tasks![job!.id]!;
@@ -919,6 +919,65 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
         L.advance(15_000);
         expect(t.done?.how).toBe("none");
       }
+    });
+
+    it("B1 (the top-up's review): a job left waiting only on a device another job's outcome just put at its limit is settled at once, never left untimed in scoring", async () => {
+      // (Classic on DEFAULT_SETTINGS: 8 jobs a round, so two settle in one judgeTick (the Crowd ring has one a round). Three devices and a
+      // bystander in a public match with the engine server set up, no audits drawn: a job nobody could score fails closed.)
+      let now = 1_000_000;
+      const inbox = new Map<string, Msg[]>();
+      const core = new LobbyCore(
+        newLobbyRecord("JUDGE", now),
+        { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), judges: { ...JUDGES, auditShare: 0, pairAudits: 1_000 }, judgeRng: mulberry32(3), serverEngine: true, serverScore: () => {} },
+        library,
+        mulberry32(1),
+        DEFAULT_SETTINGS,
+      );
+      const advance = (ms: number) => {
+        now += ms;
+        while (core.nextAlarm && core.nextAlarm <= now) core.alarm();
+      };
+      for (const i of [1, 2, 3]) {
+        core.connect(undefined, `P${i}`, "phone", false, null, undefined, `u${i}`);
+        core.message(`p${i}`, { t: "speed", nps: 300_000 });
+      }
+      core.connect(undefined, "B1", "phone", false, null, undefined, "v1");
+      core.message("p1", { t: "start" });
+      for (let i = 0; i < 60 && core.record.phase !== "play"; i++) advance(1_000);
+      core.record.auto = { fillAt: null };
+      for (let i = 0; i < 200 && core.record.phase !== "scoring"; i++) advance(500);
+      const tasks = Object.values(core.record.judges!.tasks!);
+      expect(tasks).toHaveLength(8);
+      // (j = [y, z] ahead of j1 = [a, z] in the round's jobs: three devices, so two jobs with different pairs share one judge.)
+      const j = tasks[0]!;
+      const j1 = tasks.find((t) => t.judges.filter((x) => j.judges.includes(x)).length === 1)!;
+      const z = j.judges.find((x) => j1.judges.includes(x))!;
+      const y = j.judges.find((x) => x !== z)!;
+      const a = j1.judges.find((x) => x !== z)!;
+      for (const id of [a, y, z]) {
+        const m = [...(inbox.get(id) ?? [])].reverse().find((x) => x.t === "judge") as Extract<Msg, { t: "judge" }>;
+        for (const job of m.jobs as JudgeJob[]) if (job.id !== j.job.id && job.id !== j1.job.id) core.message(id, { t: "judged", key: m.key, id: job.id, report: await runJudgeJob(honest, job) });
+      }
+      expect(tasks.filter((t) => !t.done)).toEqual([j, j1]);
+      // (a's account has one job unchecked this match: one more and it's at its limit.)
+      expect(JUDGES.uncheckedJobs).toBe(2);
+      const account = core.record.accounts![a]!;
+      core.record.judges!.unchecked = { [account]: 1 };
+      advance(1_000);
+      core.disconnect(y);
+      // (a is drawn in y's place: its window on j ends a second after the others'.)
+      expect(j.judges).toEqual([z, a]);
+      advance(1_000);
+      for (const id of [a, z]) core.disconnect(id);
+      expect([j.judges, j1.judges, j.done, j1.done]).toEqual([[], [], undefined, undefined]);
+      // (One judgeTick as the first windows end: j still waits for a, whose window is open; j1 is settled as nobody could, failing it closed
+      // for a and z, which takes a's account to its limit, so j no longer waits for a. Before: nothing timed j, the lobby's timer was gone,
+      // and the match stayed in scoring for good.)
+      advance(j.sentAt + 15_000 - now);
+      expect(j1.done?.how).toBe("none");
+      expect(j.done?.how).toBe("none");
+      expect(core.record.unaudited).toMatchObject({ [a]: expect.any(String), [y]: expect.any(String), [z]: expect.any(String) });
+      expect(core.record.phase).not.toBe("scoring");
     });
 
     it("N3 (round 2): the third device of a dispute answering on the job's own id isn't heard: its answer is a second opinion", async () => {

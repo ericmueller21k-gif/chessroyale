@@ -5363,17 +5363,24 @@ export class LobbyCore {
     this.afterJudging();
   }
 
-  /** The next judges' deadline, as the lobby's timer. */
+  /** The next judges' deadline, as the lobby's timer. Every open job has one, so the lobby's timer is never gone while a job is open. */
   private armJudgeTimer() {
+    const now = this.io.now();
     const times: number[] = [];
     for (const t of Object.values(this.r.judges?.tasks ?? {})) {
       if (t.server) times.push(t.server.at + waitFor(t.server.kind, this.jcfg.refereeWaitMs));
       if (t.awaitDeep) times.push(t.awaitDeep.until);
       if (t.done || t.server) continue;
+      const before = times.length;
       if (t.waitUntil !== undefined) times.push(t.waitUntil);
       for (const j of t.judges) if (!(j in t.reports)) times.push((t.sent[j] ?? t.sentAt) + SCORE_TIMEOUT_MS);
       // (A device that dropped it by disconnecting: the job waits for it till then, mayReturn.)
-      for (const j of this.mayReturn(t)) times.push((t.sent[j] ?? t.sentAt) + SCORE_TIMEOUT_MS);
+      for (const j of this.mayReturn(t, now)) times.push((t.sent[j] ?? t.sentAt) + SCORE_TIMEOUT_MS);
+      // (An open job with nothing left to wait for is settled now (judgeTick → settleTask): what it waited for changed after its own
+      // settleTask, a device it waited on benched or put at its unchecked jobs' limit (mayJudge) by another job's outcome in the same
+      // tick (an unaudit, an owed audit, a strike). Before, nothing timed it, alarm() had cleared the lobby's timer, and the match stayed
+      // in scoring for good. The top-up's review, B1.)
+      if (times.length === before) times.push(now);
     }
     if (times.length) this.setTimer("judgeTick", Math.min(...times));
   }

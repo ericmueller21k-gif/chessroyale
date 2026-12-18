@@ -81,7 +81,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   stayed idle once it was short but not empty, so its partner's answer was used alone and, during a rest, failed it closed for all). One
   whose place a replacement took stays off it while the job is full, so dropping and coming back draws nobody new (its round 2, S1: else a
   device could cycle until its partner was drawn beside it). A device benched, or at its `uncheckedJobs` limit, is never put back on a job
-  or heard on one it dropped (`mayJudge`, as for a draw; N-3). **The audit** (Dec 3, issue 2):
+  or heard on one it dropped (`mayJudge`, as for a draw; N-3). Every open job has a time on the lobby's timer (`armJudgeTimer`): one left
+  with nothing to wait for, say a device it waited on put at its limit by another job's outcome in the same tick, gets the time now and is
+  settled at once (the top-up's review, B1: before, a Classic match could stay in scoring for good). **The audit** (Dec 3, issue 2):
   in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
   of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
@@ -382,7 +384,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   any path; a legal one does, Chess960 too). (Engine tests run real Stockfish.)
 - The audits and lone checks: `judges-audit.test.ts` (its harness for k devices, with bystanders and the host scoring: `judges-ring.ts`,
   for counting draws and marks, never a lie's points; `timed` gives people the real time to pick; "the review of #1508": a job waiting
-  for devices that dropped it, those back topping it up, never a benched one), `lobby-do-judges.test.ts` (through the
+  for devices that dropped it, those back topping it up, never a benched one; B1's on Classic's 8 jobs, a job whose last device another
+  job put at its limit settled at once), `lobby-do-judges.test.ts` (through the
   Durable Object: a spent budget is a refusal and its audit queued for a replay in D1, a D1 error a rest and its audit owed, audits due
   once the server is set up, an audit over 8 moves searched in groups), `judge-replays.test.ts` (verify after: the queue, a replay alike
   and one that strikes, a lone answer's, a host that's behind striking no one, the residents' loop, its Stockfish the Dockerfile's;
