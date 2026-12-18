@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 08:08Z
+- Merged since 07:22Z: #1530 pt-BR, #1524 locker, #1529 de, #1525 judge top-up, #1528 es. Only ru (#1526 font, #1527) left of the languages; they wait for the length-rule PR.
+- Main e2e on 5f1763a9 pending (covers all of the above).
+- Runs in flight: #1513 (running), #1516, #1503, #1478, #1492, #1532 (queued). Merge each on green.
+- Helpers (2 = cap): session_01JuCWRrJVcvuuk1k843GNRw language length rule (claude/i18n-length-rule); session_01JuCWRrTNRZVn3t4k8U9ymB Freeze flake (claude/fix-freeze-flake, brief notes/briefs/fix-freeze-flake.md). Open their PRs from their reports.
+- Eric owes: maze phone zoom (still sent), billing alert.
+
 ## 07:22Z: check-in
 - Merged since 06:40: #1531 fr, #1511 maze. Main's e2e on d45ec7ab pending runners (earlier queued main runs were replaced, as designed: no jobs ran).
 - Fixed and re-running: es #1528 (a229c6a4), de #1529 (5f7dfd13), pt-BR #1530 (4e946598): the vibration line wrapped to 3 lines on the small phone. #1527 ru red by design without the font: after #1526 merges, merge main into it (comment posted).
