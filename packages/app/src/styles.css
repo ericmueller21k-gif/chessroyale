@@ -35167,8 +35167,15 @@ body:has(.lp) {
     left: calc(50% - 20px);
     right: calc(50% - 20px);
   }
+  /* (« » keep their 32 px box, a 40 px tap box around it: a 40 px box spilled 8 px out of the 50 v 50's middle box, Dec 18,
+     crowd-play.spec "the scoreboard never moves".) */
   .screen.game.crowd-50 .history-nav > .nav-btn {
-    height: 40px;
+    position: relative;
+  }
+  .screen.game.crowd-50 .history-nav > .nav-btn::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
   }
 }
 /* (The gear keeps its 36 px box, Eric's guard in match-menu.spec.ts; its tap box reaches 4 px past it.) */
