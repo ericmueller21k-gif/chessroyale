@@ -1,5 +1,6 @@
-import { TWO_BOARDS } from "@chessroyale/core";
+import { TWO_BOARDS, matchChallengeList, type ChallengeId, type ChallengeResult, type MatchChallengesOption } from "@chessroyale/core";
 import type { GameView, Phase } from "./game.ts";
+import type { ChallengeTracker } from "./match-challenges.ts";
 import type { SoloMatch } from "./solo.ts";
 
 /**
@@ -17,6 +18,8 @@ import type { SoloMatch } from "./solo.ts";
  *   (pickBoard); a tap anywhere else cancels it, the charge kept (cancelPick).
  * - **the joint result**: win every board to win. The match ends the moment one board is lost or drawn (a draw is a loss:
  *   TWO_BOARDS.drawLoses) or your clock runs out. A board you've won stays on screen, marked won, while you finish the other.
+ * - **the match's challenges** (matchChallenges, as startSolo's; docs/areas/match-challenges.md): one tracker for the match, each board
+ *   reading its moves into it, the three counted over both boards; their result told once at the match's end (onChallenges).
  * - **one Maia worker** for every board, answering them in turn (its requests queue: HumanUciEngine), never two at once (a phone's
  *   memory): the app passes it to each board (SoloMatch.maiaFrom) and closes it at the end.
  * A reload restarts the match (nothing is kept on the device); Try again (again) restarts every board.
@@ -56,6 +59,19 @@ export interface TwoBoardOptions {
   onResult?: (r: TwoBoardResult) => void;
   /** Leaving the result (its Back button), for the caller to take the player where it wants (default: home). */
   onLeave?: () => void;
+  /**
+   * Match challenges, as startSolo's (docs/areas/match-challenges.md): three by a seed or by ids (the first required), counted over both
+   * boards. The seed's pick is made once, so Try again keeps the same three.
+   */
+  matchChallenges?: MatchChallengesOption;
+  /** Told the challenges' result once at the match's end, before onResult (each round's: Try again's too). */
+  onChallenges?: (r: ChallengeResult) => void;
+}
+
+/** What the app gives the match for its challenges: their tracker (with the game's code, so not loaded with the page) and their sound. */
+export interface TwoBoardChallengeKit {
+  tracker: (ids: readonly ChallengeId[]) => ChallengeTracker;
+  questDone?: () => void;
 }
 
 /**
@@ -79,6 +95,8 @@ export interface BoardGame {
   kingCharges(): number | null;
   /** Sets them (the match's pool). */
   setKingCharges(n: number): void;
+  /** Reads its moves into the match's challenges (`t`, every board's) in slot `i` (SoloMatch.shareChallenges). */
+  shareChallenges?(t: ChallengeTracker, i: number): void;
 }
 
 /** Your clock as the dock draws it (BossDock's DockClockRun): running from `startsAt` to `deadline`; undefined while it stands still. */
@@ -107,6 +125,10 @@ export class TwoBoardMatch {
   pick: KingPick | null = null;
   /** How many times the match has started (Try again adds one): the screen's boards start afresh with each. */
   round = 0;
+  /** This round's challenges and their progress over both boards (null: a match without them). */
+  challenges: ChallengeTracker | null = null;
+  /** The match's three (the start's option, a seed's pick made once). */
+  private readonly challengeIds: readonly ChallengeId[] | null;
   /** His charges, the match's pool (null until a board's boss is there). */
   private charges: number | null = null;
   /** Your bank while it stands still (ms). */
@@ -126,9 +148,12 @@ export class TwoBoardMatch {
     private readonly make: (opponent: TwoBoardOpponent, i: number) => BoardGame,
     /** Called once the match is over or left, after the boards are stopped: the app closes the shared Maia here. */
     private readonly onStop: () => void = () => {},
+    /** The challenges' tracker and sound (only with `options.matchChallenges`). */
+    private readonly kit: TwoBoardChallengeKit | null = null,
   ) {
     if (options.opponents.length !== TWO_BOARDS.boards) throw new Error(`A two-board match takes ${TWO_BOARDS.boards} opponents`);
     this.clock = options.clock ?? TWO_BOARDS.clock;
+    this.challengeIds = options.matchChallenges && kit ? matchChallengeList(options.matchChallenges).map((c) => c.id) : null;
   }
 
   /** Starts every board at once, your clock full, the God King's charges the first board's. */
@@ -139,6 +164,9 @@ export class TwoBoardMatch {
     this.bank = this.clock.bankSeconds * 1000;
     this.run = null;
     this.boards = this.options.opponents.map((o, i) => this.make(o, i));
+    // (A fresh tracker each round, so Try again shows the three again from nothing.)
+    const t = (this.challenges = this.challengeIds && this.kit ? this.kit.tracker(this.challengeIds) : null);
+    if (t) this.boards.forEach((b, i) => b.shareChallenges?.(t, i));
     this.outcomes = this.boards.map(() => null);
     this.turns = this.boards.map(() => null);
     this.unsubs = this.boards.map((b) => b.subscribe(() => this.update()));
@@ -339,8 +367,15 @@ export class TwoBoardMatch {
     this.run = null;
     this.pick = null;
     this.result = r;
+    // (The challenges' verdict: a win-only one comes now. Every board's moves are read already: each board reads its own before it tells
+    // the match its news.)
+    const t = this.challenges;
+    const done = t?.doneAt.size ?? 0;
+    const cr = t && !t.result ? t.finish(r.won) : null;
+    if (t && t.doneAt.size > done) this.kit?.questDone?.();
     this.stopBoards();
     this.emit();
+    if (cr) this.options.onChallenges?.(cr);
     this.options.onResult?.(r);
   }
 
@@ -383,6 +418,7 @@ export function soloBoard(m: SoloMatch): BoardGame {
       const b = m.runner?.state.boss;
       if (b) m.runner.state = { ...m.runner.state, boss: { ...b, kingCharges: n } };
     },
+    shareChallenges: (t, i) => m.shareChallenges(t, i),
   };
 }
 

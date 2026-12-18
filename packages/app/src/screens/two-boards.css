@@ -10,6 +10,7 @@
   --tb-who-h: 52px;
   --tb-aside: 0px;
   --tb-gap: 8px;
+  --tb-leave-w: 136px;
   display: flex;
   flex-direction: column;
   height: var(--app-h, 100dvh);
@@ -36,9 +37,53 @@
 }
 .tb-leave {
   flex: none;
-  width: auto;
-  min-width: 88px;
+  /* (As wide as its second tap's words, so neither it nor the challenges' tab beside it moves when they change.) */
+  width: var(--tb-leave-w);
   min-height: 32px;
+  white-space: nowrap;
+}
+/* The match's challenges (MatchChallenges.tsx): their tab in the top line, left of Leave, in its place for the whole match; its list opens
+   down over the top board's corner. The intro's cards come over the screen (the nearest placed box), no wider than over one board. */
+.tb-top .mc-box {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  margin-left: auto;
+}
+/* (Its right edge at Leave's, the screen's: from the tab's own right it would run off a phone's left.) */
+.tb-top .mc-box > .mc-list {
+  right: calc(-8px - var(--tb-leave-w));
+}
+.tb-screen .mc-intro {
+  container-type: size;
+}
+.tb-screen .mc-card {
+  width: min(86%, 420px);
+}
+/* (Each card flies into the tab: from the screen's middle to the top line, left of Leave. The tab's middle: the gutter, Leave, the gap
+   and half the tab in from the right; half the top line down.) */
+@media (prefers-reduced-motion: no-preference) {
+  .tb-screen .mc-card {
+    animation-name: tb-mc-card;
+  }
+}
+@keyframes tb-mc-card {
+  0% {
+    transform: translate(-50%, -50%) translateX(-70cqw);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
+  72% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(calc(50cqw - var(--gutter, 14px) - var(--tb-leave-w) - 40px), calc(24px - 50cqh)) scale(0.12);
+    opacity: 0;
+  }
 }
 .tb-leave.sure {
   color: var(--bad, #c0392b);

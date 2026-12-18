@@ -70,7 +70,7 @@ import { BotDuel, DuelQueue, NetDuel, savedDuelQueue, setRanked1v1Starter, start
 import { confirmLeaveSearch, keepInQueue, saveAwayLobby, savedAwayLobby, searchFoundAlert, searchSlots, setAwaySearch, type AwaySearch } from "./search.ts";
 import { chosenBotLevel } from "./components/BotLevelBox.tsx";
 import { clockShown } from "./clock-text.ts";
-import { measureSound } from "./sound.ts";
+import { measureSound, play } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
@@ -2051,6 +2051,8 @@ export function App() {
         return soloBoard(m);
       },
       () => maia.close(),
+      // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
+      { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
     );
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
@@ -2067,7 +2069,9 @@ export function App() {
     twoBoardsTest.current = true;
     const bank = Number(q.get("tbclock"));
     const inc = q.has("tbinc") ? Number(q.get("tbinc")) : TWO_BOARDS.clock.incrementSeconds;
-    startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}) });
+    // (`?challenges=`, as on a boss battle: the match's three, counted over both boards.)
+    const asked = challengesSwitch();
+    startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}), ...(asked ? { matchChallenges: asked } : {}) });
   }, [config]);
   /**
    * Leaving a two-board match's result: its caller's way out (onLeave), else home. `page`: a computer's side menu took you to a page of
