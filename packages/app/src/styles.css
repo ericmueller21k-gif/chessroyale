@@ -35198,6 +35198,11 @@ body:has(.lp) {
     min-height: 28px;
     clip-path: inset(-12px 0 0 0 round 0 0 10px 10px);
   }
+  /* (A clip-path clips every child, a fixed one too: the full Leaderboard sheet opens inside the mini tower, so the clip is off while
+     it shows, Dec 18; profile.spec "in a match: a bot's name…" caught it.) */
+  .screen.game.crowd-50 > .under-board.ub-tab > .mini-tower:has(.tower-overlay) {
+    clip-path: none;
+  }
   .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head,
   .screen.game.crowd-50 > .under-board.ub-tab .qhead {
     height: 28px;

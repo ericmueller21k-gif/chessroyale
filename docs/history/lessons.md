@@ -1709,3 +1709,7 @@ than that to answer, where it answers in about 40 ms locally. The test now waits
 on. The phone page drew nothing for about 10 s as the run began. Playwright's timer counted that time, and the error's read of your square
 waited for the page, so it saw where a single frame afterward had put the pawn. The run checks now count drawn time
 (`docs/decisions/2026-12-18-run-wait-drawn-time.md`), as the powers' beats have since Dec 13.
+
+`e2e/profile.spec.ts:221` (main, Dec 18) couldn't tap a bot's name in a crowd match's Leaderboard sheet: the board took the tap. #1490 had
+put a `clip-path` on the crowd's mini tower to round its foot, and the sheet opens inside the mini tower, so the clip cut the fixed sheet
+down to the tower's own box (`docs/decisions/2026-12-18-crowd-leaderboard-clip.md`).
