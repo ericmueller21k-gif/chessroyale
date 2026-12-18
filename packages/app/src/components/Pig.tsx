@@ -10,6 +10,7 @@ import { BossMoment, prewarmSprite } from "./BossEffect.tsx";
 import { drawnX } from "./BossCharacter.tsx";
 import { squareXY } from "./GodKing.tsx";
 import { PIECE_WORD, SoundAt, hash, type BossUi, type KitMoment, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Wrangler on the board (his rules: packages/chess/src/bosses/pig.ts):
@@ -407,7 +408,7 @@ export function prewarmPig(name: string): void {
 /** A line from his kit's lines for a beat of his own (pull, tug, power), picked by the moment: the same for everyone. */
 const lineOf = (beat: "pull" | "tug" | "power") => (kit: ReturnType<typeof bossKit>, m: Pick<Moment, "key">): string | null => {
   const lines = kit?.lines[beat];
-  return lines?.length ? lines[hash(m.key) % lines.length]! : null;
+  return lines?.length ? notTwice(lines, m.key, hash(m.key)) : null;
 };
 
 /** Wrangler's powers on screen. His rules: packages/chess/src/bosses/pig.ts. */

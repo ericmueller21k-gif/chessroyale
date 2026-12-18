@@ -3,6 +3,7 @@ import { createPortal } from "preact/compat";
 import { DASH_STALL, DASH_TAP } from "@chessroyale/core";
 import { applyMove, passTurn, stallTimeline } from "@chessroyale/chess";
 import { hash } from "../characters/boss-beats.ts";
+import { notTwice } from "../characters/said.ts";
 import { DASH_FIGURE } from "../characters/dash-figure.ts";
 import { DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../characters/dash-lines.ts";
 import { DASH_LIE, DASH_LIE_AT } from "../characters/dash-lie.ts";
@@ -23,7 +24,7 @@ import { playInPlace, stopInPlace } from "./BossCharacter.tsx";
  */
 
 /** One of his lines for a beat, the same on every screen (by the battle and the move). */
-const lineOf = (lines: readonly string[], key: string): string => lines[hash(key) % lines.length]!;
+const lineOf = (lines: readonly string[], key: string): string => notTwice(lines, key, hash(key));
 
 /** Each beat's lines' key: the battle, the move and the beat. */
 const keyOf = (boss: BossView, beat: string) => `dash-stall:${boss.startMove}:${boss.crowdMoves}:${beat}`;
@@ -252,11 +253,11 @@ export function DashTap({ match }: { match: { boss: BossView | null; phase: { ki
   const bored = !!tl && now >= tl.boredAt && now < tl.upAt;
   useEffect(() => {
     if (!down || !tl) return;
-    if (tl.joke) bossVoice.say(DASH_TAP_JOKE_LINES[hash(key) % DASH_TAP_JOKE_LINES.length]!, `${key}:joke`, CRITICAL);
-    else if (now < tl.upAt) bossVoice.say(DASH_TAP_LINES[hash(key) % DASH_TAP_LINES.length]!, key, NORMAL);
+    if (tl.joke) bossVoice.say(notTwice(DASH_TAP_JOKE_LINES, key, hash(key)), `${key}:joke`, CRITICAL);
+    else if (now < tl.upAt) bossVoice.say(notTwice(DASH_TAP_LINES, key, hash(key)), key, NORMAL);
   }, [down && key]);
   useEffect(() => {
-    if (bored) bossVoice.say(DASH_TAP_BORED_LINES[hash(key) % DASH_TAP_BORED_LINES.length]!, `${key}:bored`, CRITICAL);
+    if (bored) bossVoice.say(notTwice(DASH_TAP_BORED_LINES, key, hash(key)), `${key}:bored`, CRITICAL);
   }, [bored && key]);
   useEffect(() => (shown && typeof document !== "undefined" ? holdDashAway() : undefined), [shown]);
   const ref = useRef<HTMLDivElement>(null);

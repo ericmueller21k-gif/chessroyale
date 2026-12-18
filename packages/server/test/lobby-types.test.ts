@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MATCHMAKING, RAID_SETTINGS, RANKING, isRankedMatch, modeSettings, rankedMinHumans, type Settings } from "@chessroyale/core";
+import { NOBODY_ROUND } from "../src/lobby.ts";
 import { setup } from "./lobby-fixture.ts";
 
 /** Matchmaking types in a lobby (Default, Bots off), and which matches count for ranking. Solo is the browser's. */
@@ -184,6 +185,12 @@ describe("ranking: a match needs at least 30% real players", () => {
     // (Nobody here scores: rounds time out and the match plays itself out. Everyone but p1 goes, and once they've been
     // gone LEAVING.awayMs they've left it: their results are taken then, a loss, and still count for ranking.)
     for (const h of L.core.record.humans) if (h.id !== "p1") L.core.disconnect(h.id);
+    // (A round nobody scored unvouches the match since Dec 18 (device-trust.test.ts), so in production this host-mode match, every
+    // round unscored, can't be ranked. Here that's only the shortcut that plays it out, and what's tested is the share of real players:
+    // only that one reason is set aside, so any other unvouching still shows.)
+    const core = L.core as unknown as { unvouch: (why: string) => void };
+    const unvouch = core.unvouch.bind(core);
+    core.unvouch = (why) => void (why !== NOBODY_ROUND && unvouch(why));
     playOut(L);
     expect(L.core.ranked()).toBe(true);
     const mine = [...L.core.takeLeftResults(), ...L.core.humanResults()];

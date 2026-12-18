@@ -3,6 +3,7 @@ import { createPortal } from "preact/compat";
 import { DASH_ANIM, POWER_FX, fenAtPly, hangOnTimeline, pieceAt, popOffPending, scrambleLeft, scrambleSecondsOf, type DashView } from "@chessroyale/chess";
 import { CRITICAL, INTERRUPT } from "../speech.tsx";
 import { hash, pickLine } from "../characters/boss-beats.ts";
+import { notTwice } from "../characters/said.ts";
 import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES, DASH_RUSH_LINES } from "../characters/dash-lines.ts";
 import { renderFrame } from "../characters/sprite.ts";
 import { sidekickBlitz } from "../characters/sidekicks/blitz.ts";
@@ -332,7 +333,7 @@ function rushExtraMoment({ boss, banner }: MomentProps) {
 }
 
 /** One of his lines for a moment, the same on every screen (by the moment's key). */
-const lineOf = (lines: readonly string[], key: string): string => lines[hash(key) % lines.length]!;
+const lineOf = (lines: readonly string[], key: string): string => notTwice(lines, key, hash(key));
 
 const MOMENTS: Record<"slap" | "scramble" | "flag" | "clockFit" | "popOff" | "popOffFast" | "hangOn" | "hangOnFast" | "hangOnAlmost" | "hangOnSorry" | "rushWarn" | "rushExtra", MomentUi> = {
   // (Your time ran out on your last move: first, his jab.)

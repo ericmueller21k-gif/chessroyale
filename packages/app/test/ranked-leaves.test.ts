@@ -136,4 +136,10 @@ describe("a 50 v 50's or Squads' result's rank (R2)", () => {
     expect(modeRankChange(r({ counted: false, rp: null }))).toBeNull();
     expect(modeRankChange(r({ mode: "squads", counted: false, rp: null, waiting: true }))).toBeNull();
   });
+
+  it("a top tier stays the same tier from where you were past the floor; from below it, Radiant I (Dec 17: no rank-up every game)", () => {
+    const top = rankView({ games: 10, ladder: RANKED_1V1.topFloor + 30, place: 40 }, RANKED_1V1);
+    expect(modeRankChange(r({ rank: top, rp: 12 }))!.before).toMatchObject({ tier: "Transcendent", ladder: RANKED_1V1.topFloor + 18, points: 18, label: "Transcendent – 18" });
+    expect(modeRankChange(r({ rank: top, rp: 40 }))!.before).toMatchObject({ tier: "Radiant", division: 1, points: 70 });
+  });
 });
