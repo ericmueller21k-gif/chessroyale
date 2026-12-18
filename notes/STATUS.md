@@ -1877,7 +1877,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 ## 2026-12-18 maze forest
-- Eric approved the forest mockup ("looks better now… could play test this"). Helper session_01JuCWRrMZvP1jo5fx6iNPrf finishing (title readability on computer, perf, spec, key sizes). No sky change (Eric didn't ask). Once merged, tell Eric to playtest at hunchess.com/dungeon-tokens (admins only).
+- Eric approved the forest mockup ("looks better now… could play test this"). Helper session_01JuCWRrMZvP1jo5fx6iNPrf finishing (title readability on computer, perf, spec, key sizes). No sky change (Eric didn't ask). MERGED #1544 21:15Z (3d245bff), deployed; Eric told to playtest at /dungeon-tokens. Stills: claude/maze-forest-stills. Known: tablet-across black bands (pre-existing, on main too) — follow-up. Main run 298c1280 failed on GitHub checkout outage, re-run.
 
 ## 19:45Z
 - Eric OK'd the guard-test changes ("We got to get things moving"): merged #1535 (Freeze laststand=0) and #1540 (languages settle wait). Then #1543 two-board challenges (257/0/0).
