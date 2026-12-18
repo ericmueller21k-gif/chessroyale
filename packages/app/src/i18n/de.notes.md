@@ -14,13 +14,14 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | squad | Trupp | |
 | Relay | Staffel | |
 | Pairs | Paare | |
-| Daily Quests | Tagesquests | German players say "Quests". |
+| Daily Quests | Tagesziele | "Tagesquests" is a few pixels wider than the English. A quest is a "Ziel". |
 | Handbook | Handbuch | |
 | Events | Events | |
-| Shop & crates | Shop & Kisten | crate = Kiste |
+| Shop & crates | Shop, Kisten | crate = Kiste. "Shop & Kisten" is a pixel wider. |
 | coins | Münzen | |
-| Settings | Optionen | "Einstellungen" is too long; games say "Optionen". |
+| Settings | Setup | "Optionen" and "Einstellungen" are wider than "Settings" in the menu and the title. |
 | Profile | Profil | |
+| Main menu | Start | "Hauptmenü" and "Startseite" don't fit. |
 | match | Match | Online-Match |
 | game (one chess game) | Partie | |
 | move | Zug | |
@@ -50,7 +51,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 
 ## Keys that don't fit
 
-The core's check counts characters and allows none over the English, so:
+The core's checks allow no key more characters than its English, and no text wider on screen, so:
 
 - `common.back` (Back, 4): left out, so it shows "Back". The German word is "Zurück" (6), and no shorter one means the same. Fix: give
   the back button room for 6 characters, or make it an arrow with "Zurück" as its label for screen readers.
@@ -58,3 +59,8 @@ The core's check counts characters and allows none over the English, so:
   buttons share one width (German's three, "Wie Gerät", "Hell" and "Dunkel", are shorter in total than English's), then add "Dunkel".
 - `settings.help` (HELP, 4): "INFO". "HILFE" is 5. INFO reads naturally above the Feedback link.
 - `settings.signedIn` (Signed in, 9): "Verbunden" ("connected"), above "Google · your email". "Angemeldet" is 10.
+
+## Checks
+
+`packages/app/test/i18n.test.ts` (characters and placeholders) passes, and `e2e/languages.spec.ts` (Settings and the side menu at every
+key size, measured against English) passes for German.
