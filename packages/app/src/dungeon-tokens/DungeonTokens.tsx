@@ -9,6 +9,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
+import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, isGoal, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
@@ -49,6 +50,9 @@ type Anim =
   | { kind: "move"; piece: Piece; from: Tile; tiles: Tile[]; t0: number; minion: Minion | null }
   | { kind: "spot"; minion: Minion; t0: number }
   | { kind: "walk"; minion: Minion; tiles: Tile[]; t0: number };
+
+/** How near a glowing tile's middle a tap that missed every glowing tile still takes it (CSS px). */
+const TAP_SLACK = 26;
 
 /** Our part of the last frames (ms), for the @perf check. */
 const FRAMES = 600;
@@ -126,6 +130,21 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const board = boardOf(run);
   const glow = picked && (stage === "idle" || stage === "picked") ? reachable(picked, run.at, P, board) : [];
   glowRef.current = glow;
+  /** Where the camera looks while a token is picked: framed so its glowing tiles show with you (TokenWorld `frame`); null, on you. */
+  const aimAt = useRef<{ x: number; y: number } | null>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLParagraphElement>(null);
+  const glowKey = glow.map((t) => `${t.c},${t.r}`).join(" ");
+  useLayoutEffect(() => {
+    const w = worldRef.current;
+    const box = canvasRef.current?.getBoundingClientRect();
+    const tray = trayRef.current?.getBoundingClientRect();
+    const head = lineRef.current?.getBoundingClientRect();
+    // (A tile stays clear of the line at the head and the tray at the foot, with a little room.)
+    const bottom = tray && box ? Math.max(0, box.bottom - tray.top) + 8 : 100;
+    const top = head && box ? Math.max(0, head.bottom - box.top) + 8 : 120;
+    aimAt.current = w && glow.length ? w.frame(run.at, glow, top, bottom) : null;
+  }, [glowKey, ready]);
   const fightMinion = run.fight ? P.minions.find((m) => m.id === run.fight!.minion) ?? null : null;
 
   // The minimap: painted as the run changes (after a move), only what changed (minimap.ts); never in the frame loop.
@@ -184,7 +203,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       ours[frames++ % FRAMES] = performance.now() - t0;
     };
     void import("./world.ts")
-      .then((m) => m.TokenWorld.start(cv, P))
+      .then((m) => m.TokenWorld.start(cv, P, !testParams().has("notrees")))
       .then((w) => {
         if (!alive) return w.dispose();
         world = worldRef.current = w;
@@ -260,11 +279,13 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         setStage("fight");
       }
     }
-    // (The camera is locked close on you, easing after you as you walk: Eric, "can't cheat by zoom out".)
+    // (The camera is locked on you, easing after you as you walk, or to frame a picked token's tiles: never a zoom, Eric: "can't cheat
+    // by zoom out".)
     const k = 1 - Math.exp(-Math.min(0.1, (now - (lastNow.current || now)) / 1000) * 9);
     lastNow.current = now;
-    cam.current.x += (you.x - cam.current.x) * k;
-    cam.current.y += (you.y - cam.current.y) * k;
+    const to = (stageRef.current === "picked" && aimAt.current) || you;
+    cam.current.x += (to.x - cam.current.x) * k;
+    cam.current.y += (to.y - cam.current.y) * k;
     const key = r.beaten.join(",");
     if (sightKey.current !== key) {
       sightKey.current = key;
@@ -348,8 +369,20 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const cv = canvasRef.current;
     if (!w || !cv || stageRef.current !== "picked") return;
     const box = cv.getBoundingClientRect();
-    const t = w.tileAt(e.clientX - box.left, e.clientY - box.top);
-    if (t && glowRef.current.some((g) => same(g, t))) moveTo(t);
+    const sx = e.clientX - box.left;
+    const sy = e.clientY - box.top;
+    let t = w.tileAt(sx, sy);
+    if (!t || !glowRef.current.some((g) => same(g, t!))) {
+      // (Far up the path a tile is small on a phone: a tap within a thumb's reach of a glowing tile's middle takes it.)
+      let best = TAP_SLACK * TAP_SLACK;
+      t = null;
+      for (const g of glowRef.current) {
+        const p = w.screenOf(g.c, g.r);
+        const d = p ? (p.x - sx) ** 2 + (p.y - sy) ** 2 : Infinity;
+        if (d < best) ((best = d), (t = g));
+      }
+    }
+    if (t) moveTo(t);
     else {
       // (A tap anywhere else puts the token back.)
       setPicked(null);
@@ -374,12 +407,12 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     setStage("idle");
   };
 
-  // (Tests: the run, the glowing tiles, where a tile is on the page, the minimap's paints, and our part of the last frames.)
+  // (Tests: the run, the glowing tiles, where a tile is on the page, the minimap's paints, the forest's overdraw and the draws, and our part of the last frames.)
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length };
+      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -387,6 +420,12 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       return p && box ? { x: box.left + p.x, y: box.top + p.y } : null;
     };
     w.__dungeonMap = () => ({ paints: minimap.current?.paints ?? 0, tiles: minimap.current?.tiles ?? 0 });
+    w.__dungeonFill = () => {
+      const g = worldRef.current;
+      if (!g) return null;
+      const { calls, triangles } = g.engine.stats();
+      return { ...g.fill(), calls, triangles };
+    };
     w.__dungeonFrames = (reset = false) => {
       if (reset) return void (frames = 0);
       const xs = Array.from(ours.subarray(0, Math.min(frames, FRAMES))).sort((a, b) => a - b);
@@ -397,6 +436,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       delete w.__dungeonTile;
       delete w.__dungeonMap;
       delete w.__dungeonFrames;
+      delete w.__dungeonFill;
     };
   }, [ready]);
 
@@ -425,13 +465,13 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
           Start over
         </button>
       </header>
-      <p class="dt-line" data-testid="dt-line">
+      <p ref={lineRef} class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
       <div class="dt-map" style={{ width: `calc(var(--dt-map-px) * ${MAP_SPAN})`, height: `calc(var(--dt-map-px) * ${MAP_SPAN})` }} aria-label="Map of the tiles you've seen" role="img">
         <canvas ref={mapRef} style={{ width: `calc(var(--dt-map-px) * ${P.w})`, height: `calc(var(--dt-map-px) * ${P.d})` }} />
       </div>
-      <div class="dt-tray" role="group" aria-label="Your tokens">
+      <div ref={trayRef} class="dt-tray" role="group" aria-label="Your tokens">
         {PIECES.map((p) => {
           const count = p === "king" ? null : run.tokens[p];
           const can = canSpend(run.tokens, p) && reachable(p, run.at, P, board).length > 0;

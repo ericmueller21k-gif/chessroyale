@@ -69,11 +69,13 @@ const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times
 
 interface Kind {
   words: (goal: number) => string;
-  /** Your moves (the side you play) and theirs, in order. */
+  /** Your moves (the side you play) and theirs, in order, on one board. A match on several boards adds up each board's count. */
   count: (moves: readonly ChallengeMove[], you: "w" | "b", goal: number) => number;
+  /** A run of moves "in a row": several boards take the best board's, never a sum (a run is on one board). */
+  inRow?: boolean;
   atWin?: boolean;
-  /** Can no longer be met (only for challenges met at the win). */
-  failed?: (moves: readonly ChallengeMove[], you: "w" | "b", goal: number) => boolean;
+  /** Can no longer be met (only for challenges met at the win), on one board or by the match's count (`count`: every board's). */
+  failed?: (moves: readonly ChallengeMove[], you: "w" | "b", goal: number, count: number) => boolean;
 }
 
 const mine = (moves: readonly ChallengeMove[], you: "w" | "b") => moves.filter((m) => m.color === you);
@@ -116,7 +118,7 @@ function queenMoved(moves: readonly ChallengeMove[], you: "w" | "b"): boolean {
 const KINDS: Record<ChallengeId, Kind> = {
   "lose-piece": { words: () => "Lose a piece.", count: (moves, you) => theirs(moves, you).filter((m) => m.captured).length },
   castle: { words: () => "Castle.", count: (moves, you) => mine(moves, you).filter((m) => /[kq]/.test(m.flags)).length },
-  "same-piece-2": { words: (g) => `Move the same piece ${times(g)} in a row.`, count: longestRun },
+  "same-piece-2": { words: (g) => `Move the same piece ${times(g)} in a row.`, count: longestRun, inRow: true },
   checks: { words: (g) => `Give check ${times(g)}.`, count: (moves, you) => mine(moves, you).filter((m) => m.check).length },
   "pawn-captures": { words: (g) => `Capture with a pawn ${times(g)}.`, count: (moves, you) => mine(moves, you).filter((m) => m.piece === "p" && m.captured).length },
   "capture-pawns": { words: captureWords("p"), count: captures("p") },
@@ -124,11 +126,11 @@ const KINDS: Record<ChallengeId, Kind> = {
   "capture-bishops": { words: captureWords("b"), count: captures("b") },
   "capture-knights": { words: captureWords("n"), count: captures("n") },
   "capture-queen": { words: captureWords("q"), count: captures("q") },
-  "same-piece-3": { words: (g) => `Move the same piece ${times(g)} in a row.`, count: longestRun },
+  "same-piece-3": { words: (g) => `Move the same piece ${times(g)} in a row.`, count: longestRun, inRow: true },
   promote: { words: () => "Promote a pawn.", count: (moves, you) => mine(moves, you).filter((m) => m.promotion).length },
   "en-passant": { words: () => "Capture en passant.", count: (moves, you) => mine(moves, you).filter((m) => m.flags.includes("e")).length },
   "queen-stays": { words: () => "Win without moving your queen.", count: () => 0, atWin: true, failed: (moves, you) => queenMoved(moves, you) },
-  "quick-win": { words: (g) => `Win in ${g} moves or fewer.`, count: (moves, you) => mine(moves, you).length, atWin: true, failed: (moves, you, g) => mine(moves, you).length > g },
+  "quick-win": { words: (g) => `Win in ${g} moves or fewer.`, count: (moves, you) => mine(moves, you).length, atWin: true, failed: (_moves, _you, g, count) => count > g },
   "lose-queen": { words: () => "Lose your queen.", count: (moves, you) => theirs(moves, you).filter((m) => m.captured === "q").length },
 };
 
@@ -165,12 +167,27 @@ export function matchChallengeList(opt: MatchChallengesOption): Challenge[] {
   return pickChallenges(opt.seed ?? 0);
 }
 
+/**
+ * One board's moves and the side you play there. A match on several boards (the two-board match, Dec 18) counts each challenge over
+ * every board: their counts added up, a run "in a row" the best board's, a win-only one missed if any board misses it.
+ */
+export interface ChallengeBoard {
+  moves: readonly ChallengeMove[];
+  you: "w" | "b";
+}
+
 /** One challenge's progress over the match so far (`won`: the match is over and you won it). */
 export function challengeProgress(c: Challenge, moves: readonly ChallengeMove[], you: "w" | "b", won = false): ChallengeProgress {
+  return challengeProgressOn(c, [{ moves, you }], won);
+}
+
+/** One challenge's progress over a match's boards so far (`won`: the match is over and you won it). */
+export function challengeProgressOn(c: Challenge, boards: readonly ChallengeBoard[], won = false): ChallengeProgress {
   const k = KINDS[c.id];
-  const count = k.count(moves, you, c.goal);
+  const counts = boards.map((b) => k.count(b.moves, b.you, c.goal));
+  const count = k.inRow ? Math.max(0, ...counts) : counts.reduce((a, n) => a + n, 0);
   if (k.atWin) {
-    const failed = !!k.failed?.(moves, you, c.goal);
+    const failed = boards.some((b) => !!k.failed?.(b.moves, b.you, c.goal, count));
     return { id: c.id, count, goal: c.goal, done: won && !failed, failed };
   }
   return { id: c.id, count: Math.min(count, c.goal), goal: c.goal, done: count >= c.goal, failed: false };
@@ -178,7 +195,12 @@ export function challengeProgress(c: Challenge, moves: readonly ChallengeMove[],
 
 /** The match's end: each challenge's verdict, whether the match is cleared, and the pieces earned (merged by piece). */
 export function challengeResult(list: readonly Challenge[], moves: readonly ChallengeMove[], you: "w" | "b", won: boolean): ChallengeResult {
-  const done = list.map((c) => ({ c, done: challengeProgress(c, moves, you, won).done }));
+  return challengeResultOn(list, [{ moves, you }], won);
+}
+
+/** The match's end over its boards (challengeResult for a match on several boards). */
+export function challengeResultOn(list: readonly Challenge[], boards: readonly ChallengeBoard[], won: boolean): ChallengeResult {
+  const done = list.map((c) => ({ c, done: challengeProgressOn(c, boards, won).done }));
   const mandatoryDone = done.every((d) => !d.c.mandatory || d.done);
   const cleared = won && (!MATCH_CHALLENGES.clearNeedsMandatory || mandatoryDone);
   const pays = MATCH_CHALLENGES.payOnlyWhenCleared ? cleared : won;

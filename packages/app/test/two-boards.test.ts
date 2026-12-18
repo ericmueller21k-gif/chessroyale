@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TWO_BOARDS } from "@chessroyale/core";
+import { TWO_BOARDS, type ChallengeId, type ChallengeResult } from "@chessroyale/core";
 import type { Phase } from "../src/game.ts";
+import { ChallengeTracker } from "../src/match-challenges.ts";
 import { TwoBoardMatch, type BoardGame, type TwoBoardResult } from "../src/two-boards.ts";
 
 /** A board's game, driven by hand: its turns, its moves, the God King's charges on it and its result. */
@@ -13,6 +14,8 @@ class FakeBoard implements BoardGame {
   charges: number | null = null;
   calls: boolean[] = [];
   disposed = false;
+  /** The match's challenges and this board's slot in them (shareChallenges). */
+  shared: { t: ChallengeTracker; i: number } | null = null;
   private ply = 0;
   private listeners = new Set<() => void>();
   constructor(readonly id: number) {}
@@ -59,6 +62,14 @@ class FakeBoard implements BoardGame {
   }
   setKingCharges(n: number) {
     this.charges = n;
+  }
+  shareChallenges(t: ChallengeTracker, i: number) {
+    this.shared = { t, i };
+  }
+  /** Its moves so far (UCI, from the start), read into the match's challenges as a solo board reads them (SoloMatch.readChallenges). */
+  play(history: string[]) {
+    this.shared?.t.update(history, undefined, 0, "w", Date.now(), this.shared.i);
+    this.emit();
   }
   emit() {
     this.listeners.forEach((l) => l());
@@ -305,5 +316,72 @@ describe("the result", () => {
 
   it("takes exactly as many opponents as the layout holds", () => {
     expect(() => new TwoBoardMatch({ opponents: [{ bossId: "grex", maia: 900 }] }, () => new FakeBoard(1))).toThrow();
+  });
+});
+
+describe("the match's challenges (Dec 18)", () => {
+  const ids = ["castle", "pawn-captures", "promote"] as const;
+  function withChallenges(onChallenges: (r: ChallengeResult) => void, onResult?: (r: TwoBoardResult) => void, list: readonly ChallengeId[] = ids) {
+    let made: FakeBoard[] = [];
+    let sounds = 0;
+    const m = new TwoBoardMatch(
+      { opponents: [{ bossId: "gingerbread", maia: 900 }, { bossId: "grex", maia: 900 }], matchChallenges: { ids: list }, onChallenges, ...(onResult ? { onResult } : {}) },
+      (_, i) => {
+        const b = new FakeBoard(i + 1);
+        made = i === 0 ? [b] : [...made, b];
+        return b;
+      },
+      () => {},
+      { tracker: (x) => new ChallengeTracker(x), questDone: () => void sounds++ },
+    );
+    m.start();
+    return { m, boards: () => made as [FakeBoard, FakeBoard], sounds: () => sounds };
+  }
+
+  it("one tracker for both boards, counted over both, its result told once at the match's end before onResult", () => {
+    const told: string[] = [];
+    const got: ChallengeResult[] = [];
+    const { m, boards } = withChallenges((r) => (got.push(r), told.push("challenges")), () => told.push("result"));
+    const [a, b] = boards();
+    expect(a.shared?.t).toBe(m.challenges);
+    expect([a.shared?.i, b.shared?.i]).toEqual([0, 1]);
+    // (A pawn capture on each board: two together. Castling on the top board.)
+    a.play(["e2e4", "d7d5", "e4d5"]);
+    b.play(["d2d4", "e7e5", "d4e5"]);
+    expect(m.challenges!.progress.find((p) => p.id === "pawn-captures")).toMatchObject({ count: 2, done: true });
+    a.play(["e2e4", "d7d5", "e4d5", "e7e6", "g1f3", "e6e5", "f1c4", "e5e4", "e1g1"]);
+    a.end("crowd");
+    expect(got).toEqual([]);
+    b.end("crowd");
+    expect(told).toEqual(["challenges", "result"]);
+    expect(got[0]).toMatchObject({ cleared: true, challenges: [{ id: "castle", done: true }, { id: "pawn-captures", done: true }, { id: "promote", done: false }] });
+  });
+
+  it("a lost board: told, not cleared; Try again starts a fresh tracker with the same three", () => {
+    const got: ChallengeResult[] = [];
+    const { m, boards } = withChallenges((r) => got.push(r));
+    const first = m.challenges;
+    boards()[1].end("boss");
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ cleared: false, rewards: [] });
+    m.again();
+    expect(m.challenges).not.toBe(first);
+    expect(m.challenges!.list.map((c) => c.id)).toEqual([...ids]);
+    expect(m.challenges!.result).toBeNull();
+  });
+
+  it("a win-only challenge done by the win plays the quest sound once, as the match ends", () => {
+    const { boards, sounds } = withChallenges(() => {}, undefined, ["castle", "queen-stays", "promote"]);
+    const [a, b] = boards();
+    a.play(["e2e4", "e7e5"]);
+    a.end("crowd");
+    expect(sounds()).toBe(0);
+    b.end("crowd");
+    expect(sounds()).toBe(1);
+  });
+
+  it("without the option there are none", () => {
+    const { m } = match();
+    expect(m.challenges).toBeNull();
   });
 });

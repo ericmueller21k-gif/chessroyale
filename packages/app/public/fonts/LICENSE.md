@@ -5,6 +5,10 @@
 - `inter-black-italic.woff2`: Inter Black Italic by Rasmus Andersson (The Inter Project Authors), SIL Open Font License 1.1
   (https://rsms.me/inter/). Latin subset (pyftsubset, from Inter 4.000). Every banner's title (`.fb-text`, the family "Banner Inter").
 - `archivo-black.woff2`: Archivo Black by Omnibus-Type, SIL Open Font License 1.1 (https://fonts.google.com/specimen/Archivo+Black). Latin subset, from Google Fonts. The logo, PLAY and big numbers.
+- `archivo-cyrillic.woff2` and `archivo-black-cyrillic.woff2`: Roboto Flex by The Roboto Flex Project Authors, SIL Open Font License 1.1
+  (https://github.com/TypeNetwork/Roboto-Flex), version 3.200 (from `@fontsource-variable/roboto-flex` 5.3.2). Modified: Cyrillic only
+  (U+0400-045F, U+0490-0491), cut to Archivo's widths and letter heights. They draw Russian in the Archivo and Archivo Black families
+  (`styles.css`), so the browser fetches them only for Cyrillic. How they're built: `docs/decisions/2026-12-18-cyrillic-font.md`.
 
 Each font's copyright notice and the license's full text ship with the app in `/licenses/third-party.txt`
 (`public/licenses/`), linked from Settings and the FAQ's credits, as the license asks.

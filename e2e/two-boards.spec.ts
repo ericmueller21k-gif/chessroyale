@@ -1,6 +1,7 @@
 // The two-board match (Dec 17; docs/areas/two-boards.md): its test address, /?twoboards=1, plays two roster bosses at once, one board
 // each, under one clock. A match played to a win (a real move by taps on the top board, the God King's board pick, each board won through
-// the admins' end hook), one lost (Try again restarting both boards), the clock running out, and nothing scrolling.
+// the admins' end hook), one lost (Try again restarting both boards), its match challenges (`&challenges=`), the clock running out, and
+// nothing scrolling.
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, pickMove, test } from "./helpers.ts";
 import { TWO_BOARD_LINES as L } from "../packages/app/src/two-boards-lines.ts";
@@ -162,6 +163,48 @@ test.describe("the two-board match", () => {
     await expect(menu.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page", { timeout: 10_000 });
     await expect(page.locator(".tb-screen")).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).twoBoards.result)).toMatchObject({ won: false, end: "left" });
+  });
+
+  test("match challenges: the intro, the tab in the top line left of Leave, both boards' moves counted, the verdict at the end", async ({ page }) => {
+    test.setTimeout(4 * 60_000);
+    const challenges = () => page.evaluate(() => (window as any).twoBoards.challenges);
+    await asAdmin(page);
+    await page.goto(`${TB}&challenges=castle,quick-win,promote`);
+    // The intro: the three over the screen once a board takes your move.
+    await expect(page.locator(".mc-intro .mc-card")).toHaveCount(3, { timeout: 90_000 });
+    await bothYourMove(page);
+    // The tab: in the top line, left of Leave, above the boards.
+    const tab = page.locator(".tb-top .mc-tab");
+    await expect(tab).toHaveText("0/3");
+    const [t, leave, board] = await Promise.all([tab, page.locator(".tb-leave"), page.locator(".tb-board").first()].map(async (l) => (await l.boundingBox())!));
+    expect(t!.x + t!.width, "the tab left of Leave").toBeLessThanOrEqual(leave!.x);
+    expect(t!.y + t!.height, "the tab above the boards").toBeLessThanOrEqual(board!.y);
+    // A tap opens the list, another closes it.
+    await expect(page.locator(".mc-intro")).toHaveCount(0, { timeout: 10_000 });
+    await tab.click();
+    await expect(page.locator(".tb-top .mc-list .mc-row")).toHaveCount(3);
+    await tab.click();
+    await expect(page.locator(".tb-top .mc-list")).toHaveCount(0);
+    // A move on each board: the match's one tracker reads both (your moves together: the quick win's count).
+    for (const i of [0, 1]) {
+      const turn = await turnOn(page, i);
+      const move = pickMove(turn.fen, { allowed: turn.allowed });
+      await page.evaluate(([i, m]) => (window as any).twoBoards.boards[i].view.submit(m), [i, move] as const);
+    }
+    await expect.poll(async () => (await challenges()).progress.find((p: { id: string }) => p.id === "quick-win").count, { timeout: 10_000 }).toBe(2);
+    // Both boards won: the verdict, the required castle missed, so nothing is paid.
+    await endBoard(page, 0, "crowd");
+    await endBoard(page, 1, "crowd");
+    await expect(page.locator(".tb-result-line")).toHaveText(L.resultWon, { timeout: 60_000 });
+    expect((await challenges()).result).toEqual({
+      challenges: [
+        { id: "castle", done: false },
+        { id: "quick-win", done: true },
+        { id: "promote", done: false },
+      ],
+      rewards: [],
+      cleared: false,
+    });
   });
 
   test("the clock running out loses the match", async ({ page }) => {
