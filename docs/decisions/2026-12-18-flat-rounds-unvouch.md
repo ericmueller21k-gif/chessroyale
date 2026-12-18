@@ -1,19 +1,21 @@
 # A round or job nobody scored unvouches (Dec 18, 2026)
 
-Lane: fairplay. The follow-ups of #1453 (Dec 17, item 2): a lone silent device got every round scored flat and the match still paid
-as checked. The director recommended unvouching and told Eric.
+Lane: fairplay. The follow-ups of #1453 (item 2): a lone silent device got every round scored flat and the match still paid as
+checked. The review of #1508 tightened judge mode.
 
 **What changed** (`packages/server/src/lobby.ts`):
-- `scoreTimeout`: a round scored as nobody could (every pick the same) unvouches the match, as a host scoring a round alone already does.
-- `settleTask`: a judged job nobody could score (every judge silent or gone, nobody left to ask) fails closed for every device given it
-  where audits are due (`unaudit`, as an answer used alone does), and otherwise unvouches the match (as a dispute with no verdict does).
+- `scoreTimeout`: a round nobody scored unvouches the match.
+- `settleTask`: a job nobody scored fails closed (`unaudit`) for every device given it and for the board's own people, where audits are
+  due; else the match is unvouched. Its board builds no fair-play case. The results say "Some moves in this match couldn't be checked,
+  so it pays as a solo game." (`unscored`).
+- A job is settled as nobody could only once no device given it can still answer: one that dropped by disconnecting keeps its window
+  and gets the job again when back (`mayReturn`, `resendJudgeWork`), and one past its window is heard while the job is open.
 
-**Why it costs honest players nothing new:** any round a host answers unvouches the match already, so the first change only touches
-matches where no round was ever scored; those had their bots picking at random and paid and ranked as checked. A judged job reaches
-"nobody" only once every judge device in the match was tried, which in a big lobby means a mass drop. The silent partner of an answer
-used alone is already marked the same way (`useAlone`).
+**Why the board's people, not the whole match:** it shuts the silent-judges path for a player who never judges and costs only that
+board. Unvouching would let two silent accounts cost everyone.
 
-**Left as is:** the results line "Only one device checked this match" now also shows where no device scored. Rewording it is the hub's
-call.
+**Why honest players pay nothing new:** a host answering any round unvouches already. A job reaches "nobody" only when every judge
+device was tried and none answered in its window, so a blip or a mass close costs nothing. The judge-marks sim (honest, 1 seed): 0
+marked at every size.
 
-Tests: `device-trust.test.ts` and `judges-audit.test.ts`; the three checks fail on the old code.
+Tests: `device-trust.test.ts`, `judges-audit.test.ts` (each fails on the old code).
