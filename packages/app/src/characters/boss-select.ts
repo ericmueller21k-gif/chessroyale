@@ -7,6 +7,7 @@
  * The lines are the bosses' existing ones until Eric approves new ones (drafts from each boss's lore: the PR and the
  * decision file); an approved set replaces a boss's list here, in one edit.
  */
+import { MINION_GOODBYES } from "../dungeon/holiday/lines.ts";
 import { noteSaid, unsaid } from "./said.ts";
 import type { SoundName } from "../sound.ts";
 
@@ -289,6 +290,8 @@ export const GOODBYE_LINES: Readonly<Record<string, readonly string[]>> = {
   recluse: ["Good game. Come back and bring a better opening.", "Good game. Bring a better opening next time.", "Think about it. I'll be here."],
   // (The Stranger, Nov 27: no building of his own; said wherever a town goodbye plays.)
   stranger: ["Good game. I'll keep looking for the strongest.", "Good game. I'll keep searching for the strong.", "Farewell. Your world isn't finished with me."],
+  // (The holiday dungeon's minions, Dec 17: said as you walk on after its match. dungeon/holiday/lines.ts.)
+  ...MINION_GOODBYES,
 };
 
 /** A town goodbye for `id`, picked by `key` (the same on every device): never a line for another boss. */

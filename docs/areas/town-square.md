@@ -750,6 +750,11 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   Shopkeeper (his feet, his shadows, his tag and card) onto the counter's plank top, his place its middle on the counter's own row,
   drawn just after the counter; every other shop has no lift and is as it was. "Shopkeeper", no name, Talk. "Wrangler's Boss Crate"
   with Pen Pony. His home's card: its name and "Go in" (it has no line). docs/decisions/2026-11-04-wrangler-home.md.
+- **Moo & Moon's barn (Dec 17, Eric's design).** `shops/moo-art.ts`, 16 × 16: a concrete aisle between three cow stalls a side (partitions on rows
+  3, 7, 11; a chewing, tail-swishing cow in each), Wrangler's walls, counter and lanterns recolored gray with Moo's blue trim, blue back doors. Twinkle on
+  the counter (`lift`); no crate, so Talk shows a `says` line over him (ShopRoom's crate-less keeper's bubble). The hay table (`ring-` floor, marks
+  5.5 and 9.5, row 10) under the cowbell. Challenge (`intros/moo.ts`): his line; the star smacks the bell (`ring`, `mooBell`); its beam floats the board
+  down onto the hay; the swing; the default wipe. Tests `shop-moo.test.ts`, `e2e/moo-home.spec.ts`. docs/decisions/2026-12-17-moo-room.md.
 - **Grex's warehouse (Nov 4).** Grex is live, so his warehouse is in everyone's town. Its art (`shops/grex-art.ts`, the art
   branch's `house-shop-grex` at 0e4f6482, with its shared `shops/warehouse-kit.ts`) is a shady firework warehouse with a floor's shape
   as Hollow's cave (`SHOP_GREX_FLOOR`: 16 × 16, columns 2-17, rows 3-18, racking all round, blocked) but no rock (`cave` stays null: it's

@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import {
+  BOSS_ROSTER,
+  adminFirstBosses,
+  adminPlayable,
+  bossDef,
+  bossInText,
+  canPick,
+  chooseBoss,
+  dropBosses,
+  guestBosses,
+  hiddenBosses,
+  isMinion,
+  isPlayable,
+  menuBosses,
+  minions,
+  playableBosses,
+  tokenBosses,
+  towerPool,
+  unlockBosses,
+} from "../src/index.ts";
+
+/** A dungeon's minions (Eric's brief, Dec 17): on the roster with no powers, met only where a dungeon asks for one by id. */
+describe("a dungeon's minions", () => {
+  const ids = minions().map((b) => b.id);
+
+  it("are the holiday dungeon's three and its mini boss, each with no powers", () => {
+    expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman"]);
+    for (const b of minions()) expect(b.powers, b.id).toBeNull();
+    expect(BOSS_ROSTER.filter((b) => b.minion).every(isMinion)).toBe(true);
+    expect(isMinion(bossDef("gingerbread"))).toBe(false);
+    expect(isMinion(null)).toBe(false);
+  });
+
+  it("are in no list a player picks from or a game deals from", () => {
+    const lists: Record<string, readonly string[]> = {
+      playable: playableBosses().map((b) => b.id),
+      menu: menuBosses({ admin: false, raid: false }).map((b) => b.id),
+      "an admin's menu": menuBosses({ admin: true, raid: false }).map((b) => b.id),
+      "an admin's raid menu": menuBosses({ admin: true, raid: true }).map((b) => b.id),
+      hidden: hiddenBosses().map((b) => b.id),
+      "admins first": adminFirstBosses().map((b) => b.id),
+      unlocks: unlockBosses(BOSS_ROSTER, true, true).map((b) => b.id),
+      "the tower's deal": towerPool(undefined, BOSS_ROSTER, { unfinished: true, admin: true }),
+      "a guest's": guestBosses(),
+      "token drops": dropBosses().map((b) => b.id),
+      tokens: tokenBosses().map((b) => b.id),
+    };
+    for (const [name, list] of Object.entries(lists)) for (const id of ids) expect(list, name).not.toContain(id);
+    for (const b of minions()) {
+      expect(isPlayable(b), b.id).toBe(false);
+      expect(adminPlayable(b), b.id).toBe(false);
+      // (A player's link and a lobby's pick go through canPick, whatever the account has unlocked, a test's unfinished bosses included.)
+      expect(canPick(b, ids, true, true), b.id).toBe(false);
+    }
+  });
+
+  it("are never chosen at random, whatever the roll and whoever is avoided", () => {
+    for (let i = 0; i <= 200; i++) {
+      expect(ids).not.toContain(chooseBoss(i / 200).id);
+      expect(ids).not.toContain(chooseBoss(i / 200, "", "gingerbread", BOSS_ROSTER, true, true).id);
+    }
+    // (A boss that isn't on the roster, or one with no art and no powers: a random playable one, as ever.)
+    expect(isPlayable(chooseBoss(0.3, "golem"))).toBe(true);
+    expect(isPlayable(chooseBoss(0.3, "nobody"))).toBe(true);
+  });
+
+  it("are met when a match asks for one by id, with none of a test's switches", () => {
+    for (const id of ids) {
+      expect(chooseBoss(0.5, id).id).toBe(id);
+      expect(chooseBoss(0.5, id, id).id).toBe(id);
+      // (The battle's own lookup of its boss: runner.ts oneBossView.)
+      expect(chooseBoss(0, id, null, undefined, true, true).id).toBe(id);
+    }
+    // (A roster with the minion switched off: it isn't there to meet, and a playable boss comes instead.)
+    expect(isPlayable(chooseBoss(0.5, "little-snowman", null, BOSS_ROSTER.filter((b) => b.id !== "little-snowman")))).toBe(true);
+  });
+
+  it("take \"the\" in a sentence", () => {
+    expect(bossInText("Gingerbread Man")).toBe("the Gingerbread Man");
+    expect(bossInText("Little Reindeer", true)).toBe("The Little Reindeer");
+  });
+});

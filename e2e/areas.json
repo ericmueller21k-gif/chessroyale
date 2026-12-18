@@ -231,6 +231,10 @@
       "paths": ["packages/app/src/pixel-type.ts", "packages/app/src/tower.ts", "packages/app/src/tower.css", "packages/app/src/screens/Tower.tsx", "packages/app/src/screens/TowerBar.tsx", "packages/app/src/screens/TowerResult.tsx", "packages/app/src/town/TowerDesk.tsx", "packages/app/src/town/TowerShop.tsx", "packages/app/src/components/TowerHearts.tsx", "packages/app/src/components/Ticket.tsx", "packages/app/src/tickets.css", "packages/app/src/town/shops/tower-*.ts", "packages/app/src/town/houses/tower.ts", "packages/app/src/characters/tower-shopkeeper.ts", "packages/app/src/components/TowerItem.tsx", "packages/app/src/components/TowerItemChip.tsx", "packages/app/src/components/TowerItemIcon.tsx", "packages/app/src/components/tower-item-icon.css", "packages/app/src/tickets-sounds.ts", "packages/chess/src/tower-items.ts", "packages/app/src/components/DiceBlock.tsx", "packages/app/src/components/DiceCast.tsx", "packages/app/src/components/dice-lines.ts", "packages/app/src/components/dice.css", "packages/chess/src/tower-dice.ts", "packages/chess/src/tower-uses.ts", "packages/chess/src/tower-best.ts"],
       "specs": ["e2e/battle-tower.spec.ts", "e2e/battle-tower-shared.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/tower-party.spec.ts"]
     },
+    "The two-board match (Dec 17; docs/areas/two-boards.md): two solo boss battles at once under one coordinator, your one clock, the God King's pool and board pick, the joint result, its screen and its test address /?twoboards=1": {
+      "paths": ["packages/app/src/two-boards.ts", "packages/app/src/two-boards-lines.ts", "packages/app/src/screens/TwoBoards.tsx", "packages/app/src/screens/two-boards.css"],
+      "specs": ["e2e/two-boards.spec.ts"]
+    },
     "The Battle Tower's party (Nov 20, PR 12): the clerk's three ways (Solo, Invite friends, Open party), the party's seats, plan, READY and START, the town chat's party line and its Join, everyone walking into the floor room, a party floor's match and result, a copy played on alone": {
       "paths": ["packages/app/src/tower-party.ts", "packages/app/src/tower-plan.ts"],
       "specs": ["e2e/tower-party.spec.ts", "e2e/battle-tower.spec.ts", "e2e/battle-tower-shared.spec.ts"]
@@ -608,6 +612,10 @@
         "packages/app/src/components/Pig.tsx"
       ],
       "specs": ["e2e/king-attack.spec.ts", "e2e/pig.spec.ts", "e2e/test-switches.spec.ts"]
+    },
+    "Moo & Moon's barn (Dec 17: the room inside their home, its stalls and cows, the hay table, the cowbell; their challenge, the star, the bell and the beam)": {
+      "paths": ["e2e/moo-home.spec.ts", "packages/app/src/town/shops/moo-*.ts", "packages/app/src/town/shops/intros/moo.ts", "packages/app/src/town/shops/pig-art.ts"],
+      "specs": ["e2e/moo-home.spec.ts"]
     },
     "the Hidden Boss (recluse)": {
       "paths": [
@@ -1112,6 +1120,10 @@
     "Stripe (Dec 13, payments PR 8: the checkout, the webhook, the return check, refunds' money; the e2e keeps the stand-in checkout)": {
       "paths": ["packages/server/src/stripe.ts", "packages/server/src/checkout.ts"],
       "specs": ["e2e/profile.spec.ts", "e2e/fairplay.spec.ts"]
+    },
+    "the holiday dungeon's minions (Dec 18: bosses with no powers, their figures, lines and kits; a match draws one as it draws a boss)": {
+      "paths": ["packages/app/src/dungeon/holiday/kits.ts", "packages/app/src/dungeon/holiday/lines.ts", "packages/app/src/dungeon/holiday/effects.ts", "packages/app/src/dungeon/holiday/minions/**"],
+      "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],
