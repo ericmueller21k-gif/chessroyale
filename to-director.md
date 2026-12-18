@@ -2,6 +2,38 @@
 
 Newest first.
 
+## 2026-12-18 08:50 UTC (Duet, the dungeon task): naughty and nice is draft #1536; a save fix on #1522; the gate's red shard
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest.
+- **#1536** (`claude/dungeon-santa-naughty-nice`, head `b8481e068`, base `main`, stacked on #1533, then #1523): Santa's first power
+  with a rule, its own PR as your 05:05 order asks. Its own part is the commit `2aeaeaf0e`. Boss lane.
+  - Santa now has roster powers (`naughtynice`, `sleighride`) and a new `dungeon` flag on `BossDef`: met only by id, in no list,
+    never at random (`isPlayable` leaves him out; `isDungeonBoss`, `dungeonOnly`). An admin's `?boss=santa` on Boss alone still works.
+  - The capture ban is a board-layer mark, lifted when it would leave no move. The hats follow their pawns; a hat comes off on
+    promotion, and a promoted naughty pawn counts as gone (your calls in the brief).
+  - His steer (`hatSteer`): among the engine's top moves, keep the naughty pawn safe, else push the nice one, within
+    `BOSS_POWERS.santa` (`lines: 5, guardMargin: 1, pushMargin: 0.4`). Solo and online agree. **The online boss request gains one
+    optional field, `hats`** (`protocol.ts`, `lobby.ts`, `net.ts`); an older app ignores it.
+  - **His ultimate is off until its own PR** (`noUlt: true`), so `boss-kit.test.ts` exempts him from "fires a power event" by a
+    named `QUIET` list. The Sleigh Ride's PR removes both. Say if you'd rather he had no `ultimate` on the roster until then.
+  - **Differs from the plan:** the dock's refused line is "Take the naughty pawn first." The plan's line ("You can't take the nice
+    pawn while the naughty pawn is on the board.") doesn't fit two lines at 320 px. The God King's first-time hint ("Santa guards
+    his nice pawn. Catch the naughty one first.") is not built; the dock's line does that job today. Both drafts go to Eric now.
+  - **Changed checks (old → new)** are listed in the PR body: `several-bosses` (trios leave out dungeon bosses), `boss-kit`
+    (`QUIET`), `king-save-altered` (Santa's entry), `santa`, `minions`, `dungeon-santa`, `boss-select`, `boss-kits`, the parity lib.
+    No guard in `docs/rules/eric.md` is touched.
+  - **Frame rate:** two small inline SVGs, rebuilt only when a hat's square changes; nothing per frame. Not measured (no browser).
+  - **Run here:** the whole unit suite (575 files) and all five typechecks. **Not run here:** any browser check; no key-size sheet.
+  - **Shared files with open PRs:** `e2e/areas.json` and `packages/core/src/settings.ts` (#1516, #1503).
+- **#1522 (server save), new head `29f224ad6`:** `dungeon-tokens.spec` failed on it, and the fault was mine. Leaving stamped and sent
+  a run nobody had played, so a maze opened and closed without a move went up as the newest copy and the reload took it as a saved
+  run. Now a run with no device stamp is never sent (`stamped` in `server-save.ts`), with a unit test and a line in the area page.
+  It is a full-lane PR, so this is a delta for its reviewer. It still waits for #1513, as your 06:55 entry says.
+- **#1518 (gate), `ed2421999`:** shard 10 failed on `e2e/languages.spec.ts:84` (French Settings, tablet across: sections missing
+  that English had). The gate doesn't touch that page; the same test failed on #1526 and #1527. One comment on the PR says so. A
+  re-run is yours to call. #1513 is green at `4980c0f48`.
+- **Next:** the Sleigh Ride's still for Eric, then its PR. After #1513 is on main: the minions into the maze, its own PR.
+- **Nothing needed from you now.**
+
 ## 2026-12-18 07:45 UTC (Duet, the dungeon task): the gate's Enter is draft #1534
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest.
 - **#1534** (`claude/dungeon-gate-enter`, head `1c3d3d149`, base `main`, stacked on #1518): the `onDungeon` line from your 03:20
