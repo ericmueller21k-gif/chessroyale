@@ -121,6 +121,13 @@ export interface Settings {
    */
   towerFloor?: number;
   /**
+   * A boss battle on the device off the tower (Boss alone, a Solo raid) against the Stranger (Eric, Dec 17: "as far as you've gotten is
+   * how many ults he has"): how many of his ultimates your Battle Tower climbs have won, 0 to 3 (core tower.ts ultimatesWon: one for each
+   * floor of his at or under your best floor won, BATTLE_TOWER.soloUltimates in order). Each comes at most once a battle, in an order
+   * drawn from the battle's seed; 0: none. Set by the app alone (the test switch ?ults=N too). Unset: his storm, as online.
+   */
+  strangerUlts?: number;
+  /**
    * The Battle Tower's piece items carried into this floor (the seal's shop, step 2; chess tower-items.ts): each holder's one item (an
    * id of TOWER_SHOP.items), `holder` solo's "you" or a party member's account id, in seat order. Set only by the server as the floor
    * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none. `off` "climb": Queen's Return held into a floor of a
@@ -1626,6 +1633,13 @@ export const BATTLE_TOWER = {
    * core tower.ts floorPower; docs/decisions/2026-12-13-stranger-cyclone.md.
    */
   bossFloorPowers: { stranger: ["frostfire", "cyclone"] } as Readonly<Record<string, readonly string[]>>,
+  /**
+   * The ultimates a boss of his own floors brings in a boss battle off the tower, in the order wins there earn them (Eric, Dec 17: "If
+   * you've beaten him at floor 10, he has his first one. Floor 20, he gets his second one", floor 30 all three): one for each floor of his
+   * at or under your best floor won (core tower.ts ultimatesWon), each once a battle in a random order (Settings.strangerUlts). The
+   * Stranger: his storm (floor 10's), Gravity Well (20's first), Soul Blade. docs/decisions/2026-12-17-stranger-solo-ults.md.
+   */
+  soloUltimates: { stranger: ["storm", "gravity", "soulblade"] } as Readonly<Record<string, readonly string[]>>,
   /**
    * Bosses whose ultimate never comes on a tower floor of several (2 or 3 bosses; solo and party alike; the runner sets it up as the
    * floor starts, so solo and online agree). Eric, Nov 20: "Disable wrangler ult plz in battle tower", then "if wrangler is solo in battle

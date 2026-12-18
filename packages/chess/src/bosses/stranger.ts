@@ -22,7 +22,7 @@
  * His ultimate (Eric, Nov 27): the Storm of Two Worlds, `strangerult`: three of your turns of ice and fire, below (`stormPick`,
  * `stormCheck`); its numbers in settings.ts.
  */
-import { BOSS_POWERS, floorPower, floorUltimates, mulberry32, type BalloonShape, type BladeResult, type BossPowerSettings, type BossPowerState, type BossState, type CycloneState, type PowerEvent, type StormKind, type StrangerState, type StrangerUlt, type WellResult } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, floorPower, floorUltimates, mulberry32, type BalloonShape, type BladeResult, type BossPowerSettings, type BossPowerState, type BossState, type CycloneState, type PowerEvent, type StormKind, type StrangerState, type StrangerUlt, type WellResult } from "@chessroyale/core";
 import { BOSS_OPENING, boardEnd, newBoard, type BoardState } from "../boards.ts";
 import { heldIn, heldNow, movePaths } from "../board-layer.ts";
 import { PIECE_VALUE, gridAttackers, gridHanging, gridKingAttacked, gridOf, isLight, placementOf, sideOf, type Grid } from "./grid.ts";
@@ -566,14 +566,29 @@ export function ultsLeft(p: Pick<BossPowerState, "stranger" | "ults" | "ultAt" |
 /**
  * Which ultimates a battle brings, as it starts (Dec 14): a test switch's (`?power=storm`, `gravity`, `soulblade`) alone at its own cap;
  * else his Battle Tower floor's (BATTLE_TOWER.bossFloorUltimates, core floorUltimates): one alone at its own cap, or two or more each once
- * in order (`ultOrder`, with `ultMax` their count, so the dispatcher's cap holds after the last); else his storm. What his state starts with.
+ * in order (`ultOrder`, with `ultMax` their count, so the dispatcher's cap holds after the last); else, a battle on the device off the
+ * tower (Eric, Dec 17; `won`, Settings.strangerUlts), the ones your climbs have won (BATTLE_TOWER.soloUltimates' first `won`), each once
+ * in an order drawn from the battle's `seed` (one: alone, once; none: `noUlt`, the meter empty and dimmed all battle); else his storm.
+ * One alone carries its own cap as `ultMax` too (the storm's stormMax), since his rules' cap a battle (ultimateMax) is a list's longest.
+ * What his state starts with.
  */
-export function ultSetUp(floor: number | null | undefined, test: string | undefined): { ult?: "gravity" | "soulblade"; ultOrder?: StrangerUlt[]; ultMax?: number } {
+export function ultSetUp(floor: number | null | undefined, test: string | undefined, won?: number, seed = 0, s: UltCaps = BOSS_POWERS.stranger): { ult?: "gravity" | "soulblade"; ultOrder?: StrangerUlt[]; ultMax?: number; noUlt?: true } {
   const known = (x: string | undefined): x is StrangerUlt => x === "storm" || x === "gravity" || x === "soulblade";
-  if (known(test)) return test === "storm" ? {} : { ult: test };
+  const cap = (u: StrangerUlt) => Math.round(u === "gravity" ? s.wellMax : u === "soulblade" ? s.bladeMax : s.stormMax);
+  const alone = (u: StrangerUlt, max = cap(u)) => ({ ...(u === "storm" ? {} : { ult: u }), ultMax: max });
+  if (known(test)) return alone(test);
   const list = (floorUltimates(floor, "stranger") ?? []).filter(known);
   if (list.length > 1) return { ultOrder: [...list], ultMax: list.length };
-  return list[0] && list[0] !== "storm" ? { ult: list[0] } : {};
+  if (list[0]) return alone(list[0]);
+  if (won === undefined || floor) return alone("storm");
+  const mine = (BATTLE_TOWER.soloUltimates.stranger ?? []).filter(known).slice(0, Math.max(0, Math.round(won)));
+  if (!mine.length) return { noUlt: true };
+  if (mine.length === 1) return alone(mine[0]!, 1);
+  // (A shuffle from the battle's seed, so solo and a restored battle agree: each place drawn from what's left.)
+  const order: StrangerUlt[] = [];
+  const left = [...mine];
+  while (left.length) order.push(left.splice(Math.floor(powerRoll(seed, "ult-order", order.length) * left.length), 1)[0]!);
+  return { ultOrder: order, ultMax: order.length };
 }
 
 /**
@@ -1354,10 +1369,12 @@ export const STRANGER: BossRules = {
   turnHoldMs: (view) => strangerTurnMs(view),
   // (The trigger waits for his move: each storm turn's pick comes with it.)
   triggerAtHisTurn: true,
-  // At most stormMax storms a battle (Eric, Nov 27: "up to 2 times a game"): after the last his meter stays empty, shown dimmed. (A
-  // Battle Tower floor's list: its count, ultMax, as the battle starts; never more than this: the floors' test holds it.)
+  // At most stormMax storms a battle (Eric, Nov 27: "up to 2 times a game"): after the last his meter stays empty, shown dimmed. Each
+  // battle carries its own cap as it starts (ultSetUp's `ultMax`: the storm's stormMax, a list's count), so this is the most any battle
+  // brings: a Battle Tower floor's list or the three a Boss Battle off the tower may bring (BATTLE_TOWER.soloUltimates, Dec 17).
   get ultimateMax() {
-    return Math.round(BOSS_POWERS.stranger.stormMax);
+    const lists = [...(BATTLE_TOWER.bossFloorUltimates.stranger ?? []), BATTLE_TOWER.soloUltimates.stranger ?? []];
+    return Math.max(Math.round(BOSS_POWERS.stranger.stormMax), ...lists.map((l) => l.length));
   },
   spentMeterShown: true,
   // (A strike left from another turn, past its burn: gone. Only afterCrowdMove burns. A pick for a turn gone by: gone.)
@@ -1544,12 +1561,12 @@ export const STRANGER: BossRules = {
       // then the storm or the well from 30, each once) or a test switch's alone (`?power=gravity`, `soulblade`, `storm`); kept in his state
       // from the start, a list's count as ultMax, so solo, the server and a restored battle agree. ultSetUp.)
       const test = b.settings.bossPowerTest;
-      const { ultMax, ...ult } = ultSetUp(b.settings.towerFloor, test);
+      const { ultMax, noUlt, ...ult } = ultSetUp(b.settings.towerFloor, test, b.settings.strangerUlts, at.seed);
       // (Which passive: the Cyclone on the floors of his that take it, floorPower, or by the test switch `?power=cyclone`; the switch
       // `?power=frostfire` keeps Frostfire on them, for its tests.)
       const cyclone = test === "cyclone" || (test !== "frostfire" && floorPower(b.settings.towerFloor, "stranger") === "cyclone");
       const mine = ult.ult || ult.ultOrder || cyclone ? { stranger: { ...fresh(), ...ult, ...(cyclone ? { passive: "cyclone" as const } : {}) } } : {};
-      const own = { ...mine, ...(ultMax !== undefined ? { ultMax } : {}) };
+      const own = { ...mine, ...(ultMax !== undefined ? { ultMax } : {}), ...(noUlt ? { noUlt } : {}) };
       if (test === "cyclone" || test === "soulblade") {
         const fen = (test === "cyclone" ? CYCLONE_TEST : SOUL_TEST)[at.crowdSide];
         const board = newBoard(at.boardId, BOSS_OPENING, 0, at.generation);

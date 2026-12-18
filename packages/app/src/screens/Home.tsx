@@ -16,7 +16,7 @@ import { ChatSheet } from "../components/ChatSheet.tsx";
 import { BackStep } from "../components/PageLayer.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
-import { markLabel, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
+import { markLabel, strangerUltsNow, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
 import { BossInviteSheet } from "../components/BossParty.tsx";
 import type { PartyClient } from "../squads.ts";
 import { openProfile } from "../profile-nav.ts";
@@ -276,7 +276,7 @@ export function BossMenu({
                     <span class="br-skulls">
                       <Skulls n={bossThreat(elo)} />
                     </span>
-                    <span class="br-powers">{powersLine(b)}</span>
+                    <span class="br-powers">{powersLine(b, strangerUltsNow() ?? undefined)}</span>
                   </span>
                 </span>
                 <span class="br-elo">
