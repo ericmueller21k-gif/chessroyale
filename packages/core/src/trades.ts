@@ -1,0 +1,201 @@
+import { TRACKERS, TRADES } from "./settings.ts";
+import { WELCOME_CRATE_ID, tradeable } from "./welcome.ts";
+import { isAdminCopy } from "./admin-copies.ts";
+
+/**
+ * Friend trades' rules, pure (Dec 16; docs/decisions/2026-12-16-friend-trades.md): which copies may move and when, who may trade, an
+ * offer's shape, and every line a player reads about it. The server (server/src/trades.ts) reads the stored facts and asks these; the
+ * app shows the same answers. Only locker copies trade: coins, crates, keys, tokens and coin-shop items never do.
+ */
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** Crates whose items never trade, whatever the settings: the Welcome Crate's ride is everyone's starter (core welcome.ts `tradeable` too). */
+export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID];
+
+/**
+ * A copy as the trade rules see it: its id, its item, the crate it came from, when it was made, and when a trade brought it (null: never).
+ * Scoresheets (Dec 17, core scoresheets.ts): `forgedAt`, when a forge was last used on it (null or missing: never), and `noTrade`, a copy
+ * marked never tradeable (items.no_trade: the Forge Crate's).
+ */
+export interface TradeCopy {
+  id: string;
+  def: string;
+  crate: string;
+  createdAt: number;
+  gotAt: number | null;
+  forgedAt?: number | null;
+  noTrade?: boolean;
+}
+
+/**
+ * When a copy may be traded: 0 now (or any time from then), a time it waits for, or null never (an admin copy, anything core's `tradeable`
+ * refuses: the Welcome Crate's ride, a HunChess ride, the Weekly Cup chest's item; a crate in TRADES.lockedCrates; a copy marked
+ * `noTrade`). A copy a trade brought waits TRADES.receivedDays from then. Any other copy that came into the locker
+ * at or after one of its owner's coin purchases (`paid`: each paid purchase's time) waits TRADES.boughtDays from the latest such purchase,
+ * so coins bought with a card that's later disputed can't leave the game as items at once. One that came before every purchase is free.
+ * A copy a forge was used on (bought with coins, maybe bought ones) waits TRACKERS.forgedTradeDays from then too, whichever wait is longer.
+ */
+export function copyTradeableAt(copy: TradeCopy, paid: readonly number[]): number | null {
+  // (Core's `tradeable`, which every path moving an item between accounts asks (Eric, Nov 6): the Welcome Crate, its HunChess rides, the
+  // Weekly Cup's chest.)
+  if (isAdminCopy(copy.id) || copy.noTrade || !tradeable(copy.def) || !tradeable(copy.crate) || NEVER_CRATES.includes(copy.crate) || TRADES.lockedCrates.includes(copy.crate)) return null;
+  const forged = copy.forgedAt != null ? copy.forgedAt + TRACKERS.forgedTradeDays * DAY : 0;
+  if (copy.gotAt !== null) return Math.max(copy.gotAt + TRADES.receivedDays * DAY, forged);
+  let last = -Infinity;
+  for (const p of paid) if (p <= copy.createdAt && p > last) last = p;
+  return Math.max(last === -Infinity ? 0 : last + TRADES.boughtDays * DAY, forged);
+}
+
+/** Whether a copy may be traded at `now` (copyTradeableAt says when). */
+export const copyTradeable = (at: number | null, now: number): boolean => at !== null && at <= now;
+
+/** What the rules need to know about the person trading: the account's email, when this device signed in, when a way in was last added. */
+export interface TraderFacts {
+  email: string | null;
+  /** This request's session's sign-in time (null: none, a guest's). */
+  sessionAt: number | null;
+  /** When an email or Google account was last added to the account (users.way_in_at; null: never since it was made). */
+  wayInAt: number | null;
+}
+
+/** Why someone can't trade yet, and until when (`until`: null where it doesn't end on its own). */
+export interface TraderHold {
+  kind: "email" | "newSignIn" | "wayIn";
+  until: number | null;
+}
+
+/** The first hold on someone trading, or null: an email on the account, a device signed in TRADES.sessionHours, no new way in for TRADES.wayInDays. */
+export function traderHold(f: TraderFacts, now: number): TraderHold | null {
+  if (!f.email) return { kind: "email", until: null };
+  const signedIn = f.sessionAt ?? now;
+  if (now - signedIn < TRADES.sessionHours * HOUR) return { kind: "newSignIn", until: signedIn + TRADES.sessionHours * HOUR };
+  if (f.wayInAt !== null && now - f.wayInAt < TRADES.wayInDays * DAY) return { kind: "wayIn", until: f.wayInAt + TRADES.wayInDays * DAY };
+  return null;
+}
+
+/** A day as players read it ("Dec 19"), in UTC (the app shows its own in the player's time zone where it has the time). */
+export function tradeDay(t: number): string {
+  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** Every line a player reads about trades (docs/rules/writing.md). */
+export const TRADE_LINES = {
+  off: "Trading isn't open yet.",
+  signIn: "Sign in to trade with friends.",
+  email: "To trade, your account needs an email address. You can add one in Settings.",
+  newSignIn: (day: string) => `You signed in on this device in the last ${TRADES.sessionHours / 24} days, so you can trade from it on ${day}.`,
+  wayIn: (day: string) => `A new way to sign in was added to your account, so trading is paused until ${day}.`,
+  notFriends: "You can only trade with friends.",
+  cantTrade: (name: string) => `${name} can't trade right now.`,
+  accountCant: "This account can't trade.",
+  adminsOnly: "Admin accounts trade only with other admin accounts.",
+  self: "That's you.",
+  held: (day: string) => `Tradeable ${day}`,
+  heldLine: (day: string) => `One of these items can't be traded until ${day}.`,
+  never: "This item can't be traded.",
+  neverLine: "One of these items can't be traded.",
+  notYours: "One of these items isn't in your locker any more.",
+  notTheirs: (name: string) => `One of these items isn't in ${name}'s locker any more.`,
+  tooMany: `A trade holds up to ${TRADES.maxItems} items on each side.`,
+  empty: "Add at least one item first.",
+  changed: "The trade changed. Check it again.",
+  notReady: "You both need to press Ready first.",
+  gone: "This trade has ended.",
+  tooManyOpen: `You have ${TRADES.openPerAccount} trades open. Finish or cancel one first.`,
+  theyTooManyOpen: (name: string) => `${name} has ${TRADES.openPerAccount} trades open already.`,
+  moved: "Something in this trade has left its owner's locker, so it was taken out. Check the trade again.",
+  done: "Trade complete.",
+  finalTitle: "Trades are final.",
+  final: "Once you both confirm, the items move to their new lockers and we can't undo it. Anything you agreed to outside HunChess is between the two of you.",
+  noCrateBuying: "Crates and crate keys can't be bought with coins in your country.",
+} as const;
+
+/** A hold's line, its day in UTC (the server's refusals). */
+export function holdLine(h: TraderHold): string {
+  if (h.kind === "email") return TRADE_LINES.email;
+  const day = tradeDay(h.until ?? 0);
+  return h.kind === "newSignIn" ? TRADE_LINES.newSignIn(day) : TRADE_LINES.wayIn(day);
+}
+
+/** An offer as sent: the ids of the copies each side gives. */
+export interface TradeOffer {
+  give: string[];
+  get: string[];
+}
+
+const ID = /^[A-Za-z0-9:_-]{1,80}$/;
+
+/**
+ * An offer from the app, checked for shape (the copies themselves are the server's to check): two lists of distinct ids, at most
+ * TRADES.maxItems each, at least one copy in all (a gift has one side empty). Answers the offer, or the line that refuses it.
+ */
+export function readOffer(body: unknown): TradeOffer | { line: string } {
+  const b = (body ?? {}) as { give?: unknown; get?: unknown };
+  const list = (v: unknown): string[] | null => (Array.isArray(v) && v.every((x) => typeof x === "string" && ID.test(x)) ? [...(v as string[])] : null);
+  const give = list(b.give ?? []);
+  const get = list(b.get ?? []);
+  if (!give || !get) return { line: TRADE_LINES.changed };
+  if (give.length > TRADES.maxItems || get.length > TRADES.maxItems) return { line: TRADE_LINES.tooMany };
+  if (new Set([...give, ...get]).size !== give.length + get.length) return { line: TRADE_LINES.changed };
+  return { give, get };
+}
+
+/** Whether a country (Cloudflare's code) may buy crates and crate keys with coins (TRADES.noCrateBuying: Belgium). Unknown: yes. */
+export const crateBuyingHere = (country: string | null | undefined): boolean => !country || !TRADES.noCrateBuying.includes(country.toUpperCase());
+
+/** A copy in a trade, ready to draw (its look) and to read. */
+export interface TradeItem {
+  id: string;
+  def: string;
+  color: string;
+  color2?: string | null;
+  blemish: number;
+  seed: number;
+  fischer?: boolean;
+}
+
+/** A trade as the API answers it to one of its two people ("me"). Ready and confirm count only for the version they were pressed on. */
+export interface TradeView {
+  id: string;
+  /** The other person. */
+  with: { id: string; name: string; icon: string };
+  status: "open" | "done" | "canceled" | "expired";
+  /** Every change makes a new version; Ready and Confirm name the version they were pressed on. */
+  version: number;
+  /** What you give and what you get. */
+  give: TradeItem[];
+  get: TradeItem[];
+  ready: { me: boolean; them: boolean };
+  confirmed: { me: boolean; them: boolean };
+  /** Both Ready on this version: the final list ("Trades are final") shows to both. */
+  final: boolean;
+  /** You started it. */
+  started: boolean;
+  /** When it ends if nobody changes it (TRADES.openHours after the last change); a finished one: when it ended. */
+  endsAt: number;
+}
+
+/**
+ * Whether a trade waits for you (the badge on Friends and on the friend's Trade button): open, with something in it, and either both are
+ * Ready and you haven't confirmed, or you aren't Ready while they started it or are Ready themselves. An empty trade waits for nobody: its
+ * Ready is greyed, so its badge couldn't be cleared (the review of #1439, M1).
+ */
+export const tradeWaiting = (t: Pick<TradeView, "status" | "final" | "started" | "ready" | "confirmed" | "give" | "get">): boolean =>
+  t.status === "open" && t.give.length + t.get.length > 0 && (t.final ? !t.confirmed.me : !t.ready.me && (!t.started || t.ready.them));
+
+/** A copy of yours that can't be traded now, and when it can (null: never). The app greys it with its day. */
+export type TradeHolds = Record<string, number | null>;
+
+/** An open window's cheap check (GET /api/trades/ID/pulse): read the whole trade again only when `version` or `at` moves. */
+export interface TradePulse {
+  version: number;
+  status: TradeView["status"];
+  /** When the trade last changed (any write: an offer, Ready, Confirm, Cancel). */
+  at: number;
+  ready: { me: boolean; them: boolean };
+  confirmed: { me: boolean; them: boolean };
+  /** PAUSE_TRADES is on: the page shows its line (the review of #1439, L4). */
+  paused?: boolean;
+}

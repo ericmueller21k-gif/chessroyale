@@ -1,0 +1,5 @@
+# Audit D follow-up: the cores take only a server-read look (Dec 6, 2026)
+
+- **What changed:** `Lobby.connect`, `SquadsCore.connect` and `PartyCore.connect` now take what a player wears as `ItemLook | undefined` (what `wornLook` returns), not `unknown`, so the compiler refuses a raw `msg.look` from the protocol. The party's `case "look"` in `bossMessage` is gone: the Durable Object has dropped every `look` message since #1295. Three tests added (a 50 v 50 party, an admin's admin copy, a failed read on a new seat).
+- **Why (fix the cause, Nov 13):** the four doors that showed a device's claimed items were all written by passing `msg.look` into an `unknown` parameter. With the type, a future door can't do the same thing again without a compile error, so no extra check is needed (the review of #1295, m3 and m5).
+- **Call made:** the cores' `cleanLook` calls stay. They aren't dead: on a stored look they still drop retired items and correct colors, so removing them would change behavior. No caller needed an untrusted look, and no test passed one into a core.

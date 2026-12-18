@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X POST repos/ericmueller21k-gif/chessroyale/actions/runs/*/cancel)"
+    ]
+  }
+}

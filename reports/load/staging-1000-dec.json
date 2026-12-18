@@ -1,0 +1,263 @@
+{
+  "base": "https://chessroyale-staging.eric-mueller21k.workers.dev",
+  "players": 1000,
+  "rampS": 60,
+  "opts": {
+    "base": "https://chessroyale-staging.eric-mueller21k.workers.dev",
+    "mode": "crowd",
+    "pool": "loadmxr9pxlg",
+    "homeDwellMs": 10000,
+    "chatChance": 0.1,
+    "maxSessionMs": 300000,
+    "heartbeatMs": 30000
+  },
+  "generatorCpuMax": 0.20503732674345904,
+  "minutes": 6.063883333333333,
+  "startedAt": 1797494340436,
+  "seconds": 364.19,
+  "timings": {
+    "http events": {
+      "n": 2592,
+      "p50": 120.0436139999947,
+      "p90": 164.51762499997858,
+      "p99": 255.81786899999952,
+      "max": 505.5139889999991,
+      "mean": 103.12474287770037
+    },
+    "server events": {
+      "n": 2547,
+      "p50": 87,
+      "p90": 124,
+      "p99": 155,
+      "max": 277,
+      "mean": 65.56262269336474
+    },
+    "http status": {
+      "n": 2592,
+      "p50": 55.15267299999687,
+      "p90": 66.96608499999274,
+      "p99": 179.52116399999977,
+      "max": 371.20724700000005,
+      "mean": 49.01159133989237
+    },
+    "server status": {
+      "n": 2592,
+      "p50": 28,
+      "p90": 33,
+      "p99": 47,
+      "max": 84,
+      "mean": 16.46875
+    },
+    "http me": {
+      "n": 1000,
+      "p50": 433.09172599999874,
+      "p90": 631.667134,
+      "p99": 941.0790360000001,
+      "max": 1196.6261319999999,
+      "mean": 379.08199194100075
+    },
+    "server me": {
+      "n": 439,
+      "p50": 462,
+      "p90": 639,
+      "p99": 780,
+      "max": 832,
+      "mean": 484.501138952164
+    },
+    "http quests": {
+      "n": 439,
+      "p50": 276.56225699999777,
+      "p90": 661.4857089999998,
+      "p99": 815.9903220000001,
+      "max": 925.9385980000006,
+      "mean": 314.55518822779004
+    },
+    "server quests": {
+      "n": 107,
+      "p50": 562,
+      "p90": 717,
+      "p99": 769,
+      "max": 777,
+      "mean": 544.981308411215
+    },
+    "http live": {
+      "n": 957,
+      "p50": 131.1421840000039,
+      "p90": 211.1777259999999,
+      "p99": 524.940607,
+      "max": 753.147297,
+      "mean": 145.15253850888186
+    },
+    "server live": {
+      "n": 656,
+      "p50": 114,
+      "p90": 179,
+      "p99": 452,
+      "max": 710,
+      "mean": 120.72713414634147
+    },
+    "http play": {
+      "n": 439,
+      "p50": 286.3924130000014,
+      "p90": 423.13469800000166,
+      "p99": 677.4015390000004,
+      "max": 1021.2203749999999,
+      "mean": 281.41117476537573
+    },
+    "server play": {
+      "n": 323,
+      "p50": 271,
+      "p90": 402,
+      "p99": 607,
+      "max": 942,
+      "mean": 289.0123839009288
+    },
+    "playToCode": {
+      "n": 323,
+      "p50": 312.3341440000004,
+      "p90": 487.8662819999954,
+      "p99": 713.0371590000004,
+      "max": 1021.3390479999998,
+      "mean": 338.36420145510823
+    },
+    "wsOpen": {
+      "n": 346,
+      "p50": 464.265621999999,
+      "p90": 675.783202999999,
+      "p99": 843.4627099999998,
+      "max": 967.8773370000017,
+      "mean": 463.5192409566469
+    },
+    "playToLobby": {
+      "n": 323,
+      "p50": 917.3324899999934,
+      "p90": 1252.820013999999,
+      "p99": 1710.1620299999995,
+      "max": 2043.5885979999998,
+      "mean": 946.6287125541793
+    },
+    "queueWait": {
+      "n": 323,
+      "p50": 10224,
+      "p90": 19638,
+      "p99": 58991,
+      "max": 59119,
+      "mean": 13037.993808049536
+    },
+    "http heartbeat": {
+      "n": 2872,
+      "p50": 99.5192350000143,
+      "p90": 120.34943299999577,
+      "p99": 192.2592680000016,
+      "max": 398.4396510000224,
+      "mean": 96.41914215633672
+    },
+    "server heartbeat": {
+      "n": 2843,
+      "p50": 68,
+      "p90": 79,
+      "p99": 126,
+      "max": 266,
+      "mean": 62.099190995427364
+    },
+    "pickRtt": {
+      "n": 2403,
+      "p50": 42.22035499999765,
+      "p90": 60.4337640000158,
+      "p99": 104.09517600000254,
+      "max": 1745.8680329999916,
+      "mean": 46.84937601040372
+    }
+  },
+  "counts": {
+    "msgsOut": 4159,
+    "msgsIn": 559658,
+    "playersFailed": 677,
+    "chatNo typed": 246,
+    "hostScores": 64,
+    "wsDropped": 23,
+    "end error": 23,
+    "end timeUp": 300
+  },
+  "errors": {
+    "me 500 Something went wrong. Try again.": 561,
+    "quests 500 Something went wrong. Try again.": 332,
+    "play 500 Something went wrong. Try again.": 116,
+    "live 500 Something went wrong. Try again.": 301,
+    "events 500 Something went wrong. Try again.": 45,
+    "heartbeat 500 Something went wrong. Try again.": 29,
+    "lobby error: You left that match.": 23
+  },
+  "server": {
+    "since": 1797494340757,
+    "d1": {
+      "SELECT meta": 1,
+      "SELECT event_entries": 18,
+      "SELECT sessions": 1170,
+      "SELECT quest_days": 64,
+      "SELECT quest_progress": 69,
+      "INSERT quest_days": 18,
+      "INSERT quests": 54,
+      "DELETE quest_games": 18,
+      "INSERT users": 72,
+      "INSERT sessions": 52,
+      "SELECT fairplay_cases": 68,
+      "SELECT users": 103,
+      "SELECT fairplay_devices": 66,
+      "SELECT welcome_crates": 99,
+      "SELECT ranked_modes": 170,
+      "SELECT chat_mod_log": 102,
+      "SELECT inventory": 51,
+      "SELECT equipped": 51,
+      "SELECT wallets": 249,
+      "SELECT chat_picks": 51,
+      "SELECT items": 51,
+      "SELECT equipped_items": 51,
+      "SELECT ranked_1v1": 102,
+      "SELECT ranked_1v1_games": 51,
+      "SELECT ranked_conduct": 221,
+      "SELECT rank_protection": 51,
+      "SELECT ledger": 51,
+      "SELECT results": 249,
+      "SELECT series_crates": 48,
+      "SELECT boss_tokens": 48,
+      "SELECT boss_crates": 48,
+      "UPDATE users": 44,
+      "INSERT ops_errors": 4,
+      "SELECT event_payouts": 249
+    },
+    "d1Reads": 3552,
+    "d1Writes": 262,
+    "routes": {
+      "GET /api/events": {
+        "n": 372,
+        "ms": 20593
+      },
+      "GET /api/status": {
+        "n": 158,
+        "ms": 1202
+      },
+      "GET /api/quests": {
+        "n": 14,
+        "ms": 7647
+      },
+      "GET /api/live": {
+        "n": 290,
+        "ms": 18234
+      },
+      "GET /api/me": {
+        "n": 44,
+        "ms": 21079
+      },
+      "POST /api/play": {
+        "n": 68,
+        "ms": 17152
+      },
+      "GET /api/lobby/:code/ws": {
+        "n": 1,
+        "ms": 186
+      }
+    },
+    "calls": {}
+  }
+}
