@@ -184,6 +184,9 @@ describe("ranking: a match needs at least 30% real players", () => {
     // (Nobody here scores: rounds time out and the match plays itself out. Everyone but p1 goes, and once they've been
     // gone LEAVING.awayMs they've left it: their results are taken then, a loss, and still count for ranking.)
     for (const h of L.core.record.humans) if (h.id !== "p1") L.core.disconnect(h.id);
+    // (A round nobody scored unvouches the match since Dec 18 (device-trust.test.ts): here that's only the shortcut that plays it out,
+    // and what's tested is the share of real players, so this lobby is kept vouched.)
+    (L.core as unknown as { unvouch: (why: string) => void }).unvouch = () => {};
     playOut(L);
     expect(L.core.ranked()).toBe(true);
     const mine = [...L.core.takeLeftResults(), ...L.core.humanResults()];
