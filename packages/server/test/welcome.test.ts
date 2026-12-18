@@ -275,9 +275,11 @@ describe("opening it", () => {
 });
 
 describe("the prize: a HunChess colorway of every ride, never tradeable, no purity", () => {
-  it("every ride has its colorway (but the crate riders), its own id (never a ride's), drawn from that ride", () => {
-    // (Nov 27: the crate riders are the Beta Crate's own, no colorway: docs/decisions/2026-11-27-crate-riders.md.)
-    const rides = ITEM_DEFS.filter((d) => d.slot === "ride" && !d.hunchess && !CRATE_RIDES.includes(d.id));
+  it("every ride has its colorway (but the crate riders and a one-crate ride), its own id (never a ride's), drawn from that ride", () => {
+    // (Nov 27: the crate riders are the Beta Crate's own, no colorway: docs/decisions/2026-11-27-crate-riders.md. Dec 17: nor has a ride
+    // that comes from one crate only, Santa's Sleigh: docs/decisions/2026-12-17-claus-crate.md.)
+    const rides = ITEM_DEFS.filter((d) => d.slot === "ride" && !d.hunchess && !CRATE_RIDES.includes(d.id) && !d.only);
+    expect(itemDef("santas-sleigh-hunchess")).toBeUndefined();
     expect(rides.length).toBeGreaterThanOrEqual(17);
     expect(HUNCHESS_RIDES.map((d) => d.id)).toEqual(rides.map((d) => `${d.id}-hunchess`));
     for (const r of rides) {
