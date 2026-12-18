@@ -15,7 +15,7 @@ const YOU = "#22e0ff";
 const COLOR: Record<Kind, string> = { [Kind.Wall]: "#2c5236", [Kind.Path]: "#f3e6cc", [Kind.Snowbank]: "#ffffff", [Kind.Fence]: "#a5743f", [Kind.Ice]: "#a9dcf7" };
 
 /** Tiles across the minimap's window, centered on you. */
-export const MAP_SPAN = 11;
+export const MAP_SPAN = 9;
 
 export class Minimap {
   private seen = "";
@@ -54,10 +54,16 @@ export class Minimap {
     this.tiles++;
   }
 
-  /** The CSS transform that puts tile `t` in the window's middle, at `px` CSS pixels a tile. */
+  /**
+   * The CSS transform that puts tile `t` in the window's middle, at `px` CSS pixels a tile; near the maze's edge the window stops at it
+   * (you off the middle), so it never shows past the maze.
+   */
   frame(t: Tile, px: number): string {
     const half = (MAP_SPAN - 1) / 2;
-    return `translate(${(half - t.c) * px}px, ${(half - (this.p.d - 1 - t.r)) * px}px)`;
+    const fit = (v: number, n: number) => (n <= MAP_SPAN ? (n - 1) / 2 : Math.min(n - 1 - half, Math.max(half, v)));
+    const x = fit(t.c, this.p.w);
+    const y = fit(this.p.d - 1 - t.r, this.p.d);
+    return `translate(${(half - x) * px}px, ${(half - y) * px}px)`;
   }
 
   /** Brings the map up to `run`, painting only what changed since the last time (all of it the first time, or after a new run). */

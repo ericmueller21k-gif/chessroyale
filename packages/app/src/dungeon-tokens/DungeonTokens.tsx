@@ -135,7 +135,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const m = (minimap.current ??= new Minimap(cv, P));
     m.paint(run);
     // (Framed on you: the canvas moved in its window, nothing painted for it.)
-    const px = parseFloat(getComputedStyle(cv.parentElement!).getPropertyValue("--dt-map-px")) || 8;
+    const px = parseFloat(getComputedStyle(cv.parentElement!).getPropertyValue("--dt-map-px")) || 10;
     cv.style.transform = m.frame(run.fight?.at ?? run.at, px);
   }, [run]);
 

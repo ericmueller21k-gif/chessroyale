@@ -211,7 +211,7 @@
 /* The minimap: one canvas pixel a tile, shown bigger with each pixel kept square (its fog of war is plain squares), in a window framed
    on you (the canvas moved inside it after a move). */
 .dt-map {
-  --dt-map-px: 8px;
+  --dt-map-px: 10px;
   position: absolute;
   right: 8px;
   top: calc(112px + env(safe-area-inset-top, 0px));
@@ -229,6 +229,6 @@
 }
 @media (min-width: 700px) {
   .dt-map {
-    --dt-map-px: 11px;
+    --dt-map-px: 13px;
   }
 }
