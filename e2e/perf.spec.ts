@@ -1205,6 +1205,24 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   expect(m.paints, "the minimap's paints").toBeLessThanOrEqual(8);
 });
 
+test("match challenges' intro on a slow phone (Dec 18): the three cards sliding in, holding and flying to the tab stay within budget", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(3 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/?debug&nolanding&clock=60&boss=gingerbread&laststand=0&challenges=castle,capture-pawns,promote");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await bossAloneFromHome(page);
+  // From the first card to the intro's end.
+  await page.locator(".mc-intro .mc-card").first().waitFor({ state: "attached", timeout: 90_000 });
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await expect(page.locator(".mc-intro")).toHaveCount(0, { timeout: 30_000 });
+  const s = frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  console.log(`match challenges' intro (slowed phone): ${f(s)}`);
+  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
+  expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
+});
+
 test("the two-board match on a slow phone (Dec 17): two boards waiting, a move on one while the other waits, and the God King's board pick glowing stay within budget", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);

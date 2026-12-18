@@ -199,6 +199,10 @@
     "packages/app/src/dungeon/holiday/abominable-snowman*"
   ],
   "areas": {
+    "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
+      "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
+      "specs": ["e2e/match-challenges.spec.ts"]
+    },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
       "specs": ["e2e/dungeon-tokens.spec.ts"]

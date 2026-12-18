@@ -8,6 +8,7 @@ and `docs/history/`.
 | --- | --- | --- |
 | Bosses and their powers (the template, each boss, the battle's rules, art and moments) | [bosses.md](bosses.md) | `god-king` (rules, screens), `characters` (art, sounds), `engine` (strength) |
 | The God King and the boss battle's presentation | [god-king.md](god-king.md) | `god-king` |
+| Match challenges: a boss battle's three challenges (one required, two bonus) that earn pieces; the kit the dungeons use | [match-challenges.md](match-challenges.md) | the director, `god-king` (screens) |
 | The match: Crowd, 50 v 50, the raid's flow, scoring and the cut (and frozen Classic) | [crowd.md](crowd.md) | the director |
 | The board every screen draws (taps, drags, animation, overlays' sizes, the pieces) | [board.md](board.md) | the director |
 | Squads: 8 squads of 4 in a bracket (Relay, Pairs, the team vote; tokens and blocks); the rules, the sim and the server | [squads.md](squads.md) | the director |
