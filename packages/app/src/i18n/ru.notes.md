@@ -11,12 +11,12 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | Chess Town | Шахград | a short, city-like name; "Шахматный город" is too long |
 | Boss Battle | Босс-битва | "Битва с боссом" is too long; in a sentence "бой с боссом" is fine |
 | boss | босс | |
-| Ladder | Ладдер | what Russian players call a ranked ladder; "Лестница" reads as stairs |
+| Ladder | Лига | "Ладдер" is wider than "Ladder" in pixels and "Лестница" reads as stairs; the game has no leagues, so the word is free |
 | Squads | Отряды | |
 | Relay | Эстафета | |
-| Daily Quests / quests | Задания дня / задания | |
+| Daily Quests / quests | Задания дня / задания | the side menu says just "Задания" to fit |
 | Events | Ивенты | gamer word; "События" is one letter too long |
-| Shop | Лавка | "Магазин" doesn't fit "Shop & crates" |
+| Shop | Лавка | "Магазин" doesn't fit "Shop & crates" ("Лавка, кейсы") |
 | crate | кейс | what Russian players call loot crates |
 | Auto chess | Авточесс | the genre's name among Russian players |
 | Handbook | Справка | |
@@ -45,6 +45,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | match | матч | |
 | cheater | читер | |
 | Light / Dark theme | День / Ночь | "Светлая" and "Тёмная" don't fit |
+| Classic / Green (board colors) | Песок / Трава | named for their colors like themes; "Обычная" is wider than "Classic" |
 | Match device (theme) | Системная | |
 | 1 V 1 (heading) | 1 V 1 | Russian players read it as is; "ДУЭЛЬ" and "1 НА 1" are much wider |
 | HELP (heading) | ИНФО | "ПОМОЩЬ" doesn't fit |
@@ -68,8 +69,9 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 
 Cyrillic letters run wider than Latin ones (ж, ш, ы and ю against i, l, t and f), so a Russian line with fewer letters can still be
 wider. In the same font (Inter, 14 px), the widest lines were reworded on Dec 18 until most are within a few percent of the English.
-These short labels stay wider, because Russian has no narrower word for them: Профиль (61 px against Profile's 43), Обычная,
-Ждём, Ивенты, Ладдер and В системе. The headings in capitals are wider too, but they sit in full-width rows.
+Checked with the languages guard forcing one font on both languages (a local run, Dec 18): only three side-menu labels stay
+wider, because Russian has no narrower word for them: Профиль (68 px against Profile's 47), Ивенты (57 against 49) and
+Босс-битва (86 against 81). Ждём and В системе are wider too, but they don't show on Settings yet. The headings in capitals are wider too, but they sit in full-width rows.
 
 The front door's font, Archivo (`public/fonts/archivo.woff2`), has no Cyrillic letters, so every Russian line falls back to the
 system font, which has taller lines. Until the game ships a Cyrillic face with Archivo's sizes, `e2e/languages.spec.ts` fails for
