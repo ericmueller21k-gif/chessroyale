@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { BOSS_DIFFICULTY, bossDef, unlockFloor, type BossDifficultyId } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, bossDef, ultimatesWon, unlockFloor, type BossDifficultyId } from "@chessroyale/core";
 import { towerApi } from "./tower.ts";
 import { testParams } from "./test-switches.ts";
 
@@ -26,17 +26,37 @@ export const unlockTest = (): boolean => testParams().get("wip") === "1";
 let beaten: ReadonlyMap<string, BossDifficultyId | null> = new Map();
 const marksKey = (m: ReadonlyMap<string, BossDifficultyId | null>) => [...m].map(([b, d]) => `${b}:${d ?? ""}`).join();
 
+/**
+ * Your best Battle Tower floor won, the higher of the solo and party bests (GET /api/tower's `best`): how many of the Stranger's
+ * ultimates he brings to Boss Battle (strangerUltsNow). 0 until the server answers, and for a guest, who has no climb.
+ */
+let best = 0;
+
 /** Asks the server again (as the picker opens). */
 export function refreshUnlocks(): void {
   void towerApi.state().then((a) => {
     if (!a.ok) return;
     const next = [...(a.body.unlocked ?? [])].sort();
     const marks = new Map((a.body.beaten ?? []).map((m) => [m.boss, m.difficulty] as const));
-    if (next.join() === known.join() && marksKey(marks) === marksKey(beaten)) return;
+    const top = Math.max(0, a.body.best?.solo ?? 0, a.body.best?.party ?? 0);
+    if (next.join() === known.join() && marksKey(marks) === marksKey(beaten) && top === best) return;
     known = next;
     beaten = marks;
+    best = top;
     subs.forEach((f) => f());
   });
+}
+
+/**
+ * The Stranger's ultimates in a Boss Battle on this device (Eric, Dec 17: "as far as you've gotten is how many ults he has"): once he's
+ * yours (unlockedNow), one for each floor of his you've won, 10, 20 and 30 (core ultimatesWon), each once a battle in a random order
+ * (Settings.strangerUlts). A test link's ?ults=N (0 to 3) gives him the first N. Null otherwise (a test link meeting him with ?wip=1 and
+ * no climb): his storm, as before.
+ */
+export function strangerUltsNow(): string[] | null {
+  const n = testParams().get("ults");
+  if (/^[0-3]$/.test(n ?? "")) return ultimatesWon("stranger", 99).slice(0, Number(n));
+  return known.includes("stranger") ? ultimatesWon("stranger", best) : null;
 }
 
 /** The bosses beaten (with `useUnlocks`, which keeps them fresh while the screen is up). */
