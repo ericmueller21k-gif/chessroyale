@@ -1050,6 +1050,28 @@ const haul: Anim = lazyAnim(() => (() => {
 })());
 
 
+/**
+ * His move ("Giddy-up."; Dec 18: he stood in his idle as he moved): looking at the board as drawn (every place turns him to face it),
+ * he leans toward it and pumps his coil fist twice, the coil swinging; on the second pump he clicks a spur down (cue `jingle`, a
+ * glint off it); then he spins on into his idle. The loop spins the whole time. Made last, after every other animation, so their
+ * frames stay as they were (the parts are cached by the first frame that makes them).
+ */
+const PUMP_LOW = { fistR: [62, 37] as Pt, elbowR: [58, 40.5] as Pt };
+const PUMP_HIGH = { fistR: [61, 32] as Pt, elbowR: [58, 38.5] as Pt };
+const move: Anim = lazyAnim(() => (() => {
+  const frames: Frame[] = [];
+  let s = 0;
+  const F = (ms: number, p: PigPose, extra: Partial<Frame> = {}) => frames.push(f(ms, { spin: s++ % 8, ...p }, extra));
+  F(80, { mood: "sneer", lean: -1 });
+  F(80, { mood: "fierce", lean: -1, ...PUMP_LOW, coil: -1 });
+  F(90, { mood: "wild", lean: -1, headDy: -1, ...PUMP_HIGH, coil: 1 });
+  F(80, { mood: "fierce", lean: -1, ...PUMP_LOW, coil: -1, feet: { r: [0, -2] } });
+  F(110, { mood: "laugh", lean: -1, headDy: -1, bob: 1, ...PUMP_HIGH, coil: 1 }, { cue: "jingle", specks: glint(SPUR_R, true) });
+  F(100, { mood: "smug", ...PUMP_LOW }, { specks: glint(SPUR_R, false) });
+  while (s % 8) F(85, { mood: "smug" });
+  return { loop: false, frames };
+})());
+
 /** Where his lasso's loop lands (CATCH) in his frame (frame pixels, as `foot` is): the board puts it on the piece he drags. */
 export const CATCH_AT: Pt = [CATCH[0] + OX, CATCH[1] + OY];
 
@@ -1063,7 +1085,7 @@ export const PIG: Character = {
   palette: PIG_PALETTE,
   halo: "#2c2624",
   parts: PARTS,
-  anims: { idle, lasso, taunt, windup, leap, haul, ready, rattled, hurt, defeat, defeatLoop, victory, victoryLoop },
+  anims: { idle, lasso, taunt, windup, leap, haul, ready, rattled, hurt, defeat, defeatLoop, victory, victoryLoop, move },
 };
 
 /**
