@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 08:52Z
+- Merged: #1513 minions, #1492 Moo (both 0/0). Sawyer #1478 re-merged with main (68e69b8d; Sawyer + Moo kept in the lists; 118 unit tests pass).
+- Opened #1535 Freeze test fix (laststand=0; guard test's setup line only): waits for Eric's OK. Freeze helper archived.
+- CI backed up: only ~19-20 jobs run at once (not 40). Main's e2e on d45ec7ab queued since 07:16Z; PR full runs take ~90 min. Duet's dungeon PRs (save, santa x2, gate x2) also queued.
+- Waiting: #1516, #1503, #1478, #1532, #1535 runs. Length-rule helper still on.
+
 ## 08:08Z
 - Merged since 07:22Z: #1530 pt-BR, #1524 locker, #1529 de, #1525 judge top-up, #1528 es. Only ru (#1526 font, #1527) left of the languages; they wait for the length-rule PR.
 - Main e2e on 5f1763a9 pending (covers all of the above).
