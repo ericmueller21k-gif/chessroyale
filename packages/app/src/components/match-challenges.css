@@ -14,6 +14,19 @@
   align-items: flex-end;
   pointer-events: none;
 }
+/* The boss bar keeps the tab's room at its bottom right for the whole battle: a boss's prop there (Babur's pump, Hollow's bulbs,
+   Chub & Chirp's counts) sits clear of it, never under it. */
+.boss-bar.mc-room .boss-prop {
+  margin-right: 62px;
+}
+/* (A phone's bar, taller with the boss standing in it: the room comes off the slot's bottom instead, so a prop's row of counts
+   keeps its width.) */
+@media (max-width: 899px), (max-height: 599px) {
+  .boss-bar.has-char.mc-room .boss-prop {
+    margin-right: 0;
+    margin-bottom: 30px;
+  }
+}
 .mc-tab {
   pointer-events: auto;
   display: inline-flex;
