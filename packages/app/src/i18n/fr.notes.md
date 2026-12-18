@@ -11,7 +11,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | Chess Town | Échecville | a place name |
 | Boss Battle | Défi boss | the mode; "Combat boss" ran wider than "Boss Battle" |
 | boss | boss | French gamers use "boss" |
-| Squads | Escouades | the mode (headings: ESCOUADES) |
+| Squads | Escouades | the mode (its Settings heading is left out for now: see below) |
 | Relay | Relais | Squads' part |
 | Ladder | Ligue | the ranked ladder (tiers and divisions) |
 | Events | Coupe (plural Coupes) | the Weekly Cup; "Tournois" and "Événements" ran wider than "Events" |
@@ -27,6 +27,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | Auto chess | Auto chess | the genre's name in French too |
 | 1 v 1 | 1 V 1 / 1 v 1 | unchanged |
 | board | plateau | shorter than "échiquier" |
+| email | mail | |
 | square | case | |
 | piece | pièce | |
 | pawn | pion | |
@@ -42,30 +43,29 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | cheater | tricheur | |
 | fair play | fair-play | |
 | ban | ban | French gamers say "ban" |
-| quick chat | chat rapide | |
+| quick chat | répliques | preset lines; "Chat rapide" ran a letter over |
 | guest | invité | |
-| sign in / sign out | se connecter / déconnexion | |
+| sign in / sign out | se connecter / se déconnecter | |
 | report (a player) | signaler | |
 | tap | touchez | |
 | On / Off | Activé / Désactivé | |
 | Light / Dark (theme) | Jour / Nuit | "Sombre" would run longer than "Dark" |
 
-## Keys longer than the English
+## Left out (they show the English for now)
 
-No shorter French word keeps the meaning in these. On a guest's Settings, measured at every key size (Dec 18), the headings, Musique
-and Chat rapide sit in full-width rows and fit their English boxes. Retour, Bientôt and Déconnexion weren't on that page (Retour isn't
-shown as text there, and the other two need a signed-in account or another screen), so the guard test has the last word on them.
+Core's unit check (`packages/app/test/i18n.test.ts`) fails any text with more characters than its English, and no French word as
+short keeps the meaning in these, so they aren't in `fr.json`. On a guest's Settings, measured at every key size (Dec 18), PLATEAU,
+Musique and ESCOUADES each fit their English boxes in pixels (full-width rows). If the rule comes to allow a noted key that the
+on-screen guard passes, these are the French:
 
-| Key | English | French | Why |
+| Key | English | French | Why no shorter word |
 | --- | --- | --- | --- |
 | `common.back` | Back (4) | Retour (6) | the only usual word for a back button |
 | `common.soon` | Soon (4) | Bientôt (7) | "À venir" is as long |
 | `settings.music` | Music (5) | Musique (7) | no shorter word |
-| `settings.board` | BOARD (5) | PLATEAU (7) | "ÉCHIQUIER" is 9 |
-| `settings.squads` | SQUADS (6) | ESCOUADES (9) | "ÉQUIPES" would mix it up with teams |
-| `settings.quickChat`, `settings.quickChatTitle` | Quick chat (10) | Chat rapide (11) | one letter over |
-| `settings.signOut` | Sign out (8) | Déconnexion (11) | the standard label; "Se déconnecter" is 14 |
-| `settings.email` | EMAIL (5) | E-MAIL (6) | the usual spelling in France |
+| `settings.board` | BOARD (5) | PLATEAU (7) | "ÉCHIQUIER" is 9; "JEU" would read as the whole game |
+| `settings.squads` | SQUADS (6) | ESCOUADES (9) | "ÉQUIPES" would mix the mode up with teams |
+| `settings.signOut` | Sign out (8) | Déconnexion (11) | the standard label; "Quitter" reads as leaving a game |
 
 ## Meaning trimmed to fit
 
