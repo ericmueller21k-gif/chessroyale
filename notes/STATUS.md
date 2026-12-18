@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:05Z
+- Eric OK'd #1502 (sharp-pawn guard test reads one held frame): merge on its green, 0 flaky.
+- Eric: two-board layout stacked on phones, side by side on wider (he told Duet; best of its proposals). Sent to the #1503 fix helper with a focused check and a new key-size sheet.
+- Sent Eric the sleigh stills (red, Pearl, Midnight); his color call is pending.
+- Merged #1469, #1487. #1501 conflict (lessons files, kept both), pushed 980cb1dc.
+
 ## Dec 18 00:58Z
 - #1503 review done (notes/review/two-boards-1503.md): 0 blockers, 4 should-fix (sharedMaia retry/close, dropBrain, desktop side menu, strike glow). Fix helper session_01JuCWRra7EDLFekcgeS4Z9L (high). My calls: Last Stand empties the shared pool (keep, written down); no +10 on each board's first move; a move past the deadline loses on time; Dash's stall out of waiting(); admin buttons and pawn hop follow the top board (leave).
 - Running: #1491 layout (high), #1503 fix (high). Claus delta review (xhigh) waits for both.
