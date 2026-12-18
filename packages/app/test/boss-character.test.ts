@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fenAfter } from "@chessroyale/chess";
 import { bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
-import { BOSS_KITS, bossKit, placeFacing } from "../src/characters/kits.ts";
-import { overShots, resultFigures, showing } from "../src/components/BossCharacter.tsx";
+import { BOSS_KITS, bossKit, placeFacing, poweredKit, stagedKit, type BossKit } from "../src/characters/kits.ts";
+import { beatShot, overShots, resultFigures, showing } from "../src/components/BossCharacter.tsx";
 import { lineupRoom } from "../src/components/EndScreen.tsx";
 import { drawnBox } from "../src/screens/TowerBar.tsx";
 import { spriteFrameAt } from "../src/components/BossEffect.tsx";
@@ -135,6 +135,59 @@ describe("his animations and sounds", () => {
     // Two devices a moment apart in the loop are on the same frame at the same clock time.
     const idle = { anim: "idle" as Beat, loop: "idle" as const, key: "mood:idle:4" };
     expect(showing(kit, idle, 5_000_123, 0)).toEqual(showing(kit, idle, 5_000_123, 4_000_000));
+  });
+
+  // (Dec 17: a looping victory with cues played its sounds and a haptic every cycle for as long as he was shown winning. Each kit's
+  // `victory` is a one-shot with the cues; `loops.victory` names the same frames looping silent: sprite.ts cuedOnce, silentLoop.)
+  it.each(Object.entries(BOSS_KITS))("%s: winning, his victory's cues play once, and the loop after it is silent", (_name, base) => {
+    const kits: BossKit[] = [base, ...(base.powered ? [poweredKit(base)] : []), ...(base.stageOf ? [1, 2, 3, 4, 5].map((s) => stagedKit(base, s)) : [])];
+    for (const k of kits) {
+      const beat = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+      const shot = k.ch.anims[beatShot(k, beat)]!;
+      const cued = shot.frames.filter((f) => f.cue).length;
+      const shotMs = shot.loop ? 0 : shot.frames.reduce((t, f) => t + f.ms, 0);
+      const since = 1_000_000;
+      const heard = new Set<string>();
+      for (let t = 0; t <= 60_000; t += 5) {
+        const s = showing(k, beat, since + t, since);
+        if (!k.ch.anims[s.anim]!.frames[s.frame]!.cue) continue;
+        heard.add(s.tag);
+        expect(t, `${s.anim} cue after his victory played`).toBeLessThan(shotMs);
+      }
+      expect(heard.size).toBeLessThanOrEqual(cued);
+    }
+  });
+
+  // (Dec 17 review: the loop took its phase from the clock, so the figure jumped from the victory's last frame to any frame of the loop.)
+  it.each(Object.entries(BOSS_KITS).filter(([, b]) => b.loops?.victory))("%s: his victory loop starts at its first frame as the one-shot ends", (_name, base) => {
+    const kits: BossKit[] = [base, ...(base.powered ? [poweredKit(base)] : []), ...(base.stageOf ? [1, 2, 3, 4, 5].map((s) => stagedKit(base, s)) : [])];
+    const beat = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+    for (const k of kits) {
+      const shot = k.ch.anims[beatShot(k, beat)]!;
+      if (shot.loop || !k.ch.anims[k.loops!.victory!]) continue;
+      const shotMs = shot.frames.reduce((t, f) => t + f.ms, 0);
+      for (const since of [1_000_000, 1_000_660, 1_234_567]) {
+        expect(showing(k, beat, since + shotMs - 1, since).anim).toBe(beatShot(k, beat));
+        expect(showing(k, beat, since + shotMs, since), `since ${since}`).toMatchObject({ anim: k.loops!.victory, frame: 0 });
+      }
+    }
+  });
+
+  it("Big Boy's, Chandy's and the Hidden Boss's victories (Dec 17): their sounds once from the first frame, then a silent loop", () => {
+    const won = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+    const since = 1_000_000;
+    for (const name of ["Big Boy", "Chandy", "Hidden Boss"]) {
+      const k = BOSS_KITS[name]!;
+      const shot = k.ch.anims[k.anims.victory!]!;
+      expect(shot.loop, name).toBeFalsy();
+      expect(shot.frames.some((f) => f.cue), name).toBe(true);
+      expect(showing(k, won, since, since), name).toMatchObject({ anim: k.anims.victory, frame: 0 });
+      const loop = k.loops!.victory!;
+      const len = shot.frames.reduce((t, f) => t + f.ms, 0);
+      expect(showing(k, won, since + len + 1, since).anim, name).toBe(loop);
+      // (Every rifle stage's twin too: Chandy's `victoryLoop_s1` to `_s5`.)
+      for (const [a, an] of Object.entries(k.ch.anims)) if (a === loop || a.startsWith(`${loop}_s`)) expect(an.frames.filter((f) => f.cue), `${name} ${a}`).toEqual([]);
+    }
   });
 
   it("never sounds louder than a piece's move", () => {

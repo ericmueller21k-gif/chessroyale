@@ -925,36 +925,42 @@ test("your pawn and its ride drawn sharp on the street when drawn a little small
   await expect.poll(async () => (await read())?.ride ?? null, { timeout: 20_000 }).toBe("riding-chirp");
   // (The zoom's glide done: the figure's size steady.)
   await expect.poll(async () => { const a = (await read())?.px; await page.waitForTimeout(300); return a !== undefined && a === (await read())?.px; }, { timeout: 10_000 }).toBe(true);
-  const r = (await read())!;
+  // (The box, the screenshot and the picture all from one frame, held (helpers.ts `townHeld`): the ride's idle frames each hide a
+  // different part of your pawn behind the bird, so their own grey differs (1.01 to 1.14), and until Dec 18 the picture was read about
+  // 2 s after the screenshot, from another frame. Compared with a frame of more grey, a sharp pawn failed now and then (CI, PR #1471).)
+  const { r, s } = await townHeld(page, async () => {
+    const r = (await read())!;
+    const left = await canvas(page).evaluate((c) => c.getBoundingClientRect().left);
+    const shot = (await page.screenshot({ clip: { x: left + r.box.x0, y: r.box.y0, width: r.box.x1 - r.box.x0, height: r.box.y1 - r.box.y0 } })).toString("base64");
+    const s = await page.evaluate(async (b64) => {
+      const greys = (d: Uint8ClampedArray, W: number, H: number) => {
+        const out: number[] = [];
+        for (let j = 0; j < H; j++) {
+          let dark = -1;
+          let light = -1;
+          for (let i = 0; i < W; i++) {
+            const o = (j * W + i) * 4;
+            const [R, G, B, A] = [d[o]!, d[o + 1]!, d[o + 2]!, d[o + 3]!];
+            if (A < 250 || Math.abs(R - G) > 9 || Math.abs(G - B) > 9) dark = light = -1;
+            else if (R < 50) ((light >= 0 && out.push(i - light - 1)), (dark = i), (light = -1));
+            else if (R > 235) ((dark >= 0 && out.push(i - dark - 1)), (light = i), (dark = -1));
+          }
+        }
+        return out.length ? out.reduce((a, b) => a + b, 0) / out.length : NaN;
+      };
+      // (An <img>, not fetch: the site's Content-Security-Policy lets images load from data: but not connections, #1451.)
+      const bmp = new Image();
+      bmp.src = `data:image/png;base64,${b64}`;
+      await bmp.decode();
+      const g = new OffscreenCanvas(bmp.width, bmp.height).getContext("2d")!;
+      g.drawImage(bmp, 0, 0);
+      const pic = (window as unknown as { __townYouPic: () => { img: HTMLCanvasElement } }).__townYouPic().img;
+      return { drawn: greys(g.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height), own: greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height) };
+    }, shot);
+    return { r, s };
+  });
   expect(r.px, "zoomed out at 2000 x 1000, your figure is drawn a little smaller than its pixels").toBeGreaterThan(0.5);
   expect(r.px).toBeLessThan(1);
-  const left = await canvas(page).evaluate((c) => c.getBoundingClientRect().left);
-  const shot = (await page.screenshot({ clip: { x: left + r.box.x0, y: r.box.y0, width: r.box.x1 - r.box.x0, height: r.box.y1 - r.box.y0 } })).toString("base64");
-  const s = await page.evaluate(async (b64) => {
-    const greys = (d: Uint8ClampedArray, W: number, H: number) => {
-      const out: number[] = [];
-      for (let j = 0; j < H; j++) {
-        let dark = -1;
-        let light = -1;
-        for (let i = 0; i < W; i++) {
-          const o = (j * W + i) * 4;
-          const [R, G, B, A] = [d[o]!, d[o + 1]!, d[o + 2]!, d[o + 3]!];
-          if (A < 250 || Math.abs(R - G) > 9 || Math.abs(G - B) > 9) dark = light = -1;
-          else if (R < 50) ((light >= 0 && out.push(i - light - 1)), (dark = i), (light = -1));
-          else if (R > 235) ((dark >= 0 && out.push(i - dark - 1)), (light = i), (dark = -1));
-        }
-      }
-      return out.length ? out.reduce((a, b) => a + b, 0) / out.length : NaN;
-    };
-    // (An <img>, not fetch: the site's Content-Security-Policy lets images load from data: but not connections, #1451.)
-    const bmp = new Image();
-    bmp.src = `data:image/png;base64,${b64}`;
-    await bmp.decode();
-    const g = new OffscreenCanvas(bmp.width, bmp.height).getContext("2d")!;
-    g.drawImage(bmp, 0, 0);
-    const pic = (window as unknown as { __townYouPic: () => { img: HTMLCanvasElement } }).__townYouPic().img;
-    return { drawn: greys(g.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height), own: greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height) };
-  }, shot);
   expect(s.drawn, "your pawn's outline on the street").not.toBeNaN();
   // (Eric's second still, Dec 17, the town shop: his pawn on its ride soft beside the crisp shoppers. The ride's frames held the pawn
   // blurred: placed on its seat at a fraction of a pixel and smoothed, its outline's grey was 1.75 pixels in the frame. Placed on whole

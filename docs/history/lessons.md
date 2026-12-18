@@ -1675,3 +1675,37 @@ Eric's second still was the town shop, where his pawn on its shopping cart was s
 baked in where the ride's frames are made: the pawn's picture was placed on its seat at a fraction of a pixel with smoothing on, so every
 frame held it blurred by half a pixel before the screen enlarged it. An upright pawn now lands on whole pixels and is copied as it is.
 docs/decisions/2026-12-17-figures-sharp-down-to-half.md.
+
+## Three flakes on Dec 17: two loads on first use, and a freeze the rules couldn't give (Dec 17, 2026)
+
+PR runs on Dec 17 passed three tests only on their retry. **The town's item loop** (`e2e/town-looks.spec.ts`, the Gift-Wrap Tube): the
+loading card's warm-up frame put on the GPU only the loop frame showing then; each other frame went up between frames the first time the
+clock picked it, drawing the still alone that once. Locally every run had four to eight such frames; on a runner drawing a frame every
+300 to 700 ms nearly every frame was one ("frames drawn standing (5, 0, -1)"). Now a dressed pawn's whole loop is queued with its first
+frame (`warmLoop`). **The search over the town** (`e2e/town-ranked.spec.ts`): its stage lives in the match's chunk, loaded only on
+Ranked's tap, so a busy runner showed an empty dialog for 5 s; the table's card now loads it, as home's play buttons do. Both failed on
+main under four busy loops (3 and 2 of 10), never at normal speed. **The Freeze** (`e2e/boss-powers.spec.ts`): the engines played
+5… Bxf2+ 6. Kxf2 Ng4+, turn 7 began with only king moves, and the freeze rightly waited (never the king); the test now steers the crowd's
+sixth move so the freeze has a piece to take (`freezeCanCome`).
+
+## Three checks that read the wrong moment (Dec 18, 2026)
+
+Three tests flaked on PR #1471's and #1477's runs in code those PRs didn't touch. None was the game's fault; each check compared or timed
+the wrong moment.
+
+`e2e/town-street-render.spec.ts:906`, the sharp pawn on the street at 0.94x, compared the grey in a screenshot with the grey in the ride's
+picture. The chirp's idle loop has 10 frames, and the bird's front hides a different part of the pawn in each, so the frames' own greys
+differ: 1.01, 1.08 and 1.14. The picture was read about 2 s after the screenshot, from another frame. On CI the screenshot caught a 1.14
+frame (drawn 1.09) and the picture a 1.01 frame. Read from one held frame (`townHeld`), the drawn grey was 0.94 to 0.955 times its own in
+all 48 samples across all 10 frames, which is nearest at 0.94x. The pawn was sharp every time. This is the Nov 25 lesson again (read the
+state and what was drawn together), in a new test that didn't use the helper built for it. The fix is on `claude/flake-sharp-held`, waiting
+for Eric's OK because the test guards his sharp-pawn rule.
+
+`e2e/shop.spec.ts:2011` tapped Buy and gave the bought line the usual 5 s. The tap landed (both buttons grayed), but CI's server took longer
+than that to answer, where it answers in about 40 ms locally. The test now waits for the buy's answer and then gives the pop-up its 5 s
+(`docs/decisions/2026-12-18-shop-buy-answer-wait.md`).
+
+`e2e/town-controls.spec.ts:251` (phone, PR #1477's run) waited 10 s for a run's first square and failed with the pawn already 30 squares
+on. The phone page drew nothing for about 10 s as the run began. Playwright's timer counted that time, and the error's read of your square
+waited for the page, so it saw where a single frame afterward had put the pawn. The run checks now count drawn time
+(`docs/decisions/2026-12-18-run-wait-drawn-time.md`), as the powers' beats have since Dec 13.

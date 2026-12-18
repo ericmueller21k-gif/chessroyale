@@ -56,8 +56,8 @@ import { GROWING_HEADS, RECLUSE_GROWING, RECLUSE_GROWING_BUST } from "./recluse-
 import { growUpExchange } from "../components/RecluseChild.ts";
 import type { BossView } from "../game.ts";
 import { mapFrames, type Character } from "./sprite.ts";
-import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, STRANGER_ATTACK } from "./king-strikes.ts";
-import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
+import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, RECLUSE_ATTACK, STRANGER_ATTACK } from "./king-strikes.ts";
+import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -332,6 +332,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barShift: -4,
     ch: CLOWN,
     anims: { strike: "capture", power: "pieThrow", ultimateWarn: "check", ultimate: "funhouse" },
+    loops: { victory: "victoryLoop" },
     sounds: {
       boing: "clownBoing",
       honk: "clownHonk",
@@ -359,6 +360,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     // (His drawing with his Super Freeze's cast: ginger-super.ts, Nov 18.)
     ch: GINGER_BATTLE,
     anims: { strike: "capture", power: "freezeCast", ultimateWarn: "check", ultimate: "blizzard", superFreeze: "superFreeze" },
+    loops: { victory: "victoryLoop" },
     sounds: { jingle: "gingerJingle", crunch: "gingerCrunch", crackle: "gingerCrackle", freeze: "gingerCrackle", blizzard: "gingerCrackle", charge: "gingerCharge", blast: "gingerBlast" },
     lines: GINGER_LINES,
     chance: GINGER_CHANCE,
@@ -375,6 +377,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barName: 11,
     ch: GREX,
     anims: { strike: "capture", power: "ignite", powerHit: "capture", ultimateWarn: "candleWarn", ultimate: "romanCandle", ultimateHit: "capture" },
+    loops: { victory: "victoryLoop" },
     sounds: {
       fizz: "grexFizz",
       whoosh: "grexWhoosh",
@@ -405,6 +408,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barName: 22,
     ch: HOLLOW,
     anims: { strike: "capture", power: "darkCast", darkFirst: "darkCast", ultimateWarn: "check", ultimate: "lightsOut", claim: "claimDark", found: "testFound", missed: "testMiss", lightsBack: "lightsBack" },
+    loops: { victory: "victoryLoop" },
     sounds: {
       hum: "hollowHum",
       cast: "hollowCast",
@@ -448,15 +452,16 @@ export const BOSS_KITS: Record<string, BossKit> = {
       smug: "idle",
       rattled: "rattled",
       defeat: "defeat",
-      victory: "giggle",
+      // (Winning: his own happy dance, arms up, his lollipop waving, a "yay!"; looping on the result screen. Dec 17.)
+      victory: "victory",
       strike: "swing",
       power: "toss",
       ultimateWarn: "wail",
       ultimate: "bigBounce",
       snack: "snack",
     },
-    // (Beaten: sat down hard on his bottom, dazed, sobbing now and then.)
-    loops: { defeat: "defeatLoop" },
+    // (Beaten: down hard on his bottom, dazed, sobbing now and then. Winning: his dance again and again, silent after the first.)
+    loops: { defeat: "defeatLoop", victory: "victoryLoop" },
     sounds: {
       swing: "bigboySwish",
       bonk: "bigboyBonk",
@@ -469,6 +474,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       boing: "bigboyBoing",
       whoosh: "bigboyToss",
       crash: "bigboyCrash",
+      yay: "bigboyYay",
     },
     lines: BIGBOY_LINES,
     chance: BIGBOY_CHANCE,
@@ -601,6 +607,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // (The pieces landing: he stays where he is; the board shows them coming down.)
       ultimateHit: "idle",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       rumble: "alfilRumble",
       thud: "alfilThud",
@@ -652,6 +659,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // His spin: the race won (Hopper.tsx picks raceLost when it wasn't).
       ultimateHit: "raceWon",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       chirp: "hopperChirp",
       thump: "hopperThump",
@@ -713,6 +721,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // The crowd takes the hidden rook: his oof.
       ultimateHit: "hurt",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       drop: "smudgySwish",
       thump: "smudgyThump",
@@ -761,6 +770,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // The flurry: the moon rises over his head and fires five beams, `beam1` to `beam5`.
       ultimateHit: "flurry",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance's drop and his attack's: a soft slide.)
       drop: "mooSlip",
@@ -841,6 +851,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       bigCheer: "bigCheer",
       shrug: "shrug",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance's drop and the attack's: a soft whoosh down; his landing and steps: a heavy thump.)
       drop: "gardenerWhoosh",
@@ -901,6 +912,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       bigCheer: "bigCheer",
       wince: "wince",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance's drop and the attack's: a whoosh down; his landing, steps and flop: a heavy thump.)
       drop: "tigerWhoosh",
@@ -1018,6 +1030,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       cheer: "cheer",
       bigCheer: "bigCheer",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance: his fall.)
       drop: "timberSwoosh",
@@ -1091,6 +1104,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // Your time ran out (a move played for you): his finger gun.
       cheer: "check",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       // (His entrance: the zip in, the sneakers' skid, the clock's click.)
       zip: "dashZip",
@@ -1158,6 +1172,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // Your piece squashed his dough: his hat jolted up.
       squashed: "hurt",
     },
+    loops: { victory: "victoryLoop" },
     sounds: {
       thud: "zebraThud",
       tip: "zebraTip",
@@ -1204,7 +1219,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       thinking: "idle",
       move: "idle",
       capture: "idle",
-      hurt: "idle",
+      // (Hurt: he consults the book, as when behind on material. Dec 17.)
+      hurt: "consult",
       check: "idle",
       smug: "idle",
       rattled: "consult",
@@ -1215,7 +1231,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       ultimateWarn: "idle",
       ultimate: "spellbook",
     },
-    loops: { defeat: "collapseLoop" },
+    // (Winning, his laugh again and again on the result screen, silent after the first: Dec 17.)
+    loops: { defeat: "collapseLoop", victory: "laughLoop" },
     // (Every cue has a sound; his laugh is breath, no voice.)
     sounds: {
       dip: "recluseRustle",
@@ -1256,6 +1273,11 @@ export const BOSS_KITS: Record<string, BossKit> = {
     suit: true,
     // (His words above his head as it's drawn now, beside the board: kneeling as he mumbles, beaten.)
     heads: RECLUSE_HEADS,
+    // His attack on a king (Dec 17; king-strikes.ts): he drops in beside it and slams his book shut on it ten times, page dust bursting off it
+    // each time (pageItem). Facing front, the king on our left (his book hand's side: `facesLeft`). The loss screen only: he blocks the God King
+    // (no save), and his mate is as it was (not on KING_ATTACKERS). Drawn from his adult figure. His child form has none (RECLUSE_CHILD_KIT;
+    // every reader takes the kit by his form, `bossKitOf`), so a Last Stand in the child's fight plays the default slashes.
+    kingAttack: { ch: RECLUSE_ATTACK, anim: "kingAttack", perSquare: 50, stand: 0.82, facesLeft: true, hit: pageItem },
   },
   // Chandy (docs/decisions/2026-11-16-chandy-art.md, his rules 2026-11-16-chandy-rules.md): every moment at the rifle's stage now (his
   // locked pieces taken, 0-5: `stageOf`, each animation's `_sN` twin); he points at what he locks, every shot a fire. His sounds are
@@ -1275,9 +1297,9 @@ export const BOSS_KITS: Record<string, BossKit> = {
     ch: CHANDY,
     bar: CHANDY_BAR,
     sprite: CHANDY_SPRITE,
-    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "fire", defeat: "defeat" },
-    // (Beaten: slumped on his knees, his head hung, the lens dark.)
-    loops: { defeat: "defeatLoop" },
+    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "victory", defeat: "defeat" },
+    // (Beaten: slumped on his knees, his head hung, the lens dark. Winning (Dec 17): both fists pumped high, a bellow, then pumping them, silent; the rifle stays on his back.)
+    loops: { defeat: "defeatLoop", victory: "victoryLoop" },
     sounds: CHANDY_SOUNDS,
     lines: CHANDY_LINES,
     chance: { entrance: 1, capture: 0.3, rattled: 0.3, victory: 1, defeat: 1, ultimateWarn: 1 },
@@ -1308,6 +1330,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       // His fall: he hops happily out of his train and drops out of the frame, grinning (then the cutscene).
       ultimate: "fall",
     },
+    loops: { victory: "victoryLoop" },
     // His sounds (birdie-sounds.ts; docs/decisions/2026-11-23-birdie-sounds.md, 2026-11-23-birdie-whistles.md): his voice is his chirps,
     // his moves his train's whistles.
     sounds: {

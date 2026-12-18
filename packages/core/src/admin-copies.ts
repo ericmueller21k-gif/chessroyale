@@ -1,4 +1,4 @@
-import { ITEM_DEFS, itemDef, type ItemDef, type ItemInstance } from "./crates.ts";
+import { ITEM_DEFS, itemDef, ownColors, type ItemDef, type ItemInstance } from "./crates.ts";
 import { SHOP_ITEMS, wornFromLocker } from "./shop.ts";
 
 /**
@@ -32,7 +32,8 @@ export function adminCopy(def: ItemDef): ItemInstance {
   return {
     id: ADMIN_COPY_PREFIX + def.id,
     def: def.id,
-    color: ADMIN_ROLL.color,
+    // (An item with colors of its own, the Carrot sword: its first, never red.)
+    color: ownColors(def.id)?.[0]!.id ?? ADMIN_ROLL.color,
     ...(def.colors === 2 ? { color2: ADMIN_ROLL.color2 } : {}),
     blemish: ADMIN_ROLL.blemish,
     seed: ADMIN_ROLL.seed,
