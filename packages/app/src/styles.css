@@ -22108,6 +22108,16 @@ button.sq-tiny {
 .sq-results {
   gap: 12px;
 }
+/* "You resigned" (Dec 17): its record's line and the stand-in under it share one cell, and what's still to come holds its room. */
+.sq-resigned-line {
+  display: grid;
+}
+.sq-resigned-line > * {
+  grid-area: 1 / 1;
+}
+.sq-resigned .sq-hold {
+  visibility: hidden;
+}
 .sq-places {
   list-style: none;
   margin: 0;
@@ -22137,6 +22147,21 @@ button.sq-tiny {
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+/*
+ * The waiting room's box (Dec 17, the playtest's item 5): the seats and the squads drawn in one cell, the one not in use hidden, so the box is
+ * the larger of the two from the first frame and Exit never moves when the squads form (Eric's rule: nothing shifts). Each is centered in it.
+ */
+.sq-room {
+  display: grid;
+}
+.sq-room > * {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.sq-room.formed > .sq-seats,
+.sq-room:not(.formed) > .sq-squads-grid {
+  visibility: hidden;
 }
 /* The waiting room: the squads once formed. */
 .sq-squads-grid {
@@ -22168,8 +22193,26 @@ button.sq-tiny {
   outline-offset: 1px;
   border-radius: 6px;
 }
+/*
+ * A computer's lobby (the home frame, 1024 px and up): the box is the seats' cell of the queue's grid, as wide as its column, on the panel;
+ * the seats keep their width inside it (--q-grid), and the squads use the whole width, four across (until Dec 17 they had no cell of their
+ * own and were squeezed into your seat's card's width, about 340 px at 1366).
+ */
 @media (min-width: 1024px) {
-  .sq-squads-grid {
+  .fd-root.framed .fd-home .fd-queue .sq-room {
+    grid-area: seats;
+    min-width: 0;
+    background: var(--fd-panel);
+    border-radius: 22px;
+    padding: 14px;
+  }
+  .fd-root.framed .fd-home .fd-queue .sq-room > .fd-seats {
+    grid-area: 1 / 1;
+    width: min(100%, calc(var(--q-grid) - 28px));
+    padding: 0;
+    background: none;
+  }
+  .fd-root.framed .fd-home .fd-queue .sq-squads-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
