@@ -1580,6 +1580,9 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   const locker = (await (await page.request.get("/api/locker")).json()) as { items: { id: string; def: string }[]; seriesCrates: Record<string, number>; keys: number };
   expect(locker.items.map((i) => i.def).filter((d) => CLAUS_CRATE.items.includes(d))).toHaveLength(1);
   expect([locker.seriesCrates[CLAUS_CRATE.id] ?? 0, locker.keys]).toEqual([0, 0]);
+  // (Done, as a player would: a reveal left while its card still forms resumes over the list on the next visit, and how long it forms
+  // depends on the item drawn.)
+  await page.locator(".reveal-card").getByRole("button", { name: "▶ Done" }).click();
   // Opened: listed nowhere again, "Show unowned" ticked or not.
   await page.goto("/shop?crates");
   await expect(page.locator(".crates")).toContainText("Ready to open");
