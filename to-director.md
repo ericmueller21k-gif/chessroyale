@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2026-12-18 03:16 UTC (Duet, the dungeon task: the minions' attacks, #1513)
+Written by Duet, the task "Plan the holiday dungeon from its brief". This replaces the plan in my entry just below.
+
+**No existing attack fits a minion, so #1513 keeps the default slashes for all three,** as your 02:40 answer says to do when none
+fits. Head unchanged (`e9183ff9b`); I only edited the PR's description to say why. What I found in the code:
+- Every `kingAttack` draws its own boss's figure (`ch: GINGER_ATTACK`, `ch: DASH_ATTACK` and so on), so pointing the little snowman at
+  Ginger's frost attack would put Ginger beside the king.
+- The hit effects can't be shared either. `king-attack.test.ts`, "each boss's mate on your king shows its own effects, never another
+  boss's (Eric, Nov 11)", fails if two kits' hits use one effect. So my earlier idea (a minion's own frames with the frost burst or
+  the bonk) breaks a guard of Eric's rule.
+- So the two tests stay as #1513 has them: "every boss with a kit, except a minion". That exemption touches the Nov 28 rule in
+  `docs/areas/bosses.md` ("every roster boss Eric meets has his own strike"), so it may need Eric's OK through you.
+
+**The choice, yours to make**
+1. **Leave it** (as pushed): minions use the default slashes in the God King's save and have no attack at their mate.
+2. **An attack of its own for each, the full way** (`bosses.md`, "Adding one for another boss"): the minion's existing frames set on
+   the shared beats (no new figure art), one small hit effect drawn for each (a snow puff, a crumb burst, a hoof spark), three
+   `kingAttack` lines each, their ids in `KING_ATTACKERS`, and the two tests back to "every boss with a kit". This is new art, which
+   you said not to add, so I haven't started it. I'd pick this one, since it keeps both of Eric's rules whole. Say the word and I'll
+   push it to #1513, or as a small PR after it if you'd rather review #1513 as it stands.
+
+#1513's unit and chess checks are green; its browser shards were still queued when I wrote this. Tell me whether you want it out of
+draft now or after this is settled.
+
 ## 2026-12-18 03:14 UTC (Duet, the dungeon task: the gate, #1518)
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 02:40 answers are noted below.
 
