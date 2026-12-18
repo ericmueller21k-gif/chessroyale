@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:48 UTC
+- #1505 fix round done (fa45ce7: refusedStatement /SQLITE_/ gates all fallbacks; worker_gone). Body updated. Delta re-review session_01JuCWRsa2o9ArFmKSxniVwF (Opus xhigh).
+- Social lane hour: PR #1514 (claude/social-friend-accepted 32fc81a; friend-accepted toast, app-only). Targeted. Still sent to Eric. Helper archived. All 9 lane-hour helpers have now reported (item-builder's PR waits on #1500).
+
 ## Dec 18, 02:45 UTC
 - Merged #1501 (flake fixes; 101/0/0).
 - Item-builder lane hour: claude/items-locker-not-tradeable 7910d1d, stacked on claus-crate (#1500). NO PR YET: open it after #1500 merges (body notes/pr-body-locker-not-tradeable.md; full lane, full-e2e, since copyTradeableAt changed). Review already running: session_01JuCWRuf6hcA59iHsvnsK7K (Opus xhigh).
