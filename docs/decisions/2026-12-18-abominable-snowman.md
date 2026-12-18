@@ -12,4 +12,5 @@ in the game, and nothing imports these files yet, so the app's bundle and frame 
 
 **Calls made:** a minion with no powers and no rules of his own. He is in `e2e/areas.json`'s `none` until a screen shows him.
 
-**Open, for Eric:** his Maia rating, what the gold present gives, and whether he blocks it until beaten (the token maze's side).
+**Settled with Eric (Dec 17 to 18):** Maia 1800, no powers, he blocks the golden present until beaten, and the present holds a random
+boss crate, one per account per dungeon, ever (the token maze's side).
