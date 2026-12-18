@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
+import { DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
+import { DUEL_PONG } from "@chessroyale/chess/duel";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
 import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
@@ -553,21 +554,35 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
  * A dropped game socket (the Dec 17 playtest's F04: nothing said so, and a move made meanwhile looked played, its clock stopped and "… is
  * thinking", while the server still had that player to move, their clock running). Cut, the status line says "Reconnecting…" in its own
  * place (the board stays put); a move made meanwhile is drawn as waiting (its squares in the premove color), the turn and the running clock
- * still the player's; back, the move is played once and the other player gets it.
+ * still the player's; back, the move is played once and the other player gets it. Then silent (Dec 18): the socket stays open on both ends
+ * with nothing getting through (a phone changing networks), which the browser can take minutes to notice; the heartbeat's ping goes
+ * unanswered, so "Reconnecting…" shows within DUEL_LINK's pingEveryMs + deadAfterMs, and back, the other player's move is there.
  */
-test("a dropped socket (F04): Reconnecting… in the status line, a move made meanwhile waits with its clock running, then it's played", { tag: "@phone-only" }, async ({ browser }) => {
+test("a dropped socket (F04): Reconnecting… in the status line, a move made meanwhile waits with its clock running, then it's played; a silent one too", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Cut");
   const b = await player(browser, "Bo Cut");
   const nameOf = (p: Page) => (p === a ? "Ann Cut" : "Bo Cut");
-  // Each player's game socket goes through the test, so it can be cut and kept cut (a try while cut is closed at once).
+  // Each player's game socket goes through the test, so it can be cut and kept cut (a try while cut is closed at once), or go silent (its
+  // messages no longer passed on, either way). The game object's pongs to the heartbeat are counted.
   const cut = new Set<Page>();
   const open = new Map<Page, { close(): Promise<void> }[]>();
+  const routes = new Map<Page, object[]>();
+  const silent = new Set<object>();
+  const pongs = new Map<Page, number>();
   for (const p of [a, b]) {
     open.set(p, []);
+    routes.set(p, []);
     await p.routeWebSocket(/\/api\/1v1\/game\/[A-Z2-9]{5}\/ws/, (ws) => {
       if (cut.has(p)) return void ws.close();
-      open.get(p)!.push(ws, ws.connectToServer());
+      const server = ws.connectToServer();
+      ws.onMessage((m) => void (silent.has(ws) || server.send(m)));
+      server.onMessage((m) => {
+        if (m === DUEL_PONG) pongs.set(p, (pongs.get(p) ?? 0) + 1);
+        if (!silent.has(ws)) ws.send(m);
+      });
+      open.get(p)!.push(ws, server);
+      routes.get(p)!.push(ws);
     });
   }
   await meet(a, b, poolName());
@@ -606,6 +621,20 @@ test("a dropped socket (F04): Reconnecting… in the status line, a move made me
   expect(back).toMatchObject({ moves: ["e2e4", "e7e5", "g1f3"] });
   expect(back.pending).toBeUndefined();
   expect(back.reconnecting).toBeUndefined();
+  expect(await boardBox()).toEqual(board);
+  // The game object answers the heartbeat's ping itself (the runtime's auto-response).
+  await expect.poll(() => pongs.get(white) ?? 0, { timeout: DUEL_LINK.pingEveryMs * 3 }).toBeGreaterThan(0);
+  // Silent: White's socket open on both ends, nothing passed on (its tries again refused, so "Reconnecting…" stays to be seen). Black's
+  // move never reaches White; the unanswered ping drops the socket.
+  for (const r of routes.get(white)!.splice(0)) silent.add(r);
+  cut.add(white);
+  await tapMove(black, "b8c6");
+  await expect(white.locator(".dv-status")).toHaveText("Reconnecting…", { timeout: DUEL_LINK.pingEveryMs + DUEL_LINK.deadAfterMs + 5_000 });
+  expect(await boardBox()).toEqual(board);
+  // Back: Black's move there, White to move.
+  cut.delete(white);
+  await expect(white.locator(".dv-status")).toHaveText("Your move", { timeout: 15_000 });
+  expect((await game(white)).moves).toEqual(["e2e4", "e7e5", "g1f3", "b8c6"]);
   expect(await boardBox()).toEqual(board);
 });
 
