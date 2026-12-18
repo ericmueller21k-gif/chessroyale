@@ -17,8 +17,11 @@ const LANGS = readdirSync(I18N)
   .filter((f) => /^[a-z]{2}(-[A-Z]{2})?\.json$/.test(f) && f !== "en.json")
   .map((f) => f.replace(/\.json$/, ""));
 
-/** The screens moved to `t()` so far: Settings, with the side menu beside it on a computer. */
-const SCREENS = ["/settings"];
+/** The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the Handbook. */
+const SCREENS = [
+  { path: "/settings", ready: ".fd-settings h1" },
+  { path: "/handbook", ready: ".fd-faq .faq-toc" },
+];
 
 /** A pixel of rounding either way. */
 const SLACK = 1;
@@ -55,7 +58,7 @@ function measure(page: Page): Promise<Box[]> {
   });
 }
 
-async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], path: string, lang: string): Promise<Box[]> {
+async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path, ready }: (typeof SCREENS)[number], lang: string): Promise<Box[]> {
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1 });
   await ctx.addInitScript(() => {
     try {
@@ -69,7 +72,7 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], path: s
   try {
     const page = await ctx.newPage();
     await page.goto(`${path}?lang=${lang}`);
-    await expect(page.locator(".fd-settings h1")).toBeVisible();
+    await expect(page.locator(ready)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
     return await measure(page);
@@ -82,12 +85,12 @@ test("every language fits the English box, on every translated screen at every k
   test.skip(LANGS.length === 0, "no language but English yet");
   test.setTimeout(60_000 + LANGS.length * SCREENS.length * KEY_SIZES.length * 8_000);
   const misses: string[] = [];
-  for (const path of SCREENS) {
+  for (const screen of SCREENS) {
     for (const size of KEY_SIZES) {
-      const english = await boxes(browser, size, path, "en");
+      const english = await boxes(browser, size, screen, "en");
       for (const lang of LANGS) {
-        const theirs = await boxes(browser, size, path, lang);
-        const where = `${lang} ${path} ${size.name} (${size.width} × ${size.height})`;
+        const theirs = await boxes(browser, size, screen, lang);
+        const where = `${lang} ${screen.path} ${size.name} (${size.width} × ${size.height})`;
         expect(theirs.map((b) => b.path), `${where}: the same elements as English`).toEqual(english.map((b) => b.path));
         theirs.forEach((b, i) => {
           const en = english[i]!;
