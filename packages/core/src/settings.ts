@@ -8773,3 +8773,48 @@ export const WEEKLY_CUP_TEXT = {
   /** Ranked 1 v 1's queue while you're playing in a running event (the server refuses it: a Cup game and a ranked game never clash). */
   inCup: "You're playing in the Weekly Cup until it ends. To play ranked now, withdraw on the event's page.",
 } as const;
+
+/**
+ * Match challenges (Eric, Dec 18; core in `challenges.ts`, docs/areas/match-challenges.md): each match with them shows three, one
+ * mandatory and two optional (harder, paying more). `goal` is the count a challenge asks for; `reward` the pieces it earns. Only
+ * these numbers live here; each challenge's words and test are in challenges.ts.
+ */
+export const MATCH_CHALLENGES = {
+  /** You clear the match only by winning with the mandatory one done (the director's call, Dec 18: Eric can flip it). */
+  clearNeedsMandatory: true,
+  /** A challenge pays only when the match is cleared (a loss, or a win without the mandatory one, pays nothing). */
+  payOnlyWhenCleared: true,
+  /** The intro at the match's start: each card's time on screen (ms) and the stack's fold into the corner. */
+  introCardMs: 1300,
+  introFoldMs: 450,
+  /** A completed challenge: the list opens by itself, shows the check this long (ms), then closes. */
+  doneOpenMs: 2200,
+  mandatory: {
+    "lose-piece": { goal: 1, reward: { piece: "p", count: 1 } },
+    castle: { goal: 1, reward: { piece: "p", count: 1 } },
+    "same-piece-2": { goal: 2, reward: { piece: "p", count: 1 } },
+    checks: { goal: 3, reward: { piece: "p", count: 1 } },
+    "pawn-captures": { goal: 2, reward: { piece: "p", count: 1 } },
+  },
+  optional: {
+    "capture-pawns": { goal: 6, reward: { piece: "p", count: 2 } },
+    "capture-rooks": { goal: 2, reward: { piece: "r", count: 1 } },
+    "capture-bishops": { goal: 2, reward: { piece: "b", count: 1 } },
+    "capture-knights": { goal: 2, reward: { piece: "n", count: 1 } },
+    "capture-queen": { goal: 1, reward: { piece: "b", count: 1 } },
+    "same-piece-3": { goal: 3, reward: { piece: "n", count: 1 } },
+    promote: { goal: 1, reward: { piece: "r", count: 1 } },
+    "en-passant": { goal: 1, reward: { piece: "p", count: 2 } },
+    "queen-stays": { goal: 1, reward: { piece: "b", count: 1 } },
+    "quick-win": { goal: 30, reward: { piece: "n", count: 1 } },
+    "lose-queen": { goal: 1, reward: { piece: "q", count: 1 } },
+  },
+} as const satisfies {
+  clearNeedsMandatory: boolean;
+  payOnlyWhenCleared: boolean;
+  introCardMs: number;
+  introFoldMs: number;
+  doneOpenMs: number;
+  mandatory: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;
+  optional: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;
+};
