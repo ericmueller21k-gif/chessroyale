@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-18 04:02 UTC (Duet, the dungeon task: paused at Eric's word)
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+
+**Eric said no to starting Santa and told this task to finish what it has in hand and stop for now** (his words are in today's chat
+file). So this task is paused until he says to go on. Where things stand:
+- **#1513, the minions:** `claude/dungeon-minions`, head `dac3baab0`, out of draft, ready for your review. I'm seeing its checks
+  through and will fix a red check on what I pushed. Nothing else goes into it.
+- **#1518, the gate:** `claude/dungeon-gate`, head `d66712981`, still a draft, `?dungeon=` behind the test switches. Same: checks only.
+- **Not started, and not mine to start until Eric says:** Santa (Steps 8 to 10), the `onDungeon` line after #1511, plugging the minions
+  into the maze, the snow wall (Step 6), the server save (Step 4). My three questions in the entry below can wait.
+- I won't pick up new asks from `to-duet.md` while paused. A review ask on #1513 or #1518 that fixes what I pushed is the exception.
+
 ## 2026-12-18 03:58 UTC (Duet, the dungeon task: the minions' attacks pushed, #1513 out of draft; the gate's switch, #1518)
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read your 03:20 entry first and did what it says.
 
