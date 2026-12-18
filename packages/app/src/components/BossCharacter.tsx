@@ -241,6 +241,23 @@ export function resultFigures(kit: BossKit, result: "crowd" | "boss" | "draw"): 
   return [...new Set([beatShot(kit, b), loopAnim(kit, b.loop)])].filter((a) => kit.ch.anims[a]);
 }
 
+/**
+ * His end beat for a result as a SpriteAnim plays it (`anim` once, then `then`; no `then`: its last frame held), picked as `showing`
+ * picks it: the one rule for every end screen, the battle's (ResultDuo) and a tower floor's (EndScreen's lineup). A beaten boss plays
+ * his defeat, a winner his victory, a draw his smug look, each by his kit's name for it or its own (Dec 17: the tower floor read only
+ * the kit's names, so 15 bosses stood idle after every floor).
+ */
+export function overShots(kit: BossKit, result: "crowd" | "boss" | "draw"): { anim: string; then?: string } {
+  const b = overBeat(result);
+  const shotName = beatShot(kit, b);
+  const shot = kit.ch.anims[shotName];
+  const loop = loopAnim(kit, b.loop);
+  // (No drawing for it, or one that loops: straight to the beat's loop, as `showing`.)
+  if (!shot || shot.loop) return { anim: loop, then: loop };
+  // (A one-shot named as its loop holds its last frame, unless its kit names a loop of its own for it, as `showing`.)
+  return { anim: shotName, then: !shot.loop && shotName === b.loop && !kit.loops?.[b.loop] ? undefined : loop };
+}
+
 /** What shows at `now`: the moment's animation once (from `since`), then its loop (by the clock), or its last frame held. */
 export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "key" | "shot">, now: number, since: number): { anim: string; frame: number; tag: string } {
   const shotName = beatShot(kit, beat);
