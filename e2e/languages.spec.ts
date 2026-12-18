@@ -6,12 +6,14 @@ import { test } from "./helpers.ts";
 import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
 
 /**
- * A translation may run longer than its English, and nothing moves (Eric, Dec 18, a standing rule: docs/rules/eric.md;
- * docs/areas/languages.md). The translated screens are opened in each language (`?lang=<code>`, shown at once and not remembered) and in
- * English at every key size, and the two pages are measured element by element (they have the same elements in the same order, as only
- * the words change). Every box (an element laid out as a block, a flex or grid item, a button, a row) keeps the English's size and place.
- * The words themselves (inline text, and a label made to run long, components/Fit.tsx) may be wider or narrower, but stay whole inside
- * their box, and nothing that clips its words spills.
+ * A translation may run longer than its English, and nothing grows or moves out of place for it (Eric, Dec 18, a standing rule:
+ * docs/rules/eric.md; docs/areas/languages.md). The translated screens are opened in each language (`?lang=<code>`, shown at once and not
+ * remembered) and in English at every key size, and the two pages are measured element by element (they have the same elements in the same
+ * order, as only the words change). No box (an element laid out as a block, a flex or grid item, a button, a row) is bigger than in
+ * English: a longer text never grows its box, wraps onto a new line or pushes the page down. Smaller is fine (Eric, Dec 17: "if it's
+ * shorter, that's fine"), and so is what a smaller box moves up or over. The words themselves (inline text, and a label made to run long,
+ * components/Fit.tsx) may be wider than the English, but nothing reaches further out of the box it sits in than in English, and nothing
+ * that clips its words is cut off.
  */
 
 const I18N = fileURLToPath(new URL("../packages/app/src/i18n/", import.meta.url));
@@ -34,13 +36,11 @@ interface Box {
   path: string;
   /** Its own words, if any. */
   text: string;
-  /** Words (inline text, or a Fit label) that may change size; every other element is a box that keeps the English's. */
+  /** Words (inline text, or a Fit label), which may be wider than the English; every other element is a box, never bigger than the English. */
   words: boolean;
-  x: number;
-  y: number;
   w: number;
   h: number;
-  /** For words: how far they reach out of the box they sit in (0 when whole inside it). */
+  /** How far it reaches out of the box it sits in (0 when whole inside it). */
   out: number;
   /** It clips its words, and they don't fit. */
   spills: boolean;
@@ -63,18 +63,16 @@ function measure(page: Page): Promise<Box[]> {
       const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? "").join("").trim();
       const words = isWords(el);
       let reach = 0;
-      if (words) {
-        let box = el.parentElement;
-        while (box && box.id !== "app" && isWords(box)) box = box.parentElement;
-        if (box) {
-          const b = box.getBoundingClientRect();
-          reach = Math.max(0, b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom);
-        }
+      let box = el.parentElement;
+      while (box && box.id !== "app" && isWords(box)) box = box.parentElement;
+      if (box) {
+        const b = box.getBoundingClientRect();
+        reach = Math.max(0, b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom);
       }
       const h = el as HTMLElement;
       const style = getComputedStyle(h);
       const clips = style.overflowX !== "visible" || style.textOverflow === "ellipsis";
-      out.push({ path: where(el), text: own, words, x: r.left, y: r.top, w: r.width, h: r.height, out: reach, spills: clips && (h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1) });
+      out.push({ path: where(el), text: own, words, w: r.width, h: r.height, out: reach, spills: clips && (h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1) });
     }
     return out;
   });
@@ -103,7 +101,7 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
   }
 }
 
-test("a translation may run longer, but every box keeps the English's size and place and the words fit inside, on every translated screen at every key size (Eric, Dec 18: docs/rules/eric.md) @phone-only", async ({ browser }) => {
+test("a translation may run longer, but no box grows and the words stay inside their box, on every translated screen at every key size (Eric, Dec 18: docs/rules/eric.md) @phone-only", async ({ browser }) => {
   test.skip(LANGS.length === 0, "no language but English yet");
   test.setTimeout(60_000 + LANGS.length * SCREENS.length * KEY_SIZES.length * 8_000);
   // (One line per miss, with the sizes where it happens: a language's file is fixed text by text, or the label is made a Fit.)
@@ -124,12 +122,8 @@ test("a translation may run longer, but every box keeps the English's size and p
           if (b.text) seen.get(lang)!.add(b.text);
           const name = b.text ? `"${b.text}" (English "${en.text}")` : `the box around "${firstWords(theirs, i)}"`;
           const what = `${lang} ${screen.path}: ${name} (${b.path})`;
-          if (!b.words) {
-            const moved = Math.max(Math.abs(b.x - en.x), Math.abs(b.y - en.y));
-            const grew = Math.max(Math.abs(b.w - en.w), Math.abs(b.h - en.h));
-            if (grew > SLACK) miss(`${what} changed size`, `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`);
-            else if (moved > SLACK) miss(`${what} moved`, `${size.name} by ${px(moved)} px`);
-          } else if (b.out > SLACK && b.out > en.out + SLACK) miss(`${what} reaches out of its box`, `${size.name} by ${px(b.out)} px`);
+          if (!b.words && (b.w > en.w + SLACK || b.h > en.h + SLACK)) miss(`${what} is bigger (a longer text grew it or wrapped)`, `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`);
+          if (b.out > en.out + SLACK) miss(`${what} reaches out of its box`, `${size.name} by ${px(b.out)} px, English ${px(en.out)}`);
           if (b.spills && !en.spills) miss(`${what} is cut off in its box`, size.name);
         });
       }
@@ -149,7 +143,7 @@ test("a translation may run longer, but every box keeps the English's size and p
     test.info().annotations.push({ type: "longer", description: note });
     console.info(note);
   }
-  expect([...misses].map(([what, sizes]) => `${what}: ${sizes.join(", ")}`), "a translation moved or grew a box, or its words don't fit: reword it, or make the label a Fit (packages/app/src/i18n/README.md)").toEqual([]);
+  expect([...misses].map(([what, sizes]) => `${what}: ${sizes.join(", ")}`), "a translation grew a box or reaches out of one: reword it, or make the label a Fit (packages/app/src/i18n/README.md)").toEqual([]);
 });
 
 /** The first words in or after box `i` (to name a box that has none of its own). */
