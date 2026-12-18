@@ -11,6 +11,7 @@ import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { PieceDecor } from "../board/types.ts";
 import type { BossView } from "../game.ts";
 import { Flight, PIECE_WORD, hash, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Boingo's powers on screen: the pie (Eric, Nov 12: his throw, the pie in the face of one of your pieces, two pieces of it
@@ -79,7 +80,7 @@ export function angleView(angle: BoardAngle, side: "w" | "b"): { orientation: "w
 
 /**
  * Boingo's joke as he plays the crowd's move in his funhouse: one of these, picked from the battle's seed (the event's
- * `pick`), so every screen in a lobby hears the same one.
+ * `pick`; never the one it said last), so every screen in a lobby hears the same one.
  */
 export const FUNHOUSE_LINES = [
   "Oops! Did I just play for you? Hee hee!",
@@ -88,7 +89,8 @@ export const FUNHOUSE_LINES = [
   "Your move? I made it for you. You're welcome!",
 ];
 export function funhouseLine(m: Pick<Moment, "key" | "pick">): string {
-  return FUNHOUSE_LINES[(m.pick ?? hash(m.key)) % FUNHOUSE_LINES.length]!;
+  // (By the event's pick, never the one his funhouse said last: it can come twice a battle. said.ts `notTwice`.)
+  return notTwice(FUNHOUSE_LINES, m.key, m.pick ?? hash(m.key));
 }
 /** His line as the board turns again (round to a side, or back the right way up). */
 export const SPIN_LINES = ["Wheee! Round we go!", "Dizzy yet? Honk!", "Hold on tight! Hee hee!"];
@@ -125,7 +127,7 @@ const linesFor = (m: Pick<Moment, "height" | "shape">): keyof typeof STACK_LINES
 /** His line on the verdict, picked by the moment's key (the same on every screen). */
 export function stackLine(m: Pick<Moment, "key" | "height" | "shape">): string {
   const lines = STACK_LINES[linesFor(m)];
-  return lines[hash(m.key) % lines.length]!;
+  return notTwice(lines, m.key, hash(m.key));
 }
 
 /** The verdict's banner: its word, and what it does to the board. */
@@ -304,7 +306,7 @@ export const BOINGO_UI = {
     spin: {
       order: 3,
       kit: "ultimate",
-      line: (_kit, m) => SPIN_LINES[hash(m.key) % SPIN_LINES.length]!,
+      line: (_kit, m) => notTwice(SPIN_LINES, m.key, hash(m.key)),
       lineAt: SPIN.lineAt,
       view: spinMoment,
     },

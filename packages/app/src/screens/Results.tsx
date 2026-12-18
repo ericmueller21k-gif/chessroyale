@@ -28,6 +28,8 @@ import { Glyph } from "../components/Glyph.tsx";
 
 /** An online match where one device's word stood alone (LobbyRecord.unvouched: nobody could check a host's scores or the boss's move). */
 export const UNVOUCHED_LINE = "Only one device checked this match: it pays as a solo game.";
+/** An online match where no device could score a round or a job (LobbyRecord.unvouched by nobody scoring: every pick the same). */
+export const UNSCORED_LINE = "Some moves in this match couldn't be checked, so it pays as a solo game.";
 /**
  * A public match where a job this player's device judged went unchecked by our engine server (LobbyRecord.unaudited: its day's checks
  * spent, or it was down): theirs alone pays as a solo game.
@@ -297,7 +299,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* Whether it counted for your ranking, in words (the rule: RANKING in settings.ts). */}
         {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays.) */}
         {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
-        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{match.unvouched ? UNVOUCHED_LINE : UNAUDITED_LINE}</p>}
+        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE}</p>}
         {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && (
           <p class="results-unranked">
             {match.partied

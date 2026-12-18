@@ -41,6 +41,7 @@ import { EFFECTS, type EffectName } from "../characters/power-art.ts";
 import { ChandyDodge, type DodgeView } from "./ChandyDodge.tsx";
 import { ChandyUpgrade } from "./ChandyUpgrade.tsx";
 import { InPlace, hash, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /** His moves' names, as the upgrade window and his banners say them (the queen lock is the Lock-on Shot since Nov 24: it may aim at a rook). */
 export const CHANDY_MOVE_NAMES: Record<ChandyMove, string> = { scatter: "Scatter shot", beam: "Beam", shields: "Shields", rapidfire: "Rapid fire", queenlock: "Lock-on Shot" };
@@ -227,7 +228,7 @@ function shotMoment({ moment, cast }: MomentProps) {
 }
 
 /** A move of his meter's line as it fires: his shot's own (CHANDY_SHOT_LINES), never an upgrade's (Eric, Dec 5). */
-const shotLine = (_kit: unknown, m: Pick<Moment, "key">): string => CHANDY_SHOT_LINES[hash(m.key) % CHANDY_SHOT_LINES.length]!;
+const shotLine = (_kit: unknown, m: Pick<Moment, "key">): string => notTwice(CHANDY_SHOT_LINES, m.key, hash(m.key));
 
 const MOMENTS: Record<"lockOn" | "upgrade" | "scatterShot" | "beam" | "shields" | "rapidFire" | "queenAim" | "queenShot" | "dodge" | "dodgeWin", MomentUi> = {
   // (His moves as your turn begins, after his move: the upgrade it earned first, then his meter's move, then a new lock.)

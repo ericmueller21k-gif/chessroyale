@@ -12,7 +12,28 @@ cd "$(dirname "$0")/../.."
 : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN to a token with Workers Scripts, D1 and Account Analytics edit rights (DEPLOY.md, Load testing)}"
 CFG=wrangler.staging.jsonc
 STATE=.wrangler/staging.env
+WORKER=chessroyale-staging
 mkdir -p .wrangler
+
+# The HTTP status the address answers /api/status with ("000" for no answer), with the Access headers when they're set, as
+# run.ts --access sends them. Redirects aren't followed, so an Access login page reads as 302.
+status_of() {
+  local h=()
+  if [ -n "${CF_ACCESS_CLIENT_ID:-}" ] && [ -n "${CF_ACCESS_CLIENT_SECRET:-}" ]; then
+    h=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+  fi
+  curl -s -o /dev/null --max-time 10 -w '%{http_code}' ${h[@]+"${h[@]}"} "$1/api/status" 2>/dev/null || true
+}
+
+# Whether the staging Worker is gone, by a positive sign only. The main check is wrangler saying it doesn't exist (the API's
+# code 10007). When wrangler can't say (no network, a token without the right), the saved address must answer 404. A timeout,
+# a DNS failure, a proxy's refusal or an Access login page proves nothing.
+worker_gone() {
+  local out
+  if out=$(npx wrangler deployments list --name "$WORKER" 2>&1); then return 1; fi
+  if grep -qE '\[code: 10007\]|Worker does not exist' <<<"$out"; then return 0; fi
+  [ -n "${1:-}" ] && [ "$(status_of "$1")" = 404 ]
+}
 
 d1_id() {
   npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).find(d=>d.name==="hunchess-staging");process.stdout.write(r?r.uuid:"")})'
@@ -46,14 +67,46 @@ case "${1:-}" in
     procs=${5:-$(( (n + 1499) / 1500 ))}
     access=()
     if [ -n "${CF_ACCESS_CLIENT_ID:-}" ]; then access=(--access); fi
+    # (Each run's report is named for its date and time, so a run never writes over an older report of the same size.)
+    name="staging-$n-$(date -u +%Y%m%d-%H%M)"
     npx tsx scripts/load/run.ts --url "$STAGING_URL" --players "$n" --ramp "$ramp" --session "$session" --procs "$procs" \
-      --home 10 --ops-key "$STAGING_KEY" --name "staging-$n" "${access[@]}"
+      --home 10 --ops-key "$STAGING_KEY" --name "$name" "${access[@]}"
+    echo "Report: reports/load/$name.md"
     ;;
   down)
-    npx wrangler delete -c "$CFG" --env staging --force || true
+    url=""
+    if [ -f "$STATE" ]; then
+      # shellcheck disable=SC1090
+      source "$STATE"
+      url=$STAGING_URL
+    fi
+    # (The Worker by its staging config, or by its name when the config is gone, e.g. after a restart. wrangler delete can fail
+    # when there's nothing left to delete, or print an error after the Worker is gone (listing KV namespaces the token can't
+    # read), so what's checked below is whether the Worker and the database are really gone.)
+    if [ -f "$CFG" ]; then
+      npx wrangler delete -c "$CFG" --env staging --force || true
+    else
+      npx wrangler delete --name "$WORKER" --force || true
+    fi
     npx wrangler d1 delete hunchess-staging -y || true
+    left=()
+    gone=""
+    for _ in 1 2 3 4 5 6; do
+      if worker_gone "$url"; then gone=1; break; fi
+      sleep 5
+    done
+    if [ -z "$gone" ] && [ -n "$url" ]; then left+=("the Worker $WORKER isn't shown gone: wrangler still lists it or couldn't say, and $url didn't answer 404")
+    elif [ -z "$gone" ]; then left+=("the Worker $WORKER isn't shown gone: wrangler still lists it or couldn't say, and there's no saved address ($STATE) to try"); fi
+    dbs=$(npx wrangler d1 list --json 2>/dev/null) || dbs=""
+    if [ -z "$dbs" ]; then left+=("D1's databases couldn't be listed, so the database couldn't be checked")
+    elif grep -q '"hunchess-staging"' <<<"$dbs"; then left+=("the D1 database hunchess-staging is still listed"); fi
+    if [ ${#left[@]} -gt 0 ]; then
+      printf 'Staging NOT fully deleted: %s.\n' "${left[@]}"
+      echo "Run it again, or delete it in the Cloudflare dashboard. $STATE and $CFG are kept for that."
+      exit 1
+    fi
     rm -f "$STATE" "$CFG"
-    echo "Staging deleted (Worker, Durable Objects, D1)."
+    echo "Staging deleted and checked: the Worker and the database are gone."
     ;;
   *)
     sed -n '2,9p' "$0"

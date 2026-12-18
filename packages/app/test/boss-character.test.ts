@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fenAfter } from "@chessroyale/chess";
-import { bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
+import { beatLine, bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
+import { battleStarts, newVisit, notTwice } from "../src/characters/said.ts";
+import { FUNHOUSE_LINES, funhouseLine } from "../src/components/Boingo.tsx";
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
-import { BOSS_KITS, bossKit, placeFacing } from "../src/characters/kits.ts";
-import { overShots, resultFigures, showing } from "../src/components/BossCharacter.tsx";
+import { BOSS_KITS, bossKit, placeFacing, poweredKit, stagedKit, type BossKit } from "../src/characters/kits.ts";
+import { beatShot, overShots, resultFigures, showing } from "../src/components/BossCharacter.tsx";
 import { lineupRoom } from "../src/components/EndScreen.tsx";
 import { drawnBox } from "../src/screens/TowerBar.tsx";
 import { spriteFrameAt } from "../src/components/BossEffect.tsx";
@@ -98,6 +100,63 @@ describe("his lines", () => {
     expect(hash("abc")).toBe(hash("abc"));
   });
 
+  it("never say a moment's line twice running, and keep each moment's pick (Eric, Dec 13)", () => {
+    const cfg = { lines: { power: ["a", "b", "c"] }, chance: { power: 1 } };
+    let last: string | null = null;
+    for (let i = 0; i < 200; i++) {
+      const l = pickLine(cfg, "power", `power:${i}`);
+      expect(l).not.toBe(last);
+      expect(pickLine(cfg, "power", `power:${i}`)).toBe(l);
+      last = l;
+    }
+    // (One line: said every time.)
+    const one = { lines: { power: ["only"] }, chance: { power: 1 } };
+    expect([pickLine(one, "power", "x"), pickLine(one, "power", "y")]).toEqual(["only", "only"]);
+  });
+
+  it("pick a moment's line only where it's said: a quiet moment never becomes the line said last (review of #1509)", () => {
+    newVisit();
+    const cfg = { lines: { capture: ["A", "B"] }, chance: { capture: 1 } };
+    // (Three of his captures: the first and third hash to A, the quiet one between to B.)
+    const at = (p: number) => (hash(`capture:${p}`) >>> 10) % 2;
+    const p1 = [...Array(200).keys()].find((p) => at(p) === 0)!;
+    const p2 = [...Array(200).keys()].find((p) => p > p1 && at(p) === 1)!;
+    const p3 = [...Array(200).keys()].find((p) => p > p2 && at(p) === 0)!;
+    const capture = (p: number) => bossBeat(cfg, { stage: "bossMove", fen: fenAfter([]), history: Array<string>(p).fill("e2e4"), crowdSide: "w", lastMove: { captured: "p" } });
+    expect(capture(p1)).toMatchObject({ anim: "capture", key: `capture:${p1}`, talks: true });
+    expect(beatLine(cfg, capture(p1))).toBe("A");
+    // (The quiet one, a power's moment's move: its beat is worked out, never said, so it picks nothing.)
+    capture(p2);
+    // (The next one said hashes to A as well: it moves on to B, since A was the last heard. Before the fix bossBeat picked B for the
+    // quiet move, so this one said A twice running.)
+    expect(beatLine(cfg, capture(p3))).toBe("B");
+    // (A beat that doesn't talk has no line.)
+    expect(beatLine(cfg, { ...capture(p3), talks: false })).toBeNull();
+  });
+
+  it("remember the line said last through a rematch, and forget it with a new visit", () => {
+    newVisit();
+    const pool = ["a", "b", "c"];
+    expect(notTwice(pool, "m1", 0)).toBe("a");
+    // (A rematch, or the Hidden Boss's second form: its first moment's line isn't the one the last battle's moment said last.)
+    battleStarts();
+    expect(notTwice(pool, "m2", 0)).toBe("b");
+    // (Its moments' picks are forgotten: a key the last battle used picks again.)
+    expect(notTwice(pool, "m1", 0)).toBe("a");
+    // (A new visit: nothing said last.)
+    newVisit();
+    expect(notTwice(pool, "m3", 0)).toBe("a");
+  });
+
+  it("Boingo's funhouse: by the battle's pick, never the line it said last", () => {
+    newVisit();
+    const first = funhouseLine({ key: "funhouse:1", pick: 0 });
+    expect(first).toBe(FUNHOUSE_LINES[0]);
+    // (The second funhouse of the battle with the same pick: the next line, the same on every device.)
+    expect(funhouseLine({ key: "funhouse:2", pick: 0 })).toBe(FUNHOUSE_LINES[1]);
+    expect(funhouseLine({ key: "funhouse:1", pick: 0 })).toBe(first);
+  });
+
   it("are short taunts, never instructions, for every moment he reacts to", () => {
     const moments: Beat[] = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike"];
     for (const m of moments) {
@@ -135,6 +194,42 @@ describe("his animations and sounds", () => {
     // Two devices a moment apart in the loop are on the same frame at the same clock time.
     const idle = { anim: "idle" as Beat, loop: "idle" as const, key: "mood:idle:4" };
     expect(showing(kit, idle, 5_000_123, 0)).toEqual(showing(kit, idle, 5_000_123, 4_000_000));
+  });
+
+  // (Dec 17: a looping victory with cues played its sounds and a haptic every cycle for as long as he was shown winning. Each kit's
+  // `victory` is a one-shot with the cues; `loops.victory` names the same frames looping silent: sprite.ts cuedOnce, silentLoop.)
+  it.each(Object.entries(BOSS_KITS))("%s: winning, his victory's cues play once, and the loop after it is silent", (_name, base) => {
+    const kits: BossKit[] = [base, ...(base.powered ? [poweredKit(base)] : []), ...(base.stageOf ? [1, 2, 3, 4, 5].map((s) => stagedKit(base, s)) : [])];
+    for (const k of kits) {
+      const beat = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+      const shot = k.ch.anims[beatShot(k, beat)]!;
+      const cued = shot.frames.filter((f) => f.cue).length;
+      const shotMs = shot.loop ? 0 : shot.frames.reduce((t, f) => t + f.ms, 0);
+      const since = 1_000_000;
+      const heard = new Set<string>();
+      for (let t = 0; t <= 60_000; t += 5) {
+        const s = showing(k, beat, since + t, since);
+        if (!k.ch.anims[s.anim]!.frames[s.frame]!.cue) continue;
+        heard.add(s.tag);
+        expect(t, `${s.anim} cue after his victory played`).toBeLessThan(shotMs);
+      }
+      expect(heard.size).toBeLessThanOrEqual(cued);
+    }
+  });
+
+  // (Dec 17 review: the loop took its phase from the clock, so the figure jumped from the victory's last frame to any frame of the loop.)
+  it.each(Object.entries(BOSS_KITS).filter(([, b]) => b.loops?.victory))("%s: his victory loop starts at its first frame as the one-shot ends", (_name, base) => {
+    const kits: BossKit[] = [base, ...(base.powered ? [poweredKit(base)] : []), ...(base.stageOf ? [1, 2, 3, 4, 5].map((s) => stagedKit(base, s)) : [])];
+    const beat = { anim: "victory" as Beat, loop: "victory" as const, key: "over:boss" };
+    for (const k of kits) {
+      const shot = k.ch.anims[beatShot(k, beat)]!;
+      if (shot.loop || !k.ch.anims[k.loops!.victory!]) continue;
+      const shotMs = shot.frames.reduce((t, f) => t + f.ms, 0);
+      for (const since of [1_000_000, 1_000_660, 1_234_567]) {
+        expect(showing(k, beat, since + shotMs - 1, since).anim).toBe(beatShot(k, beat));
+        expect(showing(k, beat, since + shotMs, since), `since ${since}`).toMatchObject({ anim: k.loops!.victory, frame: 0 });
+      }
+    }
   });
 
   it("Big Boy's, Chandy's and the Hidden Boss's victories (Dec 17): their sounds once from the first frame, then a silent loop", () => {

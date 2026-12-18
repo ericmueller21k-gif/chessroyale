@@ -648,6 +648,258 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
     }
   });
 
+  it("nobody answers a job (the follow-ups of #1453): every pick scores the same, and it fails closed for the devices given it; in a friends' lobby the match is unvouched", async () => {
+    // (Before: two accounts, the lobby's only devices, that never answered had every job scored the same, their bots picking at random,
+    // and the match paid and ranked as checked.)
+    for (const friends of [false, true]) {
+      const L = ringMatch({ k: 2 });
+      if (friends) L.core.record.auto = undefined;
+      const [job] = await L.judgeNext(["p1", "p2"]);
+      expect(job!.judges.sort()).toEqual(["p1", "p2"]);
+      expect(L.core.record.unvouched).toBeUndefined();
+      L.advance(15_000 + 100);
+      expect(L.core.record.judges!.stats.fallback).toBe(1);
+      expect(L.serverAsks).toEqual([]);
+      if (friends) {
+        expect(L.core.record.unvouched).toBe("nobody could score a job: every pick scored the same");
+        expect(L.core.record.unaudited).toBeUndefined();
+      } else {
+        expect(L.core.record.unvouched).toBeUndefined();
+        for (const id of ["p1", "p2"]) expect(unauditedFor(L.core.record, id)).toBe("nobody could score a job it was given");
+      }
+    }
+  });
+
+  describe("the review of #1508: a job is settled as nobody could only once no device given it can still answer", () => {
+    /** A device back after a dropped connection (its seat's token). */
+    const back = (L: ReturnType<typeof ringMatch>, id: string) => L.core.connect(L.core.save().humans.find((h) => h.id === id)!.token, undefined, "phone");
+
+    it("1: both judges of a two-device ring dropping for a second fail nothing: the job waits, each back gets it again, and their answers settle it", async () => {
+      const L = ringMatch({ k: 2 });
+      const [job] = await L.judgeNext(["p1", "p2"]);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      L.advance(2_000);
+      for (const id of ["p1", "p2"]) L.core.disconnect(id);
+      // (Before: settled as nobody could at once, failing it closed for both.)
+      expect(t.done).toBeUndefined();
+      expect(L.core.record.unaudited).toBeUndefined();
+      L.advance(1_000);
+      for (const id of ["p1", "p2"]) {
+        back(L, id);
+        expect((L.last(id, "judge")!.jobs as JudgeJob[]).map((j) => j.id)).toContain(job!.id);
+      }
+      for (const id of ["p1", "p2"]) await L.answerLate(id);
+      L.serve();
+      expect(t.done).toBeDefined();
+      expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
+      expect(L.core.record.unaudited).toBeUndefined();
+      expect(L.core.record.unvouched).toBeUndefined();
+    });
+
+    it("1: a mass close (five devices) fails nothing while they can come back; back, the two that answer first settle it", async () => {
+      const L = ringMatch({ k: 5 });
+      const [job] = await L.judgeNext(L.ids);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      L.advance(1_000);
+      // (Each drop draws another device while one is here: in the end nearly every device was given the job, and before, each was
+      // failed closed at once (the review counted 4 of 5).)
+      for (const id of L.ids) L.core.disconnect(id);
+      expect(t.done).toBeUndefined();
+      expect(L.core.record.unaudited).toBeUndefined();
+      const tried = [...t.tried];
+      expect(tried.length).toBeGreaterThan(2);
+      for (const id of L.ids) back(L, id);
+      // (Back on it only while it's short of judges: the first two back that were given it. Before, every device back was on it again,
+      // each recomputing the job: round 2 of the review, S1.)
+      const first = L.ids.filter((id) => tried.includes(id)).slice(0, 2);
+      expect(t.judges).toEqual(first);
+      for (const id of tried) await L.answerLate(id);
+      L.serve();
+      expect(t.done).toBeDefined();
+      expect(t.judges).toEqual(first);
+      // (The others' answers, come while it had its judges or after it settled, aren't heard.)
+      for (const id of tried.filter((x) => !first.includes(x))) expect(t.reports[id]).toBeUndefined();
+      expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
+      expect(L.core.record.unaudited).toBeUndefined();
+    });
+
+    it("1: the window a dropped judge comes back to is the one it had; once every window is over, nobody could", async () => {
+      const L = ringMatch({ k: 2 });
+      const [job] = await L.judgeNext(["p1", "p2"]);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      L.advance(1_000);
+      for (const id of ["p1", "p2"]) L.core.disconnect(id);
+      L.advance(13_000);
+      back(L, "p1");
+      expect(t.judges).toEqual(["p1"]);
+      L.advance(900);
+      expect(t.done).toBeUndefined();
+      L.advance(200);
+      expect(t.done?.how).toBe("none");
+      for (const id of ["p1", "p2"]) expect(unauditedFor(L.core.record, id)).toBe("nobody could score a job it was given");
+    });
+
+    it("1: a judge past its window that answers a moment later, while the job is still open, is heard", async () => {
+      const L = ringMatch({ k: 3 });
+      const [job] = await L.judgeNext((judges) => judges);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const [a] = job!.judges as [string, string];
+      const c = L.ids.find((id) => !job!.judges.includes(id))!;
+      L.advance(15_000 + 100);
+      // (Both timed out: the third device has the job.)
+      expect(t.judges).toEqual([c]);
+      await L.answerLate(a);
+      // (Before: ignored, as it was no longer on the job.)
+      expect(t.reports[a]).toBeDefined();
+      expect(t.judges).toContain(a);
+      await L.answerLate(c);
+      L.serve();
+      expect(t.done).toBeDefined();
+      expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
+      expect(L.core.record.unaudited).toBeUndefined();
+    });
+
+    it("S1 (round 2): a judge that drops, comes back and drops again draws nobody new: back while a replacement has its place, it stays off the job", async () => {
+      // (Before: each return put it on the job again and each drop drew one more device, so a device could cycle until its partner was
+      // drawn beside it, and the two answering first trimmed the honest judge.)
+      const L = ringMatch({ k: 4 });
+      const [job] = await L.judgeNext((judges) => judges);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const [a] = job!.judges as [string, string];
+      L.advance(1_000);
+      L.core.disconnect(a);
+      expect(t.judges).toHaveLength(2);
+      expect(t.judges).not.toContain(a);
+      const tried = [...t.tried];
+      expect(tried).toHaveLength(3);
+      const replaced = L.core.record.judges!.stats.replaced;
+      const given = L.last(a, "judge")!.now;
+      for (let i = 0; i < 3; i++) {
+        L.advance(500);
+        back(L, a);
+        expect(t.judges).not.toContain(a);
+        // (Not sent the job again, and its answer, from before it dropped, isn't heard.)
+        expect(L.last(a, "judge")!.now).toBe(given);
+        await L.answerLate(a);
+        expect(t.reports[a]).toBeUndefined();
+        L.core.disconnect(a);
+      }
+      expect(t.tried).toEqual(tried);
+      expect(L.core.record.judges!.stats.replaced).toBe(replaced);
+      for (const id of [...t.judges]) await L.answerLate(id);
+      L.serve();
+      expect(t.done).toBeDefined();
+      expect(t.judges).not.toContain(a);
+      expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
+      expect(L.core.record.unaudited).toBeUndefined();
+    });
+
+    it("S1 (round 2): a judge back while a replacement had its place gets the job again once nobody else is on it, in the window it had", async () => {
+      const L = ringMatch({ k: 3 });
+      const [job] = await L.judgeNext((judges) => judges);
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const [a, b] = job!.judges as [string, string];
+      const c = L.ids.find((id) => !job!.judges.includes(id))!;
+      L.advance(1_000);
+      L.core.disconnect(a);
+      expect([...t.judges].sort()).toEqual([b, c].sort());
+      back(L, a);
+      expect(t.judges).not.toContain(a);
+      const window = t.sent[a];
+      L.advance(1_000);
+      for (const id of [b, c]) L.core.disconnect(id);
+      // (Before: it waited out the windows with a here but never given the job, then failed it closed for all three.)
+      expect(t.judges).toEqual([a]);
+      expect(t.sent[a]).toBe(window);
+      expect(L.last(a, "judge")!.now).toBe(L.now);
+      expect((L.last(a, "judge")!.jobs as JudgeJob[]).map((j) => j.id)).toEqual([job!.id]);
+      back(L, b);
+      expect(t.judges).toEqual([a, b]);
+      for (const id of [a, b]) await L.answerLate(id);
+      L.serve();
+      expect(t.done).toBeDefined();
+      expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, fallback: 0 });
+      expect(L.core.record.unaudited).toBeUndefined();
+    });
+
+    it("N3 (round 2): the third device of a dispute answering on the job's own id isn't heard: its answer is a second opinion", async () => {
+      const L = ringMatch({ k: 3 });
+      let liar: string | undefined;
+      const [job] = await L.judgeNext((judges) => {
+        liar = judges[0];
+        return [];
+      }, (r, judge) => (judge === liar ? flat(r) : r));
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const third = t.refereeBy!;
+      expect(third).toBeDefined();
+      const m = L.last(third, "judge")!;
+      const ref = (m.jobs as JudgeJob[]).find((j) => j.id.endsWith("~ref"))!;
+      const plain = { ...ref, id: job!.id };
+      L.core.message(third, { t: "judged", key: m.key, id: plain.id, report: await runJudgeJob(honest, plain) });
+      expect(t.reports[third]).toBeUndefined();
+      expect([...t.judges].sort()).toEqual([...job!.judges].sort());
+      L.serve();
+      expect(t.done).toBeDefined();
+      L.core.message(third, { t: "judged", key: m.key, id: plain.id, report: await runJudgeJob(honest, plain) });
+      expect(t.reports[third]).toBeUndefined();
+    });
+
+    it("2: the board's own people who were never given the job (they never judge) fail closed too, not only its silent judges", async () => {
+      const L = ringMatch({ k: 2, bystanders: 1 });
+      const [job] = await L.judgeNext(["p1", "p2"]);
+      const sj = L.core.record.scoreRequest!.jobs.find((j) => j.boardId === L.core.record.judges!.tasks![job!.id]!.boardId)!;
+      expect(Object.keys(sj.humanPicks)).toContain("p3");
+      L.advance(15_000 + 100);
+      expect(L.core.record.judges!.stats.fallback).toBe(1);
+      for (const id of ["p1", "p2"]) expect(unauditedFor(L.core.record, id)).toBe("nobody could score a job it was given");
+      // (Before: p3, whose picks the job scored, was paid as checked.)
+      expect(unauditedFor(L.core.record, "p3")).toBe("nobody could score their board's job");
+      // (Not counted as a judge whose job went unchecked: JudgesRecord.unchecked.)
+      expect(L.core.record.judges!.unchecked?.["v1"]).toBeUndefined();
+      expect(L.core.record.unvouched).toBeUndefined();
+    });
+
+    it("N2 (round 2): one of the board's people with no pick in the job (nothing of theirs was scored) isn't marked", async () => {
+      // (p3's pick doesn't go in: an illegal move.)
+      const L = ringMatch({ k: 2, bystanders: 1, timed: true, pick: (best, id) => (id === "p3" ? "a1a1" : best[best.length - 1]!) });
+      const [job] = await L.judgeNext(["p1", "p2"]);
+      const sj = L.core.record.scoreRequest!.jobs.find((j) => j.boardId === L.core.record.judges!.tasks![job!.id]!.boardId)!;
+      expect(sj.humanPicks).toHaveProperty("p3", null);
+      L.advance(15_000 + 100);
+      expect(L.core.record.judges!.stats.fallback).toBe(1);
+      for (const id of ["p1", "p2"]) expect(unauditedFor(L.core.record, id)).toBe("nobody could score a job it was given");
+      expect(unauditedFor(L.core.record, "p3")).toBeUndefined();
+    });
+
+    it("4: a board nobody could score builds no fair-play case: its picks all scored the same", async () => {
+      const L = ringMatch({ k: 2, bystanders: 1 });
+      await L.judgeNext(["p1", "p2"]);
+      L.advance(15_000 + 100);
+      expect(L.core.record.judges!.stats.fallback).toBe(1);
+      for (let i = 0; i < 10 && L.core.record.phase === "scoring"; i++) L.advance(500);
+      expect(L.core.record.phase).not.toBe("scoring");
+      // (Before: every pick on it was noted as the engine's best.)
+      expect(Object.values(L.core.record.fair ?? {}).flat()).toEqual([]);
+    });
+
+    it("5: a friends' match nobody could score is unvouched, and its results say no device could check some moves", async () => {
+      const L = ringMatch({ k: 2 });
+      L.core.record.auto = undefined;
+      await L.judgeNext(["p1", "p2"]);
+      L.advance(15_000 + 100);
+      expect(L.core.record.unvouched).toBe("nobody could score a job: every pick scored the same");
+      L.finish();
+      expect(L.last("p1", "results")).toMatchObject({ unvouched: true, unscored: true });
+      // (One device's word alone, as before: no `unscored`.)
+      const M = ringMatch({ k: 2 });
+      M.core.record.auto = undefined;
+      (M.core as unknown as { unvouch(why: string): void }).unvouch("the host scored a round alone");
+      M.finish();
+      expect(M.last("p1", "results")).toMatchObject({ unvouched: true });
+      expect(M.last("p1", "results")!.unscored).toBeUndefined();
+    });
+  });
+
   it("N1: a two-of-three job's missed audit fails closed for the two that matched (the judge and the third device), not the one struck", async () => {
     const L = ringMatch({ k: 3, judges: { auditShare: 1 } });
     // (The day's checks spent: no audit can be made. Verdicts still can.)
@@ -1163,5 +1415,53 @@ describe("verify after: a spent day's checks replayed on the residents' host (De
     L.finish();
     expect(rec.unaudited).toBeUndefined();
     expect(rec.unvouched).toBeUndefined();
+  });
+});
+
+describe("the judging timer (Dec 18, docs/decisions/2026-12-18-judge-timer-spin.md)", () => {
+  it("a lone answer's judge struck during its grace (an invalid late answer to another job): the job waits for its partner's window, the lobby's timer never fires again and again at one instant, and the job and round settle", async () => {
+    let found = 0;
+    for (let seed = 1; seed <= 20 && !found; seed++) {
+      const L = ringMatch({ k: 3, judgeSeed: seed, judges: { auditShare: 0 } });
+      // Round 1: one judge sits out. Its partner's answer goes to the engine server alone, and the one that sat out owes a late answer.
+      let owes: string | undefined;
+      const [first] = await L.judgeNext((judges) => [(owes = judges[1]!)]);
+      const owed = L.last(owes!, "judge")!;
+      L.advance(JUDGES.graceMs + 50);
+      L.serve();
+      expect(L.core.record.judges!.late?.[first!.id]?.pending).toEqual([owes]);
+      // Round 2: the one that owes judges and answers alone (its partner sits out), and gets its grace. (Else the next seed.)
+      const [job] = await L.judgeNext((judges) => judges.filter((j) => j !== owes));
+      if (!job!.judges.includes(owes!)) continue;
+      found++;
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const grace = t.waitUntil!;
+      expect(grace).toBeGreaterThan(L.now);
+      // Before the grace ends, it's struck: its late answer to round 1's job doesn't hold together.
+      const old = (owed.jobs as JudgeJob[]).find((j) => j.id === first!.id)!;
+      L.core.message(owes!, { t: "judged", key: owed.key, id: old.id, report: { ...(await runJudgeJob(honest, old)), top: [] } });
+      expect(L.core.record.judges!.devices[owes!]!.strikes).toBe(1);
+      const from = L.alarms.length;
+      // The grace ends. Struck, its answer is no longer trusted alone while its partner is still searching: the job waits for the
+      // partner's whole window, as a struck judge's always does. (Before, the timer was armed again at the grace's end, already past:
+      // the Durable Object's alarm fired at once, over and over, until the partner's window ended.)
+      L.advance(grace - L.now + 50);
+      expect(t.waitUntil).toBeUndefined();
+      expect(t.done).toBeUndefined();
+      expect(L.serverAsks.some((q) => q.id === `lone:${job!.id}`)).toBe(false);
+      // The partner's window ends: the answer goes to the engine server alone, and the job and the round settle.
+      L.advance(15_000);
+      expect(t.server?.kind).toBe("lone");
+      const fired = L.alarms.slice(from);
+      expect(fired.length).toBeLessThanOrEqual(3);
+      expect(new Set(fired).size).toBe(fired.length);
+      L.serve();
+      expect(t.done?.how).toBe("verdict");
+      expect(L.core.record.judges!.stats.serverLone).toBe(2);
+      // (The round's scores are in, and the match plays on: the next round's jobs.)
+      expect(L.core.record.phase).not.toBe("scoring");
+      expect((await L.playOn(30_000)).length).toBeGreaterThan(0);
+    }
+    expect(found).toBe(1);
   });
 });

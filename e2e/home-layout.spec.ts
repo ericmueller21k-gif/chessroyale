@@ -696,10 +696,16 @@ test("computer: View profile moves nothing else on home (the same boxes with and
   }
 });
 
-test("a phone held sideways is covered by the 'turn upright' panel; a tablet or a computer at 768 px tall or more is not", async ({ page }) => {
+test("a phone held sideways is covered by the 'turn upright' panel; a tablet or a computer at 768 px tall or more is not, nor a computer window as short (Dec 17)", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/");
   const panel = page.getByRole("dialog", { name: "Turn your phone upright" });
+  // (A computer's window 390 px tall (a mouse, no touch): the game, never the phone's panel over a running clock.)
+  if (desktop()) {
+    await expect(page.getByRole("button", { name: "PLAY", exact: true }).first()).toBeVisible();
+    await expect(panel).toBeHidden();
+    return;
+  }
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Turn your phone upright to play");
   // Covering the app: the middle of the screen is the panel's, so nothing under it can be tapped.
@@ -718,6 +724,13 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
   expect(await page.evaluate(() => innerWidth)).toBe(1366);
   expect(await sideways(page)).toBe(0);
   await expect(page.getByRole("dialog", { name: "Turn your phone upright" })).toBeHidden();
+  // Home fits the laptop's 768 px frame (Dec 13) with no scrolling, the cards at the bottom inside it: your pawn gives back the height
+  // (Dec 18; it scrolled 111 px).
+  await expect(page.locator("html")).toHaveClass(/tablet-across/);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollHeight - document.body.clientHeight)).toBeLessThanOrEqual(1);
+  const cardsFoot = await page.locator(".fd-events-card").evaluate((el) => el.getBoundingClientRect().bottom - document.body.getBoundingClientRect().top);
+  expect(cardsFoot).toBeLessThanOrEqual(768);
   await page.setViewportSize({ width: 768, height: 1024 });
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(768);
   await expect(menu).toBeHidden();

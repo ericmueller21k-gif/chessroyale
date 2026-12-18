@@ -130,8 +130,10 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
     name: "Puddles",
     line: "Wipe your feet. Then let's see what grows.",
     layout: "across",
-    custom: false,
-    cues: { table: "pop", wipe: "gardenerWhoosh" },
+    custom: true,
+    // (Dec 17: his own, shops/intros/gardener.ts: his hello with his line; the seed's toss and plip, the sprout's rustle, the bud's
+    // swell and pop (the table grows from it); his splash as the wipe.)
+    cues: { hello: "gardenerHello", toss: "gardenerToss", plop: "gardenerPlip", sprout: "gardenerRustle", swell: "gardenerSwell", pop: "gardenerPop", wipe: "gardenerWhoosh" },
   },
   bigboy: {
     name: "Big Boy",
@@ -256,6 +258,16 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
     },
     // (Where he sits: his lash's feet clear of his stool, a tenth from it as every boss's, as when he swung it there; he walks on to it.)
     clear: 2.92,
+  },
+  // (Dec 17: theirs, shops/intros/hopper.ts: a carrot at Chirp's feet; their line (their entrance's first, characters/hopper.ts HOPPER_LINES)
+  // with Chirp's chirp; Chirp kicks the carrot across to the table's spot, its toss and its thunk as it lands; the table pops up out of the
+  // clover; their attack; their wipe of shamrocks and grass, a hop as it rises.)
+  hopper: {
+    name: "Chub & Chirp",
+    line: "Chub and Chirp, reporting for hops!",
+    layout: "across",
+    custom: true,
+    cues: { chirp: "hopperChirp", toss: "hopperToss", thunk: "hopperThunk", table: "pop", storm: "hopperHop" },
   },
   // (Nov 4: his own, Eric's design: the lasso, the hay bale with the board dragged to the middle, the buckets yanked in for the stools,
   // and his wipe of spurs, tumbleweeds and cap guns; docs/decisions/2026-11-04-wrangler-home.md. His line a placeholder until Eric's
@@ -671,6 +683,11 @@ export const CHALLENGE_FEEL = {
    * onto his mat, bounces `bounceUp` squares and back over `bounceMs`, twice, a boing each landing.
    */
   boingo: { honkAt: [1300, 1650], bounceUp: [0.55, 0.18], bounceMs: [320, 200] },
+  /**
+   * Puddles' intro (Dec 17, shops/intros/gardener.ts): his seed tumbles from his stool's side (`handUp` squares up, his hand) to the
+   * table's middle over `tossMs`, `tossArc` squares up at its top; every other beat is his board art's own frames.
+   */
+  gardener: { tossMs: 520, tossArc: 0.9, handUp: 1.1 },
   folio: {
     lineMs: 2200,
     backMs: 400,
