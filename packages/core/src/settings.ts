@@ -8820,6 +8820,11 @@ export const DUNGEON_TOKENS = {
     { kind: "lose", weight: 14 },
     { kind: "trap", weight: 14 },
   ] as readonly ({ kind: "tokens"; piece: "pawn" | "knight" | "bishop" | "rook" | "queen"; n: number; weight: number } | { kind: "coal" | "lose" | "trap"; weight: number })[],
+  /**
+   * The mazes whose runs the server keeps for a signed-in player (their ids: the app's dungeon-tokens/maze.ts; server dungeon.ts). A save
+   * for any other id is refused, so an account holds one row a maze and no more. A new maze adds its id here.
+   */
+  saved: ["holiday"] as readonly string[],
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
   /** How long your pawn takes to walk one tile (ms). */

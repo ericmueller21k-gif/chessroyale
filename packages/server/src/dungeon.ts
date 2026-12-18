@@ -1,3 +1,4 @@
+import { DUNGEON_TOKENS } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { jsonBody } from "./body.ts";
 
@@ -16,7 +17,7 @@ import { jsonBody } from "./body.ts";
  * stood before the move that met the minion (the app's server-save.ts), and a `fight` sent anyway is stored as null.
  *
  * Table (an account's: account-data.ts, "dungeon"):
- *   - `dungeon_runs`: one row an account and dungeon (the maze's id). `run`: the checked run as JSON; `saved_at`: when the device saved it
+ *   - `dungeon_runs`: one row an account and dungeon (the maze's id, one of core's `DUNGEON_TOKENS.saved`). `run`: the checked run as JSON; `saved_at`: when the device saved it
  *     (its clock, held to the server's at most), so an older device's copy never replaces a newer one.
  *
  * Routes (api.ts, for the signed-in account; where sign-in is set up a guest never gets here: guest-gate.ts):
@@ -80,8 +81,11 @@ const tileOf = (v: unknown): { c: number; r: number } | null => {
 const listOf = (v: unknown, max: number, ok: (s: string) => boolean): string[] | null =>
   Array.isArray(v) && v.length <= max && v.every((s) => typeof s === "string" && ok(s)) && new Set(v).size === v.length ? [...(v as string[])] : null;
 
-/** A dungeon's id, or null. */
-export const dungeonIdOf = (v: unknown): string | null => (typeof v === "string" && SLUG.test(v) ? v : null);
+/**
+ * A dungeon's id, or null: only a maze whose runs are kept (core's `DUNGEON_TOKENS.saved`), so an account can't fill the table with rows
+ * under ids of its own making.
+ */
+export const dungeonIdOf = (v: unknown, kept: readonly string[] = DUNGEON_TOKENS.saved): string | null => (typeof v === "string" && SLUG.test(v) && kept.includes(v) ? v : null);
 
 /** The run checked and rebuilt from the fields it should have (any other field dropped, `fight` null), or null when anything is off. */
 export function dungeonRunOf(v: unknown): DungeonRun | null {
@@ -135,8 +139,9 @@ export async function saveDungeonRun(
   userId: string,
   body: Record<string, unknown>,
   now: number,
+  kept: readonly string[] = DUNGEON_TOKENS.saved,
 ): Promise<{ status: 200; body: { saved: boolean; run: DungeonRun | null; savedAt: number | null } } | { status: 400; body: { message: string } }> {
-  const dungeon = dungeonIdOf(body.dungeon);
+  const dungeon = dungeonIdOf(body.dungeon, kept);
   const run = dungeonRunOf(body.run);
   const at = body.savedAt;
   if (!dungeon || !run || typeof at !== "number" || !Number.isSafeInteger(at) || at < 0) return { status: 400, body: { message: BAD } };

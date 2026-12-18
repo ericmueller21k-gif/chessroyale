@@ -35,7 +35,9 @@ async function world() {
   return { sql, d1 };
 }
 const signedIn = async (sql: Sql, email: string) => signInWithIdentity(sql, (await createGuest(sql, T0 - 1000, "Player")).user, "email", email, {}, T0 - 500);
-const save = (sql: Sql, userId: string, body: Record<string, unknown>, now = T0 + 60_000) => saveDungeonRun(sql, userId, body, now);
+/** (A second maze, "spring", is kept here too, so the tests can tell one dungeon's row from another's.) */
+const KEPT = ["holiday", "spring"];
+const save = (sql: Sql, userId: string, body: Record<string, unknown>, now = T0 + 60_000) => saveDungeonRun(sql, userId, body, now, KEPT);
 
 describe("a run is checked", () => {
   it("a good run round-trips as it was sent", () => {
@@ -133,6 +135,8 @@ describe("saving", () => {
       { dungeon: "holiday", run: RUN, savedAt: -1 },
       { dungeon: "holiday", run: RUN, savedAt: 1.5 },
       { dungeon: "Holiday", run: RUN, savedAt: T0 },
+      // (A maze the server keeps no runs for: an account can't make rows under ids of its own.)
+      { dungeon: "summer", run: RUN, savedAt: T0 },
       { dungeon: "a".repeat(41), run: RUN, savedAt: T0 },
       { dungeon: "holiday", run: { ...RUN, lives: "x" }, savedAt: T0 },
     ];
@@ -174,6 +178,9 @@ describe("the API", () => {
     expect(await call(d1, cookie, "/api/dungeon/run", { dungeon: "holiday", run: RUN, savedAt: at })).toEqual({ status: 200, body: { saved: true, run: RUN, savedAt: at } });
     expect(await call(d1, cookie, "/api/dungeon/run?dungeon=holiday")).toEqual({ status: 200, body: { run: RUN, savedAt: at } });
     expect((await call(d1, cookie, "/api/dungeon/run?dungeon=Bad!")).status).toBe(400);
+    // (Only the mazes in core's DUNGEON_TOKENS.saved have runs kept: any other id, well formed or not, is a 400 on both routes.)
+    expect((await call(d1, cookie, "/api/dungeon/run?dungeon=summer")).status).toBe(400);
+    expect((await call(d1, cookie, "/api/dungeon/run", { dungeon: "summer", run: RUN, savedAt: at })).status).toBe(400);
     expect((await call(d1, cookie, "/api/dungeon/run")).status).toBe(400);
     expect((await call(d1, cookie, "/api/dungeon/run", "not json")).status).toBe(400);
     // (A body past the route's cap is never read whole: a 400, nothing written.)

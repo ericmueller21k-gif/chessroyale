@@ -5,7 +5,8 @@ maze. Page: [dungeon-tokens.md](../areas/dungeon-tokens.md), "Saving".
 
 The calls:
 - The whole maze run is stored (`dungeon_runs`, one row an account and maze), checked field by field. The server doesn't know the map.
-- Newest wins by the device's `savedAt` stamp, held to the server's clock. A tie keeps what's there.
+  Only the ids in `DUNGEON_TOKENS.saved` are kept, so an account can't make rows of its own.
+- Newest wins by the device's `savedAt` stamp, held to the server's clock. A tie keeps what's there. A device run with no stamp loses.
 - The device's copy paints first. The server's is taken only on coming in, when it's newer and nothing has been played yet this visit.
 - No fight is stored, because the match is played on the device. A run waiting on one goes as it stood before that move, token returned.
 - Checkpoints only, one request at a time, with leaving sent by `keepalive`. A move never saves.

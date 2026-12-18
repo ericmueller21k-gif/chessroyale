@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
 import { newRun, runFrom, saveRun, type Run } from "../src/dungeon-tokens/state.ts";
@@ -28,9 +29,13 @@ describe("which copy is taken as you come in (takeServer)", () => {
     expect(takeServer({ has: true, savedAt: 100 }, server(null, null))).toBe(false);
     expect(takeServer({ has: false, savedAt: null }, server(null, null))).toBe(false);
   });
-  it("a device with no run takes the server's; a run kept before the stamps (none) stays", () => {
+  it("a device with no run takes the server's; so does a run kept before the stamps (none), which is older than any copy the server holds", () => {
     expect(takeServer({ has: false, savedAt: null }, server(5))).toBe(true);
-    expect(takeServer({ has: true, savedAt: null }, server(5))).toBe(false);
+    expect(takeServer({ has: true, savedAt: null }, server(5))).toBe(true);
+    expect(takeServer({ has: true, savedAt: null }, server(null, null))).toBe(false);
+  });
+  it("every maze's id is one the server keeps runs for (core's DUNGEON_TOKENS.saved), or its saves would be refused", () => {
+    expect(DUNGEON_TOKENS.saved).toContain(HOLIDAY_MAZE.id);
   });
 });
 

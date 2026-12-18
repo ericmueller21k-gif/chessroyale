@@ -8,7 +8,7 @@
  * and a device that's offline send nothing, and a failure is silent: the next checkpoint carries the latest run anyway.
  *
  * Each copy carries `savedAt`: when this device last wrote its run (a stamp beside it in storage, so `Run` keeps its shape), or when the
- * server's copy was saved. The newer wins; a tie, or no stamp, keeps this device's.
+ * server's copy was saved. The newer wins and a tie keeps this device's; a run with no stamp is older than any copy the server holds.
  */
 import { account, limitedGuest } from "../account.ts";
 import { accountReady } from "../boss-tokens.ts";
@@ -28,12 +28,13 @@ export interface ServerCopy {
 
 /**
  * Whether to take the server's copy over this device's: only when the server has one and it's newer. `device.has`: this device keeps a
- * run of this maze; `device.savedAt`: its stamp (null: a run kept before the stamps, which stays).
+ * run of this maze; `device.savedAt`: its stamp. A run with no stamp was kept before the stamps, so before any copy the server holds: the
+ * server's is the newer one. (Kept instead, it would be stamped as it leaves and replace the newer run on the server.)
  */
 export function takeServer(device: { has: boolean; savedAt: number | null }, server: ServerCopy | null): boolean {
   if (!server || server.run === null || server.run === undefined || server.savedAt === null) return false;
-  if (!device.has) return true;
-  return device.savedAt !== null && server.savedAt > device.savedAt;
+  if (!device.has || device.savedAt === null) return true;
+  return server.savedAt > device.savedAt;
 }
 
 /**

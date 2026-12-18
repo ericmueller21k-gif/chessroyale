@@ -68,11 +68,13 @@ elf's). Once #1513 is on main, `FightAsk.bossId` becomes that roster id in place
   or from the frame loop. One request at a time, the latest run winning (`Checkpoints`); a failure is silent.
 - **Newest wins.** `POST /api/dungeon/run {dungeon, run, savedAt}` saves only a `savedAt` above the stored one's (a future one is held to
   the server's clock). As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once; its copy is taken only when it's newer
-  (`takeServer`: a tie, or a device run from before the stamps, keeps the device's; a device with no run takes it) and you haven't played
+  (`takeServer`: a tie keeps the device's; a device with no run, or with a run from before the stamps, takes it) and you haven't played
   yet this visit. Taken, the line reads "We picked up your saved run."
 - **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
   started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
   map), dropping fields it doesn't know.
+- **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
+  maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).
 - **Guests** where sign-in is set up keep the run on the device only (the guest gate refuses the route). Where it isn't (local, e2e), a
   guest's account saves as the tower's does.
 - **Progress only.** A run is the device's word, so nothing that pays, ranks or unlocks reads `dungeon_runs`. "Download my data" lists it
