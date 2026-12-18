@@ -30,7 +30,7 @@ export const GINGERBREAD_MAN_LINES: Lines = {
 };
 
 export const LITTLE_SNOWMAN_LINES: Lines = {
-  entrance: ["Play me before I melt!", "I stood here all day.", "Brr! A visitor!"],
+  entrance: ["Play me before I melt!", "I've been standing here all day.", "Brr! A visitor!"],
   move: ["I'll roll this way.", "Nice and slow.", "There. That's settled."],
   capture: ["That one's snowed in!", "I'll keep it cold.", "I packed it away!"],
   check: ["Check! Mind the frost!", "Check! Don't slip!", "Your king looks cold!"],
