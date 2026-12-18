@@ -9,6 +9,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
+import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, isGoal, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
@@ -202,7 +203,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       ours[frames++ % FRAMES] = performance.now() - t0;
     };
     void import("./world.ts")
-      .then((m) => m.TokenWorld.start(cv, P))
+      .then((m) => m.TokenWorld.start(cv, P, !testParams().has("notrees")))
       .then((w) => {
         if (!alive) return w.dispose();
         world = worldRef.current = w;
@@ -406,7 +407,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     setStage("idle");
   };
 
-  // (Tests: the run, the glowing tiles, where a tile is on the page, the minimap's paints, and our part of the last frames.)
+  // (Tests: the run, the glowing tiles, where a tile is on the page, the minimap's paints, the forest's overdraw and the draws, and our part of the last frames.)
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
@@ -419,6 +420,12 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       return p && box ? { x: box.left + p.x, y: box.top + p.y } : null;
     };
     w.__dungeonMap = () => ({ paints: minimap.current?.paints ?? 0, tiles: minimap.current?.tiles ?? 0 });
+    w.__dungeonFill = () => {
+      const g = worldRef.current;
+      if (!g) return null;
+      const { calls, triangles } = g.engine.stats();
+      return { ...g.fill(), calls, triangles };
+    };
     w.__dungeonFrames = (reset = false) => {
       if (reset) return void (frames = 0);
       const xs = Array.from(ours.subarray(0, Math.min(frames, FRAMES))).sort((a, b) => a - b);
@@ -429,6 +436,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       delete w.__dungeonTile;
       delete w.__dungeonMap;
       delete w.__dungeonFrames;
+      delete w.__dungeonFill;
     };
   }, [ready]);
 

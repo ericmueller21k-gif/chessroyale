@@ -348,6 +348,9 @@ void main() {
   gl_Position = toClip(mv, uNear + aColor.g * 0.02);
   // (Between the camera and the focus, and marked to be left out there: off the screen, whole.)
   if (aColor.r > 0.5 && dot(base.xy, uCut.xy) + uCut.w < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  // (Its foot past the fog's end: every pixel of it would be left out (gone(), GLOW_FS), so none is drawn. vDist is its foot's, the
+  // same at all four corners.)
+  if (vDist >= uFogSet.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
 /** (A fade is dithered against a 4 x 4 pattern: no blending, so no sorting, and the depth buffer holds.) */
@@ -367,7 +370,9 @@ varying float vAlpha;
 #endif
 ${LIT}
 void main() {
+  #ifndef NO_TEST
   if (gone()) discard;
+  #endif
   #if defined(OWN) && defined(SMOOTH)
   // (A figure (a pawn, a ride's frame): sharp by town/sharp.ts's one rule, SHARP_DOWN its define. Drawn at SHARP_DOWN of its pixels
   // or bigger, its nearest texel (level 0 is the magnifying filter's, nearest); smaller, filtered from its smaller copies. The GPU's own
@@ -393,7 +398,9 @@ void main() {
   if (t.a < 0.02 || t.a >= 0.9) discard;
   gl_FragColor = vec4(lit(t.rgb), t.a);
   #else
+  #ifndef NO_TEST
   if (t.a < SOLID) discard;
+  #endif
   #ifdef FADES
   if (vAlpha < dither4(gl_FragCoord.xy)) discard;
   #endif
@@ -1121,7 +1128,7 @@ const OVER_PRE = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquat
  * glows go before the smooth figures (Dec 8, the audit's section 6): they're static and behind or beside a pawn, so a pawn in front
  * of a lamp is blended over its glow, never lit through by it.
  */
-const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, stars: 5.3, skyPic: 5.6, flat: 6, soft: 7, halo: 8, glow: 9, spriteGlow: 10, smooth: 11, snow: 20, label: 30 } as const;
+const ORDER = { block: 1, solid: 1.5, sprite: 2, figure: 3, ground: 4, sky: 5, stars: 5.3, skyPic: 5.6, flat: 6, soft: 7, halo: 8, glow: 9, spriteGlow: 10, smooth: 11, snow: 20, label: 30 } as const;
 /** A mesh of the game's own standing with the static world in one copy of it, and the box on the ground it stands in. */
 interface Stand {
   mesh: THREE.Mesh;
@@ -1471,6 +1478,9 @@ export class Engine {
       // (A block is seen from outside only: its faces turned away are never drawn.)
       block: new THREE.ShaderMaterial({ name: "walls and roofs", vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow, uSunLit: u.uSunLit, uSunShade: u.uSunShade }, side: THREE.FrontSide, ...STANDS }),
       sprite: new THREE.ShaderMaterial({ name: "trees, hedges and lamps", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
+      // (A sprite marked `solid`, its picture opaque in every pixel: no alpha test, so the depth test drops its hidden pixels before
+      // they're shaded. Drawn before the others, nearest first like them.)
+      solid: new THREE.ShaderMaterial({ name: "solid sprites", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { NO_TEST: 1 }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
       // (The see-through pixels of the sprites that have any (a prop's soft shadow, a fountain's spray): blended, after the ground.)
       soft: new THREE.ShaderMaterial({ name: "soft shadows", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOFT: 1 }, uniforms: spriteU, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
@@ -1485,7 +1495,7 @@ export class Engine {
       geo.setAttribute("uv", new THREE.BufferAttribute(d.uv, 2));
       geo.setAttribute("aLayer", new THREE.BufferAttribute(d.layer, 1));
       geo.setAttribute("aColor", new THREE.BufferAttribute(d.color, 4, true));
-      const sprite = d.kind === "sprite" || d.kind === "soft" || d.kind === "spriteGlow";
+      const sprite = d.kind === "sprite" || d.kind === "solid" || d.kind === "soft" || d.kind === "spriteGlow";
       if (sprite || d.kind === "halo") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
       if (!sprite) geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
       geo.setIndex(new THREE.BufferAttribute(d.index, 1));

@@ -8977,9 +8977,10 @@ export const DUNGEON_TOKENS = {
   fogFar: 10,
   /**
    * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
-   * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here.
+   * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until
+   * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)
    */
-  woods: 4,
+  woods: 2,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
 } as const;
