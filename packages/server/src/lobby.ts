@@ -3944,6 +3944,10 @@ export class LobbyCore {
     }
     // Nobody can score: treat every pick as equal so the match can go on.
     console.log(`lobby ${this.r.code}: nobody scored round ${this.r.scoreRequest.key}: every pick scored the same`);
+    // (No device's numbers stand behind the round: the match pays as a solo game, as when the host scores one alone (scores). Before, a
+    // lone device that never answered had every round scored the same, its bots picking at random, and the match paid as checked: the
+    // follow-ups of #1453, Dec 17.)
+    this.unvouch("nobody scored a round: every pick scored the same");
     const boards: BoardScore[] = this.r.scoreRequest.jobs.map((j) => {
       const legal = legalMoves(j.fen);
       const botPicks = Object.fromEntries(j.bots.map((b) => [b.id, legal[Math.floor(this.rng() * legal.length)]!]));
@@ -4611,6 +4615,12 @@ export class LobbyCore {
       console.log(`judges: nobody could score job ${t.job.id} in ${this.r.code}`);
       this.jr.stats.fallback++;
       t.done = { board: this.equalBoard(t), how: "none" };
+      // (No device's numbers stand behind it. Where audits are due it fails closed for the devices given the job, as an answer used
+      // alone does (useAlone); else the match is unvouched, as a round nobody hosted is (scoreTimeout). Before, two accounts that never
+      // answered had every job scored the same and the match paid as checked: the follow-ups of #1453, Dec 17.)
+      const given = [...new Set(t.tried)];
+      if (this.auditsDue && given.length) this.unaudit(given, "nobody could score a job it was given");
+      else this.unvouch("nobody could score a job: every pick scored the same");
     }
   }
 

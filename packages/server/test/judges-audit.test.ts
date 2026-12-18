@@ -648,6 +648,28 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
     }
   });
 
+  it("nobody answers a job (the follow-ups of #1453): every pick scores the same, and it fails closed for the devices given it; in a friends' lobby the match is unvouched", async () => {
+    // (Before: two accounts, the lobby's only devices, that never answered had every job scored the same, their bots picking at random,
+    // and the match paid and ranked as checked.)
+    for (const friends of [false, true]) {
+      const L = ringMatch({ k: 2 });
+      if (friends) L.core.record.auto = undefined;
+      const [job] = await L.judgeNext(["p1", "p2"]);
+      expect(job!.judges.sort()).toEqual(["p1", "p2"]);
+      expect(L.core.record.unvouched).toBeUndefined();
+      L.advance(15_000 + 100);
+      expect(L.core.record.judges!.stats.fallback).toBe(1);
+      expect(L.serverAsks).toEqual([]);
+      if (friends) {
+        expect(L.core.record.unvouched).toBe("nobody could score a job: every pick scored the same");
+        expect(L.core.record.unaudited).toBeUndefined();
+      } else {
+        expect(L.core.record.unvouched).toBeUndefined();
+        for (const id of ["p1", "p2"]) expect(unauditedFor(L.core.record, id)).toBe("nobody could score a job it was given");
+      }
+    }
+  });
+
   it("N1: a two-of-three job's missed audit fails closed for the two that matched (the judge and the third device), not the one struck", async () => {
     const L = ringMatch({ k: 3, judges: { auditShare: 1 } });
     // (The day's checks spent: no audit can be made. Verdicts still can.)
