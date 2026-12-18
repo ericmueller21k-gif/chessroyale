@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:05 UTC
+- #1508 fix round done (9a49cf6). Body updated. Delta re-review: session_01JuCWRrWDaSnotRryoGEqbo (Opus xhigh).
+- fr done: claude/i18n-fr c6960a38 (core merged in). Its PR opens AFTER #1515 merges (body notes/pr-body-i18n-fr.md). 10 short keys are left in English because i18n.test.ts counts characters (a guard listed in eric.md). ASKED ERIC: may a key run longer in characters when the pixel guard measures its screen and it fits? (Back = Retour, Cancel = Annuler, Sign out = Déconnexion…)
+
 ## Dec 18, 03:00 UTC
 - Token maze: all of Eric's calls are in at d3e8631 (maze.ts ASCII with dead ends, snowbanks and ice, presents 58/14/14/14, extra life, snowman side boss raised to 1800, staircase walking, camera locked at step 3, pixel fog minimap, TokenMaze API for Duet). @perf phone: mean 1.51 ms, p95 3.80. Sent back: token defaults to null (Eric: unlimited for now); tray tokens at least 44 px; minimap reads as a dark box; note 277 → under 250 words. ASK ERIC: on phones the locked close view shows about 4 tiles each side, so a slide's far tiles glow off screen and can't be tapped.
 
