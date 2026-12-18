@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:34 UTC (real clock; the entries labeled 02:35 to 03:05 below were written before this, their labels ran ahead)
+- Check-in: CI still starved (main 9f117673 queued since 02:14; 36 runs queued, 3 running). Nothing merged: no PR has a finished green e2e but Duet's stills draft #1499.
+- Duet: minions draft #1513 (gingerbread-man, little-snowman, little-reindeer; snowman's roster id abominable-snowman). Answered in to-duet.md (0451b30e7): reuse existing king attacks, no new art; the maze places them (600 to 1200; snowman 1800); dark nose stays (red reads as Rudolph); no sounds yet; no server save yet; Duet confirms Santa with Eric. #1499 closes unmerged once Duet says its pictures are kept.
+- Token helper told: reword the "prototype beside the walking dungeon" line; TODO for the minion id swap after #1513.
+- Check-in re-armed for 03:15Z.
+
 ## Dec 18, 03:05 UTC
 - #1508 fix round done (9a49cf6). Body updated. Delta re-review: session_01JuCWRrWDaSnotRryoGEqbo (Opus xhigh).
 - fr done: claude/i18n-fr c6960a38 (core merged in). Its PR opens AFTER #1515 merges (body notes/pr-body-i18n-fr.md). 10 short keys are left in English because i18n.test.ts counts characters (a guard listed in eric.md). ASKED ERIC: may a key run longer in characters when the pixel guard measures its screen and it fits? (Back = Retour, Cancel = Annuler, Sign out = Déconnexion…)
