@@ -1096,9 +1096,10 @@ export async function quickTap(page: Page, x: number, y: number) {
 
 /**
  * What `__townAt` finds in the street town: a boss or a home (by its id), the Colosseum, a statue, a table, a bot (by its index), a player,
- * or a square (`[c, r]`: "tap-square", the point of it a tap reaches; "square", its middle).
+ * or a square (`[c, r]`: "tap-square", the point of it a tap reaches; "square", its middle); "shop" and "dungeon" (Dec 18: the west gate) take
+ * no id.
  */
-export type TownThing = "boss" | "home" | "coliseum" | "statue" | "table" | "bot" | "player" | "tap-square" | "square" | "shop";
+export type TownThing = "boss" | "home" | "coliseum" | "statue" | "table" | "bot" | "player" | "tap-square" | "square" | "shop" | "dungeon";
 /** A thing's id for `__townAt`: a home's or a boss's id, an index, a player's uid or a square. */
 export type TownId = string | number | readonly [number, number];
 

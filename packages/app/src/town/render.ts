@@ -54,7 +54,8 @@ import type { Baked } from "./baked.ts";
 import { Pictures, cutAfar } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
 import { BOSS_ART, SHEET_ANIMS, faceArt, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
-import { newPose, ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
+import type { GateDress } from "./dungeon-gate.ts";
+import { newPose, ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, DUNGEON_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
@@ -547,6 +548,8 @@ export type Hit =
   | { kind: "house"; home: Home }
   | { kind: "coliseum" }
   | { kind: "shop" }
+  /** (Dec 18) The west gate while the Holiday Dungeon is open (dungeon-gate.ts): its card. */
+  | { kind: "dungeon" }
   | { kind: "statue"; statue: Statue }
   | { kind: "table"; table: Table }
   | { kind: "boss"; boss: Boss }
@@ -1006,6 +1009,8 @@ export class Renderer {
     private readonly paint: Painter,
     private readonly town: Town,
     private readonly homes: readonly Home[],
+    /** (Dec 18) The west gate's dress this visit, decided once as the town page starts (dungeon-gate.ts `gateDress`): its pictures, and its card. */
+    readonly dress: GateDress = null,
   ) {
     this.ctx = paint.ctx;
     this.svc = new PictureService(paint);
@@ -1024,7 +1029,7 @@ export class Renderer {
     // and roof items of their own (sorted with everything else); a shed's and a hedge's drawn with their front.
     // (The town's art, Nov 28: its boxes and the character behind every frame cache, from the picture list's module, pictures.ts, which
     // the loading screen (`plan`) and the build's bake read too.)
-    const art = (this.art = makeTownArt(homes, town.bosses.map((bs) => bs.home.id)));
+    const art = (this.art = makeTownArt(homes, town.bosses.map((bs) => bs.home.id), dress));
     this.boxes = art.boxes;
     this.plans = this.boxes.map((b) => newPlan(b.box));
     // (Each box's footprint's squares: it shows when the rows let you see any of them, seen.ts.)
@@ -4429,10 +4434,11 @@ export class Renderer {
   }
 
   /** Where a card points: over a boss's head or a place's top (`i`: its index in the homes, then the Colosseum), on screen (false: not drawn this frame). */
-  anchor(kind: "boss" | "home" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
-    if (kind === "shop") {
-      // Over the shop's sign (the top of its front), or the box's top when its top is above it.
-      const it = SHOP_PLACE ? this.propItems[SHOP_PLACE.prop] : undefined;
+  anchor(kind: "boss" | "home" | "table" | "person" | "shop" | "dungeon", i: number, out: { x: number; y: number }): boolean {
+    if (kind === "shop" || kind === "dungeon") {
+      // Over the shop's sign (the top of its front), or the box's top when its top is above it. (The dungeon's gate: over its wall's top.)
+      const at = kind === "shop" ? SHOP_PLACE : DUNGEON_PLACE;
+      const it = at ? this.propItems[at.prop] : undefined;
       if (!it?.on) return false;
       out.x = it.fx;
       out.y = it.y0 - 4;
@@ -4483,16 +4489,18 @@ export class Renderer {
    * tap lands on it: if something nearer stands over that point (a boss in front of its home, a bot at the gate), the
    * first point of a grid over its picture that a tap would hit. False if it isn't drawn or none is clear. (For tests.)
    */
-  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
-    if (kind === "shop") {
-      // Its upper floors' middle, or off it either side or lower if someone stands in front of that.
-      const it = SHOP_PLACE ? this.propItems[SHOP_PLACE.prop] : undefined;
+  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop" | "dungeon", i: number, out: { x: number; y: number }): boolean {
+    if (kind === "shop" || kind === "dungeon") {
+      // Its upper floors' middle, or off it either side or lower if someone stands in front of that. (The dungeon's gate: its stones over
+      // and beside its arch, never the opening.)
+      const at = kind === "shop" ? SHOP_PLACE : DUNGEON_PLACE;
+      const it = at ? this.propItems[at.prop] : undefined;
       if (!it?.on || it.faded) return false;
-      for (const v of [0.4, 0.3, 0.55])
-        for (const u of [0.5, 0.3, 0.7]) {
+      for (const v of kind === "shop" ? [0.4, 0.3, 0.55] : [0.2, 0.12, 0.28])
+        for (const u of kind === "shop" ? [0.5, 0.3, 0.7] : [0.5, 0.25, 0.75, 0.06, 0.94]) {
           out.x = it.x0 + u * (it.x1 - it.x0);
           out.y = it.y0 + v * (it.y1 - it.y0);
-          if (this.clearAt(out.x, out.y, (h) => h?.kind === "shop")) return true;
+          if (this.clearAt(out.x, out.y, (h) => h?.kind === kind)) return true;
         }
       return false;
     }
@@ -4739,6 +4747,8 @@ export class Renderer {
         if (home) return { kind: "house", home };
         // (The shop's side or roof: the shop, Dec 2.)
         if (!b.home && SHOP_PLACE && b.lot === SHOP_PLACE.lot) return { kind: "shop" };
+        // (The dungeon's gate's side or top, while it's open: the gate, Dec 18.)
+        if (this.dress && DUNGEON_PLACE && b.lot === DUNGEON_PLACE.lot) return { kind: "dungeon" };
         overFront = true;
         continue;
       }
@@ -4757,6 +4767,8 @@ export class Renderer {
           if (this.propBox[it.i]?.kind === "ring") return { kind: "coliseum" };
           // (The shop's front, Dec 2: the shop.)
           if (it.i === SHOP_PLACE?.prop) return { kind: "shop" };
+          // (The west gate's front while the Holiday Dungeon is open, Dec 18: its card.)
+          if (this.dress && it.i === DUNGEON_PLACE?.prop) return { kind: "dungeon" };
           overFront = true;
         }
         continue;

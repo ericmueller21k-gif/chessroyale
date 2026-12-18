@@ -6,12 +6,13 @@
  * Colosseum and the park as small icons, you as the dot; no names. A tap on it or anywhere outside it closes it; a tap on a boss's
  * portrait or its home's block (Eric, Nov 11) closes it and walks you to that home, as a tap on the home in the town would; a tap on
  * the park's icon walks you to the park (Nov 27); the shop (Dec 17) is a block as the homes are, and on the large map the bar's shop bag
- * in a ring, a tap on it walking you to the shop's door (`onHome("shop")`).
+ * in a ring, a tap on it walking you to the shop's door (`onHome("shop")`). While the Holiday Dungeon is open (Dec 18, `dungeon`:
+ * dungeon-gate.ts) the large map marks its gate with a wreath in a ring, a tap on it walking you to the gate (`onHome("dungeon")`).
  * The map button in the town's icon row (TownChatTools) turns it off and on (per device; on by default). Street town only.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TOWN_FEEL } from "./feel.ts";
-import { MAP_BOX, MAP_DOTS, MAP_SHOP, MapDot, colosseumPoint, drawMap, mapHeight, mapOn, mapPoint, mapScale, onMapOn, parkPoint, shopPoint } from "./minimap.ts";
+import { MAP_BOX, MAP_DOTS, MAP_DUNGEON, MAP_SHOP, MapDot, colosseumPoint, drawMap, dungeonPoint, mapHeight, mapOn, mapPoint, mapScale, onMapOn, parkPoint, shopPoint } from "./minimap.ts";
 
 /** A home's portrait on the large map: where (in squares), its ring's color, and its face (the chip's: its boss's first idle frame). */
 export interface MapFace {
@@ -55,7 +56,7 @@ function picture(w: number): HTMLCanvasElement {
   return cv;
 }
 
-export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () => MapFace[]; onHome: (id: string) => void }) {
+export function TownMap({ hidden, faces, onHome, dungeon = false }: { hidden: boolean; faces: () => MapFace[]; onHome: (id: string) => void; dungeon?: boolean }) {
   const on = useMapOn();
   const [big, setBig] = useState(false);
   const [boxSize, setBoxSize] = useState<{ w: number; h: number; computer: boolean }>({ w: 0, h: 0, computer: false });
@@ -151,6 +152,8 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
   const col = (colosseumPoint(bs, pt), { ...pt });
   // (The shop's lot runs across the town's east-west seam: its bag is held inside the map's edge, whole.)
   const shop = (shopPoint(bs, pt), { x: Math.max(iconPx / 2, Math.min(bw - iconPx / 2, pt.x)), y: pt.y });
+  // (The Holiday Dungeon's gate, while it's open: a wreath on the map's top edge, west of the Colosseum's.)
+  const gate = dungeon && MAP_DUNGEON ? (dungeonPoint(bs, pt), { x: pt.x, y: pt.y + iconPx / 4 }) : null;
   // A tap closes the large map; on a boss's portrait or the park's icon or its home's block (within 2 squares of the home's middle, or the portrait's
   // reach if that's more), the nearest such home (or the park) is walked to.
   const tapBig = (e: MouseEvent) => {
@@ -162,7 +165,7 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
     const reach = Math.max(faceSize / 2, 2 * bs);
     let best: string | null = null;
     let bestD = reach;
-    for (const m of [...spots.map((m) => ({ id: m.face.id, x: m.x, y: m.y })), { id: "park", ...park }, ...(MAP_SHOP ? [{ id: "shop", ...shop }] : [])]) {
+    for (const m of [...spots.map((m) => ({ id: m.face.id, x: m.x, y: m.y })), { id: "park", ...park }, ...(MAP_SHOP ? [{ id: "shop", ...shop }] : []), ...(gate ? [{ id: "dungeon", ...gate }] : [])]) {
       const d = Math.hypot(m.x - x, m.y - y);
       if (d <= bestD) {
         best = m.id;
@@ -189,6 +192,7 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
             <ParkIcon x={park.x} y={park.y} size={iconPx} />
             <ColosseumIcon x={col.x} y={col.y} size={iconPx} />
             {MAP_SHOP && <ShopIcon x={shop.x} y={shop.y} size={iconPx} />}
+            {gate && <WreathIcon x={gate.x} y={gate.y} size={iconPx} />}
             <canvas class="tm-you" ref={bigYou} aria-hidden="true" />
           </div>
         </div>
@@ -233,6 +237,20 @@ function ShopIcon({ x, y, size }: { x: number; y: number; size: number }) {
       <circle cx="12" cy="12" r="11" fill="#f6f1e4" stroke="#1d5a45" stroke-width="1.5" />
       <path d="M6.5 9h11l-.8 9.2a.8.8 0 0 1-.8.7H8.1a.8.8 0 0 1-.8-.7z" fill="#2b7a5d" stroke="#1d5a45" stroke-width="1" stroke-linejoin="round" />
       <path d="M9.6 10.6V8.4a2.4 2.4 0 0 1 4.8 0v2.2" fill="none" stroke="#b98a2e" stroke-width="1.5" stroke-linecap="round" />
+    </svg>
+  );
+}
+
+/** The Holiday Dungeon's gate (Dec 18): a wreath with its bow, the gate's own in town (wall.ts `dress`), in a ring (no words). */
+function WreathIcon({ x, y, size }: { x: number; y: number; size: number }) {
+  return (
+    <svg class="tm-icon tm-dungeon" data-icon="dungeon" viewBox="0 0 24 24" width={size} height={size} style={{ left: `${x}px`, top: `${y}px` }} aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#f6f1e4" stroke="#1f5c2c" stroke-width="1.5" />
+      <circle cx="12" cy="11" r="5" fill="none" stroke="#2f7d3a" stroke-width="3.4" />
+      <circle cx="12" cy="11" r="5" fill="none" stroke="#58b560" stroke-width="1" stroke-dasharray="1.6 2.4" />
+      <path d="M9 7.2h.01M15.6 9.4h.01M8.2 12.6h.01" stroke="#d8453a" stroke-width="1.8" stroke-linecap="round" />
+      <path d="M12 16.3l-3.4-1.9v3.8zM12 16.3l3.4-1.9v3.8z" fill="#d8453a" stroke="#a52d27" stroke-width="0.6" stroke-linejoin="round" />
+      <circle cx="12" cy="16.3" r="1.1" fill="#a52d27" />
     </svg>
   );
 }
