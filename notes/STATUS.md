@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:58 UTC
+- MERGED #1495 Spring Crate #1 (1eadccb6; full suite 1452/0/0).
+- #1500 then conflicted with it (crates.ts, RewardBox, Crates.tsx, faq-content, handbook): director merged main in, keeping both crates (0e1d778f; typecheck clean, crates tests 48/48; handbook regenerated). Ride count stays 42. Full suite rerunning; merge on green 0 flaky.
+
 ## Dec 18, 02:52 UTC
 - #1500 full suite on b09ee69: profile.spec.ts:466 expected 41 rides, got 42 (Santa's Sleigh). Fixed by director (508542d5: count 42, comment); body lists the changed check. Full suite rerunning; merge on green 0 flaky, then open the locker PR.
 
