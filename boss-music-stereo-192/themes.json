@@ -1,0 +1,17 @@
+{
+  "pad": 0.5,
+  "note": "Play <intro> once at t0. Start <loop> at t0 + introSeconds from offset pad, looping between pad and pad + loopSeconds.",
+  "themes": {
+    "santa": {
+      "boss": "Santa",
+      "source": "scripts/reel/music/song_aq.py",
+      "intro": null,
+      "loop": "santa-loop",
+      "introSeconds": 0.0,
+      "loopSeconds": 170.1,
+      "bpm": 141.09347442680777,
+      "lufs": -16.7,
+      "peakDb": -1.1
+    }
+  }
+}
