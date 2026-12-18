@@ -1070,7 +1070,7 @@ the same soft piano (with one bass note a bar under it, on the bass, as all thro
   the second solo's when he wants it.
 
 
-## A winter song (Dec 18, song_aq.py): first go sent, no verdict yet; what it is for is his to say
+## A winter song (Dec 18, song_aq.py): APPROVED as Santa's theme, handed over
 
 Eric, with a write-up made with another assistant (a timeline of a reference track, "Late-90s Arctic Ambient Techno /
 Sci-Fi Synthwave", then a plan for one like it with every note named): "use this to build the song ... It's gotta be
@@ -1169,3 +1169,39 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   - The director's answer (Dec 18): Santa is built on the `claude/dungeon-santa` branches by another session it calls
     Duet, so it passed the files there to go into Santa's own PR (128 kbps, the `santa` entry in themes.json), and
     will check they are in when that PR comes up. The dungeon's walking music is to be handed over the same way.
+
+## The Holiday Dungeon's walking music (Dec 18): two versions sent, no verdict yet
+
+- **The brief.** Eric played a tune on a piano, sent the recordings to another assistant and sent its write-up:
+  "CRITICAL INSTRUCTION: This track is built directly on the user's ORIGINAL composition transcribed from their live
+  recordings. You MUST lock in the exact melody notes, phrasing, and parallel-octave hook" (136, A natural minor, a
+  horsehead fiddle, 48 bars in five sections, its chords and voicings). His words: "I just played poorly on the piano
+  ... like how for the Chess Town song, it's more of like a repeatable sort of ... it's not like boss upbeat music,
+  but it's a nice sound. And we want to still incorporate some of the themes of like the Christmas, like the silver
+  bells in a bit ... you try to follow the pattern here and you can add your own flavor to it."
+- **His tune is his to give**, so it is used note for note in both versions: three phrases and a hook in octaves
+  (PHRASE_1 to PHRASE_3 and HOOK in `song_ar.py`; `song_as.py` imports them). I have the tune only as the write-up
+  spells it, not his recordings: if a note is not what he played, the write-up has it wrong and he will hear it.
+- **Then, while the first was being built:** "build this version, but then honestly, just ... disregard a lot of it and
+  just use the sample like sounds that we've already been using for the other theme, and then just add on it my actual
+  ... a similar version, but with these other instruments. Or ... maybe we'll just like go for 2 versions ... this one
+  that you're building now, and then when you're done, take your own approach on it maybe and make it a different,
+  totally different." So two versions, both 2:49 (169.344 s), every sample computed:
+  - **A, `song_ar.py`: the plan.** His tune on a computed horsehead fiddle (one bow stroke through each run of joined
+    notes, slides, vibrato on long notes; two an octave apart for the hook), the plan's chords, sections and bass
+    notes, over Santa's song's cold turned down to walk to (a soft kit, no crash, no fast arpeggio). Mine: the 48
+    bars are played twice, the second time with silver bells (his first phrase alone, answers in the tune's rests,
+    the plan's four-note answer), and a cello under the tune.
+  - **B, `song_as.py`: my own approach.** His tune only; nothing else of the plan. The voices of Santa's theme take
+    turns with it (music box, crystal bell, celesta, silver bells) over the glass pad, a wooden glockenspiel walking
+    through each chord in 8ths, a round bass, a soft heartbeat with a wood block on 3 and sleigh bells: no fiddle, no
+    kit, no snare. My own chords, a middle tune of mine on a low celesta, and near the end his first and third
+    phrases together (the third is the first a fifth lower, so they move as one).
+- **Measured, not heard.** Both -16.0 LUFS; peaks -1.6 (A) and -1.3 dBFS (B); loop points clean (the jump across the
+  joint is under the largest step either side of it: 0.015 against 0.074, 0.003 against 0.055). A: the fiddle -20.9
+  dB RMS in the tune and -19.7 in the hook (it came out of the first render 8 dB too quiet), bass -23, kick -26,
+  snare -29, pad -28.5, the silver bells -22 to -28. B: the leads -21 to -23 (music box -21.1, crystal bell -21.3,
+  celesta -20.8), bass -23 to -25, the heartbeat -26, the wooden bars -27.6, the wood block -34, sleigh bells -36.
+  What I can't judge: whether the fiddle reads as a fiddle; whether B's middle tune sits well with his; which he likes.
+- **Not done until he picks:** the handover. The director asked for the dungeon's music "the same way" as Santa's; the
+  id for it is the director's to give.
