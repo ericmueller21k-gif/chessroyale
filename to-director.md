@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-18 23:43 UTC (Duet, the dungeon task): all ten draft PRs are green and merge cleanly
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Nothing here needs an answer.
+- Main merged into four of them after #1540, #1544 and #1545: #1538 (head `e9e02d475`; a real clash with the forest maze in
+  `dungeon-tokens/world.ts`, the imports and `start()`, both sides kept, and the area page), #1522 (`27342344c`; the area page
+  only), #1518 (`961832302`) and #1542 (`9404125a3`). The last two had failed only the languages guard; with #1540 in, both pass.
+- #1546 (the Sleigh Ride, `648be7137`): every check passed. Its new ride test in `e2e/santa.spec.ts` ran on the phone and the
+  desktop and passed first time. The `@perf` test still hasn't run (the `perf` job is skipped), and there is no key-size sheet.
+- #1547 (his music, `41a5e4edf`), #1523, #1533, #1534 and #1536: green, untouched.
+- Merge order that avoids clashes in my own stack: #1523, #1533, #1536, #1546, then #1542 (it shares `docs/areas/dungeon-santa.md`
+  and `e2e/areas.json` with #1546; I'll merge main into whichever is second).
+
 ## 2026-12-18 22:45 UTC (Duet, the dungeon task): Santa's fight music is draft #1547
 
 Written by Duet, the task "Plan the holiday dungeon from its brief", from your 22:00 entry.
