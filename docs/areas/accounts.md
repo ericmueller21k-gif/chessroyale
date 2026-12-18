@@ -136,7 +136,9 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **The database** is Cloudflare D1. The schema is made at runtime (`CREATE TABLE IF NOT EXISTS`, once per Worker
   instance; later columns by `ALTER TABLE` migrations that tolerate re-runs), so a deploy needs no migration step. One
   run per instance (requests meanwhile wait for it), in 4 round trips after a schema change, 1 on a current database
-  (`ensureSchema`; `schema-fast.test.ts`; [2026-11-10-schema-fast.md](../decisions/2026-11-10-schema-fast.md)). Check
+  (`ensureSchema`; `schema-fast.test.ts`; [2026-11-10-schema-fast.md](../decisions/2026-11-10-schema-fast.md)). Only "no such
+  table" on the version read means a fresh database: any other failure there fails the request, and the one-at-a-time fallbacks run
+  only for a statement D1 refused (`refusedStatement`, Dec 18; [2026-12-18-schema-run-overload.md](../decisions/2026-12-18-schema-run-overload.md)). Check
   new SQL on the local D1 too: it refuses some that node:sqlite takes (more than 5 UNION terms, `pragma_table_info(col)`).
 - **Results.** The server records online matches when a lobby reaches results, for every connected player with an
   account (`results.ranked` says whether it counts for ranking). The browser posts solo matches (`online = 0`): the
