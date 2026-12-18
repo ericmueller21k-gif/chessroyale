@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 06:40Z: main green on #1520; 14 merged; new PRs open
+- Main's run on c1db6054: 1459/0/0. Merged (06:25Z): #1483 #1485 #1505 #1506 #1507 #1509 #1514 #1515 #1519 #1504 #1500 #1508 #1468 #1521.
+  Flaky outside the diff, merged per the standing call: squads-play:172 (#1505), boss-powers:158 (#1509), crowd.spec:117 (#1500 AND #1508: twice, a real flake from #1490's Crowd chat box era; follow-up to fix at its cause).
+- Conflicts resolved and pushed for fresh runs: #1503 two-boards 81a7de83 (App.tsx core import, both names); #1511 maze 081f0072 (startSolo takes both the dungeon's minion and Solo's party; areas.json both areas).
+- #1513 minions: head 1807a361 (main merged in by its author); run in progress; merge on green.
+- Opened: #1524 locker not-tradeable (full-e2e), #1525 judge top-up (full-e2e; note trimmed to 247 words; keeps `!lone || !trusted`), languages #1526 cyrillic-font, #1527 ru, #1528 es, #1529 de, #1530 pt-BR, #1531 fr. The languages still leave keys in English pending Eric's length-rule answer.
+- Still held for Eric: #1478, #1492 (guard test town-leave.spec:236).
+
 ## 05:20Z: #1520 merged (main's fix for #1490's red)
 - #1520 green 349/0/0; merged as c1db6054. Main's run 50230835529 on it is queued; the old red main run (f95738c6) cancelled.
 - Merged main into #1508 (4ae7a18c), #1511 (5c1896a4), #1516 (92d11572), #1468 (73b7bd5d) for fresh runs.
