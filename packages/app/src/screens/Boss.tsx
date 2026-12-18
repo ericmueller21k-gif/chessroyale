@@ -1,3 +1,4 @@
+import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
 import { KING_ATTACK, MOO_BEATS, SNACK, bossIntroTimeline, openingSceneMs, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
@@ -110,7 +111,8 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
   const atFeet = useMedia(SIDES) && char && !!bossUi(boss)?.sideProp;
   return (
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
-    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px` }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
+    // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)
+    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px` }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
       {char && <BossCharacter match={match!} place="bar" />}
       <span class={`boss-icon${char ? " boss-icon-face" : ""}`} aria-hidden="true">
         <BossFace boss={boss} live />
@@ -614,6 +616,8 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {/* (The queen banners are silent: Eric, Oct 11, the gasp sounded wrong; it was deleted on Dec 3.) */}
             {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="QUEEN SLAIN!" sub={`You take ${bossInText(boss.name)}'s queen`} ms={bossBannerMs()} />}
             {queenBanner?.kind === "down" && <FightBanner key={queenBanner.key} tone="boss" face={<BossFace boss={mover} />} text="QUEEN DOWN!" sub={`${bossInText(mover.name, true)} takes your queen`} ms={bossBannerMs()} />}
+            {/* (Match challenges, Dec 18: the intro over the board once the battle can be played, then the tab above its corner.) */}
+            {match.challenges && <MatchChallenges tracker={match.challenges} ready={!intro && !loading} />}
             {loading && <BrainLoading match={match} boss={boss} />}
             {showCard && (
               // (After the loading step, whose card it takes over from: no entrance, so the board doesn't blink between.)

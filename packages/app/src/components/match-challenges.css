@@ -1,0 +1,301 @@
+/* Match challenges (Eric, Dec 18; components/MatchChallenges.tsx; docs/areas/match-challenges.md). All of it is drawn over the screen
+   (absolute, inside the board's wrap): nothing here takes room, so nothing around it moves. */
+
+/* The tab: above the board's top-right corner, on the board's edge, never over a square. Its list opens down over the board's corner
+   (a tap, or a challenge just done) and closes again. */
+.mc-box {
+  position: absolute;
+  /* (At the squares' right edge: the wrap can be a few pixels wider than the board it draws, --board-size.) */
+  right: calc(100% - var(--board-size, 100%));
+  bottom: calc(100% + var(--timer-bar-h, 0px) + 4px);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+}
+/* The boss bar keeps the tab's room at its bottom right for the whole battle: a boss's prop there (Babur's pump, Hollow's bulbs,
+   Chub & Chirp's counts) sits clear of it, never under it. */
+.boss-bar.mc-room .boss-prop {
+  margin-right: 62px;
+}
+/* (A phone's bar, taller with the boss standing in it: the room comes off the slot's bottom instead, so a prop's row of counts
+   keeps its width.) */
+@media (max-width: 899px), (max-height: 599px) {
+  .boss-bar.has-char.mc-room .boss-prop {
+    margin-right: 0;
+    margin-bottom: 30px;
+  }
+}
+.mc-tab {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 64px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+.mc-box.open .mc-tab {
+  border-color: var(--accent);
+}
+/* (During the intro the tab waits, dimmed: the cards fly into it.) */
+.mc-box[data-intro] .mc-tab {
+  opacity: 0.55;
+}
+.mc-count {
+  font-variant-numeric: tabular-nums;
+}
+.mc-box > .mc-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(300px, 86cqw);
+  pointer-events: auto;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+/* (Opened by itself for a check: it never takes a tap meant for the board under it.) */
+.mc-box.auto > .mc-list {
+  pointer-events: none;
+}
+.mc-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  text-align: left;
+}
+.mc-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 6px 10px;
+}
+.mc-row + .mc-row {
+  border-top: 1px solid var(--line);
+}
+.mc-row-text {
+  display: grid;
+  min-width: 0;
+}
+.mc-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.must .mc-tag {
+  color: var(--accent);
+}
+.mc-words {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.mc-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mc-progress {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* The mark: an empty ring, a check when done, a cross when missed. */
+.mc-mark {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.mc-row.done .mc-mark {
+  border-color: var(--good);
+  background: var(--good);
+}
+.mc-row.done .mc-mark::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.mc-row.failed .mc-mark::before,
+.mc-row.failed .mc-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 2px;
+  background: var(--muted);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.mc-row.failed .mc-mark::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+.mc-row.failed .mc-words {
+  color: var(--muted);
+}
+.mc-row.fresh .mc-mark {
+  animation: mc-check 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.mc-row.fresh {
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+}
+@keyframes mc-check {
+  from {
+    transform: scale(0.2);
+  }
+}
+
+/* A reward: the piece's own picture and its count. */
+.mc-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.mc-piece {
+  width: 20px;
+  height: 20px;
+}
+.mc-piece piece {
+  width: 100%;
+  height: 100%;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+
+/* The intro: over the board, the three one at a time, each sliding in, holding and flying into the tab at the corner. Never takes a tap. */
+.mc-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  overflow: visible;
+}
+.mc-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  width: 78cqw;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  animation-name: mc-card;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.mc-card.must {
+  border-color: var(--accent);
+}
+.mc-card .mc-tag {
+  font-size: 12px;
+}
+.mc-card .mc-words {
+  font-size: clamp(16px, 6cqw, 24px);
+  font-weight: 800;
+}
+.mc-card .mc-reward {
+  font-size: 15px;
+}
+.mc-card .mc-piece {
+  width: 28px;
+  height: 28px;
+}
+@keyframes mc-card {
+  0% {
+    transform: translate(-50%, -50%) translateX(-70cqw);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
+  72% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(40cqw, -56cqw) scale(0.12);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-card {
+    animation-name: mc-card-still;
+  }
+  @keyframes mc-card-still {
+    0%,
+    100% {
+      transform: translate(-50%, -50%);
+      opacity: 0;
+    }
+    10%,
+    85% {
+      transform: translate(-50%, -50%);
+      opacity: 1;
+    }
+  }
+}
+
+/* The result screen's card: the end screen's width (--es-col, as every box there: Eric, Dec 13). */
+.mc-result {
+  box-sizing: border-box;
+  width: min(var(--es-col, 340px), 100%);
+  margin: 0 auto 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.mc-result-title {
+  padding: 8px 12px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-align: center;
+}
+.mc-earned {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+}
