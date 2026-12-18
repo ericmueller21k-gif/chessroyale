@@ -200,3 +200,65 @@ export function paintBang(dpr: number): HTMLCanvasElement {
   g.fillText("!", s / 2, s / 2 + dpr);
   return cv;
 }
+
+/** A piece of a picture (pixels from the picture's top left) and whether every pixel of it is opaque. */
+export interface Piece {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  solid: boolean;
+}
+/** A band's solid middle must be at least this share of its width; a band is at most this tall (pixels). */
+const CORE_SHARE = 0.6;
+const BAND_MOST = 40;
+/**
+ * A tree's picture cut into pieces (Dec 18; Eric: "if somehow it's rendering all these trees as separate things, that's just going to be
+ * horrendous on performance"): bands down the picture, each its solid middle (every pixel opaque) and the two see-through strips at its
+ * sides. A band grows down while its middle stays `CORE_SHARE` of its width (measured Dec 18: narrower bands cut more alpha-tested
+ * pixels but cost more triangles than they save). The middles are drawn with no alpha test, so the GPU skips their hidden pixels; only
+ * the sides are alpha-tested. A row's middle is its first run of opaque pixels; its outline reaches its last. The side strips reach one
+ * pixel into the middle, so no seam can open between them.
+ */
+export function piecesOf(page: HTMLCanvasElement, pic: Pic): Piece[] {
+  const a = page.getContext("2d", { willReadFrequently: true })!.getImageData(pic.x, pic.y, pic.w, pic.h).data;
+  const solid = (x: number, y: number) => a[(y * pic.w + x) * 4 + 3]! >= 230;
+  /** A row's outline [l, r) and its first opaque run [l, m). */
+  const row = (y: number): [number, number, number] => {
+    let l = 0;
+    while (l < pic.w && !solid(l, y)) l++;
+    let m = l;
+    while (m < pic.w && solid(m, y)) m++;
+    let r = pic.w;
+    while (r > m && !solid(r - 1, y)) r--;
+    return [l, Math.max(m, r), m];
+  };
+  const out: Piece[] = [];
+  let y = 0;
+  while (y < pic.h) {
+    let [L, R, cr] = row(y);
+    // (A row with nothing in it: not drawn.)
+    if (L >= R && ++y) continue;
+    let cl = L;
+    let y1 = y + 1;
+    while (y1 < pic.h && y1 - y < BAND_MOST) {
+      const [l, r, m] = row(y1);
+      const nl = Math.max(cl, l);
+      const nr = Math.min(cr, m);
+      const nL = Math.min(L, l);
+      const nR = Math.max(R, r);
+      if (l >= r || nr - nl < CORE_SHARE * (nR - nL)) break;
+      [L, R, cl, cr] = [nL, nR, nl, nr];
+      y1++;
+    }
+    const h = y1 - y;
+    if (cr - cl < 2) out.push({ x: L, y, w: R - L, h, solid: false });
+    else {
+      out.push({ x: cl, y, w: cr - cl, h, solid: true });
+      if (cl > L) out.push({ x: L, y, w: cl + 1 - L, h, solid: false });
+      if (R > cr) out.push({ x: cr - 1, y, w: R - cr + 1, h, solid: false });
+    }
+    y = y1;
+  }
+  return out;
+}

@@ -113,6 +113,11 @@ export interface Sprite {
   pic: Pic;
   /** Left out while it stands between the camera and the focus (a tree in front of you). */
   cut?: boolean;
+  /**
+   * Its picture is opaque in every pixel (the solid middle of a tree's crown): drawn with no alpha test, so the depth test can drop its
+   * hidden pixels before they're shaded (a shader that may discard a pixel loses that on most GPUs). Never see-through, never soft.
+   */
+  solid?: boolean;
   glows?: readonly Glow[];
   /** Its picture's pixels a square (for its glows' places). */
   px?: number;
