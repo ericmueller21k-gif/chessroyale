@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:35 UTC
+- #1509 review: 1 should-fix (a beat's line picked but unsaid, e.g. quiet power moments, still updates lastOf, so a repeat gets through), nits (tips, funhouse/poof pickers, cache key, reset tests). Fix round session_01JuCWRt7aMSyUjTzd15Mbj9 (Opus high), boss lane: no second review.
+- Characters lane hour: PR #1512 (claude/characters-hour cb3457d; Wrangler's move animation). Gif sent to Eric. Review session_01JuCWRuG9a4jZXCVREJLrSX (Opus medium). Helper archived. Its report: stale.test serverBuild ('another' vs null) failed locally on clean main too (likely local env; check whether main's `check` shows it).
+- Token helper: tokens stay unlimited by default (counts in settings, null).
+
 ## Dec 18, 02:30 UTC
 - #1505 review: 0 blockers, 2 should-fix (trigger catch swallows overloads; staging.sh down counts any non-answer as gone), nits. Fix round session_01JuCWRtVicmBTBBMvz2ArSa (Opus xhigh). Then delta re-review.
 - Engine lane hour: PR #1510 (claude/engine-search-budget; docs and report only, light). Findings: engine-1 queue peaks at 120-135% in the first UTC hour at 1,000 players; FALLBACK GAP: a spent or silent server leaves lobby close calls unchecked (the host doesn't re-check), which unfairly cuts top-quarter players 4.6x as often. QUEUE step 1b (mend the host's fallback, lobby.ts/lobby-do) after #1508 merges, Opus xhigh, full lane. Fix .claude/agents/engine.md's "host re-checks" line (mine). Eric's calls asked: ENGINE_DAILY_SEARCHES 3,000-6,000 at launch (+$5.40/mo); billing alert $20 → ~$150; standard-3 later.
