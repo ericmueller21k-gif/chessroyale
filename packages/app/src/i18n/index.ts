@@ -93,6 +93,11 @@ export function fill(text: string, vars?: Record<string, string | number>): stri
   return vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : text;
 }
 
+/** The English text for `key`, whatever the language shown (the measure a longer translation is fitted to: components/Fit.tsx). */
+export function english(key: Key, vars?: Record<string, string | number>): string {
+  return fill(en[key], vars);
+}
+
 /** The shown language's text for `key`, else the English. */
 export function t(key: Key, vars?: Record<string, string | number>): string {
   return fill(table[key] || en[key], vars);

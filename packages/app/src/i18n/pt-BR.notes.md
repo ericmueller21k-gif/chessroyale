@@ -72,11 +72,10 @@ string was measured in the game's font against its English, and Settings and the
 languages: no text element in pt-BR is wider or taller than its English one, or wraps onto more lines. That's why "Play with friends"
 is "Jogar em grupo" and three Settings explanations were cut down.
 
-## Keys left out (they show the English)
+## Once left out, now in (Dec 18)
 
-The core's unit check (packages/app/test/i18n.test.ts) fails any string with more characters than its English, even where the
-render check shows it fits. These labels have no Portuguese word that short, so they're left out and the English shows. If the
-director lets the render check decide for short labels, put these back:
+Until Dec 18 the core's unit check failed any string with more characters than its English, so these showed the English. Eric's Dec 18
+rule lets a translation run longer as long as no box grows (docs/rules/eric.md), and the screen check passes with them, so they're in:
 
 | Key | English | pt-BR | Characters |
 |---|---|---|---|
