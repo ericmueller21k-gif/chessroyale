@@ -9,3 +9,9 @@ dock asking for a board). Drawn over a real Boss alone screenshot of each size; 
 - **Option B** (`two-boards-mockup-B.png`, recommended): on phones the two boards also take the boss bar's room (no single boss to show:
   each board has its own portrait) and the dock's spare height (the dock at its least: its status row and the God King's row with your
   pawn). Squares: 25 px, 36 px, 50 px. A computer is about the same either way.
+
+## The built screen
+
+`two-boards-key-sizes.png`: the screen as built (branch claude/two-boards), at every key size (`scripts/key-sizes.mjs`'s list), with the
+God King's board pick showing: both boards glowing, the dock asking "Tap the board he plays on." Option B as built: squares of 28 px at
+360 x 640, 37 px at 390 x 844 and 48 px at 1440 x 900.
