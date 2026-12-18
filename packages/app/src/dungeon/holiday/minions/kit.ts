@@ -3,7 +3,9 @@
  * keys, rounds lit from the top left, and frames made of a few canvases stacked back to front, each cut out from the one behind by
  * the sprite kit's own 1-pixel outline (packages/app/src/characters/sprite.ts).
  */
-import type { Frame, Layer, Part } from "../../../characters/sprite.ts";
+import { KING_ATTACK } from "@chessroyale/chess";
+import type { Anim, Frame, Layer, Part, Speck } from "../../../characters/sprite.ts";
+import { lazyAnim } from "../../../characters/sprite.ts";
 
 export type Cv = string[][];
 
@@ -14,8 +16,11 @@ export interface Kit {
   oval: (c: Cv, cx: number, cy: number, rx: number, ry: number, key: (u: number, v: number) => string | null) => void;
   box: (c: Cv, x0: number, y0: number, x1: number, y1: number, k: string) => void;
   line: (c: Cv, x0: number, y0: number, x1: number, y1: number, k: string) => void;
-  /** A frame of canvases, back to front. A canvas drawn before (the same pixels) is the same part. */
-  frame: (cvs: readonly (Cv | { cv: Cv; outline: false })[], ms: number, extra?: Partial<Frame>) => Frame;
+  /**
+   * A frame of canvases, back to front. A canvas drawn before (the same pixels) is the same part. `as` names its part (the head, so a
+   * test can find it: `as: "head"` makes "head12").
+   */
+  frame: (cvs: readonly (Cv | { cv: Cv; outline?: false; as?: string })[], ms: number, extra?: Partial<Frame>) => Frame;
   parts: Record<string, Part>;
 }
 
@@ -48,12 +53,13 @@ export function kit(W: number, H: number): Kit {
   const frame: Kit["frame"] = (cvs, ms, extra = {}) => {
     const layers: Layer[] = cvs.map((it) => {
       const c = Array.isArray(it) ? it : it.cv;
-      const outline = Array.isArray(it);
+      const outline = Array.isArray(it) || it.outline !== false;
+      const as = Array.isArray(it) ? undefined : it.as;
       const grid = c.map((row) => row.join(""));
-      const key = (outline ? "o" : "n") + grid.join("\n");
+      const key = `${as ?? ""}${outline ? "o" : "n"}${grid.join("\n")}`;
       let name = byPixels.get(key);
       if (!name) {
-        name = `p${byPixels.size}`;
+        name = `${as ?? "p"}${byPixels.size}`;
         byPixels.set(key, name);
         parts[name] = outline ? { grid } : { grid, outline: false };
       }
@@ -71,3 +77,37 @@ export const lit =
     const t = u * 0.7 + v;
     return t < at[0] ? hi : t < at[1] ? mid : lo;
   };
+
+/** A frame in a bigger frame: every layer moved by (dx, dy), with specks in the bigger frame's own pixels. */
+export const moved = (f: Frame, dx: number, dy: number, specks?: readonly Speck[]): Frame => ({
+  ...f,
+  layers: f.layers.map((l) => ({ ...l, x: l.x + dx, y: l.y + dy })),
+  ...(specks?.length ? { specks: [...specks] } : {}),
+});
+
+/** A frame once its time is known. */
+export type Timed = (ms: number) => Frame;
+
+/**
+ * A minion's attack on a king, on the shared beats (KING_ATTACK, packages/chess/src/boss-timing.ts), made the first time it's read:
+ * an empty frame, it comes in (three frames, there by `landAt`), settles, then lands a hit on each of the ten beats (`beat(i)`: the
+ * frames of one beat, the first the hit; their shares of the beat), a last pose, and it leaves (three frames), ending empty. It lasts
+ * `KING_ATTACK.ms` exactly.
+ */
+export function attackOnBeats(a: { arrive: readonly [Timed, Timed, Timed]; settle: Timed; beat: (i: number) => readonly (readonly [Timed, number])[]; done: Timed; leave: readonly [Timed, Timed, Timed] }): Anim {
+  return lazyAnim(() => {
+    const A = KING_ATTACK;
+    const frames: Frame[] = [{ ms: 100, layers: [] }, a.arrive[0](120), a.arrive[1](120), a.arrive[2](A.landAt - 340), a.settle(A.lashAt - A.landAt)];
+    for (let i = 0; i < A.lashes; i++) {
+      const parts = a.beat(i);
+      let left: number = A.lashEveryMs;
+      parts.forEach(([f, share], n) => {
+        const ms = n === parts.length - 1 ? left : Math.round(A.lashEveryMs * share);
+        left -= ms;
+        frames.push(f(ms));
+      });
+    }
+    frames.push(a.done(A.leaveAt - (A.lashAt + A.lashes * A.lashEveryMs)), a.leave[0](150), a.leave[1](110), a.leave[2](A.ms - A.leaveAt - 310), { ms: 50, layers: [] });
+    return { loop: false, frames };
+  });
+}

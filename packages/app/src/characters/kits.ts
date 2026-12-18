@@ -1411,7 +1411,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     // it. The God King's save and the loss screen.
     kingAttack: { ch: STRANGER_ATTACK, anim: "kingAttack", perSquare: 56, stand: 0.8, hit: cutItem },
   },
-  // The holiday dungeon's minions (dungeon/holiday/kits.ts): a figure, lines and a portrait each, no powers and no attack of its own.
+  // The holiday dungeon's minions (dungeon/holiday/kits.ts): a figure, lines, a portrait and its own small attack on a king each, no powers.
   ...HOLIDAY_MINION_KITS,
 };
 

@@ -8,10 +8,11 @@
  * - `idle`, `thinking`, `smug`, `rattled`, `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check`, `defeat` play once (his
  *   defeat holds its last frame: he melts into a low heap, his hat over his eyes).
  * - `spot` (once): he sees you in the dungeon: his twig arms go up and his hat jumps.
+ * - His attack on a king (`LITTLE_SNOWMAN_ATTACK`, at the end): a snowball fight, from these same poses.
  */
-import type { Anim, Character } from "../../../characters/sprite.ts";
+import type { Anim, Character, Speck } from "../../../characters/sprite.ts";
 import { lazyAnim } from "../../../characters/sprite.ts";
-import { kit, lit, type Cv } from "./kit.ts";
+import { attackOnBeats, kit, lit, moved, type Cv, type Timed } from "./kit.ts";
 
 const W = 40;
 const H = 44;
@@ -188,3 +189,54 @@ export const MINION_LITTLE_SNOWMAN: Character = {
 
 /** The part of him a portrait shows (his hat, head and scarf), in frame pixels. */
 export const LITTLE_SNOWMAN_PORTRAIT = { x: 7, y: 4, w: 26, h: 26 } as const;
+
+// ---- His attack on a king (dungeon/holiday/kits.ts: his kit's `kingAttack`; the director, Dec 18: his own poses on the shared beats,
+// nothing redrawn). He pops up out of the snow beside the king, as in his entrance, and throws ten snowballs, one a beat, at the king's
+// head and then lower by turns (the board bursts each on the king's square: `snowItem`); then he tips his hat and melts back down.
+// The king to our right, where he faces; the board mirrors him when the king is on his left.
+
+/** Where he stands from the king: frame pixels to a square, squares off. */
+export const SNOWMAN_ATTACK_PER_SQUARE = 28;
+export const SNOWMAN_ATTACK_STAND = 1.15;
+/** Room on the right for a snowball's flight to the king. */
+const A_REACH = 18;
+/** His head's canvas among `draw`'s, named so the facing test finds his face (king-attack.test.ts). */
+const A_HEAD = 2;
+/** The middle of a snowball on the king: a little past the king's middle, at its head or lower. */
+const A_KING_X = FX + Math.round(SNOWMAN_ATTACK_STAND * SNOWMAN_ATTACK_PER_SQUARE) + 2;
+const A_KING_Y = (i: number) => FY - (i % 2 ? 12 : 21);
+/** His throwing hand: the tip of his near twig, his arms up. */
+const A_HAND: readonly [number, number] = [FX + 16, FY - 22];
+
+/** A snowball, five pixels across, lit from the top left, in his own snow and outline. */
+function snowball(x: number, y: number): Speck[] {
+  const rows = [".kkk.", "kWwsk", "kwwsk", "kssSk", ".kkk."];
+  return rows.flatMap((row, dy) => [...row].flatMap((k, dx): Speck[] => (k === "." ? [] : [[x - 2 + dx, y - 2 + dy, k]])));
+}
+/** The snowball halfway to the king, a little above its line. */
+const flying = (i: number): Speck[] => snowball(Math.round((A_HAND[0] + A_KING_X) / 2), Math.round((A_HAND[1] + A_KING_Y(i)) / 2) - 4);
+const a = (p: Pose, specks?: Speck[]): Timed => (ms) => moved(K.frame(draw(p).map((c, i) => (i === A_HEAD ? { cv: c, as: "head" } : c)), ms), 0, 0, specks);
+
+const kingAttack: Anim = attackOnBeats({
+  arrive: [a({ melt: 6, hat: -2, arms: -3 }), a({ melt: 4, hat: -1, arms: -1, eyes: "blink" }), a({ melt: 2, eyes: "wide", mouth: "o" })],
+  settle: a({ arms: 4, hat: 1, mouth: "grin" }, flying(0)),
+  beat: (i) => [
+    [a({ arms: 5, hat: 2, swing: 2, mouth: "grin", eyes: "happy" }, snowball(A_KING_X, A_KING_Y(i))), 0.35],
+    [a({ arms: 1, bob: 1, mouth: "grin" }), 0.3],
+    [i < 9 ? a({ arms: 4, hat: 1, mouth: "grin" }, flying(i + 1)) : a({ arms: 2, mouth: "grin" }), 0.35],
+  ],
+  done: a({ hat: 3, arms: 4, mouth: "grin", eyes: "happy" }),
+  leave: [a({ melt: 2, mouth: "grin" }), a({ melt: 4, hat: -1, arms: -1, eyes: "blink" }), a({ melt: 6, hat: -2, arms: -3, eyes: "blink" })],
+});
+
+/**
+ * The little snowman for his attack on a king: the same drawing, parts and palette, in a frame `A_REACH` wider on the right (his
+ * snowballs' flight). Its `idle`, one still, is for the preview.
+ */
+export const LITTLE_SNOWMAN_ATTACK: Character = {
+  ...MINION_LITTLE_SNOWMAN,
+  id: "minion-little-snowman-attack",
+  name: "Little Snowman (his attack)",
+  w: W + A_REACH,
+  anims: { idle: lazyAnim(() => ({ loop: true, frames: [a({})(1000)] })), kingAttack },
+};

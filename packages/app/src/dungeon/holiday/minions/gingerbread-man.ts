@@ -8,10 +8,11 @@
  * - `idle`, `thinking`, `smug`, `rattled`, `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check`, `defeat` play once (his
  *   defeat holds its last frame: he sits down in a heap of crumbs).
  * - `spot` (once): he sees you in the dungeon, a hop with his arms up (the "!" is the dungeon's, not his).
+ * - His attack on a king (`GINGERBREAD_MAN_ATTACK`, at the end): a game of tag, from these same poses.
  */
 import type { Anim, Character } from "../../../characters/sprite.ts";
 import { lazyAnim } from "../../../characters/sprite.ts";
-import { kit, lit, type Cv } from "./kit.ts";
+import { attackOnBeats, kit, lit, moved, type Cv, type Timed } from "./kit.ts";
 
 const W = 40;
 const H = 44;
@@ -204,3 +205,45 @@ export const MINION_GINGERBREAD_MAN: Character = {
 
 /** The part of him a portrait shows (his head, holly and bow tie), in frame pixels. */
 export const GINGERBREAD_MAN_PORTRAIT = { x: 7, y: 4, w: 26, h: 24 } as const;
+
+// ---- His attack on a king (dungeon/holiday/kits.ts: his kit's `kingAttack`; the director, Dec 18: his own poses on the shared beats,
+// nothing redrawn). He runs in, three hops as in his entrance, and tags the king ten times, one a beat: a hop at the king with his
+// arms up, his near hand on it, then a step back (the board bursts crumbs off the king's square each time: `crumbItem`); then he
+// waves and runs off the way he came. The king to our right; the board mirrors him when the king is on his left.
+
+/** Where he stands from the king: frame pixels to a square, squares off. */
+export const GINGERBREAD_MAN_ATTACK_PER_SQUARE = 28;
+export const GINGERBREAD_MAN_ATTACK_STAND = 0.9;
+/** Room on the left for his run in, on the right for his hop at the king, and above for his hops. */
+const A_RUN = 12;
+const A_LUNGE = 11;
+const A_TOP = 8;
+/** His head's canvas among `draw`'s, named so the facing test finds his face (king-attack.test.ts). */
+const A_HEAD = 2;
+/** A pose of his, `dx` pixels toward the king from where he stands. */
+const a = (p: Pose, dx: number): Timed => (ms) => moved(K.frame(draw(p).map((c, i) => (i === A_HEAD ? { cv: c, as: "head" } : c)), ms), A_RUN + dx, A_TOP);
+
+const kingAttack: Anim = attackOnBeats({
+  arrive: [a({ hop: 6, arms: 3, lean: 2, mouth: "grin" }, -A_RUN), a({ hop: 1, arms: 1, lean: 1 }, -6), a({ hop: 5, arms: 3, lean: 2, mouth: "grin" }, 0)],
+  settle: a({ arms: 3, mouth: "grin" }, 4),
+  beat: (i) => [
+    [a({ arms: 4, hop: i % 2 ? 1 : 3, lean: 2, mouth: "grin", eyes: "happy" }, A_LUNGE), 0.5],
+    [a({ arms: 1, lean: -1, bob: 1, mouth: "grin" }, 4), 0.5],
+  ],
+  done: a({ arms: 4, mouth: "grin", eyes: "happy" }, 4),
+  leave: [a({ hop: 4, arms: 3, lean: -2, mouth: "grin" }, -2), a({ hop: 1, arms: 1, lean: -1 }, -7), a({ hop: 5, arms: 3, lean: -2, mouth: "grin" }, -A_RUN)],
+});
+
+/**
+ * The gingerbread man for his attack on a king: the same drawing, parts and palette, in a frame wider on both sides (his run in, his
+ * hop at the king) and `A_TOP` taller (his hops). Its `idle`, one still, is for the preview.
+ */
+export const GINGERBREAD_MAN_ATTACK: Character = {
+  ...MINION_GINGERBREAD_MAN,
+  id: "minion-gingerbread-man-attack",
+  name: "Gingerbread Man (his attack)",
+  w: W + A_RUN + A_LUNGE + 1,
+  h: H + A_TOP,
+  foot: [FX + A_RUN, FY + A_TOP],
+  anims: { idle: lazyAnim(() => ({ loop: true, frames: [a({}, 0)(1000)] })), kingAttack },
+};

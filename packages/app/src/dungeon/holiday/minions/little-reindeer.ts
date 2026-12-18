@@ -8,10 +8,11 @@
  * - `idle`, `thinking`, `smug`, `rattled`, `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check`, `defeat` play once (his
  *   defeat holds its last frame: he folds his legs and lies down, his head hung low).
  * - `spot` (once): he sees you in the dungeon: his head comes up and he hops.
+ * - His attack on a king (`LITTLE_REINDEER_ATTACK`, at the end): a little charge, from these same poses.
  */
 import type { Anim, Character } from "../../../characters/sprite.ts";
 import { lazyAnim } from "../../../characters/sprite.ts";
-import { kit, lit, type Cv } from "./kit.ts";
+import { attackOnBeats, kit, lit, moved, type Cv, type Timed } from "./kit.ts";
 
 const W = 44;
 const H = 44;
@@ -198,3 +199,45 @@ export const MINION_LITTLE_REINDEER: Character = {
 
 /** The part of him a portrait shows (his antlers, head and collar), in frame pixels. */
 export const LITTLE_REINDEER_PORTRAIT = { x: 15, y: 5, w: 26, h: 26 } as const;
+
+// ---- His attack on a king (dungeon/holiday/kits.ts: his kit's `kingAttack`; the director, Dec 18: his own poses on the shared beats,
+// nothing redrawn). He trots in, three hops as in his entrance, and charges the king ten times, one a beat: a butt with his head low,
+// then a hop that lands on it, by turns (the board strikes a gold spark off the king's square each time: `hoofItem`); then a wag,
+// and he hops back the way he came. The king to our right, where he faces; the board mirrors him when the king is on his left.
+
+/** Where he stands from the king: frame pixels to a square, squares off. */
+export const LITTLE_REINDEER_ATTACK_PER_SQUARE = 28;
+export const LITTLE_REINDEER_ATTACK_STAND = 0.94;
+/** Room on the left for his trot in, on the right for his charge, and above for his hops. */
+const A_RUN = 10;
+const A_LUNGE = 10;
+const A_TOP = 6;
+/** His head's canvas among `draw`'s (the last), named so the facing test finds his face (king-attack.test.ts). */
+const A_HEAD = 6;
+/** A pose of his, `dx` pixels toward the king from where he stands. */
+const a = (p: Pose, dx: number): Timed => (ms) => moved(K.frame(draw(p).map((c, i) => (i === A_HEAD ? { cv: c, as: "head" } : c)), ms), A_RUN + dx, A_TOP);
+
+const kingAttack: Anim = attackOnBeats({
+  arrive: [a({ hop: 5, lift: 1, wag: true, mouth: "grin" }, -A_RUN), a({ hop: 1 }, -5), a({ hop: 4, lift: 1, wag: true, mouth: "grin" }, 0)],
+  settle: a({ lift: 2, mouth: "grin" }, 3),
+  beat: (i) =>
+    i % 2
+      ? [[a({ lift: 1, mouth: "grin", eyes: "happy" }, A_LUNGE), 0.5], [a({ lift: 1, bob: 1, wag: true }, 3), 0.5]]
+      : [[a({ lift: -1, mouth: "o", flick: true }, A_LUNGE), 0.5], [a({ hop: 4, lift: 2, wag: true, mouth: "grin" }, 5), 0.5]],
+  done: a({ lift: 2, mouth: "grin", eyes: "happy", wag: true }, 3),
+  leave: [a({ hop: 4, lift: 1, wag: true }, -2), a({ hop: 1 }, -6), a({ hop: 5, lift: 1, wag: true, mouth: "grin" }, -A_RUN)],
+});
+
+/**
+ * The little reindeer for his attack on a king: the same drawing, parts and palette, in a frame wider on both sides (his trot in, his
+ * charge) and `A_TOP` taller (his hops). Its `idle`, one still, is for the preview.
+ */
+export const LITTLE_REINDEER_ATTACK: Character = {
+  ...MINION_LITTLE_REINDEER,
+  id: "minion-little-reindeer-attack",
+  name: "Little Reindeer (his attack)",
+  w: W + A_RUN + A_LUNGE,
+  h: H + A_TOP,
+  foot: [FX + A_RUN, FY + A_TOP],
+  anims: { idle: lazyAnim(() => ({ loop: true, frames: [a({}, 0)(1000)] })), kingAttack },
+};

@@ -8,6 +8,7 @@
  *
  * Every line fits the boss bar's bubble in two rows on a small phone (packages/app/test/boss-bar-lines.test.ts), and every moment has
  * at least three (docs/rules/eric.md, "Every boss moment has several lines"). A minion has no powers, so no power or ultimate lines.
+ * `kingAttack` is what it says as it lands by the king for its attack (components/KingAttack.tsx), every time.
  */
 import type { Beat } from "../../characters/boss-beats.ts";
 
@@ -25,6 +26,7 @@ export const GINGERBREAD_MAN_LINES: Lines = {
   defeat: ["You caught me.", "I ran out of road.", "Caught, fair and square."],
   victory: ["Nobody catches me!", "I ran rings around you!", "Still free! Ha!"],
   strike: ["Tag! You're it!", "I caught your king!", "I got there first!"],
+  kingAttack: ["Tag! Tag! Tag!", "I'm too quick for a king!", "You can't tag me back!"],
 };
 
 export const LITTLE_SNOWMAN_LINES: Lines = {
@@ -39,6 +41,7 @@ export const LITTLE_SNOWMAN_LINES: Lines = {
   defeat: ["I'm a puddle now.", "Well, I melted.", "See you next winter."],
   victory: ["I'm still standing!", "Not a drop melted!", "Winter wins!"],
   strike: ["You're snowed under!", "A snowball for the king!", "Stay right there!"],
+  kingAttack: ["Snowball fight, your majesty!", "Here comes a cold one!", "I packed these myself!"],
 };
 
 export const LITTLE_REINDEER_LINES: Lines = {
@@ -53,6 +56,7 @@ export const LITTLE_REINDEER_LINES: Lines = {
   defeat: ["Good game. Play again?", "I'll practice more.", "You played so well."],
   victory: ["I won a game! Me!", "Wait till Santa hears!", "Ring the bell! I won!"],
   strike: ["I got the king!", "I did it by myself!", "That was my best move!"],
+  kingAttack: ["Excuse me, your majesty!", "Look, I'm charging!", "Sorry! I have to do this!"],
 };
 
 /**
@@ -71,6 +75,7 @@ export const MINION_CHANCE: Partial<Record<Beat, number>> = {
   defeat: 1,
   victory: 1,
   strike: 0.8,
+  kingAttack: 1,
 };
 
 /** What each says as you walk on after its match, by its roster id (boss-select.ts GOODBYE_LINES keeps the same rule: under 60 characters). */
