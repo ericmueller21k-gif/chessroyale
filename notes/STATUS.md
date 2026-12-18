@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:35Z
+- Sleigh colors done (b866289f): body always red, runners/trim take the roll (`sleighColors`); body updated, helper archived, still sent.
+- Claus delta re-review: session_01JuCWRtAWDf14s9utXFdydA (xhigh, read-only) → notes/review/claus-crate-1500-delta.md. Then the full suite and merge.
+- Token maze: Eric's later calls sent (no skipping minions, one extra life, presents with bad items, obstacles, golden present behind a 1800+ side boss with a boss crate shown only; maze with dead ends; view locked close; pixel fog-of-war minimap redrawn only on a move). Duet paste line for a maze given to Eric.
+- Room PRs #1476/#1478/#1492 re-merged after #1467 (OWN intro map), 68 intro tests pass each.
+- Running: two-board fix (high), tokens (high), challenges (high), Claus delta (xhigh). Meter resets ~03:05Z; back to the usual limits after.
+
 ## Dec 18 01:25Z
 - Eric: dungeon token version, both versions side by side (Duet's walking one + an admin-only token one). Briefs notes/briefs/dungeon-tokens.md and match-challenges.md. Helpers: tokens session_01JuCWRtUuFg6hVhVtyknxS5, challenges session_01JuCWRrU46rzEURuDpEN33S (both Opus high).
 - Four high helpers at once (two-board fix, sleigh, tokens, challenges): Eric asked for a helper ASAP with the weekly meter resetting at ~03:05Z; back to two after.
