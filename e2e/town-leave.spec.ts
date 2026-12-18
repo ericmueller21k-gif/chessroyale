@@ -233,15 +233,18 @@ test("inside a room, an invite's Join asks first (Eric, Nov 13): Stay keeps you 
   await expect(room(page)).toHaveCount(0);
 });
 
-test("a boss's challenge from the town (Challenge alone, Leave) asks no 'Chess Town' question: its own confirm, then Boss Battle", async ({ page }) => {
+// (Every boss in the town has a room with his own intro since Sawyer's and Moo's, Dec 18: no boss's challenge leaves for Boss Battle's
+// screen now. Eric, Dec 18, OK'd this guard's move to the new flow: "it sounds like it's something we need to do".)
+test("a boss's challenge from the town (Challenge alone, Fight) asks no 'Chess Town' question: its own confirm, then his room's intro", async ({ page }) => {
   await openTown(page);
   const card = await openCard(page, "boss", "Sawyer", "sawyer");
   await card.getByRole("button", { name: "Challenge alone" }).click();
-  await page.getByRole("dialog", { name: "Leave the town square?" }).getByRole("button", { name: "Leave", exact: true }).click();
-  await expect(page.getByRole("radiogroup", { name: "Bosses" })).toBeVisible();
+  const confirm = page.getByRole("dialog", { name: "Challenge Sawyer?" });
+  await expect(confirm.getByRole("heading", { name: "Challenge Sawyer?" })).toBeVisible();
   await expect(leaveDialog(page)).toHaveCount(0);
-  // (Boss Battle's own address since Dec 3, one history step per page: a reload stays on it. Eric, Dec 3: "yes, I give my okay".)
-  expect(new URL(page.url()).pathname).toBe("/boss");
+  await confirm.getByRole("button", { name: "Fight" }).click();
+  await expect(room(page)).toHaveAttribute("data-room", "sawyer", { timeout: 20_000 });
+  await expect(leaveDialog(page)).toHaveCount(0);
 });
 
 test("the town's own settings and a home's card ask nothing", async ({ page }) => {
