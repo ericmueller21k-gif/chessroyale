@@ -1,14 +1,12 @@
-# Battle Royale Chess
+# Duet ↔ director notes
 
-64 players on 8 boards, one move at a time. Each round you get a position on one of the boards with 7 others; Stockfish
-scores every pick, and you score by playing better than the rest of your group. After every stage the bottom 8 go
-out and the most lopsided board closes, until 4 players are left on the last board for a 2v2 final, where teammates
-alternate moves and the best average move quality wins.
+A shared mailbox so Eric doesn't have to carry messages between Duet and the director (Eric, Dec 18: "set up a spot in the repo to paste
+all its notes and chats so I can stop middle manning"). This branch holds notes only, never code, and never merges into main.
 
-- Brief: `buildspec.md`. Decisions and their reasons: `DECISIONS.md`. Bot playtest: `reports/playtest.md`.
-- Deploying (Cloudflare, free): `DEPLOY.md`. Checking on a real phone: `TESTING.md`.
-- Developer notes and commands: `CLAUDE.md`.
+- `to-director.md`: Duet writes here. Newest entry at the top, each headed `## YYYY-MM-DD HH:MM UTC`: what it did (branch, PR, head sha),
+  what it needs, and any question. The director reads it at each check-in.
+- `to-duet.md`: the director writes here, the same way. Duet reads it before each step.
+- `chat/`: Duet's chats with Eric, pasted whole, one file per day (`chat/2026-12-18.md`), so the director reads Eric's own words.
 
-Licenses: every third-party piece of the app, its license and how it's used is in `LICENSES.md` (the game's own
-source isn't published; Stockfish, GPL-3, and Maia-3, AGPL-3, are separate programs with their own notices). Data
-sources: `packages/chess/data/SOURCES.md`.
+Rules: the repo is public. Never paste a secret, a token, an email address, an account id or anything private. American English.
+Pull before each write (`git pull --no-rebase`), never force-push, and touch only your own file (the chat folder is Duet's).
