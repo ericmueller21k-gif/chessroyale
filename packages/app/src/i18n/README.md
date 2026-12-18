@@ -23,12 +23,18 @@ move it wherever the sentence needs it. Never translate what's inside the braces
   (`e2e/languages.spec.ts`), so wide letters can fail at the same count: "Optionen" is wider than "Settings". Short words (titles,
   buttons, menu items, headings) should be clearly shorter; long sentences have more room, as they wrap inside a fixed width.
 - Headings in capitals stay in capitals (`"SOUND"` → `"SONIDO"`).
+- Keep a leading space or ` · ` where the English has one (`" · Party"` joins the mode's name).
 - Keep `›` at the end of a row link, and keep symbols such as `…`, `&` and `·` where they fit the language.
 - Plain game language, as a player in that country says it. Chess terms as that country's players say them.
 - **Never translated:** HunChess, Classic Gold (a board's name), and the names of bosses, the God King and other characters stay as
   they are in English. Chess Town, Boss Battle, Ladder, Squads, Relay and Daily Quests are modes and places: translate them, and use
   the same word everywhere (put it in your glossary).
 - Language names in the picker are each in their own language (`Español`, `Português`), so they aren't in these files.
+
+## Not in these files yet
+
+The Handbook's sections (`handbook/content.ts`) and the privacy policy and terms (`screens/Legal.tsx`) stay in English for now; their
+headings are translated.
 
 ## In code
 
