@@ -62,8 +62,9 @@ describe("the kit's kingAttack", () => {
     // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once; the Hidden Boss's has no attack.
     // Only the save and the loss screen.)
     expect(withAttack.filter((id) => !["chandy", "birdie", "stranger", "recluse"].includes(id))).toEqual([...KING_ATTACKERS]);
-    // (Every roster boss: the God King's save never falls back to the default slashes.)
-    const met = BOSS_ROSTER.filter((b) => b.kit).map((b) => b.id);
+    // (Every roster boss: the God King's save never falls back to the default slashes. But a dungeon's minion, Dec 17: none has an attack
+    // of its own yet, so the default slashes play in its match.)
+    const met = BOSS_ROSTER.filter((b) => b.kit && !b.minion).map((b) => b.id);
     expect(met.filter((id) => !withAttack.includes(id))).toEqual([]);
   });
 
