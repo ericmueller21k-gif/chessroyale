@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 10:16Z
+- Merged: #1478 Sawyer (1489/0/0), #1537 length rule (560/0/0). Closed #1526 and #1527 in favor of #1539 (Russian: font + text + length-rule fixes; head 8b017708 with a shorter vibrationInfo).
+- #1516 re-merged with main (a7544f79): its red was the languages guard on an old main; passes locally now.
+- Languages guard race: it measured /settings before late parts were in ("the same elements as English", es/pt-BR at random). Fix #1540 (wait for a steady element count); guard test, so it waits for Eric's OK, like #1535.
+- Helper session_01JuCWRvV5E26bqmcfQwLP6C on the Squads final flake.
+- Waiting: #1516, #1539, #1540 runs; main 84dd41c4.
+
 ## 09:42Z
 - Merged: #1503 two-boards (1476/0/0). #1516 re-merged with main (bbbb28f4; perf.spec keeps both tests). Follow-up: wire match challenges into the two-board match.
 - Main e2e d45ec7ab: RED from one flaky (squads-play:172 phone, passed on retry; also flaked on #1505). 0 failed. Call: a flaky-only red doesn't hold PRs that don't touch Squads; the flake gets fixed at its cause. Helper session_01JuCWRvV5E26bqmcfQwLP6C (Opus high, brief notes/briefs/fix-squads-final-flake.md, branch claude/fix-squads-final-flake).
