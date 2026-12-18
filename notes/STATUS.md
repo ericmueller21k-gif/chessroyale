@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 07:22Z: check-in
+- Merged since 06:40: #1531 fr, #1511 maze. Main's e2e on d45ec7ab pending runners (earlier queued main runs were replaced, as designed: no jobs ran).
+- Fixed and re-running: es #1528 (a229c6a4), de #1529 (5f7dfd13), pt-BR #1530 (4e946598): the vibration line wrapped to 3 lines on the small phone. #1527 ru red by design without the font: after #1526 merges, merge main into it (comment posted).
+- Re-merged after the maze: #1516 afde8b76 (startSolo: minion + party + challenges; settings MATCH_CHALLENGES and DUNGEON_TOKENS both; perf both), #1503 86a4a138 (perf both).
+- Opened #1532 (bot names renamed: Gambit Quinn, Tromp Trina, Intermezzo Zak); its helper archived.
+- Check-in re-armed for 08:05Z.
+
 ## 07:05Z: Eric's answers (Dec 18, about 06:50Z)
 - Guard test: yes ("it sounds like it's something we need to do"). Done on #1478 (11d54dfc): town-leave:238 and town.spec:419 on the room flow (Challenge Sawyer? → Fight → Woodshed); note docs/decisions/2026-12-18-boss-challenge-guard.md; PR body lists the changed checks. #1478 and #1492 merge on green now. Only Hidden Boss and Battle Tower keep no intro.
 - Language length: yes, longer is fine if the container doesn't move or break; an extra layout check, or shrink the text. Helper session_01JuCWRrJVcvuuk1k843GNRw (Opus high), brief notes/briefs/lang-length-rule.md, branch claude/i18n-length-rule; also translates the left-in-English keys once #1526-#1531 merge.
