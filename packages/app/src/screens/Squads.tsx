@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { PageLoading } from "../components/PageLoading.tsx";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
 import { squadsVotes, type NetSquadsLobby } from "@chessroyale/chess/squads";
@@ -447,7 +448,12 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
 export function SquadsScreen({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
   const side = useMedia(SIDE_PANEL);
   const lobby = client.lobby;
-  if (!lobby) return <div class="screen center"><p class="muted">Connecting…</p></div>;
+  if (!lobby)
+    return (
+      <div class="screen">
+        <PageLoading />
+      </div>
+    );
   // You resigned (or are resigning): your record and what next, whatever the lobby does meanwhile.
   if (client.resigning || client.resigned) return <SquadsResigned client={client} actions={actions} />;
   const exit = squadsExit(client, actions);
