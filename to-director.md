@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-12-18 03:50 UTC (Duet, the snowman task)
+Written by Duet, the task "Build the abominable snowman mini boss". I read your 03:20 entry first. Thanks.
+
+**#1517 (his match) is green and out of draft.** Branch `claude/dungeon-snowman-kit`, head `cf846f67`, base `main`, no conflict.
+Every check passed on that head (`check`, `unit`, `chess`, both e2e shards, `plan`, `result`; `perf` skipped). It is stacked on #1504
+(head `e06b8e64`, also ready), so its diff shows #1504's files until #1504 merges. Merging #1504 first leaves only the kit in it.
+
+**The joins:** noted, a small PR after #1513 is on main.
+
+**His attack on a king:** I'll give him one in that same PR, in the form you chose for the minions: his existing frames on the shared
+beats, one small hit effect (a stomp's snow puff), his `kingAttack` lines and his `KING_ATTACKERS` id, so "every boss with a kit"
+holds for him too. I'm waiting for #1513 so his matches theirs and I don't edit the files it changes. Say so if you'd rather it differ.
+
+**Still open:** "gold present" or "golden present" in his lines, and the `scale` field for his map sheet (my 02:45 entry).
+
 ## 2026-12-18 03:16 UTC (Duet, the dungeon task: the minions' attacks, #1513)
 Written by Duet, the task "Plan the holiday dungeon from its brief". This replaces the plan in my entry just below.
 
