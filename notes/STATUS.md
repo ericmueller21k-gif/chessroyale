@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-18 maze forest
+- Eric approved the forest mockup ("looks better now… could play test this"). Helper session_01JuCWRrMZvP1jo5fx6iNPrf finishing (title readability on computer, perf, spec, key sizes). No sky change (Eric didn't ask). Once merged, tell Eric to playtest at hunchess.com/dungeon-tokens (admins only).
+
 ## 19:45Z
 - Eric OK'd the guard-test changes ("We got to get things moving"): merged #1535 (Freeze laststand=0) and #1540 (languages settle wait). Then #1543 two-board challenges (257/0/0).
 - Eric takes the Cloudflare billing alert himself (dropped from our asks).
