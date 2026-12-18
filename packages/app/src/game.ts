@@ -703,8 +703,11 @@ export const oneVOneBegins = (m: Pick<GameView, "settings" | "stage" | "roundsPl
  * each stage, then "Final". Crowd: the knockouts as one row (a stage there is a move or two), then its ending (team
  * final, boss final or duel). A raid or Boss alone: the boss battle.
  */
-export function lossRows(match: Pick<GameView, "settings" | "lossesByStage">): { label: string; avg: number }[] {
+export function lossRows(match: Pick<GameView, "settings" | "lossesByStage"> & { moves?: readonly MoveRecord[] }): { label: string; avg: number }[] {
   const s = match.settings;
+  // (No word from the server, as after a resign mid-match (its answer carries none): your own judged moves, by the stage they were
+  // played in. The page then tells one story: the moves it shows as best and worst are the ones in the table, Dec 17.)
+  const byStage = match.lossesByStage.some((l) => l.length) ? match.lossesByStage : judgedByStage(match.moves ?? []);
   const stages = s.knockoutsPerStage.length;
   const avg = (l: readonly number[]) => l.reduce((a, b) => a + b, 0) / l.length;
   const parts: { label: string; losses: number[] }[] = [];
@@ -713,12 +716,19 @@ export function lossRows(match: Pick<GameView, "settings" | "lossesByStage">): {
     if (last?.label === label) last.losses.push(...l);
     else parts.push({ label, losses: [...l] });
   };
-  match.lossesByStage.forEach((l, i) => {
+  byStage.forEach((l, i) => {
     if (s.raid) add("Boss battle", l);
     else if (i >= stages) add(s.mode === "crowd" ? finalName(s) : "Final", l);
     else add(s.mode === "crowd" ? "Knockouts" : `Stage ${i + 1}`, l);
   });
   return parts.filter((p) => p.losses.length).map((p) => ({ label: p.label, avg: avg(p.losses) }));
+}
+
+/** Your judged moves' losses by stage (a move with no move or no loss, never judged, isn't in it). */
+function judgedByStage(moves: readonly MoveRecord[]): number[][] {
+  const out: number[][] = [];
+  for (const m of moves) if (m.move !== null && m.loss !== null) (out[m.stage] ??= []).push(m.loss);
+  return Array.from(out, (l) => l ?? []);
 }
 
 /** The board you're on this turn (highlighted in the strip), if any. */

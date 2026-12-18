@@ -1144,11 +1144,17 @@ p {
   text-align: left;
 }
 
+/* (Two boards side by side, or one, centered; each no bigger than a large phone's (Dec 17: at 1366 each was 530 px and the page
+   scrolled 620 px, and a lone one sat at the left under a centered column).) */
 .best-worst {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  justify-content: center;
   gap: 12px;
   width: 100%;
+}
+.best-worst > div {
+  flex: 0 1 200px;
+  min-width: 0;
 }
 
 .best-worst h2 {
@@ -32638,6 +32644,12 @@ body.cs-on .mm-scrim {
   white-space: nowrap;
   font-size: 14px;
   font-weight: 700;
+}
+/* (The name is a button: it's the box that cuts, with its "…", never mid-letter at the step's edge, Dec 17.) */
+.pod-name > .player-name {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
 }
 .pod-pts {
   font-size: 12px;
