@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:52 UTC
+- #1500 full suite on b09ee69: profile.spec.ts:466 expected 41 rides, got 42 (Santa's Sleigh). Fixed by director (508542d5: count 42, comment); body lists the changed check. Full suite rerunning; merge on green 0 flaky, then open the locker PR.
+
 ## Dec 18, 02:49 UTC
 - Challenges DONE: PR #1516 (claude/match-challenges 87cf334f; targeted, but index.ts export runs the whole suite). Test: ?challenges=1 on a boss battle. Phone still sent to Eric. Helper archived. Its calls: cleared only by a win with the required one done; pieces pay only then; boss bar gets mc-room so the tab never covers props. Two @perf fails (Sawyer perf:349, battle-tower:924 memory 41.3 > 40 MB) fail on main too in its container: check on a real runner later. Follow-up: wire startTwoBoardMatch once two-boards is on main; the maze passes matchChallenges in FightAsk.
 - #1508 fix round 2 started: session_01JuCWRrbKuWx3nJc7hCuqQH (Opus xhigh). Its body goes to claude/fairplay-flat-unvouch-stills PR-BODY.md. Then a delta re-review.
