@@ -9,3 +9,6 @@
   phone). You fight the boss you picked. Only your picks are re-checked, so a bot's never reaches the engine server, and a move only a
   bot picked never scores above the best. A party win moves "Play 2 Boss Battles" but never "Win a Boss Battle" (bots can carry it).
   No party with the Hidden Boss (his fight is Boss alone's): the seats show grayed and START goes alone.
+- **Old online parties (director's call):** an old party link (`/boss/party/CODE`) opens Boss Battle with the floating "That party
+  has closed." note, and a party this device remembers shows that note once on Boss Battle and is forgotten (`forgetParty`). No
+  server call, since every such party is closed now. Guard: `e2e/lobby-close.spec.ts` (unchanged).

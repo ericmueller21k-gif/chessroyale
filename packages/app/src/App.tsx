@@ -625,7 +625,8 @@ export function App() {
   const quietParty = useRef<PartyClient | null>(crowdParty);
   /** The 50 v 50 party closed for its match (its lobby filled): its screen stays through the fill and loading, then goes (M4). */
   const crowdHeld = useRef<PartyClient | null>(null);
-  const [squadsNote, setSquadsNote] = useState<string | null>(() => (squadsLinkCode && !squadsRejoin ? "That match has ended." : null));
+  // (Boss Battle's online party is gone (Dec 17): an old party link lands on Boss Battle with "That party has closed.")
+  const [squadsNote, setSquadsNote] = useState<string | null>(() => (squadsLinkCode && !squadsRejoin ? "That match has ended." : bossPartyLinkCode ? "That party has closed." : null));
   // Home's notes from ranked's leave rules this tab has dismissed (by their words and dodge: a new dodge's note shows again).
   const [leavesDismissed, setLeavesDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const dismissLeaves = (text: string) => setLeavesDismissed((d) => new Set([...d, text]));
@@ -1736,6 +1737,13 @@ export function App() {
   useEffect(() => {
     if (bossPartyLinkCode) history.replaceState(null, "", `/boss${location.search}`);
   }, []);
+  // (A Boss Battle party this device still remembers from before Dec 17: its note once on the Boss Battle screen, then forgotten.)
+  useEffect(() => {
+    const code = currentParty("boss");
+    if (!raidOpen || match || !code) return;
+    forgetParty(code, "boss");
+    setSquadsNote("That party has closed.");
+  }, [raidOpen, !!match]);
   const joinParty = async (code: string) => {
     setPartyError(null);
     setPartyOpen(true);
