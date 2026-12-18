@@ -1102,3 +1102,20 @@ this one too. Should be about 2 minutes and 45 seconds ... Anywhere between 2 mi
 - To watch in his answer: whether the square reads as too "game" beside the bells; the music box up high over the
   full band at 2:16; the 14 seconds without a beat at 1:08 and the 14 at 1:49 (he heard a gap as "it just died" in
   the Stranger's; these are the plan's own breakdown, twice).
+
+**The answering voice is to change (Dec 18).** Eric, of the first go: "At like 47 or 48 seconds in, it starts this other
+instrument after like the bell. It's more of like a synth, like classic video game ... that's got to go ... we need to
+think of more bell sound, more like whimsical. Send me like 5 different, even a piano might be better ... the synth
+stuff ... doesn't hit with ... this kind of darker winter vibe that it has with the intro, which I think is the best
+part ... it also comes back a few times ... a clip of where it starts, like 5 seconds before it starts, and a few
+seconds after ... a piano ... not like flutes ... No percussion ... almost like bell, like a jingle bell, the piano,
+maybe even a glockenspiel, but more like almost like a wooden one ... maybe just like a few originals".
+- The square lead is out of this song (the chip voices he has liked were in chip songs; beside bells in a dark
+  winter piece it read as "classic video game"). The intro is "the best part": keep it as it is.
+- `song_aq.py <out.wav> <voice>` plays the answering part on any of `SECOND`: a grand piano (song_ao.py's), a toy
+  piano, a celesta, a wooden glockenspiel, small silver bells (each struck twice close together, as a sleigh bell's
+  pellet does) or a vibraphone; the notes are the same. Each is made as loud as the square was by its ringing, not
+  its peak (a struck note that dies fast needs 5 to 6 dB more peak): the six clips measure within 0.2 dB of each
+  other where the voice answers.
+- Sent: six clips of 0:42.6 to 0:58 (the voice comes in 5 seconds in, answers for four bars, then plays under the
+  bell). His pick becomes the song's default and the others come out of the code.

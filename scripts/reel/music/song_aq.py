@@ -112,8 +112,70 @@ ARP = (0, 1, 2, 3, 4, 3, 2, 1, 0, 2, 1, 3, 2, 4, 3, 1)
 PULSE = ((0, 0), (3, 0), (6, 0), (10, 12), (12, 7), (14, 10), (16, 0), (19, 0), (22, 0), (24, 3), (27, 5), (30, 7))  # the breakdown's two bars: step, half steps over F sharp
 
 
-def render() -> np.ndarray:
-    """The song (stereo, at the mix's own level)."""
+# The voice that answers the bell and then plays under it. The first go's was the square lead; Eric: "more of like a
+# synth, like classic video game ... that's got to go ... more bell sound, more like whimsical ... even a piano ...
+# almost like bell, like a jingle bell, the piano, maybe even a glockenspiel, but more like almost like a wooden one
+# ... maybe just like a few originals". So it can be any of these, for him to pick by ear: how long each rings on
+# after its note is let go, and how loud it is made so that all sit where the square did (measured on the answer).
+SECOND = {"square": (0.0, 1.0), "piano": (0.9, 1.8), "toy": (1.0, 1.33), "celesta": (1.2, 1.0), "wood": (0.5, 2.0), "silver": (0.9, 2.0), "vibes": (1.2, 1.0)}
+
+
+def second_wave(x, kind, m, d, made):
+    """One note of that voice, its loudest point 1. "piano": a grand (song_ao.py's: three strings, overtones a little
+    sharp, the hammer an eighth along, a felt knock). "toy": a toy piano's metal rod (its overtones far up and off the
+    note) and the key's clack. "celesta": a metal bar under a felt hammer, nearly all its own note. "wood": a wooden
+    glockenspiel's bar, its second overtone tuned a twelfth up, a hard mallet, quick to die. "silver": a small silver
+    bell struck twice close together, as a sleigh bell's pellet does, its overtones bright and not agreeing. "vibes":
+    a vibraphone's bar, its motor turning (synth.py's)."""
+    if kind == "square":
+        return x.chip(m, d, 1.0)
+    if (kind, m) not in made:
+        sr, tau = x.sr, 2 * np.pi
+        k = int((4.0 if kind == "piano" else 2.5) * sr)
+        t = np.arange(k) / sr
+        f0 = x.hz(m)
+        gen = np.random.default_rng(2000 + int(m))
+        far = (523 / f0) ** 0.35  # a low note rings longer
+
+        def ring(rows):
+            return sum(a * np.sin(tau * f0 * r * t + 1.7 * i) * np.exp(-t / (long * far)) for i, (r, a, long) in enumerate(rows) if f0 * r < 0.45 * SR)
+
+        def knock(secs, cut):
+            size = max(2, int(sr / cut / 2))
+            soft = np.convolve(gen.uniform(-1, 1, k + 2 * size), np.ones(size) / size, "same")[size : size + k]
+            return soft / (np.sqrt(np.mean(soft**2)) + 1e-9) * 0.5 * np.exp(-t / secs)
+
+        if kind == "piano":
+            h = np.arange(1, int(np.clip(11000 / f0, 3, 40)) + 1)
+            sharp = np.sqrt(1 + min(0.006, 0.00028 * (f0 / 262) ** 1.3) * h * h)
+            loud = np.exp(-h * f0 / 2600) / h * (0.35 + 0.65 * np.abs(np.sin(np.pi * h / 8.3)))
+            last = 2.0 * (262 / f0) ** 0.6 / (1 + 0.12 * (h - 1))
+            fall = 0.6 * np.exp(-np.outer(5 / last, t)) + 0.4 * np.exp(-np.outer(1 / last, t))
+            w = np.zeros(k)
+            for off, share in ((0.0, 1.0), (-0.4, 0.7), (0.6, 0.5)):
+                w += share * (loud[:, None] * np.sin(np.outer(h * sharp, tau * f0 * 2 ** (off / 1200) * t) + (1.9 * h)[:, None]) * fall).sum(axis=0)
+            w = w / np.abs(w).max() + 0.16 * knock(0.008, 1800) + 0.06 * np.sin(tau * (70 + f0 / 6) * t) * np.exp(-t / 0.02)
+        elif kind == "toy":
+            w = ring([(1, 1.0, 0.8), (2.0, 0.1, 0.35), (6.27, 0.25, 0.1), (17.5, 0.05, 0.025)]) + 0.25 * knock(0.004, 5000)
+        elif kind == "celesta":
+            w = ring([(1, 1.0, 1.1), (2.76, 0.12, 0.14), (5.4, 0.04, 0.05)]) + 0.1 * knock(0.006, 1500)
+        elif kind == "wood":
+            w = ring([(1, 1.0, 0.26), (3, 0.4, 0.07), (6.1, 0.14, 0.025)]) + 0.3 * knock(0.004, 3500)
+        elif kind == "silver":
+            one = ring([(1, 1.0, 0.45), (2.0, 0.5, 0.3), (2.76, 0.4, 0.22), (4.1, 0.28, 0.14), (5.4, 0.22, 0.09), (8.9, 0.1, 0.05)]) * np.minimum(1, t / 0.001)
+            late = int(0.022 * sr)
+            w = one + 0.2 * knock(0.003, 9000)
+            w[late:] += 0.6 * one[:-late]
+        else:
+            w = np.pad(x.struck("vibes", m), (0, 0))[:k]
+        made[(kind, m)] = w / np.abs(w).max() * np.minimum(1, np.arange(len(w)) / (0.0015 * sr))
+    w = made[(kind, m)]
+    k = min(len(w), x.k(d) + int(SECOND[kind][0] * x.sr))
+    return w[:k] * np.minimum(1, (k - 1 - np.arange(k)) / (0.25 * x.sr))
+
+
+def render(voice: str = "square") -> np.ndarray:
+    """The song (stereo, at the mix's own level). `voice`: which of SECOND answers the bell."""
     x = Mix(SECS, BEATS, os=2, seed=1218)
     put, sr = x.put, x.sr
     rng = np.random.default_rng(1218)
@@ -231,8 +293,11 @@ def render() -> np.ndarray:
         put(bus, b, x.bell(m, d + 2.0, vol, 3.5, 2.4, 0.6), pan)
         put(bus, b, x.bell(m + 12, d + 1.0, 0.3 * vol, 4.0, 1.0, 0.3), pan)
 
+    rung = {}
+
     def square(b, d, m, vol=0.12, pan=0.2):
-        put("square", b, x.chip(m, d, vol), pan)
+        """The answering voice (the square, or whichever of SECOND)."""
+        put("square", b, second_wave(x, voice, m, d, rung) * vol * SECOND[voice][1], pan)
 
     def box(b, m, vol=0.06, pan=0.15):
         put("box", b, x.struck("box", m) * vol, pan)
@@ -442,9 +507,9 @@ def render() -> np.ndarray:
     return x.mixdown(levels, lowpass=9500, room=0.2, room_s=2.2)
 
 
-def main(out: str) -> None:
-    write_wav(out, render())
+def main(out: str, voice: str = "square") -> None:
+    write_wav(out, render(voice))
 
 
-if __name__ == "__main__":
-    main(sys.argv[1])
+if __name__ == "__main__":  # song_aq.py <out.wav> [the answering voice: one of SECOND]
+    main(*sys.argv[1:3])
