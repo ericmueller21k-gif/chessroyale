@@ -1,0 +1,14 @@
+# The Claus Crate and Santa's Sleigh: stills (never merged)
+
+For PR `claude/claus-crate` (Dec 17). Every key size (`packages/app/src/sizes/key-sizes.json`), each a fresh account holding one Claus Crate
+and no key, on the local server:
+
+- `claus-tab-key-sizes.png`: the Crates tab, the Claus Crate under Ready to open, no padlock.
+- `claus-page-key-sizes.png`: its page (the crate room in green, the crate, "▶ Open" with no key), everything closed.
+- `claus-inside-key-sizes.png`: its page with the Transcendent spin opened: its five items and their chances.
+- `claus-spin-key-sizes.png`: an opening, mid-spin (every tile Transcendent, as the Mythic Crate's).
+- `claus-reveal-key-sizes.png`: the opening's reveal (each size rolled its own item).
+- `claus-crate-phone-row-page-reveal.png`: the phone's row, page and reveal at full size (the e2e test's SHOP_SHOTS).
+- `santas-sleigh-fitting.png`: the fitting sheet (`npm run preview:items -- out.png items=santas-sleigh,ginger-sled`): the sleigh beside
+  the Candy Cane Sled it's built on, on white and black pawns, every skin, and the purities.
+- `santas-sleigh-pearl-midnight.png`: the sleigh in Pearl, then Midnight (95, 50 and 0% purity).
