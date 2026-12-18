@@ -37,3 +37,11 @@ docs/decisions/2026-12-17-holiday-dungeon-plan.md. This is the second version, s
 typecheck; unit tests for `reachable` and the stop rule; one e2e spec (new area: add its paths to e2e/areas.json): tap a token, the right
 tiles glow, tap one, you move, a minion stops you on the first tile of its line. Key-size sheet of the map with the tray at the end
 (`node scripts/key-sizes.mjs <out> /dungeon-tokens`), pushed to claude/dungeon-tokens-stills.
+
+## Eric, Dec 18 (later): replaces the director's calls where they differ
+- "No skipping minions": the stop rule runs on the walked tiles for every piece, the knight too.
+- "If you lose, you lose the whole challenge. Actually let's add one extra life for this game." One extra life per run; a second loss resets the run.
+- "Your guy doesn't run diagonally": a diagonal move walks as a staircase with the town's four-way walking.
+- Presents (random contents at set rates, several bad ones) and obstacles (snowbanks, fences, ice).
+- One golden present behind an extra side boss (always 1800+): a random boss crate, one per account per dungeon, ever. Prototype shows it;
+  the real grant is a server function (full lane) when the dungeon goes live.
