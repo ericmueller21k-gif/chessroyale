@@ -9,12 +9,13 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
   bossGuardFrom,
   bossMoveFromScores,
+  hatSteer,
   bossRules,
   botRoster,
   bossIntroTimeline,
@@ -610,6 +611,13 @@ export interface LobbyRecord {
    */
   recluse1?: Recluse1Ask;
   /**
+   * A refereed match's turn out to the engine server for its scores (PartyLobby.referee; refereeAsk): the position, asked as the turn
+   * begins so the answer is usually in by the time the pick locks; this try's start, number and search id, the next try's time once
+   * one came back empty (`retryAt`), the answer once it's in (`scores`), and when the pick locked (`lockedAt`: from then the round waits
+   * for the answer alone, RECLUSE_ONLINE.serverWaitMs at most).
+   */
+  refScore?: { fen: string; at: number; tries: number; ask: string; retryAt?: number; scores?: MoveScore[]; lockedAt?: number };
+  /**
    * Matchmade by the engine pool's queue (fair play's pooled accounts: docs/decisions/2026-11-10-engine-pool.md): it seats only pooled
    * accounts, and a lobby without it none, whoever has the code (lobby-do.ts). The #618 review, m4.
    */
@@ -806,6 +814,31 @@ export function hostBoardOk(job: ScoreJob, b: unknown): b is BoardScore {
   if (b.botPowerUps !== undefined && !(Array.isArray(b.botPowerUps) && b.botPowerUps.every((x) => typeof x === "string"))) return false;
   return Object.values(job.humanPicks).every((m) => m === null || scored(m));
 }
+
+/**
+ * A refereed turn's board (PartyLobby.referee) from the engine server's scores of every legal move (MoveScore: the mover's chance
+ * after each): the best is a mate in one if there is one (in a won position every move scores 1, so the numbers alone can't name it:
+ * mateFirst), else the top score, among the moves the job allows; every move's score, so the player's pick and the God King's call
+ * are both in it, and fair play reads how many moves were close to the best from all of them.
+ */
+export function refereeBoard(job: ScoreJob, scores: readonly MoveScore[]): BoardScore {
+  const may = job.allowed ?? legalMoves(job.fen).filter((m) => m !== job.barred);
+  const mate = mateFirst(job.fen, scores, may);
+  const ranked = [...scores].sort((a, b) => b.expected - a.expected || (a.move < b.move ? -1 : 1));
+  const best = ranked.find((x) => x.move === mate) ?? ranked.find((x) => may.includes(x.move)) ?? ranked[0]!;
+  const replies = Object.fromEntries(scores.flatMap((x) => (x.reply ? [[x.move, x.reply]] : [])));
+  const mates = Object.fromEntries(scores.flatMap((x) => (x.mate !== undefined ? [[x.move, x.mate]] : [])));
+  return {
+    boardId: job.boardId,
+    bestMove: best.move,
+    bestExpected: best.expected,
+    expectedAfter: Object.fromEntries(scores.map((x) => [x.move, x.expected])),
+    botPicks: {},
+    botThinkMs: {},
+    ...(Object.keys(replies).length ? { replies } : {}),
+    ...(mate ? { mates: { ...mates, [mate]: 1 } } : Object.keys(mates).length ? { mates } : {}),
+  };
+}
 /** Someone not in the party at a party's battle (a guessed code). */
 export const PARTY_ONLY = "This battle is for its party.";
 
@@ -868,6 +901,12 @@ export interface PartyLobby {
    * used (`used`: their places in settings.towerItems; takeItemUses), each once.
    */
   tower?: { fight: string; told?: string[]; used?: number[] };
+  /**
+   * A match the server referees (Santa's at the end of the Holiday Dungeon, Dec 18; santa-match.ts, docs/areas/santa-match.md): one
+   * account against the boss, no party Durable Object behind it (`partyCode` empty). The boss's moves and the scores of the player's
+   * turns come from the engine server alone, never from a device (refereed()), so its result can be trusted with a prize.
+   */
+  referee?: true;
 }
 
 /**
@@ -1164,6 +1203,8 @@ export class LobbyCore {
   /** The engine server's answer to a search of the Hidden Boss's (io.phase2Search): null when it couldn't answer. Phase 1's: "p1-…". */
   phase2Searched(id: string, scores: MoveScore[] | null) {
     if (id.startsWith("p1-")) return this.hisSearched(id, scores);
+    // (A refereed match's turn's scores: "rs-…", refereeAsk.)
+    if (id.startsWith("rs-")) return this.refereeScored(id, scores);
     recluseLobby.searched(this.phase2Lobby, id, scores);
   }
 
@@ -1549,7 +1590,8 @@ export class LobbyCore {
       token: newToken,
       connected: true,
       device,
-      practice,
+      // (A refereed match pays a prize: never a practice seat's unlimited hints.)
+      practice: practice && !pl?.referee,
       rating: typeof rating === "number" && Number.isFinite(rating) ? Math.max(400, Math.min(3400, rating)) : null,
       look: cleanLook(look),
       joinedAt: this.io.now(),
@@ -1894,7 +1936,7 @@ export class LobbyCore {
   /** A party's battle is over: once, for its Durable Object to tell the party (its passes then go). */
   takePartyOver(): { party: string; start: number } | null {
     const pl = this.r.party;
-    if (!pl || pl.room || pl.overTold || this.r.phase !== "results") return null;
+    if (!pl || pl.room || pl.referee || pl.overTold || this.r.phase !== "results") return null;
     pl.overTold = true;
     return { party: pl.partyCode, start: pl.startId };
   }
@@ -1904,7 +1946,7 @@ export class LobbyCore {
     const pl = this.r.party;
     if (!pl?.kickedMembers?.length) return null;
     // (The Hidden Boss's room's fight: no party to tell. A kicked member is out of the fight, as ever.)
-    if (pl.room) {
+    if (pl.room || pl.referee) {
       delete pl.kickedMembers;
       return null;
     }
@@ -2091,7 +2133,8 @@ export class LobbyCore {
   private resendHostWork() {
     const host = this.r.hostId;
     if (!host || !this.human(host)?.connected) return;
-    if (this.r.phase === "scoring" && this.r.scoreRequest && !this.r.judges?.tasks) {
+    // (A refereed match's turn out to the engine server: nothing asked of a device.)
+    if (this.r.phase === "scoring" && this.r.scoreRequest && !this.r.judges?.tasks && !this.r.refScore?.lockedAt) {
       this.io.send(host, { t: "scoreRequest", ...this.r.scoreRequest });
     }
     // (A checked move: re-asked around the host as it is now, the answers in kept: reaskBoss. The Hidden Boss's out to the engine
@@ -2102,7 +2145,8 @@ export class LobbyCore {
     }
     // (A new host, or the host back after a reload: the battle's brain, so it loads Maia now.)
     // (Not once his moves are over: his fall into phase 2 and phase 2 would load Maia again for nothing; the delta review of #1087, SF1.)
-    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results" && !this.bossMovesOver()) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
+    // (Nor in a refereed match: the server plays his moves, so no device loads Maia for them.)
+    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results" && !this.bossMovesOver() && !this.refereedNow()) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
   }
 
   /**
@@ -2634,6 +2678,8 @@ export class LobbyCore {
     this.r.bossKind = this.runner!.bossMoveKind();
     this.r.bossMinAt = this.thinkMinAt();
     this.broadcast(this.bossMessage(0, { thinking: true }));
+    // (A refereed match: his move is the engine server's from the start, never a device's; refereed().)
+    if (this.refereed()) return this.askHis();
     const host = this.hostNow();
     this.setHost(host);
     this.askBoss(host);
@@ -3096,6 +3142,9 @@ export class LobbyCore {
     this.r.step = this.stepRequest(due);
     if (!due.step.crowdMove) this.broadcast(this.bossMessage(0, { thinking: true }));
     if (this.r.step.ask === null) return this.playBoss("");
+    // (A refereed match: a step only a device can answer is that device's word, so the match is no longer the server's alone. Santa
+    // has none today; a power of his that needs one gets its server step first: docs/areas/santa-match.md.)
+    if (this.refereedNow()) this.unvouch("a step of the boss's that only a device can answer, in a refereed match");
     // (The host, or, when it's a tab left open across a deploy, another that answers steps: hostNow's canAnswer.)
     const host = this.hostNow();
     // (Nobody here answers steps, only tabs left open across a deploy: its fallback now, as with no engine anywhere.)
@@ -3211,6 +3260,130 @@ export class LobbyCore {
     this.playBoss(legal[Math.floor(this.rng() * legal.length)]!);
   }
 
+  // ---------------- A refereed match (Santa's, Dec 18) ----------------
+  // (Eric: "make sure that those matches should probably get run on our server ... just so we can verify no cheating". The boss's
+  // moves and the scores of the player's turns come from the engine server alone, so no device's word is in the result, and fair play
+  // reads the server's own numbers. docs/areas/santa-match.md; docs/decisions/2026-12-18-santa-server-match.md.)
+
+  /** This lobby's match is still the server's alone to referee (PartyLobby.referee, nothing in it on a device's word, an engine server here). */
+  private refereedNow(): boolean {
+    return !!this.r.party?.referee && !this.r.unvouched && !!this.phase2Search;
+  }
+
+  /**
+   * As refereedNow, and where there's no engine server to referee with (local runs, the e2e suite, staging; or gone in a deploy), the
+   * match says so now: it goes on as a party battle of one on the player's device, unvouched, and wins no prize (santa-match.ts).
+   */
+  private refereed(): boolean {
+    if (!this.r.party?.referee || this.r.unvouched || !this.runner) return false;
+    if (this.phase2Search) return true;
+    this.unvouch("no engine server here to referee the match");
+    return false;
+  }
+
+  /** The one board of a refereed match and its position now. Null: not one board, so not the server's to referee. */
+  private refereeFen(): string | null {
+    const ids = [...(this.runner?.groups.keys() ?? [])];
+    return ids.length === 1 ? (this.runner!.boards.get(ids[0]!)?.fen ?? null) : null;
+  }
+
+  /** This turn's position to the engine server (every legal move scored), as the turn begins or once the pick locked: a try. */
+  private refereeAsk() {
+    const search = this.phase2Search;
+    const fen = this.refereeFen();
+    if (!search || !fen) return;
+    const now = this.io.now();
+    const last = this.r.refScore?.fen === fen ? this.r.refScore : undefined;
+    if (last?.scores) return;
+    const tries = (last?.tries ?? 0) + 1;
+    const ask = `rs-${this.r.round?.key ?? ""}.${tries}`;
+    this.r.refScore = { fen, at: now, tries, ask, ...(last?.lockedAt ? { lockedAt: last.lockedAt } : {}) };
+    search({ id: ask, fen, referee: true, ...(tries > 1 ? { again: true as const } : {}) });
+  }
+
+  /**
+   * The pick locked in a refereed match: its scores from the engine server's answer, in already or waited for (the round's timer
+   * tries again as his move's does: refereeStep). False: a turn the server can't score alone (bots, more than one board, or a power's
+   * own judging: none in Santa's match today), which is a device's after all, the match unvouched.
+   */
+  private refereeLock(): boolean {
+    const jobs = this.r.scoreRequest!.jobs;
+    const j = jobs[0];
+    if (jobs.length !== 1 || !j || j.bots.length || j.burn || j.race || j.swap || j.train) {
+      this.unvouch("a turn only a device can score, in a refereed match");
+      return false;
+    }
+    if (this.r.refScore?.fen !== j.fen) this.r.refScore = undefined;
+    if (!this.r.refScore) this.refereeAsk();
+    const a = this.r.refScore;
+    if (!a) return false;
+    a.lockedAt = this.io.now();
+    if (a.scores) this.refereeApply();
+    else this.refereeArm();
+    return true;
+  }
+
+  /** The round's timer while its scores are out: the next try (one come back empty, or lost), or no result. */
+  private refereeArm() {
+    const a = this.r.refScore!;
+    this.setTimer("scoreTimeout", Math.max(this.io.now(), Math.min(a.retryAt ?? a.at + SERVER_LOST_MS, a.lockedAt! + RECLUSE_ONLINE.serverWaitMs)));
+  }
+
+  /** The scores still out at the round's timer: never in after RECLUSE_ONLINE.serverWaitMs, no result; a try's wait over, the next. */
+  private refereeStep() {
+    const a = this.r.refScore!;
+    const now = this.io.now();
+    if (now >= a.lockedAt! + RECLUSE_ONLINE.serverWaitMs) return this.refereeNoResult();
+    if (a.retryAt !== undefined ? now >= a.retryAt : lost({ now: () => now, searching: this.io.phase2Searching }, a.ask, a.at)) this.refereeAsk();
+    this.refereeArm();
+  }
+
+  /**
+   * The engine server's answer for a refereed turn's position: kept; the round is scored from it at once if the pick has locked.
+   * Empty (it couldn't): before the lock, one more try at once (then the lock's own tries); after it, the next after retryDelay.
+   */
+  private refereeScored(id: string, scores: MoveScore[] | null) {
+    const a = this.r.refScore;
+    if (!a || a.scores || !id.startsWith("rs-") || (this.r.phase !== "play" && this.r.phase !== "scoring")) return;
+    if (this.refereeFen() !== a.fen) return;
+    const legal = new Set(legalMoves(a.fen));
+    const ok = (scores ?? []).filter((x) => legal.has(x.move) && Number.isFinite(x.expected));
+    if (!ok.length) {
+      if (id !== a.ask) return;
+      if (a.lockedAt) {
+        a.retryAt = this.io.now() + retryDelay(a.tries);
+        return this.refereeArm();
+      }
+      if (a.tries < 2) this.refereeAsk();
+      return;
+    }
+    a.scores = ok;
+    if (a.lockedAt && this.r.phase === "scoring" && this.r.scoreRequest) this.refereeApply();
+  }
+
+  /** The locked turn scored from the engine server's answer: the board as two agreeing judges would have given it (applyScores, judged). */
+  private refereeApply() {
+    const a = this.r.refScore!;
+    const job = this.r.scoreRequest!.jobs[0]!;
+    this.r.refScore = undefined;
+    this.applyScores([refereeBoard(job, a.scores!)], true);
+  }
+
+  /**
+   * A refereed turn's scores never came from the engine server (RECLUSE_ONLINE.serverWaitMs): the match ends with no result, as the
+   * Hidden Boss's does when his move never comes. Nothing counts for or against the player, and no prize is won or lost.
+   */
+  private refereeNoResult() {
+    const runner = this.runner!;
+    const a = this.r.refScore!;
+    this.r.refScore = undefined;
+    this.r.scoreRequest = null;
+    this.r.recluse1 = { key: "", fen: a.fen, kind: "elo", elo: 0, since: a.lockedAt ?? a.at, at: a.at, tries: a.tries, ask: a.ask, none: runner.alive().map((p) => p.id) };
+    runner.state = finishBoss(runner.state, () => this.rng(), "draw", this.settings);
+    console.log(`lobby ${this.r.code}: a refereed turn's scores never came from the engine server: no result`);
+    this.finishMatch();
+  }
+
   // ---------------- The Hidden Boss's phase 1 move from the engine server ----------------
   // (Eric, Nov 13, option 1: "Keep Maia on the devices, but replace the random-move fallback with the same pause plus a server move";
   // docs/decisions/2026-11-13-recluse-phase1-pause.md. His turn is the pause: nobody's clock runs on it, nothing flags or times out,
@@ -3231,8 +3404,11 @@ export class LobbyCore {
     const runner = this.runner!;
     const now = this.io.now();
     const kind = this.r.bossKind as Recluse1Ask["kind"];
-    this.r.recluse1 = { key: this.r.bossKey!, fen: this.bossFen(), kind, elo: runner.bossEloNow(), since: now, at: now, tries: 0, ask: "" };
-    console.log(`lobby ${this.r.code}: no device answered the Hidden Boss's move: the engine server's, his turn held`);
+    const referee = !!this.r.party?.referee;
+    // (A refereed match's boss at the Stockfish stand-in of his Maia rating, core's levelForMaia: the engine server has no Maia.)
+    const elo = referee && this.settings.bossAloneMaia ? levelForMaia(this.settings.bossAloneMaia) : runner.bossEloNow();
+    this.r.recluse1 = { key: this.r.bossKey!, fen: this.bossFen(), kind, elo, since: now, at: now, tries: 0, ask: "" };
+    if (!referee) console.log(`lobby ${this.r.code}: no device answered the Hidden Boss's move: the engine server's, his turn held`);
     this.searchHis();
   }
 
@@ -3245,7 +3421,8 @@ export class LobbyCore {
     a.at = this.io.now();
     a.retryAt = undefined;
     a.ask = `p1-${a.key}.${a.tries}`;
-    search({ id: a.ask, fen: a.fen, boss: true, ...(a.tries > 1 ? { again: true as const } : {}) });
+    // (Whose search: his own row of the day, or a refereed match's: engine.ts EnginePool.)
+    search({ id: a.ask, fen: a.fen, ...(this.r.party?.referee ? { referee: true as const } : { boss: true as const }), ...(a.tries > 1 ? { again: true as const } : {}) });
     this.armHis();
   }
 
@@ -3281,7 +3458,9 @@ export class LobbyCore {
     // would keep the first legal moves, not the mate. The review of #686, m1; as phase 2's pick.)
     const allowed = runner.bossAllowed();
     const mate = ok.length ? mateFirst(a.fen, ok, allowed) : undefined;
-    const move = mate ?? (ok.length ? bossMoveFromScores(ok, a.kind, a.elo, () => this.rng(), this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed) : null);
+    let move = mate ?? (ok.length ? bossMoveFromScores(ok, a.kind, a.elo, () => this.rng(), this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed) : null);
+    // (Santa's hats steer his ordinary move here as they do on a device (runner-tools.ts bossMoveFrom): hatSteer, from the same scores.)
+    if (move && !mate && a.kind === "elo") move = hatSteer(a.fen, move, ok, runner.bossHats(), allowed);
     if (!move) {
       if (id === a.ask) {
         a.retryAt = this.io.now() + retryDelay(a.tries);
@@ -3289,7 +3468,7 @@ export class LobbyCore {
       }
       return;
     }
-    console.log(`lobby ${this.r.code}: the Hidden Boss's move from the engine server after ${this.io.now() - a.since} ms (${a.tries} ${a.tries === 1 ? "try" : "tries"})`);
+    if (!this.r.party?.referee) console.log(`lobby ${this.r.code}: the Hidden Boss's move from the engine server after ${this.io.now() - a.since} ms (${a.tries} ${a.tries === 1 ? "try" : "tries"})`);
     this.playBoss(move);
   }
 
@@ -3299,7 +3478,7 @@ export class LobbyCore {
     const fen = this.bossFen();
     const allowed = runner.bossAllowed() ?? legalMoves(fen);
     const quick = quickMove(fen);
-    this.unvouch("the Hidden Boss's move was the server's quick move (no engine server here)");
+    this.unvouch(this.r.party?.referee ? "the boss's move was the server's quick move (the engine server went away)" : "the Hidden Boss's move was the server's quick move (no engine server here)");
     this.playBoss(allowed.includes(quick) ? quick : allowed[0]!);
   }
 
@@ -3315,8 +3494,9 @@ export class LobbyCore {
     this.r.bossKey = undefined;
     this.r.bossCheck = undefined;
     runner.state = finishBoss(runner.state, () => this.rng(), "draw", this.settings);
-    console.log(`lobby ${this.r.code}: the Hidden Boss's move never came from the engine server: no result`);
-    this.io.phase2NoResult?.();
+    console.log(`lobby ${this.r.code}: ${this.r.party?.referee ? "the boss's move in a refereed match" : "the Hidden Boss's move"} never came from the engine server: no result`);
+    // (The health view's count is the Hidden Boss's fights' alone.)
+    if (!this.r.party?.referee) this.io.phase2NoResult?.();
     this.finishMatch();
   }
 
@@ -3350,7 +3530,8 @@ export class LobbyCore {
         // Its brain for the battle: on Maia, the host starts loading it during the intro.
         this.r.bossBrain = this.bossBrainNow();
         const host = this.hostNow();
-        if (this.r.bossBrain && host) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
+        // (A refereed match: the server plays his moves, so no device loads it. With no engine server here it's a device's after all.)
+        if (this.r.bossBrain && host && !this.refereed()) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
         // (Devices drawn to check his moves load it too: BOSS_CHECK.loaders. Once a battle: the Hidden Boss's adult form, after his
         // child's, keeps the devices told at the child's intro; more only when a speed check comes in later while fewer than that
         // are here (speed()), and as his moves need them (checkBoss).)
@@ -3456,8 +3637,11 @@ export class LobbyCore {
       if (final) this.send(h.id, { t: "final", final: runner.finalView()!, standings: st, slots: this.slots() }, !inRound.has(h.id));
       else if (!alive.has(h.id) && !watching) this.sendSpectate(h.id);
     }
+    // (A refereed match: this turn's scores asked of the engine server now, while the player thinks; refereeAsk.)
+    if (this.refereed()) this.refereeAsk();
     if (this.judging()) this.planJudges(key, crowd && !final);
-    else if (this.r.hostId) {
+    // (Not in a refereed match: the device scores nothing there, so it's asked to search nothing ahead.)
+    else if (this.r.hostId && !this.refereedNow()) {
       // (With the boards after Sawyer's Saw Swap the judge looks at: the scoring job's `swap`.)
       const swap = runner.judgeAfter();
       const fens = [...[...runner.groups.keys()].map((id) => runner.boards.get(id)!.fen), ...Object.values(swap)];
@@ -3921,6 +4105,8 @@ export class LobbyCore {
     for (const h of this.r.humans) this.io.send(h.id, { t: "locked", key: this.r.round.key });
     // Many judges: two devices score each board, and the lobby compares their answers.
     if (this.judging()) return this.startJudging();
+    // (A refereed match: the turn's scores are the engine server's, never a device's; refereeLock.)
+    if (this.refereed() && this.refereeLock()) return;
     const host = this.hostNow();
     this.setHost(host);
     if (host) this.io.send(host, { t: "scoreRequest", ...this.r.scoreRequest, ...(this.serverRechecks ? { serverRecheck: true } : {}) });
@@ -3936,6 +4122,8 @@ export class LobbyCore {
    */
   private scoreTimeout() {
     if (this.r.phase !== "scoring" || !this.r.scoreRequest) return;
+    // (A refereed match's turn out to the engine server: in yet, tried again, or no result.)
+    if (this.r.refScore?.lockedAt) return this.refereeStep();
     const silent = this.r.hostId;
     // (A device gone isn't noted: its going moved hosting already, where anyone else could host.)
     if (silent && this.human(silent)?.connected && !this.r.hostMissed?.includes(silent)) (this.r.hostMissed ??= []).push(silent);
@@ -3973,6 +4161,8 @@ export class LobbyCore {
 
   private scores(playerId: string, key: string, boards: BoardScore[]) {
     if (this.r.phase !== "scoring" || playerId !== this.r.hostId || this.r.scoreRequest?.key !== key || this.r.judges?.tasks) return;
+    // (A refereed match's turn out to the engine server: a device's scores aren't heard.)
+    if (this.r.refScore?.lockedAt) return;
     // (One device scored the round, its bots' picks too: the match pays as a solo game does.)
     this.unvouch("the host scored a round alone");
     // (It answered: a request it didn't answer before is forgotten, hostMissed.)
@@ -5462,7 +5652,8 @@ export class LobbyCore {
     // (A Boss Battle party sees its teammates' picks live, so copying a strong one would read as an engine's accuracy:
     // no fair-play signals from a party's battle. A tower floor's Crystal Ball shows its user the engine's lines, so anyone who
     // records parties later leaves its helped picks out too: chess tower-uses.ts helpedOn.)
-    if (!round || this.r.party) return;
+    // (A refereed match is one account alone, its turns scored by the engine server: recorded, so its prize can wait on fair play.)
+    if (!round || (this.r.party && !this.refereedNow())) return;
     const people = new Set(this.r.humans.filter((h) => !h.practice).map((h) => h.id));
     // (Residents' picks (residents.ts) are in a resident's own crowd, never in a real person's: a real player's hard finds are measured
     // against real people alone. The review's m4, the director's call.)

@@ -694,6 +694,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
     (`<day>:recluse-none`), today and yesterday (UTC days); the daily digest names both ("yesterday N, today so far M": it posts at
     8 am Central, 14:00 UTC, so today's row alone missed most of the US day), and `npm run ops:report` lists today's under "Needs
     attention";
+  - refereed matches (Santa's, Dec 18; [santa-match.md](santa-match.md)): their positions searched today (`<day>:referee`, outside
+    the budget and uncapped, as his);
   - fair play's deep re-checks used of today's budget (`fairplay_budget`);
   - **the schedule's failed jobs** (Nov 28, `cron`; [2026-11-28-ledger-check-unseen.md](../decisions/2026-11-28-ledger-check-unseen.md)): each job
     that failed in the last 24 hours (kind `cron`, the job its route), how often, on how many of the last 7 UTC days and the earliest, apart from the top 10;

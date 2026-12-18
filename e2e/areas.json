@@ -99,6 +99,7 @@
     "packages/anticheat/src/**",
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
+    "packages/server/src/santa-match.ts",
     "packages/server/src/boss-tokens.ts",
     "packages/server/src/ranked.ts",
     "packages/server/src/text-filter.ts",
