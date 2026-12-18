@@ -34,11 +34,14 @@
 .dt-top > * {
   pointer-events: auto;
 }
+/* The line's backing, so the title reads over the forest at every size. */
 .dt-title {
   font-weight: 800;
   font-size: 18px;
-  color: #1d2a3a;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(22, 24, 29, 0.72);
+  color: #fff;
 }
 .dt-btn {
   min-height: 44px;
