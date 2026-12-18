@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 00:50Z
+- Merged #1494 (Holiday Dungeon brief), 0 flaky.
+- #1488 is red alone (turn order 5 rows at 428x746); #1498 holds all its work plus the fix (46dc84d). Merge #1498 on green, then close #1488 as carried by #1498.
+- CI: 2 runs in progress, 34 queued. Waiting on: Claus fix helper (#1500), #1491 layout helper, #1503 review helper.
+
 ## Dec 18, 00:42 UTC
 - Merged since 00:10: #1466, #1497, #1472, #1486 (10 tonight). Open PRs new: #1500 Claus Crate (full-e2e; review clean of blockers, fix helper session_01JuCWRtVPmKiaeBvJGERd71 on S1-S3), #1501 flake fixes x2 (shop buy, town run), #1502 sharp-pawn test (guard: needs Eric's OK), #1503 two-board kit (boss lane review session_01JuCWRubWQKRM3Jh28HjQHM).
 - #1490 fixed (header 28 px with 40 px tap boxes reaching up) + main merged by me (styles.css tail). #1491: test expectation fixed; held for lines-and-gaps rule at 1280x800 (helper session_01JuCWRsHvvJZP5vcnWKhVQg).
