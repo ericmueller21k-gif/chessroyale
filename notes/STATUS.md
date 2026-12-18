@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:07 UTC
+- #1508 round 2 DONE (e5051c05; helper archived). S1 fixed (re-add only while judges < want; mayReturn hand-out before waiting), N1, N2, N3 (3 of 4), S2 (scene crowd-unscored; line sheets fit all 8 sizes, checked by eye). Server 170/170. Body PATCHed from the stills branch. Delta re-review of round 2 running (Opus xhigh, alone). Merge on a clean delta and green full suite with 0 flaky.
+
 ## Dec 18, 03:04 UTC
 - #1507 CI red, real: three ranked specs' routeWebSocket proxies JSON.parse every server message and threw on the heartbeat's plain "pong" (ranked-tiers:67,:186; ranked-1v1:964). Director fixed (528a1059: non-JSON passes to the page unchanged); body lists the changed checks. Rerunning; merge on green 0 flaky.
 
