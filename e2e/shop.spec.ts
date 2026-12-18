@@ -2015,6 +2015,14 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   const coins = page.locator(".shop-coins-buy");
   const locker = async () => (await (await page.request.get("/api/locker")).json()) as { items: unknown[]; seriesCrates: Record<string, number>; bossCrates: Record<string, number>; keys: number };
   const total = offerPrice("gift") + offerPrice("bundle") + offerPrice("boss");
+  // (Buy, and the server's answer to it, before the pop-up's words are read in the usual 5 s: on CI the answer once took longer than that
+  // (PR #1471, Dec 17: both buttons grayed, the buy out, where it answers in about 40 ms locally), and the words' wait counted the server's
+  // time as the pop-up's. The answer it acts on (not a 5xx, which it asks again) is waited for as long as the test may run.)
+  const buy = async () => {
+    const answered = page.waitForResponse((r) => r.url().endsWith("/api/shop/crate") && r.request().method() === "POST" && r.status() < 500);
+    await pop.getByRole("button", { name: "Buy" }).click();
+    await answered;
+  };
   await setCoins(page, total);
   await page.reload();
   await expect(coins).toHaveAttribute("aria-label", `${total} coins. Get coins`);
@@ -2026,7 +2034,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   const rows = [total, offerPrice("gift"), total - offerPrice("gift")].map((n) => n.toLocaleString("en-US"));
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   const asked = await pop.boundingBox();
-  await pop.getByRole("button", { name: "Buy" }).click();
+  await buy();
   await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.You bought a Winter Crate.");
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   expectSameBoxes(await pop.boundingBox(), asked, "the pop-up keeps its size");
@@ -2038,7 +2046,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   // The bundle: 3 keys and 3 crates, each a Winter, Beta or Mythic Crate, said in its bought line.
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await page.locator(".shop-offer .shop-price").click();
-  await pop.getByRole("button", { name: "Buy" }).click();
+  await buy();
   // (Its words follow the roll: "3 crate keys, a Mythic Crate and 2 Winter Crates" or "3 crate keys and 3 Beta Crates".)
   await expect(pop).toContainText(/Added to your crates and keys\.You got 3 crate keys(, | and )[^.]*Crates?\./);
   const after = await locker();
@@ -2049,7 +2057,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   // The Boss Crate: a released boss's crate, into the inventory unopened; the coins are all spent.
   await page.locator('.shop-card[data-offer="boss"] .shop-price').click();
   await expect(pop.locator(".shop-pop-note")).toHaveText(offerLine("boss"));
-  await pop.getByRole("button", { name: "Buy" }).click();
+  await buy();
   await expect(pop).toContainText(/Added to your crates\.You bought .+'s? Boss Crate\./);
   await expect(coins).toHaveAttribute("aria-label", "0 coins. Get coins");
   const boss = Object.entries((await locker()).bossCrates).filter(([, n]) => n > 0);
