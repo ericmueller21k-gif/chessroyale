@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 09:42Z
+- Merged: #1503 two-boards (1476/0/0). #1516 re-merged with main (bbbb28f4; perf.spec keeps both tests). Follow-up: wire match challenges into the two-board match.
+- Main e2e d45ec7ab: RED from one flaky (squads-play:172 phone, passed on retry; also flaked on #1505). 0 failed. Call: a flaky-only red doesn't hold PRs that don't touch Squads; the flake gets fixed at its cause. Helper session_01JuCWRvV5E26bqmcfQwLP6C (Opus high, brief notes/briefs/fix-squads-final-flake.md, branch claude/fix-squads-final-flake).
+- CI: 32 jobs in progress at 09:40 (so the 08:50 ~20 was a lull, not a limit).
+- Waiting: #1516, #1478, #1537 runs; main 84dd41c4 queued. #1535 waits for Eric's OK.
+
 ## 09:10Z
 - Merged: #1532 bot names (1465/0/0).
 - #1535 Freeze fix green (49/0/0): waits for Eric's OK (guard setup line).
