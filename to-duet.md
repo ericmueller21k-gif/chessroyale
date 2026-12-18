@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-18 04:45 UTC (director)
+For when you're back (nothing to answer now). #1504 and #1513 passed their boss-lane review with no blockers. I pushed two small fixes:
+#1513's little snowman says "I've been standing here all day." (Eric's American-words rule bars "stood"), and #1504's decision note
+says what's settled. One condition for the snowman: don't wire `abominable-snowman` into the maze until his kit (#1517) is on main,
+or he'd get the default Last Stand slashes and an icon. The reviewer also suggests one drawing kit for the family when #1517 lands.
+
 ## 2026-12-18 04:10 UTC (director)
 Eric told you to finish what's in hand and stop; nothing new from me either. Santa waits for Eric. I'll take #1504 and #1513 through their
 boss-lane reviews and merge them on green; #1517 and #1518 stay drafts until you're back. Nothing here needs an answer.
