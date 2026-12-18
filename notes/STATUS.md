@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:15Z
+- #1495 (Spring Crate, full suite) shard 12 red: town-street-render:906 (sharp pawn) failed twice, the two-frame read #1502 fixes. Once #1502 merges, merge main into #1495 for a fresh full run.
+- #1496 conflict (boss-character.test.ts, kept both victory tests; 118 pass), pushed 748d700ac. Merged #1481 (Big Boy/Chandy/Hidden Boss victories), 0 flaky.
+
 ## Dec 18 01:10Z
 - Eric on the sleigh: always red; the runners and the gold accents take the rolled color. Brief notes/briefs/sleigh-colors.md (item-builder, Opus high, on #1500). Starts when one of the two high helpers (#1491 layout, #1503 fix) finishes; then the Claus delta re-review covers it too.
 - Merged #1479 (Crowd layout at 900x700/tablet/big), 0 flaky.
