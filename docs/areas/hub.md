@@ -315,6 +315,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     Since Dec 13 the page is also the laptop's 768 px tall (Eric: "the laptop's screen exactly, with bars above and below"): `<html
     class="tablet-across">`, `--app-h` 768 px, the body 768 px tall, centered by a transform (the containing block of everything fixed),
     black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)).
+    Home fits that frame with no scrolling (Dec 18): in the 1024 to 1279 px home everything but your pawn takes 609 px of height, so under
+    879 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A
+    1024 to 1279 px window under 879 px tall fits the same way. [2026-12-18-tablet-across-home-fits.md](../decisions/2026-12-18-tablet-across-home-fits.md).
     Test: `test/tablet-across.test.ts`. [2026-12-08-tablet-across-laptop.md](../decisions/2026-12-08-tablet-across-laptop.md).
   - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
     Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
@@ -342,7 +345,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   `results_played` (Dec 4: before, a scan of every result); "matches running" and "in queue" left the line (still in `/api/live`).
 - **The queue screen:** the lobby's seats fill on screen (people, then bots popping in after the fill time), the wait
   so far, "Switch to Default" in Bots off. The match starts in place. On a phone under 800 px tall the seats are 4:3, so the lobby's chat
-  is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)).
+  is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)). There the chat is a fixed
+  124 px, the gaps 8 px and the grid no wider than the height left; a computer's small card has "View profile ›" on its own line
+  (Dec 17, [decision](../decisions/2026-12-17-crowd-queue-chat-fit.md)).
 - **Player counts hidden** (Eric, Nov 29, [decision](../decisions/2026-11-29-hide-player-counts.md)): `PLAYER_COUNTS.show` (settings.ts, off) hides every count of how
   many players there are (the ladder's total, home's online count, the Colosseum's viewers); `true` brings them all back. The server still sends them.
 - **The season ladder** (`/ladder`, Nov 25, [decision](../decisions/2026-11-25-ladder.md); server: [ranked.md](ranked.md)): home's **LADDER ›** (end of the RANKED label, out of the flow), the side menu's **Ladder** (over the town in Chess Town). Tabs in the RANKED row's order, each mode its own ladder since R2 (Dec 5,
@@ -413,6 +418,13 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     Accept (into the lobby or party, off your list; or friends). A phone's is under its top bar, the town's included; a computer's is in
     the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once. None
     shows on the friends page: its list has them with their buttons, so they count as seen there (`noticesSeen`).
+  - **Your request accepted** (Dec 18, [decision](../decisions/2026-12-18-friend-accepted-toast.md)) shows in the same box: "<Name>
+    accepted" over "your friend request", with Close and Invite (to your game; greyed where there's nothing to invite to, and what it did
+    takes the second line's place). The app sees it happen (a request in its `sent` list is a friend in the next load), so it shows only
+    to an app that had the request open: one accepted while the app was closed is in the list alone, and nothing is stored for it. It
+    comes after any invite or request, a new invite takes its place at once, and it doesn't show for someone no longer a friend. A
+    phone's home asks for news every 5 s; its other pages hear it with the 30 s heartbeat, about a minute at most. Scene
+    `friend-accepted`.
   - **A friends list load older than an action is dropped** (Dec 17, `friends.ts` `acted`): a load already out when a setting is saved
     or a request answered is asked for again, so it can't turn the new setting back ([2026-12-17-friends-load-race.md](../decisions/2026-12-17-friends-load-race.md)).
   - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and

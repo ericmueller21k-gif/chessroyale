@@ -543,8 +543,21 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         ? "All: Hello and Sporting lines and emoji go to both teams. Plans and reactions stay in your team."
         : null;
   const target = menu ? sender(people, menu) : null;
+  // A page's chat (the end page, watching, the cut) is as tall as its feed and buttons, so its options, a name's menu and "chat off"
+  // keep the height it had (the Dec 17 playtest: the ⋯ shrank it from 205 to 45 px and everything under it jumped). Nothing shifts.
+  const box = useRef<HTMLElement>(null);
+  const held = useRef("");
+  const plain = !options && !chat.off && !menu;
+  // (Read as the box leaves its plain view, on the tap: its height then is the one to keep. The computed height, in the page's own
+  // pixels: a tablet's page is zoomed, and its on-screen size would come back 2% too big.)
+  const holdNow = () => {
+    if (plain && box.current) held.current = getComputedStyle(box.current).height;
+  };
+  const hold = variant === "page" && !plain && held.current ? { height: held.current } : undefined;
   return (
     <section
+      ref={box}
+      style={hold}
       class={`qchat qchat-${variant}${chat.off ? " off" : ""}`}
       aria-label={lobby ? "Lobby chat" : "Quick chat"}
       onClick={(e) => e.stopPropagation()}
@@ -580,6 +593,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
             onClick={(e) => {
               e.stopPropagation();
               setPick(null);
+              holdNow();
               setOptions(!options);
             }}
           >
@@ -608,7 +622,10 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
               chat={chat}
               scroll={scroll}
               teams={teams}
-              onName={(id) => setMenu(id)}
+              onName={(id) => {
+                holdNow();
+                setMenu(id);
+              }}
               hint={hint}
               empty={lock ? "No messages yet." : lobby ? "Say hello while the seats fill." : typing ? (tab ? "Tap T to type a message." : teams ? "Type a message to your team." : "Type a message.") : tab ? (teams ? "Tap T or the emoji button to send to your team." : "Tap T or the emoji button to send.") : teams ? "Tap a line to send it to your team." : "Tap a line to send it."}
             />

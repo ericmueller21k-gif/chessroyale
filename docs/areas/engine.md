@@ -69,7 +69,10 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where the match's first reason (it keeps only that one) was a round or job nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18), and else the usual unvouched line. In a public match with the engine server set up, a job nobody could score unvouches nothing: it marks its players, who see the unaudited line (below). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
   goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
-  it first by matching. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting) there's
+  it first by matching. A judge with a strike (from before or during
+  its grace, Dec 18: [decision](../decisions/2026-12-18-judge-timer-spin.md)) gets no grace either: the partner keeps its whole window
+  (`SCORE_TIMEOUT_MS` 15 s), and an answer never matched then goes to the engine server alone as above, or is used alone when the server
+  can't check it. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting), there's
   no grace: the partner keeps its whole window (`SCORE_TIMEOUT_MS` 15 s) to answer and match, and only an answer never matched is used
   alone, that board's round building no fair-play case; the match stays vouched (the review of #1194, M1). A partner past its window
   that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). A judge that disconnects drops its jobs
@@ -159,11 +162,15 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `engineSpeed()`, then `botWork` jobs on the engine pool; [squads.md](squads.md), "The server" and "The screens").
 - **Close calls are re-checked deeper** before a cut (`recheckCloseCalls()` in `runner.ts`: `recheckLoss`,
   `recheckMax`, `recheckNodes` 700k), only for groups with a human pick, in one search with the best move (the anchor),
-  and with any pick scored above it. A device's re-check that leaves out only the picks above the first line (an older
+  and with any pick scored above it. Solo's party (Dec 17, `Settings.soloParty`) re-checks only your picks, so its bots never reach the
+  engine server, and a move only a bot picked never scores above the best (`botsUnderBest`). A device's re-check that leaves out only the picks above the first line (an older
   app's pattern) isn't compared with the server's for blame; any other omission is. The re-check goes first to the
   **engine server**: native Stockfish 17.1 (full network) in a Cloudflare Container (`engine/Dockerfile`, `engine/server.mjs`,
-  class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). If it doesn't
-  answer in time, the host re-checks on its own device. Server searches are capped per day by
+  class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). In solo, a device whose
+  re-check the server refuses or doesn't answer re-checks it itself. In a lobby the host is told to leave re-checks to the server
+  (`serverRecheck`, net.ts `hostScore`), so when the server doesn't answer in time or the day's searches are spent, those close calls
+  stand on the quick judge's numbers with no re-check (`lobby-do.ts` `recheckOnServer`; the judges' path the same). This is a gap in
+  "never break the fallback", found Dec 18 (`reports/engine-budget-plan.md`, section 1). Server searches are capped per day by
   `ENGINE_DAILY_SEARCHES` (3000), counted in D1 (`engine_usage`); `ENGINE_OFF=1` turns the server off (local, e2e).
   Residents alone (Nov 25; `lobby.ts` `residentsOnly`): a Crowd, raid or Classic lobby whose people are all residents never asks it, as
   with `ENGINE_OFF`: no re-checks, verdicts, audits or lone checks (the devices re-check close calls themselves, and the host isn't told
@@ -375,6 +382,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 `slamGuardNodes` (the landing guard), `BOSS_BRAIN` (Maia; its loading step:
 `loadGateMs`, `stockfishBackMs`, `downloadMb`), `BOSS_TIERS`,
 `BOSS_DIFFICULTY`, `JUDGES` in settings.ts; Worker variables `ENGINE_DAILY_SEARCHES`, `ENGINE_OFF`.
+The launch plan for `ENGINE_DAILY_SEARCHES` (Dec 18; nothing changed yet) is `reports/engine-budget-plan.md`: what each row of the day's
+searches pays for, what a search and an awake instance cost, demand at 100 to 10,000 daily players, and four steps (measure, pace the
+live audits, 6,000 at launch, two engines on `standard-3`), the money ones waiting for Eric.
 
 ## Tests and tools
 

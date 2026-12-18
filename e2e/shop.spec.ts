@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
+import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -1523,6 +1523,76 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
 });
 
 /**
+ * The Claus Crate (Dec 17; Eric: "it won't show up in like your unowned crates. It just shows up if you beat him, and then it'll show in your
+ * inventory"; docs/decisions/2026-12-17-claus-crate.md): listed nowhere while you don't hold it, "Show unowned" ticked or not, and on no Shop
+ * card; held (given straight in the local database here, as beating Santa will give it), it's under Ready to open with no padlock though you
+ * have no key, its page shows its odds (one Transcendent spin, Santa's Sleigh 10%) and it opens with no key to one of its items. Its row says
+ * "No key needed", and its row, page and reveal say "Not tradeable" (Dec 18, #1500's review S1 and N2). Opened, it's listed nowhere again.
+ * SHOP_SHOTS: its row, its page and its reveal.
+ */
+test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held, under Ready to open with no key; its odds, the sleigh 10%; it opens with no key, a Transcendent spin", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await asSignedIn(page, "claus"); // (A fresh account: no keys, no crates.)
+  await page.goto("/shop");
+  await expect(page.locator(".shop-card").first()).toBeVisible();
+  await expect(page.locator("main, body").first()).not.toContainText("Claus");
+  await page.goto("/shop?crates");
+  const claus = page.locator('[data-crate="claus-1"]');
+  const unowned = page.getByRole("checkbox", { name: "Show unowned" });
+  await expect(page.locator(".crates")).toContainText("Ready to open");
+  await expect(claus).toHaveCount(0);
+  await unowned.check();
+  await expect(page.getByRole("region", { name: "More crates" }).locator('.series-crate-row[data-crate="mythic"]')).toHaveCount(1);
+  await expect(claus).toHaveCount(0);
+  await unowned.uncheck();
+  // Held, with no key: under Ready to open, no padlock, and the tab doesn't say there's nothing to open.
+  await giveCrates(page, CLAUS_CRATE.id, 1, 0);
+  await page.reload();
+  const ready = page.getByRole("region", { name: "Ready to open" });
+  const row = ready.locator('.series-crate-row[data-crate="claus-1"]');
+  await expect(row).toContainText("Claus Crate");
+  await expect(row).toContainText("You have 1 · No key needed");
+  await expect(row.locator(".not-tradeable")).toHaveText("Not tradeable");
+  await expect(row.locator(".crate-lock")).toHaveCount(0);
+  await expect(page.getByTestId("keys-stat")).toContainText("0");
+  await expect(page.locator(".crates-none")).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-row-${test.info().project.name}.png`, fullPage: true });
+  // Its page: one Transcendent spin, 100%; Santa's Sleigh among its items at 10% (CLAUS_CRATE_ODDS.sleigh); its Open needs no key.
+  await row.click();
+  await expect(page.locator(".crate-page > .not-tradeable")).toHaveText("Not tradeable");
+  const spin = page.locator(".tier-row");
+  await expect(spin).toHaveCount(1);
+  await expect(spin).toContainText("Transcendent spin");
+  await expect(spin.locator(".tier-pct")).toHaveText("100%");
+  await spin.click();
+  await expect(page.locator(".crate-tile")).toHaveCount(CLAUS_CRATE.items.length);
+  await expect(page.locator(".crate-tile").filter({ hasText: "Santa's Sleigh" }).locator(".crate-tile-pct")).toHaveText("10%");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-page-${test.info().project.name}.png`, fullPage: true });
+  const open = page.getByRole("button", { name: "▶ Open", exact: true });
+  await expect(open).toBeEnabled();
+  await open.click();
+  await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".reveal-card .not-tradeable")).toHaveText("Not tradeable");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-reveal-${test.info().project.name}.png` });
+  const locker = (await (await page.request.get("/api/locker")).json()) as { items: { id: string; def: string }[]; seriesCrates: Record<string, number>; keys: number };
+  expect(locker.items.map((i) => i.def).filter((d) => CLAUS_CRATE.items.includes(d))).toHaveLength(1);
+  expect([locker.seriesCrates[CLAUS_CRATE.id] ?? 0, locker.keys]).toEqual([0, 0]);
+  // (Done, as a player would: a reveal left while its card still forms resumes over the list on the next visit, and how long it forms
+  // depends on the item drawn.)
+  await page.locator(".reveal-card").getByRole("button", { name: "▶ Done" }).click();
+  // Opened: listed nowhere again, "Show unowned" ticked or not.
+  await page.goto("/shop?crates");
+  await expect(page.locator(".crates")).toContainText("Ready to open");
+  await unowned.check();
+  await expect(claus).toHaveCount(0);
+  await unowned.uncheck();
+  expect(errors).toEqual([]);
+});
+
+/**
  * "Show unowned" covers every crate you don't hold (Eric, Dec 2: "it shouldn't be showing all these grayed out crates, right?"). Unticked,
  * More crates lists no series crate, Mythic Crate, Coin Boost Crate, boss crate choice or boss crate you don't hold; ticked, every one of
  * them. (Its line pointing to the box went with the tab's redesign, Dec 6: Eric's pick of the mockup that drops it.) SHOP_SHOTS: the
@@ -2015,6 +2085,14 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   const coins = page.locator(".shop-coins-buy");
   const locker = async () => (await (await page.request.get("/api/locker")).json()) as { items: unknown[]; seriesCrates: Record<string, number>; bossCrates: Record<string, number>; keys: number };
   const total = offerPrice("gift") + offerPrice("bundle") + offerPrice("boss");
+  // (Buy, and the server's answer to it, before the pop-up's words are read in the usual 5 s: on CI the answer once took longer than that
+  // (PR #1471, Dec 17: both buttons grayed, the buy out, where it answers in about 40 ms locally), and the words' wait counted the server's
+  // time as the pop-up's. The answer it acts on (not a 5xx, which it asks again) is waited for as long as the test may run.)
+  const buy = async () => {
+    const answered = page.waitForResponse((r) => r.url().endsWith("/api/shop/crate") && r.request().method() === "POST" && r.status() < 500);
+    await pop.getByRole("button", { name: "Buy" }).click();
+    await answered;
+  };
   await setCoins(page, total);
   await page.reload();
   await expect(coins).toHaveAttribute("aria-label", `${total} coins. Get coins`);
@@ -2026,7 +2104,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   const rows = [total, offerPrice("gift"), total - offerPrice("gift")].map((n) => n.toLocaleString("en-US"));
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   const asked = await pop.boundingBox();
-  await pop.getByRole("button", { name: "Buy" }).click();
+  await buy();
   await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.You bought a Winter Crate.");
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   expectSameBoxes(await pop.boundingBox(), asked, "the pop-up keeps its size");
@@ -2035,21 +2113,21 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await expect(pop).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Ready to open" }).locator('.series-crate-row[data-crate="winter-1"]')).toContainText("You have 1");
   expect(await locker()).toMatchObject({ items: [], seriesCrates: { "winter-1": 1 }, keys: 0 });
-  // The bundle: 3 keys and 3 crates, each a Winter, Beta or Mythic Crate, said in its bought line.
+  // The bundle: 3 keys and 3 crates, each a Winter, Beta, Spring (Dec 17) or Mythic Crate, said in its bought line.
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await page.locator(".shop-offer .shop-price").click();
-  await pop.getByRole("button", { name: "Buy" }).click();
+  await buy();
   // (Its words follow the roll: "3 crate keys, a Mythic Crate and 2 Winter Crates" or "3 crate keys and 3 Beta Crates".)
   await expect(pop).toContainText(/Added to your crates and keys\.You got 3 crate keys(, | and )[^.]*Crates?\./);
   const after = await locker();
   expect(after.keys).toBe(SHOP.bundle.keys);
-  const held = ["winter-1", "beta-001", "mythic"].reduce((n, id) => n + (after.seriesCrates[id] ?? 0), 0);
+  const held = ["winter-1", "beta-001", "spring-1", "mythic"].reduce((n, id) => n + (after.seriesCrates[id] ?? 0), 0);
   expect(held).toBe(1 + SHOP.bundle.crates);
   await pop.getByRole("button", { name: "Done" }).click();
   // The Boss Crate: a released boss's crate, into the inventory unopened; the coins are all spent.
   await page.locator('.shop-card[data-offer="boss"] .shop-price').click();
   await expect(pop.locator(".shop-pop-note")).toHaveText(offerLine("boss"));
-  await pop.getByRole("button", { name: "Buy" }).click();
+  await buy();
   await expect(pop).toContainText(/Added to your crates\.You bought .+'s? Boss Crate\./);
   await expect(coins).toHaveAttribute("aria-label", "0 coins. Get coins");
   const boss = Object.entries((await locker()).bossCrates).filter(([, n]) => n > 0);
@@ -2060,16 +2138,16 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
 
 /**
  * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md): the line under the tabs, the special offer (its tab,
- * the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) at its full price from SHOP with no ribbon,
+ * the bundle's words, the Mythic Crate's icon), the six cards in order (the Spring Crate's since Dec 17), each (and the bundle) at its full price from SHOP with no ribbon,
  * struck price or clock (Dec 3: SHOP.discount 0, SHOP.limited none), the HunChess Crate's tap "Buying opens soon" (nothing moves; the
  * other crates and the bundle sell since Dec 13: "crates and the bundle for coins" below), the bundle's buy pop-up, and the Crate Key
  * bought for coins (Dec 3, docs/decisions/2026-12-03-keys-for-coins.md): the server refusing a buy short of coins (Buy grayed, the coin
  * count read again, nothing moves), short before the tap (Buy grayed), then a key bought (the coin count drops by the price, the key in
- * the Crates tab). Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
+ * the Crates tab). Phone: 2 cards a row; computer: 4, or 6 where the cards' room allows (5 from Dec 2 until the Spring Crate's card).
  * SHOP_PAGE_SHOTS=<dir>: the PR's stills (Eric's phone, 428; phone 390 light and dark, top and scrolled; 320; the computer; each with the
  * key's pop-up too).
  */
-test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards at their full prices with no ribbon or clock, \"Buying opens soon\" on the HunChess Crate, the Crate Key bought for coins (short refused, then coins drop and keys rise; a lost answer's retry is the same buy); 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
+test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, six cards at their full prices with no ribbon or clock, \"Buying opens soon\" on the HunChess Crate, the Crate Key bought for coins (short refused, then coins drop and keys rise; a lost answer's retry is the same buy); 2 a row on a phone, 4 or 6 on a computer", async ({ page, browser }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   await asSignedIn(page, "shopper");
   await page.goto("/shop");
@@ -2084,11 +2162,12 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(offer.locator(".bundle-art svg")).toHaveCount(1);
   await expect(offer.locator(".shop-mythic-icon .mythic-crate-art")).toHaveCount(1);
   const cards = page.locator(".shop-card");
-  await expect(cards.locator("strong")).toHaveText(["Boss Crate", "HunChess Crate", "Winter Crate", "Beta Crate", "Crate Key"]);
+  await expect(cards.locator("strong")).toHaveText(["Boss Crate", "HunChess Crate", "Winter Crate", "Beta Crate", "Spring Crate", "Crate Key"]);
+  await expect(page.locator('.shop-card[data-offer="spring"] .shop-card-art svg')).toHaveCount(1);
   await expect(page.locator('.shop-card[data-offer="boss"] .boss-crate-art')).toHaveCount(1);
   // No ribbon, no struck price (SHOP.discount 0 since Dec 3): every card and the bundle at its full price, from the setting.
   expect(discountLabel()).toBeNull();
-  for (const id of ["bundle", "boss", "hunchess", "gift", "beta", "key"] as const) {
+  for (const id of ["bundle", "boss", "hunchess", "gift", "beta", "spring", "key"] as const) {
     const box = page.locator(`[data-offer="${id}"]`);
     await expect(box.locator(".shop-ribbon")).toHaveCount(0);
     await expect(box.locator(".shop-price s")).toHaveCount(0);
@@ -2099,28 +2178,32 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   expect(SHOP.limited).toEqual([]);
   await expect(page.locator(".shop-clock")).toHaveCount(0);
   expect((await cards.allTextContents()).join(" ")).not.toContain("limited-time");
-  // 2 a row on a phone; on a computer 5 where the cards' room is 540 px or more (the 1366 × 768 laptop), else 4 (this project's 1280 ×
-  // 800). Dec 2, the layout audit's item 12: on 4 the key stood alone on a second row, half below the laptop's fold. At the laptop every
+  // 2 a row on a phone; on a computer 6 where the cards' room is 540 px or more (the 1366 × 768 laptop; 5 until the Spring Crate's card,
+  // Dec 17), else 4 (this project's 1280 × 800). Dec 2, the layout audit's item 12: on 4 the key stood alone on a second row, half below the laptop's fold. At the laptop every
   // card's pill inside it, and the whole row in the window.
   const perRow = () => cards.evaluateAll((els) => els.filter((e) => Math.round(e.getBoundingClientRect().top) === Math.round(els[0]!.getBoundingClientRect().top)).length);
   expect(await perRow(), "cards a row").toBe(computer ? 4 : 2);
   if (computer) {
     const vp = page.viewportSize()!;
     await page.setViewportSize({ width: 1366, height: 768 });
-    expect(await perRow(), "cards a row at 1366 × 768").toBe(5);
+    expect(await perRow(), "cards a row at 1366 × 768").toBe(6);
     const fit = await cards.evaluateAll((els) =>
       els.flatMap((c) => {
         const b = c.getBoundingClientRect();
         const bad: string[] = [];
         for (const sel of [".shop-price", ".shop-card-art", "strong"]) {
           const r = c.querySelector(sel)!.getBoundingClientRect();
-          if (r.left < b.left - 4 || r.right > b.right + 4) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
+          if (r.left < b.left || r.right > b.right) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
+          // (A box can sit inside its card while its longest word pokes out of it: the words themselves, each line's box. Dec 17.)
+          const words = document.createRange();
+          words.selectNodeContents(c.querySelector(sel)!);
+          for (const w of words.getClientRects()) if (w.left < b.left || w.right > b.right) bad.push(`${c.getAttribute("data-offer")} ${sel}'s words past its card`);
         }
         if (b.bottom > innerHeight + 0.5) bad.push(`${c.getAttribute("data-offer")} below the window (${Math.round(b.bottom)})`);
         return bad;
       }),
     );
-    expect(fit, "the five cards fit at 1366 × 768").toEqual([]);
+    expect(fit, "the six cards fit at 1366 × 768").toEqual([]);
     await page.setViewportSize(vp);
   }
   // The pop-ups: the HunChess Crate's "Buying opens soon" (no HunChess crate exists yet: SHOP.cardCrates); nothing moves while it shows.
@@ -2294,7 +2377,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
         const ctx = await browser.newContext({ storageState: state, deviceScaleFactor: 2, viewport: { width, height }, colorScheme, baseURL: testInfo.project.use.baseURL });
         const p = await ctx.newPage();
         await p.goto("/shop");
-        await expect(p.locator(".shop-card")).toHaveCount(5);
+        await expect(p.locator(".shop-card")).toHaveCount(6);
         await p.waitForTimeout(400);
         await p.screenshot({ path: `${shots}/${name}-${colorScheme}-top.png` });
         if (!name.startsWith("computer")) {

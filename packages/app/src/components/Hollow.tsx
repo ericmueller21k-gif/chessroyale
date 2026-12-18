@@ -13,6 +13,7 @@ import { useFrameNow } from "./Countdown.tsx";
 import { useEffect, useState } from "preact/hooks";
 import { STRIP_BULBS } from "../characters/effects/hollow.ts";
 import { media } from "../media";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Hollow's powers on screen: his cover of the dark (his cast from the board's corner, the darkness pouring onto its
@@ -94,7 +95,7 @@ export function HollowBlackout({ since, boss }: { since: number; boss: BossView 
   const now = useFrameNow(true);
   if (now < since) return null;
   const t = now - since;
-  const line = HOLLOW_BULB_LINES.blackout[hash(`blackout:${since}`) % HOLLOW_BULB_LINES.blackout.length]!;
+  const line = notTwice(HOLLOW_BULB_LINES.blackout, `blackout:${since}`, hash(`blackout:${since}`));
   const typed = t < BLACKOUT.lineAt ? 0 : Math.min(line.length, Math.floor((t - BLACKOUT.lineAt) / 45) + 1);
   return (
     <div class="hollow-blackout" role="alert" aria-label={`${boss.name}: ${line} Your last bulb went out.`} style={{ "--hb-fade": `${BLACKOUT.fadeMs}ms` }}>

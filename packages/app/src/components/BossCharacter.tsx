@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
+import { beatLine, bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
 import { growingRun } from "./RecluseChild.ts";
 // (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
@@ -274,8 +274,13 @@ export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "
   const name = loopAnim(kit, beat.loop);
   const loop = kit.ch.anims[name]!;
   const total = length(loop);
-  const cycle = Math.floor(now / total);
-  const frame = frameAt(loop, now - cycle * total);
+  // (A kit's own loop for the beat after its one-shot (a silent victoryLoop, Big Boy's defeatLoop) starts at its frame 0 when the
+  // one-shot ends, so the figure goes on from the shot's last frame without a jump; counted from `since`, the same on every device. Idle
+  // and every other loop keep the clock's phase: two devices in it agree whenever the beat began.)
+  const after = shot && !shot.loop && beat.loop !== "idle" && name === kit.loops?.[beat.loop];
+  const t = after ? now - since - length(shot) : now;
+  const cycle = Math.floor(t / total);
+  const frame = frameAt(loop, t - cycle * total);
   return { anim: name, frame, tag: `${loopName}:${cycle}:${frame}` };
 }
 
@@ -493,10 +498,13 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
   }, [kit]);
   const quiet = quietMove(stage, boss);
   useLayoutEffect(() => {
-    // (A line of its own for the moment, from the battle, over its kit's: the Hidden Boss's "Best by test.")
-    const said = beat ? (kit?.lineOf?.(beat.anim, boss) ?? beat.line) : null;
+    if (!kit || !beat || quiet || (figure.run && !figure.run.talks)) return;
+    // (A line of its own for the moment, from the battle, over its kit's: the Hidden Boss's "Best by test." Its kit's line is picked
+    // only here, where it will be said: one picked unsaid would become "the line it said last" (said.ts `notTwice`), so the next could
+    // repeat the last one heard. Every condition above comes from the shared battle, so devices stay in step. Review of #1509.)
+    const said = kit.lineOf?.(beat.anim, boss) ?? beatLine(kit, beat);
     // (The result's line is his alone since Nov 9: the God King no longer answers it there, so no hold for him.)
-    if (said && !quiet && (!figure.run || figure.run.talks)) bossVoice.say(said, `${boss.id}:${boss.startMove}:${beat!.key}`, BEAT_PRIORITY[beat!.anim] ?? LOW);
+    if (said) bossVoice.say(said, `${boss.id}:${boss.startMove}:${beat.key}`, BEAT_PRIORITY[beat.anim] ?? LOW);
   }, [beat?.key]);
   // Beaten: its fall lines (the Hidden Boss's mumbling), one after another once its defeat's animation is over, each
   // as the last one goes; carried on by whichever screen draws it next (the result screen), from the same moment.
@@ -871,8 +879,7 @@ export function fitSides(side: HTMLElement | null, name: string, turntable = fal
   const space = rect(document.querySelector(".tower-space"));
   // (Right of the board the room ends at the window's edge, or at a chat beside the board's corner, or at the edge of a box round the
   // screen that cuts what passes it (Dec 8: `.gm-main` cut the God King's cape 37 px inside a 1920 px window while he was sized to it).)
-  // (A Boss Battle party's chat stands under the moves, over the figures (`dk-team`, styles.css): no wall beside them.)
-  const chat = dock?.classList.contains("dk-team") ? null : rect(screen.querySelector(":scope > .under-board"));
+  const chat = rect(screen.querySelector(":scope > .under-board"));
   const cut = clipEdges(screen);
   const place = sideSizes(
     {

@@ -94,7 +94,7 @@ export interface ShopDef {
    */
   talkAt?: readonly Sq[];
   /** The Shopkeeper: the boss's kid (its sheet's name in town/sidekicks/), drawn at `at` (a square, fractions allowed). */
-  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "blitz" | "hollowdog" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper";
+  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "blitz" | "hollowdog" | "chubchirp" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper";
   at: readonly [number, number];
   /**
    * Drawn at the art's own size, this many of the room's pixels (37 a square) from its feet to the top of its idle, rather than the
@@ -124,12 +124,12 @@ export interface ShopDef {
   /**
    * Above the walls: a tent's canvas, a greenhouse's glass, a pyramid's sandstone, a nursery's sky-blue ceiling with clouds and
    * stars, a lodge's dark planks between heavy beams, a store's white ceiling tiles and light panels, a cave's dark stone and
-   * stalactites, a barn's dark rafters and cross beams, a warehouse's dark steel trusses, an igloo's dome of ice blocks arching overhead, or a
+   * stalactites, a burrow's packed earth with roots hanging from it, a barn's dark rafters and cross beams, a warehouse's dark steel trusses, an igloo's dome of ice blocks arching overhead, or a
    * sanctuary's pale folded paper, its pleats running up to a fold overhead, a studio's dark beams over a skylight, or an arcade's
    * night-purple ceiling hung with strings of bulbs, a bakery's warm ceiling of light beams, or its back room's dark rafters (drawn by
    * the game, not the art: as the mockup did).
    */
-  roof: "tent" | "glass" | "stone" | "nursery" | "lodge" | "store" | "cave" | "barn" | "warehouse" | "igloo" | "paper" | "studio" | "arcade" | "bakery" | "backroom" | "sky";
+  roof: "tent" | "glass" | "stone" | "nursery" | "lodge" | "store" | "cave" | "burrow" | "barn" | "warehouse" | "igloo" | "paper" | "studio" | "arcade" | "bakery" | "backroom" | "sky";
   /**
    * The chat log's text over the room (Eric, Nov 2: "white, or black, depending on darkness of background in the shop"): "night" for
    * a dark room (white words on a dark tint: Babur's tent), "day" for a light one (dark words on a light tint: Puddles' greenhouse),
@@ -159,6 +159,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // Hollow's dog stands behind the 30 px counter in the cave's back hollow, round the bend (the counter on columns 4-7 of row 4), on
   // his squares and drawn at the art's place for him (shop-hollow-nov3.md). He has no name: "Shopkeeper". A dark cave: the night tone.
   hollow: { home: "hollow", boss: "Hollow", crate: "Hollow's Boss Crate", kid: "hollowdog", at: [5.5, 2.4], keeper: [{ c: 5, r: 2 }, { c: 6, r: 2 }], prizes: ["hollow-bulb"], roof: "cave", chatTone: "night" },
+  // Chub & Chirp's burrow (Dec 17): Hollow's cave as theirs (hopper-art.ts), Bun & Bug behind the counter in the dog's spot. No Boss Crate
+  // yet: Talk says a line. A dark burrow: the night tone.
+  hopper: { home: "hopper", boss: "Chub & Chirp", crate: null, says: ["Mind the carrots. They're counted.", "Chirp sorted these. Don't tell Chub.", "Chub and Chirp are out hopping. They'll be back for supper."], kid: "chubchirp", at: [5.5, 2.4], keeper: [{ c: 5, r: 2 }, { c: 6, r: 2 }], prizes: [], roof: "burrow", chatTone: "night" },
   // Wrangler's rooster stands ON the 30 px counter (Eric's pick, Nov 4), on its middle (column 9.5 of row 3, its own row, between
   // the corn basket and the rope coil), raised to its plank top (`lift`: the counter's foot is 27 px under it, shop-pig-nov4.md);
   // his squares are behind it, as every Shopkeeper's. He has no name: "Shopkeeper". A plank barn in the evening light: the day tone.

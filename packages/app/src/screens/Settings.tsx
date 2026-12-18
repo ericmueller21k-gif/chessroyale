@@ -15,7 +15,7 @@ import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { BOARD_COLORS, boardColorsShown, boardMarksOn, setAccountBoard, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardColors, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn, type BoardColors } from "../prefs.ts";
-import { JUMP_NEXT_INFO, JUMP_NEXT_LABEL } from "../squads-view.ts";
+import { LANGUAGES, lang, pickLang, t, type Lang } from "../i18n/index.ts";
 import { clearAllPremoves } from "../board/yours.ts";
 import { hapticWay, vibrationGreyed } from "../haptics.ts";
 import { REEL_VOICES, getReelVoice, isMuted, onMuteChange, previewPieceSound, previewReel, setMuted, setReelVoice, soundReport, unlockAudio, type ReelVoice } from "../sound.ts";
@@ -86,7 +86,7 @@ function SoundPicker(props: { title: string; options: readonly SoundOption[]; ch
                 <strong>{o.label}</strong>
                 <span>{o.note}</span>
               </button>
-              <button type="button" class="ps-play" aria-label={`Play ${o.label}`} onClick={() => hear(o.id)}>
+              <button type="button" class="ps-play" aria-label={t("settings.playSound", { name: o.label })} onClick={() => hear(o.id)}>
                 {"\u25B6\uFE0E"}
               </button>
             </div>
@@ -97,19 +97,41 @@ function SoundPicker(props: { title: string; options: readonly SoundOption[]; ch
   );
 }
 
+/**
+ * The game's language (Eric, Dec 18; docs/areas/languages.md): each named in its own language, remembered on this device. A pick reloads
+ * the page where it is, so every screen reads it from the start.
+ */
+function LanguageChoice() {
+  return (
+    <label class="fd-toggle fd-country">
+      <span class="fd-toggle-text">
+        <strong>{t("settings.languageTitle")}</strong>
+        <span>{t("settings.languageInfo")}</span>
+      </span>
+      <select aria-label={t("settings.language")} value={lang()} onChange={(e) => pickLang(e.currentTarget.value as Lang)}>
+        {LANGUAGES.map((l) => (
+          <option key={l.code} value={l.code} lang={l.code}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Light or dark: Match device (until someone picks), Light or Dark. The same pick as the sun button. */
-const THEMES: { id: ThemePref; label: string }[] = [
-  { id: "system", label: "Match device" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
+const THEMES = (): { id: ThemePref; label: string }[] => [
+  { id: "system", label: t("settings.themeSystem") },
+  { id: "light", label: t("settings.themeLight") },
+  { id: "dark", label: t("settings.themeDark") },
 ];
 function ThemeChoice() {
   const { pref } = useTheme();
   return (
-    <div class="fd-seg" role="radiogroup" aria-label="Theme">
-      {THEMES.map((t) => (
-        <button type="button" role="radio" key={t.id} aria-checked={pref === t.id} class={pref === t.id ? "on" : ""} onClick={() => setThemePref(t.id)}>
-          {t.label}
+    <div class="fd-seg" role="radiogroup" aria-label={t("settings.themeLabel")}>
+      {THEMES().map((th) => (
+        <button type="button" role="radio" key={th.id} aria-checked={pref === th.id} class={pref === th.id ? "on" : ""} onClick={() => setThemePref(th.id)}>
+          {th.label}
         </button>
       ))}
     </div>
@@ -118,7 +140,7 @@ function ThemeChoice() {
 
 /** The board colors, as the choice names them (Eric, Oct 18): the dark squares; Classic is the board as it always was. */
 /** The free three's names (Dec 12: "Gold" became "Classic Gold", beside the board keeper's Gold Board). */
-const BOARD_COLOR_LABELS: Record<BoardColors, string> = { classic: "Classic", green: "Green", gold: "Classic Gold" };
+const BOARD_COLOR_LABELS = (): Record<BoardColors, string> => ({ classic: t("settings.boardClassic"), green: t("settings.boardGreen"), gold: t("settings.boardGold") });
 
 /** A square of a preview's four by four, by column and row from its top left. */
 const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%, ${row * 100}%)` });
@@ -137,7 +159,7 @@ function BoardColorsChoice() {
   const choices: { id: string; label: string; pick: () => void }[] = [
     ...BOARD_COLORS.map((id) => ({
       id: id as string,
-      label: BOARD_COLOR_LABELS[id],
+      label: BOARD_COLOR_LABELS()[id],
       pick: () => {
         setBoardColors(id);
         if (boardOn()) {
@@ -158,10 +180,10 @@ function BoardColorsChoice() {
   return (
     <div class="ps-picker">
       <span class="fd-toggle-text">
-        <strong>Board colors</strong>
-        <span>The colors of every board you play on. Only you see your choice.</span>
+        <strong>{t("settings.boardColors")}</strong>
+        <span>{t("settings.boardColorsInfo")}</span>
       </span>
-      <div class="bcol-list" role="radiogroup" aria-label="Board colors">
+      <div class="bcol-list" role="radiogroup" aria-label={t("settings.boardColors")}>
         {choices.map((c) => (
           <button
             key={c.id}
@@ -342,13 +364,13 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
   const off = !flag?.show;
   return (
     <>
-      <Toggle title="Show my flag" checked={!!flag?.show} disabled={!flag} onChange={(on) => void saveFlag({ show: on })}>
+      <Toggle title={t("settings.showFlag")} checked={!!flag?.show} disabled={!flag} onChange={(on) => void saveFlag({ show: on })}>
         Your country's flag shows after your name in 1 v 1 games.
       </Toggle>
       <label class={`fd-toggle fd-country${off ? " disabled" : ""}`}>
         <span class="fd-toggle-text">
-          <strong>Country</strong>
-          <span>{country ? "We guessed it from where you were connecting. Change it here if it's wrong." : "Pick the country whose flag shows after your name."}</span>
+          <strong>{t("settings.country")}</strong>
+          <span>{country ? t("settings.countryGuessed") : t("settings.countryPick")}</span>
         </span>
         <select aria-label="Country" value={country ?? ""} disabled={off} onChange={(e) => void saveFlag({ country: e.currentTarget.value })}>
           {!country && (
@@ -402,43 +424,48 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
     <div class="fd-page fd-settings">
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
-        <h1>Settings</h1>
+        <h1>{t("settings.title")}</h1>
         <span class="fd-head-spacer" />
       </header>
 
       <InstallCard />
 
       <section class="fd-section">
-        <h2 class="fd-label">THEME</h2>
+        <h2 class="fd-label">{t("settings.language")}</h2>
+        <LanguageChoice />
+      </section>
+
+      <section class="fd-section">
+        <h2 class="fd-label">{t("settings.theme")}</h2>
         <ThemeChoice />
       </section>
 
       <section class="fd-section">
-        <h2 class="fd-label">SOUND</h2>
+        <h2 class="fd-label">{t("settings.sound")}</h2>
         <Toggle
-          title="Sound"
+          title={t("settings.soundTitle")}
           checked={!isMuted()}
           onChange={(on) => {
             unlockAudio();
             setMuted(!on);
           }}
         >
-          Every sound in the game.
+          {t("settings.soundInfo")}
         </Toggle>
-        <Toggle title="Music" checked={!isMuted() && musicOn()} disabled={isMuted()} onChange={setMusicOn}>
-          {isMuted() ? "Turn on Sound to hear the music." : "Each boss's theme during the battle."}
+        <Toggle title={t("settings.music")} checked={!isMuted() && musicOn()} disabled={isMuted()} onChange={setMusicOn}>
+          {isMuted() ? t("settings.musicOff") : t("settings.musicInfo")}
         </Toggle>
-        <Toggle title="Vibration" checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
-          {greyed ?? "A light tick when you pick up and move a piece, and a buzz at some boss moments."}
+        <Toggle title={t("settings.vibration")} checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
+          {greyed ?? t("settings.vibrationInfo")}
         </Toggle>
-        <SoundPicker title="Move sound" options={PIECE_SOUNDS.move} chosen={pieceSound("move").id} pick={(id) => setPieceSound("move", id).id} hear={(id) => previewPieceSound("move", id)}>
-          The sound a piece makes as it lands. Tap {"\u25B6\uFE0E"} to hear one.
+        <SoundPicker title={t("settings.moveSound")} options={PIECE_SOUNDS.move} chosen={pieceSound("move").id} pick={(id) => setPieceSound("move", id).id} hear={(id) => previewPieceSound("move", id)}>
+          {t("settings.moveSoundInfo", { play: "\u25B6\uFE0E" })}
         </SoundPicker>
-        <SoundPicker title="Capture sound" options={PIECE_SOUNDS.capture} chosen={pieceSound("capture").id} pick={(id) => setPieceSound("capture", id).id} hear={(id) => previewPieceSound("capture", id)}>
-          The sound when a piece takes another.
+        <SoundPicker title={t("settings.captureSound")} options={PIECE_SOUNDS.capture} chosen={pieceSound("capture").id} pick={(id) => setPieceSound("capture", id).id} hear={(id) => previewPieceSound("capture", id)}>
+          {t("settings.captureSoundInfo")}
         </SoundPicker>
         <SoundPicker
-          title="Reveal sound"
+          title={t("settings.revealSound")}
           options={REVEAL_SOUNDS}
           chosen={getReelVoice()}
           pick={(id) => {
@@ -447,25 +474,25 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           }}
           hear={(id) => previewReel(id as ReelVoice)}
         >
-          The sound while the crowd's move is being chosen.
+          {t("settings.revealSoundInfo")}
         </SoundPicker>
       </section>
 
       <section class="fd-section">
-        <h2 class="fd-label">BOARD</h2>
+        <h2 class="fd-label">{t("settings.board")}</h2>
         <BoardColorsChoice />
         <Toggle
-          title="Animations"
+          title={t("settings.animations")}
           checked={anim}
           onChange={(on) => {
             setAnim(on);
             setCrowdAnimations(on);
           }}
         >
-          Each pick shows as a ghost piece on its square. When it's off, you see only names over the picked squares.
+          {t("settings.animationsInfo")}
         </Toggle>
         <Toggle
-          title="Motion trail"
+          title={t("settings.trail")}
           checked={anim && trail}
           disabled={!anim}
           onChange={(on) => {
@@ -473,67 +500,65 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             setCrowdTrail(on);
           }}
         >
-          Each pick flies from its piece to its square.
+          {t("settings.trailInfo")}
         </Toggle>
         <Toggle
-          title="Premoves"
+          title={t("settings.premoves")}
           checked={premovesOn()}
           onChange={(on) => {
             setPremovesOn(on);
             if (!on) clearAllPremoves();
           }}
         >
-          Make your move during the other side's turn, and it plays as soon as your turn comes. A phone holds one move (tap to
-          cancel it), and a computer can line up several (right-click to cancel).
+          {t("settings.premovesInfo")}
         </Toggle>
-        <Toggle title="Arrows and highlights" checked={boardMarksOn()} disabled={!mouse} onChange={setBoardMarksOn}>
-          With a mouse, right-drag to draw an arrow and right-click to color a square (hold Ctrl, Alt or Shift for other colors).
-          A left-click clears them, and only you see them.
+        <Toggle title={t("settings.marks")} checked={boardMarksOn()} disabled={!mouse} onChange={setBoardMarksOn}>
+          {t("settings.marksInfo")}
         </Toggle>
       </section>
 
       <section class="fd-section">
-        <h2 class="fd-label">1 V 1</h2>
+        <h2 class="fd-label">{t("settings.duel")}</h2>
         <FlagChoice flag={profile?.flag} />
         {/* (Scoresheets, part 3, Dec 17: off unless switched on, per device; scoresheets/DuelEtchings.tsx.) */}
         <Toggle
-          title="Focus mode"
+          title={t("settings.focus")}
           checked={focus}
           onChange={(on) => {
             setFocus(on);
             setFocusMode(on);
           }}
         >
-          Turns off the scoresheet counts that pop up by a player's clock when a move adds to them. You can still tap a player's pawn to see their scoresheet.
+          {t("settings.focusInfo")}
         </Toggle>
       </section>
 
       <section class="fd-section">
-        <h2 class="fd-label">SQUADS</h2>
-        <Toggle title={JUMP_NEXT_LABEL} checked={jumpNext} onChange={setSquadsJumpNext}>
-          {JUMP_NEXT_INFO}
+        <h2 class="fd-label">{t("settings.squads")}</h2>
+        <Toggle title={t("settings.jumpNext")} checked={jumpNext} onChange={setSquadsJumpNext}>
+          {t("settings.jumpNextInfo")}
         </Toggle>
       </section>
 
       <section class="fd-section">
-        <h2 class="fd-label">CHAT</h2>
-        <Toggle title="Chat" checked={typedOn} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
-          Messages other players type. We filter hate speech and slurs, and you can report anyone by tapping their name.
+        <h2 class="fd-label">{t("settings.chat")}</h2>
+        <Toggle title={t("settings.chatTitle")} checked={typedOn} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
+          {t("settings.chatInfo")}
         </Toggle>
         {turnOn.notice}
       </section>
 
       <section class="fd-section">
-        <h2 class="fd-label">QUICK CHAT</h2>
+        <h2 class="fd-label">{t("settings.quickChat")}</h2>
         <Toggle
-          title="Quick chat"
+          title={t("settings.quickChatTitle")}
           checked={chatOn}
           onChange={(on) => {
             setChatOn(on);
             setChatOff(!on);
           }}
         >
-          Preset lines and emoji in online matches. Pick yours in your profile, under Quick chat and emoji. When it's off, you don't see or send any.
+          {t("settings.quickChatInfo")}
         </Toggle>
       </section>
 
@@ -543,20 +568,20 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           Eric, Dec 1: "There's just way too much bloat in the settings.") */}
       {onHandbook && (
         <section class="fd-section">
-          <h2 class="fd-label">HOW TO PLAY</h2>
+          <h2 class="fd-label">{t("settings.howToPlay")}</h2>
           <button type="button" class="fd-row-link" onClick={onHandbook}>
-            <Glyph id="book" /> HunChess Handbook ›
+            <Glyph id="book" /> {t("settings.handbook")}
           </button>
           <button type="button" class="fd-row-link" onClick={() => { replayWalkthrough(); onBack(); }}>
-            <Glyph id="wave" /> Show the walkthrough again ›
+            <Glyph id="wave" /> {t("settings.walkthrough")}
           </button>
         </section>
       )}
 
       <section class="fd-section">
-        <h2 class="fd-label">HELP</h2>
+        <h2 class="fd-label">{t("settings.help")}</h2>
         <button type="button" class={`fd-row-link${reportLocked() ? " guest-locked" : ""}`} onClick={() => openReport("feedback")}>
-          <Glyph id="speech" /> Feedback ›
+          <Glyph id="speech" /> {t("settings.feedback")}
         </button>
       </section>
 
@@ -564,7 +589,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
       {/* (Your account didn't load: why, and Try again, where it shows; Nov 20.) */}
       {!u && failed && (
         <section class="fd-section">
-          <h2 class="fd-label">ACCOUNT</h2>
+          <h2 class="fd-label">{t("settings.account")}</h2>
           <div class="fd-panel">
             <AccountTrouble failed={failed} />
           </div>
@@ -572,11 +597,11 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
       )}
       {config?.accounts && u && (
         <section class="fd-section">
-          <h2 class="fd-label">ACCOUNT</h2>
+          <h2 class="fd-label">{t("settings.account")}</h2>
           {u.signedIn ? (
             <div class="fd-toggle">
               <span class="fd-toggle-text">
-                <strong>Signed in</strong>
+                <strong>{t("settings.signedIn")}</strong>
                 <span>{u.google ? `Google${u.email ? ` · ${u.email}` : ""}` : u.email}</span>
               </span>
               <button
@@ -588,16 +613,16 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
                   void signOut().finally(() => setBusy(false));
                 }}
               >
-                Sign out
+                {t("settings.signOut")}
               </button>
             </div>
           ) : config.google || config.email ? (
             <div class="fd-panel">
-              <p class="fd-sub">{tooYoung() ? "You're a guest on this device." : limitedGuest() ? GUEST_LINES.profile : "You're a guest. Sign in to keep your profile on any device and to play online."}</p>
+              <p class="fd-sub">{tooYoung() ? t("settings.guestDevice") : limitedGuest() ? GUEST_LINES.profile : t("settings.guestSignIn")}</p>
               <SignIn google={config.google} email={config.email} next="/settings" />
             </div>
           ) : (
-            <p class="fd-note">You're a guest on this device.</p>
+            <p class="fd-note">{t("settings.guestDevice")}</p>
           )}
           {/* (Sign out everywhere, Dec 3, the accounts audit: every session of the account ends, this device's too, as after a sign-in on a
               shared computer. Nothing hidden: a guest sees it greyed and can't tap it, as a guest has no other device to sign out.) */}
@@ -610,11 +635,11 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
               void signOut(true).finally(() => setBusy(false));
             }}
           >
-            Sign out everywhere: every device signed in to this account ›
+            {t("settings.signOutEverywhere")}
           </button>
           {/* (A guest where sign-in is set up: greyed, and a tap opens the sign-up prompt. Review m1.) */}
           <button type="button" class={`fd-row-link settings-purchases${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setPurchases(true)}>
-            Purchases: what you've bought and each order number ›
+            {t("settings.purchases")}
           </button>
           {purchases && <PurchasesSheet onClose={() => setPurchases(false)} />}
           <AccountData />
@@ -625,12 +650,12 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           the US). Never made: both off.) */}
       {config?.accounts && u && (
         <section class="fd-section">
-          <h2 class="fd-label">EMAIL</h2>
-          <Toggle title="Account and game updates" checked={u.signedIn ? !!profile?.emails?.updates : !!config.updatesTicked} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ updates: on })}>
-            Your account, fair play (like points returned after a cheater is caught) and game updates.
+          <h2 class="fd-label">{t("settings.email")}</h2>
+          <Toggle title={t("settings.emailUpdates")} checked={u.signedIn ? !!profile?.emails?.updates : !!config.updatesTicked} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ updates: on })}>
+            {t("settings.emailUpdatesInfo")}
           </Toggle>
-          <Toggle title="Events, sponsors and offers" checked={u.signedIn && !!profile?.emails?.offers} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ offers: on })} />
-          <p class="fd-note">We don't send these emails yet, and we'll keep your choices for when we do. We always email sign-in codes and decisions about your account, such as a ban.</p>
+          <Toggle title={t("settings.emailOffers")} checked={u.signedIn && !!profile?.emails?.offers} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ offers: on })} />
+          <p class="fd-note">{t("settings.emailNote")}</p>
         </section>
       )}
 
