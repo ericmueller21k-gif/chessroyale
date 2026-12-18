@@ -1,18 +1,23 @@
 import { DEFAULT_SETTINGS, botStrength, shuffle, type Rng, type Settings } from "@chessroyale/core";
 import type { Entrant } from "./runner.ts";
 
-/** Bot names: chess terms, openings and puns, short enough for a 360 px scoreboard. */
+/**
+ * Bot names: chess terms, openings and puns. Each fits whole in the 50 v 50 scoreboard's name column at its narrowest (103 px on a
+ * 360 px phone, 105 px in a 900 px window; 100 px at most, measured Dec 18). Three original names didn't and were cut on screen
+ * (Queen's Gambit Quinn, Trompowsky Trina, Zwischenzug Zak; docs/decisions/2026-12-18-crowd-name-cut-900.md). Count pixels, not letters:
+ * crowd.spec's 900 px test fits every name here.
+ */
 export const BOT_NAMES: readonly string[] = [
   "Rookie Ray", "Pawnstar", "Bishop Bea", "Knightowl", "Castle Cass", "Queenie", "Gambit Gus", "Zugzwang Zoe",
   "En Passant", "Fianchetto", "Blitz Bo", "Endgame Ed", "Tempo Tess", "Fork Lift", "Pin Wheel", "Skewer Sue",
   "Outpost Ollie", "Swindler", "Patzer Pat", "Grandma Moves", "Check Mike", "Stalemate Stu", "Opposition Opal",
   "Kingwalk Kai", "Sac Attack", "Draw Dora", "Back Rank Bob", "Luft Lou", "Hanging Hank", "Prophylaxis Pia",
-  "Isolani Ida", "Bongcloud Bea", "Rook Lift Rita", "Zwischenzug Zak", "Pawn Storm Pete", "Knight Rider",
+  "Isolani Ida", "Bongcloud Bea", "Rook Lift Rita", "Intermezzo Zak", "Pawn Storm Pete", "Knight Rider",
   "Bishop Pair Paul", "Fianchetto Fay", "Gambit Gwen", "Sicilian Sam", "French Fred", "Caro-Kann Kim", "Dutch Dan",
   "London Larry", "Benoni Ben", "Grünfeld Gil", "Pirc Polly", "Scandi Sandy", "Najdorf Nate", "Dragon Drew",
   "Marshall Mo", "Ruy Rosa", "Italian Ivo", "Catalan Cat", "Slav Sasha", "Tarrasch Tom", "Alekhine Al",
   "Philidor Phil", "Petrov Pia", "Vienna Vic", "Evans Eve", "Smith-Morra Sid", "King's Indian Kip", "Nimzo Nina",
-  "Queen's Gambit Quinn", "Trompowsky Trina", "Colle Cole", "Stonewall Stan",
+  "Gambit Quinn", "Tromp Trina", "Colle Cole", "Stonewall Stan",
   // More (Oct 7, 2026), so a 100-player Crowd lobby never repeats a name. Each fits the scoreboard's name column on a
   // 360 px phone (103 px) with room to spare (97 px at most, measured).
   "Mate Mabel", "Castling Carl", "Promotion Pru", "Discovery Dee", "Ladder Lola", "Battery Bart", "Overload Otto",

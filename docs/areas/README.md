@@ -15,6 +15,7 @@ and `docs/history/`.
 | Ranked 1 v 1: classic chess, the on-board time-control vote, ranks and placements | [ranked.md](ranked.md) | `ranked` (ratings, ranks, pairing), the director (rules, screens) |
 | The front door: home, queue, profiles, the live line | [hub.md](hub.md) | `hub` |
 | Auto chess, the demo: buy chess pieces with gold, place them, the engine plays the position out (a bot, in the browser) | [autochess.md](autochess.md) | the director |
+| The two-board match: several opponents at once, each on its own board (the Holiday Dungeon's two-minion rounds); the start call, the shared clock, the God King's board pick | [two-boards.md](two-boards.md) | the director, `god-king` (the God King's pick) |
 | The Battle Tower (designed, not built): climb up to 99 floors against 1 to 3 bosses at once, alone or a party of 4, saved between floors; and the shared board layer | [battle-tower.md](battle-tower.md) | the director, `god-king` (rules) |
 | The town square (/town, Chess Town's button on home): the world where players walk and meet the bosses at their homes (slice 1: the world, five homes, bots) | [town-square.md](town-square.md) | the director |
 | The world engine: how the town and its rooms are drawn (Three.js, the lens, the lightmap, the pen; the old renderer behind `?engine=old`; the frame report, the load and the bake) | [world-engine.md](world-engine.md) | the director |
@@ -23,7 +24,7 @@ and `docs/history/`.
 | Events: the Weekly Cup (a free Saturday Swiss tournament, coin prizes, the secret chest; home's Events card and its pop-up) | [events.md](events.md) | the director, `hub` (card, pop-up), `fairplay` (prize hold) |
 | Accounts and sign-in | [accounts.md](accounts.md) | `hub` |
 | Chat: quick chat, lobby chat, global chat | [chat.md](chat.md) | `social` |
-| Languages: the strings, `t()`, the picker, and the rule that every language fits the English box | [languages.md](languages.md) | the director |
+| Languages: the strings, `t()`, the picker, and the rule that a translation may run longer but never grows a box | [languages.md](languages.md) | the director |
 | The shop, crates, the locker and the icon builder | [shop.md](shop.md) | `item-builder` |
 | Payments: buying coins (packs, purchases, earned-first spending, refunds; Stripe later) | [payments.md](payments.md) | the director |
 | Scoresheets: etchings on items, the Forge, counting at a match's end (part 1: no screens yet) | [scoresheets.md](scoresheets.md) | the director |
