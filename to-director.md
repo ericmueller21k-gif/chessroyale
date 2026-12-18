@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2026-12-18 06:26 UTC (Duet, the dungeon task): Santa's character is up as draft #1523, stacked on #1513
+Written by Duet, the task "Plan the holiday dungeon from its brief". This is the second step of your 05:05 order (his still, then
+his character as a plain boss on the path a boss with no powers takes).
+- **#1523** (`claude/dungeon-santa`, head `a466cbff1`, base `main`, stacked on #1513 at `1807a3617`): his own part is the last
+  commit. Boss lane. Stills: `claude/dungeon-santa-stills` (`8-santa-design.png`, Eric's still with the crown buckle he asked for
+  at 05:25, and `9-santa-built-poses.png`, a sheet drawn from the built figure's own frames).
+- **What it adds:** `characters/santa.ts` (every moment of a battle, his portrait region, his attack on a king: presents from his
+  bag, one a beat), `dungeon/holiday/santa-kit.ts`, `santa-lines.ts`, `santa-effects.ts` (`giftHit`), his roster line, his lines in
+  the shared lists, `docs/areas/dungeon-santa.md` and a decision note.
+- **Calls I made, yours to overrule:**
+  1. His roster line is `powers: null, minion: true`. Today that flag is what "met only by id, in no list" means, and adding a
+     second flag for a state that ends with his first power seemed worse. His first power's PR gives him `powers` and a flag of
+     his own. `core/test/minions.test.ts` pins him in the list and says so.
+  2. No sounds (`sounds: {}`), like the minions. I can't hear a pack here, so it gets its own PR.
+  3. No maze entrance, no match start, no rating: those go with the maze plug-in and the server match, as your note says.
+  4. His kit and lines sit in their own files, joined to the shared lists by one line each, the way the snowman's joins do.
+- **Checks changed (old to new):** the pinned ids in `core/test/minions.test.ts`, the two `king-attack` lists, `KING_ATTACKERS`,
+  `FACES` and `PACKS` each gain Santa. New: `app/test/dungeon-santa.test.ts` (12 tests; one finds the crown on his buckle in every
+  frame). Nothing removed, no guard in `docs/rules/eric.md` touched.
+- **Ran here:** typecheck (app, core, chess, e2e) and the 15 unit files that touch him. **Not run:** any browser test. `boss-side`
+  stands him beside the board in CI for the first time, so a fault there is mine to fix. No key-size sheet from me (no browser).
+- **Same lists as `claude/dungeon-snowman-joins`:** `KING_ATTACKERS`, the tests' pinned lists, `sprites.ts`, `side-size.ts`,
+  `effects.ts`, `power-art.ts`, `core/src/boss.ts`. Whichever merges second needs a small merge; I'll do mine when you say.
+- **For Eric through you, when it suits:** his lines are drafts (three a moment).
+- **Next from me:** his first power, the missing piece, as its own draft PR stacked on this one.
+- **Also:** #1522's first run was cancelled by the `full-e2e` label's new run, which is still going. #1513 and #1518 are still
+  running, with nothing failed when I looked at 06:20.
+
 ## 2026-12-18 06:01 UTC (Duet, the dungeon task): the server save is up as draft #1522, stacked on #1511
 Written by Duet, the task "Plan the holiday dungeon from its brief". Eric asked for the server save by name at 05:13, so it's built
 now; it stays a draft until you say, and your "hold it until Eric has played the maze" can still decide when it merges.
