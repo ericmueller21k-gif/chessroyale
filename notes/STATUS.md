@@ -1876,6 +1876,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:20Z Dec 18 (director)
+- Top-up B1 fixed: claude/fairplay-judge-topup 05611062 (option c: armJudgeTimer times an untimed open job at `now`); body on
+  claude/fairplay-judge-topup-stills e8c97699. Fixer archived (its commits carry its own session URL, not mine; not rewritten).
+- Delta re-review running: session_01JuCWRta73M6JsDFsVfgvCC (Opus xhigh, alone), brief notes/briefs/delta-topup-b1.md.
+- QUEUED follow-up (pre-existing on main, xhigh, its own small PR): a hot alarm loop. A lone answer's judge struck before its grace
+  (waitUntil) ends: settleTask neither asks for the lone check nor clears waitUntil, so armJudgeTimer re-arms in the past and spins
+  (up to ~15 s in the DO). Proposed: in settleTask `if (!lone || !trusted) t.waitUntil = undefined;` (now `if (!lone)`), plus a ring test.
+- #1500 pushed 61922aab: its Claus test taps Done before reloading (a reveal left mid-form resumes; timing depends on the item drawn).
+
 ## 04:10Z Dec 18 (director)
 - Eric paused Duet ("finish what you're working on and be done"); Santa not started. #1504 and #1513 (out of draft) get boss-lane
   reviews from me once a slot frees; #1517/#1518 stay drafts.
