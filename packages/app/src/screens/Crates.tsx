@@ -82,6 +82,7 @@ import {
   type ItemLook,
   type ItemSlot,
   type ItemStack,
+  type LockerCopy,
   type PawnColor,
   type PresentTier,
 } from "@chessroyale/core";
@@ -1764,12 +1765,15 @@ const topOf = (s: ItemStack) => s.items[0]!;
 
 /**
  * A locker tab's stacks, in the locker's order: rarest first, then by color, the purest first. A copy with etchings (`etched`, Dec 17:
- * scoresheets) never stacks: it's its own tile, its corner mark on it.
+ * scoresheets) never stacks: it's its own tile, its corner mark on it. Copies that never trade (`noTrade`, Dec 18) stack only with each
+ * other, so a tile's "Not tradeable" is true of every copy in it.
  */
-function lockerStacks(items: readonly ItemInstance[], tab: LockerTab, etched: Readonly<Record<string, unknown>> = {}): ItemStack[] {
+function lockerStacks(items: readonly LockerCopy[], tab: LockerTab, etched: Readonly<Record<string, unknown>> = {}): ItemStack[] {
   const own = items.filter((i) => etched[i.id]).map((i) => ({ key: `etched|${i.id}`, items: [i] }));
+  const rest = items.filter((i) => !etched[i.id]);
+  const never = stackItems(rest.filter((i) => i.noTrade)).map((s) => ({ ...s, key: `never|${s.key}` }));
   // (An item this app doesn't know, e.g. one added since it loaded, as an admin's copy of it: left out, not a crash.)
-  return [...stackItems(items.filter((i) => !etched[i.id])), ...own]
+  return [...stackItems(rest.filter((i) => !i.noTrade)), ...never, ...own]
     .filter((s) => itemDef(topOf(s).def) && (tab === "all" || itemDef(topOf(s).def)?.slot === tab))
     .sort((a, b) => tierIndex(topOf(b).def) - tierIndex(topOf(a).def) || colorIndex(topOf(b).color) - colorIndex(topOf(a).color) || topOf(a).blemish - topOf(b).blemish);
 }
@@ -1863,6 +1867,8 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
             const admin = isAdminCopy(it.id);
             // (A HunChess ride, the Welcome Crate's: no purity, and "Not tradeable"; Eric, Nov 6.)
             const hc = isHunchess(it.def);
+            // (Any other copy that never trades, the Claus Crate's or the Forge Crate's: its color, its purity and "Not tradeable". Dec 18.)
+            const never = !hc && (it as LockerCopy).noTrade === true;
             // (An outfit on, Nov 10: every other item but eyewear shows greyed, still wearable underneath; nothing hidden.)
             const covered = hiddenByOutfit(locker.look, it.def);
             return (
@@ -1870,7 +1876,7 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                 <HoldButton
                   class={`locker-item${frameClass(d.tier)}${worn ? " worn" : ""}${covered ? " covered" : ""}${!hc && isShiny(it.blemish) ? " shiny" : ""}${hc ? " hunchess-item" : ""}`}
                   style={{ "--tier": tierInfo(d.tier).color }}
-                  label={`${itemName(it)}${covered ? ", hidden by your outfit" : ""}, ${hc ? `HunChess gold and black, not tradeable` : `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%`}${s.items.length > 1 ? `, ${s.items.length} of them` : ""}${etched[it.id]?.length ? ", with a scoresheet" : ""}. ${admin ? "Admin copy." : "Hold to delete."}`}
+                  label={`${itemName(it)}${covered ? ", hidden by your outfit" : ""}, ${hc ? `HunChess gold and black, not tradeable` : `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%${never ? ", not tradeable" : ""}`}${s.items.length > 1 ? `, ${s.items.length} of them` : ""}${etched[it.id]?.length ? ", with a scoresheet" : ""}. ${admin ? "Admin copy." : "Hold to delete."}`}
                   onTap={() => {
                     play("menuSelect");
                     // (Shown at once; a failed save puts the last look back and the line says so: account.ts.)
@@ -1900,6 +1906,7 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                       <span class="small muted">
                         {purity(it.blemish).toFixed(1)}%{isShiny(it.blemish) && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
                       </span>
+                      {never && <NotTradeable />}
                     </>
                   )}
                   {worn && <span class="locker-worn">Worn</span>}

@@ -9,6 +9,7 @@ import {
   isAdminCopy,
   itemDef,
   mulberry32,
+  neverTradeable,
   rollBonus,
   rollCrate,
   rollCrateEtching,
@@ -18,6 +19,7 @@ import {
   type ForgeBlock,
   type ItemInstance,
   type ItemLook,
+  type LockerCopy,
   type ItemSlot,
   type Rng,
 } from "@chessroyale/core";
@@ -64,7 +66,8 @@ export type AdminCheck = (user: { email: string | null }) => boolean;
 export const NO_ADMINS: AdminCheck = () => false;
 
 export interface LockerState {
-  items: ItemInstance[];
+  /** Your copies; each that never trades has `noTrade` (core LockerCopy). */
+  items: LockerCopy[];
   equipped: Partial<Record<ItemSlot, string>>;
   /** What you wear, ready to show (and to send to a lobby). */
   look: ItemLook;
@@ -108,8 +111,12 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
   // the items, what's worn and the old crates' move (with `before`, a write the holdings must see: the profile's Welcome Crate);
   // then the holdings.
   const [stored, rows] = await Promise.all([
-    // (Its crate and the top spin, Dec 17: only for the Forge's picker's `blocks` below; not answered with the items.)
-    sql.all<ItemInstance & { crate?: string; fischer?: number }>("SELECT id, def, color, color2, blemish, seed, crate, fischer FROM items WHERE user_id = ? ORDER BY created_at DESC", userId),
+    // (Its crate and the top spin, Dec 17: only for the Forge's picker's `blocks` below and, with no_trade, its `noTrade` mark (Dec 18);
+    // not answered with the items.)
+    sql.all<LockerCopy & { crate?: string; fischer?: number; no_trade?: number | null }>(
+      "SELECT id, def, color, color2, blemish, seed, crate, fischer, no_trade FROM items WHERE user_id = ? ORDER BY created_at DESC",
+      userId,
+    ),
     sql.all<{ slot: ItemSlot; item_id: string }>("SELECT slot, item_id FROM equipped_items WHERE user_id = ?", userId),
     // (Crates held before Nov 9 had no series: they're Winter Crates from now on, moved once as the locker is read: rewards.ts.)
     seriesFromWallet(sql, userId, Date.now()).catch((e: unknown) => console.log(`crates to series: ${String(e)}`)),
@@ -120,8 +127,11 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
   for (const it of stored) {
     const b = open ? forgeBlock(it.def, { id: it.id, crate: it.crate ?? "", fischer: it.fischer === 1 }) : null;
     if (b) blocks[it.id] = b;
+    // (A copy that never trades says so on its tile: core neverTradeable, the trade rules' own answer. Dec 18.)
+    if (neverTradeable({ def: it.def, crate: it.crate ?? "", noTrade: it.no_trade === 1 })) it.noTrade = true;
     delete it.crate;
     delete it.fischer;
+    delete it.no_trade;
   }
   const items = admin ? [...stored, ...adminCopies(stored)] : stored;
   const equipped: LockerState["equipped"] = {};

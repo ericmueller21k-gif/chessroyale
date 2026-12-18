@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tradeWaiting, type TradeItem, type TradeView } from "../src/index.ts";
+import { WELCOME_CRATE_ID, neverTradeable, tradeWaiting, type TradeItem, type TradeView } from "../src/index.ts";
 
 const item = (id: string): TradeItem => ({ id, def: "santa-hat", color: "sage", blemish: 0, seed: 1 });
 /** An open trade the other person started, nothing pressed. */
@@ -35,5 +35,14 @@ describe("tradeWaiting (the trades badge)", () => {
   it("doesn't count a trade that ended", () => {
     expect(tradeWaiting(trade({ status: "done" }))).toBe(false);
     expect(tradeWaiting(trade({ status: "canceled" }))).toBe(false);
+  });
+});
+
+describe("neverTradeable (the locker's \"Not tradeable\", Dec 18)", () => {
+  it("is true for a copy marked so, a locked crate's, the Welcome Crate's and a HunChess ride; false for an ordinary crate's", () => {
+    expect(neverTradeable({ def: "santa-hat", crate: "winter-1" })).toBe(false);
+    expect(neverTradeable({ def: "santa-hat", crate: "winter-1", noTrade: true })).toBe(true);
+    expect(neverTradeable({ def: "santas-sleigh", crate: "claus-1" })).toBe(true);
+    expect(neverTradeable({ def: "santa-hat", crate: WELCOME_CRATE_ID })).toBe(true);
   });
 });
