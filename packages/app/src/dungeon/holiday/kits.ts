@@ -6,9 +6,12 @@
  * - Its attack on a king (the God King's save, its mate, the loss screen) is its own, from its own poses on the shared beats, with one
  *   small hit effect each (effects.ts): the gingerbread man tags the king, the little snowman throws snowballs, the little reindeer
  *   charges. Silent, like the rest of it. Its `strike` moment is its capture's hop.
+ * - The mini boss by the golden present, the Abominable Snowman, is one of them in a match (Eric, Dec 18: "really just a glorified
+ *   minion"): his kit is his own file's (abominable-snowman-kit.ts), joined here.
  * - Its art is made the first time a frame of it is read (`lazyAnim`), and kept: nothing is built again while a match or the dungeon runs.
  */
 import type { BossKit } from "../../characters/kits.ts";
+import { ABOMINABLE_SNOWMAN_KIT, ABOMINABLE_SNOWMAN_KIT_NAME } from "./abominable-snowman-kit.ts";
 import { GINGERBREAD_MAN_LINES, LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES, MINION_CHANCE } from "./lines.ts";
 import { crumbItem, hoofItem, snowItem } from "./effects.ts";
 import { GINGERBREAD_MAN_ATTACK, GINGERBREAD_MAN_ATTACK_PER_SQUARE, GINGERBREAD_MAN_ATTACK_STAND, GINGERBREAD_MAN_PORTRAIT, MINION_GINGERBREAD_MAN } from "./minions/gingerbread-man.ts";
@@ -54,4 +57,5 @@ export const HOLIDAY_MINION_KITS: Readonly<Record<string, BossKit>> = {
     portrait: { ...LITTLE_REINDEER_PORTRAIT, anim: "idle", frame: 0 },
     kingAttack: { ch: LITTLE_REINDEER_ATTACK, anim: "kingAttack", perSquare: LITTLE_REINDEER_ATTACK_PER_SQUARE, stand: LITTLE_REINDEER_ATTACK_STAND, hit: hoofItem },
   },
+  [ABOMINABLE_SNOWMAN_KIT_NAME]: ABOMINABLE_SNOWMAN_KIT,
 };

@@ -74,6 +74,7 @@ const PACKS: Record<string, { prefix: string; module: string }> = {
   "gingerbread-man": { prefix: "gingerbreadMan", module: "gingerbreadMan" },
   "little-snowman": { prefix: "littleSnowman", module: "littleSnowman" },
   "little-reindeer": { prefix: "littleReindeer", module: "littleReindeer" },
+  "abominable-snowman": { prefix: "abominableSnowman", module: "abominableSnowman" },
 };
 
 /** Each boss's effects files (its board art), by roster id. */

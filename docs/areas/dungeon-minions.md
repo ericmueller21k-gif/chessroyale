@@ -19,7 +19,8 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
   a square). The gingerbread man runs in and tags the king, the little snowman pops up and throws snowballs from a square off, the
   little reindeer trots in and charges. One small hit effect each on the king's square (`snowHit`, `crumbHit`, `hoofHit`), three
   `kingAttack` lines each, and their ids on `KING_ATTACKERS`, so the server waits for the attack at a minion's mate. Silent for now.
-  The abominable snowman needs the same when his kit joins the roster: the tests ask it of every boss with a kit.
+  The abominable snowman has the same: he stomps in and pounds the king with his fist, a puff of powder snow on the king's square
+  (`thumpHit`), half again a minion's height beside it.
 - **Not on the select screen**, so it has no tile framing or tint.
 
 ## Files
@@ -33,7 +34,11 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
   `characters/power-art.ts` with every boss's.
 - `packages/app/src/dungeon/holiday/lines.ts`: three lines a moment for each, how often a moment speaks, and a goodbye each.
 - `packages/app/src/dungeon/holiday/kits.ts`: their boss kits, spread into `BOSS_KITS` (`characters/kits.ts`).
-- The abominable snowman's map figure is its own work (PR #1504); he has no battle kit, so a match shows his icon.
+- The abominable snowman's files are his own, beside the minions': `abominable-snowman.ts` (his map figure and his match's moments),
+  `abominable-snowman-sheet.ts` and its picture (the map's baked sheet), `abominable-snowman-lines.ts`, `abominable-snowman-kit.ts`
+  (joined to `kits.ts`), `abominable-snowman-attack.ts` (his attack on a king, from the same poses) and
+  `abominable-snowman-effects.ts` (`thumpHit`, which loads none of his art). Notes:
+  [his match](../decisions/2026-12-18-abominable-snowman-kit.md), [his attack and joins](../decisions/2026-12-18-abominable-snowman-attack.md).
 
 ## What a frame costs
 

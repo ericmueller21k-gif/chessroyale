@@ -93,6 +93,8 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   "minion-gingerbread-man": [19, 41, 19, 3],
   "minion-little-snowman": [17, 40, 19, 2],
   "minion-little-reindeer": [14, 41, 21, 3],
+  // (The holiday dungeon's mini boss, Dec 18: half again a minion's height, still well inside every boss's room.)
+  "minion-abominable-snowman": [29, 54, 29, 2],
 };
 
 /**
@@ -129,6 +131,8 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   "minion-gingerbread-man": [19, 19],
   "minion-little-snowman": [17, 19],
   "minion-little-reindeer": [14, 21],
+  // (The Abominable Snowman: his arms thrown up and out reach past his rest.)
+  "minion-abominable-snowman": [30, 32],
 };
 
 /**

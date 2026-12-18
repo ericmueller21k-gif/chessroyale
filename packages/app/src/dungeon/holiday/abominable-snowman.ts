@@ -13,6 +13,7 @@
  * - In his match (`ABOMINABLE_SNOWMAN_BOSS`), a boss battle's moments (boss-beats.ts), each small, since he has no powers:
  *   `thinking`, `smug`, `rattled` and `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check` and `defeat` play once
  *   (beaten, he sits down with a thump, his lights go out and his earmuffs slip, and he holds that).
+ * - His attack on a king is in abominable-snowman-attack.ts, from these same poses (`abominableSnowmanPose`).
  *
  * Nothing here runs each frame. The canvases are painted the first time an animation is read (`lazyAnim`), a canvas with the
  * same pixels is one part however many frames use it, and the lights blink by a frame's palette (`pal`), not by new pictures.
@@ -68,7 +69,7 @@ const DARK = {
   all: { "1": "#8a2f2a", "3": "#2a6e38", "2": "#8a6f1e", "4": "#2a568a" },
 } as const;
 
-interface Pose {
+export interface AbominableSnowmanPose {
   /** His body and head rise this many pixels (a breath is 1; his feet stay). */
   rise?: number;
   blink?: boolean;
@@ -90,6 +91,8 @@ interface Pose {
   /** A step: 1 lifts his right foot (on our left), 2 his left. */
   step?: 1 | 2;
 }
+
+type Pose = AbominableSnowmanPose;
 
 type Hand = readonly [number, number, ("up" | "down")?];
 
@@ -276,14 +279,21 @@ function draw(p: Pose): Canvas[] {
 const PARTS: Record<string, Part> = {};
 const byPixels = new Map<string, string>();
 
-/** A frame of canvases, back to front. A canvas drawn before (the same pixels) is the same part. */
-function frame(p: Pose, ms: number, extra: Partial<Frame> = {}): Frame {
-  const layers: Layer[] = draw(p).map((cv) => {
+/** His head's canvas among `draw`'s. */
+const HEAD = 2;
+
+/**
+ * A frame of canvases, back to front. A canvas drawn before (the same pixels) is the same part. `namedHead` names his head's part
+ * "head…" (his attack on a king: a test finds his face by it, king-attack.test.ts).
+ */
+function frame(p: Pose, ms: number, extra: Partial<Frame> = {}, namedHead = false): Frame {
+  const layers: Layer[] = draw(p).map((cv, i) => {
     const grid = toGrid(cv);
-    const key = grid.join("\n");
+    const as = namedHead && i === HEAD ? "head" : "p";
+    const key = `${as}\n${grid.join("\n")}`;
     let name = byPixels.get(key);
     if (!name) {
-      name = `p${byPixels.size}`;
+      name = `${as}${byPixels.size}`;
       byPixels.set(key, name);
       PARTS[name] = { grid };
     }
@@ -291,6 +301,11 @@ function frame(p: Pose, ms: number, extra: Partial<Frame> = {}): Frame {
   });
   return { layers, ms, ...extra };
 }
+
+/** His lights' palettes by the beat (which bulbs are dark), for his attack's frames. */
+export const ABOMINABLE_SNOWMAN_DARK = DARK;
+/** A pose of his as a frame, for his attack on a king (abominable-snowman-attack.ts): the same drawing and parts, his head's part named. */
+export const abominableSnowmanPose = (p: AbominableSnowmanPose, ms: number, extra: Partial<Frame> = {}): Frame => frame(p, ms, extra, true);
 
 const idle: Anim = lazyAnim(() => ({
   loop: true,

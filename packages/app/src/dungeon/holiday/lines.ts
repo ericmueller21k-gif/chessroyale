@@ -11,6 +11,7 @@
  * `kingAttack` is what it says as it lands by the king for its attack (components/KingAttack.tsx), every time.
  */
 import type { Beat } from "../../characters/boss-beats.ts";
+import { ABOMINABLE_SNOWMAN_GOODBYES } from "./abominable-snowman-lines.ts";
 
 type Lines = Partial<Record<Beat, readonly string[]>>;
 
@@ -83,4 +84,6 @@ export const MINION_GOODBYES: Readonly<Record<string, readonly string[]>> = {
   "gingerbread-man": ["Catch me again sometime!", "You ran a good race.", "I'll be faster next time!"],
   "little-snowman": ["Come back before spring.", "I'll be standing right here.", "Mind the ice on your way."],
   "little-reindeer": ["Thanks for playing with me!", "Will you come back and play?", "I'll practice for next time!"],
+  // (The mini boss by the golden present: his lines are his own file's.)
+  "abominable-snowman": ABOMINABLE_SNOWMAN_GOODBYES,
 };

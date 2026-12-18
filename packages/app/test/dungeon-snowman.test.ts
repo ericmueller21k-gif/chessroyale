@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SNOWMAN_SHEET_ANIMS, snowmanSheetHash } from "../../../scripts/bake-dungeon-snowman.ts";
-import { animsMade, frameKeys, renderFrame } from "../src/characters/sprite.ts";
+import { animLength, animsMade, frameKeys, renderFrame } from "../src/characters/sprite.ts";
 import type { Beat } from "../src/characters/boss-beats.ts";
 import { ABOMINABLE_SNOWMAN as ch, ABOMINABLE_SNOWMAN_BOSS as boss } from "../src/dungeon/holiday/abominable-snowman.ts";
+import { ABOMINABLE_SNOWMAN_ATTACK as attack } from "../src/dungeon/holiday/abominable-snowman-attack.ts";
+import { THUMP_HIT } from "../src/dungeon/holiday/abominable-snowman-effects.ts";
 import { ABOMINABLE_SNOWMAN_KIT as kit } from "../src/dungeon/holiday/abominable-snowman-kit.ts";
 import { ABOMINABLE_SNOWMAN_GOODBYES, ABOMINABLE_SNOWMAN_LINES } from "../src/dungeon/holiday/abominable-snowman-lines.ts";
 import { ABOMINABLE_SNOWMAN_SHEET as sheet } from "../src/dungeon/holiday/abominable-snowman-sheet.ts";
@@ -140,7 +142,8 @@ describe("the Abominable Snowman in his match", () => {
   });
 
   it("says three lines for every moment, each a whole sentence that fits the bar's bubble in two rows", () => {
-    for (const beat of BEATS.filter((b) => b !== "idle")) {
+    // (His attack on a king has its lines too, said every time he lands by one.)
+    for (const beat of [...BEATS.filter((b) => b !== "idle"), "kingAttack" as const]) {
       const lines = kit.lines[beat] ?? [];
       expect(lines.length, beat).toBe(3);
       expect(new Set(lines).size, beat).toBe(3);
@@ -153,7 +156,7 @@ describe("the Abominable Snowman in his match", () => {
     // (He has no powers: no power or ultimate line.)
     for (const beat of ["power", "powerHit", "ultimateWarn", "ultimate", "ultimateHit"] as const) expect(kit.lines[beat]).toBeUndefined();
     // The result screen always says his line, and his goodbyes fit the town's bubble (test/boss-result-lines.test.ts).
-    expect([kit.chance.victory, kit.chance.defeat, kit.chance.entrance]).toEqual([1, 1, 1]);
+    expect([kit.chance.victory, kit.chance.defeat, kit.chance.entrance, kit.chance.kingAttack]).toEqual([1, 1, 1, 1]);
     expect(ABOMINABLE_SNOWMAN_GOODBYES.length).toBe(3);
     for (const l of ABOMINABLE_SNOWMAN_GOODBYES) {
       expect(l, l).toMatch(/^[A-Z].*[.?!]$/);
@@ -189,5 +192,61 @@ describe("the Abominable Snowman in his match", () => {
     const after = animsMade();
     expect(boss.anims.victory!.frames.length).toBe(again);
     expect(animsMade()).toBe(after);
+  });
+});
+
+// His attack on a king (the God King's save, his mate, the loss screen), in the minions' form. What every minion's attack must do
+// (the shared beats, his reach, his effect's steps, his lines his own) is in minion-attacks.test.ts and king-attack.test.ts; these
+// are his own. docs/decisions/2026-12-18-abominable-snowman-attack.md.
+describe("the Abominable Snowman's attack on a king", () => {
+  const ka = kit.kingAttack!;
+  /** His frames with him in them (all but the empty first and last). Read inside a test: the attack is made when first read. */
+  const drawn = () => attack.anims.kingAttack!.frames.filter((f) => f.layers.length);
+
+  it("makes nothing until the attack is read, then makes it once and keeps it (Eric, Dec 18: nothing may slow the frame rate)", () => {
+    const made = animsMade();
+    void kit.kingAttack!.ch.anims.kingAttack;
+    expect(animsMade()).toBe(made);
+    const frames = attack.anims.kingAttack!.frames.length;
+    expect(animsMade()).toBe(made + 1);
+    expect(attack.anims.kingAttack!.frames.length).toBe(frames);
+    expect(animLength(attack.anims.kingAttack!)).toBeGreaterThan(0);
+    expect(animsMade()).toBe(made + 1);
+  });
+
+  it("is his kit's: his own figure in a wider frame, at a minion's scale, his fist's reach from the king", () => {
+    expect(ka.ch).toBe(attack);
+    expect([ka.anim, ka.perSquare, ka.stand]).toEqual(["kingAttack", 34, 1.26]);
+    expect(attack.parts).toBe(boss.parts);
+    expect(attack.palette).toBe(boss.palette);
+    expect([attack.h, attack.foot[1]]).toEqual([boss.h, boss.foot[1]]);
+    expect(attack.w - boss.w).toBe(28);
+    expect(attack.foot[0] - boss.foot[0]).toBe(12);
+  });
+
+  it("draws him whole in every frame, his five canvases, one of them his head by name, with colors he has", () => {
+    expect(drawn().length).toBe(attack.anims.kingAttack!.frames.length - 2);
+    for (const f of drawn()) {
+      expect(f.layers.length).toBe(5);
+      expect(f.layers.filter((l) => l.part.startsWith("head")).length).toBe(1);
+      for (const k of Object.keys(f.pal ?? {})) expect(boss.palette).toHaveProperty(k);
+      expect(f.specks ?? []).toEqual([]);
+    }
+  });
+
+  it("stands on the king's row the whole time: his feet on his ground point in every frame, nothing of him below it", () => {
+    for (const [i, f] of drawn().entries()) {
+      const keys = frameKeys(attack, f);
+      expect(keys[attack.foot[1] - 1]!.some(Boolean), `frame ${i + 2}'s feet`).toBe(true);
+      expect(keys.slice(attack.foot[1] + 2).flat().filter(Boolean), `frame ${i + 2} below his feet`).toEqual([]);
+    }
+  });
+
+  it("his thump is in his own colors, and its file loads none of his art (the board's effects stay light)", () => {
+    for (const k of ["W", "w", "s", "1", "2", "3", "4"]) expect(THUMP_HIT.palette[k], k).toBe(boss.palette[k]);
+    expect(Object.keys(THUMP_HIT.parts)).toEqual([]);
+    const src = readFileSync(new URL("../src/dungeon/holiday/abominable-snowman-effects.ts", import.meta.url), "utf8");
+    expect(src).not.toMatch(/from "\.\/abominable-snowman(-attack|-kit|-lines|-sheet)?\.ts"/);
+    expect(src).not.toMatch(/minions\//);
   });
 });

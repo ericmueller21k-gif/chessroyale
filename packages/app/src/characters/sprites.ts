@@ -40,6 +40,8 @@ const ART_FACING: Readonly<Record<string, ArtFacing>> = {
   "minion-gingerbread-man": "front",
   "minion-little-snowman": "right",
   "minion-little-reindeer": "right",
+  // (The holiday dungeon's mini boss: dungeon/holiday/abominable-snowman.ts.)
+  "minion-abominable-snowman": "right",
 };
 
 /**

@@ -5,16 +5,17 @@ import { BOSS_KITS } from "../src/characters/kits.ts";
 import { EFFECTS } from "../src/characters/power-art.ts";
 import { animLength, frameKeys, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { KING_MIDDLE } from "../src/components/KingAttack.tsx";
-import { MINION_CHANCE } from "../src/dungeon/holiday/lines.ts";
 
 // The holiday dungeon's minions' attacks on a king (the director, Dec 18: each its own, from its existing poses on the shared beats,
-// with one small hit effect each). The shared checks (its face toward the king, its place at all 64 squares, its effect its own) walk
+// with one small hit effect each), and its mini boss's, the Abominable Snowman's, in the same form. The shared checks (its face toward the king, its place at all 64 squares, its effect its own) walk
 // every kit in king-attack.test.ts; these are the minions' own.
 
 const MINIONS = [
   { name: "Gingerbread Man", effect: "crumbHit", touches: true },
   { name: "Little Snowman", effect: "snowHit", touches: false },
   { name: "Little Reindeer", effect: "hoofHit", touches: true },
+  // (The dungeon's mini boss, a minion in a match: his fists on the king, his own powder-snow thump.)
+  { name: "Abominable Snowman", effect: "thumpHit", touches: true },
 ] as const;
 
 const starts = (a: Anim) => {
@@ -128,7 +129,7 @@ describe("the holiday dungeon's minions attack a king", () => {
         expect(new Set(lines).size).toBe(lines.length);
         // (His own: no other boss or minion says them.)
         for (const [other, k] of Object.entries(BOSS_KITS)) if (other !== m.name) for (const l of lines) expect(k.lines.kingAttack ?? [], other).not.toContain(l);
-        expect(MINION_CHANCE.kingAttack).toBe(1);
+        expect(kit.chance.kingAttack).toBe(1);
       });
     });
 });

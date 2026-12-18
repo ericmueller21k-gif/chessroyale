@@ -13,4 +13,4 @@ and no screen imports the kit yet.
 **Left for after #1513 (the minions) is on main:** joining him to the roster and the kits' table, his goodbyes, his facing, his reach at
 the board's side and the generated portraits. Those lines are in files #1513 changes.
 
-**Open:** he has no `kingAttack` of his own. Reusing another boss's would draw that boss's figure beside the king.
+**Since:** his own `kingAttack` and those joins are in [2026-12-18-abominable-snowman-attack.md](2026-12-18-abominable-snowman-attack.md).

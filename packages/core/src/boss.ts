@@ -315,9 +315,9 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   { id: "gingerbread-man", name: "Gingerbread Man", icon: "🍬", kit: "Gingerbread Man", offset: 0, powers: null, minion: true, the: true },
   { id: "little-snowman", name: "Little Snowman", icon: "⛄", kit: "Little Snowman", offset: 0, powers: null, minion: true, the: true },
   { id: "little-reindeer", name: "Little Reindeer", icon: "🦌", kit: "Little Reindeer", offset: 0, powers: null, minion: true, the: true },
-  // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): its figure is drawn for the dungeon's map alone so far
-  // (PR #1504), so in a match it shows its icon until it has a battle kit.
-  { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: null, offset: 0, powers: null, minion: true, the: true },
+  // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): a minion in a match, with a kit of his own
+  // (the app's dungeon/holiday/abominable-snowman-kit.ts).
+  { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: "Abominable Snowman", offset: 0, powers: null, minion: true, the: true },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },
   { id: "knight", name: "The Black Knight", icon: "🐴", kit: null, offset: 0, powers: null },

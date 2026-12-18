@@ -33,6 +33,7 @@ import { BIRDIE_CROSSING, BIRDIE_SMASH, BUMP_HIT } from "./effects/birdie.ts";
 import { CUT_HIT, STRANGER_SQUARE } from "./effects/stranger.ts";
 import { PAGE_HIT } from "./effects/recluse.ts";
 import { CRUMB_HIT, HOOF_HIT, SNOW_HIT } from "../dungeon/holiday/effects.ts";
+import { THUMP_HIT } from "../dungeon/holiday/abominable-snowman-effects.ts";
 
 // Each boss's effects are drawn in its own file (effects/<boss>.ts); what they share is in effects/common.ts.
 export { BOARD_CELL, SQUARE } from "./effects/common.ts";
@@ -143,4 +144,6 @@ export const EFFECT_SPRITES = {
   snowHit: SNOW_HIT,
   crumbHit: CRUMB_HIT,
   hoofHit: HOOF_HIT,
+  // (The Abominable Snowman's fist on a king: dungeon/holiday/abominable-snowman-effects.ts.)
+  thumpHit: THUMP_HIT,
 } as const satisfies Record<string, Character>;
