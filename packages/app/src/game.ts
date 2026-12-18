@@ -563,6 +563,16 @@ export interface GameView {
  */
 export const bossAlone = (m: Pick<GameView, "settings" | "totalPlayers">) => !!m.settings.raid && m.totalPlayers === 1;
 
+/** A Boss Battle party's battle: you and your teammates from the Boss Battle screen (not a tower party's floor, not the Hidden Boss's room). */
+export const bossTeam = (m: Pick<GameView, "settings" | "party" | "towerParty" | "hiddenRoom">) => !!m.settings.raid && !!m.party && !m.towerParty && !m.hiddenRoom;
+
+/**
+ * The Boss Battle screen's battle, alone or with your party: one frame and one size for every figure, whoever is on your team (Eric,
+ * Dec 17: "the boss size should not be changing on this screen ... It's based on the screen size"). The boss's empty column, your pawn
+ * and the God King as in Boss alone; a party's teammates stand behind your pawn. docs/decisions/2026-12-17-solo-boss-size.md.
+ */
+export const aloneFrame = (m: Pick<GameView, "settings" | "totalPlayers" | "party" | "towerParty" | "hiddenRoom">) => bossAlone(m) || bossTeam(m);
+
 /**
  * Boss alone and a raid (solo or online) take the shared game frame on a computer (`bf-frame`, board-size.css; Nov 26): every screen of the
  * battle, so nothing moves between them. The Hidden Boss's whole fight too (round 2: his phase change and phase 2, Recluse2.tsx, keep phase
