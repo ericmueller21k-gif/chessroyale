@@ -16,21 +16,25 @@ painted by the game's own painter (`renderFrame`); the sheet is put together wit
 hats and faces are drawn on the sheet only and get made properly with the naughty and nice step. Not on the sheet yet: the sleigh
 (it gets its own still with the Ultimate Sleigh Ride step) and the two giant trees of his entrance.
 
-## `10-santa-sleigh-ride.png`: the Ultimate Sleigh Ride, a storyboard for Eric (Dec 18)
+## `10-santa-sleigh-ride.png`: the Ultimate Sleigh Ride, a storyboard for Eric (Dec 18, redrawn the same day with reindeer)
 
-A mockup drawn to scale, from the dungeon task. Nothing on it is built into the game yet; it goes to Eric before the ride is built.
+A mockup drawn to scale, from the dungeon task. Nothing on it is built into the game yet. Eric saw the first drawing (a sleigh with no
+reindeer) and asked for this one: two reindeer side by side pull the sleigh, and Santa holds their reins as he rides across the board.
 
 What it shows, on four 328 px boards and one close-up:
-1. His meter fills, the banner reads "The Ultimate Sleigh Ride", and an empty sleigh comes across the board.
-2. Santa jumps on and rides past his pieces. Two of his pawns and one other piece hop on (here: the nice pawn in its red hat, a plain
-   pawn and a knight). The naughty pawn stays home.
+1. His meter fills, the banner reads "The Ultimate Sleigh Ride", and his two reindeer pull an empty sleigh onto the board.
+2. Santa jumps on, takes the reins and rides past his pieces. Two of his pawns and one other piece hop on (here: the nice pawn in its
+   red hat, a plain pawn and a knight). The naughty pawn stays home.
 3. He rides into the player's half and drops them on empty squares.
 4. They stay where they landed, and he plays his turn as usual.
 
-The sleigh is 176 x 76 sprite pixels (about 4.3 squares wide on a phone board), in two layers so Santa and his riders sit between its
-far and near walls. It has no reindeer: the brief names only a sleigh, and one of his lines asks where his reindeer are.
+The sleigh is 176 x 76 sprite pixels, in two layers so Santa and his riders sit between its far and near walls. The team is one
+96 x 98 picture of two reindeer in red harness with gold bells, the far one a little ahead and a shade darker, with a standing pose
+and a three-frame gallop. Sleigh and team together are 268 pixels long, about 6.5 squares of a phone's board. The reins run from
+Santa's mittens to each collar and on to each halter; with nobody aboard they hang from the dash. Santa has a seated pose for the
+ride: no legs (the sleigh's wall hides them), both mittens out in front.
 
-How it was made: the sleigh is code in the game's own sprite format, painted by the game's own painter; the sheet is put together with
-Pillow, with the game's own pieces and Santa's built frames. On the sheet Santa is his standing figure cut off at the sleigh's floor;
-the built ride gives him a seated pose. The landing squares on the sheet are picked by hand; in the game the engine picks them, inside
-the plan's band.
+How it was made: the sleigh, the reindeer and Santa's seated pose are code in the game's own sprite format, painted by the game's own
+painter; the sheet is put together with Pillow, with the game's own pieces. The reins and the traces are lines drawn on the sheet;
+the built ride draws them once into the rig's own picture. The landing squares on the sheet are picked by hand; in the game the
+engine picks them, inside the plan's band.
