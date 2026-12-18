@@ -79,8 +79,8 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
 
   // The fight: a solo boss battle. Resigned, it's a loss: the extra life is spent, and you're back where the move started, token back.
   await card.getByRole("button", { name: "Fight" }).click();
-  // (The stand-in boss, Ginger, at Jingle's strength.)
-  await expect(page.getByRole("status", { name: /^Ginger/ })).toBeVisible({ timeout: 60_000 });
+  // (Jingle is a gingerbread man, so the match is against the Gingerbread Man himself, at Jingle's strength.)
+  await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();

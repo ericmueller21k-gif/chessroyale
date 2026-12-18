@@ -15,7 +15,7 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 - `maze: MazeData` (`rules.ts`): a maze as data, one file each (`maze.ts` `HOLIDAY_MAZE`). Rows of characters, north first, and the
   minions by letter.
 - `onFight(ask: FightAsk)`: a minion stopped you and you tapped Fight. `ask.minion` is the minion (`id`, `name`, `maia`, `sheet`, `side`);
-  `ask.bossId` the stand-in roster boss and `ask.maia` the Maia rating to play at (a side boss is raised to `DUNGEON_TOKENS.sideMaiaMin`);
+  `ask.bossId` the roster boss to fight (the minion's own kind, see below) and `ask.maia` the Maia rating to play at (a side boss is raised to `DUNGEON_TOKENS.sideMaiaMin`);
   `ask.matchChallenges` is left for claude/match-challenges. Start the match; the maze's screen can leave the page meanwhile.
 - `result: FightResult | null`: the match's result handed back in, `{ won, n }`, with a new `n` for each result. The maze settles it
   as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs the extra life and puts
@@ -27,10 +27,16 @@ The run (your tile, tokens, life, beaten minions, opened presents, the tiles see
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
 result's "Back to the dungeon" (also Leave and "again") hands `result` back.
 
-A minion's kind: `MinionDef.sheet` is its kind's roster id (Duet's minions, PR #1513: `gingerbread-man`, `little-snowman`,
-`little-reindeer`, `abominable-snowman`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800). Its art is that
-name's sheet in `world.ts` `MINION_SHEETS` (rows idle then walk, a frame a column, the sidekicks' layout; a name not there plays the
-elf's). Once #1513 is on main, `FightAsk.bossId` becomes that roster id in place of `DUNGEON_TOKENS.standIn` (the TODO in `fight`).
+A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
+`abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).
+
+- **Its art** is that kind's sheet in `world.ts` `MINION_SHEETS`: one small picture a kind, baked from the minion's own drawing
+  (`scripts/bake-dungeon-minions.ts`), rows idle, walk and "it saw you", a frame a column, each frame's time beside it
+  (`bakedSheet`, `frameAt`). A kind with no sheet there plays the elf's. A figure drawn facing east is mirrored when it looks or
+  walks west. The "it saw you" row plays once, in the `spotMs` before the minion walks up.
+- **Its match** is `state.ts` `bossOf(minion)`: the kind itself when the roster calls it a minion and it has its own attack on a
+  king (`hasKingAttack`), and `DUNGEON_TOKENS.standIn` otherwise. So the Abominable Snowman fights as the stand-in until his kit is
+  on main, and as himself from then on with no change here.
 
 ## How it works
 
@@ -74,6 +80,8 @@ minion's Maia and sight are in the maze.
   (the token stays ∞), the minimap paints once a move,
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back.
 - `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on.
+- `packages/app/test/dungeon-minion-sheets.test.ts`: each baked sheet is its minion's drawing today (a changed sprite fails until
+  the bake is run again), every kind in the maze but the side boss has its own sheet, the frame clock, and which boss each minion fights.
 - Hooks: `__dungeonTokens()`, `__dungeonTile(c, r)`, `__dungeonMap()` (paints, tiles), `__dungeonFrames()`.
 
 ## Lessons

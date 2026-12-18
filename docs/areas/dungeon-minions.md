@@ -30,20 +30,25 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
 
 - `packages/app/src/dungeon/holiday/minions/`: `kit.ts` (the small drawing kit), `gingerbread-man.ts`, `little-snowman.ts`,
   `little-reindeer.ts`. Each is a `Character` with a boss battle's moments (`idle`, `entrance`, `thinking`, `move`, `capture`,
-  `hurt`, `check`, `smug`, `rattled`, `defeat`, `victory`) and `spot`, for the map: it sees you.
+  `hurt`, `check`, `smug`, `rattled`, `defeat`, `victory`) and two for the maze: `spot` (it sees you) and `walk` (it walks up).
   Each file ends with its attack on a king: a second `Character` (`…_ATTACK`) with the same parts and palette in a wider frame,
   put together from the same `draw(pose)` by `attackOnBeats` (kit.ts). Nothing is redrawn.
 - `packages/app/src/dungeon/holiday/effects.ts`: the three hit effects and their items, listed in `characters/effects.ts` and
   `characters/power-art.ts` with every boss's.
 - `packages/app/src/dungeon/holiday/lines.ts`: three lines a moment for each, how often a moment speaks, and a goodbye each.
 - `packages/app/src/dungeon/holiday/kits.ts`: their boss kits, spread into `BOSS_KITS` (`characters/kits.ts`).
+- `scripts/bake-dungeon-minions.ts` (`npx tsx`): bakes each minion's `idle`, `walk` and `spot` into `minions/<id>.png` (under 3 KB
+  each) and `minions/sheets.ts` (sizes, each frame's time, a hash of the frames). Run it again after a change to a minion's drawing.
+- **In the maze** (`docs/areas/dungeon-tokens.md`): Jingle and Holly are gingerbread men, Tinsel a little snowman, Sprout a little
+  reindeer. Each stands, sees you and walks up as its own figure, and its fight is a match against its own kind.
 - The abominable snowman's map figure is its own work (PR #1504); he has no battle kit, so a match shows his icon.
 
 ## What a frame costs
 
 Nothing new. A minion's frames are painted the first time one is read (`lazyAnim`) and kept; a match draws them through the same
-`BossCharacter` every boss uses, and nothing here runs per frame. A map that shows a minion reads `idle` and `spot` once as the
-dungeon opens and keeps the pictures (docs/rules/eric.md, "Keep the frame rate"). An attack is the same: its frames and its hit
+`BossCharacter` every boss uses, and nothing here runs per frame. The maze runs none of the drawing code: it loads each kind's baked
+picture once as the dungeon opens, the engine sends it to the graphics card on the first frame, and a frame reads a few numbers to
+pick a column (docs/rules/eric.md, "Keep the frame rate"). No frame makes a picture, a canvas or an array. An attack is the same: its frames and its hit
 effect are built the first time they're read and kept, and the board draws them ahead once a battle (`prewarmKingAttack`), as it
 does for every boss. An attack's frames reuse the figure's own parts, so it adds few pictures.
 
@@ -57,6 +62,8 @@ does for every boss. An attack's frames reuse the figure's own parts, so it adds
   of its own on a king and its place at all 64 squares). One leaves minions out by design: the select's tiles (`boss-select`).
 - `packages/app/test/minion-attacks.test.ts`: each attack is the minion's own parts on the shared beats, never touches its frame's
   edge, reaches the king at every hit, and its effect stays inside the square in its own colors.
+
+- `packages/app/test/dungeon-minion-sheets.test.ts`: the baked sheets match the drawings, and the maze's side of them.
 
 ## Open
 

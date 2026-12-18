@@ -11,6 +11,7 @@ import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
+import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn } from "./art.ts";
 import { Kind, isGoal, kindAt, type Place, type Tile } from "./rules.ts";
 
@@ -18,26 +19,75 @@ import { Kind, isGoal, kindAt, type Place, type Tile } from "./rules.ts";
 export const OX = 7;
 export const OY = 6;
 
-/** A minion's sprite sheet: rows idle then walk, a frame a column (town/sidekick-sheets.ts' layout). */
-interface MinionSheet {
+/**
+ * A minion's sprite sheet: rows idle, walk and (a minion's own sheet) spot, a frame a column. The elf's is the town's layout
+ * (town/sidekick-sheets.ts); a minion's own is baked from its sprite (scripts/bake-dungeon-minions.ts, the Abominable Snowman's
+ * layout). The picture is loaded once as the maze opens; a frame only picks a column and a row of it.
+ */
+export interface MinionSheet {
   url: string;
   w: number;
   h: number;
   foot: readonly [number, number];
   /** Idle's first drawn row (its head): the sheet is drawn so foot to head is a sidekick's height. */
   top: number;
-  idle: number;
-  walk: number;
+  /** The picture's size in frames (until it has loaded and says so itself). */
+  cols: number;
+  rows: number;
+  /** Each row's frames' times (ms), and a loop's whole time. Idle and walk loop; spot plays once as it sees you and holds its last frame. */
+  idle: readonly number[];
+  walk: readonly number[];
+  spot: readonly number[] | null;
   idleMs: number;
   walkMs: number;
+  /** Drawn facing our right: mirrored when it looks or walks west (a front-on figure never is). */
+  right: boolean;
 }
-/** The elf's sheet (town/sidekicks/elf.png, town/sidekick-sheets.ts `elf`): every minion's until its own is added here. */
-const ELF: MinionSheet = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41], top: 10, idle: 12, walk: 6, idleMs: 170, walkMs: 110 };
+/** A baked sheet's numbers (dungeon/holiday/minions/sheets.ts, abominable-snowman-sheet.ts) as the maze reads them. */
+interface Baked {
+  w: number;
+  h: number;
+  foot: readonly [number, number];
+  top: number;
+  ms: { readonly idle: readonly number[]; readonly walk: readonly number[]; readonly spot: readonly number[] };
+}
+const sum = (ms: readonly number[]) => ms.reduce((a, b) => a + b, 0);
+/** A baked minion's sheet (rows idle, walk, spot), its picture at `url`. */
+export const bakedSheet = (b: Baked, url: string, right: boolean): MinionSheet => ({
+  url,
+  w: b.w,
+  h: b.h,
+  foot: b.foot,
+  top: b.top,
+  cols: Math.max(b.ms.idle.length, b.ms.walk.length, b.ms.spot.length),
+  rows: 3,
+  idle: b.ms.idle,
+  walk: b.ms.walk,
+  spot: b.ms.spot,
+  idleMs: sum(b.ms.idle),
+  walkMs: sum(b.ms.walk),
+  right,
+});
+/** The elf's sheet (town/sidekicks/elf.png, town/sidekick-sheets.ts `elf`): a minion's whose kind has no sheet of its own here. */
+const ELF: MinionSheet = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41], top: 10, cols: 12, rows: 4, idle: Array<number>(12).fill(170), walk: Array<number>(6).fill(110), spot: null, idleMs: 12 * 170, walkMs: 6 * 110, right: false };
 /**
- * Each minion's own sheet by its `sheet` name (rules.ts `MinionDef.sheet`). A name not here plays the elf's (the Abominable Snowman's
- * waits for PR #1504: `ABOMINABLE_SNOWMAN_SHEET` goes here).
+ * Each minion's own sheet by its `sheet` name, its kind's roster id (rules.ts `MinionDef.sheet`). A name not here plays the elf's (the
+ * Abominable Snowman's waits for his own work: `bakedSheet(ABOMINABLE_SNOWMAN_SHEET, …)` goes here).
  */
-export const MINION_SHEETS: Readonly<Record<string, MinionSheet>> = {};
+export const MINION_SHEETS: Readonly<Record<string, MinionSheet>> = {
+  "gingerbread-man": bakedSheet(GINGERBREAD_MAN_SHEET, new URL("../dungeon/holiday/minions/gingerbread-man.png", import.meta.url).href, false),
+  "little-snowman": bakedSheet(LITTLE_SNOWMAN_SHEET, new URL("../dungeon/holiday/minions/little-snowman.png", import.meta.url).href, true),
+  "little-reindeer": bakedSheet(LITTLE_REINDEER_SHEET, new URL("../dungeon/holiday/minions/little-reindeer.png", import.meta.url).href, true),
+};
+/**
+ * The frame showing `t` ms into a row of frame times: a loop goes round (`loopMs`, its whole time), anything else holds its last frame.
+ * No more than a dozen numbers are read, and nothing is made.
+ */
+export function frameAt(ms: readonly number[], t: number, loopMs: number): number {
+  if (loopMs > 0) t %= loopMs;
+  for (let i = 0; i < ms.length; i++) if ((t -= ms[i]!) < 0) return i;
+  return ms.length - 1;
+}
 /** The figures at the town's sizes (town/feel.ts): your pawn's box `youSquares`, a sidekick `sidekickSquares` from its idle's top to its feet. */
 const PAWN_SQ = TOWN_FEEL.youSquares;
 const heightOf = (s: MinionSheet) => (TOWN_FEEL.sidekickSquares * s.h) / (s.foot[1] - s.top);
@@ -118,7 +168,10 @@ export interface Scene {
   glow: readonly Tile[];
   sight: readonly Tile[];
   /** One slot a minion, in the maze's order (`show` false: beaten, not drawn). */
-  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean }[];
+  /**
+   * `spot`: ms since it saw you while it still stands there (-1: not now); `left`: it looks or walks west.
+   */
+  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean; spot: number; left: boolean }[];
   /** One slot a present, the golden one last (`show` false: opened). */
   presents: readonly { show: boolean }[];
 }
@@ -158,7 +211,7 @@ export class TokenWorld {
     engine.setSnow(500, 0xf4f8fc, 0);
   }
 
-  /** The engine on `canvas` with the map's world, its page on the GPU and the elf's sheet loaded. Throws if WebGL won't start. */
+  /** The engine on `canvas` with the map's world, its page on the GPU and each minion's sheet loaded (once: a kind's picture is shared). Throws if WebGL won't start. */
   static async start(canvas: HTMLCanvasElement, p: Place): Promise<TokenWorld> {
     const mod = await import("../world/engine.ts");
     const byUrl = new Map<string, HTMLImageElement>();
@@ -222,29 +275,33 @@ export class TokenWorld {
     const pulse = 0.5 + 0.5 * Math.sin(now / 260);
     for (const t of sc.sight) e.mark("press", t.c + OX, t.r + OY, 0.47, 0.08, 0xe0483c, 0.3);
     for (const t of sc.glow) e.mark("press", t.c + OX, t.r + OY, 0.45, 0.16, 0xffc93a, 0.6 + 0.3 * pulse);
-    // The minions (the elf's frames: idle, or walking up to you), each with its shadow, and the "!" over one that spotted you.
+    // The minions (each its own sheet's frames: idle, seeing you, or walking up to you), each with its shadow, and the "!" over one
+    // that spotted you.
     const f = this.fig;
     sc.minions.forEach((m, i) => {
       if (!m.show) return;
       const { s, img } = this.sheets[i]!;
       const walk = m.walking;
-      const n = walk ? s.walk : s.idle;
-      const k = Math.floor(now / (walk ? s.walkMs : s.idleMs)) % n;
+      // (Its row and frame: walking, the moment it sees you (a sheet of its own), or idle.)
+      const spot = !walk && m.spot >= 0 ? s.spot : null;
+      const row = walk ? 1 : spot ? 2 : 0;
+      const k = walk ? frameAt(s.walk, now, s.walkMs) : spot ? frameAt(spot, m.spot, 0) : frameAt(s.idle, now, s.idleMs);
       const H = heightOf(s);
       f.x = m.x + OX;
       f.y = m.y + OY;
       f.z = 0;
       f.w = (H * s.w) / s.h;
       f.h = H;
-      f.ax = s.foot[0] / s.w;
+      f.flip = s.right && m.left;
+      f.ax = (f.flip ? s.w - s.foot[0] : s.foot[0]) / s.w;
       f.ay = s.foot[1] / s.h;
       f.img = img;
-      const sw = img.naturalWidth || s.w * s.idle;
-      const sh = img.naturalHeight || s.h * 4;
+      const sw = img.naturalWidth || s.w * s.cols;
+      const sh = img.naturalHeight || s.h * s.rows;
       f.u0 = (k * s.w) / sw;
       f.u1 = ((k + 1) * s.w) / sw;
-      f.v0 = ((walk ? 1 : 0) * s.h) / sh;
-      f.v1 = ((walk ? 2 : 1) * s.h) / sh;
+      f.v0 = (row * s.h) / sh;
+      f.v1 = ((row + 1) * s.h) / sh;
       e.shadow(f.x, f.y, 0.32, 0.12, 0.25);
       e.figure(f);
       if (m.bang) {
@@ -255,6 +312,7 @@ export class TokenWorld {
         e.label(l);
       }
     });
+    f.flip = false;
     // The presents not yet opened (from the art's page, as figures).
     const pr = this.place.presents;
     sc.presents.forEach((q, i) => {
