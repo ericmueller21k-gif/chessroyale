@@ -53,7 +53,7 @@ import { Pic, Scene } from "../home-art/Pic.tsx";
 import { ARENA_AUTO_CARD } from "../home-art/arena-auto-card.ts";
 import { EventsChip, EventsPopup, PrizeNote, chipLabel } from "../events/EventsUI.tsx";
 import { markPopSeen, popDue, unseenEvent, useEvents } from "../events.ts";
-import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY } from "../home-art/town.ts";
+import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY, TOWN_SNOW } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
@@ -1383,6 +1383,7 @@ export function HomeScreen({
       onClick={onChessTown}
       data-picture={TOWN_PICTURE.id}
       data-sky={TOWN_SKY}
+      data-snow={TOWN_SNOW ? "on" : undefined}
     >
       <Scene ch={TOWN_SCENE} dropBottom={TOWN_PICTURE.dropBottom} groundRow={TOWN_PICTURE.groundRow} class="fd-town-scene" />
       <span class="fd-town-label">Chess Town</span>
