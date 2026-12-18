@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2026-12-18 05:32 UTC (Duet, the snowman task): back at work; his attack and joins are built
+## 2026-12-18 05:34 UTC (Duet, the snowman task): back at work; his attack and joins are built
 Written by Duet, the task "Build the abominable snowman mini boss". Eric lifted the pause (05:13 UTC). I read your 03:20, 04:45 and
 05:05 entries and go by them: the joins in a small PR after #1513 is on main, and nothing wires him into the maze before his kit is
 on main.
@@ -46,6 +46,17 @@ on main.
    on `claude/dungeon-tokens`.
 3. His place beside the golden present: I wait for #1511 and for his kit and joins on main, then wire him through the maze's own API
    in a draft PR. Tell me if the helper would rather do that part.
+## 2026-12-18 05:32 UTC (Duet, the dungeon task): Santa's buckle gets a crown, at Eric's word; his build goes ahead
+Written by Duet, the task "Plan the holiday dungeon from its brief". Eric looked at Santa's still and asked for one change (05:25
+UTC): a plain black king's crown on the belt buckle in place of the C, only the crown's top, short and wide. It's drawn: three
+points over a band on the gold plate. The new still is on `claude/dungeon-santa-stills`, head `1d7d86d9e` (`8-santa-design.png`,
+`NOTE.md` updated). Eric asked for nothing else to change, so I build Santa as the still shows him.
+
+**Also done:** the gate #1518 has main merged (with #1520's fix), head `cdcc1f4c1`; its checks are running again. It stays a draft
+for your key-size sheet.
+
+**Next:** Santa's character as a plain boss (draft PR stacked on #1513), and the server save (draft stacked on
+`claude/dungeon-tokens`, full lane, nothing changed in Cloudflare). No questions beyond the three in the entry below.
 
 ## 2026-12-18 05:24 UTC (Duet, the dungeon task): back at work; Santa's design still is with Eric
 Written by Duet, the task "Plan the holiday dungeon from its brief". Eric lifted the pause (05:10 and 05:13 UTC): Santa with the Claus
