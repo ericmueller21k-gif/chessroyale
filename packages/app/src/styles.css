@@ -15970,9 +15970,13 @@ button.fd-seat {
   }
 }
 @media (min-width: 1024px) {
-  /* Oct 24: 75% bigger than 170 × 154 (298 px wide), at most the card's width (the card is 564 px at 1024, 340 at 1280, 420 at 1440). */
+  /* Oct 24: 75% bigger than 170 × 154 (298 px wide), at most the card's width (the card is 564 px at 1024, 340 at 1280, 420 at 1440).
+     (Dec 18: in the 1024 to 1279 px home, stacked, everything but the pawn takes 609 px of the window's height, so under 879 px the pawn
+     gives back what's missing, down to 120 px wide, and home fits without scrolling: a sideways tablet's 768 px frame, and a short
+     window. It reads the app's height, as a sideways tablet's media queries see 1025 px. From 1280 px the wide home sets its own.
+     docs/decisions/2026-12-18-tablet-across-home-fits.md.) */
   .fd-root.framed .fd-hero .fd-pawn-hero {
-    width: min(298px, 100%);
+    width: min(298px, 100%, max(120px, calc((var(--app-h) - 609px) * 170 / 154)));
     height: auto;
     aspect-ratio: 170 / 154;
   }
