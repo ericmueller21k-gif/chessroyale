@@ -1,61 +1,76 @@
 /**
- * The token dungeon (Eric, Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). The map on the town's 3D engine, a
- * tray of round piece tokens in the corner: tap one and the tiles that piece can reach glow; tap a glowing tile and your pawn moves
- * there, the token used. A minion who sees you ends your move on the first tile of its sight line, walks up, and you fight it.
+ * The token maze: the dungeon's movement (Eric, Dec 18: "I'm deciding that this mode is going to be the default mode"). One component the
+ * dungeon's screen uses, `TokenMaze` (its API: docs/areas/dungeon-tokens.md). The maze on the town's 3D engine, the camera locked close,
+ * a tray of round piece tokens and your extra life in the corner, the minimap with its fog of war. Tap a token and the tiles that piece
+ * can reach glow; tap a glowing tile and your pawn walks there (four ways only), the token used. A minion who sees you ends the walk on
+ * the first tile of its sight line, walks up, and `onFight` asks for the match; its result comes back in as `result`.
+ *
+ * Admins reach it at /dungeon-tokens (`DungeonTokensScreen`, App.tsx) until the dungeon opens.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { TOKEN_MAP } from "./map.ts";
-import { PIECES, isGoal, onPath, placeOf, reachable, route, same, sightOf, stopOf, type Minion, type Piece, type Tile } from "./rules.ts";
-import { canSpend, loadRun, newRun, saveRun, settle, spend, type Run } from "./state.ts";
+import { HOLIDAY_MAZE } from "./maze.ts";
+import { Minimap } from "./minimap.ts";
+import { PIECES, isGoal, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
+import { canSpend, clearRun, loadRun, newRun, openPresent, reveal, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
 
-/** The fight a minion starts: the screen asks the app for it (App.tsx `fightFromDungeon`). */
+/** The fight a minion starts: the screen asks its host for it (`onFight`). */
 export interface FightAsk {
   minion: Minion;
-  /** The roster boss that stands in for the minion, and the Maia rating its moves are picked at. */
+  /** The roster boss that stands in for the minion until it's built, and the Maia rating its moves are picked at. */
   bossId: string;
   maia: number;
   /** The match's challenges (claude/match-challenges' `matchChallenges` option): none until that lands. */
   matchChallenges?: unknown;
 }
-/** A fight's result, handed back as you come back from it (`n` tells two results apart). */
+/** A fight's result, handed back as you come back from it (`n` tells two results apart: a new number is a new result). */
 export interface FightResult {
   won: boolean;
   n: number;
 }
+export interface TokenMazeProps {
+  maze: MazeData;
+  /** The last fight's result (null: none yet). */
+  result: FightResult | null;
+  /** A minion stopped you and you tapped Fight: start its match, then hand its result back in `result`. */
+  onFight: (a: FightAsk) => void;
+  /** Back out of the maze. */
+  onLeave: () => void;
+}
 
-const PLACE = placeOf(TOKEN_MAP);
-/** Our part of the last frames (ms), for the @perf check. */
-const FRAMES = 600;
-const ours = new Float64Array(FRAMES);
-let frames = 0;
 const NAMES: Record<Piece, string> = { pawn: "Pawn", knight: "Knight", bishop: "Bishop", rook: "Rook", queen: "Queen", king: "King" };
+const PLURAL: Record<Token, string> = { pawn: "pawn", knight: "knight", bishop: "bishop", rook: "rook", queen: "queen" };
 
-type Stage = "idle" | "picked" | "moving" | "spotted" | "fight" | "done";
-/** What's moving now: your pawn along a move, or a minion walking up to you. */
+type Stage = "idle" | "picked" | "moving" | "spotted" | "fight" | "golden" | "done";
+/** What's moving now: your pawn along a walk, or a minion walking up to you. */
 type Anim =
   | { kind: "move"; piece: Piece; from: Tile; tiles: Tile[]; t0: number; minion: Minion | null }
   | { kind: "spot"; minion: Minion; t0: number }
   | { kind: "walk"; minion: Minion; tiles: Tile[]; t0: number };
 
+/** Our part of the last frames (ms), for the @perf check. */
+const FRAMES = 600;
+const ours = new Float64Array(FRAMES);
+let frames = 0;
+
 /**
- * The tiles a minion walks to come up beside the tile you stopped on: to the path tile next to you nearest it, one beside you in your
- * row first (so the camera, looking north, shows you side by side, never one behind the other), one tile at a time.
+ * The tiles a minion walks to come up beside the tile you stopped on: to the tile next to you nearest it, one beside you in your row
+ * first (so the camera, looking north, shows you side by side), one tile at a time, four ways.
  */
-export function walkUp(m: Tile, at: Tile): Tile[] {
+export function walkUp(p: Place, m: Tile, at: Tile): Tile[] {
   const near: Tile[] = [];
   for (let dr = -1; dr <= 1; dr++)
-    for (let dc = -1; dc <= 1; dc++) if ((dc || dr) && onPath(PLACE, at.c + dc, at.r + dr)) near.push({ c: at.c + dc, r: at.r + dr });
-  const cost = (t: Tile) => (t.r === at.r ? 0 : 100) + Math.max(Math.abs(t.c - m.c), Math.abs(t.r - m.r));
+    for (let dc = -1; dc <= 1; dc++) if ((dc || dr) && walkable(p, at.c + dc, at.r + dr)) near.push({ c: at.c + dc, r: at.r + dr });
+  const cost = (t: Tile) => (t.r === at.r ? 0 : 100) + Math.abs(t.c - m.c) + Math.abs(t.r - m.r);
   const goal = near.sort((a, b) => cost(a) - cost(b))[0] ?? m;
   const out: Tile[] = [];
   let c = m.c;
   let r = m.r;
   while (c !== goal.c || r !== goal.r) {
-    c += Math.sign(goal.c - c);
-    r += Math.sign(goal.r - r);
+    if (r !== goal.r) r += Math.sign(goal.r - r);
+    else c += Math.sign(goal.c - c);
     out.push({ c, r });
   }
   return out;
@@ -63,17 +78,30 @@ export function walkUp(m: Tile, at: Tile): Tile[] {
 
 const boardOf = (run: Run) => ({ beaten: new Set(run.beaten) });
 
-export function DungeonTokensScreen(props: { allowed: boolean; result: FightResult | null; onFight: (a: FightAsk) => void; onLeave: () => void }) {
-  if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
-  return <Dungeon {...props} />;
+/** The line a present's prize reads (docs/rules/writing.md). */
+function prizeLine(p: Prize): string {
+  if (p.kind === "tokens") return p.n === 1 ? `The present held a ${PLURAL[p.piece]} token.` : `The present held ${p.n} ${PLURAL[p.piece]} tokens.`;
+  if (p.kind === "coal") return "The present held a lump of coal.";
+  if (p.kind === "lose") return p.piece ? `The present was a trick, and you lost a ${PLURAL[p.piece]} token.` : "The present was a trick, but you had no tokens to lose.";
+  if (p.kind === "trap") return "A candy-cane trap! You slid back two tiles.";
+  return "You found the golden present!";
 }
 
-function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onFight: (a: FightAsk) => void; onLeave: () => void }) {
-  const [run, setRunState] = useState<Run>(() => loadRun(TOKEN_MAP.start));
+/** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
+export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
+  if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
+  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onLeave={props.onLeave} />;
+}
+
+export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
+  const place = useRef<Place>(null as unknown as Place);
+  if (!place.current || place.current.maze !== maze) place.current = placeOf(maze);
+  const P = place.current;
+  const [run, setRunState] = useState<Run>(() => loadRun(P));
   const runRef = useRef(run);
   const setRun = (r: Run) => {
     runRef.current = r;
-    saveRun(r);
+    saveRun(P, r);
     setRunState(r);
   };
   const [stage, setStageState] = useState<Stage>(() => (run.fight ? "fight" : run.done ? "done" : "idle"));
@@ -87,6 +115,8 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const mapRef = useRef<HTMLCanvasElement>(null);
+  const minimap = useRef<Minimap | null>(null);
   const worldRef = useRef<TokenWorld | null>(null);
   const anim = useRef<Anim | null>(null);
   const glowRef = useRef<Tile[]>([]);
@@ -94,21 +124,44 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
   const cam = useRef({ x: (run.fight?.at ?? run.at).c, y: (run.fight?.at ?? run.at).r });
 
   const board = boardOf(run);
-  const glow = picked && (stage === "idle" || stage === "picked") ? reachable(picked, run.at, PLACE, board) : [];
+  const glow = picked && (stage === "idle" || stage === "picked") ? reachable(picked, run.at, P, board) : [];
   glowRef.current = glow;
-  const fightMinion = run.fight ? TOKEN_MAP.minions.find((m) => m.id === run.fight!.minion) ?? null : null;
+  const fightMinion = run.fight ? P.minions.find((m) => m.id === run.fight!.minion) ?? null : null;
 
-  // A fight's result, as you come back from it: a win leaves you where the move stopped; a loss puts you back, the token returned.
+  // The minimap: painted as the run changes (after a move), only what changed (minimap.ts); never in the frame loop.
+  useLayoutEffect(() => {
+    if (!mapRef.current) return;
+    (minimap.current ??= new Minimap(mapRef.current, P)).paint(run);
+  }, [run]);
+
+  /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
+  const landed = (r: Run, back: Tile) => {
+    const opened = openPresent(r, P, back);
+    let next = opened.run;
+    const done = isGoal(P, next.at);
+    if (done) next = { ...next, done: true };
+    setRun(next);
+    if (opened.prize) setNote(prizeLine(opened.prize));
+    setStage(opened.prize?.kind === "golden" ? "golden" : done ? "done" : "idle");
+  };
+
+  // A fight's result, as you come back from it (state.ts `settle`).
   const seenResult = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (!result || seenResult.current === result.n || !runRef.current.fight) return;
     seenResult.current = result.n;
-    const name = TOKEN_MAP.minions.find((m) => m.id === runRef.current.fight!.minion)?.name ?? "The minion";
-    const next = settle(runRef.current, result.won);
-    setRun(next);
+    const f = runRef.current.fight;
+    const name = P.minions.find((m) => m.id === f.minion)?.name ?? "The minion";
+    const { run: next, over } = settle(runRef.current, P, result.won);
     cam.current = { x: next.at.c, y: next.at.r };
+    if (result.won) {
+      setNote(`You beat ${name}. Keep going!`);
+      landed(next, f.from);
+      return;
+    }
+    setRun(next);
     setStage("idle");
-    setNote(result.won ? `You beat ${name}. Keep going!` : `${name} won this time. You're back where your move started, and you have the token back.`);
+    setNote(over ? `${name} won again, so your run starts over from the beginning.` : `${name} won this time. That cost your extra life. You're back where your move started, with your token back.`);
   }, [result?.n]);
 
   // The world: started once, drawn every frame while the screen is up.
@@ -117,20 +170,16 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
     let alive = true;
     let raf = 0;
     let world: TokenWorld | null = null;
-    const fit = () => {
-      if (!world) return;
-      world.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
-    };
+    const fit = () => world?.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (!world) return;
       const t0 = performance.now();
       world.draw(now, sceneAt(now));
-      // (Our part of each frame, kept for the @perf check: the last FRAMES of them.)
       ours[frames++ % FRAMES] = performance.now() - t0;
     };
     void import("./world.ts")
-      .then((m) => m.TokenWorld.start(cv, PLACE))
+      .then((m) => m.TokenWorld.start(cv, P))
       .then((w) => {
         if (!alive) return w.dispose();
         world = worldRef.current = w;
@@ -151,10 +200,10 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
 
   /**
    * Where everything stands at `now`, moving the story on as each step ends. Nothing is made a frame (Eric's town rule, Oct 27): the scene
-   * and its minions' slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a
-   * waiting minion's spot only when a fight starts.
+   * and its slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a waiting
+   * minion's spot only when a fight starts.
    */
-  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: TOKEN_MAP.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false })) });
+  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })) });
   const sightKey = useRef<string | null>(null);
   const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
   const sceneAt = (now: number): Scene => {
@@ -168,37 +217,26 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
     you.z = 0;
     const a = anim.current;
     const f = DUNGEON_TOKENS;
-    // (The minion moving now, and where: its slot is written below.)
     let wid: string | null = null;
     let wx = 0;
     let wy = 0;
     let walking = false;
     if (a?.kind === "move") {
-      const hop = a.piece === "knight";
-      const total = hop ? f.hopMs : f.stepMs * a.tiles.length;
       // (A frame's time can be a hair before the tap's: never before the start.)
-      const t = Math.min(1, Math.max(0, (now - a.t0) / total));
-      if (hop) {
-        const to = a.tiles[0]!;
-        you.x = a.from.c + (to.c - a.from.c) * t;
-        you.y = a.from.r + (to.r - a.from.r) * t;
-        you.z = Math.sin(Math.PI * t) * 0.7;
-      } else {
-        const pos = t * a.tiles.length;
-        const i = Math.min(a.tiles.length - 1, Math.floor(pos));
-        const prev = i === 0 ? a.from : a.tiles[i - 1]!;
-        const to = a.tiles[i]!;
-        const u = pos - i;
-        you.x = prev.c + (to.c - prev.c) * u;
-        you.y = prev.r + (to.r - prev.r) * u;
-      }
-      if (t >= 1) arrive(a, now);
+      const pos = Math.min(a.tiles.length, Math.max(0, (now - a.t0) / f.stepMs));
+      const i = Math.min(a.tiles.length - 1, Math.floor(pos));
+      const prev = i === 0 ? a.from : a.tiles[i - 1]!;
+      const to = a.tiles[i]!;
+      const u = Math.min(1, pos - i);
+      you.x = prev.c + (to.c - prev.c) * u;
+      you.y = prev.r + (to.r - prev.r) * u;
+      if (pos >= a.tiles.length) arrive(a, now);
     } else if (a?.kind === "spot") {
       wid = a.minion.id;
       wx = a.minion.c;
       wy = a.minion.r;
       if (now - a.t0 >= f.spotMs) {
-        const tiles = walkUp(a.minion, r.fight?.at ?? r.at);
+        const tiles = walkUp(P, a.minion, r.fight?.at ?? r.at);
         anim.current = tiles.length ? { kind: "walk", minion: a.minion, tiles, t0: now } : null;
         if (!tiles.length) setStage("fight");
       }
@@ -217,44 +255,24 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
         setStage("fight");
       }
     }
-    // (The camera follows you, easing. With a token picked it looks at the middle of you and every tile that glows, so a far tile is on
-    // the screen too: a rook's whole stretch on a phone. The rows nearer the camera than the focus are drawn much bigger, so the nearest
-    // of them is kept within two rows of it.)
-    let fx = you.x;
-    let fy = you.y;
-    const g = glowRef.current;
-    if (g.length && !a) {
-      let x0 = you.x;
-      let x1 = you.x;
-      let y0 = you.y;
-      let y1 = you.y;
-      for (const t of g) {
-        x0 = Math.min(x0, t.c);
-        x1 = Math.max(x1, t.c);
-        y0 = Math.min(y0, t.r);
-        y1 = Math.max(y1, t.r);
-      }
-      fx = (x0 + x1) / 2;
-      fy = Math.min((y0 + y1) / 2, y0 + 2);
-    }
-    const k = 1 - Math.exp(-Math.min(0.1, (now - (lastNow.current || now)) / 1000) * 7);
+    // (The camera is locked close on you, easing after you as you walk: Eric, "can't cheat by zoom out".)
+    const k = 1 - Math.exp(-Math.min(0.1, (now - (lastNow.current || now)) / 1000) * 9);
     lastNow.current = now;
-    cam.current.x += (fx - cam.current.x) * k;
-    cam.current.y += (fy - cam.current.y) * k;
-    // The minions: each slot written in place.
+    cam.current.x += (you.x - cam.current.x) * k;
+    cam.current.y += (you.y - cam.current.y) * k;
     const key = r.beaten.join(",");
     if (sightKey.current !== key) {
       sightKey.current = key;
       const b = boardOf(r);
-      sc.sight = TOKEN_MAP.minions.filter((m) => !b.beaten.has(m.id)).flatMap((m) => sightOf(m, PLACE));
+      sc.sight = P.minions.filter((m) => !b.beaten.has(m.id)).flatMap((m) => sightOf(m, P));
     }
     const fightKey = r.fight ? `${r.fight.minion}@${r.fight.at.c},${r.fight.at.r}` : "";
     if (r.fight && waitSpot.current?.key !== fightKey) {
-      const m = TOKEN_MAP.minions.find((x) => x.id === r.fight!.minion)!;
-      const w = walkUp(m, r.fight.at);
+      const m = P.minions.find((x) => x.id === r.fight!.minion)!;
+      const w = walkUp(P, m, r.fight.at);
       waitSpot.current = { key: fightKey, at: w[w.length - 1] ?? m };
     }
-    TOKEN_MAP.minions.forEach((m, i) => {
+    P.minions.forEach((m, i) => {
       const slot = sc.minions[i]!;
       slot.show = !r.beaten.includes(m.id);
       slot.walking = false;
@@ -267,19 +285,24 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
         slot.walking = walking;
         slot.bang = true;
       } else if (r.fight?.minion === m.id && !a && waitSpot.current) {
-        // (One waiting to fight you stands where it walked up to.)
         slot.x = waitSpot.current.at.c;
         slot.y = waitSpot.current.at.r;
         slot.bang = true;
       }
     });
-    sc.glow = g;
+    const pr = P.presents;
+    sc.presents.forEach((q, i) => {
+      const t = i < pr.length ? pr[i]! : P.golden!;
+      q.show = !r.opened.includes(`${t.c},${t.r}`);
+    });
+    sc.glow = glowRef.current;
     return sc;
   };
 
-  /** A move has ended: where it stopped, and the minion who stopped it (its "!" and walk up, then the fight), or the goal. */
+  /** A walk has ended: a minion stopped it (its "!" and walk up, then the fight), or you stand there (a present, the goal). */
   const arrive = (a: Extract<Anim, { kind: "move" }>, now: number) => {
-    const r = runRef.current;
+    let r = runRef.current;
+    for (const t of a.tiles) r = reveal(r, P, t);
     const at = a.tiles[a.tiles.length - 1]!;
     if (a.minion) {
       setRun({ ...r, fight: { minion: a.minion.id, from: a.from, at, piece: a.piece } });
@@ -288,9 +311,9 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
       return;
     }
     anim.current = null;
-    const done = isGoal(PLACE, at);
-    setRun({ ...r, at, done });
-    setStage(done ? "done" : "idle");
+    // (Two tiles back along the way you came, for a candy-cane trap.)
+    const way = [a.from, ...a.tiles];
+    landed({ ...r, at }, way[Math.max(0, way.length - 3)]!);
   };
 
   const pick = (p: Piece) => {
@@ -307,11 +330,10 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
   const moveTo = (to: Tile) => {
     const r = runRef.current;
     if (!picked || !glowRef.current.some((t) => same(t, to)) || !canSpend(r.tokens, picked)) return;
-    const stop = stopOf(picked, r.at, to, PLACE, boardOf(r));
-    const all = route(picked, r.at, to);
-    const tiles = picked === "knight" ? all : all.slice(0, all.findIndex((t) => same(t, stop.at)) + 1);
+    const stop = stopOf(picked, r.at, to, P, boardOf(r));
+    if (!stop.walk.length) return;
     setRun({ ...r, tokens: spend(r.tokens, picked) });
-    anim.current = { kind: "move", piece: picked, from: { ...r.at }, tiles, t0: performance.now(), minion: stop.minion };
+    anim.current = { kind: "move", piece: picked, from: { ...r.at }, tiles: stop.walk, t0: performance.now(), minion: stop.minion };
     setPicked(null);
     setStage("moving");
   };
@@ -332,11 +354,13 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
 
   const fight = () => {
     if (!fightMinion) return;
-    onFight({ minion: fightMinion, bossId: DUNGEON_TOKENS.standIn, maia: fightMinion.maia });
+    const maia = fightMinion.side ? Math.max(fightMinion.maia, DUNGEON_TOKENS.sideMaiaMin) : fightMinion.maia;
+    onFight({ minion: fightMinion, bossId: DUNGEON_TOKENS.standIn, maia });
   };
   const restart = () => {
     anim.current = null;
-    const r = newRun(TOKEN_MAP.start);
+    clearRun(P);
+    const r = newRun(P);
     setRun(r);
     cam.current = { x: r.at.c, y: r.at.r };
     setPicked(null);
@@ -344,28 +368,33 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
     setStage("idle");
   };
 
-  // (Tests: the run, the glowing tiles, where a tile is on the page, and our part of the last frames: e2e/perf.spec.ts.)
+  // (Tests: the run, the glowing tiles, where a tile is on the page, the minimap's paints, and our part of the last frames.)
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
-    w.__dungeonFrames = (reset = false) => {
-      if (reset) return void (frames = 0);
-      const xs = Array.from(ours.subarray(0, Math.min(frames, FRAMES))).sort((a, b) => a - b);
-      return { n: xs.length, mean: xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), p95: xs[Math.floor(xs.length * 0.95)] ?? 0, max: xs[xs.length - 1] ?? 0 };
+    w.__dungeonTokens = () => {
+      const r = runRef.current;
+      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length };
     };
-    w.__dungeonTokens = () => ({ ready, stage: stageRef.current, you: runRef.current.fight?.at ?? runRef.current.at, glow: glowRef.current, beaten: runRef.current.beaten, fight: runRef.current.fight, tokens: runRef.current.tokens });
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
       const box = canvasRef.current?.getBoundingClientRect();
       return p && box ? { x: box.left + p.x, y: box.top + p.y } : null;
     };
+    w.__dungeonMap = () => ({ paints: minimap.current?.paints ?? 0, tiles: minimap.current?.tiles ?? 0 });
+    w.__dungeonFrames = (reset = false) => {
+      if (reset) return void (frames = 0);
+      const xs = Array.from(ours.subarray(0, Math.min(frames, FRAMES))).sort((a, b) => a - b);
+      return { n: xs.length, mean: xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), p95: xs[Math.floor(xs.length * 0.95)] ?? 0, max: xs[xs.length - 1] ?? 0 };
+    };
     return () => {
       delete w.__dungeonTokens;
       delete w.__dungeonTile;
+      delete w.__dungeonMap;
       delete w.__dungeonFrames;
     };
   }, [ready]);
 
-  const busy = stage === "moving" || stage === "spotted" || stage === "fight" || stage === "done";
+  const busy = stage !== "idle" && stage !== "picked";
   const line =
     note ??
     (stage === "picked"
@@ -385,7 +414,7 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
         <button type="button" class="dt-btn" onClick={onLeave}>
           Back
         </button>
-        <span class="dt-title">Token Dungeon</span>
+        <span class="dt-title">Holiday Dungeon</span>
         <button type="button" class="dt-btn" onClick={restart}>
           Start over
         </button>
@@ -393,10 +422,11 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
       <p class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
+      <canvas ref={mapRef} class="dt-map" style={{ width: `calc(var(--dt-map-px, 4px) * ${P.w})` }} aria-label="Map of the tiles you've seen" />
       <div class="dt-tray" role="group" aria-label="Your tokens">
         {PIECES.map((p) => {
           const count = p === "king" ? null : run.tokens[p];
-          const can = canSpend(run.tokens, p) && reachable(p, run.at, PLACE, board).length > 0;
+          const can = canSpend(run.tokens, p) && reachable(p, run.at, P, board).length > 0;
           return (
             <button
               key={p}
@@ -405,7 +435,7 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
               data-piece={p}
               disabled={busy || !can}
               aria-pressed={picked === p}
-              aria-label={`${NAMES[p]} token, ${count === null ? "unlimited" : count}`}
+              aria-label={`${NAMES[p]} token, ${count === null ? (p === "king" ? "always free" : "unlimited") : count}`}
               onClick={() => pick(p)}
             >
               <span class={`dt-piece dt-${p}`} />
@@ -413,13 +443,29 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
             </button>
           );
         })}
+        <span class={`dt-life${run.lives > 0 ? "" : " dt-used"}`} role="img" aria-label={run.lives > 0 ? "Extra life left" : "Extra life used"}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.7 1.2 5.3 3.1 1.6-1.9 3.1-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" />
+          </svg>
+        </span>
       </div>
       {stage === "fight" && fightMinion && (
         <div class="dt-card" role="dialog" aria-label={`${fightMinion.name} spotted you`}>
           <h2>{fightMinion.name} spotted you!</h2>
-          <p>Beat {fightMinion.name} to go on. If you lose, you go back to where your move started and get your token back.</p>
+          <p>
+            Beat {fightMinion.name} to go on. {run.lives > 0 ? "If you lose, it costs your extra life and you go back to where your move started." : "You have no extra life left, so if you lose, your run starts over."}
+          </p>
           <button type="button" class="dt-go" onClick={fight}>
             Fight
+          </button>
+        </div>
+      )}
+      {stage === "golden" && (
+        <div class="dt-card" role="dialog" aria-label="The golden present">
+          <h2>The golden present!</h2>
+          <p>Inside is a boss crate.</p>
+          <button type="button" class="dt-go" onClick={() => setStage(runRef.current.done ? "done" : "idle")}>
+            OK
           </button>
         </div>
       )}

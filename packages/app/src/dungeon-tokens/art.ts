@@ -15,6 +15,8 @@ export const ART = {
   cane: { page: 0, x: 74, y: 0, w: 7, h: 18 },
   snowbank: { page: 0, x: 84, y: 0, w: 20, h: 8 },
   bigTree: { page: 0, x: 0, y: 40, w: 40, h: 66 },
+  fence: { page: 0, x: 44, y: 40, w: 24, h: 16 },
+  presentGold: { page: 0, x: 72, y: 40, w: 14, h: 13 },
 } satisfies Record<string, Pic>;
 /** Pixels a tile: a picture `w` pixels wide stands `w / ART_PX` tiles wide. */
 export const ART_PX = 24;
@@ -82,7 +84,18 @@ function snowbank(g: G, x0: number, y0: number) {
   }
 }
 
-/** The page every static picture is on. */
+function fence(g: G, x0: number, y0: number) {
+  for (const x of [1, 11, 21]) {
+    px(g, x0 + x, y0 + 2, 2, 14, "#7a5230");
+    px(g, x0 + x, y0 + 1, 2, 1, "#eef6fb");
+  }
+  for (const y of [5, 10]) {
+    px(g, x0, y0 + y, 24, 2, "#8f6239");
+    px(g, x0, y0 + y - 1, 24, 1, "#eef6fb");
+  }
+}
+
+/** The page every static picture is on (and the presents, drawn as figures so an opened one goes). */
 export function paintArt(): HTMLCanvasElement {
   const cv = document.createElement("canvas");
   cv.width = ART_W;
@@ -95,6 +108,11 @@ export function paintArt(): HTMLCanvasElement {
   cane(g, ART.cane.x, ART.cane.y);
   snowbank(g, ART.snowbank.x, ART.snowbank.y);
   pine(g, ART.bigTree.x, ART.bigTree.y, ART.bigTree.w, ART.bigTree.h, 4, true);
+  fence(g, ART.fence.x, ART.fence.y);
+  // (The golden present: bigger, gold with a red ribbon and a sparkle.)
+  present(g, ART.presentGold.x + 1, ART.presentGold.y + 2, "#e8b923", "#c9332b");
+  px(g, ART.presentGold.x + 12, ART.presentGold.y, 1, 3, "#fff7c2");
+  px(g, ART.presentGold.x + 11, ART.presentGold.y + 1, 3, 1, "#fff7c2");
   return cv;
 }
 

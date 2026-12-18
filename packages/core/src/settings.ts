@@ -8775,27 +8775,52 @@ export const WEEKLY_CUP_TEXT = {
 } as const;
 
 /**
- * The token dungeon (Eric, Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). You move along the path by spending a
- * piece's token, and a minion who sees you stops your move on the first tile of its sight line. A prototype beside the walking dungeon,
- * so Eric can compare the two.
+ * The token maze (Eric, Dec 18: "I'm deciding that this mode is going to be the default mode"; admins only at /dungeon-tokens for now:
+ * docs/areas/dungeon-tokens.md). You move through the dungeon's maze by spending a piece's token, and a minion who sees you stops your
+ * move on the first tile of its sight line.
  */
 export const DUNGEON_TOKENS = {
   /**
-   * Tokens you start with, by piece. Null: unlimited (Eric: "for now just make it unlimited of each"). The king is always free and never
-   * counted, so you can never be stuck.
+   * Tokens you start with, by piece (null: unlimited). Limited so a token spent the wrong way costs you (Eric: "the wrong direction can
+   * fuck you over"); presents give more. The king is always free and never counted, so you can never be stuck.
    */
-  start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  /** How long your pawn takes to cross one tile on a move (ms), and a knight's hop. */
-  stepMs: 190,
-  hopMs: 420,
+  start: { pawn: 8, knight: 2, bishop: 2, rook: 3, queen: 1 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
+  lives: 1,
+  /**
+   * What a present holds, by weight (Eric: presents "good", mostly good with several bad): tokens of a piece, or coal (nothing), a lost
+   * token (one of a piece you have), or a candy-cane trap (back two tiles along the way you came).
+   */
+  presents: [
+    { kind: "tokens", piece: "pawn", n: 2, weight: 16 },
+    { kind: "tokens", piece: "knight", n: 1, weight: 12 },
+    { kind: "tokens", piece: "bishop", n: 1, weight: 12 },
+    { kind: "tokens", piece: "rook", n: 1, weight: 12 },
+    { kind: "tokens", piece: "queen", n: 1, weight: 6 },
+    { kind: "coal", weight: 14 },
+    { kind: "lose", weight: 14 },
+    { kind: "trap", weight: 14 },
+  ] as readonly ({ kind: "tokens"; piece: "pawn" | "knight" | "bishop" | "rook" | "queen"; n: number; weight: number } | { kind: "coal" | "lose" | "trap"; weight: number })[],
+  /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
+  sideMaiaMin: 1800,
+  /** How long your pawn takes to walk one tile (ms). */
+  stepMs: 170,
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,
   /**
    * The fight: a solo boss battle against a stand-in boss from the roster until the minions are built (docs/decisions/
-   * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the map gives it).
+   * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the maze gives it).
    */
   standIn: "gingerbread",
-  /** The camera's zoom step on the town's street steps (town/feel.ts `streetZoomSteps`: 3 is the high overview, good for picking tiles). */
+  /**
+   * The camera, locked close (Eric: "Your view is locked closer in this mode, so can't cheat by zoom out"): the town's street zoom step
+   * (town/feel.ts `streetZoomSteps`: 3 looks down enough to read the maze), and the fog that ends the view (tiles from you: clear to
+   * `fogNear`, gone at `fogFar`), so a phone or a computer sees only a few tiles each way.
+   */
   zoom: 3,
+  fogNear: 3.5,
+  fogFar: 6,
+  /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
+  reveal: 3,
 } as const;

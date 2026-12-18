@@ -1169,35 +1169,38 @@ test("the 1 v 1's scoresheet pops on a slow phone (Dec 17): a move read and both
 });
 
 /**
- * The token dungeon on a slow phone (Dec 18, docs/areas/dungeon-tokens.md): the map drawn by the town's engine with its trees, your
- * pawn sliding and hopping, the glowing tiles pulsing and the minions' sight lines. Our part of a frame (the scene worked out and the
- * engine's draw) stays within budget, and nothing is made a frame.
+ * The token maze on a slow phone (Dec 18, docs/areas/dungeon-tokens.md): the maze drawn by the town's engine with its woods, your pawn
+ * walking, the glowing tiles pulsing, the minions' sight lines, and the minimap (painted only after a move). Our part of a frame (the
+ * scene worked out and the engine's draw) stays within budget, and nothing is made a frame.
  */
-test("the token dungeon on a slow phone: moves, glowing tiles and the minions' lines stay within budget (Dec 18)", { tag: "@perf" }, async ({ page }) => {
+test("the token maze on a slow phone: moves, glowing tiles, the minions' lines and the minimap stay within budget (Dec 18)", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
   await page.goto("/dungeon-tokens");
-  await page.evaluate(() => localStorage.removeItem("hunchess.dungeonTokens.v1"));
+  await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  type W = { __dungeonFrames: (reset?: boolean) => { n: number; mean: number; p95: number; max: number }; __dungeonTile: (c: number, r: number) => { x: number; y: number } };
+  type W = { __dungeonFrames: (reset?: boolean) => { n: number; mean: number; p95: number; max: number }; __dungeonTile: (c: number, r: number) => { x: number; y: number }; __dungeonMap: () => { paints: number; tiles: number } };
   await page.waitForTimeout(1000);
   await page.evaluate(() => (window as unknown as W).__dungeonFrames(true));
-  // (Up the first stretch a tile at a time with the pawn, then slides and a knight's hop: each with its token's tiles glowing first.)
-  for (const [piece, c, r] of [["pawn", 2, 2], ["pawn", 2, 3], ["rook", 2, 8], ["knight", 4, 9], ["rook", 9, 9], ["pawn", 9, 10]] as const) {
+  // (Up the corridor a tile at a time with the pawn, then slides, a staircase and a knight's L: each with its token's tiles glowing first.)
+  for (const [piece, c, r] of [["pawn", 10, 2], ["pawn", 10, 3], ["rook", 10, 6], ["bishop", 11, 7], ["rook", 11, 6], ["rook", 15, 6], ["knight", 17, 7]] as const) {
     await page.locator(`[data-piece="${piece}"]`).click();
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(600);
     const at = await page.evaluate(([c, r]) => (window as unknown as W).__dungeonTile(c, r), [c, r] as const);
     await page.mouse.click(at.x, at.y);
     await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight)$/, { timeout: 30_000 });
   }
   const s = await page.evaluate(() => (window as unknown as W).__dungeonFrames());
-  console.log(`The token dungeon (slowed phone): our part ${s.mean.toFixed(2)} ms a frame, p95 ${s.p95.toFixed(2)} ms, longest ${s.max.toFixed(1)} ms (${s.n} frames)`);
+  const m = await page.evaluate(() => (window as unknown as W).__dungeonMap());
+  console.log(`The token maze (slowed phone, minimap on): our part ${s.mean.toFixed(2)} ms a frame, p95 ${s.p95.toFixed(2)} ms, longest ${s.max.toFixed(1)} ms (${s.n} frames); the minimap painted ${m.paints} times, ${m.tiles} tiles in all`);
   expect(s.n, "frames recorded").toBeGreaterThan(60);
-  // (The street town's empty frame, our part, is 5.3 to 6.8 ms at 4x (the busy town's test above); the dungeon draws far less. Its budget is
+  // (The street town's empty frame, our part, is 5.3 to 6.8 ms at 4x (the busy town's test above); the maze draws far less. Its budget is
   // the town's empty frame: under 7 ms on average, and a 95th percentile under 12.)
   expect(s.mean, "our part a frame, mean (ms)").toBeLessThan(7);
   expect(s.p95, "our part a frame, 95th percentile (ms)").toBeLessThan(12);
+  // (The minimap: once as it opened and once a move, never a frame.)
+  expect(m.paints, "the minimap's paints").toBeLessThanOrEqual(8);
 });
