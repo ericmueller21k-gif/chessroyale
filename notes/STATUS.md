@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:25Z
+- Eric: dungeon token version, both versions side by side (Duet's walking one + an admin-only token one). Briefs notes/briefs/dungeon-tokens.md and match-challenges.md. Helpers: tokens session_01JuCWRtUuFg6hVhVtyknxS5, challenges session_01JuCWRrU46rzEURuDpEN33S (both Opus high).
+- Four high helpers at once (two-board fix, sleigh, tokens, challenges): Eric asked for a helper ASAP with the weekly meter resetting at ~03:05Z; back to two after.
+- Merged #1502 (Eric OK), #1467. #1495 got main (9b47f16f5) for a fresh full run. #1468 merged main (d55c34027).
+
 ## Dec 18 01:20Z
 - #1491 layout done (d365244b0): Squads in the shared frame from 1100 px, standings column only from width ≥ height + 684 (SQ_SIDE); one top/bottom line, equal gaps; boards bigger (1280x800 544 → 704). NOW.squads numbers raised (not an eric.md guard). My call: 900x700 stays on the old layout (as the 50 v 50). Body rewritten (notes/pr-body-squads-frame.md). Helper archived; stills sent to Eric.
 - #1503 fixes in (896812ec): Maia retry/ref-count/drop, desktop side menu, strike via kingCan, nits. Helper now doing Eric's stacked/side-by-side layout.
