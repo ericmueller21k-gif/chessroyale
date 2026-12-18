@@ -1,3 +1,4 @@
+import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -328,6 +329,8 @@ export function PlayScreen({
             {/* (A floor of several: every boss's marks, each from his own part of the view: audit 2, finding 1.) */}
             {match.boss?.powers && (!history.browsing || dark.length > 0) && partsOf(match.boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} fen={fen} />)}
             {match.boss && !history.browsing && <ItemBoard boss={match.boss} orientation={orientation} />}
+            {/* (Match challenges, Dec 18: the same tab as on the boss's turn, its state kept by the match.) */}
+            {match.challenges && <MatchChallenges tracker={match.challenges} ready />}
             {note && !note.pending && <DarkCost square={note.move.slice(2, 4)} since={note.at} now={now} orientation={orientation} points={!strand} />}
             {note?.forced && <DarkForced since={note.at} now={now} />}
             {match.boss && wipPower() && <WipPreview fen={fen} orientation={orientation} crowd={match.boss.crowdSide} />}

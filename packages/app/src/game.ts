@@ -1,4 +1,5 @@
 import type { FloorPlay, TowerStripInfo } from "./tower.ts";
+import type { ChallengeTracker } from "./match-challenges.ts";
 import { toSan, type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
 import { brilliance, timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, type Augment, type Settings } from "@chessroyale/core";
@@ -545,6 +546,8 @@ export interface GameView {
   readonly tower?: FloorPlay | null;
   /** A Battle Tower party's floor (online, Nov 20): the floor, its bosses and those beaten, for the strip and the result's way back. */
   readonly towerParty?: TowerStripInfo | null;
+  /** Match challenges (Dec 18; match-challenges.ts): this battle's three and their progress. Left out or null: a battle without them. */
+  readonly challenges?: ChallengeTracker | null;
   /** Online: a bot takes the seat you leave (the lobby fills seats with bots); else the match goes on without it. */
   readonly seatToBot?: boolean;
   /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so; Dec 5), for the Resign confirm's cost line. */

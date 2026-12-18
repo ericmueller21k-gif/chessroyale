@@ -198,6 +198,10 @@
     "packages/app/src/characters/tower-banter.ts"
   ],
   "areas": {
+    "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
+      "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
+      "specs": ["e2e/match-challenges.spec.ts"]
+    },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
       "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
       "specs": ["e2e/sizes.spec.ts"]

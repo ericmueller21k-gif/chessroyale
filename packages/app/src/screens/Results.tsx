@@ -1,3 +1,4 @@
+import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { MiniBoard } from "../components/MiniBoard.tsx";
@@ -283,6 +284,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}
+        {/* (Match challenges, Dec 18: each one done or not, and the pieces they earned.) */}
+        {bossResult && match.challenges?.result && <ChallengeResultCard list={match.challenges.list} result={match.challenges.result} />}
         {/* You resigned: a loss on your record (a boss battle says nothing of the record: its counts just move, Eric, Nov 7). */}
         {resigned && !bossResult && <p class="team-result bad">It counts as a loss.</p>}
         {team && !bossResult && !left && (

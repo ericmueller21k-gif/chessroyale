@@ -50,6 +50,8 @@ export class ChallengeTracker {
   readonly doneAt = new Map<ChallengeId, number>();
   /** When the intro began (the screen sets it on the battle's first playable frame); null until then. */
   introAt: number | null = null;
+  /** The list opened by a tap on the tab (kept here: the battle's screens change every turn, the tab with them). */
+  opened = false;
   /** The match's end (set once): what it earned. */
   result: ChallengeResult | null = null;
   private moves: ChallengeMove[] = [];
