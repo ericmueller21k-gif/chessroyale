@@ -15,6 +15,7 @@ import { prewarmSprite } from "./BossEffect.tsx";
 import { figureLoop, playInPlace } from "./BossCharacter.tsx";
 import { hash, type BossUi, type KitMoment, type MomentProps } from "./PowerParts.tsx";
 import { resetGrowing } from "./RecluseChild.ts";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * The Hidden Boss on screen (his rules: packages/chess/src/bosses/recluse.ts; an admin's Boss alone, and the Crowd's boss
@@ -147,7 +148,7 @@ export const RECLUSE_UI = {
     bulletPlus: {
       order: 3,
       kit: "ultimate" as KitMoment,
-      line: (_kit, m) => RECLUSE_LINES.bulletPlus[hash(m.key) % RECLUSE_LINES.bulletPlus.length]!,
+      line: (_kit, m) => notTwice(RECLUSE_LINES.bulletPlus, m.key, hash(m.key)),
       view: bulletPlusMoment,
     },
   },

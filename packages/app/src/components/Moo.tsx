@@ -11,6 +11,7 @@ import { NORMAL, CRITICAL, bossVoice } from "../speech.tsx";
 import { BoardEffects, SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { MooCinematic, prewarmCinematic } from "./MooCinematic.tsx";
 import { hash, onSquare, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Moo & Moon's powers on screen (his rules: packages/chess/src/bosses/moo.ts; the beats: MOO_BEATS, timed by his animations'
@@ -118,7 +119,7 @@ const find = (moments: readonly Moment[], ...kinds: Moment["kind"][]) => moments
 /** A line of his kit's for one of his own moments (the same for everyone: by the moment's key). */
 const ownLine = (beat: "flurry" | "dazed", kit: ReturnType<typeof bossKit>, key: string): string | null => {
   const lines = kit?.lines[beat];
-  return lines?.length ? lines[hash(key) % lines.length]! : null;
+  return lines?.length ? notTwice(lines, key, hash(key)) : null;
 };
 
 /** The Moonbeam: his animation at the board's corner; the beam itself and what it leaves are the board layer's (`MOO_UI.board`). */

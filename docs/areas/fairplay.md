@@ -163,7 +163,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   engine's moves on screen that the game showed: a power-up (`powerUp`), Squads Mercenary's Stockfish token
   (`engineToken`: sanctioned help, skip reason "engineToken"), or the Battle Tower's Crystal Ball (Dec 7: only its user's move that turn,
   chess `tower-uses.ts` `helpedOn`; at most `TOWER_SHOP.helpedMax` a floor whatever a device sends, one in play; no move that turn earns
-  a best-move ticket, anyone's; a tower floor records no signals anyway, solo played on the device and a party seeing its teammates' picks). Squads is
+  a best-move ticket, anyone's; a tower floor records no signals anyway, solo played on the device and a party seeing its teammates' picks). Nor
+  does a board scored on one judge's answer alone, or one no device could score, its picks all scored the same (`alone` in the lobby's
+  `afterJudging`; the second since Dec 18, the review of #1508: before, every pick there was noted as the engine's best). Squads is
   recorded too: "Squads" below.
 - **Premoves** (chess.com's, Oct 28; [docs/decisions/2026-10-28-arrows-and-premoves.md](../decisions/2026-10-28-arrows-and-premoves.md)):
   a premove plays the moment the turn opens, so its think time is a round trip, not thinking, and a premoved hard find

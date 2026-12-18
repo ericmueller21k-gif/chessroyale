@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fenAfter } from "@chessroyale/chess";
-import { bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
+import { beatLine, bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
+import { battleStarts, newVisit, notTwice } from "../src/characters/said.ts";
+import { FUNHOUSE_LINES, funhouseLine } from "../src/components/Boingo.tsx";
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
 import { BOSS_KITS, bossKit, placeFacing, poweredKit, stagedKit, type BossKit } from "../src/characters/kits.ts";
 import { beatShot, overShots, resultFigures, showing } from "../src/components/BossCharacter.tsx";
@@ -96,6 +98,63 @@ describe("his lines", () => {
     expect(pickLine({ ...cfg, chance: { move: 0 } }, "move", "x")).toBeNull();
     expect(pickLine({ ...cfg, chance: { move: 1 } }, "move", "x")).not.toBeNull();
     expect(hash("abc")).toBe(hash("abc"));
+  });
+
+  it("never say a moment's line twice running, and keep each moment's pick (Eric, Dec 13)", () => {
+    const cfg = { lines: { power: ["a", "b", "c"] }, chance: { power: 1 } };
+    let last: string | null = null;
+    for (let i = 0; i < 200; i++) {
+      const l = pickLine(cfg, "power", `power:${i}`);
+      expect(l).not.toBe(last);
+      expect(pickLine(cfg, "power", `power:${i}`)).toBe(l);
+      last = l;
+    }
+    // (One line: said every time.)
+    const one = { lines: { power: ["only"] }, chance: { power: 1 } };
+    expect([pickLine(one, "power", "x"), pickLine(one, "power", "y")]).toEqual(["only", "only"]);
+  });
+
+  it("pick a moment's line only where it's said: a quiet moment never becomes the line said last (review of #1509)", () => {
+    newVisit();
+    const cfg = { lines: { capture: ["A", "B"] }, chance: { capture: 1 } };
+    // (Three of his captures: the first and third hash to A, the quiet one between to B.)
+    const at = (p: number) => (hash(`capture:${p}`) >>> 10) % 2;
+    const p1 = [...Array(200).keys()].find((p) => at(p) === 0)!;
+    const p2 = [...Array(200).keys()].find((p) => p > p1 && at(p) === 1)!;
+    const p3 = [...Array(200).keys()].find((p) => p > p2 && at(p) === 0)!;
+    const capture = (p: number) => bossBeat(cfg, { stage: "bossMove", fen: fenAfter([]), history: Array<string>(p).fill("e2e4"), crowdSide: "w", lastMove: { captured: "p" } });
+    expect(capture(p1)).toMatchObject({ anim: "capture", key: `capture:${p1}`, talks: true });
+    expect(beatLine(cfg, capture(p1))).toBe("A");
+    // (The quiet one, a power's moment's move: its beat is worked out, never said, so it picks nothing.)
+    capture(p2);
+    // (The next one said hashes to A as well: it moves on to B, since A was the last heard. Before the fix bossBeat picked B for the
+    // quiet move, so this one said A twice running.)
+    expect(beatLine(cfg, capture(p3))).toBe("B");
+    // (A beat that doesn't talk has no line.)
+    expect(beatLine(cfg, { ...capture(p3), talks: false })).toBeNull();
+  });
+
+  it("remember the line said last through a rematch, and forget it with a new visit", () => {
+    newVisit();
+    const pool = ["a", "b", "c"];
+    expect(notTwice(pool, "m1", 0)).toBe("a");
+    // (A rematch, or the Hidden Boss's second form: its first moment's line isn't the one the last battle's moment said last.)
+    battleStarts();
+    expect(notTwice(pool, "m2", 0)).toBe("b");
+    // (Its moments' picks are forgotten: a key the last battle used picks again.)
+    expect(notTwice(pool, "m1", 0)).toBe("a");
+    // (A new visit: nothing said last.)
+    newVisit();
+    expect(notTwice(pool, "m3", 0)).toBe("a");
+  });
+
+  it("Boingo's funhouse: by the battle's pick, never the line it said last", () => {
+    newVisit();
+    const first = funhouseLine({ key: "funhouse:1", pick: 0 });
+    expect(first).toBe(FUNHOUSE_LINES[0]);
+    // (The second funhouse of the battle with the same pick: the next line, the same on every device.)
+    expect(funhouseLine({ key: "funhouse:2", pick: 0 })).toBe(FUNHOUSE_LINES[1]);
+    expect(funhouseLine({ key: "funhouse:1", pick: 0 })).toBe(first);
   });
 
   it("are short taunts, never instructions, for every moment he reacts to", () => {

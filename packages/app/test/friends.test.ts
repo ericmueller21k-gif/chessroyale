@@ -97,6 +97,51 @@ describe("friends in the app", () => {
     await saveFriendSettings({ invites: "everyone" });
   });
 
+  it("your request accepted shows in the same toast, after any invite or request, once; a list with them already friends shows none (Dec 18)", async () => {
+    await vi.waitFor(() => expect(friendsStatus()).toBe("on"));
+    // (Nothing else waiting: the earlier tests' invites and request were shown.)
+    expect(friendToast()).toBeNull();
+    // Sol accepts: the next list has Sol among the friends and no longer in sent.
+    const sol = friends.sent[0]!;
+    friends = { ...friends, sent: [], friends: [...friends.friends, friend(sol.id, "Sol")] };
+    await loadFriends();
+    const n = friendToast();
+    expect(n?.kind === "accepted" && n.friend).toMatchObject({ id: "s1", name: "Sol" });
+    vi.useFakeTimers();
+    toastOnScreen(n!);
+    vi.advanceTimersByTime(FRIENDS.toastMs);
+    expect(friendToast()).toBeNull();
+    vi.useRealTimers();
+    // Shown once: the next load doesn't bring it back, and a friend who was never your sent request shows none.
+    friends = { ...friends, friends: [...friends.friends, friend("n1", "Neo")] };
+    await loadFriends();
+    expect(friendToast()).toBeNull();
+    // An invite comes first: it takes an accepted one's place at once, and the accepted one waits behind it.
+    friends = { ...friends, sent: [{ id: "s2", name: "Tam", at: NOW }] };
+    await loadFriends();
+    friends = { ...friends, sent: [], friends: [...friends.friends, friend("s2", "Tam")] };
+    await loadFriends();
+    expect(friendToast()?.kind).toBe("accepted");
+    toastOnScreen(friendToast()!);
+    friends = { ...friends, invites: [{ ...friends.invites[0]!, at: NOW + 5 }, ...friends.invites] };
+    await loadFriends();
+    expect(inviteToast()?.at).toBe(NOW + 5);
+    hideToast();
+    // (Tam's was already on screen, so it counts as shown and doesn't come back.)
+    expect(friendToast()).toBeNull();
+    // Unfriended before it showed: it never shows.
+    friends = { ...friends, sent: [{ id: "s3", name: "Uma", at: NOW }] };
+    await loadFriends();
+    friends = { ...friends, sent: [], friends: [...friends.friends, friend("s3", "Uma")] };
+    friends = { ...friends, invites: [{ ...friends.invites[0]!, at: NOW + 6 }, ...friends.invites] };
+    await loadFriends();
+    expect(friendToast()?.kind).toBe("invite");
+    friends = { ...friends, friends: friends.friends.filter((f) => f.id !== "s3") };
+    await loadFriends();
+    hideToast();
+    expect(friendToast()).toBeNull();
+  });
+
   it("hides a blocked account's lines: the global chat by account, quick chat in a match by the seat's account", () => {
     const g = new GlobalChatStore();
     const at = NOW;
