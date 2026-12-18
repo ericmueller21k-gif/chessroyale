@@ -21,6 +21,10 @@ Full lane (odds, wallets, a one-per-account grant). No D1 migration. Label: `ful
 - core crates.test.ts "its items never trade (TRADES.lockedCrates)": adds `neverTrades` checks (claus-1 and NEVER_CRATES true; every series, Mythic and boss crate false).
 - e2e shop.spec.ts "the Claus Crate (Dec 17)": the row reads "You have 1 · No key needed" (was "You have 1"); checks "Not tradeable" on the row, page and reveal. It now guards Eric's Dec 17 rule, recorded in docs/rules/eric.md (review S2).
 
+- New: app hunchess-rides.test.ts "Santa's Sleigh is always red; its runners and trim take the roll, gold for Red and Yellow (Eric, Dec 18)".
+
+**Sleigh colors (Eric, Dec 18: "Keep it always red but the ski thing at the bottom can change color and the gold accent")**: the body is always Santa's red; the runners, struts, trim and glints take the roll (`sleighColors`), gold for Red and Yellow; Midnight lifted a shade so the trim shows. The description no longer says "gold runners". Stills: `claude/claus-crate-stills`, `claus-crate/sleigh-colors/`.
+
 **Review fixes (Dec 18)**: "Not tradeable" on the row, page and reveal through one `neverTrades()`; Eric's Dec 17 rule in eric.md with its guard; a retried same-match grant answers granted; "Open another" needs no key for a keyless crate; the internal handbook's Claus paragraph. New test: "the same win retried after its answer was lost answers granted, with one crate; another match answers not granted".
 
 **New checks**: core crates.test.ts "the Claus Crate" (odds, pools, 40,000 rolls, the sleigh in no other crate or pool, never sold or a bonus, keyless, never trades). server claus-crate.test.ts (once ever, 12 calls at once grant one per account, no account, keyless open and retry, bonus key rule, admin grant). e2e shop.spec.ts "the Claus Crate (Dec 17)" (nowhere unowned, Show unowned or not, and on no Shop card; held with no key, it's under Ready to open; odds with the sleigh at 10%; opens with no key; listed nowhere once opened).
