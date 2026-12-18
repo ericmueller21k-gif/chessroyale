@@ -4,6 +4,7 @@ import { hash } from "../characters/boss-beats.ts";
 import { play } from "../sound.ts";
 import { CRITICAL, bossVoice } from "../speech.tsx";
 import type { BossView, StackView } from "../game.ts";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Boingo's tower on screen (Eric, Dec 14: "like in the arcade ... those tower stacking games"; his rules: chess bosses/boingo.ts; the
@@ -110,7 +111,7 @@ export function StackLayer({ view, now, onTap }: { view: StackView; now: number;
   const key = view.key;
   // His line as it begins, said once.
   useLayoutEffect(() => {
-    once(`${key}:start`, () => bossVoice.say(STACK_START_LINES[hash(key) % STACK_START_LINES.length]!, `${key}:start`, CRITICAL));
+    once(`${key}:start`, () => bossVoice.say(notTwice(STACK_START_LINES, key, hash(key)), `${key}:start`, CRITICAL));
   }, [key]);
   // Its sounds, as the screen changes: a blip for each new square the row stands on (one a frame at most), and for each tap its lock,
   // a drop when tiles fell, and the run's end (the top's jingle, a miss's slide).

@@ -552,6 +552,14 @@ async function settlesWithin(run: Promise<void>, ms: number): Promise<boolean> {
   }
 }
 
+/**
+ * D1 refused a statement: its error names SQLite's code ("D1_ERROR: not authorized: SQLITE_AUTH"). The schema run's fallbacks
+ * (statements one at a time) are only for that. Any other failure (D1 overloaded or reset, a lost connection) fails the request:
+ * the fallbacks would only add work to a database already refusing it (staging, Dec 17: reports/load/), and a ledger trigger
+ * passed over would never be made again (review of #1505).
+ */
+export const refusedStatement = (e: unknown): boolean => /SQLITE_/.test(String(e));
+
 /** The tables whose columns the schema run reads: fairplay_identities (for its key) and every table COLUMNS adds to. */
 const COLUMN_TABLES = [...new Set(["fairplay_identities", ...COLUMNS.map((c) => c.table)])];
 
@@ -559,16 +567,26 @@ const COLUMN_TABLES = [...new Set(["fairplay_identities", ...COLUMNS.map((c) => 
  * Every schema statement, in order, in a few round trips (a fresh database or an upgrade by a column: 4; before Nov 10,
  * one per statement, 134 and 97): the version read; the tables, indexes and triggers (all IF NOT EXISTS) as one batch; the
  * columns of every table that gains some, in one read; then the missing columns, the statements after them and this
- * schema's version last, as one batch. A batch is one transaction (all or none); one that's refused falls back to the
- * statements one at a time, as before.
+ * schema's version last, as one batch. A batch is one transaction (all or none); one with a statement D1 refused
+ * (refusedStatement) falls back to the statements one at a time, as before.
  */
 async function schemaRun(sql: Sql): Promise<void> {
-  const at = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = 'schema'").catch(() => null);
+  // Only a database with no `meta` table yet is a fresh one. Any other failure (D1 overloaded) fails the request: read as "no schema"
+  // it sent every new instance's whole schema batch into a database already refusing work (staging, Dec 17: reports/load/).
+  const at = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = 'schema'").catch((e: unknown) => {
+    if (/no such table/i.test(String(e))) return null;
+    throw e;
+  });
   if (at?.value === SCHEMA_VERSION) return;
-  await sql.batch([...SCHEMA, ...LEDGER_TRIGGERS].map((s) => stmt(s))).catch(async () => {
+  await sql.batch([...SCHEMA, ...LEDGER_TRIGGERS].map((s) => stmt(s))).catch(async (e: unknown) => {
+    if (!refusedStatement(e)) throw e;
     // (The ledger's append-only triggers are a second lock beside ledger.ts's own: a database that refused them would still load.)
     await sql.batch(SCHEMA.map((s) => stmt(s)));
-    for (const s of LEDGER_TRIGGERS) await sql.run(s).catch((e: unknown) => console.error(`ledger trigger not made: ${String(e)}`));
+    for (const s of LEDGER_TRIGGERS)
+      await sql.run(s).catch((e: unknown) => {
+        if (!refusedStatement(e)) throw e;
+        console.error(`ledger trigger not made: ${String(e)}`);
+      });
   });
   let columns = await columnsOf(sql);
   // fairplay_identities' key gained the owner (Oct 16, 2026): a table from before is rebuilt once (fairplay-schema.ts).
@@ -608,6 +626,7 @@ async function columnsOf(sql: Sql): Promise<Map<string, Map<string, number>>> {
   const lists = await sql.first<Record<string, string | null>>(read).then(
     (row) => COLUMN_TABLES.map((_, i) => JSON.parse(row?.[`t${i}`] ?? "[]") as [string, number][]),
     async (e: unknown) => {
+      if (!refusedStatement(e)) throw e;
       console.error(`schema: columns read a table at a time (${String(e)})`);
       const each: [string, number][][] = [];
       for (const t of COLUMN_TABLES) each.push((await sql.all<{ name: string; pk: number }>(`PRAGMA table_info(${t})`)).map((c) => [c.name, c.pk]));

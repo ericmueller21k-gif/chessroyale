@@ -32,6 +32,7 @@ import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage } from "./components/Trade.tsx";
+import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
@@ -68,7 +69,7 @@ const goldRank = (rp = 0) => rankView({ games: 40, ladder: 1005 + rp });
  * A won game's rank change for the rank-up scenes (Eric, Dec 16: "testable at any rank"): from a ladder, by `points`; `place`, where the new
  * ladder stands among the top ladders (a top tier's).
  */
-type RankMove = { from: number; points: number; place?: number };
+type RankMove = { from: number; points: number; place?: number; fromPlace?: number; unranked?: true };
 const RANK_MOVES = {
   // Gold III 45 → Gold II 15: a division up.
   division: { from: 1005, points: 50 },
@@ -80,6 +81,14 @@ const RANK_MOVES = {
   tierExact: { from: 1177, points: 23 },
   // Radiant I 70 → Pearlescent 10 (300th of the top ladders).
   top: { from: 2790, points: 20, place: 300 },
+  // Radiant I 70 → Transcendent 10 (50th): Radiant I fills, the rank-up, then the top tier's 10 RP (Dec 17, the ranked playtest's F07).
+  topIn: { from: 2790, points: 20, place: 50 },
+  // Transcendent 6 → Radiant I 65, a loss: its 6 RP down to 0, then Radiant I at 79, counting down (F07).
+  topOut: { from: 2806, fromPlace: 50, points: -21 },
+  // Gold II 10 → Gold III 64, a loss: Gold III shown at 79 at once, then counting down (F13).
+  divisionDown: { from: 1050, points: -26 },
+  // Gold III 45, the same pair's 4th game today: unranked, the rank as it stands and why (F02).
+  unranked: { from: 1005, points: 0, unranked: true },
 } satisfies Record<string, RankMove>;
 
 /** Scholar's mate, the game a 1 v 1's end page steps through. */
@@ -109,7 +118,7 @@ const ETCHED: Record<"w" | "b", WornEtching[]> = {
  * in play, your socket dropped, your Qh5 made meanwhile waiting on the server (in the premove color), your clock running, "Reconnecting…".
  */
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
-  const before = move ? rankView({ games: 40, ladder: move.from }) : goldRank();
+  const before = move ? rankView({ games: 40, ladder: move.from, place: move.fromPlace }) : goldRank();
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
   const etch = step === "etch" || step === "etchLive";
   const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
@@ -169,9 +178,10 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       end: over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
       outcome: over
         ? {
-            change: { before: you.rank, after, points: move ? move.points : step === "win" ? 18 : -16, placed: false },
+            change: move?.unranked ? null : { before: you.rank, after, points: move ? move.points : step === "win" ? 18 : -16, placed: false },
             coins: step === "win" ? 30 : 10,
             xp,
+            ...(move?.unranked ? { unranked: true } : {}),
           }
         : null,
       gone: null,
@@ -412,7 +422,8 @@ function TowerScene({ ids = ["clown"], won = true }: { ids?: readonly string[]; 
 }
 
 /** A 50 v 50's end (the podium): your team won, you 7th of 100; ranked (your rank's change) or not. */
-function CrowdScene({ ranked }: { ranked: boolean }) {
+/** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
+function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean }) {
   const [match] = useState(() => {
     const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
     const total = 100;
@@ -438,6 +449,7 @@ function CrowdScene({ ranked }: { ranked: boolean }) {
         placement: 7,
         serverPaced: true,
         ranked,
+        ...(unscored ? { unvouched: true, unscored: true } : {}),
         moves: sampleMoves(),
         slots: () => [{ fen: fenAfter(UCI) } as never],
         phase: { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
@@ -506,6 +518,10 @@ export const VIEWS: Record<string, () => VNode> = {
   duelTopUp: () => <DuelScene step="win" move={RANK_MOVES.top} />,
   duelDivisionExact: () => <DuelScene step="win" move={RANK_MOVES.divisionExact} />,
   duelTierExact: () => <DuelScene step="win" move={RANK_MOVES.tierExact} />,
+  duelTopIn: () => <DuelScene step="win" move={RANK_MOVES.topIn} />,
+  duelTopOut: () => <DuelScene step="loss" move={RANK_MOVES.topOut} />,
+  duelDivisionDown: () => <DuelScene step="loss" move={RANK_MOVES.divisionDown} />,
+  duelUnranked: () => <DuelScene step="win" move={RANK_MOVES.unranked} />,
   bossWin: () => (
     <GameFrame nav={NO_NAV}>
       <BossScene end="win" />
@@ -552,6 +568,11 @@ export const VIEWS: Record<string, () => VNode> = {
       <CrowdScene ranked={false} />
     </GameFrame>
   ),
+  crowdUnscored: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked={false} unscored />
+    </GameFrame>
+  ),
   squads: () => <SquadsScene />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
@@ -564,6 +585,12 @@ export const VIEWS: Record<string, () => VNode> = {
   trade: () => tradeScene("trade"),
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),
+  // (Your friend request accepted, Dec 18: the toast over home, as a long name shows it; Invite greyed, nothing to invite to here.)
+  friendAccepted: () => (
+    <FrontFrame page="home" nav={NO_NAV}>
+      <AcceptedToast friend={{ id: "scene-friend", name: "Maximilian Okonkwo" }} />
+    </FrontFrame>
+  ),
   // Scoresheets (Dec 17): the walrus's window, the forge's flow, the item card's plate, the end page's line and popup (scoresheets/scenes.tsx).
   forgeWindow: () => <ForgeWindowScene />,
   forgeWindowGreyed: () => <ForgeWindowScene greyed />,

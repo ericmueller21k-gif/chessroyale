@@ -33,6 +33,20 @@ describe("quests' rules", () => {
     expect(["any", "win", "boss", "bossWin", "squads", "crowd"].filter((c) => questCounts(c as never, floor))).toEqual(["any"]);
   });
 
+  it("solo's party (Dec 17): a Boss Battle with your bots moves the boss quests' play, never their win (its bots can carry it)", () => {
+    expect(soloQuestMode("boss", undefined, true)).toBe("soloParty");
+    expect(soloQuestMode("boss", undefined, false)).toBe("soloBoss");
+    expect(soloQuestMode("boss", true, true)).toBe("solo");
+    const all = ["any", "win", "boss", "bossWin", "squads", "crowd"];
+    const min = QUESTS.soloMinMinutes * 60_000;
+    const party = (won: boolean, ms = min): QuestGame => ({ mode: soloQuestMode("boss", undefined, true), won, ms });
+    expect(all.filter((c) => questCounts(c as never, party(true)))).toEqual(["any", "boss"]);
+    expect(all.filter((c) => questCounts(c as never, party(false)))).toEqual(["any", "boss"]);
+    expect(all.filter((c) => questCounts(c as never, party(true, min - 1)))).toEqual([]);
+    // (The same win alone is a boss win.)
+    expect(questCounts("bossWin", { mode: soloQuestMode("boss", undefined), won: true, ms: min })).toBe(true);
+  });
+
   it("the pool: only modes always playable (no auto chess, no ranked, no one boss); every quest pays XP; the weekly a crate and a key", () => {
     for (const q of [...QUESTS.daily, ...QUESTS.weekly]) {
       expect(q.xp).toBeGreaterThan(0);
