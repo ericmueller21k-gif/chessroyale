@@ -1,4 +1,5 @@
-"""Song AQ (Eric, Dec 18): a winter one, cold and wide: a loop of 2:50. Every sample is computed (synth.py); nothing in
+"""Song AQ: Santa's theme, the Holiday Dungeon's boss (Eric, Dec 18, of its last go: "this is for Santa within the
+dungeon. He's the boss in the dungeon ... this one's good to go"). A winter one, cold and wide: a loop of 2:50. Every sample is computed (synth.py); nothing in
 it is recorded.
 
 Eric, with a write-up made with another assistant (a timeline of a reference track, "Late-90s Arctic Ambient Techno /
@@ -6,8 +7,8 @@ Sci-Fi Synthwave", then a plan for one like it, note by note): "use this to buil
 from Ginger's theme. We're not trying to just recreate that, but it still needs to maintain some form of that holiday
 style, instrumentals and kind of tone ... It's got to have its own good, unique. We want some depth to this one too.
 Should be about 2 minutes and 45 seconds ... Anywhere between 2 minutes 45 to 3 minutes is fine." He named no boss; the
-game's Holiday Dungeon was planned the day before with no music of its own, so this is written to walk through snow to
-(docs/decisions/2026-12-17-holiday-dungeon-plan.md on main), with no one character's sounds in it.
+game's Holiday Dungeon was planned the day before with no music of its own, so it was written with no one character's
+sounds in it; he then gave it to Santa (the dungeon's own walking music is to be another song, from scratch).
 
 What is used and what isn't. The plan carries the reference's own key, its chord loop and note-by-note lines for the
 bells, the answering voice and the bass, so by the standing rule (SOUNDS.md: a write-up made from another track gives

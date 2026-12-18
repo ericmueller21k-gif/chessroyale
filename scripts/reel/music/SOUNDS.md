@@ -1154,3 +1154,15 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   render matches the file he heard, sample for sample); `bells` as the third argument makes the earlier one. Liked:
   a celesta as a verse's main voice, alone with its own octave, about 1 dB over the pair of bells it replaced.
   Still his to say: where the extra 30 seconds go and what layers in them; what the song is for.
+- **Approved; it is Santa's (Dec 18).** Eric: "this is for Santa within the dungeon. He's the boss in the dungeon ...
+  this one's good to go, but it's for Santa". (He thought of a looped version of it for the dungeon itself, then:
+  "never mind. We're gonna start from scratch and we'll make a song that covers the dungeon song": the dungeon's own
+  walking music is a new song to come, on his brief.)
+  - `handoff.py`'s SONGS has `("santa", "song_aq", 0, "Santa")` (`santa` is his id on the `claude/dungeon-santa`
+    branches; he is not on main yet). One loop of 170.1 s, no intro piece: the crash and the fourteen quiet seconds
+    come round with the loop, as he passed it. -16.7 LUFS, peak -1.1 dBFS. Checked: the built file is the approved
+    one (correlation 1.00000) and the loop point is clean on the MP3 and the OGG.
+  - Where it went: the old deliverables branch `stills/trailer-v2` was gone (the repo's branch-cleanup removes stills
+    branches after 30 days), so it was made again with Santa's files only. The director is a new session since Dec 11
+    (`session_01JuCWRsjucXVmvWfxQAC7Dn`; the old one is archived): the handover went there.
+  - Nothing to credit: every sample is computed.
