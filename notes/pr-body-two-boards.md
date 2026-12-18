@@ -20,6 +20,20 @@ Unit: two-boards.test.ts (14), the solo tests, the boss kit. e2e: two-boards.spe
 ### Checks changed (old → new)
 None. One check was added to `e2e/perf.spec.ts`.
 
+**Review fixes and Eric's layout (Dec 18)**
+- Shared Maia (maia-gate.ts): a failed load's retry gets a fresh worker for both boards; one board's failure never closes the other's; a per-board reference count closes the worker once no board uses it; the Stockfish revive drops it for every board and tells the other.
+- A computer's side menu leaves a two-board match after its confirm (a loss), then goes where it was asked (`twoBoardsNav`).
+- Strike: `SoloMatch.kingCan` runs the runner's own tests, so a board glows only for a strike that's taken.
+- Calls: the clock starts at the bank it shows (no +10 on each board's first move); a move after the deadline loses on time; Dash's stall holds the clock; a Last Stand empties the shared pool (kept, written down); the admin buttons and the pawn hop follow the top board.
+- Layout (Eric: stacked on phones, side by side on wider): whichever gives bigger squares. Stacked: 360×640 28 px, 390×844 37, 430×932 42, tablet 52. Side by side: 900×700 43, tablet across and laptop 67, desktop 92. Sheet: `claude/two-boards-stills`, `two-boards/two-boards-key-sizes.png`.
+
+**Changed checks (review round)**
+- two-boards.test.ts: the starting bank BANK + 2×INC → BANK (and the same in the running, standing-still, running-out and Try again checks); FakeBoard gains `kingCan` and `struck`.
+- New in two-boards.test.ts: Dash's stall holds the clock; a late move loses on time; a strike is offered only where it would be taken.
+- New in maia-gate.test.ts, "a two-board match's one Maia (sharedMaia)".
+- New in e2e/two-boards.spec.ts: the computer's side menu leaves after its confirm; "stacked on a phone (390 x 844), side by side on a computer (1440 x 900)".
+- No guard test in eric.md touched.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn

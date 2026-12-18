@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:40Z
+- Eric: the token maze is the dungeon's default (only) movement; no walking map. Token helper told to build it as the module the dungeon uses; Duet gets a paste line to drop the walking map and plug into it.
+
 ## Dec 18 01:35Z
 - Sleigh colors done (b866289f): body always red, runners/trim take the roll (`sleighColors`); body updated, helper archived, still sent.
 - Claus delta re-review: session_01JuCWRtAWDf14s9utXFdydA (xhigh, read-only) → notes/review/claus-crate-1500-delta.md. Then the full suite and merge.

@@ -45,3 +45,6 @@ tiles glow, tap one, you move, a minion stops you on the first tile of its line.
 - Presents (random contents at set rates, several bad ones) and obstacles (snowbanks, fences, ice).
 - One golden present behind an extra side boss (always 1800+): a random boss crate, one per account per dungeon, ever. Prototype shows it;
   the real grant is a server function (full lane) when the dungeon goes live.
+- **Eric, Dec 18: "I'm deciding that this mode is going to be the default mode. I think it makes more sense now when we add dead ends and
+  stuff that it actually becomes a challenge."** The token maze is the dungeon's movement; no walking map. This module is what the dungeon
+  uses; Duet plugs its gate, minions, matches and Santa into it.
