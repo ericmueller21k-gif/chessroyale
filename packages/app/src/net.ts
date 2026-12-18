@@ -271,6 +271,8 @@ export class NetMatch implements GameView {
   ranked: boolean | null = null;
   /** Something in it stood on one device's word alone: it pays as a solo game (from the results). */
   unvouched = false;
+  /** With `unvouched`: no device could score some of its moves (from the results). */
+  unscored = false;
   unaudited = false;
   /** You played in a 50 v 50 party of 2 or more friends: yours isn't ranked (from the results). */
   partied = false;
@@ -1062,6 +1064,7 @@ export class NetMatch implements GameView {
         if (m.standings) this.standingsList = m.standings;
         if (m.ranked !== undefined) this.ranked = m.ranked;
         this.unvouched = !!m.unvouched;
+        this.unscored = !!m.unscored;
         this.unaudited = !!m.unaudited;
         this.partied = !!m.partied;
         return this.showResults(m);
