@@ -142,5 +142,11 @@
   "settings.emailUpdates": "Account and game updates",
   "settings.emailUpdatesInfo": "Your account, fair play (like points returned after a cheater is caught) and game updates.",
   "settings.emailOffers": "Events, sponsors and offers",
-  "settings.emailNote": "We don't send these emails yet, and we'll keep your choices for when we do. We always email sign-in codes and decisions about your account, such as a ban."
+  "settings.emailNote": "We don't send these emails yet, and we'll keep your choices for when we do. We always email sign-in codes and decisions about your account, such as a ban.",
+  "handbook.title": "HunChess Handbook",
+  "handbook.contents": "Contents",
+  "handbook.toContents": "↑ Contents",
+  "handbook.privacy": "Privacy policy",
+  "handbook.terms": "Terms of service",
+  "handbook.contact": "Contact"
 }
