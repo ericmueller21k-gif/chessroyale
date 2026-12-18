@@ -146,6 +146,20 @@ describe("Wrangler, the cowboy pig", () => {
 });
 
 describe("his moments' animations", () => {
+  it("moves with his own animation (Dec 18: he stood in his idle): his coil fist pumped and a spur's jingle, then back into his idle", () => {
+    const name = kit.anims.move ?? "move";
+    expect(name).toBe("move");
+    const move = PIG.anims[name]!;
+    expect(move.loop).toBe(false);
+    expect(move.frames.filter((f) => f.cue).map((f) => f.cue)).toEqual(["jingle"]);
+    expect(kit.sounds.jingle).toBe("pigJingle");
+    // Short enough to finish before the crowd's next turn shows.
+    expect(animLength(move)).toBeLessThan(1000);
+    // Its last frame's loop is where the idle's first frame takes it on (a turn of eight), so the spin never jumps.
+    const loopOf = (f: (typeof idle.frames)[number]) => f.layers.find((l) => l.part.startsWith("loop:"))!.part;
+    expect(loopOf(move.frames.at(-1)!)).toBe(loopOf(idle.frames[7]!));
+  });
+
   it("leaps: off the ground at upAt (his boots tucked up), down at landAt with a hop's thump", () => {
     const leap = PIG.anims.leap!;
     expect(cueAt(leap, "hop")).toBe(PIG_LEAP.landAt);

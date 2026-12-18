@@ -37,6 +37,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   straight and spins on (ends in his idle's pose). `victory` (he beat you), once: the loop overhead, his other fist pumping, two laughing
   hops with his hat bouncing (`pigLaugh`, `pigJingle` as he lands), a spur stomp (`pigStomp`); then `victoryLoop` runs the same frames on, silent. Both inside his resting box (SIDE_REACH,
   the bar's fit), so his size is unchanged on every screen; the taunt is no longer his victory.
+- **Wrangler's move (Dec 18; [2026-12-18-wrangler-move.md](../decisions/2026-12-18-wrangler-move.md)):** `move` (his move): he leans toward
+  the board and pumps his coil fist twice, a spur clicked down with a glint (`pigJingle`), then spins on into his idle (about 0.7 s). He
+  used to stand in his idle as he moved. Inside his resting box, so his size is unchanged; his other animations are pixel for pixel as before.
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,
   "START!" done) until it's decided (`boss.result`; then a 1.5 s fade, `MUSIC.endFadeMs`, and nothing on the result screen); solo,
