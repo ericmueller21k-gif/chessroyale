@@ -29928,6 +29928,17 @@ body.mo-on .mm-scrim {
   font-size: 10px;
   padding: 0 4px;
 }
+/* A copy that never trades but shows its color and purity (the Claus Crate's, the Forge Crate's; Dec 18): its tag over the drawing's
+   lower edge, so the tile keeps the size of every other tile (e2e/shop.spec.ts). */
+.locker-never {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
 /* On a series crate's page whose items never trade (the Claus Crate, Dec 18): centered under its name, its own width. */
 .crate-room > .not-tradeable {
   justify-self: center;

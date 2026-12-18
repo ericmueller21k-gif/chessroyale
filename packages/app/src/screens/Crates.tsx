@@ -1906,9 +1906,9 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                       <span class="small muted">
                         {purity(it.blemish).toFixed(1)}%{isShiny(it.blemish) && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
                       </span>
-                      {never && <NotTradeable />}
                     </>
                   )}
+                  {never && <span class="locker-never"><NotTradeable /></span>}
                   {worn && <span class="locker-worn">Worn</span>}
                   {covered && <span class="locker-covered">Hidden by your outfit</span>}
                   {s.items.length > 1 && <span class="locker-count">×{s.items.length}</span>}

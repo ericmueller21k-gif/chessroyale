@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -2506,6 +2506,32 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
   await expect(page.getByRole("dialog").locator(".item-preview-stage.frame-diamond .avatar")).toHaveCount(1);
   await expect(page.getByRole("dialog").locator(".item-preview-tier")).toHaveText("Mythic · Head");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
+/**
+ * "Not tradeable" in the locker (Dec 18): a copy that never trades (here a Claus Crate's) says so over its drawing, keeps its color and
+ * purity, stacks only with copies like it, and its tile is the size of every other tile.
+ */
+test("locker: a copy that never trades says Not tradeable, stacks apart, and its tile keeps the same size", async ({ page }) => {
+  await asSignedIn(page, "never-trades");
+  await page.goto("/shop");
+  const [, , claus] = await giveItems(page, [
+    { def: "beanie", color: "red" },
+    { def: "beanie", color: "red" },
+    { def: "beanie", color: "red" },
+  ]);
+  await localSql(page, "UPDATE items SET crate = ? WHERE id = ?", CLAUS_CRATE.id, claus!);
+  await page.reload();
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  const tiles = page.locator(".locker-item");
+  await expect(tiles).toHaveCount(2);
+  const never = page.getByRole("button", { name: /^Beanie, Red, purity [\d.]+%, not tradeable\./ });
+  await expect(never.locator(".not-tradeable")).toHaveText("Not tradeable");
+  await expect(never.locator(".locker-count")).toHaveCount(0);
+  const other = page.getByRole("button", { name: /^Beanie, Red, purity [\d.]+%, 2 of them\./ });
+  await expect(other.locator(".not-tradeable")).toHaveCount(0);
+  const sizes = await tiles.evaluateAll((els) => els.map((e) => `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
+  expect(new Set(sizes).size, `every tile the same size: ${sizes.join(" ")}`).toBe(1);
 });
 
 // (No service worker: page.route sees every save. The saves go with `keepalive`, and in a page the worker has taken, Chromium shows a
