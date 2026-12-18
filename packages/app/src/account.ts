@@ -3,7 +3,7 @@ import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { BonusRoll, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
@@ -800,7 +800,8 @@ export async function equipShopItem(item: string): Promise<void> {
 }
 
 export interface Locker {
-  items: ItemInstance[];
+  /** Your copies; each that never trades has `noTrade` (core LockerCopy; missing from an older server). */
+  items: LockerCopy[];
   equipped: Partial<Record<ItemSlot, string>>;
   look: ItemLook;
   /** Series crates you hold, all series together (Nov 9: each opens with a crate key; an older server: null). */

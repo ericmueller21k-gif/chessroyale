@@ -260,6 +260,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   **Listed only while held** (under Ready to open, no padlock), never under "Show unowned" (Eric's rule, `docs/rules/eric.md`), on no Shop
   card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`), and its row, page and reveal say **"Not tradeable"**
   (core `neverTrades(crate)`: NEVER_CRATES or `lockedCrates`, which the trade rules ask too; Dec 18).
+  **In the locker** (Dec 18): `lockerState` marks each copy that never trades `noTrade` (core `neverTradeable`, the trade rules' own answer:
+  a locked crate's, one stored `no_trade` such as the Forge Crate's, a HunChess ride, the Weekly Cup chest's), and its tile keeps its color and
+  purity with a "Not tradeable" ribbon on its bottom edge (`.locker-never`; a HunChess ride keeps its own tile). Such copies stack only with
+  each other. e2e `shop.spec.ts` "locker: a copy that never trades…".
   **Granted only by the server**, once per account ever: server `locker.ts` `grantClausCrate(sql, user, matchId)`, its ledger op keyed by the
   account alone (`opKeys.clausCrate`), so a retry, a race or a second win grants nothing more; answers `{ granted }`, true for the win that
   granted it, also when that same match is retried after a lost answer (its ledger row's `source_id`), false for any other. **Not wired yet**: no

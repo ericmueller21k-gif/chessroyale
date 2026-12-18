@@ -156,6 +156,13 @@ export interface BossDef {
    * Battle picker a locked card until you've beaten him on one (the server's `boss_unlocks`: core floorUnlocks), then picked like any other (`canPick`).
    */
   unlock?: "tower";
+  /**
+   * A dungeon's minion (the holiday dungeon's gingerbread man, little snowman and little reindeer; Eric's brief, Dec 17): a small
+   * opponent with a character and no powers at all (`powers` null: no meter, no banner, no power moment), met only where a dungeon
+   * starts its match by id (`chooseBoss`'s `wanted`). Never chosen at random, never on a menu, in the tower's deal, a raid, a town
+   * home or the dice: every list players pick from needs `powers`, and the lists that don't (the dice's faces) leave a minion out.
+   */
+  minion?: true;
 }
 
 /**
@@ -303,6 +310,14 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // Unlocked by beating him on a Battle Tower floor (`unlock`: BATTLE_TOWER.bossFloors, every tenth floor, his alone); no building in town.
   { id: "stranger", name: "The Stranger", icon: "⚔️", kit: "Stranger", offset: -250, powers: { passive: "frostfire", ultimate: "storm" }, unlock: "tower" },
   { id: "recluse", name: "Hidden Boss", icon: "📕", kit: "Hidden Boss", offset: 0, powers: { passive: "nohelp", ultimate: "bullet" }, adminOnly: true, crowdFinal: true, the: true, levelUnknown: true },
+  // The holiday dungeon's minions (Eric's brief, Dec 17; docs/decisions/2026-12-17-holiday-dungeon-plan.md): no powers, their strength
+  // whatever the dungeon sets for the fight (`bossAloneMaia`), met only in the dungeon (`minion`).
+  { id: "gingerbread-man", name: "Gingerbread Man", icon: "🍬", kit: "Gingerbread Man", offset: 0, powers: null, minion: true, the: true },
+  { id: "little-snowman", name: "Little Snowman", icon: "⛄", kit: "Little Snowman", offset: 0, powers: null, minion: true, the: true },
+  { id: "little-reindeer", name: "Little Reindeer", icon: "🦌", kit: "Little Reindeer", offset: 0, powers: null, minion: true, the: true },
+  // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): its figure is drawn for the dungeon's map alone so far
+  // (PR #1504), so in a match it shows its icon until it has a battle kit.
+  { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: null, offset: 0, powers: null, minion: true, the: true },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },
   { id: "knight", name: "The Black Knight", icon: "🐴", kit: null, offset: 0, powers: null },
@@ -346,6 +361,10 @@ export const adminFirst = (b: Pick<BossDef, "id"> | null | undefined): boolean =
 export const adminFirstBosses = (roster: readonly BossDef[] = BOSS_ROSTER): BossDef[] => roster.filter((b) => adminFirst(b) && !b.adminOnly && !b.unlock && b.kit !== null && b.powers !== null);
 /** An admin may meet it in Boss alone: a playable boss, or one hidden from players with its character and powers. */
 export const adminPlayable = (b: BossDef | null | undefined): b is BossDef => !!b && b.kit !== null && b.powers !== null;
+/** A dungeon's minion (`minion`: no powers, by design; until its character is drawn, `kit` null, the screens show its icon). */
+export const isMinion = (b: BossDef | null | undefined): b is BossDef => !!b && !!b.minion;
+/** Every minion, in the roster's order. */
+export const minions = (roster: readonly BossDef[] = BOSS_ROSTER): BossDef[] => roster.filter(isMinion);
 /** The bosses only admins meet (in Boss alone), in roster order. */
 export const hiddenBosses = (roster: readonly BossDef[] = BOSS_ROSTER): BossDef[] => roster.filter((b) => b.adminOnly && adminPlayable(b));
 /**
@@ -393,7 +412,7 @@ export const BOSS_ALIASES: Readonly<Record<string, string>> = { jefferson: "grex
 export const bossIdFromLink = (q: string | null | undefined): string | null => (q ? (BOSS_ALIASES[q.toLowerCase()] ?? q) : null);
 
 /**
- * Which boss a match meets: `wanted` if it's playable, else a random playable one (from `roll`, 0-1), not `avoid`
+ * Which boss a match meets: `wanted` if it's playable (or a dungeon's minion: `isMinion`), else a random playable one (from `roll`, 0-1), not `avoid`
  * when there's another to meet (no repeats: solo avoids your last boss, online the one most of the lobby met last).
  * `hidden`: an admin's Boss alone, where `wanted` may be a boss hidden from players (adminPlayable); never at random.
  */
@@ -405,6 +424,9 @@ export function chooseBoss(roll: number, wanted?: string | null, avoid?: string 
   // (A boss unlocked by a win: whoever set `wanted` checked the unlock and, while he's admins first, the admin (the server's lobby and
   // party, the tower's deal; solo, the device): `admin` true here.)
   if (isPlayable(pick) || unlockReady(pick, false, true) || (hidden && adminPlayable(pick))) return pick;
+  // (A dungeon's minion: only ever `wanted` by the dungeon's own match (a player's link and a lobby's pick go through `canPick`,
+  // which needs powers), and the battle's own lookup of its boss by id.)
+  if (isMinion(pick)) return pick;
   const all = playableBosses(roster);
   if (!all.length) throw new Error("No playable boss");
   const pool = all.length > 1 ? all.filter((b) => b.id !== avoid) : all;
