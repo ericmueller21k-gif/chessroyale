@@ -711,3 +711,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A clip on a box clips its fixed children too** (Dec 18; `docs/decisions/2026-12-18-crowd-leaderboard-clip.md`): `clip-path`, like
   `transform`, `filter` and `contain`, reaches every child, a `position: fixed` sheet or pop-up as well. Before clipping or transforming a
   box, look at what opens inside it (the crowd's mini tower holds the full Leaderboard sheet).
+- **A box sized to fit holds its fullest state from the start** (Dec 18, [story](../docs/history/lessons.md#the-finals-vote-card-grew-as-the-bots-picked-dec-18-2026)):
+  when what arrives live (a pick, a name, a button) can make a box taller, keep the room for its fullest state from the first frame, so nothing
+  below it moves and a fit check reads the same at any moment. A fit check made while live data is still arriving is a check of luck: size it
+  and check it at the fullest state (every Copy showing), and check that the box holds still as the data comes in.
