@@ -19,7 +19,10 @@ export const OX = 7;
 export const OY = 6;
 
 /** The elf's sheet (town/sidekicks/elf.png, town/sidekick-sheets.ts `elf`): a minion's stand-in until the minions are drawn. */
-const ELF = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41] as const, idle: 12, walk: 6, idleMs: 170, walkMs: 110 };
+const ELF = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41] as const, top: 10, idle: 12, walk: 6, idleMs: 170, walkMs: 110 };
+/** The figures at the town's sizes (town/feel.ts): your pawn's box `youSquares`, a sidekick `sidekickSquares` from its idle's top to its feet. */
+const PAWN_SQ = TOWN_FEEL.youSquares;
+const ELF_H = (TOWN_FEEL.sidekickSquares * ELF.h) / (ELF.foot[1] - ELF.top);
 
 /** A tile's own random number, 0 to 1, the same every time (where the trees stand). */
 const hash = (c: number, r: number): number => (((Math.imul(c + 101, 73856093) ^ Math.imul(r + 37, 19349663)) >>> 0) % 1000) / 1000;
@@ -92,7 +95,8 @@ export interface Scene {
   cam: { x: number; y: number };
   glow: readonly Tile[];
   sight: readonly Tile[];
-  minions: readonly { x: number; y: number; walking: boolean; bang: boolean }[];
+  /** One slot a minion, in the map's order (`show` false: beaten, not drawn). */
+  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean }[];
 }
 
 export class TokenWorld {
@@ -109,6 +113,7 @@ export class TokenWorld {
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly gp = { x: 0, y: 0 };
   private last = 0;
+  private rim = -1;
 
   private constructor(
     readonly engine: Engine,
@@ -118,7 +123,7 @@ export class TokenWorld {
   ) {
     this.fig = mod.newFigure();
     this.bang = paintBang(1);
-    this.bangLabel = mod.newLabel(this.bang);
+    this.bangLabel = Object.assign(mod.newLabel(this.bang), { w: 30, h: 30, ax: 0.5, ay: 1 });
     stepCams(TOWN_FEEL.streetZoomSteps, DUNGEON_TOKENS.zoom, this.cams);
     const day = TOWN_FEEL.skyLooks.day;
     const hex = (c: readonly number[]) => (c[0]! << 16) | (c[1]! << 8) | c[2]!;
@@ -156,9 +161,24 @@ export class TokenWorld {
     setView(v, this.W, this.H, 0, 1, 0, 0, this.cams, DUNGEON_TOKENS.zoom);
     setHeading(v, 0);
     const s = this.lensSet;
-    Object.assign(s, { W: this.W, H: this.H, F: v.F, cx: this.W / 2 + v.ox, cy: v.cy + v.oy, h: v.h, back: v.back, pitch: v.P.th, heading: 0, x: x + OX, y: y + OY, curve: v.c, curveX: v.kx });
+    s.W = this.W;
+    s.H = this.H;
+    s.F = v.F;
+    s.cx = this.W / 2 + v.ox;
+    s.cy = v.cy + v.oy;
+    s.h = v.h;
+    s.back = v.back;
+    s.pitch = v.P.th;
+    s.x = x + OX;
+    s.y = y + OY;
+    s.curve = v.c;
+    s.curveX = v.kx;
     setLens(this.engine.lens, s);
-    this.engine.setFog((v.rim || 16) * TOWN_FEEL.bandStart, v.rim || 16, v.rimX || 1);
+    // (The fog at the view's rim, set again only when the rim moves: a new box.)
+    if (v.rim !== this.rim) {
+      this.rim = v.rim;
+      this.engine.setFog((v.rim || 16) * TOWN_FEEL.bandStart, v.rim || 16, v.rimX || 1);
+    }
     this.engine.skyline = v.hy;
   }
 
@@ -177,10 +197,18 @@ export class TokenWorld {
     // The minions (the elf's frames: idle, or walking up to you), each with its shadow, and the "!" over one that spotted you.
     const f = this.fig;
     for (const m of sc.minions) {
+      if (!m.show) continue;
       const walk = m.walking;
       const n = walk ? ELF.walk : ELF.idle;
       const k = Math.floor(now / (walk ? ELF.walkMs : ELF.idleMs)) % n;
-      Object.assign(f, { x: m.x + OX, y: m.y + OY, z: 0, w: ELF.w / ART_PX, h: ELF.h / ART_PX, ax: ELF.foot[0] / ELF.w, ay: ELF.foot[1] / ELF.h, pic: null, img: this.elf, flip: false, alpha: 1, over: 0 });
+      f.x = m.x + OX;
+      f.y = m.y + OY;
+      f.z = 0;
+      f.w = (ELF_H * ELF.w) / ELF.h;
+      f.h = ELF_H;
+      f.ax = ELF.foot[0] / ELF.w;
+      f.ay = ELF.foot[1] / ELF.h;
+      f.img = this.elf;
       const sw = this.elf.naturalWidth || ELF.w * 12;
       const sh = this.elf.naturalHeight || ELF.h * 4;
       f.u0 = (k * ELF.w) / sw;
@@ -191,13 +219,23 @@ export class TokenWorld {
       e.figure(f);
       if (m.bang) {
         const l = this.bangLabel;
-        Object.assign(l, { x: f.x, y: f.y, z: 1.25 + 0.08 * Math.sin(now / 90), w: 30, h: 30, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1, crisp: false, u0: 0, v0: 0, u1: 1, v1: 1 });
+        l.x = f.x;
+        l.y = f.y;
+        l.z = ELF_H * 0.92 + 0.06 * Math.sin(now / 90);
         e.label(l);
       }
     }
     // Your pawn.
-    Object.assign(f, { x: sc.you.x + OX, y: sc.you.y + OY, z: sc.you.z, w: 0.66, h: 0.66, ax: 0.5, ay: PAWN_FOOT, pic: null, img: this.pawn, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1, over: 0 });
-    e.shadow(f.x, f.y, 0.26, 0.1, 0.3 * (1 - Math.min(0.6, sc.you.z)));
+    f.x = sc.you.x + OX;
+    f.y = sc.you.y + OY;
+    f.z = sc.you.z;
+    f.w = f.h = PAWN_SQ;
+    f.ax = 0.5;
+    f.ay = PAWN_FOOT;
+    f.img = this.pawn;
+    f.u0 = f.v0 = 0;
+    f.u1 = f.v1 = 1;
+    e.shadow(f.x, f.y, 0.3, 0.11, 0.3 * (1 - Math.min(0.6, sc.you.z)));
     e.figure(f);
     e.draw(dt);
   }

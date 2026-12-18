@@ -18,6 +18,7 @@ and `docs/history/`.
 | The Battle Tower (designed, not built): climb up to 99 floors against 1 to 3 bosses at once, alone or a party of 4, saved between floors; and the shared board layer | [battle-tower.md](battle-tower.md) | the director, `god-king` (rules) |
 | The town square (/town, Chess Town's button on home): the world where players walk and meet the bosses at their homes (slice 1: the world, five homes, bots) | [town-square.md](town-square.md) | the director |
 | The world engine: how the town and its rooms are drawn (Three.js, the lens, the lightmap, the pen; the old renderer behind `?engine=old`; the frame report, the load and the bake) | [world-engine.md](world-engine.md) | the director |
+| The token dungeon (/dungeon-tokens, admins only, a prototype): move along a Christmas path by spending piece tokens; a minion's sight line stops you for a fight | [dungeon-tokens.md](dungeon-tokens.md) | the director |
 | Inside the Colosseum (/colosseum, the town card's "Look inside (preview)"): the arena in WebGL 2, its views, bots playing on its floor | [colosseum.md](colosseum.md) | the director |
 | Events: the Weekly Cup (a free Saturday Swiss tournament, coin prizes, the secret chest; home's Events card and its pop-up) | [events.md](events.md) | the director, `hub` (card, pop-up), `fairplay` (prize hold) |
 | Accounts and sign-in | [accounts.md](accounts.md) | `hub` |

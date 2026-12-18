@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { TOKEN_MAP } from "./map.ts";
-import { PIECES, isGoal, placeOf, reachable, route, same, sightOf, stopOf, type Minion, type Piece, type Tile } from "./rules.ts";
+import { PIECES, isGoal, onPath, placeOf, reachable, route, same, sightOf, stopOf, type Minion, type Piece, type Tile } from "./rules.ts";
 import { canSpend, loadRun, newRun, saveRun, settle, spend, type Run } from "./state.ts";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -27,6 +27,10 @@ export interface FightResult {
 }
 
 const PLACE = placeOf(TOKEN_MAP);
+/** Our part of the last frames (ms), for the @perf check. */
+const FRAMES = 600;
+const ours = new Float64Array(FRAMES);
+let frames = 0;
 const NAMES: Record<Piece, string> = { pawn: "Pawn", knight: "Knight", bishop: "Bishop", rook: "Rook", queen: "Queen", king: "King" };
 
 type Stage = "idle" | "picked" | "moving" | "spotted" | "fight" | "done";
@@ -36,14 +40,22 @@ type Anim =
   | { kind: "spot"; minion: Minion; t0: number }
   | { kind: "walk"; minion: Minion; tiles: Tile[]; t0: number };
 
-/** The tiles a minion walks to come up beside the tile you stopped on (one tile at a time, until it's next to you). */
+/**
+ * The tiles a minion walks to come up beside the tile you stopped on: to the path tile next to you nearest it, one beside you in your
+ * row first (so the camera, looking north, shows you side by side, never one behind the other), one tile at a time.
+ */
 export function walkUp(m: Tile, at: Tile): Tile[] {
+  const near: Tile[] = [];
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) if ((dc || dr) && onPath(PLACE, at.c + dc, at.r + dr)) near.push({ c: at.c + dc, r: at.r + dr });
+  const cost = (t: Tile) => (t.r === at.r ? 0 : 100) + Math.max(Math.abs(t.c - m.c), Math.abs(t.r - m.r));
+  const goal = near.sort((a, b) => cost(a) - cost(b))[0] ?? m;
   const out: Tile[] = [];
   let c = m.c;
   let r = m.r;
-  while (Math.max(Math.abs(at.c - c), Math.abs(at.r - r)) > 1) {
-    c += Math.sign(at.c - c);
-    r += Math.sign(at.r - r);
+  while (c !== goal.c || r !== goal.r) {
+    c += Math.sign(goal.c - c);
+    r += Math.sign(goal.r - r);
     out.push({ c, r });
   }
   return out;
@@ -111,7 +123,11 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (world) world.draw(now, sceneAt(now));
+      if (!world) return;
+      const t0 = performance.now();
+      world.draw(now, sceneAt(now));
+      // (Our part of each frame, kept for the @perf check: the last FRAMES of them.)
+      ours[frames++ % FRAMES] = performance.now() - t0;
     };
     void import("./world.ts")
       .then((m) => m.TokenWorld.start(cv, PLACE))
@@ -133,16 +149,30 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
     };
   }, []);
 
-  /** Where everything stands at `now`, moving the story on as each step ends. */
+  /**
+   * Where everything stands at `now`, moving the story on as each step ends. Nothing is made a frame (Eric's town rule, Oct 27): the scene
+   * and its minions' slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a
+   * waiting minion's spot only when a fight starts.
+   */
+  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: TOKEN_MAP.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false })) });
+  const sightKey = useRef<string | null>(null);
+  const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
   const sceneAt = (now: number): Scene => {
     const r = runRef.current;
-    const b = boardOf(r);
+    const sc = scene.current;
+    const you = sc.you;
     // (Waiting to fight, you stand where the minion stopped you.)
     const here = r.fight?.at ?? r.at;
-    let you = { x: here.c, y: here.r, z: 0 };
-    let walker: { id: string; x: number; y: number; walking: boolean; bang: boolean } | null = null;
+    you.x = here.c;
+    you.y = here.r;
+    you.z = 0;
     const a = anim.current;
     const f = DUNGEON_TOKENS;
+    // (The minion moving now, and where: its slot is written below.)
+    let wid: string | null = null;
+    let wx = 0;
+    let wy = 0;
+    let walking = false;
     if (a?.kind === "move") {
       const hop = a.piece === "knight";
       const total = hop ? f.hopMs : f.stepMs * a.tiles.length;
@@ -150,18 +180,23 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
       const t = Math.min(1, Math.max(0, (now - a.t0) / total));
       if (hop) {
         const to = a.tiles[0]!;
-        you = { x: a.from.c + (to.c - a.from.c) * t, y: a.from.r + (to.r - a.from.r) * t, z: Math.sin(Math.PI * t) * 0.7 };
+        you.x = a.from.c + (to.c - a.from.c) * t;
+        you.y = a.from.r + (to.r - a.from.r) * t;
+        you.z = Math.sin(Math.PI * t) * 0.7;
       } else {
         const pos = t * a.tiles.length;
         const i = Math.min(a.tiles.length - 1, Math.floor(pos));
         const prev = i === 0 ? a.from : a.tiles[i - 1]!;
         const to = a.tiles[i]!;
         const u = pos - i;
-        you = { x: prev.c + (to.c - prev.c) * u, y: prev.r + (to.r - prev.r) * u, z: 0 };
+        you.x = prev.c + (to.c - prev.c) * u;
+        you.y = prev.r + (to.r - prev.r) * u;
       }
       if (t >= 1) arrive(a, now);
     } else if (a?.kind === "spot") {
-      walker = { id: a.minion.id, x: a.minion.c, y: a.minion.r, walking: false, bang: true };
+      wid = a.minion.id;
+      wx = a.minion.c;
+      wy = a.minion.r;
       if (now - a.t0 >= f.spotMs) {
         const tiles = walkUp(a.minion, r.fight?.at ?? r.at);
         anim.current = tiles.length ? { kind: "walk", minion: a.minion, tiles, t0: now } : null;
@@ -173,41 +208,73 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
       const prev = i === 0 ? a.minion : a.tiles[i - 1]!;
       const to = a.tiles[i]!;
       const u = Math.min(1, pos - i);
-      walker = { id: a.minion.id, x: prev.c + (to.c - prev.c) * u, y: prev.r + (to.r - prev.r) * u, walking: pos < a.tiles.length, bang: true };
+      wid = a.minion.id;
+      wx = prev.c + (to.c - prev.c) * u;
+      wy = prev.r + (to.r - prev.r) * u;
+      walking = pos < a.tiles.length;
       if (pos >= a.tiles.length) {
         anim.current = null;
         setStage("fight");
       }
     }
     // (The camera follows you, easing. With a token picked it looks at the middle of you and every tile that glows, so a far tile is on
-    // the screen too: a rook's whole stretch on a phone.)
+    // the screen too: a rook's whole stretch on a phone. The rows nearer the camera than the focus are drawn much bigger, so the nearest
+    // of them is kept within two rows of it.)
     let fx = you.x;
     let fy = you.y;
     const g = glowRef.current;
     if (g.length && !a) {
-      const xs = [you.x, ...g.map((t) => t.c)];
-      const ys = [you.y, ...g.map((t) => t.r)];
-      fx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      fy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      let x0 = you.x;
+      let x1 = you.x;
+      let y0 = you.y;
+      let y1 = you.y;
+      for (const t of g) {
+        x0 = Math.min(x0, t.c);
+        x1 = Math.max(x1, t.c);
+        y0 = Math.min(y0, t.r);
+        y1 = Math.max(y1, t.r);
+      }
+      fx = (x0 + x1) / 2;
+      fy = Math.min((y0 + y1) / 2, y0 + 2);
     }
     const k = 1 - Math.exp(-Math.min(0.1, (now - (lastNow.current || now)) / 1000) * 7);
     lastNow.current = now;
     cam.current.x += (fx - cam.current.x) * k;
     cam.current.y += (fy - cam.current.y) * k;
-    const minions = TOKEN_MAP.minions
-      .filter((m) => !b.beaten.has(m.id))
-      .map((m) => {
-        if (walker?.id === m.id) return walker;
+    // The minions: each slot written in place.
+    const key = r.beaten.join(",");
+    if (sightKey.current !== key) {
+      sightKey.current = key;
+      const b = boardOf(r);
+      sc.sight = TOKEN_MAP.minions.filter((m) => !b.beaten.has(m.id)).flatMap((m) => sightOf(m, PLACE));
+    }
+    const fightKey = r.fight ? `${r.fight.minion}@${r.fight.at.c},${r.fight.at.r}` : "";
+    if (r.fight && waitSpot.current?.key !== fightKey) {
+      const m = TOKEN_MAP.minions.find((x) => x.id === r.fight!.minion)!;
+      const w = walkUp(m, r.fight.at);
+      waitSpot.current = { key: fightKey, at: w[w.length - 1] ?? m };
+    }
+    TOKEN_MAP.minions.forEach((m, i) => {
+      const slot = sc.minions[i]!;
+      slot.show = !r.beaten.includes(m.id);
+      slot.walking = false;
+      slot.bang = false;
+      slot.x = m.c;
+      slot.y = m.r;
+      if (wid === m.id) {
+        slot.x = wx;
+        slot.y = wy;
+        slot.walking = walking;
+        slot.bang = true;
+      } else if (r.fight?.minion === m.id && !a && waitSpot.current) {
         // (One waiting to fight you stands where it walked up to.)
-        if (r.fight?.minion === m.id && !a) {
-          const w = walkUp(m, r.fight.at);
-          const end = w[w.length - 1] ?? m;
-          return { x: end.c, y: end.r, walking: false, bang: true };
-        }
-        return { x: m.c, y: m.r, walking: false, bang: false };
-      });
-    const sight = TOKEN_MAP.minions.filter((m) => !b.beaten.has(m.id)).flatMap((m) => sightOf(m, PLACE));
-    return { you, cam: cam.current, glow: glowRef.current, sight, minions };
+        slot.x = waitSpot.current.at.c;
+        slot.y = waitSpot.current.at.r;
+        slot.bang = true;
+      }
+    });
+    sc.glow = g;
+    return sc;
   };
 
   /** A move has ended: where it stopped, and the minion who stopped it (its "!" and walk up, then the fight), or the goal. */
@@ -277,9 +344,14 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
     setStage("idle");
   };
 
-  // (Tests: the run, the glowing tiles, and where a tile is on the page.)
+  // (Tests: the run, the glowing tiles, where a tile is on the page, and our part of the last frames: e2e/perf.spec.ts.)
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
+    w.__dungeonFrames = (reset = false) => {
+      if (reset) return void (frames = 0);
+      const xs = Array.from(ours.subarray(0, Math.min(frames, FRAMES))).sort((a, b) => a - b);
+      return { n: xs.length, mean: xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), p95: xs[Math.floor(xs.length * 0.95)] ?? 0, max: xs[xs.length - 1] ?? 0 };
+    };
     w.__dungeonTokens = () => ({ ready, stage: stageRef.current, you: runRef.current.fight?.at ?? runRef.current.at, glow: glowRef.current, beaten: runRef.current.beaten, fight: runRef.current.fight, tokens: runRef.current.tokens });
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -289,6 +361,7 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
     return () => {
       delete w.__dungeonTokens;
       delete w.__dungeonTile;
+      delete w.__dungeonFrames;
     };
   }, [ready]);
 
@@ -344,7 +417,7 @@ function Dungeon({ result, onFight, onLeave }: { result: FightResult | null; onF
       {stage === "fight" && fightMinion && (
         <div class="dt-card" role="dialog" aria-label={`${fightMinion.name} spotted you`}>
           <h2>{fightMinion.name} spotted you!</h2>
-          <p>Beat {fightMinion.name} to keep going. If you lose, you go back to where your move started and get your token back.</p>
+          <p>Beat {fightMinion.name} to go on. If you lose, you go back to where your move started and get your token back.</p>
           <button type="button" class="dt-go" onClick={fight}>
             Fight
           </button>

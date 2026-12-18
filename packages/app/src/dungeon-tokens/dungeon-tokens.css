@@ -147,14 +147,15 @@
     gap: 4px;
   }
 }
-/* A card over the world (a minion's fight, the end), above the tray, so you and the minion stay in view: on top, pushing nothing. */
+/* A card over the world (a minion's fight, the end), under the line at the top, so you and the minion stay in view below it: on top,
+   pushing nothing. */
 .dt-card {
   position: absolute;
   left: 50%;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  top: calc(110px + env(safe-area-inset-top, 0px));
   transform: translateX(-50%);
-  width: min(88vw, 360px);
-  padding: 18px;
+  width: min(92vw, 400px);
+  padding: 12px 14px;
   box-sizing: border-box;
   border-radius: 14px;
   background: var(--surface);
@@ -163,16 +164,17 @@
   box-shadow: var(--shadow);
 }
 .dt-card h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
+  margin: 0 0 4px;
+  font-size: 18px;
 }
 .dt-card p {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
+  font-size: 14px;
   color: var(--muted);
   line-height: 1.35;
 }
 .dt-go {
-  min-height: 48px;
+  min-height: 44px;
   min-width: 140px;
   border: 0;
   border-radius: 12px;
