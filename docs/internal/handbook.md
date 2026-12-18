@@ -80,12 +80,12 @@ Boss Battle
 -----------
 
 - A group Boss Battle: up to 50 players pick the crowd's moves together against a boss; the most popular pick is played. Every boss starts from the starting position.
-- Where: Boss Battle on the home screen. The bosses are at the top: tap one to see it on the stage below, with you and, behind you, two spots for friends (tap one to invite them), or ? for a random one. Under the boss's name, the arrows pick its difficulty (5 levels, shown by the dots), and START meets the boss you picked. Group Boss Battles (Join a Boss Battle, People only, Play with bots and Play with friends) are moving to Chess Town's Colosseum and aren't on the home screen for now.
+- Where: Boss Battle on the home screen. The bosses are at the top: tap one to see it on the stage below, with you and, behind you, two spots for bots (tap one to bring a bot), or ? for a random one. Under the boss's name, the arrows pick its difficulty (5 levels, shown by the dots), and START meets the boss you picked. Group Boss Battles (Join a Boss Battle, People only, Play with bots and Play with friends) are moving to Chess Town's Colosseum and aren't on the home screen for now.
 - Scoring: the 50 v 50 way, its limit widening with the crowd's moves (Boss alone scores as before).
 - The boss strikes: every 3 crowd moves in a group battle it knocks out the player who gave away the most points since its last strike (as the judge counts them, before the scoring's limit, after the opening allowance; a missed move counts as 25 points, and a tie goes against the weaker player over the match), until half the group is left. If two are still tied for the worst, nobody is struck: it strikes after the next crowd move instead.
 - The God King fights on your side, with 3 charges (more on him).
 - The battle ends in checkmate or a draw, or after 60 crowd moves, when the engine judges the position.
-- With friends (up to 3 of you): invite them from the spots behind you. The leader (with the crown) picks the boss and the difficulty; everyone else taps READY, and the leader's START works once everyone is ready. In the battle everyone picks every move and sees the others' picks as they come. Two or more on one move: it's played. Otherwise the engine's best pick is played, or, if two are within 30 centipawns, one of those at random. The team shares one 10 + 10 clock, and the turn waits for everyone: 60 seconds after the turn's first pick, the leader can remove someone who hasn't picked. The boss never strikes anyone down.
+- With bots (Dec 17; up to 2, on your device): tap a spot behind you to bring a bot, and its slider under your name sets its rating, from 600 to 2400 in steps of 100 (a new bot starts at 1200; grayed while the spot is empty). The bots and their sliders are remembered on the device; tap a bot to remove it. You fight the boss you picked. Each bot picks from the judge's top moves as a player of its rating would (the bots' own temperature, BOT_LOBBY.skillAt), and the team's move follows the party rule: two or more on one move: it's played; otherwise the engine's best pick, or, if two are within 30 centipawns, one of those at random. The team shares one 10 + 10 clock, and the boss never strikes anyone down. On the battle's screen the bots stand behind your pawn and every figure is Boss alone's size. To play with friends, use the Battle Tower in Chess Town; the line under START says so.
 - Boss alone (START on the Boss Battle screen): just you against the boss you picked there, at a difficulty from Very easy to Very hard. You pick every move, on a 10 + 10 clock: 10 minutes for the battle, and 10 seconds added as each move begins. The boss has no clock, and never strikes you down. If your clock runs out, the boss wins on time.
 - The Hidden Boss isn't on this screen: he's met in his room in Chess Town.
 
@@ -679,7 +679,7 @@ Level-up rewards: every other level you reach (2, 4, 6, …) gives you 1 crate a
 Quests: you get 2 daily quests each day and 1 weekly quest each week, in the Quests window (it opens by itself the first time you come to the home screen each day when you're signed in, and from the Quests button any time). Each shows what to do ("Win a Boss Battle", "Complete 10 games"), how far you are and what it pays.
 
 - Rewards: a daily quest gives +300 XP (some also a crate); the weekly quest gives +1,500 XP, 1 crate and 1 crate key. They're paid the moment a game finishes the quest, and its XP joins that game's XP ("Quest +300"); the result says which quest ("Quest done: …").
-- What counts: only games that earn XP (the same rules as above), each game once per quest. Quests ask for modes you can always play: Squads, 50 v 50, Boss Battles (alone counts too), and any game. A win counts when it earns its win XP. Games on your device count toward "finish games" quests, and a Boss Battle on your device toward the Boss Battle quests too, but only once they've lasted a little while (our server times them).
+- What counts: only games that earn XP (the same rules as above), each game once per quest. Quests ask for modes you can always play: Squads, 50 v 50, Boss Battles (alone counts too), and any game. A win counts when it earns its win XP. Games on your device count toward "finish games" quests, and a Boss Battle on your device toward the Boss Battle quests too, but only once they've lasted a little while (our server times them). A Boss Battle with bots counts toward playing Boss Battles, never toward winning one, since strong bots could win it for you.
 - New dailies come each day at 08:00 UTC; the weekly resets on Mondays at the same time. Unfinished dailies stay, up to 3 waiting, so missing a day doesn't waste them. A new weekly replaces the old one, finished or not.
 - Drops: each daily quest you finish has a 4% chance of a Coin Boost Crate and a 4% chance of a Crate Bonus. A Crate Bonus works at once: your next 5 level-ups that give crates give double crates (keys stay the same), and another adds 5 more. The weekly quest doesn't drop them, and neither is ever sold.
 - One free reroll a day for each daily: the arrows on a daily you haven't finished swap it for another quest (only that one). The new quest's arrows come back the next day.
@@ -708,13 +708,13 @@ Every item from a crate rolls three things, each on its own:
 2. Its color.
 3. Its purity: 100% less its "blemish", a number that decides how the item looks (`purityLook`). From 90% it's shiny (a band of light rolls across it). From 80% to 89.9% it sparkles (two still glints, twinkling only where the item is the focus). From 25% to 79.9% it's clean. Below 25% blotches cover part of it, from none at 25% to 20% of it just above 0%. Exactly 0% is the whole item one shade darker. With the blemishes switched off, everything under 25% draws clean and exactly 0% draws polka dots instead. Exactly 100% and exactly 0% are each 1 in 5,000.
 
-Box           Beta Crate · Series 001  Winter Crate · Series 1
-------------  -----------------------  -----------------------
-Common        40%                      40%
-Uncommon      26%                      26%
-Rare          18%                      18%
-Epic          14%                      14%
-Transcendent  2%                       2%
+Box           Beta Crate · Series 001  Winter Crate · Series 1  Spring Crate · #1
+------------  -----------------------  -----------------------  -----------------
+Common        40%                      40%                      40%
+Uncommon      26%                      26%                      26%
+Rare          18%                      18%                      18%
+Epic          14%                      14%                      14%
+Transcendent  2%                       2%                       2%
 
 Altogether, an item is Legendary 1.6% and Mythic 0.4% of the time.
 
@@ -747,7 +747,11 @@ Boss tokens and boss crates. A boss battle, won or lost, counts once it reaches 
 
 The Mythic Crate. The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: 4 Legendary items, 20% each; 3 Mythic items, 6% each; and its own prize, a Mythic item in no other crate, 2%. It's never a bonus crate, a daily reward or a level-up crate.
 
-Bonus crates. Opening a series or boss crate: 25% chance of a bonus crate, one of 13 crates chosen evenly (about 7.7% each, so about 1.9% of openings for each), with its key if it needs one. The Welcome Crate and crates of bosses not yet released aren't in it. Opening a bonus crate never gives another. The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
+The Spring Crate. Its items come from no other crate: the Mythic Crate, the Forge Crate and the Welcome Crate leave them out. The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%.
+
+The Claus Crate. It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: 2 Legendary items, 35% each; 2 Mythic items, 10% each; and its own prize, Santa's Sleigh, a Mythic ride in no other crate, 10%. Its other items are Gift-Wrap Tube, Candy Cane, Fire & Ice Crown and Candy Cane Sled, in the ordinary colors. An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (`TRADES.lockedCrates`): its row, its page and its reveal say "Not tradeable".
+
+Bonus crates. Opening a series or boss crate: 25% chance of a bonus crate, one of 14 crates chosen evenly (about 7.1% each, so about 1.8% of openings for each), with its key if it needs one. The Welcome Crate and crates of bosses not yet released aren't in it. Opening a bonus crate never gives another. The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 
 Shiny comes about 1 time in 250. Crates are opened by the game's server, never by your device, so nobody can roll themselves a Pearl crown. The shop sells God King effects (the color of his bolts, beam and halo) and quick-chat packs.
 

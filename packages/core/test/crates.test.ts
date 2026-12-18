@@ -43,6 +43,20 @@ import {
   ownsOutfit,
   BOSS_CRATES,
   BOSS_CRATE_POOL,
+  CLAUS_CRATE,
+  CLAUS_CRATE_ITEMS,
+  CLAUS_CRATE_ODDS,
+  NEVER_CRATES,
+  TRADES,
+  bonusPool,
+  copyTradeableAt,
+  neverTrades,
+  cupChestRides,
+  forgeCrateItems,
+  opensWithKey,
+  rollBundle,
+  shopBossCrates,
+  bundleCrates,
   MYTHIC_CRATE_ITEMS,
   MYTHIC_CRATE,
   MYTHIC_CRATE_ODDS,
@@ -52,6 +66,13 @@ import {
   WELCOME_CRATE,
   hunchessBase,
   rollWelcome,
+  CARROT_COLORS,
+  itemColorName,
+  SPRING_CRATE,
+  adminCopy,
+  itemColor,
+  ownColors,
+  tierItems,
   type CrateDef,
   type ItemLook,
 } from "../src/index.ts";
@@ -75,9 +96,10 @@ describe("crates", () => {
     }
     // (A HunChess colorway, Nov 6: in none of these, only the Welcome Crate: welcome.test.ts.)
     // (The crate riders, Dec 5: in no series crate, only every boss crate's rider tile: "boss crates" below.)
-    for (const d of ITEM_DEFS) expect(CRATES.filter((c) => c.items.includes(d.id)).map((c) => c.id), d.id).toHaveLength(NO_CRATE_YET.includes(d.id) || CRATE_RIDES.includes(d.id) || d.hunchess || d.slot === "outfit" ? 0 : 1);
+    // (A one-crate item, Dec 17: Santa's Sleigh, only the Claus Crate's: "the Claus Crate" below.)
+    for (const d of ITEM_DEFS) expect(CRATES.filter((c) => c.items.includes(d.id)).map((c) => c.id), d.id).toHaveLength(NO_CRATE_YET.includes(d.id) || CRATE_RIDES.includes(d.id) || d.hunchess || d.only || d.slot === "outfit" ? 0 : 1);
     for (const c of CRATES) expect(c.riders, c.id).toBeUndefined();
-    expect(CRATES.map((c) => c.id)).toEqual(["beta-001", "winter-1"]);
+    expect(CRATES.map((c) => c.id)).toEqual(["beta-001", "winter-1", "spring-1"]);
   });
 
   it("Winter: a present's chance, shared evenly by its items", () => {
@@ -538,6 +560,9 @@ describe("boss crates", () => {
     expect(cleanLook({ ride: { def: "balloon-pup", color: "galaxy", blemish: 30, seed: 1 } }).ride?.color).toBe("galaxy");
     expect(cleanLook({ ride: { def: "balloon-pup", color: "aurora", blemish: 30, seed: 1 } }).ride?.color).toBe("aurora");
     expect(cleanLook({ ride: { def: "balloon-pup", color: "plaid", blemish: 30, seed: 1 } }).ride?.color).toBe("red");
+    // (A boss ride takes no carrot color: the review, Dec 17.)
+    for (const c of CARROT_COLORS) expect(cleanLook({ ride: { def: "balloon-pup", color: c.id, blemish: 30, seed: 1 } }).ride?.color, c.id).toBe("red");
+    expect(["sage", "rainbow", "carrot-orange", "carrot-purple", "plaid"].map(itemColorName)).toEqual(["Sage", "Rainbow", "Orange", "Purple", "plaid"]);
     // (Only a boss ride's first color: a hat in Rainbow is red, and Hollow's Smog keeps Galaxy with an ordinary second color. The review, Dec 5.)
     expect(cleanLook({ head: { def: "party-hat", color: "rainbow", blemish: 30, seed: 1 } }).head?.color).toBe("red");
     expect(cleanLook({ ride: { def: "hollow-bulb", color: "galaxy", color2: "rainbow", blemish: 30, seed: 1 } }).ride).toMatchObject({ color: "galaxy", color2: "red" });
@@ -588,6 +613,8 @@ describe("rides (Oct 31)", () => {
       ["magic-carpet", "Magic Carpet", "mythic"],
       ["skateboard", "Skateboard", "mythic"],
       ["rocket", "Rocket", "mythic"],
+      // (Dec 17: the Claus Crate's secret prize, the Candy Cane Sled's rig: "the Claus Crate" below.)
+      ["santas-sleigh", "Santa's Sleigh", "mythic"],
     ]);
     for (const d of rides) {
       // (A crate rider: every boss crate's rider tile, in no crate's items, never a HunChess colorway (Dec 5); a boss's ride: in no
@@ -646,6 +673,109 @@ describe("outfits (Eric, Nov 10)", () => {
   });
 });
 
+/**
+ * Spring Crate #1 (Eric, Dec 17; docs/decisions/2026-12-17-spring-crate.md): Winter's strip and Transcendent odds and its count per
+ * tier with three Legendary and three Mythic items; the only place its items come from; the Carrot sword's own color roll.
+ */
+describe("Spring Crate #1 (Eric, Dec 17)", () => {
+  const spring = crateDef("spring-1")!;
+  const tiers = (c: CrateDef) => TIERS.map((t) => tierItems(c, t.id).length);
+
+  /** A Carrot sword rolled on the Transcendent spin (the second of three Legendary items: a draw of 0.4), its color draw `x`. */
+  const pickCarrot = (x: number) => {
+    const draws = [0.4, x, 0.5, 0.5, 0.5];
+    const roll = rollCrate(() => draws.shift()!, spring, { fischer: true });
+    expect(roll.def).toBe("carrot-sword");
+    return roll.color;
+  };
+
+  it("Winter's odds shape and count per tier, with three Legendary and three Mythic items", () => {
+    expect(spring).toMatchObject({ name: "Spring Crate · #1", look: "spring", only: true });
+    expect(spring.strip).toEqual(crate.strip);
+    expect(spring.fischer).toEqual(crate.fischer);
+    expect(tiers(crate)).toEqual([3, 2, 2, 4, 2, 1]);
+    expect(tiers(spring)).toEqual([3, 2, 2, 4, 3, 3]);
+    expect(tierItems(spring, "legendary")).toEqual(expect.arrayContaining(["easter-basket", "carrot-sword"]));
+    expect(tierItems(spring, "mythic")).toEqual(expect.arrayContaining(["easter-bunny-hood"]));
+    // Each box opens evenly: Common 40% over three, Uncommon 26% and Rare 18% over two, Epic 14% over four.
+    expect(itemChance(spring, "bunny-ears")).toBeCloseTo(0.4 / 3);
+    expect(itemChance(spring, "tulip")).toBeCloseTo(0.13);
+    expect(itemChance(spring, "flower-crown")).toBeCloseTo(0.09);
+    expect(itemChance(spring, "eggshell")).toBeCloseTo(0.035);
+    // The Transcendent spin (2%): the three Legendary items share 80, the three Mythic share 20.
+    const odds = fischerOdds(spring);
+    expect(odds).toHaveLength(6);
+    for (const o of odds) expect(o.weight, o.item).toBeCloseTo(itemDef(o.item)!.tier === "legendary" ? 80 / 3 : 20 / 3);
+    expect(itemChance(spring, "carrot-sword")).toBeCloseTo((0.02 * 0.8) / 3);
+    expect(itemChance(spring, "easter-bunny-hood")).toBeCloseTo((0.02 * 0.2) / 3);
+    expect(liveStrip(spring)).toEqual(spring.strip);
+  });
+
+  it("its items come from no other crate: not the Mythic Crate, the Forge Crate, a boss crate or the Welcome Crate", () => {
+    for (const id of spring.items) {
+      for (const c of [...CRATES.filter((x) => x !== spring), MYTHIC_CRATE, ...BOSS_CRATES, WELCOME_CRATE]) {
+        expect(c.items, `${c.id} ${id}`).not.toContain(id);
+        expect(itemChance(c, id), `${c.id} ${id}`).toBe(0);
+      }
+      expect(forgeCrateItems(), id).not.toContain(id);
+    }
+    // (The Mythic Crate's own list and odds are what they were before the Spring Crate: the older crates' items and the suit.)
+    expect(MYTHIC_CRATE.items).toHaveLength(8);
+  });
+
+  it("the Carrot sword rolls its own colors, 80% orange, 10% yellow and 10% purple, and nothing else rolls them", () => {
+    expect(SPRING_CRATE.carrot).toEqual({ orange: 80, yellow: 10, purple: 10 });
+    expect(CARROT_COLORS.map((c) => [c.id, c.name, c.weight])).toEqual([
+      ["carrot-orange", "Orange", 80],
+      ["carrot-yellow", "Yellow", 10],
+      ["carrot-purple", "Purple", 10],
+    ]);
+    expect(ownColors("carrot-sword")).toBe(CARROT_COLORS);
+    for (const d of ITEM_DEFS) if (d.id !== "carrot-sword") expect(ownColors(d.id), d.id).toBeUndefined();
+    expect(ownColors("toString")).toBeUndefined();
+    for (const c of CARROT_COLORS) {
+      expect(ITEM_COLORS.some((x) => x.id === c.id), c.id).toBe(false);
+      expect(itemColor(c.id)).toMatchObject({ id: c.id, hex: c.hex });
+      expect(c.name).not.toMatch(/shiny/i);
+    }
+    // Forced onto the Transcendent spin, over many seeds: each carrot's color by those odds; no other item in one of them.
+    const count = new Map<string, number>();
+    let carrots = 0;
+    for (let seed = 1; seed <= 60_000; seed++) {
+      const roll = rollCrate(mulberry32(seed * 7919 + 3), spring, { fischer: true });
+      if (roll.def !== "carrot-sword") {
+        expect(ITEM_COLORS.some((c) => c.id === roll.color), `${roll.def} ${roll.color}`).toBe(true);
+        continue;
+      }
+      carrots++;
+      count.set(roll.color, (count.get(roll.color) ?? 0) + 1);
+    }
+    expect([...count.keys()].sort()).toEqual(["carrot-orange", "carrot-purple", "carrot-yellow"]);
+    // About 16,000 carrots: 10%'s standard error is about 0.24 points.
+    expect(Math.abs(count.get("carrot-orange")! / carrots - 0.8)).toBeLessThan(0.015);
+    expect(Math.abs(count.get("carrot-yellow")! / carrots - 0.1)).toBeLessThan(0.012);
+    expect(Math.abs(count.get("carrot-purple")! / carrots - 0.1)).toBeLessThan(0.012);
+    // The color draw is one draw, as every item's: under 0.8 orange, then yellow, then purple.
+    expect(pickCarrot(0)).toBe("carrot-orange");
+    expect(pickCarrot(0.7999)).toBe("carrot-orange");
+    expect(pickCarrot(0.8)).toBe("carrot-yellow");
+    expect(pickCarrot(0.9)).toBe("carrot-purple");
+    expect(pickCarrot(0.9999)).toBe("carrot-purple");
+  });
+
+  it("a worn Carrot sword keeps only its own colors, and no other item can wear one", () => {
+    const worn = (def: string, slot: string, color: string) => cleanLook({ [slot]: { def, color, blemish: 10, seed: 5 } });
+    expect(worn("carrot-sword", "weapon", "carrot-purple").weapon?.color).toBe("carrot-purple");
+    expect(worn("carrot-sword", "weapon", "pearl").weapon?.color).toBe("carrot-orange");
+    expect(worn("carrot-sword", "weapon", "rainbow").weapon?.color).toBe("carrot-orange");
+    expect(worn("cutlass", "weapon", "carrot-purple").weapon?.color).toBe("red");
+    expect(worn("easter-bunny-hood", "head", "carrot-orange").head?.color).toBe("red");
+    // (An admin's copy of it is orange, its usual color, where every other copy is the fitting sheet's red.)
+    expect(adminCopy(itemDef("carrot-sword")!).color).toBe("carrot-orange");
+    expect(adminCopy(itemDef("tulip")!).color).toBe("red");
+  });
+});
+
 describe("the Mythic Crate and its secret prize, the Banana Suit (Eric, Nov 10; Nov 27)", () => {
   const pullOf = (c: CrateDef) => c.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier));
 
@@ -654,7 +784,8 @@ describe("the Mythic Crate and its secret prize, the Banana Suit (Eric, Nov 10; 
     expect(CRATES.map((c) => c.id)).not.toContain("mythic");
     expect(liveStrip(MYTHIC_CRATE)).toEqual([{ tier: FISCHER, weight: 100 }]);
     expect(presentChance(MYTHIC_CRATE, FISCHER)).toBe(1);
-    expect([...MYTHIC_CRATE.items].sort()).toEqual([...new Set([...CRATES.flatMap(pullOf), "banana-suit"])].sort());
+    // (Not a crate whose items are its own, Dec 17: Spring Crate #1's stay out, "Spring Crate #1" below.)
+    expect([...MYTHIC_CRATE.items].sort()).toEqual([...new Set([...CRATES.filter((c) => !c.only).flatMap(pullOf), "banana-suit"])].sort());
     expect(MYTHIC_CRATE.prize).toEqual({ item: "banana-suit", weight: MYTHIC_CRATE_ODDS.bananaSuit });
   });
 
@@ -761,5 +892,98 @@ describe("purity looks (Eric, Dec 5)", () => {
       expect(purityLook(blemish).finish === "sparkle").toBe(isSparkle(blemish));
       expect(purityLook(blemish)).toEqual(purityLook(blemish, PURITY_LOOK.blemishes));
     }
+  });
+});
+
+describe("the Claus Crate, Santa's prize (Eric, Dec 17)", () => {
+  const pct = (c: CrateDef, id: string) => itemChance(c, id) * 100;
+
+  it("every opening is a Transcendent spin: Santa's Sleigh 10, a Mythic 20, a Legendary 70; nothing below Legendary", () => {
+    expect(CLAUS_CRATE_ODDS).toEqual({ sleigh: 10, mythic: 20, legendary: 70 });
+    expect(crateDef("claus-1")).toBe(CLAUS_CRATE);
+    expect(CLAUS_CRATE.name).toBe("Claus Crate");
+    expect(liveStrip(CLAUS_CRATE)).toEqual([{ tier: FISCHER, weight: 100 }]);
+    expect(CLAUS_CRATE.items.every((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier))).toBe(true);
+    expect(pct(CLAUS_CRATE, "santas-sleigh")).toBeCloseTo(10, 9);
+    const tierPct = (tier: string) => CLAUS_CRATE.items.filter((id) => id !== "santas-sleigh" && itemDef(id)!.tier === tier).reduce((a, id) => a + pct(CLAUS_CRATE, id), 0);
+    expect(tierPct("mythic")).toBeCloseTo(20, 9);
+    expect(tierPct("legendary")).toBeCloseTo(70, 9);
+    expect(CLAUS_CRATE.items.reduce((a, id) => a + itemChance(CLAUS_CRATE, id), 0)).toBeCloseTo(1, 9);
+  });
+
+  it("its pools: the Winter Crate's Legendary and Mythic items, the Candy Cane Sled and the sleigh, each tier's shared evenly", () => {
+    const winter = crate.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier));
+    expect(winter).toEqual(["gift-tube", "candy-cane", "fire-ice-crown"]);
+    expect(CLAUS_CRATE.items).toEqual(CLAUS_CRATE_ITEMS);
+    expect([...CLAUS_CRATE_ITEMS]).toEqual([...winter, "ginger-sled", "santas-sleigh"]);
+    const odds = new Map(fischerOdds(CLAUS_CRATE).map((x) => [x.item, x.weight]));
+    expect(Object.fromEntries(odds)).toEqual({ "gift-tube": 35, "candy-cane": 35, "fire-ice-crown": 10, "ginger-sled": 10, "santas-sleigh": 10 });
+  });
+
+  it("rolls by its odds (40,000 opens): the sleigh about 10%, Legendary about 70%; each a whole item, the Candy Cane Sled in an ordinary color", () => {
+    const n = 40000;
+    const counts = new Map<string, number>();
+    for (let seed = 0; seed < n; seed++) {
+      const roll = rollCrate(mulberry32(seed * 7919 + 3), CLAUS_CRATE);
+      expect(roll.fischer).toBe(true);
+      counts.set(roll.def, (counts.get(roll.def) ?? 0) + 1);
+      if (roll.def === "ginger-sled" || roll.def === "santas-sleigh") expect(ITEM_COLORS.map((c) => c.id)).toContain(roll.color);
+    }
+    expect([...counts.keys()].sort()).toEqual([...CLAUS_CRATE.items].sort());
+    expect(Math.abs(counts.get("santas-sleigh")! / n - 0.1)).toBeLessThan(0.008);
+    const legendary = CLAUS_CRATE.items.filter((id) => itemDef(id)!.tier === "legendary").reduce((a, id) => a + (counts.get(id) ?? 0), 0);
+    expect(Math.abs(legendary / n - 0.7)).toBeLessThan(0.012);
+  });
+
+  it("Santa's Sleigh is the Claus Crate's alone (`only`): no other crate, bonus, Shop offer, colorway, cup chest, Mythic or Forge Crate", () => {
+    const sleigh = itemDef("santas-sleigh")!;
+    expect(sleigh).toMatchObject({ name: "Santa's Sleigh", tier: "mythic", slot: "ride", only: "claus-1" });
+    expect(sleigh.colors).toBeUndefined();
+    // (The only `only` item, and it's in its crate.)
+    expect(ITEM_DEFS.filter((d) => d.only).map((d) => [d.id, d.only])).toEqual([["santas-sleigh", "claus-1"]]);
+    for (const c of [...CRATES, MYTHIC_CRATE, ...BOSS_CRATES, WELCOME_CRATE]) {
+      expect(c.items, c.id).not.toContain("santas-sleigh");
+      expect(c.riders ?? [], c.id).not.toContain("santas-sleigh");
+      for (let seed = 0; seed < 500; seed++) expect(rollCrate(mulberry32(seed), c, { fischer: true }).def, c.id).not.toBe("santas-sleigh");
+    }
+    expect(HUNCHESS_RIDES.map((d) => d.id)).not.toContain("santas-sleigh-hunchess");
+    expect(itemDef("santas-sleigh-hunchess")).toBeUndefined();
+    expect(cupChestRides()).not.toContain("santas-sleigh");
+    expect(forgeCrateItems()).not.toContain("santas-sleigh");
+    expect(CRATE_RIDES).not.toContain("santas-sleigh");
+  });
+
+  it("never sold, never a reward or bonus, never listed with the crates: not in CRATES, the bonus pool, the Shop's cards, bundle or boss card", () => {
+    expect(CRATES.map((c) => c.id)).not.toContain("claus-1");
+    expect(BOSS_CRATES.map((c) => c.id)).not.toContain("claus-1");
+    for (const admin of [false, true]) {
+      expect(bonusPool(admin).map((c) => c.id), String(admin)).not.toContain("claus-1");
+      expect(shopBossCrates(admin).map((c) => c.id)).not.toContain("claus-1");
+    }
+    expect(bundleCrates()).not.toContain("claus-1");
+    for (let seed = 0; seed < 300; seed++) expect(rollBundle(mulberry32(seed))).not.toContain("claus-1");
+  });
+
+  it("opens with no crate key (`keyless`, the only crate so); every other crate's key rule is as before", () => {
+    expect(CLAUS_CRATE.keyless).toBe(true);
+    expect(opensWithKey("claus-1")).toBe(false);
+    for (const c of [...CRATES, MYTHIC_CRATE]) {
+      expect(c.keyless, c.id).toBeUndefined();
+      expect(opensWithKey(c.id), c.id).toBe(true);
+    }
+    for (const c of BOSS_CRATES) expect(opensWithKey(c.id), c.id).toBe(false);
+  });
+
+  it("its items never trade (TRADES.lockedCrates), wherever else the same item came from", () => {
+    expect(TRADES.lockedCrates).toContain("claus-1");
+    expect(NEVER_CRATES).not.toContain("claus-1");
+    const copy = (crate: string, def: string) => ({ id: "abc123", def, crate, gotAt: null, createdAt: 0 });
+    for (const def of CLAUS_CRATE.items) expect(copyTradeableAt(copy("claus-1", def), []), def).toBeNull();
+    expect(copyTradeableAt(copy("winter-1", "candy-cane"), [])).toBe(0);
+    // (neverTrades, which the app's row, page and reveal ask for "Not tradeable" (Dec 18, #1500's review S1): the locked crates and
+    // NEVER_CRATES, and no other.)
+    expect(neverTrades("claus-1")).toBe(true);
+    for (const id of NEVER_CRATES) expect(neverTrades(id), id).toBe(true);
+    for (const c of [...CRATES, MYTHIC_CRATE, ...BOSS_CRATES]) expect(neverTrades(c.id), c.id).toBe(false);
   });
 });

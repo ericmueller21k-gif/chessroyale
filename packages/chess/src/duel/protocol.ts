@@ -9,6 +9,14 @@ import type { Color, DuelConduct, DuelEnd } from "./rules.ts";
  */
 export const DUEL_PROTOCOL = 1;
 
+/**
+ * The app's heartbeat on a game's socket (Dec 18; `DUEL_LINK`): the app sends this plain text, and the game's object answers `DUEL_PONG`
+ * through the runtime's own auto-response, so a ping never wakes the game or reaches its messages (no socket limit counts it). Not JSON,
+ * so neither side can read it as a message.
+ */
+export const DUEL_PING = "ping";
+export const DUEL_PONG = "pong";
+
 /** A player as both players see them: the versus screen's and the board's strips. */
 export interface DuelPlayerView {
   /** Their account (for their profile), and their account's name. */

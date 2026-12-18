@@ -28,7 +28,7 @@
 import { canvas, inEllipse, inPoly, roundLight, toGrid, type Canvas } from "./paint.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { moved } from "./attack-frame.ts";
-import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import type { Sprite } from "./sprite-kit.ts";
 
 export const SMUDGY_PALETTE: Record<string, string> = {
@@ -1262,7 +1262,7 @@ export const SMUDGY: Character = {
   palette: SMUDGY_PALETTE,
   halo: "#26301f",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, camouflage, strike, repaint },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), camouflage, strike, repaint },
 };
 
 /**

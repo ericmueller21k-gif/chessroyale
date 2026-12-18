@@ -25,9 +25,12 @@ move.
   button skips to the end; reduced motion: the end at once. The reward card after it (Nov 22, [2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)) shows only crates and keys (`RewardBox endScreen`): centered, in the crate screens' blue window, OK and Go to inventory (your inventory as a layer over the end screen, `InventoryLayer`). The results' middle: your squad (its tag and members); the headline "Victory!" (champions) or your place. The card's run plays once: the results show its end. Its rules and storage: [accounts.md](accounts.md), "XP and levels".
 
 - **The board on a computer** (Oct 29; docs/decisions/2026-10-29-desktop-board-size.md, [board.md](board.md)): the window's height
-  less 230 px (the tiny boards over it, the clocks' line under it; a relay 250), never wider than its column. Since Nov 26, at 1100 px
-  and up with a mouse, the 50 v 50's frame (below, "On a computer"): the window's height less 92, as wide as the standings, the column's
-  least (280) and the gaps leave: 634 at 1536 × 730 (125%), 864 at 1920 × 960, 984 at 1920 × 1080, 504 at 1280 × 800.
+  less 230 px (the tiny boards over it, the clocks' line under it; a relay 250), never wider than its column. Since Nov 26, the 50 v 50's
+  frame (below, "On a computer"): the window's height less 92, as wide as the standings, the column's least (280) and the gaps leave: 634
+  at 1536 × 730 (125%), 864 at 1920 × 960, 984 at 1920 × 1080. Since Dec 18 the standings' column only where that board is the height's
+  (`SQ_SIDE`: a mouse, the width at least the height plus 684 px); narrower, from 1100 px, the frame without it, the board the height's
+  less 92 where the width allows: 608 at 1100 × 700, 704 at 1280 × 800, 672 at 1366 × 768, 808 at 1440 × 900. The board never steps down as
+  a window widens. docs/decisions/2026-12-18-squads-frame-narrow.md (it replaces 2026-12-17-squads-frame-start.md's start).
 - **Its kill switch** (`PAUSE_SQUADS`, [ops.md](ops.md) "Kill switches"): no new queue or party (503 with "Squads is
   resting for a bit. Back soon."); a party already in line waits with that line and goes in once it's back; lobbies
   already running finish; admins' test lobbies stay open.
@@ -334,7 +337,8 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   `hello { party: pass }` and sits in one squad. The leader can queue again after a lobby. A party closes after
   `partyIdleMinutes` with nobody in it. **Boss Battle's party** (Oct 30) is the same `PartyCore` and Durable Object with kind
   "boss" (`/api/boss/party`): up to 3 in seats, READY, the leader's boss and difficulty, Kick, Promote, admins' bot
-  members, and START making a private raid lobby instead of queueing (docs/decisions/2026-10-30-boss-party.md).
+  members, and START making a private raid lobby instead of queueing (docs/decisions/2026-10-30-boss-party.md). The app no longer opens
+  one (Dec 17: solo's party is bots on the device; friends play in the Battle Tower): the server's routes stay until removed.
 - **A lobby's life.** waiting (people join until the fill time, MATCH_FILL_SECONDS as for Crowd, or 32 people) →
   filled (`formSquads`: parties whole, bots in every empty seat; the full grid for FRONT_DOOR.fillShowMs) → vote (Start,
   then Clock, on Crowd's vote machinery; bots vote; each result shows `voteResultSeconds`, 4.2 s since Oct 15, the
@@ -559,7 +563,7 @@ door's look; every class is `sq-`.
   Towers, Crowns, each with a color), members, where it stands in the bracket, and its team clock counting down
   (`squads-view.ts`: `liveBank` runs a bank down during a half from the match's banks, its duties and who has locked
   in; ▼▼ when two moves drain it at once; the exact bank comes with each half). Sudden death turns red and pulses. A
-  computer: a side panel (from 1100 px). A phone: a strip of eight chips (name and clock), tapped for the whole table
+  computer: a side panel (in the frame). A phone: a strip of eight chips (name and clock; two rows of four in a computer's column), tapped for the whole table
   and the bracket (the same panel in both: Nov 1, Eric: your own squad pinned at the top, then a thicker line, then the
   whole table as it stands, you in your place too, one list, your name bold; `StandingsPanel` in `SquadsParts.tsx`). The
   standings' foot has "Leave the lobby" (it asks again while your squad still plays: "Resign: a
@@ -577,7 +581,13 @@ door's look; every class is `sq-`.
   board's top to its foot (`.sq-standings-rows`, no box elsewhere), scrolling inside it where they're taller (Eric's laptop). The votes
   use the 50 v 50's vote frame (`VoteScreen frame`): its title is the top row, its line and cards are in the column, and then the
   lobby's votes (`VoteSteps`) run to the board's foot. Squads has no chat. Guard: `e2e/desktop-board.spec.ts`, "Eric's column rule…"
-  (the votes, Pairs and Relay at 1536 × 730 and 1920 × 960). A phone, a tablet and a computer under 1100 px are unchanged.
+  (the votes, Pairs and Relay at 1536 × 730 and 1920 × 960). The match's board and tiny boards 44 px down, as the votes' (Dec 17: they sat
+  8 px lower). **Without the standings' column** (Dec 18, under `SQ_SIDE`: 1280 × 800, 1366 × 768, 1440 × 900, a tablet on its side; "Squads'
+  frame without the standings" in board-size.css): the side menu's edge to the board, the board to the column, and the column to the
+  window's edge are one gap (what the board and the column leave, in three); the strip (two rows of four) sits in the column under the tiny
+  boards (in the votes, under the cards), the panel (the votes' list) under it to the board's foot. Its check:
+  `e2e/squads-three-boards.spec.ts`, "a computer window from 1099 to 1452 px…" (the lines and gaps from 1100 px, the votes at 1280 × 800).
+  A phone, a tablet upright and a window under 1100 px keep the layout under it.
 - **A match** (`screens/SquadsMatch.tsx`): the score and round on top, the strip, every board in the lobby as tiny
   boards (`TinyBoard`, match by match, your squad's ringed, YOU on your board and NEXT on the next board you'll move on (Relay skips a finished one, as the quick jump does: Nov 18); tappable only once
   you've moved or locked in: one opens full size with "Back to my board"; a new half that asks something of you brings
@@ -617,8 +627,8 @@ door's look; every class is `sq-`.
       their squad's color, a badge after the name (a person's 1 v 1 tier emblem and rating, read as they connect,
       `badgeOf` in squads-do.ts; a bot's 🤖), when they move there ("now", "next", "in 2" … "in 8": `TurnRow.ahead`, from
       the schedule) and the move they last played (`lastMovesBy`; "—" before their first; a column wide enough for
-      "exd8=Q+"); a tap on a row shows that board at the position after it. Whole names, cut with an ellipsis. Your row:
-      a bold "You", "Your turn · play now" while your move there is on, else "next" / "in N". All 8 everywhere (Eric,
+      "exd8=Q+"; 5.4em at a computer's 14 px); a tap on a row shows that board at the position after it. Whole names, cut with an ellipsis. Your row:
+      a bold "You", always whole, "Your turn · play now" while your move there is on, else "next" / "in N". All 8 everywhere (Eric,
       Nov 7): a phone's box fills the screen from under the arrows to its foot (the screen exactly `--app-h` tall, the
       board 26 px smaller for 6 whole rows at 390 × 664; where all 8 fit, the rows share the box, up to 26 px: Dec 17) and scrolls inside itself (`overscroll-behavior: contain`),
       never the page; a computer all 8, in the column beside the board. Never rebuilt (`Island`):
@@ -626,7 +636,8 @@ door's look; every class is `sq-`.
       their new places (`useGlide`, FLIP, about 220 ms). No "Your move" box, no "Back to my board", no
       jump switch, no rules line there; whose turn it is shows in the queue. Pairs and the final keep their panel.
     - **Nothing cut off at the bottom** with a phone's browser bar (390 × 664, 393 × 659, 428 × 746, a short Android
-      360 × 560: the tiny boards and rows a little smaller under 620 px).
+      360 × 560: the tiny boards and rows a little smaller under 620 px). An upright tablet: the four matches' tiny boards on one line
+      (Dec 17: at 768 × 1024 they wrapped and the turn order showed 4 rows; now all 8).
     - **The coach marks** (`CoachMarks`, `COACH_MARKS` in move-replay.ts; replaced the replay tip): at a Relay in a
       lobby joined from the queue (a test link: `?coach`; `?coachat=N` starts at the Nth), three tips one at a time, the
       rest dimmed, a ring and a short line to the thing: "Tap here for settings, like Quick board jump.", "Tap to replay

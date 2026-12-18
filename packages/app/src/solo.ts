@@ -1,4 +1,4 @@
-import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
+import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
@@ -89,6 +89,17 @@ export class SoloMatch implements GameView {
   readonly queueType: MatchmakingType = "solo";
   auto = false;
   readonly myId = HUMAN;
+  /**
+   * Solo's party (SOLO_PARTY, Eric, Dec 17): you in seat 0, its bots behind you in theirs, so the battle shows them as a Boss Battle
+   * party's (their pawns behind yours, their picks in their colors). Bots always pick, so there's no kick (no `partyKick`).
+   */
+  get party(): { seats: Record<string, number>; leader: string | null } | null {
+    const bots = this.settings.soloParty;
+    if (!bots?.length || !this.runner) return null;
+    if (!this.partySeats) this.partySeats = { seats: { [HUMAN]: 0, ...Object.fromEntries(bots.map((_, i) => [`bot${i}`, i + 1])) }, leader: HUMAN };
+    return this.partySeats;
+  }
+  private partySeats: { seats: Record<string, number>; leader: string | null } | null = null;
   players: LobbyPlayer[] = [];
   readonly looks = new Map<string, ItemLook>();
   readonly fillAt: number | null = null;
@@ -802,10 +813,15 @@ export class SoloMatch implements GameView {
       raidSide: this.raidSide,
       // (The hippo gardener's seeds: this device's time while the page is in view.)
       clock: gardenClock,
-      // Boss alone is just you against the boss; a Solo raid has bots in the crowd.
+      // Boss alone is just you against the boss; a Solo raid has bots in the crowd; solo's party, the bots you brought, each at the
+      // rating its slider set (SOLO_PARTY).
       entrants: [
         { id: HUMAN, name: this.playerName, isBot: false, practice: this.practice },
-        ...(this.settings.raid && !this.raidBots ? [] : botRoster(this.rng, this.settings.lobbySize - 1, this.settings)),
+        ...(this.settings.soloParty
+          ? this.settings.soloParty.map((b, i) => ({ id: `bot${i}`, name: b.name, isBot: true, skill: botSkillForRating(b.rating) }))
+          : this.settings.raid && !this.raidBots
+            ? []
+            : botRoster(this.rng, this.settings.lobbySize - 1, this.settings)),
       ],
     });
     this.runner.forceLastStand = this.forceLastStand;

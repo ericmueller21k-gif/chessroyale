@@ -29,7 +29,7 @@ import {
   BOSS_CLOCK,
   BOSS_CRATE_PRICE,
   BOSS_DIFFICULTY,
-  BOSS_PARTY,
+  SOLO_PARTY,
   BOSS_ROSTER,
   CRATES,
   CRATE_BONUS,
@@ -54,6 +54,7 @@ import {
   TIMEOUT_MOVE,
   BOSS_POWERS,
   ITEM_COLORS,
+  ownColorsLine,
   GUEST,
   LEAVES,
   LEAVING,
@@ -105,7 +106,7 @@ export interface HandbookSources {
   squads: SquadsSettings;
   roster: readonly BossDef[];
   bossClock: typeof BOSS_CLOCK;
-  bossParty: { max: number };
+  soloParty: { bots: number };
   difficulty: readonly { label: string }[];
   crates: readonly CrateDef[];
   /** Every boss crate's strip and riders (they share one template: core's bossCrate), and its boss ride's colors (Dec 5). */
@@ -132,7 +133,7 @@ export interface HandbookSources {
    * The crates and the bundle the Shop sells for coins (Dec 13): their prices as the cards show them and the server charges them (core's
    * offerPrice), and what the Boss Crate and the bundle give with their odds, in the words their buy pop-ups show (core's offerLine).
    */
-  shopCrates: { winter: number; beta: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
+  shopCrates: { winter: number; beta: number; spring: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
   /** The quiet around an ultimate (BOSS_POWERS.ultQuiet): no other power of a boss's the turn before, during, and after it. */
@@ -153,7 +154,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   ultQuiet: BOSS_POWERS.ultQuiet,
   roster: BOSS_ROSTER,
   bossClock: BOSS_CLOCK,
-  bossParty: BOSS_PARTY,
+  soloParty: SOLO_PARTY,
   difficulty: BOSS_DIFFICULTY,
   crates: CRATES,
   bossCrate: BOSS_CRATES[0]!,
@@ -174,6 +175,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   shopCrates: {
     winter: offerPrice("gift"),
     beta: offerPrice("beta"),
+    spring: offerPrice("spring"),
     boss: offerPrice("boss"),
     bundle: offerPrice("bundle"),
     bossLine: offerLine("boss"),
@@ -385,7 +387,7 @@ function bosses(src: HandbookSources): HandbookSection {
     id: "bosses",
     title: "Bosses",
     body: `
-**Pick a boss and a difficulty, then tap START.** You play every move on a ${clock} clock, and you can bring up to ${n(src.bossParty.max - 1, "friend")} to fight it with you.
+**Pick a boss and a difficulty, then tap START.** You play every move on a ${clock} clock. You can bring up to ${n(src.soloParty.bots, "bot")} to fight with you and set how strong each one is. To play with friends, use the Battle Tower in Chess Town.
 
 ### Powers {#powers}
 - Each boss uses a passive power every few turns, and its ultimate when its rage meter fills. The meter fills faster when the boss loses pieces.
@@ -467,7 +469,12 @@ function crates(src: HandbookSources): HandbookSection {
   const bp = src.bossCratePrice;
   // (The Shop's crates for coins, Dec 13: each price, and the Boss Crate's and the bundle's odds as their pop-ups say them.)
   const S = src.shopCrates;
-  const series = S.winter === S.beta ? `A Winter Crate or a Beta Crate costs ${n(S.winter, "coin")}` : `A Winter Crate costs ${n(S.winter, "coin")} and a Beta Crate ${n(S.beta, "coin")}`;
+  const series =
+    S.winter === S.beta && S.beta === S.spring
+      ? `A Winter Crate, a Beta Crate or a Spring Crate costs ${n(S.winter, "coin")}`
+      : `A Winter Crate costs ${n(S.winter, "coin")}, a Beta Crate ${n(S.beta, "coin")} and a Spring Crate ${n(S.spring, "coin")}`;
+  // (Crates whose items are their own, Dec 17: the Spring Crate; and its Carrot Sword's own color odds.)
+  const only = src.crates.filter((c) => c.only).map((c) => `**The ${c.name.split(" · ")[0]}'s items** come from no other crate.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}`);
   // (The Mythic Crate: each item's share of its one spin, by tier, and its own prize's.)
   const my = src.mythicCrate;
   const myOdds = fischerOdds(my);
@@ -499,7 +506,7 @@ ${stripRows}
 **Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each as likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each as likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
-
+${only.map((line) => `\n${line}\n`).join("")}
 **Bonus crates:** ${bonusOddsLine(src.crateBonus)}
 
 | Color | Chance |
@@ -530,7 +537,7 @@ function xp(src: HandbookSources): HandbookSection {
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
 - **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
-- **Games against bots, boss battles you fight alone and Battle Tower floors earn XP, your daily crate and up to ${num(SOLO_PAY.coinsPerDay)} coins a day, but no boss tokens.** The same goes for boss battles with only your friends and boss raids nobody else joins, and all of these games share those ${num(SOLO_PAY.coinsPerDay)} coins.
+- **Games against bots, boss battles you fight alone or with bots and Battle Tower floors earn XP, your daily crate and up to ${num(SOLO_PAY.coinsPerDay)} coins a day, but no boss tokens.** The same goes for boss raids nobody else joins, and all of these games share those ${num(SOLO_PAY.coinsPerDay)} coins.
 - **A level you reach in one of these games** gives its rewards in a later game that earns full coins, like a 50 v 50 or a 1 v 1. Each of those games gives the rewards of up to ${num(SOLO_PAY.waitingPerGame)} of these levels. A streak day's key or boss crate waits the same way.
 - **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
 `,

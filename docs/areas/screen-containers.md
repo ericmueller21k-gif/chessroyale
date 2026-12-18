@@ -40,7 +40,7 @@ in CSS px at 390 × 844 (phone), 768 × 1024 (tablet) and 1366 × 768 (laptop).
 
 | Container | Phone and tablet | Computer |
 | --- | --- | --- |
-| Top line, the squads strip (each squad's chip and clock), the mini boards | stacked at the top (36, 29, 54 tall) | the right column's top; at 900 to 1099 px the strip over the panel (from 1100 the standings' column) |
+| Top line, the squads strip (each squad's chip and clock), the mini boards | stacked at the top (36, 29, 54 tall) | the right column's top; at 900 to 1099 px the strip over the panel; from 1100 the strip under the tiny boards, and where the window is the height plus 684 px wide the standings' column in its place |
 | Status row (the board's number at the left, the words centered, the watchers at the right) | over the board, 20 tall | over the board, 40 tall |
 | Board, then the clock line (move arrows, both squads' clocks, the free pill) | the middle | the middle |
 | Panel (your duty card, the rules line, the turn order in Relay) | under the clock line | right column |
