@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:04 UTC
+- #1507 CI red, real: three ranked specs' routeWebSocket proxies JSON.parse every server message and threw on the heartbeat's plain "pong" (ranked-tiers:67,:186; ranked-1v1:964). Director fixed (528a1059: non-JSON passes to the page unchanged); body lists the changed checks. Rerunning; merge on green 0 flaky.
+
 ## Dec 18, 03:00 UTC
 - Token maze helper DONE and archived: claude/dungeon-tokens 23551b5d. Minimap legible (light paths, cyan you, a 9-tile window framed on you, CSS transform so following repaints nothing; reveal radius 4). Minion kinds use roster ids (Jingle gingerbread-man 600, Tinsel little-snowman 700, Sprout little-reindeer 900, Holly gingerbread-man 1200, snowman 1800) with TODO(#1513) for the bossId swap. @perf phone mean 1.73 ms, p95 4.30. #1511 body updated; minimap still sent to Eric. Merge on green.
 - Running: only #1508 round 2 (xhigh, alone, per the normal caps after 03:05). Next when it reports: delta re-review of #1508.
