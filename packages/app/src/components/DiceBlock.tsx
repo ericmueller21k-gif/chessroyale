@@ -129,9 +129,9 @@ function spinAt(ms: number): { u: number; slow: number } {
   return { u: s >= 1 ? 1 : (evenMs + (slowMs / 3) * easeOut(s)) / all, slow: easeOut(s) };
 }
 
-/** The bosses with a portrait: the boss face's picture is one of them (core diceFaceBoss). */
+/** The bosses with a portrait, never a dungeon's minion: the boss face's picture is one of them (core diceFaceBoss). */
 let withFaces: string[] | null = null;
-const faceBosses = (): string[] => (withFaces ??= BOSS_ROSTER.filter((b) => !!portraitOf(b.name)).map((b) => b.id));
+const faceBosses = (): string[] => (withFaces ??= BOSS_ROSTER.filter((b) => !b.minion && !!portraitOf(b.name)).map((b) => b.id));
 
 /** A small, stable hash (FNV-1a). */
 const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);

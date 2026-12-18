@@ -266,6 +266,9 @@
  *   zapHit, bumpHit, cutHit, pageHit  square  hit<H|L><L|R> (ends empty, about 200 ms): Chandy's round, Birdie's train's bump,
  *                          the Stranger's cut and the Hidden Boss's book slammed on a king, high or low, from the left or right edge
  *                          (effects/chandy.ts, birdie.ts, stranger.ts, recluse.ts).
+ *   snowHit, crumbHit, hoofHit  square  hit<H|L><L|R> (ends empty, about 200 ms): the holiday dungeon's minions' hits on a king, high
+ *                          or low, from the left or right edge: the little snowman's snowball bursting, the gingerbread man's tag in
+ *                          a burst of crumbs, the little reindeer's gold spark (dungeon/holiday/effects.ts).
  *   lashHit        square  hit<F|B><L|R><c> (ends empty, about 200 ms): a lash of Hollow's strand landing on a king,
  *                          a forehand (high) or backhand (low, rising), from the left or right edge, in bulb color c.
  *   paintSplash    square  land<A|B|C> (a splash of paint lands over a piece: it spreads, `splat`; ends on hold's look),
@@ -601,6 +604,9 @@ export const EFFECTS: Record<EffectName, Effect> = {
   bumpHit: { ch: EFFECT_SPRITES.bumpHit, covers: "square", start: "hitHL", sounds: {} },
   cutHit: { ch: EFFECT_SPRITES.cutHit, covers: "square", start: "hitHL", sounds: {} },
   pageHit: { ch: EFFECT_SPRITES.pageHit, covers: "square", start: "hitHL", sounds: {} },
+  snowHit: { ch: EFFECT_SPRITES.snowHit, covers: "square", start: "hitHL", sounds: {} },
+  crumbHit: { ch: EFFECT_SPRITES.crumbHit, covers: "square", start: "hitHL", sounds: {} },
+  hoofHit: { ch: EFFECT_SPRITES.hoofHit, covers: "square", start: "hitHL", sounds: {} },
   // Don Dough's dough on its square (components/Zebra.tsx): it lands (`land`), proofs as its kind (`p` … `q`, loops), rises into his
   // piece (`<k>Rise`) or is squashed (`<k>Squash`). Its sounds: the plop, the swell and the oven's pop, the splat.
   zebraDough: { ch: EFFECT_SPRITES.zebraDough, covers: "square", start: "land", loop: "p", sounds: { plop: "zebraPlop", rise: "zebraRise", pop: "zebraOvenPop", squash: "zebraSquash" } },
