@@ -1876,6 +1876,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:00Z Dec 18 (director)
+- Boss-lane review of #1504/#1513 done (reviewer archived): no blockers. Folded in: #1513 ef49828b (the little snowman's line, no
+  "stood"); #1504 8b1ae4f3 (decision note: settled). Both merge on green once main is.
+- CONDITION (the review's should-fix, my call: a condition, not a code change, since nothing reaches a minion yet): the maze's
+  TODO(#1513) bossId swap (#1511's follow-up) must NOT wire `abominable-snowman` until his kit (#1517) is on main; with kit:null he'd
+  get the default Last Stand slashes (Nov 28 rule) and an icon.
+- Accepted nits, for the maze's full-lane save work: minions are listed in allPausable (an admin pausing one turns that dungeon fight
+  into a random powered boss); server accounts.ts:1376 / xp.ts:116 accept a minion id in a posted result (decide before the dungeon
+  saves results). #1511 should bring a key-size sheet and an e2e smoke of a minion battle once minions are wired.
+
 ## 04:50Z Dec 18 (director)
 - #1509 green 1452/0/1: flaky boss-powers.spec.ts:158 (desktop, FREEZE! banner not in 30 s, passed on retry). In #1509's scope by
   path, but my call: #1509 changes which line is said (said.ts notTwice, useMomentSpeech), never when a power fires or its banner
