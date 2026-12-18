@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 00:55Z
+- #1500 Claus fixes in (head 4c46049a): S1-S3, N1-N3; body updated; fix helper archived. Full lane: queue a delta re-review (fresh helper, xhigh, diff 5dc49a0..4c46049a) once the #1503 review frees a slot (one xhigh at a time). Then merge on the full suite's green.
+
 ## Dec 18 00:50Z
 - Merged #1494 (Holiday Dungeon brief), 0 flaky.
 - #1488 is red alone (turn order 5 rows at 428x746); #1498 holds all its work plus the fix (46dc84d). Merge #1498 on green, then close #1488 as carried by #1498.
