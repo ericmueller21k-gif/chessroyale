@@ -9,7 +9,7 @@
  * handful of numbers. The cane hand (his right, on our left) always grips the cane; the other arm is free.
  */
 import { canvas, ellipse, inEllipse, roundLight, shade, toGrid, type Canvas } from "./paint.ts";
-import { lazyAnim, lazyParts, lazyTable, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim, lazyParts, lazyTable, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
 
@@ -768,7 +768,7 @@ export const GINGERBREAD: Character = {
   palette: GINGER_PALETTE,
   halo: "#2c2622",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, freezeCast, blizzard },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), freezeCast, blizzard },
 };
 
 /** The part of him a portrait shows (head, bow tie and the cane's hook), in frame pixels. */

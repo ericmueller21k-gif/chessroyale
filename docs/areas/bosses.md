@@ -37,6 +37,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   straight and spins on (ends in his idle's pose). `victory` (he beat you), once: the loop overhead, his other fist pumping, two laughing
   hops with his hat bouncing (`pigLaugh`, `pigJingle` as he lands), a spur stomp (`pigStomp`); then `victoryLoop` runs the same frames on, silent. Both inside his resting box (SIDE_REACH,
   the bar's fit), so his size is unchanged on every screen; the taunt is no longer his victory.
+- **Wrangler's move (Dec 18; [2026-12-18-wrangler-move.md](../decisions/2026-12-18-wrangler-move.md)):** `move` (his move): he leans toward
+  the board and pumps his coil fist twice, a spur clicked down with a glint (`pigJingle`), then spins on into his idle (about 0.7 s). He
+  used to stand in his idle as he moved. Inside his resting box, so his size is unchanged; his other animations are pixel for pixel as before.
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,
   "START!" done) until it's decided (`boss.result`; then a 1.5 s fade, `MUSIC.endFadeMs`, and nothing on the result screen); solo,
@@ -883,7 +886,7 @@ below):
   docs/decisions/2026-10-24-boss-bar-same.md): one bar, 99 px tall, and one figure box (58 px wide, the bar's content tall) for
   every boss, its feet on one baseline. **Each boss as tall as the bar** (Eric, Nov 12: "every boss as tall as their container… the
   height, minus a few pixels… just shove over his name and stuff"; docs/decisions/2026-11-12-boss-card-height.md): `barScale` (kits.ts)
-  is the largest hundredth at which every frame it rests in (its loops but the victory, the last frame of each one-shot) reaches no
+  is the largest hundredth at which every frame it rests in (its loops but the victory and its `victoryLoop`, the last frame of each one-shot) reaches no
   higher than `BAR_TOP_GAP` (3 px) under the bar's top, in its own proportions; `barShift`, the least sideways shift that keeps it 2 px
   inside the bar's left edge; `barName`, the least move right of the name column that keeps it 2 px clear. All three are measured from
   the art (`packages/app/test/bar-fit.ts`; `npx tsx scripts/bar-fit.ts` prints them after a change to a drawing or to the gap).
@@ -930,7 +933,11 @@ below):
 - **Same for everyone online:** what a boss does and says on screen comes only from the shared match state
   (`boss-beats.ts`): one-shot animations play once per moment from when the device first saw it, loops run by the
   clock, lines are picked by a hash of the moment. No new protocol for a boss's looks (Hollow's `lights`, a field of
-  his view, is the one exception: below).
+  his view, is the one exception: below). **A victory's sounds play once (Dec 17):** every `victory` is a one-shot with its cues
+  (sprite.ts `cuedOnce`), its kit resting in `loops.victory: "victoryLoop"`, the same frames looping silent (`silentLoop`); a loop with cues
+  replayed them, and a haptic, every cycle. A kit's own loop after its beat's one-shot (`victoryLoop`, a `defeatLoop`) counts its phase from
+  the one-shot's end, so it starts at frame 0 with no jump; idle and the other loops keep the clock's. Guards: boss-character.test.ts, every
+  kit. [decision](../decisions/2026-12-17-silent-victory-loops.md)
 - **Hollow's ten bulbs in Boss alone** (Eric, Nov 5; [decision](../decisions/2026-11-05-hollow-bulbs.md)): his strand of ten
   (`lifeStrand`, his lights' colors) in the boss bar's free room (`HOLLOW_UI.barProp`); a wrong move into the dark puts one
   out (`out<n>`, `hollowFizz`), the dock says "Bulb out · 9 left" and he taunts (`HOLLOW_LINES.misplay`, `hollowTaunt`, also in a
