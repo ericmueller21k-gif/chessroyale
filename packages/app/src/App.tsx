@@ -2054,7 +2054,7 @@ export function App() {
           moveClockSeconds: 24 * 3600,
           moveClockSteps: [],
         }, false, false);
-        m.maiaFrom = maia.from;
+        m.shareMaia(maia);
         return soloBoard(m);
       },
       () => maia.close(),

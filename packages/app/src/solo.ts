@@ -22,7 +22,7 @@ import { steadyBots } from "./first-games.ts";
 import { crumb } from "./problems.ts";
 import { engineMoveAllowed, isAdmin, maiaAllowed, soloBrain, winFormAllowed } from "./boss-brain.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
-import { MaiaGate, type GateEnd } from "./maia-gate.ts";
+import { MaiaGate, sharedMaia as shareOne, type GateEnd, type MaiaSource } from "./maia-gate.ts";
 import { testParams, timingOnDevice } from "./test-switches.ts";
 import { gardenClock, setGardenSource } from "./garden-clock.ts";
 import { chunk } from "./stale.ts";
@@ -74,26 +74,14 @@ export function boardView(b: BoardState): BoardView {
   return netBoard(b, true);
 }
 
+/** One Maia for a two-board match's boards (two-boards.ts, Dec 17; maia-gate.ts sharedMaia): each board takes it with shareMaia. */
+export const sharedMaia = () => shareOne((after) => startMaia(BOSS_BRAIN.loadTimeoutMs, after));
+
 /**
  * You against bots, entirely in the browser (Solo; and Boss alone, you against the boss). Drives the shared
  * MatchRunner round by round. Solo starts on the queue screen: you in seat 1, then the bots who'll play pop into their
  * seats (`fill`), then the match.
  */
-/**
- * One Maia for a two-board match's boards (two-boards.ts, Dec 17): started by the first board that asks (SoloMatch.maiaFrom), answering
- * every board in turn (its requests queue), closed by the match when it ends, never by a board.
- */
-export function sharedMaia(): { from: (after?: Promise<unknown>) => HumanUciEngine | null; close: () => void } {
-  let engine: HumanUciEngine | null = null;
-  return {
-    from: (after) => (engine ??= startMaia(BOSS_BRAIN.loadTimeoutMs, after)),
-    close: () => {
-      engine?.close();
-      engine = null;
-    },
-  };
-}
-
 export class SoloMatch implements GameView {
   phase: Phase = { kind: "loading" };
   /** Solo games never count for your ranking (all bots, and no server sees them). */
@@ -937,10 +925,11 @@ export class SoloMatch implements GameView {
   /** Maia's worker, when the boss plays with the Maia brain (BOSS_BRAIN); closed after the battle. */
   private maia: HumanUciEngine | null = null;
   /**
-   * A two-board match's one Maia (two-boards.ts, Dec 17): set, this board's boss plays on the worker it gives (one for every board, so a
-   * phone never holds two), and the board never closes it; the match does, at its end. Unset (every other battle), its own worker.
+   * A two-board match's one Maia (two-boards.ts, Dec 17; maia-gate.ts sharedMaia): set (shareMaia), this board's boss plays on the
+   * worker it gives (one for every board, so a phone never holds two), and the board releases it rather than closing it. Unset (every
+   * other battle), its own worker.
    */
-  maiaFrom: ((after?: Promise<unknown>) => HumanUciEngine | null) | null = null;
+  private maiaFrom: MaiaSource | null = null;
   /** The admins' debug line is on. */
   private brainShown = false;
   /** The battle's Maia brain, when it has one (the admins' line, while Maia's worker isn't started yet). */
@@ -972,7 +961,7 @@ export class SoloMatch implements GameView {
     prefetchMaia();
     const gate = new MaiaGate({
       start: (after) => {
-        const engine = this.maiaFrom ? this.maiaFrom(after) : startMaia(BOSS_BRAIN.loadTimeoutMs, after);
+        const engine = this.maiaFrom ? this.maiaFrom.from(after) : startMaia(BOSS_BRAIN.loadTimeoutMs, after);
         this.maia = engine;
         this.runner.humanBrain = engine ? { ...brain, engine } : null;
         return engine;
@@ -1023,8 +1012,9 @@ export class SoloMatch implements GameView {
   private freeBrain() {
     this.gate?.stop();
     this.gate = null;
-    // (A two-board match's shared Maia is the match's to close: maiaFrom.)
-    if (!this.maiaFrom) this.maia?.close();
+    // (A two-board match's shared Maia: released, closed once no board uses it.)
+    if (this.maiaFrom) this.maiaFrom.release();
+    else this.maia?.close();
     this.maia = null;
     this.brainPlan = null;
     if (this.runner) this.runner.humanBrain = null;
@@ -1033,10 +1023,29 @@ export class SoloMatch implements GameView {
   /** This device's Stockfish didn't answer again beside Maia (short of memory): Maia goes, the battle plays on Stockfish. */
   private dropBrain() {
     if (!this.maia) return;
+    // (A shared Maia closes for every board, so its memory is freed: the others play on Stockfish too, sharedMaia.)
+    this.maiaFrom?.drop();
     this.freeBrain();
     this.brainDropped = true;
     this.emit();
   }
+  /** A two-board match's boards share one Maia (maia-gate.ts sharedMaia): this board's boss plays on it. Set before start. */
+  shareMaia(shared: { board: (onDrop: () => void) => MaiaSource }): void {
+    this.maiaFrom = shared.board(() => this.sharedDropped());
+  }
+
+  /**
+   * Another board dropped the shared Maia (its dropBrain): this board's boss plays on Stockfish from now. A loading step still under way
+   * isn't stopped: its worker closed, it ends by itself and the battle begins.
+   */
+  private sharedDropped() {
+    if (!this.maia) return;
+    this.maia = null;
+    if (this.runner) this.runner.humanBrain = null;
+    this.brainDropped = true;
+    this.emit();
+  }
+
 
   /** Testing, admins: what the boss's brain did with its last move ("Maia 1450 · no guard · Maia's #1 · 120 ms"). */
   get brainLine(): string | null {
