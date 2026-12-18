@@ -64,7 +64,7 @@ export function TwoBoardsScreen({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: (
           <BossDock
             match={dockMatch}
             side={side}
-            canCall={!tb.result && tb.kingReady(now)}
+            canCall={!tb.result && tb.kingReady(false, now)}
             clock={tb.result ? undefined : tb.clockRun()}
             status={<span class={`dock-line${picking ? " tb-ask" : ""}`}>{status}</span>}
             // (A phone's strip, as in Boss alone, so your pawn stands beside the God King; it holds no move list: which board's would it be?)
@@ -163,7 +163,7 @@ function BoardRow({ tb, i, game, size, waiting }: { tb: TwoBoardMatch; i: number
   const side = boss?.crowdSide ?? "w";
   const shown = boardShown(game, now);
   const outcome = tb.outcomes[i];
-  const glow = !!tb.pick && tb.canTakeKing(i, now);
+  const glow = !!tb.pick && tb.canTakeKing(i, tb.pick.strike, now);
   // (The moves the board takes: a boss's power may limit them, as in his own battle: the runner's crowdAllowed.)
   const moves = waiting ? ((game as { runner?: { crowdAllowed(): readonly string[] | null } }).runner?.crowdAllowed() ?? undefined) : undefined;
   const state = outcome ? L[outcome] : waiting ? L.yourMove : game.phase.kind === "boss" && !game.phase.intro ? L.thinking : "";
@@ -180,7 +180,8 @@ function BoardRow({ tb, i, game, size, waiting }: { tb: TwoBoardMatch; i: number
           fen={shown.fen}
           orientation={side === "w" ? "white" : "black"}
           lastMove={shown.last}
-          interactive={waiting && shown.live && !tb.pick}
+          // (Not once your clock reads 0, in the moment before its timer ends the match: a move then loses on time all the same.)
+          interactive={waiting && shown.live && !tb.pick && tb.bankLeft(now) > 0}
           moves={moves}
           onMove={(uci) => game.submit(uci)}
           premove={{ key: seatKey(game, boardId, side), side, watch: !!tb.pick || !!outcome }}
@@ -228,7 +229,8 @@ function ResultCard({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: () => void })
 /**
  * The dock's view of the match: the first board's game, with the match's shared parts in its place (a Proxy, so every other read is the
  * game's own, its methods called on it): the God King's call asks which board (TwoBoardMatch.callKing), his crowns are the pool, he's
- * never "called already" (each board knows its own: canTakeKing), and the clock's increment is the match's (its "+10").
+ * never "called already" (each board knows its own: canTakeKing), his Strike row is greyed ("Already struck.") only when no board can
+ * take a strike (the boss's `staggerNext` stands for that), and the clock's increment is the match's (its "+10").
  */
 function dockView(tb: TwoBoardMatch, game: GameView): GameView {
   return new Proxy(game, {
@@ -237,7 +239,7 @@ function dockView(tb: TwoBoardMatch, game: GameView): GameView {
       if (k === "kingCalled") return false;
       if (k === "boss") {
         const b = t.boss;
-        return b ? { ...b, kingCharges: tb.kingCharges } : b;
+        return b ? { ...b, kingCharges: tb.kingCharges, staggerNext: !tb.kingReady(true) } : b;
       }
       if (k === "settings") return { ...t.settings, bossClock: true, timeIncrementSeconds: tb.incrementSeconds };
       const v = Reflect.get(t, k, t);

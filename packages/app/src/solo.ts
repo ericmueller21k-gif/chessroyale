@@ -1081,6 +1081,18 @@ export class SoloMatch implements GameView {
    * phase 1; the dock has him mock it, and your move goes on (its clock too). In phase 2 the God King can't be called: he stays
    * in his place, greyed (Eric, Nov 14).
    */
+  /**
+   * The God King's command (`strike`: his Strike) would be taken on this board now: the tests callKing, callStrike and the runner's
+   * callStrike make (a charge, not called already, his help not blocked, not while Dash's fake move or stall beat holds the board; a
+   * strike: the boss not struck already, none called this turn). A two-board match's board pick glows only where it holds.
+   */
+  kingCan(strike = false, now = Date.now()): boolean {
+    const p = this.phase;
+    const b = this.runner?.boss;
+    if (p.kind !== "play" || !b?.kingCharges || this.kingCalled || kingHelpBlocked(b) || bossRules(b)?.blocksKing) return false;
+    if (!strike) return !this.stallHolding(now);
+    return !p.strike?.mine && !b.staggerNext && now >= this.playStartedAt - 300 && !this.stallBeatOn(now);
+  }
   callKing(strike = false) {
     if (kingHelpBlocked(this.runner?.boss)) {
       if (this.phase.kind === "play" && this.runner.kingTried()) this.emit();

@@ -8,6 +8,8 @@ class FakeBoard implements BoardGame {
   phase = { kind: "loading" } as Phase;
   decided: { bossResult?: "crowd" | "boss" | "draw" } | null = null;
   kingCalled = false;
+  /** Its boss struck already (the runner's staggerNext): no strike here until it clears. */
+  struck = false;
   charges: number | null = null;
   calls: boolean[] = [];
   disposed = false;
@@ -23,10 +25,10 @@ class FakeBoard implements BoardGame {
     this.yourTurn();
   }
   /** Your move begins here (its clock at once, or `delay` ms on). */
-  yourTurn(delay = 0, strike?: { at: number; until: number }) {
+  yourTurn(delay = 0, strike?: { at: number; until: number }, stall?: { at: number; until: number }) {
     this.kingCalled = false;
     const now = Date.now();
-    this.phase = { kind: "play", board: { id: this.id, ply: this.ply } as never, startsAt: now + delay, deadline: now + 86_400_000, allowedMs: 86_400_000, ...(strike ? { strike: { calls: 1, needed: 1, mine: true, ...strike } } : {}) } as Phase;
+    this.phase = { kind: "play", board: { id: this.id, ply: this.ply } as never, startsAt: now + delay, deadline: now + 86_400_000, allowedMs: 86_400_000, ...(strike ? { strike: { calls: 1, needed: 1, mine: true, ...strike } } : {}), ...(stall ? { stall: { beat: "slam", ...stall } } : {}) } as Phase;
     this.emit();
   }
   /** Your move went in: the boss thinks. */
@@ -39,9 +41,13 @@ class FakeBoard implements BoardGame {
     this.decided = { bossResult: r };
     this.emit();
   }
+  kingCan(strike: boolean) {
+    return !(strike && this.struck);
+  }
   callKing(strike = false) {
     this.calls.push(strike);
     this.kingCalled = true;
+    if (strike) this.struck = true;
     this.charges = (this.charges ?? 0) - 1;
     this.moved();
   }
@@ -86,11 +92,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("your one clock", () => {
-  it("starts full with the increment for each board's first move, and runs at normal speed while both boards wait", () => {
+  it("starts at the bank it shows (no increment for each board's first move), and runs at normal speed while both boards wait", () => {
     const { m } = match();
-    expect(m.bankLeft()).toBe(BANK + 2 * INC);
+    expect(m.bankLeft()).toBe(BANK);
     vi.advanceTimersByTime(30 * SEC);
-    expect(m.bankLeft()).toBe(BANK + 2 * INC - 30 * SEC);
+    expect(m.bankLeft()).toBe(BANK - 30 * SEC);
   });
 
   it("runs while one board waits, and stands still while none does", () => {
@@ -98,10 +104,10 @@ describe("your one clock", () => {
     const [a, b] = boards();
     a.moved();
     vi.advanceTimersByTime(10 * SEC);
-    expect(m.bankLeft()).toBe(BANK + 2 * INC - 10 * SEC);
+    expect(m.bankLeft()).toBe(BANK - 10 * SEC);
     b.moved();
     vi.advanceTimersByTime(60 * SEC);
-    expect(m.bankLeft()).toBe(BANK + 2 * INC - 10 * SEC);
+    expect(m.bankLeft()).toBe(BANK - 10 * SEC);
     expect(m.clockRun()).toBeUndefined();
   });
 
@@ -138,10 +144,36 @@ describe("your one clock", () => {
     expect(m.bankLeft()).toBe(held - SEC);
   });
 
+  it("doesn't run during Dash's stall beat on a board (his skit holds its move clock)", () => {
+    const { m, boards } = match();
+    const [a, b] = boards();
+    b.moved();
+    a.moved();
+    const now = Date.now();
+    a.yourTurn(0, undefined, { at: now, until: now + 2 * SEC });
+    const held = m.bankLeft();
+    vi.advanceTimersByTime(2 * SEC);
+    expect(m.bankLeft()).toBe(held);
+    vi.advanceTimersByTime(SEC);
+    expect(m.bankLeft()).toBe(held - SEC);
+  });
+
+  it("a move that comes after the clock ran out, before its timer fired (a woken phone), loses on time: no increment brings it back", () => {
+    const results: TwoBoardResult[] = [];
+    const { m, boards } = match((r) => results.push(r));
+    const [a] = boards();
+    // (Time passes with no timer firing, as on a phone asleep.)
+    vi.setSystemTime(Date.now() + BANK + 5 * SEC);
+    a.moved();
+    a.yourTurn();
+    expect(m.result).toMatchObject({ won: false, end: "time" });
+    expect(results).toHaveLength(1);
+  });
+
   it("running out loses the match and stops every board", () => {
     const results: TwoBoardResult[] = [];
     const { m, boards, stops } = match((r) => results.push(r));
-    vi.advanceTimersByTime(BANK + 2 * INC + 100);
+    vi.advanceTimersByTime(BANK + 100);
     expect(m.result).toEqual({ won: false, end: "time", board: null, boards: [null, null] });
     expect(results).toHaveLength(1);
     expect(boards().every((b) => b.disposed)).toBe(true);
@@ -191,6 +223,26 @@ describe("the God King", () => {
     a.setKingCharges(0);
     a.emit();
     m.callKing();
+    expect(m.pick).toBeNull();
+  });
+
+  it("a strike glows only where it would be taken: a board whose boss is struck already isn't offered; none left, the Strike isn't picked", () => {
+    const { m, boards } = match();
+    const [a, b] = boards();
+    b.struck = true;
+    expect(m.canTakeKing(1, true)).toBe(false);
+    expect(m.canTakeKing(1, false)).toBe(true);
+    expect(m.canTakeKing(0, true)).toBe(true);
+    m.callKing(true);
+    m.pickBoard(1);
+    expect(b.calls).toEqual([]);
+    m.pickBoard(0);
+    expect(a.calls).toEqual([true]);
+    a.yourTurn();
+    // (Both struck: no strike anywhere, his move still.)
+    expect(m.kingReady(true)).toBe(false);
+    expect(m.kingReady(false)).toBe(true);
+    m.callKing(true);
     expect(m.pick).toBeNull();
   });
 
@@ -247,7 +299,7 @@ describe("the result", () => {
     expect(first.every((b) => b.disposed)).toBe(true);
     expect(m.round).toBe(2);
     expect(m.result).toBeNull();
-    expect(m.bankLeft()).toBe(BANK + 2 * INC);
+    expect(m.bankLeft()).toBe(BANK);
     expect(m.kingCharges).toBe(3);
   });
 

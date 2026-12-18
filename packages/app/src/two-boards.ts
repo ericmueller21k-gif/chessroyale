@@ -72,6 +72,8 @@ export interface BoardGame {
   subscribe(fn: () => void): () => void;
   start(): void;
   callKing(strike?: boolean): void;
+  /** His command (`strike`: his Strike) would be taken here now (SoloMatch.kingCan: the same tests the board and its runner make). */
+  kingCan(strike: boolean, now: number): boolean;
   dispose(): void;
   /** The God King's charges on this board (null before its boss is there). */
   kingCharges(): number | null;
@@ -191,14 +193,13 @@ export class TwoBoardMatch {
 
   /**
    * Board `i` waits for your move at `now`: your turn there, its clock started, not while the God King strikes there (nothing he does
-   * costs you time), and the match not over.
+   * costs you time) nor during Dash's stall beat there (his skit holds a board's move clock), and the match not over.
    */
   waiting(i: number, now = Date.now()): boolean {
     const p = this.boards[i]?.phase;
     if (!p || p.kind !== "play" || this.result || this.outcomes[i]) return false;
     if (now < p.startsAt) return false;
-    const s = p.strike;
-    return !(s?.at !== undefined && s.until !== undefined && now >= s.at && now < s.until);
+    return ![p.strike, p.stall].some((w) => w?.at !== undefined && w.until !== undefined && now >= w.at && now < w.until);
   }
 
   // ---------------- The God King ----------------
@@ -208,20 +209,23 @@ export class TwoBoardMatch {
     return this.charges ?? 0;
   }
 
-  /** He can act on board `i` now: your move there, a charge left, and none called there already. */
-  canTakeKing(i: number, now = Date.now()): boolean {
+  /**
+   * His command (`strike`: his Strike) would be taken on board `i` now: your move there, a charge left, and the board's own tests
+   * (BoardGame.kingCan: none called there already; a strike: its boss not struck already), so a board glows only where it holds.
+   */
+  canTakeKing(i: number, strike = false, now = Date.now()): boolean {
     const b = this.boards[i];
-    return !!b && (this.charges ?? 0) > 0 && !b.kingCalled && this.waiting(i, now);
+    return !!b && (this.charges ?? 0) > 0 && !b.kingCalled && this.waiting(i, now) && b.kingCan(strike, now);
   }
 
-  /** A board he can act on now (his menu opens while there's one). */
-  kingReady(now = Date.now()): boolean {
-    return this.boards.some((_, i) => this.canTakeKing(i, now));
+  /** A board his command (`strike`: his Strike) can go to now (his menu opens while his move can; its Strike row is live while a strike can). */
+  kingReady(strike = false, now = Date.now()): boolean {
+    return this.boards.some((_, i) => this.canTakeKing(i, strike, now));
   }
 
   /** His command picked from his menu: the boards he can act on glow until you tap one (pickBoard) or anywhere else (cancelPick). */
   callKing(strike = false): void {
-    if (!this.kingReady()) return;
+    if (!this.kingReady(strike)) return;
     this.pick = { strike, at: Date.now() };
     this.emit();
   }
@@ -229,7 +233,7 @@ export class TwoBoardMatch {
   /** Board `i` tapped while you pick one: his command goes there (a board he can't act on now: nothing, the pick stays). */
   pickBoard(i: number): void {
     const p = this.pick;
-    if (!p || !this.canTakeKing(i)) return;
+    if (!p || !this.canTakeKing(i, p.strike)) return;
     this.pick = null;
     this.boards[i]!.callKing(p.strike);
     this.update();
@@ -248,6 +252,8 @@ export class TwoBoardMatch {
   private update(): void {
     if (this.result) return this.emit();
     const now = Date.now();
+    // (Your clock ran out before this news came (a late timer, a woken phone): a loss on time, whatever came after it.)
+    if (this.run && now >= this.run.deadline) return this.finish({ won: false, end: "time", board: null, boards: [...this.outcomes] });
     // (His charges: a charge spent on one board is spent on every board.)
     const known = this.boards.map((b) => b.kingCharges()).filter((n): n is number => n !== null);
     if (known.length) {
@@ -269,14 +275,14 @@ export class TwoBoardMatch {
     if (this.outcomes.every((o) => o !== null)) return this.finish({ won: true, end: "won", board: null, boards: [...this.outcomes] });
     this.tick(now);
     // (The pick ends by itself once no board can take him: its move went in, its clock ran out.)
-    if (this.pick && !this.kingReady(now)) this.pick = null;
+    if (this.pick && !this.kingReady(this.pick.strike, now)) this.pick = null;
     this.emit();
   }
 
   /**
-   * Your clock brought up to `now`: the increment for each move of yours that began since (once a move), then it runs while any board
-   * waits for you and stands still otherwise. Its timer is set for when it runs out or when a God King's strike ends (a board waiting
-   * again).
+   * Your clock brought up to `now`: the increment for each move of yours that began since (once a move; not a board's first move, so
+   * the match starts at the bank it shows), then it runs while any board waits for you and stands still otherwise. Its timer is set for
+   * when it runs out or when a God King's strike or Dash's stall beat ends (a board waiting again).
    */
   private tick(now: number): void {
     const inc = this.clock.incrementSeconds * 1000;
@@ -287,7 +293,9 @@ export class TwoBoardMatch {
       if (p.kind !== "play") return;
       const turn = `${p.board.id}:${p.board.ply}`;
       if (this.turns[i] === turn) return;
+      const first = this.turns[i] === null;
       this.turns[i] = turn;
+      if (first) return;
       left += inc;
       added = inc > 0;
     });
@@ -298,15 +306,15 @@ export class TwoBoardMatch {
     } else if (!this.run || added) this.run = { startsAt: added ? now : now - NO_PLUS_MS, deadline: now + left };
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const next = Math.min(this.run ? this.run.deadline : Infinity, ...this.boards.map((b) => this.strikeEnd(b, now)), ...this.boards.map((b) => this.clockStart(b, now)));
+    const next = Math.min(this.run ? this.run.deadline : Infinity, ...this.boards.map((b) => this.holdEnd(b, now)), ...this.boards.map((b) => this.clockStart(b, now)));
     if (Number.isFinite(next)) this.timer = setTimeout(() => this.timeUp(), Math.max(0, next - now));
   }
 
-  /** When a God King's strike on board `b` ends (Infinity: none running). */
-  private strikeEnd(b: BoardGame, now: number): number {
+  /** When a God King's strike or Dash's stall beat on board `b` ends (Infinity: none running). */
+  private holdEnd(b: BoardGame, now: number): number {
     const p = b.phase;
-    const s = p.kind === "play" ? p.strike : undefined;
-    return s?.until !== undefined && s.until > now ? s.until : Infinity;
+    if (p.kind !== "play") return Infinity;
+    return Math.min(...[p.strike?.until, p.stall?.until].map((u) => (u !== undefined && u > now ? u : Infinity)));
   }
 
   /** When board `b`'s turn's clock starts, if later (Infinity: none to come). */
@@ -365,6 +373,7 @@ export function soloBoard(m: SoloMatch): BoardGame {
     subscribe: (fn) => m.subscribe(fn),
     start: () => m.start(),
     callKing: (strike) => m.callKing(strike),
+    kingCan: (strike, now) => m.kingCan(strike, now),
     dispose: () => m.dispose(),
     kingCharges: () => {
       const b = m.runner?.state.boss;
