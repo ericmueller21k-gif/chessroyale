@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:42 UTC
+- Token maze fixes in: claude/dungeon-tokens 36f139e1 (tokens null by default with the limited counts as a commented line; tray tokens 44 px on phones; note 235 words; a kept run reveals the minimap around you on load). #1511 body updated with "Still to come". Sheet sent to Eric. Waiting on its TODO for the minion swap (my second message). CI queued.
+
 ## Dec 18, 02:38 UTC
 - #1508 delta re-review: no blockers, 2 should-fix. S1: a judge can drop and reconnect repeatedly, pulling a new device each time, so a colluder can cycle until its buddy is drawn. S2: stale body, no key-size sheet for UNSCORED_LINE. Brief notes/briefs/fix-1508-round2.md (Opus xhigh). QUEUED: Eric's 2-helper cap is full (maze, challenges); start it when one finishes. #1508 doesn't merge until then plus a delta.
 - Locker fix done: claude/items-locker-not-tradeable c6afc41b (body updated with the review round). Archived. Opens after #1500.
