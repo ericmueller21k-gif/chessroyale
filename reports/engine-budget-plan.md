@@ -56,8 +56,9 @@ the instance's size for as long as it's awake. Workers Paid includes 375 vCPU-mi
   a month**. Today's 3,000 is $5.40 a month at most; 6,000 is $10.80.
 - **An awake instance:** $0.057 an hour for its memory and disk, **about $41 a month awake all day**. Before launch it sleeps most of the
   day. From about 1,000 daily players a match with a person is running at almost every hour, so it stays awake, whatever the cap.
-- **`fairplay-1`:** woken by the deep re-check's cron (every 15 minutes, `perRun` 40). At its full 500 a day it's awake about 8 hours a
-  day, about $15 a month.
+- **`fairplay-1`:** woken by the deep re-check's cron (every 15 minutes, `perRun` 40) when there's work. At its full 500 a day it's awake
+  about 1 hour (13 full runs, each 2 minutes of searching and 3 idle) to about 5 hours (small runs at all 96 of the day's 15 minutes), about
+  $2 to $9 a month.
 - **The Hidden Boss:** about 1.5 cents a long fight, on `engine-1`'s CPU.
 
 ops.md suggests a $20 a month billing alert. Once players keep `engine-1` awake, it alone costs about $41 a month, and the residents' host
@@ -118,7 +119,7 @@ of the day's matches, in the US morning or afternoon. Europe's evening (18:00 to
 | 1. Pace the live checks | Before launch | A live audit or lone check goes only while the last 5 minutes' searches on every row are under 70 (70% of what one engine does in 5 minutes; a row a 5-minute slot beside the day's). Past it, it's queued for replay exactly as on a spent day. Re-checks, verdicts and solo are never paced, so they keep the instance at the peak. An hour's line would let the first half hour burst at full speed, hence 5 minutes. | Director (full lane: it changes when audits run) | None (the replays' CPU is the same either way) |
 | 1b. Mend the re-check's fallback | Before launch | When a lobby's server re-check is refused for the day, or not answered, the lobby stops sending `serverRecheck` for the rest of the match, so the host re-checks its own close calls at 700k again. This is the host path's fix (`lobby-do.ts`, `lobby.ts` `serverRechecks`). The judges' path has no device re-check while `JUDGES.deepOnDevices` is off, so its fix is the director's call. | Director (targeted lane, engine) | None |
 | 2. Raise the cap | At launch, after step 1 | `ENGINE_DAILY_SEARCHES` 3,000 → 6,000. `<day>` grows from 1,700 to 3,400, which covers 1,000 daily players' re-checks and solo (about 1,800 to 3,000). The audits' slice grows to 2,000, paced by step 1. One engine takes it: 6,000 a day is 750 in the busiest hour, 62%. | **Eric** (money) | **+$5.40** of CPU ($10.80 in all) |
-| 3. Two engines in the instance | At about 2,000 to 3,000 daily players, or when step 0 shows `<day>` spent before 18:00 UTC two days running, or the busiest hour over 840 | `EngineServer` from `standard-2` to `standard-3` (2 vCPU, 8 GiB), with `engine/server.mjs` running two single-thread Stockfish processes and handing each request to the free one (container code and a new image; no Worker routing). Step 1's line doubles to 140, and the cap goes to 12,000. At 10,000 daily players that's about 6,800 for re-checks and solo against about 2,300 to 7,700 wanted, and the busiest hour (about 1,500) is 62% of two engines. | **Eric** (money), director (code) | **+$13.70** of memory and disk on `engine-1` (and `fairplay-1`'s awake hours cost a third more, about +$5), plus $10.80 of CPU for the extra 6,000 |
+| 3. Two engines in the instance | At about 2,000 to 3,000 daily players, or when step 0 shows `<day>` spent before 18:00 UTC two days running, or the busiest hour over 840 | `EngineServer` from `standard-2` to `standard-3` (2 vCPU, 8 GiB), with `engine/server.mjs` running two single-thread Stockfish processes and handing each request to the free one (container code and a new image; no Worker routing). Step 1's line doubles to 140, and the cap goes to 12,000. At 10,000 daily players that's about 6,800 for re-checks and solo against about 2,300 to 7,700 wanted, and the busiest hour (about 1,500) is 62% of two engines. | **Eric** (money), director (code) | **+$13.70** of memory and disk on `engine-1` (and `fairplay-1`'s awake hours cost a third more, about +$1 to $3), plus $10.80 of CPU for the extra 6,000 |
 | 4. Four engines | Past about 10,000 daily players, by step 0's numbers | `standard-4` (4 vCPU, 12 GiB) with four engines, the same code as step 3. | **Eric** (money) | About +$40 over `standard-2` for `engine-1` |
 
 Things this plan rules out, and why:
@@ -138,9 +139,9 @@ Things this plan rules out, and why:
 
 | Daily players | `engine-1` awake | Its CPU | `fairplay-1` | Total a month |
 | ---: | --- | ---: | ---: | ---: |
-| 100 | part of the day (`standard-2`), about $10 to $20 | ~$3 | ~$5 | **~$18 to $28** |
-| 1,000 (step 2) | all day (`standard-2`), $41 | $10.80 | ~$15 | **~$67** |
-| 10,000 (step 3) | all day (`standard-3`), $55 | $21.60 | ~$20 | **~$97** |
+| 100 | part of the day (`standard-2`), about $10 to $20 | ~$3 | ~$1 to $3 | **~$14 to $26** |
+| 1,000 (step 2) | all day (`standard-2`), $41 | $10.80 | ~$2 to $9 | **~$54 to $61** |
+| 10,000 (step 3) | all day (`standard-3`), $55 | $21.60 | ~$3 to $12 | **~$80 to $89** |
 
 The residents' host (ops' lane: the replays, the 1 v 1 checks, the residents) is on top: $41 a month always on, plus about $18 a month of
 replay CPU at 1,000 daily players.
