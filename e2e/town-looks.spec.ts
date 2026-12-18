@@ -953,6 +953,9 @@ test("an item that plays in the town (Eric, Nov 27: \"it needs to be playing in 
   const still = await look();
   expect(still.frames, "the tube's loop: its frames").toBe(TOWN_ITEM_FRAMES.items["gift-tube"]!.n);
   expect(still.seen.filter((i) => i >= 0).length, `frames drawn standing (${still.seen.join(", ")})`).toBeGreaterThanOrEqual(3);
+  // (Its loop plays the whole cycle, so every frame drew one of its frames: all of them went up on the loading screen. Dec 17: only the
+  // one showing then did, and each other's first turn drew the still alone, which on a slow runner was most of the frames drawn.)
+  expect(still.seen, "frames drawn standing with the still alone (-1)").not.toContain(-1);
   // Walking a few squares, the loop still playing: nothing uploaded, no atlas page started again (its frames were kept on the loading screen).
   const before = await page.evaluate(() => (window as unknown as W).__townPaint());
   for (const sq of [[25, 20], [20, 20], [22, 17]] as const) {
