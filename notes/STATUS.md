@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:45Z Dec 18 (director)
+- Top-up delta re-review: B1 fixed, no blocker/should-fix; its 2 doc/comment nits folded in by me (claude/fairplay-judge-topup
+  52589949). Reviewer archived. The top-up's PR opens after #1508 merges (full-e2e, LONG=1, body on claude/fairplay-judge-topup-stills).
+- Boss-lane review of #1504 + #1513 running: session_01JuCWRuxr3Sg6Y7WokzSR7B (Opus high), brief notes/briefs/review-1504-1513.md.
+- Next xhigh (alone, after the review): the pre-existing hot alarm loop fix (see 04:20Z).
+- Green and held for main's red: #1483 #1485 #1503 #1505 #1506 #1507 #1514 #1515 #1519. #1520 still queued.
+
 ## 04:35Z Dec 18 (director)
 - #1490's clipped Leaderboard sheet also stops crowd-scoring.spec.ts:107 in CI (its ✕ under the board); #1520 covers it (body updated).
   #1508's red = profile:221, crowd-play:117, crowd-scoring:107, all #1490's; commented.
