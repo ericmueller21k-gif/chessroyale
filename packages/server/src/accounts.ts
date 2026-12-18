@@ -552,6 +552,12 @@ async function settlesWithin(run: Promise<void>, ms: number): Promise<boolean> {
   }
 }
 
+/**
+ * D1 refusing work for load ("D1 DB is overloaded", "Too many resources consumed within a 10 second window"). The schema run's
+ * fallbacks (statements one at a time) are for a refused statement, and an overloaded database only gets more work from them.
+ */
+export const d1Overloaded = (e: unknown): boolean => /overloaded|too many resources/i.test(String(e));
+
 /** The tables whose columns the schema run reads: fairplay_identities (for its key) and every table COLUMNS adds to. */
 const COLUMN_TABLES = [...new Set(["fairplay_identities", ...COLUMNS.map((c) => c.table)])];
 
@@ -563,9 +569,15 @@ const COLUMN_TABLES = [...new Set(["fairplay_identities", ...COLUMNS.map((c) => 
  * statements one at a time, as before.
  */
 async function schemaRun(sql: Sql): Promise<void> {
-  const at = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = 'schema'").catch(() => null);
+  // Only a database with no `meta` table yet is a fresh one. Any other failure (D1 overloaded) fails the request: read as "no schema"
+  // it sent every new instance's whole schema batch into a database already refusing work (staging, Dec 17: reports/load/).
+  const at = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = 'schema'").catch((e: unknown) => {
+    if (/no such table/i.test(String(e))) return null;
+    throw e;
+  });
   if (at?.value === SCHEMA_VERSION) return;
-  await sql.batch([...SCHEMA, ...LEDGER_TRIGGERS].map((s) => stmt(s))).catch(async () => {
+  await sql.batch([...SCHEMA, ...LEDGER_TRIGGERS].map((s) => stmt(s))).catch(async (e: unknown) => {
+    if (d1Overloaded(e)) throw e;
     // (The ledger's append-only triggers are a second lock beside ledger.ts's own: a database that refused them would still load.)
     await sql.batch(SCHEMA.map((s) => stmt(s)));
     for (const s of LEDGER_TRIGGERS) await sql.run(s).catch((e: unknown) => console.error(`ledger trigger not made: ${String(e)}`));
@@ -608,6 +620,7 @@ async function columnsOf(sql: Sql): Promise<Map<string, Map<string, number>>> {
   const lists = await sql.first<Record<string, string | null>>(read).then(
     (row) => COLUMN_TABLES.map((_, i) => JSON.parse(row?.[`t${i}`] ?? "[]") as [string, number][]),
     async (e: unknown) => {
+      if (d1Overloaded(e)) throw e;
       console.error(`schema: columns read a table at a time (${String(e)})`);
       const each: [string, number][][] = [];
       for (const t of COLUMN_TABLES) each.push((await sql.all<{ name: string; pk: number }>(`PRAGMA table_info(${t})`)).map((c) => [c.name, c.pk]));

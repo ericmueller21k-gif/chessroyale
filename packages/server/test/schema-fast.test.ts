@@ -12,7 +12,7 @@ import { memoryDb } from "./memory-db.ts";
 
 type Db = ReturnType<typeof memoryDb>;
 type Counts = { trips: number; statements: number };
-type Fakes = { refuse?: (sql: string) => boolean; beforeBatch?: (sqls: string[]) => void };
+type Fakes = { refuse?: (sql: string) => boolean; beforeBatch?: (sqls: string[]) => void; error?: string };
 
 /**
  * What D1 refuses that the in-memory SQLite takes (measured on the local D1, Nov 10): pragma_table_info on a table that
@@ -29,7 +29,7 @@ function countingD1(inner: D1Database, counts: Counts, fakes: Fakes = {}): D1Dat
   const check = (q: string) => {
     const no = d1Refuses(q);
     if (no) throw new Error(`D1_ERROR: ${no}`);
-    if (fakes.refuse?.(q)) throw new Error(`refused: ${q.slice(0, 60)}`);
+    if (fakes.refuse?.(q)) throw new Error(fakes.error ?? `refused: ${q.slice(0, 60)}`);
   };
   type Wrapped = { inner: D1PreparedStatement; sql: string };
   const wrap = (q: string, s: D1PreparedStatement) =>
@@ -241,6 +241,46 @@ describe("the schema run's statements: the same schema and rows as one at a time
     expect(errors).toHaveBeenCalledTimes(2); // (once a read: before the rebuild and after it)
     expect(schemaOf(db)).toEqual(schemaOf(want));
     expect(rowsOf(db)).toEqual(rowsOf(want));
+  });
+});
+
+/** What D1 answers when it throttles a database (staging, Dec 17: reports/load/staging-1000-dec.md). */
+const OVERLOADED = "D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.";
+
+describe("an overloaded D1: the schema run adds no work (the Dec 17 load test's item 1)", () => {
+  it("the version read overloaded on a current database: the request fails in that one round trip, with no schema batch", async () => {
+    const db = await current();
+    const key = {};
+    let overloaded = true;
+    const { sql, counts } = counted(db, { refuse: (q) => overloaded && q.includes("FROM meta"), error: OVERLOADED });
+    await expect(ensureSchema(sql, key)).rejects.toThrow(/overloaded/);
+    expect(counts).toEqual({ trips: 1, statements: 1 });
+    // (Once D1 answers again, the next request makes its one read.)
+    overloaded = false;
+    await ensureSchema(sql, key);
+    expect(counts.trips).toBe(2);
+  });
+
+  it("a fresh database (no meta table) still gets its schema", async () => {
+    const db = memoryDb();
+    const { sql, counts } = counted(db);
+    await ensureSchema(sql, {});
+    expect(counts.trips).toBe(4);
+    expect(versionOf(db)).toBe(schemaParts.version);
+  });
+
+  it("the schema batch overloaded: no fallback one statement at a time", async () => {
+    const db = await lessOneColumn();
+    const { sql, counts } = counted(db, { refuse: (q) => q.startsWith("CREATE TABLE"), error: OVERLOADED });
+    await expect(ensureSchema(sql, {})).rejects.toThrow(/overloaded/);
+    expect(counts.trips).toBe(2);
+  });
+
+  it("the columns read overloaded: no PRAGMA a table at a time", async () => {
+    const db = await lessOneColumn();
+    const { sql, counts } = counted(db, { refuse: (q) => q.includes("pragma_table_info"), error: OVERLOADED });
+    await expect(ensureSchema(sql, {})).rejects.toThrow(/overloaded/);
+    expect(counts.trips).toBe(3);
   });
 });
 
