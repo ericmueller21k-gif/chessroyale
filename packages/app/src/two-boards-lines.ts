@@ -34,6 +34,9 @@ export const TWO_BOARD_LINES = {
   /** The leave button in the top line, and its second tap. */
   leave: "Leave",
   leaveSure: "Leave? Tap again",
+  /** A computer's side menu, mid-match: its confirm before it leaves. */
+  leaveAsk: "Leave this match?",
+  leaveNote: "It counts as a loss.",
   /** The result. */
   resultWon: "You won both boards!",
   resultLost: (name: string) => `${name} beat you, so the match is lost.`,

@@ -127,6 +127,20 @@ test.describe("the two-board match", () => {
     expect(await phases(page)).toEqual(["play", "play"]);
   });
 
+  test("a computer's side menu leaves the match after its confirm: a loss, then the page asked for", async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "a computer's side menu: the desktop project");
+    test.setTimeout(2 * 60_000);
+    await page.goto(TB);
+    await bothYourMove(page);
+    const menu = page.getByRole("navigation", { name: "Menu" });
+    await menu.getByRole("button", { name: "Settings" }).click();
+    await expect(page.locator(".mm-confirm-note")).toHaveText(L.leaveNote);
+    await page.locator(".mm-confirm .mm-go").click();
+    await expect(menu.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page", { timeout: 10_000 });
+    await expect(page.locator(".tb-screen")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).twoBoards.result)).toMatchObject({ won: false, end: "left" });
+  });
+
   test("the clock running out loses the match", async ({ page }) => {
     test.setTimeout(2 * 60_000);
     await page.goto(`${TB}&tbclock=3&tbinc=0`);

@@ -43,6 +43,7 @@ import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
+import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, type FloorEntry } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
@@ -481,7 +482,7 @@ type AnyMatch = GameView & { dispose(): void };
 /** The pages a computer's side menu goes to from a match (each leaves the match first, App's matchPage). */
 type MatchPage = Exclude<keyof FrontNav, "signIn">;
 /** The game a computer's side menu leaves (App's sideNav): a match, a 1 v 1 duel, a Squads lobby or auto chess. */
-type SideFrom = "match" | "duel" | "squads" | "auto";
+type SideFrom = "match" | "duel" | "squads" | "auto" | "twoBoards";
 
 /** What's on screen, for error reports (problems.ts): a match's phase (a boss battle's moment too), else the page. */
 function screenOf(match: AnyMatch | null, page: string): string {
@@ -2076,12 +2077,15 @@ export function App() {
     const inc = q.has("tbinc") ? Number(q.get("tbinc")) : TWO_BOARDS.clock.incrementSeconds;
     startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}) });
   }, [config]);
-  /** Leaving a two-board match's result: its caller's way out, else home. */
-  const leaveTwoBoards = () => {
+  /**
+   * Leaving a two-board match's result: its caller's way out (onLeave), else home. `page`: a computer's side menu took you to a page of
+   * your own (twoBoardsNav), which takes the place of the caller's way out (its onResult was called as the match ended).
+   */
+  const leaveTwoBoards = (page = false) => {
     const tb = twoBoards;
     tb?.dispose();
     setTwoBoards(null);
-    tb?.options.onLeave?.();
+    if (!page) tb?.options.onLeave?.();
   };
   /**
    * Into a Battle Tower party's floor (Nov 20; tower-party.ts enterPartyFloor, the floor room's walk-in done): its match room, joined
@@ -2568,6 +2572,12 @@ export function App() {
     setShowAutoChess(false);
     history.replaceState(null, "", "/");
   };
+  // (A two-board match's: mid-match, its confirm (a loss, as its own Leave), then the page; over, the page at once.)
+  const twoBoardsNav = sideNav(
+    "twoBoards",
+    () => (twoBoards && !twoBoards.result ? { kind: "leave", note: TWO_BOARD_LINES.leaveNote, go: () => twoBoards.leave(), row: TWO_BOARD_LINES.leave, ask: TWO_BOARD_LINES.leaveAsk } : null),
+    () => leaveTwoBoards(true),
+  );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
@@ -2580,12 +2590,15 @@ export function App() {
           ? !duel || duelOver
           : s.from === "squads"
             ? !squads || !!squads.resigned
-            : !showAutoChess;
+            : s.from === "twoBoards"
+              ? !twoBoards || !!twoBoards.result
+              : !showAutoChess;
     if (!out) return;
     setSideNext(null);
     if (s.from === "match" && match) leave();
     if (s.from === "duel") leaveDuel();
     if (s.from === "squads" && squads) leaveSquads();
+    if (s.from === "twoBoards" && twoBoards) leaveTwoBoards(true);
     nav[s.page]();
   });
   const sideConfirm = sideAsk && (
@@ -2831,8 +2844,8 @@ export function App() {
   if (twoBoards)
     return (
       <>
-        <GameFrame nav={matchNav}>
-          <TwoBoardsScreen tb={twoBoards} onLeave={leaveTwoBoards} />
+        <GameFrame nav={twoBoardsNav}>
+          <TwoBoardsScreen tb={twoBoards} onLeave={() => leaveTwoBoards()} />
         </GameFrame>
         {sideConfirm}
       </>
