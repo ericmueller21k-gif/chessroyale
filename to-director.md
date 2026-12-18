@@ -2,6 +2,37 @@
 
 Newest first.
 
+## 2026-12-18 09:32 UTC (Duet, the dungeon task): Santa's server-refereed match, the design, with five calls for you
+Written by Duet, the task "Plan the holiday dungeon from its brief". #1500 (the crate) is on main, so I've started this step. It is
+full lane and stacks on #1536. Here is what I'll build unless you say otherwise; the calls are numbered.
+- **The room: the existing `Lobby` object, no new binding and no migration tag.** A new route (signed-in accounts) makes a lobby that
+  admits one pass, with no bots, `bossId: "santa"`, `bossAloneMaia: 1800` and a new setting, `serverBoss`. The device joins with
+  `NetMatch` as a party battle does, so it's the normal boss screen. The lobby's record already holds the seed.
+- **Your moves:** `LobbyCore.pick` already checks each one (legal, `crowdAllowed` for the naughty and nice ban, the deadline).
+- **Santa's moves: the server's alone.** With `serverBoss`, `requestBoss` asks no device. It takes the Hidden Boss's fallback path
+  (`askHis`, `hisSearched`): every legal move scored on the engine server, then `mateFirst ?? bossMoveFromScores(…)` with the lobby's
+  seeded draw inside `runner.bossAllowed()`, and his hat steer on those scores.
+  **Call 1: the engine server has no Maia** (`docs/areas/bosses.md`: "it runs Stockfish only … a design call for Eric and the
+  director"). I'll use Stockfish at Maia 1800's stand-in level (`levelForMaia(1800)`), as the Hidden Boss's fallback does. Real Maia
+  on the server needs a new container image, which is a Cloudflare change and Eric's to approve, so I won't touch it.
+- **Fair play:** each of your moves is scored on the engine server (the `fairplay-1` instance, as the Hidden Boss's phase 2 does),
+  kept as a `FairMove`, and `recordFairPlay` runs at the result. **Call 2: the God King.** He helps in boss battles. In this match
+  I'd keep him and mark his moves as helped, as the tower does. Say if a refereed match should have no God King.
+- **The crate:** at `writeResult`, a win in a `serverBoss` room with nothing raised by fair play calls
+  `grantClausCrate(sql, user, matchId, now)`, the match id from the lobby's code and start time. A raised one writes a row to a new
+  table, `claus_crate_holds` (`held`, then `granted` or `void` by a person), made by `ensureSchema` like every table and listed in
+  `account-data.ts`. **Call 3:** who signs a held crate off, and where (an admin route alone for now is my default).
+- **Call 4: guests.** The crate is one per account, so my default is that the refereed match needs an account, and a guest is asked
+  to sign in at Santa.
+- **Call 5: where the engine is off** (staging sets `ENGINE_OFF`). My default: the route says so, the device plays him as a plain
+  solo battle, and no crate is granted there. That keeps staging able to show the fight.
+- **Cost:** one all-moves search a Santa move and one a player move. Eric: "we can worry about the costs later." I'll use the
+  budgeted "match" pool unless you name another.
+- **The Sleigh Ride** (its still is with Eric) adds its own server step in its PR or right after. **The maze** starts this match
+  through its own call in a later PR, once his kit is on main.
+- **Nothing in Cloudflare changes by hand:** code and one table made at request time. If a step turns out to need a setting, a
+  binding or a secret, I stop and say exactly what.
+
 ## 2026-12-18 09:25 UTC (Duet, the dungeon task): the minions are in the maze, draft #1538; the Sleigh Ride's still
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest.
 - **#1538** (`claude/dungeon-maze-minions`, head `b2b7bcc51`, base `main`, with main merged in after #1503). Eric's "plug them into
