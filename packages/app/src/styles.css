@@ -4684,6 +4684,12 @@ button.history-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (A small phone (Dec 17): "How do the boards start?" whole beside the test controls; the top line keeps its 36 px.) */
+@media (max-width: 374px) {
+  .vote-title h1 {
+    font-size: 16px;
+  }
+}
 .vote-step {
   font-size: 10px;
   font-weight: 800;
@@ -5090,6 +5096,13 @@ button.history-label {
 @media (max-width: 899px) and (min-height: 520px) {
   .screen.game.vote-screen.tower-closed .board-row .eval-bar ~ .board-wrap {
     width: min(calc(100% - 48px), calc(var(--app-h) - 255px));
+  }
+}
+/* Squads' votes on a phone (Dec 17): every card as tall as the tallest any vote has (a two-line name over a two-line blurb, the Start
+   vote's), so the squads' strip under them stays put from vote to vote (it moved 17 px between the Start and Clock votes). */
+@media (max-width: 899px) {
+  .screen.game.vote-screen:has(> .sq-strip) .vote-card {
+    min-height: 102px;
   }
 }
 /* Computers: the cards in the column beside the board, where the game's panel goes. */
@@ -20971,8 +20984,38 @@ img.qicon {
 .sq-strip-chip .sq-clock {
   font-size: 11px;
 }
+/* (A phone (Dec 17): the names grow with the chips, 9 px at 360 to 11 at 430 and up, the same share of a chip's width, never cut. The
+   chip's padding gives back the 2 px a bigger name adds, so the strip is no taller than with 9 px names and the turn order under the
+   board keeps its sixth whole row at 428 × 746.) */
+@media (max-width: 899px) {
+  .sq-strip-name {
+    font-size: clamp(9px, 2.5vw, 11px);
+  }
+  .sq-strip-chip {
+    padding-top: 1px;
+    padding-bottom: 2px;
+  }
+}
 .sq-strip-chip .sq-clock b {
   display: none;
+}
+/* (A small window, 900 to 1099 px (Dec 17): the strip sits over the 280 px panel, too narrow for eight names in a row, so two rows of four,
+   every name whole at 11 px. Its top stays where it was.) */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .sq-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sq-strip-name {
+    font-size: 11px;
+  }
+  /* (The votes' strip shares the top line, so each name and its "–" sit side by side: two rows in the line's 42 px, the board where it was.) */
+  .vote-screen > .sq-strip .sq-strip-chip {
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: baseline;
+    gap: 4px;
+    padding: 1px 2px 2px;
+  }
 }
 @media (min-width: 1100px) and (min-height: 600px) {
   .sq-arena .sq-strip {
@@ -21539,7 +21582,9 @@ button.sq-tiny {
   }
   .sq-clockline .sq-free {
     width: 52px;
-    padding: 2px 4px;
+    padding: 2px 1px;
+    font-size: 10px;
+    letter-spacing: -0.2px;
   }
 }
 @media (max-width: 374px) {
@@ -21549,6 +21594,7 @@ button.sq-tiny {
 }
 .sq-free {
   min-width: 52px;
+  white-space: nowrap;
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -21583,10 +21629,15 @@ button.sq-tiny {
   display: grid;
   gap: 8px;
   align-content: start;
+  /* (The duty card's columns follow the panel's own width, never the screen's: .sq-duty.) */
+  container-type: inline-size;
 }
+/* The list of picks, then the button under it (Dec 17); beside it only in a wide panel (a tablet upright), where every row is whole.
+   (The rule looked at the screen's width: on a computer the panel is 280 px however wide the screen, so the list beside the button cut
+   each teammate's row to about 100 px and put a Copy button under Lock in; on a 390 px phone, a long name's Copy too.) */
 .sq-duty {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 4px 10px;
   padding: 8px 10px;
@@ -21596,8 +21647,10 @@ button.sq-tiny {
 .sq-duty > .muted {
   grid-column: 1 / -1;
 }
-.sq-duty.move {
-  grid-template-columns: minmax(0, 1fr);
+@container (min-width: 480px) {
+  .sq-duty.pick {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 .sq-block-btn {
   grid-column: 1 / -1;
@@ -21688,16 +21741,66 @@ button.sq-tiny {
   min-height: 46px;
   padding: 0 14px;
 }
-/* (A narrow phone: the choices whole, the button under them.) */
-@media (max-width: 380px) {
-  .sq-duty {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-/* (A phone: what the rules say is said above the board and in the panel's first line; the hint goes.) */
+/* (A phone: what the rules say is said above the board and in the panel's first line; the hint goes. The duty card is the panel's
+   first, so a Stockfish token's button or the coins' line never pushes Lock in down: Dec 17.) */
 @media (max-width: 899px) {
   .sq-duty > .muted {
     display: none;
+  }
+  .sq-panel > .sq-duty {
+    order: -1;
+  }
+}
+/* A really small phone (Eric, Dec 6: the easiest fix), the final: a smaller board, so the whole squad's four rows and Lock in fit
+   above the screen's foot (at 360 × 640 the button was 29 px below it, the page can't scroll, and the squad's clock drains). */
+@media (max-width: 899px) and (max-height: 650px) {
+  .sq-game.sq-final .board-area .board-wrap {
+    width: min(100%, calc(var(--app-h) - 372px));
+    min-width: 180px;
+  }
+}
+/* A Mercenary final on a phone or tablet (Dec 17): the coins' line under the vote card too, so the board is 20 px smaller than a
+   Classic final's (632 at 1024; a 390 phone's is narrower anyway), and Lock in and Block share a row in a one-column card. */
+@media (max-width: 899px) {
+  .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
+    width: min(100%, calc(var(--app-h) - 392px));
+    min-width: 180px;
+  }
+  @container (max-width: 479px) {
+    .sq-duty.vote:has(> .sq-block-btn) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .sq-duty.vote > :not(.sq-lockin, .sq-block-btn) {
+      grid-column: 1 / -1;
+    }
+    .sq-duty.vote > .sq-block-btn {
+      grid-column: auto;
+      gap: 4px;
+      padding: 0 4px;
+    }
+  }
+  /* (A tablet's wide card: Block under Lock in, beside the list.) */
+  @container (min-width: 480px) {
+    .sq-duty.vote:has(> .sq-block-btn) > .sq-choices {
+      grid-row: 1 / span 2;
+    }
+    .sq-duty.vote:has(> .sq-block-btn) > .sq-lockin {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .sq-duty.vote > .sq-block-btn {
+      grid-column: 2;
+      grid-row: 2;
+    }
+  }
+}
+/* (A small phone's Mercenary final: 204 px at 640, room for three Copy buttons and a two-line shield note too; Lock in and Block 40 px.) */
+@media (max-width: 899px) and (max-height: 650px) {
+  .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
+    width: min(100%, calc(var(--app-h) - 436px));
+  }
+  .sq-game.sq-final:has(.mc-kitline) .sq-duty.vote > :is(.sq-lockin, .sq-block-btn) {
+    min-height: 40px;
   }
 }
 .sq-explain {
@@ -21995,9 +22098,11 @@ button.sq-tiny {
 }
 .sq-pick-tag {
   position: absolute;
-  left: calc(var(--board-size, 100%) * (var(--sq-x, 0) + 0.5) / 8);
+  /* (`--sq-ax`: 0.5 centered over its square; on the two files by each edge, its left end on the square's left side (0) or its right end
+     on the square's right side (1), so it stays on the board.) */
+  left: calc(var(--board-size, 100%) * (var(--sq-x, 0) + var(--sq-ax, 0.5)) / 8);
   top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
-  transform: translate(-50%, -55%);
+  transform: translate(calc(-100% * var(--sq-ax, 0.5)), -55%);
   max-width: calc(var(--board-size, 320px) * 0.4);
   padding: 1px 6px;
   border-radius: 999px;
@@ -23984,6 +24089,16 @@ button.sq-tiny {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+/* (Level names (Dec 17): a long name took two lines where the other's took one (three on a laptop's narrow stage), so each name has two
+   lines' room, its words at the foot, and its size at most a tenth of its column, so 16 letters take two lines: the two names' last lines
+   and their rank pills stay level. Inside the room `.dv-st-id` already keeps, so nothing moves.) */
+.dv-stage .dv-st-name {
+  font-size: min(var(--dv-name), calc(var(--dv-pw) / 10));
+  min-height: 2.4em;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
 /* (A rank's pill may take two lines in a narrow column: "Grandmaster – 499" at 320 px.) */
 .dv-stage .dv-st-rank {
   font-size: var(--dv-pill);
@@ -24395,6 +24510,25 @@ button.sq-tiny {
   min-width: 220px;
   height: 34px;
   box-sizing: border-box;
+  /* (Its width is the board's, never its content's: a container, so a narrow strip can give its name more room, below.) */
+  container-type: inline-size;
+}
+/* A narrow strip (a 360 px phone's is 290 px, Dec 17): the rank pill gives up its points ("Gold III", the emblem and the Ranks pop-up say
+   the rest) and the clock its spare width, so a 10-letter name reads whole instead of "An…". */
+@container (max-width: 330px) {
+  .dv-strip .dv-rank-pts {
+    display: none;
+  }
+  .dv-strip .dv-clock {
+    min-width: 60px;
+    padding: 0 6px;
+  }
+}
+/* (Its least, 220 px: a short computer window's phone column. The emblem alone (a tap still opens Ranks), so the names keep some room.) */
+@container (max-width: 260px) {
+  .dv-strip .dv-rank-btn .dv-rank {
+    display: none;
+  }
 }
 .dv-strip-pawn {
   flex: none;
@@ -24556,9 +24690,10 @@ button.sq-tiny {
   border-color: var(--rank, var(--fd-sub));
   background: color-mix(in srgb, var(--rank, var(--fd-sub)) 16%, var(--fd-panel));
 }
+/* (The rank's name and its Elo stay whole (Dec 17); the marked row's name pill gives way first: at 360 px a 16-letter name cut "Gold III" to
+   "Gol…" and its pill sat on the Elo line.) */
 .rk-title {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   line-height: 1.2;
@@ -24579,7 +24714,8 @@ button.sq-tiny {
   text-overflow: ellipsis;
 }
 .rk-who {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 40%;
   padding: 1px 8px;
   border-radius: 999px;
@@ -24683,6 +24819,26 @@ button.sq-tiny {
   border: 1px solid var(--line);
   text-align: center;
   box-sizing: border-box;
+}
+/* An aborted game's, a bot's or the town's result, over the board's middle (Dec 17, Duel.tsx `cardOver`): under the board it pushed the
+   chat down on a phone and shrank it on a computer. The board shows round it, a little dimmed. */
+.dv-result-over {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4%;
+  background: rgba(0, 0, 0, 0.28);
+}
+.dv-result-over > .dv-result {
+  box-shadow: var(--shadow);
+}
+/* (On a 360 px phone's board the card is 260 px: "Play again" kept on one line.) */
+.dv-result-over .dv-result-actions .btn {
+  padding: 0 8px;
+  white-space: nowrap;
 }
 .dv-result-title {
   font-family: "Archivo Black", "Archivo", sans-serif;
@@ -24912,9 +25068,10 @@ button.sq-tiny {
   /* (It gives way first, Dec 6: a long opponent's "…'s first move" is cut before your name. At 900 × 700 it cut "Ann" to "A…", flag or no
      flag; the name area shrinks only once the chip has no more to give.) */
   /* (One width whatever it says, Dec 11: it was 88 px for "Your move" and 172 for "<name> is thinking", so your name's room changed each move.) */
+  /* (Never shorter than "Your move", Dec 17: at 900 × 700 it read "Your …"; the name gives way past that. Longer lines are cut.) */
   .dv-status.dv-chip {
     flex: 0 1000 180px;
-    min-width: 0;
+    min-width: 92px;
     height: 26px;
     text-align: center;
     padding: 4px 10px;
@@ -25033,6 +25190,7 @@ button.sq-tiny {
 .dv-sx-line {
   position: absolute;
   top: 62.5%;
+  left: calc(var(--i) * 12.5%);
   width: 12.5%;
   height: 12.5%;
   box-sizing: border-box;
@@ -25058,6 +25216,24 @@ button.sq-tiny {
   -webkit-tap-highlight-color: transparent;
   /* (A hair inside its square, so neighbors never touch.) */
   scale: 0.92;
+}
+/* A phone's board (under 420 px, Dec 17): a square was 33 px with 8 px words and "Thanks!" broke in two, so the eight lines are two rows of
+   four, each two squares wide, on your third and second ranks (your pawns are under them only until play starts): one line each, 12 px. */
+@container (max-width: 419px) {
+  .dv-sx-line {
+    top: calc(62.5% + var(--r) * 12.5%);
+    left: calc(var(--c) * 25%);
+    width: 25%;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    scale: 0.94;
+  }
+  /* (Your pawns under the second row: grayed lines keep a solid enough back for their words.) */
+  .dv-sx-lines .dv-sx-line:disabled,
+  .dv-sx-lines .dv-sx-line.dv-sx-line-off {
+    background: rgba(20, 22, 28, 0.86);
+  }
 }
 .dv-sx-line:active:not(:disabled, .dv-sx-line-off) {
   scale: 0.86;
@@ -25133,14 +25309,17 @@ button.sq-tiny {
   box-shadow: var(--shadow);
   pointer-events: none;
 }
-/* 1 v 1's: at the foot of the board, under your pawn, pointing up at it. */
+/* 1 v 1's: at the foot of the board, under your pawn, pointing up at it. (One line where it fits; on a small board it wraps inside its
+   bubble, Dec 17: at 360 px `nowrap` ran "want" past the bubble and the board. `max-content` so it isn't squeezed to half the board.) */
 .first-vote-hint.dv-hint {
   position: absolute;
   left: 50%;
   bottom: 2.5%;
   z-index: 8;
   transform: translateX(-50%);
-  white-space: nowrap;
+  width: max-content;
+  box-sizing: border-box;
+  text-wrap: balance;
 }
 .first-vote-hint.dv-hint::before {
   content: "";
@@ -29666,6 +29845,12 @@ body.mo-on .mm-scrim {
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* (Each row a bigger target where the box has room (Dec 17): the 8 rows share its height, never under --sq-row (the box then
+       scrolls, as before) and never over a computer's 26 px.) */
+    grid-auto-rows: clamp(var(--sq-row), calc((100% - 7px) / 8), 26px);
+  }
+  .sq-game.sq-relay .sq-to-list > .sq-to-row {
+    height: auto;
   }
   /* (Its panel holds nothing in Relay on a phone: no gap for it under the turn order.) */
   .sq-game.sq-relay > .sq-panel:empty {
