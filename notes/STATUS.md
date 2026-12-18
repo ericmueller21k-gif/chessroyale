@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:10 UTC
+- Hub lane hour done: PR #1506 (claude/hub-lane 3ef322a; sideways-tablet home fits, pawn follows --app-h; light lane). Still sent to Eric. Hub helper archived.
+- ru: languages.spec fails on all lines because archivo.woff2 has no Cyrillic, so the text falls back to system-ui. My call: keep the guard measuring real rendering. Core adds an OFL Cyrillic face under the same family via unicode-range, plus explicit line-heights if needed. Told core and ru.
+
 ## Dec 18, 02:05 UTC
 - Merged #1489 (1v1 playtest fixes; 1449/0/0).
 - Ops lane hour done: PR #1505 (claude/ops-load-tier1, d7cefaa: schemaRun only migrates on "no such table", d1Overloaded, staging.sh names/teardown check, local 500-player report). Full lane, full-e2e label. Independent review running: session_01JuCWRvXFguBnoYbBnnKFpa (Opus xhigh, read-only). Ops helper archived. 503-on-overload left out (money path).
