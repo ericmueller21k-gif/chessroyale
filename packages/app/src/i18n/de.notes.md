@@ -15,7 +15,10 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | Relay | Staffel | |
 | Pairs | Paare | |
 | Daily Quests | Tagesziele | "Tagesquests" is a few pixels wider than the English. A quest is a "Ziel". |
-| Handbook | Handbuch | |
+| Handbook | Handbuch | The Handbook's title is "HunChess Handbuch": with a hyphen it is 2 px wider than the English. |
+| Contents | Inhalt | |
+| Privacy policy | Datenschutz | |
+| Terms of service | AGB | What German sites call their terms. |
 | Events | Events | |
 | Shop & crates | Shop, Kisten | crate = Kiste. "Shop & Kisten" is a pixel wider. |
 | coins | Münzen | |
@@ -69,5 +72,6 @@ The core's checks allow no key more characters than its English, and no text wid
 
 ## Checks
 
-`packages/app/test/i18n.test.ts` (characters and placeholders) passes, and `e2e/languages.spec.ts` (Settings and the side menu; the queue's short labels I measured by hand in the same font at every
-key size, measured against English) passes for German.
+`packages/app/test/i18n.test.ts` (characters and placeholders) passes. `e2e/languages.spec.ts` (Settings, the side menu and the Handbook at every key
+size, measured against English) passes for German. The guard doesn't open the queue yet, so its short labels were measured by hand in
+the same font.

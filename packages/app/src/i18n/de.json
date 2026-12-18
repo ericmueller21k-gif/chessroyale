@@ -143,5 +143,12 @@
   "settings.emailUpdates": "Konto- und Spiel-News",
   "settings.emailUpdatesInfo": "Dein Konto, Fairplay (etwa Punkte zurück nach einem Betrug) und Spiel-News.",
   "settings.emailOffers": "Events, Sponsoren, Angebote",
-  "settings.emailNote": "Diese Mails senden wir noch nicht, deine Wahl bleibt gespeichert. Anmeldecodes und Entscheidungen zu deinem Konto, etwa eine Sperre, mailen wir immer."
+  "settings.emailNote": "Diese Mails senden wir noch nicht, deine Wahl bleibt gespeichert. Anmeldecodes und Entscheidungen zu deinem Konto, etwa eine Sperre, mailen wir immer.",
+
+  "handbook.title": "HunChess Handbuch",
+  "handbook.contents": "Inhalt",
+  "handbook.toContents": "↑ Inhalt",
+  "handbook.privacy": "Datenschutz",
+  "handbook.terms": "AGB",
+  "handbook.contact": "Kontakt"
 }
