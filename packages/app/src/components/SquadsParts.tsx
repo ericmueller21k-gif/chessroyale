@@ -1,6 +1,6 @@
 import type { MatchExit } from "./MatchMenu.tsx";
 import { memo } from "preact/compat";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { useMedia } from "./QuickChat.tsx";
 import { SQUADS_LOBBY, type ItemLook } from "@chessroyale/core";
 import { Avatar } from "./Items.tsx";
@@ -184,6 +184,14 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
   // (Not where the side panel shows them: every Squads screen is in the arena, which has it there.)
   const hidden = useMedia(SIDE_PANEL);
   const clocks = useClocks(client, !hidden);
+  // (Escape closes the sheet as its ✕ does, as the gear's list and the party sheet do (the playtest's item 14, Dec 17). A layout effect, as
+  // MatchMenu's: listening before the sheet can be seen, so an Escape pressed straight after the tap isn't lost.)
+  useLayoutEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [open]);
   if (hidden || !lobby || !lobby.squads.length) return null;
   const mine = client.mySquad?.id ?? null;
   return (
