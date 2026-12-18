@@ -1,5 +1,5 @@
 /**
- * The little snowman (id "minion-little-snowman"), a holiday dungeon minion (Eric's brief, Dec 17; his still, Dec 17): two snowballs,
+ * The little snowman (id "little-snowman"), a holiday dungeon minion (Eric's brief, Dec 17; his still, Dec 17): two snowballs,
  * coal eyes and a coal smile, a carrot nose, a small black top hat with a red band, a red scarf with a white stripe and two twig arms.
  * Three-quarters, facing our right.
  *
@@ -174,7 +174,7 @@ const defeat = once(() => [
 const victory = loop(() => [f({ arms: 5, hat: 3, mouth: "grin", eyes: "happy", swing: 2 }, 190), f({ arms: 4, hat: 1, mouth: "grin", eyes: "happy" }, 130), f({ arms: 2, mouth: "grin", bob: 1 }, 170), f({ arms: 4, hat: 1, mouth: "grin", eyes: "happy", swing: -1 }, 130)]);
 
 export const MINION_LITTLE_SNOWMAN: Character = {
-  id: "minion-little-snowman",
+  id: "little-snowman",
   name: "Little Snowman",
   w: W,
   h: H,
@@ -235,7 +235,7 @@ const kingAttack: Anim = attackOnBeats({
  */
 export const LITTLE_SNOWMAN_ATTACK: Character = {
   ...MINION_LITTLE_SNOWMAN,
-  id: "minion-little-snowman-attack",
+  id: "little-snowman-attack",
   name: "Little Snowman (his attack)",
   w: W + A_REACH,
   anims: { idle: lazyAnim(() => ({ loop: true, frames: [a({})(1000)] })), kingAttack },

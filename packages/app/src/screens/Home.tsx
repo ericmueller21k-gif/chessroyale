@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
-import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, isMinion, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
@@ -144,7 +144,7 @@ export function bossInUrl(): boolean {
  * Boss raid: the boss you picked (a playable one), or "" for a random one. ?boss=<id> (a test switch), else this
  * device's choice.
  * `hidden`: an admin's Boss alone, where the pick may be a boss hidden from players (the Hidden Boss); anywhere else such
- * a pick is "" (random), so a raid or a lobby never asks for him.
+ * a pick is "" (random), so a raid or a lobby never asks for him. There too, a test link may name a dungeon's minion.
  */
 export function chosenBoss(hidden = false): string {
   const q = bossIdFromLink(testParams().get("boss"));
@@ -157,7 +157,9 @@ export function chosenBoss(hidden = false): string {
     }
   }
   // (A boss unlocked by a win, the Stranger: once the server's best has unlocked him; the server checks it again online.)
-  return v && (canPick(bossDef(v), unlockedNow(), unlockTest(), isAdmin()) || (hidden && adminPlayable(bossDef(v)))) ? v : "";
+  // (A dungeon's minion, Dec 18: no menu shows one, so only a test link's ?boss=<its id> on an admin's Boss alone asks for it; that's
+  // how the browser checks stand each one beside the board, as its dungeon match does.)
+  return v && (canPick(bossDef(v), unlockedNow(), unlockTest(), isAdmin()) || (hidden && (adminPlayable(bossDef(v)) || (v === q && isMinion(bossDef(v)))))) ? v : "";
 }
 
 /** A test link's fixed strength (?boss=1600: one of the tiers, a test switch), else 0: the boss plays a step above you. */

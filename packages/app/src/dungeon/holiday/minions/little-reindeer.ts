@@ -1,5 +1,5 @@
 /**
- * The little reindeer (id "minion-little-reindeer"), a holiday dungeon minion (Eric's brief, Dec 17; his still, Dec 17): a fawn with a
+ * The little reindeer (id "little-reindeer"), a holiday dungeon minion (Eric's brief, Dec 17; his still, Dec 17): a fawn with a
  * big round head, small forked antlers, a dark nose, pale spots on his back, a cream belly and tail, and a red collar with a gold bell.
  * Side on, facing our right, his head turned a little to us.
  *
@@ -184,7 +184,7 @@ const defeat = once(() => [
 const victory = loop(() => [f({ hop: 4, lift: 2, mouth: "grin", eyes: "happy", wag: true }, 180), f({ hop: 1, lift: 2, mouth: "grin", eyes: "happy" }, 130), f({ lift: 1, mouth: "grin", wag: true }, 160), f({ hop: 1, lift: 2, mouth: "grin", eyes: "happy", flick: true }, 130)]);
 
 export const MINION_LITTLE_REINDEER: Character = {
-  id: "minion-little-reindeer",
+  id: "little-reindeer",
   name: "Little Reindeer",
   w: W,
   h: H,
@@ -234,7 +234,7 @@ const kingAttack: Anim = attackOnBeats({
  */
 export const LITTLE_REINDEER_ATTACK: Character = {
   ...MINION_LITTLE_REINDEER,
-  id: "minion-little-reindeer-attack",
+  id: "little-reindeer-attack",
   name: "Little Reindeer (his attack)",
   w: W + A_RUN + A_LUNGE,
   // (A row under his hooves' outline, so no frame touches the frame's edge.)
