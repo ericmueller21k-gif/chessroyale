@@ -23,6 +23,11 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | Profile | Profil | |
 | Main menu | Start | "Hauptmenü" and "Startseite" don't fit. |
 | match | Match | Online-Match |
+| Find match / Cancel | Suchen / Stopp | |
+| Unranked | Ungewertet | |
+| party | Party | |
+| invited | gefragt | "eingeladen" is too long |
+| seat (in a lobby) | Platz | |
 | game (one chess game) | Partie | |
 | move | Zug | |
 | premove | Vorzug | Lichess's German word. |
@@ -57,10 +62,12 @@ The core's checks allow no key more characters than its English, and no text wid
   the back button room for 6 characters, or make it an arrow with "Zurück" as its label for screen readers.
 - `settings.themeDark` (Dark, 4): left out, so it shows "Dark" beside "Hell". The German word is "Dunkel" (6). Fix: let the three theme
   buttons share one width (German's three, "Wie Gerät", "Hell" and "Dunkel", are shorter in total than English's), then add "Dunkel".
+- `queue.exit` (Exit, 27 px): left out, so it shows "Exit", which German players know from games. "Raus" (37 px), "Weg" and "Ende"
+  are all wider in this font. Fix: give the Exit button room for "Raus".
 - `settings.help` (HELP, 4): "INFO". "HILFE" is 5. INFO reads naturally above the Feedback link.
 - `settings.signedIn` (Signed in, 9): "Verbunden" ("connected"), above "Google · your email". "Angemeldet" is 10.
 
 ## Checks
 
-`packages/app/test/i18n.test.ts` (characters and placeholders) passes, and `e2e/languages.spec.ts` (Settings and the side menu at every
+`packages/app/test/i18n.test.ts` (characters and placeholders) passes, and `e2e/languages.spec.ts` (Settings and the side menu; the queue's short labels I measured by hand in the same font at every
 key size, measured against English) passes for German.
