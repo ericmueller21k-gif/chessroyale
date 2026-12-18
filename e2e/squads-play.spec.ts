@@ -185,6 +185,10 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
   const s = await nextDuty(page, null, 120_000);
   expect(s.duty!.role).toBe("pick");
   await expect(page.locator(".sq-status")).toContainText(/^Vote with your squad/);
+  // Lock in holds its place as the picks come in (Dec 18): each teammate's row is a Copy button's height before their pick, so the
+  // fit check below holds however many picks are in (the card grew 13 px a pick, and its last Copy left a tablet's foot on main).
+  const lockTop = () => page.locator(".sq-lockin").evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const lockAtOpen = await lockTop();
   // Teammates' picks come in live (bots), each named where it lands; copy one.
   const copy = page.getByRole("button", { name: /^Copy / }).first();
   await expect(copy).toBeVisible({ timeout: 30_000 });
@@ -230,6 +234,7 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
       .toEqual({ lockIn: true, kit: mode === "mercenary" ? true : null, namesCut: [], pillOneLine: true, copies: true, cutRows: [], tagsOff: 0 });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  expect(await lockTop()).toBe(lockAtOpen);
   await copy.click();
   await expect.poll(async () => (await seen(page)).mine).not.toBeNull();
   await page.getByRole("button", { name: "Lock in my vote" }).click();
