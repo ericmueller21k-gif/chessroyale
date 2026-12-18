@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
+import { beatLine, bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
 import { growingRun } from "./RecluseChild.ts";
 // (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
@@ -498,10 +498,13 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
   }, [kit]);
   const quiet = quietMove(stage, boss);
   useLayoutEffect(() => {
-    // (A line of its own for the moment, from the battle, over its kit's: the Hidden Boss's "Best by test.")
-    const said = beat ? (kit?.lineOf?.(beat.anim, boss) ?? beat.line) : null;
+    if (!kit || !beat || quiet || (figure.run && !figure.run.talks)) return;
+    // (A line of its own for the moment, from the battle, over its kit's: the Hidden Boss's "Best by test." Its kit's line is picked
+    // only here, where it will be said: one picked unsaid would become "the line it said last" (said.ts `notTwice`), so the next could
+    // repeat the last one heard. Every condition above comes from the shared battle, so devices stay in step. Review of #1509.)
+    const said = kit.lineOf?.(beat.anim, boss) ?? beatLine(kit, beat);
     // (The result's line is his alone since Nov 9: the God King no longer answers it there, so no hold for him.)
-    if (said && !quiet && (!figure.run || figure.run.talks)) bossVoice.say(said, `${boss.id}:${boss.startMove}:${beat!.key}`, BEAT_PRIORITY[beat!.anim] ?? LOW);
+    if (said) bossVoice.say(said, `${boss.id}:${boss.startMove}:${beat.key}`, BEAT_PRIORITY[beat.anim] ?? LOW);
   }, [beat?.key]);
   // Beaten: its fall lines (the Hidden Boss's mumbling), one after another once its defeat's animation is over, each
   // as the last one goes; carried on by whichever screen draws it next (the result screen), from the same moment.
