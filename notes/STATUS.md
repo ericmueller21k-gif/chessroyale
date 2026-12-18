@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:50 UTC
+- i18n core done: PR #1515 (claude/i18n-core 4a3ccca; en.json 163 keys, t(), lazy chunks, Settings LANGUAGE, the guard languages.spec.ts plus a guard line in eric.md under the rule; front-door order check now includes LANGUAGE). Guard at 02:06: de, fr and pt-BR pass; es has 1 miss (told es); ru about 60, all font (Archivo has no Cyrillic). Cyrillic font job: session_01JuCWRusseQDuyruc2GNHQR (Opus high, claude/i18n-cyrillic-font, unicode-range face with metric overrides). Translators' PRs open after #1515 merges.
+
 ## Dec 18, 02:48 UTC
 - #1505 fix round done (fa45ce7: refusedStatement /SQLITE_/ gates all fallbacks; worker_gone). Body updated. Delta re-review session_01JuCWRsa2o9ArFmKSxniVwF (Opus xhigh).
 - Social lane hour: PR #1514 (claude/social-friend-accepted 32fc81a; friend-accepted toast, app-only). Targeted. Still sent to Eric. Helper archived. All 9 lane-hour helpers have now reported (item-builder's PR waits on #1500).
