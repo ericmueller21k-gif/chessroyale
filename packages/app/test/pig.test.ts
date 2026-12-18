@@ -13,7 +13,7 @@ import { powerLine } from "../src/components/BossPowers.tsx";
 import { squareXY } from "../src/components/GodKing.tsx";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { holdMs } from "../src/speech.tsx";
-import { bossBeat, type BeatState } from "../src/characters/boss-beats.ts";
+import { beatLine, bossBeat, type BeatState } from "../src/characters/boss-beats.ts";
 import type { BossView } from "../src/game.ts";
 
 // Wrangler (code id `pig`): his art (the checks characters.test.ts makes of every character, and his own), his kit, his
@@ -323,7 +323,7 @@ describe("his lines", () => {
 
   it("his meter full: his line once a fill, then his ready loop (both ropes swinging, no throw) until he fires", () => {
     const base: BeatState = { stage: "crowd", fen: START_FEN, history: [], crowdSide: "w", lastMove: null };
-    expect(PIG_LINES.ready).toContain(bossBeat(kit, { ...base, ready: 0 }).line);
+    expect(PIG_LINES.ready).toContain(beatLine(kit, bossBeat(kit, { ...base, ready: 0 })));
     expect(bossBeat(kit, { ...base, ready: 0 })).toMatchObject({ anim: "ready", loop: "ready", key: "ready:0" });
     // Later turns of the same fill: the same moment (said once; the loop runs by the clock).
     expect(bossBeat(kit, { ...base, history: ["e2e4", "d7d5"], ready: 0 }).key).toBe("ready:0");

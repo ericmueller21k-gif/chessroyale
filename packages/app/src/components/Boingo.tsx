@@ -80,7 +80,7 @@ export function angleView(angle: BoardAngle, side: "w" | "b"): { orientation: "w
 
 /**
  * Boingo's joke as he plays the crowd's move in his funhouse: one of these, picked from the battle's seed (the event's
- * `pick`), so every screen in a lobby hears the same one.
+ * `pick`; never the one it said last), so every screen in a lobby hears the same one.
  */
 export const FUNHOUSE_LINES = [
   "Oops! Did I just play for you? Hee hee!",
@@ -89,7 +89,8 @@ export const FUNHOUSE_LINES = [
   "Your move? I made it for you. You're welcome!",
 ];
 export function funhouseLine(m: Pick<Moment, "key" | "pick">): string {
-  return FUNHOUSE_LINES[(m.pick ?? hash(m.key)) % FUNHOUSE_LINES.length]!;
+  // (By the event's pick, never the one his funhouse said last: it can come twice a battle. said.ts `notTwice`.)
+  return notTwice(FUNHOUSE_LINES, m.key, m.pick ?? hash(m.key));
 }
 /** His line as the board turns again (round to a side, or back the right way up). */
 export const SPIN_LINES = ["Wheee! Round we go!", "Dizzy yet? Honk!", "Hold on tight! Hee hee!"];

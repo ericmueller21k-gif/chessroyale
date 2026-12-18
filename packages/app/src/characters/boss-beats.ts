@@ -151,7 +151,12 @@ export interface BeatResult {
   loop: Loop;
   /** The moment, the same for every player: an animation plays once per key, and the line is picked from it. */
   key: string;
-  line: string | null;
+  /**
+   * Whether the moment may have a line (its chance still decides, by the key). The line itself is picked only where it will be said,
+   * `beatLine` in BossCharacter's say effect: a quiet move or a running figure picking it unsaid would move "the line it said last"
+   * (said.ts `notTwice`) to a line nobody heard. Review of #1509, Dec 18.
+   */
+  talks: boolean;
   /**
    * The figure's animation for it when its kit picks one from the moment (BossKit.animOf: the Stranger's slash by the move, his block
    * for a piece of his taken); undefined: the kit's `anims` for the beat, else the beat's own name.
@@ -203,6 +208,9 @@ export function pickLine(cfg: BeatLines, beat: Beat, key: string): string | null
   return notTwice(lines, `${beat}|${key}`, h >>> 10);
 }
 
+/** A beat's line, or none: picked (and remembered as the one its moment said last) only when it will be said. */
+export const beatLine = (cfg: BeatLines, beat: Pick<BeatResult, "anim" | "key" | "talks">): string | null => (beat.talks ? pickLine(cfg, beat.anim, beat.key) : null);
+
 /** The position before the last move (or null at the start). */
 function before(history: readonly string[], back = 1, bases?: readonly Base[]): string | null {
   return history.length >= back ? fenAtPly(history, history.length - back, bases) : null;
@@ -220,7 +228,7 @@ export function bossBeat(cfg: BeatLines, s: BeatState): BeatResult {
   const see = s.seen ?? ((f: string) => f);
   const fen = see(s.fen);
   const now = mood(fen, s.crowdSide);
-  const out = (anim: Beat, loop: Loop, key: string, line = true): BeatResult => ({ anim, loop, key, line: line ? pickLine(cfg, anim, key) : null });
+  const out = (anim: Beat, loop: Loop, key: string, talks = true): BeatResult => ({ anim, loop, key, talks });
   if (s.stage === "over" || s.result) {
     const o = overBeat(s.result ?? "draw");
     return out(o.anim, o.loop, o.key, o.line);

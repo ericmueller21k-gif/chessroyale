@@ -125,7 +125,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   `resetBeats`). The entrance reads this device's memory, so two players in one online raid can see different entrance lines. The
   battle's other beats keep their pick by the moment's key (the same on every device that saw the same moments), but never the line
   that beat said last: that pick moves on to the pool's next line (`said.ts` `notTwice`, used by `pickLine` and every boss's own power
-  lines; Eric, Dec 13, [decision](../decisions/2026-12-18-boss-lines-not-twice.md)); no beat that can come more than once in a game
+  lines; a beat's line is picked only where it's said, `beatLine` in BossCharacter's say effect, so a quiet move never counts as
+  said; Eric, Dec 13, [decision](../decisions/2026-12-18-boss-lines-not-twice.md)); no beat that can come more than once in a game
   has a single line, but Dash's rush `close` and `far` (said once a rush). [Dec 5](../decisions/2026-12-05-banners-and-lines-once.md).
 - **A boss can be rested** (`PAUSE_BOSS_<ID>`, [ops.md](ops.md) "Kill switches"): the boss menu hides him, a raid
   lobby picked for him is refused, and every match's pick skips him (`rosterWithout` in `boss.ts`, a lobby's or solo
