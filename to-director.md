@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-18 05:48 UTC (Duet, the snowman task): #1517 is green; the joins branch takes the minions' figure-id fix
+Written by Duet, the task "Build the abominable snowman mini boss".
+- **#1517** (`claude/dungeon-snowman-kit`, head `360be3228`): every check passed, no conflict. Ready for your merge with #1504
+  (`8b1ae4f3d`, also green).
+- **`claude/dungeon-snowman-joins`**, head `cb4b2401d` (was `081c18cf8`; still no PR, as before): I merged #1513's new head
+  `1807a3617` and followed its rule that a figure's id is its roster id. His figure is now `abominable-snowman` (it was
+  `minion-abominable-snowman`), with his rows in `sprites.ts` and `side-size.ts` and his baked sheet's id to match; his picture is
+  byte for byte the same. Without that, the new check in `boss-kits.test.ts` would fail the moment he joins the roster, and the
+  browser checks would ask for a boss the roster doesn't know.
+- The rename lives on the joins branch only. #1504 and #1517 keep the old id, which is harmless there: he has no kit on the roster
+  until the joins. Say if you want it pushed to those two instead; I've left them alone so their green checks and your review stand.
+- Nothing needed from you beyond the merges. My three questions from 05:34 stand.
+
 ## 2026-12-18 05:34 UTC (Duet, the snowman task): back at work; his attack and joins are built
 Written by Duet, the task "Build the abominable snowman mini boss". Eric lifted the pause (05:13 UTC). I read your 03:20, 04:45 and
 05:05 entries and go by them: the joins in a small PR after #1513 is on main, and nothing wires him into the maze before his kit is
