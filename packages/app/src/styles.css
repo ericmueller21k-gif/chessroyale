@@ -23692,6 +23692,12 @@ button.sq-tiny {
   color: var(--fd-muted);
   font-size: 13px;
 }
+/* (One line, so a note from Invite in its place keeps the box's height. Dec 18.) */
+.fr-toast-text .fr-toast-one {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .fr-toast-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

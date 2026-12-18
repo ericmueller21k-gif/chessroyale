@@ -51,8 +51,14 @@ export function relationTo(uid: string): Relation {
 
 // ---------------- The toast: a new invite or friend request ----------------
 
-/** What the toast shows: an invite to a game, or a friend request (Eric, Dec 17: one look for both). */
-export type FriendNotice = { kind: "invite"; inv: InviteEntry } | { kind: "request"; req: FriendRequestEntry };
+/**
+ * What the toast shows: an invite to a game, a friend request (Eric, Dec 17: one look for both), or your request accepted (Dec 18: the
+ * notice the 17th left open). `at` on an accepted one is when this app saw it happen.
+ */
+export type FriendNotice =
+  | { kind: "invite"; inv: InviteEntry }
+  | { kind: "request"; req: FriendRequestEntry }
+  | { kind: "accepted"; friend: { id: string; name: string; at: number } };
 
 /**
  * The toast: the newest open invite not shown yet, or with none, the newest friend request not shown yet. It waits for a page that can
@@ -65,10 +71,21 @@ let toastTimer: ReturnType<typeof setTimeout> | null = null;
 const toasted = new Set<string>();
 const inviteKey = (i: InviteEntry) => `${i.from}:${i.at}`;
 const requestKey = (r: FriendRequestEntry) => `r:${r.id}:${r.at}`;
-const noticeKey = (n: FriendNotice) => (n.kind === "invite" ? inviteKey(n.inv) : requestKey(n.req));
-/** Whether the notice is still open (the invite unexpired and on your list, the request unanswered). */
+const acceptedKey = (a: { id: string; at: number }) => `a:${a.id}:${a.at}`;
+export const noticeKey = (n: FriendNotice) => (n.kind === "invite" ? inviteKey(n.inv) : n.kind === "request" ? requestKey(n.req) : acceptedKey(n.friend));
+/**
+ * Your requests accepted while this app was open (a request you'd sent is now a friend), oldest first. Only this app sees the change
+ * happen, so one accepted while it was closed shows only in the list; nothing is stored for it.
+ */
+let accepted: { id: string; name: string; at: number }[] = [];
+const isFriend = (id: string) => (state?.friends ?? []).some((f) => f.id === id);
+/** Whether the notice is still open (the invite unexpired and on your list, the request unanswered, the new friend still one). */
 const stillOpen = (n: FriendNotice) =>
-  n.kind === "invite" ? openInvites().some((i) => inviteKey(i) === inviteKey(n.inv)) : (state?.requests ?? []).some((r) => requestKey(r) === requestKey(n.req));
+  n.kind === "invite"
+    ? openInvites().some((i) => inviteKey(i) === inviteKey(n.inv))
+    : n.kind === "request"
+      ? (state?.requests ?? []).some((r) => requestKey(r) === requestKey(n.req))
+      : isFriend(n.friend.id);
 
 export const friendToast = () => toast;
 /** The toast's invite, if it shows one. */
@@ -79,6 +96,7 @@ export function toastOnScreen(n: FriendNotice) {
   if (toasted.has(noticeKey(n))) return;
   if (n.kind === "invite") for (const i of openInvites()) if (i.at <= n.inv.at) toasted.add(inviteKey(i));
   if (n.kind === "request") for (const r of state?.requests ?? []) if (r.at <= n.req.at) toasted.add(requestKey(r));
+  if (n.kind === "accepted") for (const a of accepted) if (a.at <= n.friend.at) toasted.add(acceptedKey(a));
   toasted.add(noticeKey(n));
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, FRIENDS.toastMs);
@@ -100,6 +118,7 @@ export function hideToast() {
 export function noticesSeen() {
   for (const i of openInvites()) toasted.add(inviteKey(i));
   for (const r of state?.requests ?? []) toasted.add(requestKey(r));
+  for (const a of accepted) toasted.add(acceptedKey(a));
   if (!toast) return;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = null;
@@ -107,22 +126,34 @@ export function noticesSeen() {
   emit();
 }
 
-/** The next notice to show: an open invite first (it expires), then a friend request. */
+/** The next notice to show: an open invite first (it expires), then a friend request, then a request of yours accepted. */
 function nextNotice(): FriendNotice | null {
   const inv = openInvites().find((i) => !toasted.has(inviteKey(i)));
   if (inv) return { kind: "invite", inv };
   const req = (state?.requests ?? []).find((r) => !toasted.has(requestKey(r)));
-  return req ? { kind: "request", req } : null;
+  if (req) return { kind: "request", req };
+  const friend = accepted.find((a) => !toasted.has(acceptedKey(a)) && isFriend(a.id));
+  return friend ? { kind: "accepted", friend } : null;
 }
 
 function apply(next: FriendsState) {
+  // (A request you'd sent that's now a friend: they accepted it. Only from a list this app already had, for this account.)
+  if (state) {
+    const now = Date.now();
+    for (const r of state.sent) {
+      const f = next.friends.find((x) => x.id === r.id);
+      if (f && !accepted.some((a) => a.id === f.id && !toasted.has(acceptedKey(a)))) accepted.push({ id: f.id, name: f.name, at: now });
+    }
+    // (Shown ones go; unshown ones stay while they're still friends.)
+    accepted = accepted.filter((a) => !toasted.has(acceptedKey(a)) && next.friends.some((f) => f.id === a.id));
+  }
   state = next;
   status = "on";
   blockedIds = new Set(next.blocked.map((b) => b.id));
   // The newest notice not shown yet (the rest wait in the list); the one on screen stays while it's open, but a new invite takes a
-  // request's place at once (an invite expires; the request stays on the friends page).
+  // request's or an accepted one's place at once (an invite expires; the others are on the friends page).
   const newInvite = openInvites().some((i) => !toasted.has(inviteKey(i)));
-  const showing = toast && toastTimer && stillOpen(toast) && !(toast.kind === "request" && newInvite);
+  const showing = toast && toastTimer && stillOpen(toast) && !(toast.kind !== "invite" && newInvite);
   if (!showing) {
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = null;
@@ -217,6 +248,7 @@ function syncAccount() {
   state = null;
   blockedIds = new Set();
   toast = null;
+  accepted = [];
   status = key && mustSignInToPlayOnline() ? "signIn" : "unknown";
   emit();
   if (key && status === "unknown") void loadFriends();

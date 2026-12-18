@@ -418,6 +418,13 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     Accept (into the lobby or party, off your list; or friends). A phone's is under its top bar, the town's included; a computer's is in
     the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once. None
     shows on the friends page: its list has them with their buttons, so they count as seen there (`noticesSeen`).
+  - **Your request accepted** (Dec 18, [decision](../decisions/2026-12-18-friend-accepted-toast.md)) shows in the same box: "<Name>
+    accepted" over "your friend request", with Close and Invite (to your game; greyed where there's nothing to invite to, and what it did
+    takes the second line's place). The app sees it happen (a request in its `sent` list is a friend in the next load), so it shows only
+    to an app that had the request open: one accepted while the app was closed is in the list alone, and nothing is stored for it. It
+    comes after any invite or request, a new invite takes its place at once, and it doesn't show for someone no longer a friend. A
+    phone's home asks for news every 5 s; its other pages hear it with the 30 s heartbeat, about a minute at most. Scene
+    `friend-accepted`.
   - **A friends list load older than an action is dropped** (Dec 17, `friends.ts` `acted`): a load already out when a setting is saved
     or a request answered is asked for again, so it can't turn the new setting back ([2026-12-17-friends-load-race.md](../decisions/2026-12-17-friends-load-race.md)).
   - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
