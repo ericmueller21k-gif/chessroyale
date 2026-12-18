@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:50Z Dec 18 (director)
+- Merged #1512 (characters, 245/0/0).
+- Merged main into #1468 (36b313cd: kept Chub & Chirp's and Puddles' intro entries), #1478 (cd97db90) and #1492 (1a965d2a). Whichever
+  of Puddles/Sawyer/Moo merges second will conflict on the same two test lines again: keep every boss's entry.
+- #1478/#1492 still held for Eric's OK on guard e2e/town-leave.spec.ts:236.
+- #1504 (Duet's snowman) green 40/0/0, out of draft: boss-lane review queued until the judge top-up review (Opus xhigh, alone) ends.
+- Everything else: CI queued (runners starved).
+
 ## Dec 18, 03:42 UTC
 - MERGED #1491 Squads layout at 1100 px+ (own run 445/0/0). #1478's full suite: only town.spec:418 and town-leave:236 fail (both the old challenge path), nothing else.
 
