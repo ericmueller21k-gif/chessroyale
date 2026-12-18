@@ -22,6 +22,10 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
   The abominable snowman has the same: he stomps in and pounds the king with his fist, a puff of powder snow on the king's square
   (`thumpHit`), half again a minion's height beside it.
 - **Not on the select screen**, so it has no tile framing or tint.
+- **A test link meets one.** On an admin's Boss alone, `?boss=<its id>` asks for a minion (`chosenBoss`, `screens/Home.tsx`; the
+  other test switches' gate). No player's link and no menu does. The browser checks use it to stand each minion beside the board.
+- **A figure's id is its roster id** (`little-snowman`, never a name of its own): the browser checks ask for a kit's figure by
+  `?boss=<the figure's id>`, and a name the roster doesn't know meets a random boss.
 
 ## Files
 
@@ -52,6 +56,8 @@ does for every boss. An attack's frames reuse the figure's own parts, so it adds
 
 - `packages/core/test/minions.test.ts`: in no list, never random, met by id.
 - `packages/chess/test/minion-kit.test.ts`: each plays seeded battles with every boss-kit invariant and no power step.
+- `e2e/boss-side.spec.ts`: each minion whole on screen beside the board and on the result screen at every key size, facing the board.
+- `packages/app/test/boss-kits.test.ts`: every kit's figure goes by its boss's roster id.
 - The roster-wide app tests cover their kits (every moment, lines' counts and widths, portraits, the bar's size, facing, an attack
   of its own on a king and its place at all 64 squares). One leaves minions out by design: the select's tiles (`boss-select`).
 - `packages/app/test/minion-attacks.test.ts`: each attack is the minion's own parts on the shared beats, never touches its frame's
@@ -60,4 +66,4 @@ does for every boss. An attack's frames reuse the figure's own parts, so it adds
 ## Open
 
 - Sounds: none yet (`sounds: {}`), the attacks' included.
-- No browser test plays a minion's attack yet: a minion's match opens only from the maze.
+- No browser test plays a minion's attack yet (`e2e/king-attack.spec.ts` takes the playable bosses).

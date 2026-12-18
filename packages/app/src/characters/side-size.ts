@@ -90,11 +90,11 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   // (The Stranger, Nov 27: his swords crossed on his back reach past his shoulders.)
   stranger: [50, 120, 51, 2],
   // (The holiday dungeon's minions, Dec 18: small figures, well inside every boss's room.)
-  "minion-gingerbread-man": [19, 41, 19, 3],
-  "minion-little-snowman": [17, 40, 19, 2],
-  "minion-little-reindeer": [14, 41, 21, 3],
+  "gingerbread-man": [19, 41, 19, 3],
+  "little-snowman": [17, 40, 19, 2],
+  "little-reindeer": [14, 41, 21, 3],
   // (The holiday dungeon's mini boss, Dec 18: half again a minion's height, still well inside every boss's room.)
-  "minion-abominable-snowman": [29, 54, 29, 2],
+  "abominable-snowman": [29, 54, 29, 2],
 };
 
 /**
@@ -128,11 +128,11 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   birdie: [37, 36],
   // (The Stranger: his slash and cast reach past his rest; 63 and 62 (was 61 and 61, Nov 27) with his twirl and sweep.)
   stranger: [63, 62],
-  "minion-gingerbread-man": [19, 19],
-  "minion-little-snowman": [17, 19],
-  "minion-little-reindeer": [14, 21],
+  "gingerbread-man": [19, 19],
+  "little-snowman": [17, 19],
+  "little-reindeer": [14, 21],
   // (The Abominable Snowman: his arms thrown up and out reach past his rest.)
-  "minion-abominable-snowman": [30, 32],
+  "abominable-snowman": [30, 32],
 };
 
 /**

@@ -1,5 +1,5 @@
 /**
- * The gingerbread man (id "minion-gingerbread-man"), a holiday dungeon minion (Eric's brief, Dec 17; his still, Dec 17): a small flat
+ * The gingerbread man (id "gingerbread-man"), a holiday dungeon minion (Eric's brief, Dec 17; his still, Dec 17): a small flat
  * cookie of a fellow, round head, stubby arms held out, white icing at his wrists and ankles, two gumdrop buttons, a green bow tie and a
  * sprig of holly on his head. Drawn to stand apart from Ginger's own gingerbread sidekick (who wears a scarf and carries a candy cane):
  * darker bake, plainer face, nothing in his hands. Front on, his eyes a little to our right.
@@ -190,7 +190,7 @@ const defeat = once(() => [
 const victory = loop(() => [f({ arms: 4, hop: 4, mouth: "grin", eyes: "happy" }, 180), f({ arms: 3, hop: 1, mouth: "grin", eyes: "happy" }, 130), f({ arms: 1, mouth: "grin" }, 160), f({ arms: 3, hop: 1, mouth: "grin", eyes: "happy" }, 130)]);
 
 export const MINION_GINGERBREAD_MAN: Character = {
-  id: "minion-gingerbread-man",
+  id: "gingerbread-man",
   name: "Gingerbread Man",
   w: W,
   h: H,
@@ -240,7 +240,7 @@ const kingAttack: Anim = attackOnBeats({
  */
 export const GINGERBREAD_MAN_ATTACK: Character = {
   ...MINION_GINGERBREAD_MAN,
-  id: "minion-gingerbread-man-attack",
+  id: "gingerbread-man-attack",
   name: "Gingerbread Man (his attack)",
   w: W + A_RUN + A_LUNGE + 1,
   // (A row under his feet's outline, so no frame touches the frame's edge.)

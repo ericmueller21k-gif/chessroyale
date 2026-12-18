@@ -37,11 +37,11 @@ const ART_FACING: Readonly<Record<string, ArtFacing>> = {
   // (The Stranger, Nov 27: drawn facing front, as the God King.)
   stranger: "front",
   // (The holiday dungeon's minions, Dec 17: dungeon/holiday/minions.)
-  "minion-gingerbread-man": "front",
-  "minion-little-snowman": "right",
-  "minion-little-reindeer": "right",
+  "gingerbread-man": "front",
+  "little-snowman": "right",
+  "little-reindeer": "right",
   // (The holiday dungeon's mini boss: dungeon/holiday/abominable-snowman.ts.)
-  "minion-abominable-snowman": "right",
+  "abominable-snowman": "right",
 };
 
 /**
