@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 02:05Z
+- Eric: "I meant languages yes" (the lane helpers stay: "that's fine too"). Languages build started (brief notes/briefs/languages.md; es, pt-BR, fr, de, ru; Eric's fits-the-English-box rule with its guard): core session_01JuCWRtyyixJP6qTUuB9FxB (claude/i18n-core), es session_01JuCWRrXHotAAcKrbgRMBRF, pt-BR session_01JuCWRvzgTce7DBciUPTvMB, fr session_01JuCWRvbsWftgDFwLdPjxHe, de session_01JuCWRtNscZ8F3hLGZZEp9P, ru session_01JuCWRw3MC2rwez5fVByJV1. All stop at +55 min.
+- #1485 red (real): lobby-close:158/:194, old boss party links lost "That party has closed." Fix helper session_01JuCWRvmyE5De1eX2WtNFm8 (high): keep the note, tests unchanged.
+- ASKS.md: Languages (Dec 2) now in progress.
+
 ## Dec 18 02:00Z
 - Eric: "start a helper for each lane and crank their asses for an hour each, they stop in one hour". Nine lane-hour helpers (brief notes/briefs/lane-hour.md; stop at start+55 min, report to me): item-builder session_01JuCWRw2WLDQL9AgdXGKZ3k (locker "Not tradeable", stacked on #1500), engine session_01JuCWRrMEKyG4FNF35Bfkxq (xhigh), god-king session_01JuCWRs7DW61jTPjPeCYVYV, characters session_01JuCWRuhmC1dFiGDJPEgdbt, hub session_01JuCWRu6nGGDcC9154C9Z7K, social session_01JuCWRuGyBwTWFpNcjk3CC5, ranked session_01JuCWRtJGnqxcGbpxg2o4QE (xhigh), ops session_01JuCWRvvMW7U4ketZbotHsW (local load test only), fairplay session_01JuCWRte8d854cMAE85ShzM (xhigh). Plus tokens, challenges and the Haiku re-shoot. Usual concurrency caps suspended for this hour by Eric's ask; back after.
 - Each report → open its PR with open-pr.sh (lane per its suggestion; full lane for ranked/fairplay/engine changes to stored data or scoring), then the usual review per lane.
