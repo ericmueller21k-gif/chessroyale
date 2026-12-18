@@ -21900,12 +21900,25 @@ button.sq-tiny {
     order: -1;
   }
 }
-/* A really small phone (Eric, Dec 6: the easiest fix), the final: a smaller board, so the whole squad's four rows and Lock in fit
-   above the screen's foot (at 360 × 640 the button was 29 px below it, the page can't scroll, and the squad's clock drains). */
-@media (max-width: 899px) and (max-height: 650px) {
+/* The final's vote card holds its full height from the start (Dec 18): each teammate's row is a Copy button's height before their pick
+   comes in, so Lock in never moves down as picks arrive, and the board sizes below hold with every Copy showing. (A "thinking…" row
+   was 17 px and a row with Copy 30, so the card grew 39 px as the bots picked: Lock in went 11 px below a 640 px phone's foot and the
+   last Copy 6 px below an upright tablet's, a flaky check on main.) */
+.sq-duty.vote .sq-choice.partner {
+  min-height: 30px;
+}
+/* The final on a phone or tablet: a smaller board (Eric, Dec 6: the easiest fix), so the whole squad's four rows and Lock in fit
+   above the screen's foot (the page can't scroll, and the squad's clock drains). An upright tablet's card is two columns: 652 px at
+   1024. A one-column card (a phone, any height) or a short screen: 244 px at 640, 268 at a 390 phone's 664 with its browser bars. */
+@media (max-width: 899px) {
   .sq-game.sq-final .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 372px));
     min-width: 180px;
+  }
+}
+@media (max-width: 507px), (max-width: 899px) and (max-height: 650px) {
+  .sq-game.sq-final .board-area .board-wrap {
+    width: min(100%, calc(var(--app-h) - 396px));
   }
 }
 /* A Mercenary final on a phone or tablet (Dec 17): the coins' line under the vote card too, so the board is 20 px smaller than a
@@ -21943,11 +21956,14 @@ button.sq-tiny {
     }
   }
 }
-/* (A small phone's Mercenary final: 204 px at 640, room for three Copy buttons and a two-line shield note too; Lock in and Block 40 px.) */
-@media (max-width: 899px) and (max-height: 650px) {
+/* (A phone's or small screen's Mercenary final: 204 px at 640, room for three Copy buttons and a two-line shield note too; on a short
+   screen Lock in and Block 40 px.) */
+@media (max-width: 507px), (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 436px));
   }
+}
+@media (max-width: 899px) and (max-height: 650px) {
   .sq-game.sq-final:has(.mc-kitline) .sq-duty.vote > :is(.sq-lockin, .sq-block-btn) {
     min-height: 40px;
   }

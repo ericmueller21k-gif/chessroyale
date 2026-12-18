@@ -3,7 +3,7 @@
  * their progress read from the board's moves as they're played, when each was first done (so the screen's check and sound happen once,
  * however often it's drawn), and the result at the end.
  */
-import { challengeProgress, challengeResult, matchChallengeList, type Challenge, type ChallengeId, type ChallengeMove, type ChallengeProgress, type ChallengeResult } from "@chessroyale/core";
+import { challengeProgressOn, challengeResultOn, matchChallengeList, type ChallengeBoard, type Challenge, type ChallengeId, type ChallengeMove, type ChallengeProgress, type ChallengeResult } from "@chessroyale/core";
 import { applyMove, baseAt, captureOf, fenAtPly, inCheck, pieceAt, type Base } from "@chessroyale/chess";
 
 /** A board's moves (UCI, with its bases: positions a power changed) from `from` on, as the challenges read them. */
@@ -42,7 +42,11 @@ function verbose(fen: string, uci: string): { move: ChallengeMove; after: string
   return { move, after };
 }
 
-/** A match's challenges as it's played: one per match, kept by the match (SoloMatch.challenges). */
+/**
+ * A match's challenges as it's played: one per match, kept by the match (SoloMatch.challenges). A two-board match's one tracker is shared
+ * by its boards (SoloMatch.shareChallenges), each reading its moves into its own slot (`board`), and counts over both
+ * (core's challengeProgressOn).
+ */
 export class ChallengeTracker {
   readonly list: Challenge[];
   progress: ChallengeProgress[];
@@ -54,41 +58,49 @@ export class ChallengeTracker {
   opened = false;
   /** The match's end (set once): what it earned. */
   result: ChallengeResult | null = null;
-  private moves: ChallengeMove[] = [];
-  private seen: { history: readonly string[]; bases: readonly Base[] | undefined; from: number } | null = null;
+  /** Each board's moves read so far and the side you play there (one board but in a two-board match). */
+  private boards: (ChallengeBoard & { moves: ChallengeMove[] })[] = [];
+  private seen: ({ history: readonly string[]; bases: readonly Base[] | undefined; from: number } | null)[] = [];
 
   constructor(readonly ids: readonly ChallengeId[]) {
     this.list = matchChallengeList({ ids });
-    this.progress = this.list.map((c) => challengeProgress(c, [], "w"));
+    this.progress = this.list.map((c) => challengeProgressOn(c, []));
   }
 
   /**
-   * Reads the board's moves since the battle began (`from`: the first time it's asked, kept after), for `you`. Returns the challenges
-   * newly done by this update (the caller plays the sound). Cheap when nothing changed.
+   * Reads board `board`'s moves since the battle began (`from`: the first time it's asked, kept after), for `you`. Returns the
+   * challenges newly done by this update (the caller plays the sound). Cheap when nothing changed.
    */
-  update(history: readonly string[], bases: readonly Base[] | undefined, from: number, you: "w" | "b", now = Date.now()): ChallengeId[] {
+  update(history: readonly string[], bases: readonly Base[] | undefined, from: number, you: "w" | "b", now = Date.now(), board = 0): ChallengeId[] {
     if (this.result) return [];
-    const was = this.seen;
+    const was = this.seen[board] ?? null;
     if (was && was.history === history && was.bases === bases) return [];
     const start = was?.from ?? from;
     // (Only the new moves when the board carries on from what was read; else the whole line again: a power took a move back.)
     const goesOn = was && was.bases === bases && history.length >= was.history.length && was.history.every((m, i) => history[i] === m);
-    this.moves = goesOn ? [...this.moves, ...challengeMoves(history, bases, was.history.length)] : challengeMoves(history, bases, start);
-    this.seen = { history, bases, from: start };
-    return this.refresh(you, false, now);
+    const had = this.boards[board]?.moves ?? [];
+    this.boards[board] = { you, moves: goesOn ? [...had, ...challengeMoves(history, bases, was.history.length)] : challengeMoves(history, bases, start) };
+    this.seen[board] = { history, bases, from: start };
+    return this.refresh(false, now);
   }
 
   /** The match's end: the last read with the result (a challenge met by the win itself comes now), then the earnings. */
-  finish(you: "w" | "b", won: boolean, now = Date.now()): ChallengeResult {
+  finish(won: boolean, now = Date.now()): ChallengeResult {
     if (!this.result) {
-      this.refresh(you, won, now);
-      this.result = challengeResult(this.list, this.moves, you, won);
+      this.refresh(won, now);
+      this.result = challengeResultOn(this.list, this.read(), won);
     }
     return this.result;
   }
 
-  private refresh(you: "w" | "b", won: boolean, now: number): ChallengeId[] {
-    this.progress = this.list.map((c) => challengeProgress(c, this.moves, you, won));
+  /** The boards read so far (a slot never read: no moves yet). */
+  private read(): ChallengeBoard[] {
+    return [...this.boards].filter((b): b is ChallengeBoard & { moves: ChallengeMove[] } => !!b);
+  }
+
+  private refresh(won: boolean, now: number): ChallengeId[] {
+    const boards = this.read();
+    this.progress = this.list.map((c) => challengeProgressOn(c, boards, won));
     const fresh: ChallengeId[] = [];
     for (const p of this.progress)
       if (p.done && !this.doneAt.has(p.id)) {

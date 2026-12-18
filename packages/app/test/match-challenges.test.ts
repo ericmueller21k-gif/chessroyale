@@ -35,6 +35,6 @@ describe("match challenges on the device (Dec 18)", () => {
     // (Read again, unchanged: nothing new.)
     expect(t.update(h2, undefined, 0, "w", 3000)).toEqual([]);
     expect(t.doneAt.get("same-piece-2")).toBe(2000);
-    expect(t.finish("w", true)).toMatchObject({ cleared: true, rewards: [{ piece: "p", count: 1 }] });
+    expect(t.finish(true)).toMatchObject({ cleared: true, rewards: [{ piece: "p", count: 1 }] });
   });
 });

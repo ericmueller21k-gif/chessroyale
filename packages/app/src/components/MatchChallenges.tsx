@@ -29,8 +29,9 @@ export function ChallengeRewardChip({ reward }: { reward: ChallengeReward }) {
  */
 export function MatchChallenges({ tracker, ready }: { tracker: ChallengeTracker; ready: boolean }) {
   const [, redraw] = useState(0);
-  // (A delay is counted from when this copy was drawn first, never from each redraw: a changed delay moves a running animation on.)
-  const mountedAt = useRef(Date.now()).current;
+  // (A card's delay is counted from when this copy first drew the cards, never from each redraw (a changed delay moves a running animation
+  // on), nor from its mount: a copy drawn before the battle could be played (the two-board match's, from the start) starts them later.)
+  const cardsAt = useRef<number | null>(null);
   // (The intro's start: the first frame the battle can be played on, once, kept on the tracker.)
   useLayoutEffect(() => {
     if (ready && tracker.introAt === null) {
@@ -43,6 +44,7 @@ export function MatchChallenges({ tracker, ready }: { tracker: ChallengeTracker;
   const introAt = tracker.introAt;
   const introEnd = introAt === null ? null : introAt + tracker.list.length * introCardMs;
   const inIntro = introEnd !== null && now < introEnd;
+  if (inIntro && cardsAt.current === null) cardsAt.current = now;
   // (A challenge done during the intro opens the list once the intro is over.)
   const shownFrom = (at: number) => Math.max(at, introEnd ?? at);
   const fresh = [...tracker.doneAt].filter(([, at]) => introEnd !== null && now >= shownFrom(at) && now < shownFrom(at) + doneOpenMs).map(([id]) => id);
@@ -63,7 +65,7 @@ export function MatchChallenges({ tracker, ready }: { tracker: ChallengeTracker;
       {inIntro && introAt !== null && (
         <div class="mc-intro" role="status" aria-label="This match's challenges">
           {tracker.list.map((c, i) => (
-            <div key={c.id} class={`mc-card${c.mandatory ? " must" : ""}`} style={{ animationDuration: `${introCardMs}ms`, animationDelay: `${introAt + i * introCardMs - mountedAt}ms` }}>
+            <div key={c.id} class={`mc-card${c.mandatory ? " must" : ""}`} style={{ animationDuration: `${introCardMs}ms`, animationDelay: `${introAt + i * introCardMs - (cardsAt.current ?? now)}ms` }}>
               <ChallengeText c={c} />
             </div>
           ))}
