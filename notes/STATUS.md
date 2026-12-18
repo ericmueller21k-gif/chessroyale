@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:55 UTC
+- #1505 delta re-review CLEAN (0 blockers, 0 should-fix). Merges on its own green with the full suite. Follow-up nits (small ops job later): gate the trigger catch on /SQLITE_(ERROR|AUTH)\b/ (SQLITE_BUSY locally); memoryDb words errors like D1; staging.sh passes the Access secret via -H @- and drops the last 5 s wait.
+- #1509 fix round done (39046be; beats picked only where said). Body updated. Boss lane: merges on green.
+- Locker Not tradeable review: no blockers; S1 the etch mark overlaps the ribbon on phone tiles. Fix job session_01JuCWRtWUWLnaGPEY8MoeSZ (Opus medium). The PR opens after #1500.
+
 ## Dec 18, 02:50 UTC
 - i18n core done: PR #1515 (claude/i18n-core 4a3ccca; en.json 163 keys, t(), lazy chunks, Settings LANGUAGE, the guard languages.spec.ts plus a guard line in eric.md under the rule; front-door order check now includes LANGUAGE). Guard at 02:06: de, fr and pt-BR pass; es has 1 miss (told es); ru about 60, all font (Archivo has no Cyrillic). Cyrillic font job: session_01JuCWRusseQDuyruc2GNHQR (Opus high, claude/i18n-cyrillic-font, unicode-range face with metric overrides). Translators' PRs open after #1515 merges.
 
