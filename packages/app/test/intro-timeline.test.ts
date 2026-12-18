@@ -117,7 +117,7 @@ describe("intros as data: each moved intro plays as it did on main (its beat log
     // (Don Dough's, Nov 11, and Chandy's, Nov 16, are new as data: no log from main to match. shop-zebra.test.ts and shop-chandy.test.ts
     // play them.)
     // (Birdie's, Nov 23, too: shop-birdie.test.ts plays it. Chub & Chirp's, Dec 17: shop-hopper.test.ts. Boingo\'s: shop-boingo.test.ts.)
-    expect(homes).toEqual([...Object.keys(ROOMS), "zebra", "chandy", "birdie", "hopper"
+    expect(homes).toEqual([...Object.keys(ROOMS), "zebra", "chandy", "birdie", "hopper", "clown"].sort());
     for (const h of homes) {
       expect(files[`../src/town/shops/intros/${h}.ts`], h).toBe(ROOMS[h]?.data ?? (h === "chandy" ? CHANDY_INTRO : h === "birdie" ? BIRDIE_INTRO : h === "hopper" ? HOPPER_INTRO : h === "clown" ? CLOWN_INTRO : ZEBRA_INTRO));
       expect(introOf(h as HomeId)?.custom, h).toBe(true);
