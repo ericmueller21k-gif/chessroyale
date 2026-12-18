@@ -195,7 +195,8 @@
     "e2e/perf-probe.d.ts",
     "e2e/mem-probe.js",
     "e2e/mem-probe.d.ts",
-    "packages/app/src/characters/tower-banter.ts"
+    "packages/app/src/characters/tower-banter.ts",
+    "packages/app/src/dungeon/holiday/abominable-snowman*"
   ],
   "areas": {
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
