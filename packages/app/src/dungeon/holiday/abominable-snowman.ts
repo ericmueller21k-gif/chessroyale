@@ -10,12 +10,17 @@
  * - `idle` (loops): a breath, a blink, his arms swinging a little, the lights blinking in turn.
  * - `walk` (loops): he lumbers on the spot, a foot lifting at a time and his arms swinging (whatever shows him moves him).
  * - `spot` (once): he sees you. He ducks, rears up with both arms over his head and roars (cue "roar"), then settles with a grin.
+ * - In his match (`ABOMINABLE_SNOWMAN_BOSS`), a boss battle's moments (boss-beats.ts), each small, since he has no powers:
+ *   `thinking`, `smug`, `rattled` and `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check` and `defeat` play once
+ *   (beaten, he sits down with a thump, his lights go out and his earmuffs slip, and he holds that).
  *
  * Nothing here runs each frame. The canvases are painted the first time an animation is read (`lazyAnim`), a canvas with the
  * same pixels is one part however many frames use it, and the lights blink by a frame's palette (`pal`), not by new pictures.
- * A game screen doesn't run this file at all: his frames are baked to one picture, `abominable-snowman.png` beside this file
- * (`scripts/bake-dungeon-snowman.ts`, as the town's sidekicks are), which a screen loads once as the dungeon opens and then only
- * picks frames from. `abominable-snowman-sheet.ts` says where each frame is.
+ * The dungeon's map doesn't run this file at all: his map frames (idle, walk, spot) are baked to one picture,
+ * `abominable-snowman.png` beside this file (`scripts/bake-dungeon-snowman.ts`, as the town's sidekicks are), which a screen loads
+ * once as the dungeon opens and then only picks frames from. `abominable-snowman-sheet.ts` says where each frame is. His match
+ * draws him as it draws every boss (components/BossCharacter.tsx): a moment's frames are painted the first time that moment is
+ * read, and kept.
  */
 import { canvas, ellipse, inEllipse, roundLight, shade, toGrid, type Canvas } from "../../characters/paint.ts";
 import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
@@ -59,19 +64,34 @@ const DARK = {
   odd: { "1": "#8a2f2a", "3": "#2a6e38" },
   even: { "2": "#8a6f1e", "4": "#2a568a" },
   none: {},
+  /** Every bulb dark (beaten: his lights go out). */
+  all: { "1": "#8a2f2a", "3": "#2a6e38", "2": "#8a6f1e", "4": "#2a568a" },
 } as const;
 
 interface Pose {
   /** His body and head rise this many pixels (a breath is 1; his feet stay). */
   rise?: number;
   blink?: boolean;
-  mouth?: "smile" | "roar" | "grin";
-  /** Each hand, from his shoulder: [right of it, below it], in pixels. Hanging is about [-3, 19] (our left) and [3, 19]. */
-  left?: readonly [number, number];
-  right?: readonly [number, number];
+  /** His eyes, when they aren't open or shut in a blink: wide, or happy arcs. */
+  eyes?: "wide" | "happy";
+  mouth?: "smile" | "roar" | "grin" | "o" | "frown";
+  /**
+   * Each hand, from his shoulder: [right of it, below it], in pixels. Hanging is about [-3, 19] (our left) and [3, 19]. A hand above
+   * its shoulder points up, one below it down; a third entry says which when it isn't that.
+   */
+  left?: Hand;
+  right?: Hand;
+  /** A lean of his head (px, to our right). */
+  lean?: number;
+  /** He sits lower by this much: his body spreads, and his head and shoulders come down twice as far. */
+  sit?: number;
+  /** His earmuffs off their place: [right, down], in pixels (they jump when he is hit, and slip when he is beaten). */
+  muffs?: readonly [number, number];
   /** A step: 1 lifts his right foot (on our left), 2 his left. */
   step?: 1 | 2;
 }
+
+type Hand = readonly [number, number, ("up" | "down")?];
 
 const FUR = "SswwWW";
 const SKIN = "dbbBB";
@@ -114,9 +134,10 @@ function nap(cv: Canvas, x0: number, y0: number, x1: number, y1: number): void {
 }
 
 function draw(p: Pose): Canvas[] {
-  const up = p.rise ?? 0;
-  const by = FY - 20 - up; // his body's middle
-  const hx = FX + 1;
+  const sit = p.sit ?? 0;
+  const up = (p.rise ?? 0) - 2 * sit;
+  const by = FY - 20 - (p.rise ?? 0) + sit; // his body's middle
+  const hx = FX + 1 + (p.lean ?? 0);
   const hy = FY - 37 - up; // his head's middle
 
   // His feet: wide, furry on top, three blue toes at the front of each. They move only when he walks (a lifted foot is 2 px up).
@@ -132,7 +153,9 @@ function draw(p: Pose): Canvas[] {
 
   // His body: a pear of fur, the lights slung from his left shoulder (our right) to his hip.
   const body = canvas(W, H);
-  shade(body, inEllipse(FX, by, 17.4, 17), FUR, roundLight(FX, by, 17.4, 17, 0.1));
+  const brx = 17.4 + sit * 0.5;
+  const bry = 17 - sit;
+  shade(body, inEllipse(FX, by, brx, bry), FUR, roundLight(FX, by, brx, bry, 0.1));
   nap(body, FX - 13, by - 9, FX + 12, by + 10);
   tufts(body, [
     [FX - 18, by + 4, "w"], [FX - 18, by + 9, "s"], [FX - 16, by + 13, "s"], [FX - 12, by + 16, "S"], [FX - 6, by + 17, "S"],
@@ -169,6 +192,15 @@ function draw(p: Pose): Canvas[] {
     if (p.blink) {
       head[fy - 1]![ex] = "c";
       head[fy - 1]![ex + 1] = "c";
+    } else if (p.eyes === "happy") {
+      head[fy - 1]![ex - 1] = "c";
+      head[fy - 2]![ex] = "c";
+      head[fy - 2]![ex + 1] = "c";
+      head[fy - 1]![ex + 2] = "c";
+    } else if (p.eyes === "wide") {
+      for (const [ox, oy] of [[0, -2], [1, -2], [0, -1], [1, -1], [0, 0], [1, 0]] as const) head[fy + oy]![ex + ox] = "c";
+      head[fy - 2]![ex] = "x";
+      head[fy - 2]![ex + 1] = "x";
     } else {
       for (const [ox, oy] of [[0, -2], [1, -2], [0, -1], [1, -1]] as const) head[fy + oy]![ex + ox] = "c";
       head[fy - 2]![ex] = "x";
@@ -189,10 +221,14 @@ function draw(p: Pose): Canvas[] {
       head[fy + 4]![tx] = "W";
       head[fy + 3]![tx] = "W";
     }
+  } else if (p.mouth === "o") {
+    for (const [ox, oy] of [[0, 3], [1, 3], [0, 4], [1, 4]] as const) head[fy + oy]![fx + ox] = "m";
+    for (const tx of [fx - 2, fx + 3]) head[fy + 3]![tx] = "W";
   } else {
-    // The underbite: his lower lip's line, a fang standing up from each end of it.
+    // The underbite: his lower lip's line, a fang standing up from each end of it. A frown turns the line's ends down.
     const wide = p.mouth === "grin" ? 4 : 3;
-    for (let x = fx - wide; x <= fx + wide; x++) head[fy + (Math.abs(x - fx) === wide ? 3 : 4)]![x] = "c";
+    const ends = p.mouth === "frown" ? 5 : 3;
+    for (let x = fx - wide; x <= fx + wide; x++) head[fy + (Math.abs(x - fx) === wide ? ends : 4)]![x] = "c";
     for (const tx of [fx - wide + 1, fx + wide - 1]) {
       head[fy + 3]![tx] = "W";
       head[fy + 2]![tx] = "W";
@@ -201,26 +237,28 @@ function draw(p: Pose): Canvas[] {
 
   // The earmuffs: a red band over his head, a round pad on each side.
   const muffs = canvas(W, H);
+  const [mdx, mdy] = p.muffs ?? [0, 0];
+  const my = hy + mdy;
   for (let x = -11; x <= 11; x++) {
-    const y = Math.round(hy - 10.6 * Math.sqrt(Math.max(0, 1 - (x / 12.6) ** 2)) - 1);
-    muffs[y]![hx + x] = x < -3 ? "R" : x > 6 ? "D" : "r";
-    muffs[y + 1]![hx + x] = x > 4 ? "D" : "r";
+    const y = Math.round(my - 10.6 * Math.sqrt(Math.max(0, 1 - (x / 12.6) ** 2)) - 1);
+    muffs[y]![hx + mdx + x] = x < -3 ? "R" : x > 6 ? "D" : "r";
+    muffs[y + 1]![hx + mdx + x] = x > 4 ? "D" : "r";
   }
-  for (const [mx, lightSide] of [[hx - 12, true], [hx + 12, false]] as const) {
-    ellipse(muffs, mx, hy + 0.5, 3.2, 4.6, "r");
-    for (let y = -3; y <= 3; y++) muffs[hy + y]![mx + (lightSide ? -2 : 1)] = lightSide ? "R" : "D";
+  for (const [mx, lightSide] of [[hx + mdx - 12, true], [hx + mdx + 12, false]] as const) {
+    ellipse(muffs, mx, my + 0.5, 3.2, 4.6, "r");
+    for (let y = -3; y <= 3; y++) muffs[my + y]![mx + (lightSide ? -2 : 1)] = lightSide ? "R" : "D";
   }
 
   // His arms, in front: fur from each shoulder to a blue hand.
   const arms = canvas(W, H);
-  const l = p.left ?? [-3, 19];
-  const r = p.right ?? [3, 19];
-  for (const [sx, [ox, oy], side] of [[FX - 16, l, -1], [FX + 16, r, 1]] as const) {
-    const sy = by - 7;
+  const l: Hand = p.left ?? [-3, 19];
+  const r: Hand = p.right ?? [3, 19];
+  for (const [sx, [ox, oy, dir], side] of [[FX - 16, l, -1], [FX + 16, r, 1]] as const) {
+    const sy = FY - 27 - up;
     const ex = sx + ox;
     const ey = sy + oy;
     limb(arms, sx, sy, ex, ey, 4.8, 4.2);
-    const raised = oy < 0;
+    const raised = dir ? dir === "up" : oy < 0;
     // A tuft at his elbow, on the outside.
     tufts(arms, [[Math.round((sx + ex) / 2) + side * 6, Math.round((sy + ey) / 2) + 1, "s"]]);
     // His hand: a blue mitt at the limb's end, three short fingers past it.
@@ -291,6 +329,93 @@ const spot: Anim = lazyAnim(() => ({
   ],
 }));
 
+// His match's moments (a boss battle's: boss-beats.ts). Small ones: he has no powers.
+const once = (frames: () => Frame[]): Anim => lazyAnim(() => ({ loop: false, frames: frames() }));
+const loop = (frames: () => Frame[]): Anim => lazyAnim(() => ({ loop: true, frames: frames() }));
+const GRIN: Pose = { mouth: "grin", eyes: "happy" };
+
+// He stomps in on two heavy steps, beats his chest twice and grins.
+const entrance = once(() => [
+  frame({ rise: 1, step: 1, left: [-6, 17], right: [1, 19] }, 150, { pal: DARK.even }),
+  frame({}, 110, { pal: DARK.even, shake: [0, 1] }),
+  frame({ rise: 1, step: 2, left: [-1, 19], right: [6, 17] }, 150, { pal: DARK.odd }),
+  frame({}, 110, { pal: DARK.odd, shake: [0, 1] }),
+  frame({ rise: 1, mouth: "roar", left: [11, 3], right: [6, -5] }, 130, { pal: DARK.none }),
+  frame({ rise: 1, mouth: "roar", left: [-6, -5], right: [-11, 3] }, 130, { pal: DARK.none }),
+  frame({ rise: 1, mouth: "roar", left: [11, 3], right: [6, -5] }, 130, { pal: DARK.even }),
+  frame({ rise: 1, mouth: "roar", left: [-6, -5], right: [-11, 3] }, 130, { pal: DARK.odd }),
+  frame({ ...GRIN, left: [-5, 12], right: [5, 12] }, 140, { pal: DARK.none }),
+  frame({ mouth: "grin" }, 280, { pal: DARK.none }),
+]);
+// Thinking: a hand at his chin, his head tipping slowly from side to side.
+const CHIN: Hand = [-7, 4, "up"];
+const thinking = loop(() => [
+  frame({ lean: -1, mouth: "o", right: CHIN }, 560, { pal: DARK.even }),
+  frame({ lean: -1, mouth: "o", right: CHIN, rise: 1 }, 480, { pal: DARK.even }),
+  frame({ lean: -1, mouth: "o", right: CHIN, blink: true }, 140, { pal: DARK.odd }),
+  frame({ lean: 1, mouth: "o", right: CHIN }, 560, { pal: DARK.odd }),
+  frame({ lean: 1, mouth: "o", right: CHIN, rise: 1 }, 480, { pal: DARK.even }),
+]);
+// Pleased with himself: he rubs his hands together, bouncing a little.
+const smug = loop(() => [
+  frame({ ...GRIN, left: [10, 12], right: [-10, 12] }, 340, { pal: DARK.even }),
+  frame({ ...GRIN, rise: 1, left: [11, 10], right: [-9, 12] }, 300, { pal: DARK.even }),
+  frame({ ...GRIN, left: [10, 12], right: [-10, 12] }, 340, { pal: DARK.odd }),
+  frame({ ...GRIN, rise: 1, left: [9, 12], right: [-11, 10] }, 300, { pal: DARK.odd }),
+]);
+// Rattled: he holds his earmuffs on and shivers, his lights flickering.
+const HOLD: Pose = { eyes: "wide", mouth: "frown", left: [4, -8], right: [-4, -8] };
+const rattled = loop(() => [
+  frame({ ...HOLD, lean: -1 }, 110, { pal: DARK.even }),
+  frame({ ...HOLD, lean: 1 }, 110, { pal: DARK.odd }),
+  frame({ ...HOLD, lean: -1, rise: 1 }, 110, { pal: DARK.even }),
+  frame({ ...HOLD, lean: 1 }, 110, { pal: DARK.odd }),
+  frame({ ...HOLD, eyes: undefined, blink: true }, 170, { pal: DARK.all }),
+]);
+// His move: a short shove with one arm.
+const move = once(() => [
+  frame({ right: [6, 12] }, 90, { pal: DARK.even }),
+  frame({ rise: 1, right: [8, 3], left: [-4, 18] }, 140, { pal: DARK.even }),
+  frame({ right: [4, 16] }, 120, { pal: DARK.odd }),
+]);
+// A capture: his arms go wide, then clap shut on the piece.
+const capture = once(() => [
+  frame({ rise: 1, mouth: "grin", left: [-7, -4], right: [7, -4] }, 100, { pal: DARK.none }),
+  frame({ ...GRIN, left: [11, 9], right: [-11, 9] }, 170, { pal: DARK.none, shake: [0, 1] }),
+  frame({ ...GRIN, rise: 1, left: [11, 8], right: [-11, 8] }, 110, { pal: DARK.even }),
+  frame({ mouth: "grin", left: [6, 14], right: [-6, 14] }, 260, { pal: DARK.odd }),
+]);
+// A piece of his taken: he flinches, his earmuffs jumping.
+const hurt = once(() => [
+  frame({ sit: 1, lean: -2, blink: true, mouth: "o", muffs: [0, -2], left: [-5, 12], right: [5, 12] }, 120, { pal: DARK.all, shake: [-1, 0] }),
+  frame({ sit: 1, lean: -1, blink: true, mouth: "frown", muffs: [0, -1], left: [-4, 16], right: [4, 16] }, 220, { pal: DARK.odd }),
+  frame({ eyes: "wide", mouth: "frown" }, 260, { pal: DARK.even }),
+]);
+// Check: he points at your king and roars.
+const check = once(() => [
+  frame({ rise: 1, eyes: "wide", mouth: "o", right: [8, -2] }, 110, { pal: DARK.none }),
+  frame({ rise: 2, mouth: "roar", right: [8, -8], left: [-5, 16] }, 150, { pal: DARK.none, shake: [1, 0] }),
+  frame({ rise: 1, mouth: "grin", right: [8, -5] }, 240, { pal: DARK.none }),
+  frame({ mouth: "grin" }, 160, { pal: DARK.even }),
+]);
+// Beaten: he staggers, sits down with a thump, and stays there with his lights out and his earmuffs slipped.
+const DOWN: Pose = { sit: 5, blink: true, mouth: "frown", lean: 1, muffs: [2, 3], left: [-3, 8], right: [3, 8] };
+const defeat = once(() => [
+  frame({ lean: -1, eyes: "wide", mouth: "o", muffs: [0, -2], left: [-7, -3], right: [7, -3] }, 180, { pal: DARK.none }),
+  frame({ sit: 1, eyes: "wide", mouth: "frown", left: [-4, 16], right: [4, 16] }, 160, { pal: DARK.odd }),
+  frame({ sit: 2, blink: true, mouth: "frown", left: [-5, 16], right: [5, 16] }, 170, { pal: DARK.even }),
+  frame({ sit: 4, blink: true, mouth: "frown", muffs: [1, 2], left: [-5, 10], right: [5, 10] }, 180, { pal: DARK.all, shake: [0, 1] }),
+  frame(DOWN, 220, { pal: DARK.all }),
+  frame(DOWN, 900, { pal: DARK.all }),
+]);
+// He won: both arms pump over his head, every light on.
+const victory = loop(() => [
+  frame({ ...GRIN, rise: 2, left: [-5, -16], right: [5, -16] }, 190, { pal: DARK.none }),
+  frame({ ...GRIN, rise: 1, left: [-6, -10], right: [6, -10] }, 130, { pal: DARK.odd }),
+  frame({ mouth: "grin", left: [-6, -4], right: [6, -4] }, 170, { pal: DARK.none }),
+  frame({ ...GRIN, rise: 1, left: [-6, -10], right: [6, -10] }, 130, { pal: DARK.even }),
+]);
+
 export const ABOMINABLE_SNOWMAN: Character = {
   id: "minion-abominable-snowman",
   name: "The Abominable Snowman",
@@ -302,3 +427,17 @@ export const ABOMINABLE_SNOWMAN: Character = {
   parts: PARTS,
   anims: { idle, walk, spot },
 };
+
+/**
+ * Him in his match: the same drawing (his parts, his palette, his id) with a boss battle's moments. His walk and the moment he spots
+ * you are the map's, so they stay out of it: a match sizes a figure by every animation it has (characters/side-size.ts, the phone's bar).
+ */
+export const ABOMINABLE_SNOWMAN_BOSS: Character = {
+  ...ABOMINABLE_SNOWMAN,
+  // (Drawn in a match as a boss is: the page draws no ground shadow under it. sprite.ts `boss`.)
+  boss: true,
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory },
+};
+
+/** The part of him a portrait shows (his earmuffs, face and shoulders), in frame pixels. */
+export const ABOMINABLE_SNOWMAN_PORTRAIT = { x: 14, y: 4, w: 36, h: 36 } as const;

@@ -12,4 +12,5 @@ in the game, and nothing imports these files yet, so the app's bundle and frame 
 
 **Calls made:** a minion with no powers and no rules of his own. He is in `e2e/areas.json`'s `none` until a screen shows him.
 
-**Open, for Eric:** his Maia rating, what the gold present gives, and whether he blocks it until beaten (the token maze's side).
+**Settled by the director, Dec 18:** he plays at 1800 with no powers, and he blocks the gold present, which gives one random boss
+crate once per account. His match is in [2026-12-18-abominable-snowman-kit.md](2026-12-18-abominable-snowman-kit.md).
