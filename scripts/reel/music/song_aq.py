@@ -41,7 +41,7 @@ up with everything else, over the first tune's cold ones while the silver bells 
         bell's tune on the silver bells under it
   2:30  the bell alone with its tune, over chords stepping back down; the beat thinning
   2:43  clangs closer and closer, a roll, a rise: into the crash at the top
-  python3 song_aq.py <out.wav> [silver|toy|celesta|wood]
+  python3 song_aq.py <out.wav> [silver|toy|celesta|wood] [bells|celesta]
 """
 import sys
 
@@ -158,8 +158,10 @@ def second_wave(x, kind, m, d, made):
     return w[:k] * np.minimum(1, (k - 1 - np.arange(k)) / (0.25 * x.sr))
 
 
-def render(voice: str = "silver") -> np.ndarray:
-    """The song (stereo, at the mix's own level). `voice`: which of SECOND answers the bell."""
+def render(voice: str = "silver", carol: str = "bells") -> np.ndarray:
+    """The song (stereo, at the mix's own level). `voice`: which of SECOND answers the bell. `carol`: who has the
+    carol's tune at 1:22: "bells" (the music box and the crystal bell, as sent), or "celesta", a try Eric asked for
+    ("replace just this part with the main instrument being the Celesta"): the celesta alone, and its octave."""
     x = Mix(SECS, BEATS, os=2, seed=1218)
     put, sr = x.put, x.sr
     rng = np.random.default_rng(1218)
@@ -418,7 +420,11 @@ def render(voice: str = "silver") -> np.ndarray:
             jingle(4 * bar + i, 0.5, -0.5)
     for i, (tune, under) in enumerate(zip(CAROL_T, CAROL_U)):
         for b, d, m in notes(CAROL + 16 * i, tune):
-            box(b, m + 12, 0.06), chime(b, d, m, 0.07, pan=-0.2)
+            if carol == "celesta":
+                put("celesta", b, second_wave(x, "celesta", m, d, rung) * 0.2, -0.1)
+                put("celesta", b, second_wave(x, "celesta", m + 12, d, rung) * 0.07, 0.2)
+            else:
+                box(b, m + 12, 0.06), chime(b, d, m, 0.07, pan=-0.2)
         line(CAROL + 16 * i, under, second, vol=0.075)
     roll(CAROL + 62, 2, 0.06, 0.2)
 
@@ -484,16 +490,18 @@ def render(voice: str = "silver") -> np.ndarray:
         x.buses[name] = bus + wet * np.fft.irfft(np.fft.rfft(bus, axis=1) * np.fft.rfft(ir, axis=1) / (1 + (f / 5000) ** 2) * (f > 200), n=bus.shape[1], axis=1)
 
     x.echo("bell", 0.75, 0.35, 0.18), x.echo("second", 0.75, 0.16, 0.07), x.echo("arp", 0.75, 0.3, 0.14), x.echo("box", 0.75, 0.24, 0.1)
+    if "celesta" in x.buses:
+        x.echo("celesta", 0.75, 0.3, 0.15)
     x.echo("ping", 1.5, 0.5, 0.3), x.echo("clang", 0.75, 0.45, 0.25), x.echo("ice", 1.0, 0.3, 0.12)
     hall("snare", 1.6, 0.3), hall("clang", 2.6, 0.4), hall("ping", 3.5, 0.6), hall("tower", 3.0, 0.4), hall("bell", 2.2, 0.2)
     levels = {"kick": 0.63, "snare": 1.15, "sleigh": 1.15, "toms": 1.3, "crash": 1.5, "boom": 1.0, "bass": 0.5, "sub": 0.55, "pad": 0.8,
-              "bell": 1.95, "second": 0.9, "box": 1.8, "arp": 1.85, "ping": 1.4, "clang": 1.4, "tower": 1.2, "wind": 1.0, "ice": 1.6}
+              "bell": 1.95, "second": 0.9, "celesta": 0.9, "box": 1.8, "arp": 1.85, "ping": 1.4, "clang": 1.4, "tower": 1.2, "wind": 1.0, "ice": 1.6}
     return x.mixdown(levels, lowpass=9500, room=0.2, room_s=2.2)
 
 
-def main(out: str, voice: str = "silver") -> None:
-    write_wav(out, render(voice))
+def main(out: str, voice: str = "silver", carol: str = "bells") -> None:
+    write_wav(out, render(voice, carol))
 
 
-if __name__ == "__main__":  # song_aq.py <out.wav> [the answering voice: one of SECOND]
-    main(*sys.argv[1:3])
+if __name__ == "__main__":  # song_aq.py <out.wav> [the answering voice: one of SECOND] [who has the carol: bells|celesta]
+    main(*sys.argv[1:4])

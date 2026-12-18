@@ -1141,3 +1141,12 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
 - Liked so far in this song: the intro ("the best part": a crash ringing off, a glassy pad, wind, far sleigh bells,
   sonar chimes, a few music-box notes: "this kind of darker winter vibe"); small silver bells struck twice like a
   sleigh bell's pellet, as a second melodic voice.
+- **A try (Dec 18): the celesta with the carol's tune.** Eric: "from 121 to about 148 ... is kind of like its own thing,
+  its own separate kind of verse, and you can hear the normal like louder thing playing over whatever that instrument
+  is that plays throughout the song. Let's try to replace just this part with the main instrument being the Celesta
+  ... give me one version like that, and then if that doesn't work, we'll just stay with the one you just did."
+  `song_aq.py <out.wav> silver celesta`: in the carol (1:22 to 1:49) the tune is on the celesta and its octave; the
+  crystal bell and the music box are out of that section (a call: "the main instrument" was the two together, so both
+  make way, or the celesta would not be the main thing); the silver bells' long notes, the pad, the pattern and the
+  beat are as they were. The celesta is 1.3 dB over the pair it replaces (-20.2 against -21.4); the rest of the song
+  is the second go sample for sample. Sent whole. The default is still the second go until he says.
