@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:42 UTC
+- MERGED #1491 Squads layout at 1100 px+ (own run 445/0/0). #1478's full suite: only town.spec:418 and town-leave:236 fail (both the old challenge path), nothing else.
+
 ## Dec 18, 03:40 UTC
 - MERGED #1476 Chub & Chirp's burrow (own run 1455/0/0). #1478/#1492 still held on Eric's guard-test answer.
 
