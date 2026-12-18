@@ -1119,3 +1119,15 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   other where the voice answers.
 - Sent: six clips of 0:42.6 to 0:58 (the voice comes in 5 seconds in, answers for four bars, then plays under the
   bell). His pick becomes the song's default and the others come out of the code.
+- His answer (Dec 18): "The instrument swap is a bit quieter than I'd like it to be ... I need it like twice as, the
+  decibel, like range should, upper band should be closer to what like the initial instrument is. So resend it to me
+  with it louder for the toy piano, the Celestia, the glockenspiel, and the silver bells. I need to be able to hear it
+  a bit clearer. And I think we're actually going to end up trying to incorporate several of these throughout the
+  song." The piano and the vibraphone are out. All the voices are 6 dB up (`SECOND`'s gains). Measured on the
+  masters, the answer's four bars against the bell's four before them: they were 1.3 to 1.5 dB quieter overall and 2.5
+  to 3.8 dB quieter between 500 Hz and 4 kHz; now within 0.5 dB overall, and +1.2 (toy), +1.9 (celesta), -0.2 (wood),
+  0.0 (silver) in that band. Four clips resent.
+- **Lesson:** matching a new voice to the old one's level was the wrong mark, because the old one (the square) was
+  itself 2 dB under the bell and a struck voice at the same RMS reads quieter still. An answering voice goes level
+  with the voice it answers: measure the two passages on the master, overall and in the band both voices live in.
+- Next, his to say: which of the four goes where (he means to use several through the song).

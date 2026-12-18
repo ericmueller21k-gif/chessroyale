@@ -117,7 +117,7 @@ PULSE = ((0, 0), (3, 0), (6, 0), (10, 12), (12, 7), (14, 10), (16, 0), (19, 0), 
 # almost like bell, like a jingle bell, the piano, maybe even a glockenspiel, but more like almost like a wooden one
 # ... maybe just like a few originals". So it can be any of these, for him to pick by ear: how long each rings on
 # after its note is let go, and how loud it is made so that all sit where the square did (measured on the answer).
-SECOND = {"square": (0.0, 1.0), "piano": (0.9, 1.8), "toy": (1.0, 1.33), "celesta": (1.2, 1.0), "wood": (0.5, 2.0), "silver": (0.9, 2.0), "vibes": (1.2, 1.0)}
+SECOND = {"square": (0.0, 1.0), "piano": (0.9, 3.6), "toy": (1.0, 2.66), "celesta": (1.2, 2.0), "wood": (0.5, 4.0), "silver": (0.9, 4.0), "vibes": (1.2, 2.0)}
 
 
 def second_wave(x, kind, m, d, made):
