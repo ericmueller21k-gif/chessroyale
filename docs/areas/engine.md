@@ -149,8 +149,11 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   and with any pick scored above it. A device's re-check that leaves out only the picks above the first line (an older
   app's pattern) isn't compared with the server's for blame; any other omission is. The re-check goes first to the
   **engine server**: native Stockfish 17.1 (full network) in a Cloudflare Container (`engine/Dockerfile`, `engine/server.mjs`,
-  class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). If it doesn't
-  answer in time, the host re-checks on its own device. Server searches are capped per day by
+  class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). In solo, a device whose
+  re-check the server refuses or doesn't answer re-checks it itself. In a lobby the host is told to leave re-checks to the server
+  (`serverRecheck`, net.ts `hostScore`), so when the server doesn't answer in time or the day's searches are spent, those close calls
+  stand on the quick judge's numbers with no re-check (`lobby-do.ts` `recheckOnServer`; the judges' path the same). This is a gap in
+  "never break the fallback", found Dec 18 (`reports/engine-budget-plan.md`, section 1). Server searches are capped per day by
   `ENGINE_DAILY_SEARCHES` (3000), counted in D1 (`engine_usage`); `ENGINE_OFF=1` turns the server off (local, e2e).
   Residents alone (Nov 25; `lobby.ts` `residentsOnly`): a Crowd, raid or Classic lobby whose people are all residents never asks it, as
   with `ENGINE_OFF`: no re-checks, verdicts, audits or lone checks (the devices re-check close calls themselves, and the host isn't told
