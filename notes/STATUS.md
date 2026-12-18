@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 00:58Z
+- #1503 review done (notes/review/two-boards-1503.md): 0 blockers, 4 should-fix (sharedMaia retry/close, dropBrain, desktop side menu, strike glow). Fix helper session_01JuCWRra7EDLFekcgeS4Z9L (high). My calls: Last Stand empties the shared pool (keep, written down); no +10 on each board's first move; a move past the deadline loses on time; Dash's stall out of waiting(); admin buttons and pawn hop follow the top board (leave).
+- Running: #1491 layout (high), #1503 fix (high). Claus delta review (xhigh) waits for both.
+
 ## Dec 18 00:55Z
 - #1500 Claus fixes in (head 4c46049a): S1-S3, N1-N3; body updated; fix helper archived. Full lane: queue a delta re-review (fresh helper, xhigh, diff 5dc49a0..4c46049a) once the #1503 review frees a slot (one xhigh at a time). Then merge on the full suite's green.
 
