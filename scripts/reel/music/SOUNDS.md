@@ -1203,5 +1203,27 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   snare -29, pad -28.5, the silver bells -22 to -28. B: the leads -21 to -23 (music box -21.1, crystal bell -21.3,
   celesta -20.8), bass -23 to -25, the heartbeat -26, the wooden bars -27.6, the wood block -34, sleigh bells -36.
   What I can't judge: whether the fiddle reads as a fiddle; whether B's middle tune sits well with his; which he likes.
+- **A's fiddle thrown out, rebuilt from a real one's measurements (Dec 18).** Eric: "the fiddle is shit. It was
+  supposed to be the instrument that I told it ... MATOUQUIN"; then "this aint your fault" and "I was saying replace
+  the fiddle with ... the matakin ... that was my fault". The plan did name the matouqin and the first voice was meant
+  to be one; it was not one. What it was: a violin's overtones through a bright body (humps at 520 and 1350 Hz, open
+  to 3800), at the plan's octave (E5 to D6, 660 to 1175 Hz), each phrase one unbroken bow.
+  - **Measured on a real one**: a 27 s recording of a morin khuur from Wikipedia's article on it, kept in the
+    container's temp folder only and used for its tone alone (no note of it is in the song). Its strings sat at 141
+    and 188 Hz and its tune between 188 and 281: a cello's height, not a violin's. Its box: strong from 190 to 290 Hz,
+    smaller humps near 700 and 1100, 12 to 16 dB down from 1500 to 3000, 20 and more above 3800. Next to no vibrato on
+    open strings; an octave slide took 0.3 s; noise about 18 dB under the overtones above 1 kHz (a 64 kbps file, two
+    strings at once: a rough figure).
+  - **The new voice** (`khuur_stroke` in song_ar.py): a bowed string's overtones (the nth 1/n as loud) through that
+    box; three strands a few cents apart, each wandering; slides that take longer for a leap; vibrato of 22 cents at
+    5.3 a second on long notes; the bow turns on long notes and every couple of seconds; the hair's rasp in step with
+    the string. Alone, on the reference's own notes, its overtones are within a few dB of the recording's (141 Hz
+    string: -14, 0, -17, -13, -11, -18 against -18, 0, -15, -12 to -20, -13, -20).
+  - **Sent: three clips of the same 37 s (0:13 to 0:50)**: the tune an octave under the plan's notes (E4 to D5; the
+    default now, `voice="low"`); at the plan's octave (`written`); low with the open A string droning under the tune,
+    as the instrument is played (`drone`). In the mix the fiddle is -19.9 dB RMS in the tune and -19.6 in the hook,
+    as before. The octave is a call I can't make by ear and the plan's octave is a piano's, so it is his to pick.
+  - Rule: an instrument named in a brief is measured from a real one before it is built, and its register comes
+    from the instrument, not from the notes' octave on paper; when the two differ, send both.
 - **Not done until he picks:** the handover. The director asked for the dungeon's music "the same way" as Santa's; the
   id for it is the director's to give.

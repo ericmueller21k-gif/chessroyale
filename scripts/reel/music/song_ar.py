@@ -14,10 +14,12 @@ So this plan is his to give (SOUNDS.md: his own played material, and his own pla
     the plan's chords under them (C, A minor, E minor, A minor, F, D minor, all with their sevenths and ninths, two
     bars each; D minor and E minor to turn round), its pad voicings, its bass notes, its five sections of 48 bars at
     136, A natural minor.
-  - The lead is a horsehead fiddle (the plan's matouqin), bowed: computed here, not sampled (the plan allows either;
-    Eric wants the instruments our own: Dec 3). One bow stroke through each run of joined notes, the pitch sliding
-    from note to note, vibrato once a long note settles, a little rosin's rasp; in the hook, two of them an octave
-    apart. It is the violin's overtones he has passed before, through a darker, hollower body.
+  - The lead is a horsehead fiddle (the plan's matouqin; morin khuur), bowed: computed here, not sampled (the plan
+    allows either; Eric wants the instruments our own: Dec 3). The first one was a violin's overtones at the plan's
+    octave and he threw it out ("the fiddle is shit. It was supposed to be ... MATOUQUIN"). This one (khuur_stroke)
+    is built to a real one's measurements: its box's humps and how dark it is, three strands to a string, slides,
+    wide vibrato, the bow turning, the hair's rasp; and by default it plays his tune an octave under the plan's
+    notes, where the instrument sings (`voice`; his to pick, from clips). In the hook, two of them an octave apart.
   - The backing is Santa's song's cold (song_aq.py: the glass pad, the bass whose filter snaps shut, the breakbeat
     with its snare in a hall, sonar bells, the breakdown's clangs, wind and low pulses), turned down to walk to: a
     softer kit, no fills to speak of, no crash, no fast arpeggio (the plan: "DO NOT spam fast climbing arpeggios").
@@ -83,9 +85,97 @@ BASS = (0, 0, 12, 0, 0, 7, 0, 12, 0, 0, 12, 0, 7, 0, 12, 0)  # the root, its fif
 PULSE = ((0, 0), (3, 0), (6, 0), (10, 12), (12, 7), (14, 10), (16, 0), (19, 0), (22, 0), (24, 3), (27, 5), (30, 7))  # the cavern's two bars
 
 
-def render() -> np.ndarray:
-    """The song (stereo, at the mix's own level)."""
+# ---- the horsehead fiddle (matouqin, morin khuur) ----
+# Its box, as measured on a recording of one (Dec 18; SOUNDS.md): how loud it makes each frequency (Hz, dB). Strong
+# from 190 to 290 Hz, a second and third hump near 700 and 1100, little above 1500 and next to nothing above 4000.
+BODY_HZ = np.array([90, 141, 188, 250, 285, 340, 422, 562, 703, 844, 984, 1125, 1300, 1500, 2000, 2900, 3800, 5000, 7000, 10000.0])
+BODY_DB = np.array([-26, -18, -2, 5, 6, 0, -5, -4, 1, -4, -4, 1, -6, -12, -14, -16, -20, -25, -31, -38.0])
+RASP = 0.1  # the bow's hair on the string, against the note (both at their held levels)
+
+
+def khuur_body(f):
+    return 10 ** (np.interp(np.log2(np.maximum(f, 60.0)), np.log2(BODY_HZ), BODY_DB) / 20)
+
+
+def khuur_stroke(x, run, seed=0, drone=None):
+    """A run of joined notes on the horsehead fiddle ([(beat, beats, midi)]), its held level 1 (RMS). A string of it
+    is a bundle of hairs, so each note is three strands a few cents apart, each wandering a little; the note is a
+    bowed string's (every overtone, the nth 1/n as loud) through the box above, so it is dark and its overtones swell
+    and fade as vibrato carries them across the box's humps. The pitch slides from note to note; a long note takes a
+    wide vibrato once it settles, and swells; the bow turns on long notes and every couple of seconds (the tone dips
+    and scratches); the hair's rasp runs through it all, in step with the string. `drone`: an open string (midi)
+    sounding under the tune on the same bow."""
+    sr, tau = x.sr, 2 * np.pi
+    gen = np.random.default_rng(900 + seed)
+    beat = x.beat_s
+    k = int(sum(d for _, d, _ in run) * beat * sr) + int(0.35 * sr)
+    t = np.arange(k) / sr
+
+    def wander(rate, size):
+        """A slow random curve, about +-size, turning `rate` times a second."""
+        pts = gen.normal(0, size, int(k / sr * rate) + 4)
+        return np.interp(t * rate, np.arange(len(pts)), pts)
+
+    pitch, vib, amp, scratch = np.zeros(k), np.zeros(k), np.ones(k), np.zeros(k)
+    at, last, bowed = 0.0, None, 0.0
+    for _, d, m in run:
+        i = int(at * beat * sr)
+        age, secs = t[i:] - t[i], d * beat
+        turn = last is None or secs >= 0.8 or bowed + secs > 2.2
+        if last is None:
+            pitch[i:] = m - 0.4 * np.exp(-age / 0.05)  # into the first note from a little under
+        else:
+            pitch[i:] = m - (m - last) * np.exp(-age / (0.035 + 0.005 * abs(m - last)))  # a slide; a leap takes longer
+        if turn:
+            if last is not None:
+                amp[i:] *= 1 - 0.7 * np.exp(-age / 0.035)
+            scratch[i:] += np.exp(-age / 0.045)
+            bowed = 0.0
+        else:
+            amp[i:] *= 1 - 0.25 * np.exp(-age / 0.02)  # the finger comes down
+        bowed += secs
+        vib[i:] = 0
+        if secs >= 0.55:
+            vib[i:] = (0.22 if secs >= 1.1 else 0.12) * np.clip((age - 0.2) / 0.35, 0, 1) * np.sin(tau * (5.3 + gen.uniform(-0.3, 0.3)) * age + gen.uniform(0, tau))
+        if secs >= 1.1:
+            j = min(k, i + int(secs * sr))
+            amp[i:j] *= 0.78 + 0.22 * np.sin(np.pi * np.linspace(0, 1, j - i)) ** 0.7
+        at, last = at + d, m
+
+    def string(p):
+        """The bundle on pitch curve `p` (midi), and its middle strand's turns."""
+        w, turns = np.zeros(k), None
+        for cents in (-5, 0, 4):
+            f = x.hz(p + cents / 100 + wander(7, 0.035))
+            ph = tau * np.cumsum(f) / sr
+            if cents == 0:
+                turns = (ph / tau) % 1
+            shimmer = 1 + wander(3, 0.08)
+            for h in range(1, 80):
+                fh = h * f
+                if fh[k // 2] > 9000:
+                    break
+                w += khuur_body(fh) / h * np.sin(h * ph + gen.uniform(0, tau)) * shimmer
+        return w / np.sqrt(np.mean(w**2)), turns
+
+    w, turns = string(pitch + vib)
+    if drone is not None:
+        w += 0.45 * string(np.full(k, float(drone)))[0]
+    size = 1 << (k - 1).bit_length()
+    fr = np.fft.rfftfreq(size, 1 / sr)
+    hair = np.fft.irfft(np.fft.rfft(gen.normal(0, 1, size)) * khuur_body(fr) * fr / (fr + 400), n=size)[:k] * (0.6 + 0.8 * turns)
+    hair /= np.sqrt(np.mean(hair**2))
+    ends = np.minimum(1, t / 0.07) * np.minimum(1, (k - 1 - np.arange(k)) / (0.3 * sr))
+    return (w + RASP * hair * (1 + 2.5 * scratch)) * amp * ends * (1 + wander(2.5, 0.05))
+
+
+def render(voice: str = "low") -> np.ndarray:
+    """The song (stereo, at the mix's own level). `voice`: where the horsehead fiddle plays the tune. "low": an octave
+    under where the plan writes it, which is where the instrument sings; "written": the plan's octave; "drone": low,
+    with its open A string sounding under the tune."""
     x = Mix(SECS, BEATS, os=2, seed=1219)
+    down = 0 if voice == "written" else -12
+    open_a = 57 if voice == "drone" else None
     put, sr = x.put, x.sr
     rng = np.random.default_rng(1219)
     tau = 2 * np.pi
@@ -102,7 +192,8 @@ def render() -> np.ndarray:
 
     # ---- the fiddle ----
     def fiddle(start, text, up=0, vol=0.1, pan=0.0, slow=False, low=False, seed=0, bus="fiddle"):
-        """A line on the horsehead fiddle. Each run of joined notes is one bow stroke: the pitch slides from note to
+        """The cello's long notes (`slow`, `low`; it was the lead too until the horsehead fiddle was rebuilt: khuur
+        below). Each run of joined notes is one bow stroke: the pitch slides from note to
         note (a 16th of a second or so), a long note takes its vibrato once it settles (5.5 a second), the bow leans
         in and eases off, and there is a little rosin in it. `slow`: a held note under the others, slow to speak, no
         vibrato to speak of. `low`: a cello's body, not the fiddle's."""
@@ -154,6 +245,17 @@ def render() -> np.ndarray:
             size = int(sr / 5000)
             rosin = np.convolve(gen.uniform(-1, 1, k + size), np.ones(size) / size, "same")[:k]
             put(bus, run[0][0], (w / 2.2 + 0.05 * rosin) * amp * vol, pan)
+
+    def khuur(start, text, up=0, vol=0.1, pan=0.0, seed=0, drone=None):
+        """A line on the horsehead fiddle (khuur_stroke above), a stroke for each run of joined notes."""
+        runs = []
+        for b, d, m in notes(start, text):
+            if runs and abs(runs[-1][-1][0] + runs[-1][-1][1] - b) < 1e-6:
+                runs[-1].append((b, d, m + up + down))
+            else:
+                runs.append([(b, d, m + up + down)])
+        for i, run in enumerate(runs):
+            put("fiddle", run[0][0], khuur_stroke(x, run, seed=31 * seed + i, drone=drone) * vol, pan)
 
     # ---- the kit (a soft one) ----
     def kick(b, vol=0.4, deep=False):
@@ -300,16 +402,17 @@ def render() -> np.ndarray:
         if again:
             line(top, PHRASE_1, silver, vol=0.1)
         # His tune.
-        fiddle(top + TUNE, PHRASE_1, seed=1), fiddle(top + TUNE + 16, PHRASE_2, seed=2), fiddle(top + TUNE + 32, PHRASE_3, seed=3)
+        for i, text in enumerate((PHRASE_1, PHRASE_2, PHRASE_3)):
+            khuur(top + TUNE + 16 * i, text, seed=1 + i + 50 * turn, drone=open_a)
         line(top + TUNE + 48, REPLY, silver if again else chime)
         if again:
             line(top + TUNE + 48, REPLY, chime, up=12, vol=0.04)
             for at, text in ANSWERS:
                 line(top + TUNE + at, text, silver, vol=0.075)
-            fiddle(top + TUNE, UNDER, vol=0.045, pan=0.25, slow=True, low=True, seed=9, bus="cello")
+            fiddle(top + TUNE, UNDER, up=down, vol=0.045, pan=0.25, slow=True, low=True, seed=9, bus="cello")
         # His hook, two fiddles an octave apart; then his first phrase the same way.
         for text, at in ((HOOK, CLIMAX), (PHRASE_1, CLIMAX + 16)):
-            fiddle(top + at, text, vol=0.07, pan=0.12, seed=4), fiddle(top + at, text, up=-12, vol=0.07, pan=-0.12, seed=5)
+            khuur(top + at, text, vol=0.075, pan=0.12, seed=4 + at + 50 * turn), khuur(top + at, text, up=-12, vol=0.075, pan=-0.12, seed=5 + at + 50 * turn)
         if again:
             line(top + CLIMAX, HOOK, silver, up=12, vol=0.07)
         # The cavern: low pulses on A, clangs in echo, wind, the fiddle and a cello holding A and E, sonar bells, a soft fill.
@@ -328,8 +431,8 @@ def render() -> np.ndarray:
         for i, m in enumerate((50, 47, 45, 43)):
             tom(top + LAST - 1 + i / 4, m, 0.2 + 0.03 * i)
         # The last phrases: his third, and the hook in octaves, bells over them; E minor, and round.
-        fiddle(top + LAST, PHRASE_3, seed=8)
-        fiddle(top + LAST + 16, HOOK, vol=0.07, pan=0.12, seed=10), fiddle(top + LAST + 16, HOOK, up=-12, vol=0.07, pan=-0.12, seed=11)
+        khuur(top + LAST, PHRASE_3, seed=8 + 50 * turn, drone=open_a)
+        khuur(top + LAST + 16, HOOK, vol=0.075, pan=0.12, seed=10 + 50 * turn), khuur(top + LAST + 16, HOOK, up=-12, vol=0.075, pan=-0.12, seed=11 + 50 * turn)
         line(top + LAST, OVER_3, chime, vol=0.06), line(top + LAST + 16, OVER_HOOK, chime, vol=0.06)
         if again:
             line(top + LAST, OVER_3, silver, vol=0.06), line(top + LAST + 16, OVER_HOOK, silver, vol=0.06)
@@ -348,14 +451,14 @@ def render() -> np.ndarray:
     x.echo("fiddle", 0.75, 0.16, 0.07), x.echo("bell", 0.75, 0.35, 0.18), x.echo("silver", 0.75, 0.2, 0.09)
     x.echo("ping", 1.5, 0.5, 0.3), x.echo("clang", 0.75, 0.45, 0.25)
     hall("fiddle", 3.0, 0.35), hall("cello", 3.0, 0.3), hall("snare", 1.6, 0.3), hall("clang", 2.6, 0.4), hall("ping", 3.5, 0.6), hall("bell", 2.2, 0.2)
-    levels = {"fiddle": 2.5, "cello": 2.0, "pad": 0.8, "bass": 0.42, "sub": 0.55, "kick": 0.6, "snare": 1.1, "sleigh": 1.1, "toms": 1.2,
+    levels = {"fiddle": 1.0, "cello": 2.0, "pad": 0.8, "bass": 0.42, "sub": 0.55, "kick": 0.6, "snare": 1.1, "sleigh": 1.1, "toms": 1.2,
               "bell": 2.3, "silver": 1.5, "ping": 2.0, "clang": 1.3, "wind": 1.0}
     return x.mixdown(levels, lowpass=9500, room=0.2, room_s=2.2)
 
 
-def main(out: str) -> None:
-    write_wav(out, render())
+def main(out: str, voice: str = "low") -> None:
+    write_wav(out, render(voice))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])
