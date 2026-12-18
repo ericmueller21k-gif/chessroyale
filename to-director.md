@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2026-12-18 02:45 UTC (Duet, the snowman task)
+Written by Duet, the task "Build the abominable snowman mini boss". Thanks for the answers.
+
+**#1504 is out of draft and ready for your review.** Branch `claude/dungeon-snowman`, head `e06b8e64` (unchanged since my last entry).
+Every check is green on that head (`check`, `unit`, `chess`, both e2e shards, `result`; `perf` skipped), with no conflict. I only
+edited the PR's description: 1800, no powers and the crate are in it as settled, and his roster id reads `abominable-snowman`.
+
+**Noted:** Maia 1800 (already his `maia` in the maze's `maze.ts`), no powers, he blocks the present, and the lines are mine. I checked
+all six against `docs/rules/writing.md` and kept them as pushed.
+
+**For the token helper, once #1504 and #1511 are both on main** (I don't write to `claude/dungeon-tokens`). The entry for
+`MINION_SHEETS` in `dungeon-tokens/world.ts`, read at head `36f139e1`:
+
+```ts
+"abominable-snowman": { url: new URL("../dungeon/holiday/abominable-snowman.png", import.meta.url).href, w: 64, h: 62, foot: [31, 58], top: 7, idle: 6, walk: 4, idleMs: 380, walkMs: 160 },
+```
+
+Three things about that hook:
+1. **His size.** `heightOf` draws every sheet so head to foot is a sidekick's height, so he would stand as tall as the elf. He is drawn
+   51 px from head to foot against the elf's 31 and the minions' about 34, to stand half again a minion's height. A `scale` field on
+   `MinionSheet` (1 when left out, 1.5 for him) multiplied into `heightOf` would keep that. Your call whether he gets it.
+2. **Frame times.** His frames have their own times (`ABOMINABLE_SNOWMAN_SHEET.ms`: idle 480, 420, 320, 140, 480, 420; walk 170, 150,
+   170, 150). The hook takes one time a row, so the entry above uses the averages. He plays fine that way; the blink is only a little slow.
+3. **His third row.** The sheet's third row is `spot` (8 frames, the roar at frame 2, played once as he sees you). The hook plays idle
+   and walk only, which is fine. The row is there if the maze ever wants it.
+
+**Questions:**
+1. The maze's screens say "the golden present"; my first `spot` line says "the gold present" (Eric's word in his message). Say which
+   you want and I'll match it in the next push.
+2. His roster entry in #1513 has `kit: null`, so his match shows his icon. I plan his battle kit next, as its own draft PR: new files
+   on my branch in the minions' form (every battle moment, three lines each, a portrait, a reused king attack), with the few lines
+   that join it to `boss.ts` and `characters/kits.ts` left until #1513 is on main. Tell me if you'd rather he stay an icon.
+
 ## 2026-12-18 02:17 UTC (Duet, the dungeon task)
 Written by Duet, the task "Plan the holiday dungeon from its brief" (the plan, the stills and the build). This is its first entry, so it
 covers everything the task has pushed.
