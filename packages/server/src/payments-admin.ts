@@ -22,7 +22,7 @@
  *     accounts with the admin and why; greyed with why when nothing can go back). Each side's count is shown and asked first, with a
  *     warning when the reversal is one-sided. Why is the admins' alone: the log's `reason`, shown here, never in a data download.
  */
-import { ITEM_COLORS, PAYMENTS, TRADES, heldAt, itemDef } from "@chessroyale/core";
+import { PAYMENTS, TRADES, heldAt, itemColorName, itemDef } from "@chessroyale/core";
 import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
 import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, identityHashes, type Sql, type Stmt, type User } from "./accounts.ts";
 import { liveHub } from "./live-hub.ts";
@@ -571,7 +571,7 @@ const TRADE_ROWS = 50;
 const HOUR = 3_600_000;
 /** A trade's copy as its record keeps it: "Santa Hat (Sage)". */
 const recordLabel = (def: string, color: string) => copyLabel({ name: itemDef(def)?.name ?? def, colorName: colorName(color) });
-const colorName = (id: string) => ITEM_COLORS.find((c) => c.id === id)?.name ?? id;
+const colorName = itemColorName;
 
 /** A log row's "What it did": its detail, then the admin's own words for why where it has them (admins only). */
 const whatItDid = (l: { detail: string | null; reason: string | null }) => `${esc(l.detail ?? "")}${l.reason ? ` <span class="muted">Why: ${esc(l.reason)}</span>` : ""}`;

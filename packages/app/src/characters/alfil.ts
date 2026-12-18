@@ -18,7 +18,7 @@
  * few numbers. Fur is shaggy: its locks hang a pixel or two below every lower edge and stick out along the sides.
  */
 import { canvas, inEllipse, inPoly, roundLight, toGrid, type Canvas } from "./paint.ts";
-import { lazyAnim, lazyParts, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { cuedOnce, silentLoop, lazyAnim, lazyParts, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 
 export const ALFIL_PALETTE: Record<string, string> = {
@@ -953,7 +953,7 @@ export const ALFIL: Character = {
   palette: ALFIL_PALETTE,
   halo: "#2c2624",
   parts: PARTS,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, tusksCast, tusksFuse, mammothSlam },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), tusksCast, tusksFuse, mammothSlam },
 };
 
 // ---- His attack on a king.

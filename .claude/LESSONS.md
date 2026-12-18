@@ -692,6 +692,13 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   a picture set (an item's loop, a ride's frames) goes up with its first frame, all of it; a screen's code loads when the tap to it becomes
   possible (a table's card, home's play buttons), not on the tap. A load on first use costs a blank or a still on a slow phone, and shows
   in CI only on a slow runner. A test checks the first use itself (no frame drew the still alone), not only that it passes in time.
+- **A check reads one moment** (Dec 18, [story](../docs/history/lessons.md#three-checks-that-read-the-wrong-moment-dec-18-2026)): a
+  screenshot and the picture it's compared with come from one held frame (`townHeld`), never two reads seconds apart: an animated
+  figure's frames differ (the chirp's idle frames hide different parts of the pawn). A check of what a tap shows after a server write
+  waits for that request's answer first (`page.waitForResponse`), then gives the screen the usual 5 s, so a slow CI server isn't read
+  as the screen being wrong. A wait for something the page shows only in a drawn frame (your square, a pawn's move) counts drawn time, each
+  gap between frames for at most a second (town-controls.spec `ranOn`), so a CI page that draws nothing for seconds isn't read as the game
+  being wrong.
 - **A test that sets quests, rewards or a streak stays in one XP day** (Dec 14; `docs/decisions/2026-12-14-xp-day-turn-tests.md`): the day
   turns at 08:00 UTC (and the week on Monday), and a test begun a moment before had its game dealt or paid the next day's. Call `oneXpDay`
   (`e2e/helpers.ts`) first; a whole spec of them does it in a `beforeEach`. **Dec 17, the third time (`e2e/xp.spec.ts:467`, +470 for +170;
