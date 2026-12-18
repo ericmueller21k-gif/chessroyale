@@ -1206,7 +1206,11 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
 
   // The GPU's part (Dec 18, docs/decisions/2026-12-18-maze-fill.md): the frame rate at a phone's 2x pixels, the forest against the same
   // maze with no trees (`?notrees`), unslowed. A ratio, so the runner's speed cancels out; the CPU part above never saw the forest's fill.
-  // Measured in the container's software GPU: main's forest 8.0 fps against 30 with no trees (0.27); since the fill work 18 (0.6).
+  // Measured here in the container's software GPU: main's forest 9.2 fps against 39.5 with no trees (0.23); since the fill work 21.9
+  // against 39.7 (0.55).
+  // (The CPU back at full speed: the slowdown above would hold both frame rates to the CPU's.)
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await page.close();
   const fps = async (q: string) => {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 2, baseURL: test.info().project.use.baseURL, serviceWorkers: "block" });
     const p = await ctx.newPage();
@@ -1222,7 +1226,7 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   const forest = await fps("");
   const bare = await fps("?notrees");
   console.log(`The token maze's GPU part (2x pixels): the forest ${forest.toFixed(1)} fps, no trees ${bare.toFixed(1)} fps, ratio ${(forest / bare).toFixed(2)}`);
-  expect(forest / bare, "the forest's frame rate over the bare maze's").toBeGreaterThan(0.45);
+  expect(forest / bare, "the forest's frame rate over the bare maze's").toBeGreaterThan(0.4);
 });
 
 test("match challenges' intro on a slow phone (Dec 18): the three cards sliding in, holding and flying to the tab stay within budget", { tag: "@perf" }, async ({ page }) => {

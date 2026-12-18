@@ -60,7 +60,7 @@ elf's). Once #1513 is on main, `FightAsk.bossId` becomes that roster id in place
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
   framed on you, stopping at the maze's edges (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
   within 4 of every tile you walk are revealed. It paints only after a move, and only the tiles that changed; never in the frame loop.
-- **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`, unchanged) with the maze as a world (the forest's shaded floor,
+- **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`; Dec 18: it drops a sprite past the fog and draws a `solid` one with no alpha test) with the maze as a world (the forest's shaded floor,
   path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
   marks. Your pawn and the minions are the town's sizes. Nothing is made a frame.
 - **The forest** (Eric, Dec 18: "bigger trees ... as tall as the eye can see ... it needs to look more like a forest"): a tree on every
@@ -94,7 +94,7 @@ minion's Maia and sight are in the maze.
 - `e2e/dungeon-tokens.spec.ts` also holds the forest's overdraw at the start, the queen picked and the first room: under 2.8 screens,
   under 1.25 of it alpha-tested (main before Dec 18's fill work: 5.6, all alpha-tested).
 - `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on; and the GPU's
-  part: the frame rate at 2x pixels against the same maze with no trees (`?notrees`), over 0.45 (main: 0.27; since: 0.6).
+  part: the frame rate at 2x pixels against the same maze with no trees (`?notrees`), over 0.4 (main: 0.23; since: 0.55).
 - Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, and `cam`), `__dungeonTile(c, r)`, `__dungeonMap()` (paints,
   tiles), `__dungeonFrames()`, `__dungeonFill()` (the forest's overdraw, the draw calls and triangles). `?notrees`: the maze with no
   forest (a test switch).
