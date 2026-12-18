@@ -4598,9 +4598,10 @@ export class LobbyCore {
     }
     if (valid.length === 1) {
       // The first answer is in: the second has a little longer (graceMs, or graceFactor of the first's time), then the engine server
-      // checks the first alone. (No lone check: no grace, the second's whole window.)
-      if (!lone) t.waitUntil = undefined;
-      else if (t.waitUntil === undefined && trusted) {
+      // checks the first alone. (No lone check, or the first's judge struck since: no grace, the second's whole window. A grace left
+      // set past its end would arm the judges' timer in the past, firing again at once until the second's window ended: Dec 18.)
+      if (!lone || !trusted) t.waitUntil = undefined;
+      else if (t.waitUntil === undefined) {
         const took = now - (t.sent[valid[0]!] ?? t.sentAt);
         t.waitUntil = now + Math.max(this.jcfg.graceMs, this.jcfg.graceFactor * took);
       }

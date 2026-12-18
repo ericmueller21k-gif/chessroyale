@@ -1165,3 +1165,51 @@ describe("verify after: a spent day's checks replayed on the residents' host (De
     expect(rec.unvouched).toBeUndefined();
   });
 });
+
+describe("the judging timer (Dec 18, docs/decisions/2026-12-18-judge-timer-spin.md)", () => {
+  it("a lone answer's judge struck during its grace (an invalid late answer to another job): the job waits for its partner's window, the lobby's timer never fires again and again at one instant, and the job and round settle", async () => {
+    let found = 0;
+    for (let seed = 1; seed <= 20 && !found; seed++) {
+      const L = ringMatch({ k: 3, judgeSeed: seed, judges: { auditShare: 0 } });
+      // Round 1: one judge sits out. Its partner's answer goes to the engine server alone, and the one that sat out owes a late answer.
+      let owes: string | undefined;
+      const [first] = await L.judgeNext((judges) => [(owes = judges[1]!)]);
+      const owed = L.last(owes!, "judge")!;
+      L.advance(JUDGES.graceMs + 50);
+      L.serve();
+      expect(L.core.record.judges!.late?.[first!.id]?.pending).toEqual([owes]);
+      // Round 2: the one that owes judges and answers alone (its partner sits out), and gets its grace. (Else the next seed.)
+      const [job] = await L.judgeNext((judges) => judges.filter((j) => j !== owes));
+      if (!job!.judges.includes(owes!)) continue;
+      found++;
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const grace = t.waitUntil!;
+      expect(grace).toBeGreaterThan(L.now);
+      // Before the grace ends, it's struck: its late answer to round 1's job doesn't hold together.
+      const old = (owed.jobs as JudgeJob[]).find((j) => j.id === first!.id)!;
+      L.core.message(owes!, { t: "judged", key: owed.key, id: old.id, report: { ...(await runJudgeJob(honest, old)), top: [] } });
+      expect(L.core.record.judges!.devices[owes!]!.strikes).toBe(1);
+      const from = L.alarms.length;
+      // The grace ends. Struck, its answer is no longer trusted alone while its partner is still searching: the job waits for the
+      // partner's whole window, as a struck judge's always does. (Before, the timer was armed again at the grace's end, already past:
+      // the Durable Object's alarm fired at once, over and over, until the partner's window ended.)
+      L.advance(grace - L.now + 50);
+      expect(t.waitUntil).toBeUndefined();
+      expect(t.done).toBeUndefined();
+      expect(L.serverAsks.some((q) => q.id === `lone:${job!.id}`)).toBe(false);
+      // The partner's window ends: the answer goes to the engine server alone, and the job and the round settle.
+      L.advance(15_000);
+      expect(t.server?.kind).toBe("lone");
+      const fired = L.alarms.slice(from);
+      expect(fired.length).toBeLessThanOrEqual(3);
+      expect(new Set(fired).size).toBe(fired.length);
+      L.serve();
+      expect(t.done?.how).toBe("verdict");
+      expect(L.core.record.judges!.stats.serverLone).toBe(2);
+      // (The round's scores are in, and the match plays on: the next round's jobs.)
+      expect(L.core.record.phase).not.toBe("scoring");
+      expect((await L.playOn(30_000)).length).toBeGreaterThan(0);
+    }
+    expect(found).toBe(1);
+  });
+});
