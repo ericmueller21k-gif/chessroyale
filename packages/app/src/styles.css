@@ -34680,3 +34680,43 @@ body:has(.lp) {
     width: 28px;
   }
 }
+/* A phone's 50 v 50 box (the scoreboard or the chat tab, KeptBox): one fixed size under the result line, so a 40 px header cost the
+   scoreboard its fourth row whenever a "⋯" gap or the cut line showed (panel.spec, "a phone's 50 v 50 box"). Its headers keep their
+   28 px look; each button's tap box is 40 px tall, reaching 12 px up over the line above the box (nothing there takes a tap but the
+   screen's skip). clip-path rounds the box's foot in place of overflow: hidden, which would cut those tap boxes off. */
+@media (hover: none) and (max-width: 899px) {
+  .screen.game.crowd-50 > .under-board.ub-tab > .mini-tower,
+  .screen.game.crowd-50 > .under-board.ub-tab > .qchat {
+    overflow: visible;
+    min-height: 28px;
+    clip-path: inset(-12px 0 0 0 round 0 0 10px 10px);
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead {
+    height: 28px;
+    border-radius: 10px 10px 0 0;
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead-btn,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead-back {
+    height: 28px;
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head > *,
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-pick,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead button {
+    position: relative;
+  }
+  .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head button::after,
+  .screen.game.crowd-50 > .under-board.ub-tab .qhead button::after {
+    content: "";
+    position: absolute;
+    top: -12px;
+    bottom: 0;
+    left: 0;
+    right: 0;
+  }
+  /* (Team / All: 24 px, centered in the 28 px header.) */
+  .screen.game.crowd-50 > .under-board.ub-tab .qto button::after {
+    top: -14px;
+    bottom: -2px;
+  }
+}

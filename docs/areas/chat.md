@@ -99,7 +99,9 @@ Lane: `social`.
 - **Lobby chat:** the same quick chat while a match fills (the queue's grid), one channel for everyone waiting; its
   lines stay in the match's feed once teams begin. Its box never grows: the quick lines open inside it and scroll (Dec 17).
 - **A page's chat** (the end page, watching, the cut) keeps its height while its options, a name's menu or "chat off" show. On a
-  touch screen the chat's headers and type bar are 40 px tall ([decision](../decisions/2026-12-17-crowd-queue-chat-fit.md)).
+  touch screen the chat's headers and type bar are 40 px tall ([decision](../decisions/2026-12-17-crowd-queue-chat-fit.md)). In a
+  phone's 50 v 50 box the scoreboard's and chat's headers stay 28 px so four rows fit, and their buttons' 40 px tap boxes reach 12 px up
+  over the line above (Dec 18).
 - **Global chat** (a computer's right column on every framed page; typed since Nov 7, [docs/decisions/2026-11-07-typed-chat-column.md](../decisions/2026-11-07-typed-chat-column.md)):
   one shared room. Off until you turn it on (the gear or Settings; "Turn on chat?" once; `users.chat_on`, a guest's on the device).
   Signed-in players type (the town square's tidy and filter, `GLOBAL_CHAT.maxChars`, `:name:` pixel emoji from `chat-emoji.tsx`, whose drawing `components/Glyph.tsx` shares: every

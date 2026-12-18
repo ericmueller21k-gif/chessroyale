@@ -331,6 +331,23 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
   expect(reveal.under!.t - reveal.result!.b, JSON.stringify(reveal)).toBeGreaterThanOrEqual(0);
   expect(Math.round(reveal.under!.b), JSON.stringify(reveal)).toBeGreaterThanOrEqual(750 - 12);
   expect(reveal.rows, JSON.stringify(reveal)).toBeGreaterThanOrEqual(4);
+  // (Dec 18: a 40 px header took the fourth row. The header keeps its 28 px; each button's 40 px tap box reaches 12 px up.)
+  const reach = (sel: string) =>
+    p.evaluate((sel) => {
+      const head = document.querySelector(sel)!;
+      const top = head.getBoundingClientRect().top;
+      return {
+        h: head.getBoundingClientRect().height,
+        missed: [...head.querySelectorAll("button")]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            return !b.contains(document.elementFromPoint(r.left + r.width / 2, top - 10));
+          })
+          .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+      };
+    }, sel);
+  const scoreHead = await reach(".screen.game .under-board .mini-tower-head");
+  expect(scoreHead, JSON.stringify(scoreHead)).toEqual({ h: 28, missed: [] });
   // Pick All, then Chat: the chat replaces the scoreboard in the same box; Back returns to All.
   await p.locator(".screen.game .mini-tower .mini-pick", { hasText: /^All$/ }).click();
   const picked = (await boxes()).pick;
@@ -341,6 +358,8 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
   const chat = await boxes();
   expectSameBoxes(chat.under, before, JSON.stringify(chat));
   expect(await p.locator(".screen.game .under-board .mini-tower").count()).toBe(0);
+  const chatHead = await reach(".screen.game .under-board .qchat-tab .qhead");
+  expect(chatHead, JSON.stringify(chatHead)).toEqual({ h: 28, missed: [] });
   await p.getByRole("button", { name: "Back", exact: true }).click();
   await expect(p.locator(".screen.game .under-board .mini-tower")).toBeVisible();
   const back = await boxes();
