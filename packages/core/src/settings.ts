@@ -505,6 +505,11 @@ export interface Settings {
    * or "random" (each bot's rating uniform over BOT_LOBBY.ratings' range). Unset: BOT_LOBBY's own curve, as before (online lobbies).
    */
   botLevel?: number | "random";
+  /**
+   * Solo's party (Eric, Dec 17; SOLO_PARTY): the bots you brought into a Boss Battle, each its name and the rating its slider set, in
+   * seat order behind you. Set: they're the battle's only other players, each picking at that rating (botSkillForRating). Solo only.
+   */
+  soloParty?: readonly SoloBot[];
   botRandomMoveChance: number;
   /** Crowd 50 v 50's bots (CROWD_BOTS): spread over the good lines with each turn's shared lean. Unset: botPick as before. */
   crowdBots?: CrowdBotSpread;
@@ -1378,6 +1383,38 @@ export const BOSS_CLOCK = { bankSeconds: 600, incrementSeconds: 10 } as const;
  * - `joinWaitSec`: after START, how long the battle waits for every member to arrive before it begins without them.
  */
 export const BOSS_PARTY = { max: 3, closeCp: 30, afkKickSec: 60, joinWaitSec: 30 } as const;
+
+/**
+ * Solo's party (Eric, Dec 17: "solo mode always a local thing. You could invite 2 bots to play with you still, and you could choose how
+ * difficult you want them ... little sliders for their skill level"; docs/decisions/2026-12-17-solo-bot-party.md): on the Boss Battle
+ * screen, up to `bots` bots on the platforms behind you, each with a slider for its rating, from `min` to `max` in steps of `step`
+ * (a new bot at `start`). Played on this device: each bot picks from the judge's top moves at the temperature its rating plays like
+ * (botSkillForRating, BOT_LOBBY.skillAt), as every solo bot does. The battle is a Boss Battle party's (soloPartySettings). Friends play
+ * together in the Battle Tower.
+ */
+export const SOLO_PARTY = { bots: BOSS_PARTY.max - 1, min: 600, max: 2400, step: 100, start: 1200 } as const;
+
+/** A bot in solo's party: its name (its look and its seat's) and the rating its slider set. */
+export type SoloBot = { name: string; rating: number };
+
+/** A bot's rating from its slider, kept on SOLO_PARTY's scale (a stored number from an older range, or none, lands inside it). */
+export function soloBotRating(r: unknown): number {
+  const { min, max, step, start } = SOLO_PARTY;
+  if (typeof r !== "number" || !Number.isFinite(r)) return start;
+  return Math.max(min, Math.min(max, Math.round((r - min) / step) * step + min));
+}
+
+/**
+ * Solo's party battle (SOLO_PARTY), on top of Boss alone's settings (`base`: the boss picked, the difficulty, any test switch): a Boss
+ * Battle party's rules (bossPartySettings: the party rule, Boss Battle's clock for the team, anyone's God King call, no strikes), its
+ * players you and `bots`.
+ */
+export function soloPartySettings(bots: readonly SoloBot[], base: Pick<Settings, "bossMaxMoves" | "bossAloneClock">): Partial<Settings> {
+  const team = bots.slice(0, SOLO_PARTY.bots).map((b) => ({ name: b.name, rating: soloBotRating(b.rating) }));
+  // (A test link's ?clock= keeps its own clock, as in Boss alone.)
+  const clock = base.bossAloneClock === false ? {} : bossClockSettings(base);
+  return { ...clock, drawRuleByStage: ["party"], kingAnyCall: true, bossNoStrikes: true, lobbySize: team.length + 1, groupSize: team.length + 1, soloParty: team };
+}
 
 /**
  * The Battle Tower's party (Eric, Nov 18 and 20; docs/decisions/2026-11-20-tower-party.md): Boss Battle's party (its seats, READY and
@@ -4640,8 +4677,12 @@ export const SEARCH_PUZZLES = {
  * server's answer this long is shown as waiting (its squares in the premove color, "Sending your move…"); at once while the socket is being
  * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (other modes wait up
  * to 8 s: here your clock runs meanwhile).
+ * The heartbeat (Dec 18, docs/decisions/2026-12-18-duel-heartbeat.md): a socket can stay open with nothing getting through (a phone
+ * changing networks, a router dropping it), and the browser can take minutes to notice. While the game is linked and on screen, the app
+ * pings every `pingEveryMs`; a ping with nothing at all heard back for `deadAfterMs` drops the socket and reconnects, so a silent link shows
+ * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, pingEveryMs: 5_000, deadAfterMs: 10_000 };
 
 export const RANKED_1V1 = {
   /**
@@ -5212,6 +5253,18 @@ export const MYTHIC_CRATE_ODDS = {
 } as const;
 
 /**
+ * The Claus Crate (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account"; docs/decisions/2026-12-17-claus-crate.md; core's
+ * `CLAUS_CRATE`): beating Santa in the Holiday Dungeon gives it, at most one per account ever (the server's `grantClausCrate`). Every opening
+ * is a Transcendent spin, out of 100: Santa's Sleigh, a Mythic item, or a Legendary item (Eric: "the sleigh 10%, a mythic 20%, and then 70%
+ * it's a legendary item"), each tier's items sharing its part evenly. It opens with no crate key, and it's never sold or listed unowned.
+ */
+export const CLAUS_CRATE_ODDS = {
+  sleigh: 10,
+  mythic: 20,
+  legendary: 70,
+} as const;
+
+/**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
  * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); the crate cards and the bundle since Dec 13 (core's
  * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) still says "Buying opens soon".
@@ -5423,8 +5476,12 @@ export const TRADES = {
   openPerAccount: 10,
   /** How long a finished trade's record is kept (a stolen account's case is looked into by hand: it covers a late card dispute too). */
   keepDays: 400,
-  /** Crates whose items never trade (the Welcome Crate's ride is everyone's starter, always left out: core trades.ts NEVER_CRATES). */
-  lockedCrates: [] as readonly string[],
+  /**
+   * Crates whose items never trade (the Welcome Crate's ride is everyone's starter, always left out: core trades.ts NEVER_CRATES). The
+   * Claus Crate's (Dec 17): Santa's prize is one per account, so its sleigh and gifts stay with the account that beat him, and a farm of
+   * accounts can't pool them into one (docs/decisions/2026-12-17-claus-crate.md).
+   */
+  lockedCrates: ["claus-1"] as readonly string[],
   /** Countries (Cloudflare's code) where coins don't buy crates or crate keys (Belgium: paid crates with tradeable items are gambling there). */
   noCrateBuying: ["BE"] as readonly string[],
   /** How often an open trade window asks for the other side's changes. */
@@ -6419,6 +6476,8 @@ export const RIDE_SOUND = {
     skateboard: { kind: "loop", rate: 1 },
     /** Rocket: a retro spaceship's engine: a deep synth drone throbbing "wow, wow" twice a second, a thin warble over it (remade Dec 17). */
     rocket: { kind: "loop", rate: 1 },
+    /** Santa's Sleigh (Dec 17): the Candy Cane Sled's jingle bells (its file a copy of the sled's), as the sleigh is the sled's rig. */
+    "santas-sleigh": { kind: "loop", rate: 1, bright: true },
     // (Keyed by `RideId`, every ride in crates.ts: a ride with no sound here, or a sound for no ride, fails the typecheck (Dec 17).)
   } satisfies Readonly<Record<RideId, RideSound>> as Readonly<Record<string, RideSound>>,
 } as const;

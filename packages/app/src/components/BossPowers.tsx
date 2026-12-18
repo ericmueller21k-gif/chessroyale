@@ -375,8 +375,11 @@ export function useMomentSpeech(boss: BossView, moments: readonly Moment[], now:
       const by = partOf(boss, m.boss);
       const key = `${by.id}:${boss.startMove}:${m.key}`;
       const tip = by.id ? tipNow(by.id, m) : null;
+      // (The line is picked even when a tip (this device's alone) says something else in its place: its pick is the one this moment's
+      // pool gave last on every device that saw it (said.ts `notTwice`), so the next moment's line stays the same everywhere.)
+      const line = powerLine(bossKit(by.name), m);
       if (tip) playTip(tip, key);
-      else (powerLine(bossKit(by.name), m) ?? "").split("\n").forEach((part, i) => bossVoice.say(part, `${key}${i ? `:${i}` : ""}`, momentPriority(m)));
+      else (line ?? "").split("\n").forEach((part, i) => bossVoice.say(part, `${key}${i ? `:${i}` : ""}`, momentPriority(m)));
     }
     for (const m of later) {
       const by = partOf(boss, m.boss);

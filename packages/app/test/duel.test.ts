@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUEL_LINK, RANKED_1V1, rankView, votedControl } from "@chessroyale/core";
-import type { DuelEnd } from "@chessroyale/chess/duel";
+import { DUEL_PING, DUEL_PONG, type DuelEnd } from "@chessroyale/chess/duel";
 
 /**
  * 1 v 1 in the app: the shared first-time vote hint (once per device, and once per page with no storage), the clocks
@@ -433,6 +433,92 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     // Over: nothing shown about the link.
     expect(linkShown({ reconnecting: true, pending: { move: "g1f3", at: 0 }, end: { result: "1-0", reason: "resign", by: "b", at: 0 } }, Date.now())).toEqual({ down: false, waiting: false, line: null });
     d.dispose();
+  });
+
+  it("a silent socket (open, nothing getting through; Dec 18): pinged while linked and shown; one ping unanswered for deadAfterMs drops it and reconnects; back on the page, a ping at once and never a second socket", async () => {
+    type Sock = { url: string; readyState: number; sent: string[]; closed: number; onopen: (() => void) | null; onmessage: ((e: { data: string }) => void) | null; onclose: ((e: { code: number; reason: string }) => void) | null };
+    const made: Sock[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static OPEN = 1;
+        readyState = 0;
+        sent: string[] = [];
+        closed = 0;
+        constructor(readonly url: string) {
+          made.push(this as never);
+        }
+        send(m: string) {
+          this.sent.push(m);
+        }
+        close() {
+          this.closed++;
+        }
+      },
+    );
+    let onVisible: (() => void) | null = null;
+    const doc = { visibilityState: "visible", addEventListener: (_: string, f: () => void) => void (onVisible = f), removeEventListener() {} };
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ open: true, phase: "play" }))));
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const { NetDuel } = await import("../src/duel.ts");
+    const d = new NetDuel("ABCDE");
+    const open = (ws: Sock) => {
+      ws.readyState = 1;
+      ws.onopen!();
+      ws.onmessage!({ data: JSON.stringify({ t: "welcome", you: "w", game: play(990_000), v: 1 }) });
+    };
+    const pings = (ws: Sock) => ws.sent.filter((m) => m === DUEL_PING).length;
+    const { pingEveryMs, deadAfterMs } = DUEL_LINK;
+    d.connect();
+    // Before the welcome: no pings.
+    await vi.advanceTimersByTimeAsync(pingEveryMs * 2);
+    expect(pings(made[0]!)).toBe(0);
+    open(made[0]!);
+    // Linked: a ping each pingEveryMs while each is answered (its pong, or anything else heard).
+    await vi.advanceTimersByTimeAsync(pingEveryMs);
+    expect(pings(made[0]!)).toBe(1);
+    made[0]!.onmessage!({ data: DUEL_PONG });
+    await vi.advanceTimersByTimeAsync(pingEveryMs);
+    expect(pings(made[0]!)).toBe(2);
+    made[0]!.onmessage!({ data: JSON.stringify({ t: "presence", connected: { w: true, b: true } }) });
+    await vi.advanceTimersByTimeAsync(pingEveryMs);
+    expect(pings(made[0]!)).toBe(3);
+    // Silent from here. No second ping while one waits, still linked; deadAfterMs after the ping, dropped: closed, its handlers off (its
+    // late close is never read), "Reconnecting…", and a new socket.
+    await vi.advanceTimersByTimeAsync(deadAfterMs - pingEveryMs);
+    expect(pings(made[0]!)).toBe(3);
+    expect(d.snapshot().reconnecting).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(pingEveryMs);
+    expect(d.snapshot().reconnecting).toBe(true);
+    expect(made[0]).toMatchObject({ closed: 1, onclose: null, onmessage: null });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(made).toHaveLength(2);
+    open(made[1]!);
+    expect(d.snapshot().reconnecting).toBeUndefined();
+    // A move sends a ping with it (none waiting), so a link that dies with it is found deadAfterMs after the move.
+    (d as unknown as NetDuelInside).move("g1f3");
+    expect(made[1]!.sent.slice(-2)).toEqual([JSON.stringify({ t: "move", uci: "g1f3", ply: 2 }), DUEL_PING]);
+    made[1]!.onmessage!({ data: DUEL_PONG });
+    // Hidden: no pings (timers are slowed then), however long.
+    doc.visibilityState = "hidden";
+    onVisible!();
+    const before = pings(made[1]!);
+    await vi.advanceTimersByTimeAsync(deadAfterMs * 3);
+    expect(pings(made[1]!)).toBe(before);
+    expect(d.snapshot().reconnecting).toBeUndefined();
+    // Back on the page: a ping at once (a phone's socket is often dead after it slept), and no second socket (before Dec 18, a reconnect's
+    // spent timer opened one beside the live one at every return to the page).
+    doc.visibilityState = "visible";
+    onVisible!();
+    expect(pings(made[1]!)).toBe(before + 1);
+    expect(made).toHaveLength(2);
+    // Gone: no more pings.
+    d.dispose();
+    await vi.advanceTimersByTimeAsync(pingEveryMs * 3);
+    expect(pings(made[1]!)).toBe(before + 1);
   });
 });
 

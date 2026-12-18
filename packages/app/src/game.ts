@@ -534,6 +534,8 @@ export interface GameView {
   readonly ranked?: boolean | null;
   /** Online: something in the match stood on one device's word alone, so it pays as a solo game (the results say so). */
   readonly unvouched?: boolean;
+  /** Online, with `unvouched`: no device could score some of its moves (the results say so). */
+  readonly unscored?: boolean;
   /** Online: the server couldn't check one of the match's scores as it should, so it pays as a solo game (the results say so). */
   readonly unaudited?: boolean;
   /** Online: you played in a 50 v 50 party of 2 or more friends, so yours isn't ranked (the results say so). */

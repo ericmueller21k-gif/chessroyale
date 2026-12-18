@@ -145,7 +145,7 @@
     "packages/app/src/hints.ts",
     "packages/app/src/progress.ts",
     "packages/app/src/refused.ts",
-    "public/**", "packages/app/src/components/EndScreen.tsx", "packages/app/src/components/RankBar.tsx", "packages/app/src/components/CoinStrip.tsx", "packages/app/src/end-screen.css", "packages/app/src/town/shops/ShopRoom.tsx", "packages/app/src/town/shops/room.ts"],
+    "public/**", "packages/app/src/components/EndScreen.tsx", "packages/app/src/end-bars.ts", "packages/app/src/components/RankBar.tsx", "packages/app/src/components/CoinStrip.tsx", "packages/app/src/end-screen.css", "packages/app/src/town/shops/ShopRoom.tsx", "packages/app/src/town/shops/room.ts"],
   "none": [
     "**/*.md",
     "docs/**",
@@ -195,12 +195,17 @@
     "e2e/perf-probe.d.ts",
     "e2e/mem-probe.js",
     "e2e/mem-probe.d.ts",
-    "packages/app/src/characters/tower-banter.ts"
+    "packages/app/src/characters/tower-banter.ts",
+    "packages/app/src/dungeon/holiday/abominable-snowman*"
   ],
   "areas": {
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]
+    },
+    "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings; Eric's rule that every language fits the English box": {
+      "paths": ["packages/app/src/i18n/**"],
+      "specs": ["e2e/languages.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
       "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
@@ -355,11 +360,11 @@
       ],
       "specs": ["e2e/alfil.spec.ts", "e2e/boss-select.spec.ts", "e2e/home-ranked.spec.ts", "e2e/boss-party.spec.ts", "e2e/hopper.spec.ts"]
     },
-    "Boss Battle's party (docs/decisions/2026-10-30-boss-party.md)": {
+    "Boss Battle's party (docs/decisions/2026-10-30-boss-party.md; solo's bot party since Dec 17: docs/decisions/2026-12-17-solo-bot-party.md)": {
       "paths": [
         "packages/server/src/boss-party.ts",
         "packages/server/src/squads-party.ts",
-        "packages/app/src/components/BossParty.tsx"
+        "packages/app/src/solo-party.ts"
       ],
       "specs": ["e2e/boss-party.spec.ts", "e2e/boss-select.spec.ts", "e2e/squads.spec.ts"]
     },
@@ -721,7 +726,7 @@
         "packages/app/src/components/FrontMenu.tsx",
         "packages/app/src/home-art/**"
       ],
-      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
+      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts", "e2e/languages.spec.ts"]
     },
     "the stylesheet (one file for every screen: the specs that measure layouts)": {
       "paths": ["packages/app/src/styles.css"],
@@ -884,7 +889,8 @@
         "e2e/handbook.spec.ts",
         "e2e/home-layout.spec.ts",
         "e2e/install.spec.ts",
-        "e2e/piece-sounds.spec.ts"
+        "e2e/piece-sounds.spec.ts",
+        "e2e/languages.spec.ts"
       ]
     },
     "boss music (Nov 11): each boss's theme from the battle's start to its result, the Music switch; the town's own theme (Nov 15)": {
@@ -908,7 +914,7 @@
     },
     "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
       "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
-      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
+      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],

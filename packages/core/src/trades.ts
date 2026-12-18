@@ -15,6 +15,13 @@ const DAY = 24 * HOUR;
 export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID];
 
 /**
+ * Whether a crate's items never trade: NEVER_CRATES, or a crate in TRADES.lockedCrates (the Claus Crate's, Dec 17). The trade rules ask it
+ * (copyTradeableAt), and the app's crate row, page and reveal say "Not tradeable" where it's true (Dec 18, #1500's review S1), so a crate
+ * added to the setting gets the words with no new code.
+ */
+export const neverTrades = (crate: string): boolean => NEVER_CRATES.includes(crate) || TRADES.lockedCrates.includes(crate);
+
+/**
  * A copy as the trade rules see it: its id, its item, the crate it came from, when it was made, and when a trade brought it (null: never).
  * Scoresheets (Dec 17, core scoresheets.ts): `forgedAt`, when a forge was last used on it (null or missing: never), and `noTrade`, a copy
  * marked never tradeable (items.no_trade: the Forge Crate's).
@@ -40,7 +47,7 @@ export interface TradeCopy {
 export function copyTradeableAt(copy: TradeCopy, paid: readonly number[]): number | null {
   // (Core's `tradeable`, which every path moving an item between accounts asks (Eric, Nov 6): the Welcome Crate, its HunChess rides, the
   // Weekly Cup's chest.)
-  if (isAdminCopy(copy.id) || copy.noTrade || !tradeable(copy.def) || !tradeable(copy.crate) || NEVER_CRATES.includes(copy.crate) || TRADES.lockedCrates.includes(copy.crate)) return null;
+  if (isAdminCopy(copy.id) || copy.noTrade || !tradeable(copy.def) || !tradeable(copy.crate) || neverTrades(copy.crate)) return null;
   const forged = copy.forgedAt != null ? copy.forgedAt + TRACKERS.forgedTradeDays * DAY : 0;
   if (copy.gotAt !== null) return Math.max(copy.gotAt + TRADES.receivedDays * DAY, forged);
   let last = -Infinity;

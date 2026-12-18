@@ -20,10 +20,25 @@ const props: RiderProps = { p: paint as never, p2: paint as never, side: "w", f:
 const filterOf = (node: unknown) => ((node as VNode<{ filter?: string }>)?.props?.filter ?? null) as string | null;
 
 describe("the HunChess colorway (Nov 6)", () => {
-  it("every ride has one but the crate riders, and only rides do", () => {
-    // (Rides only: an outfit, drawn with the rides' kit since Nov 10, has no colorway; nor a crate rider, Nov 27: the Beta Crate's own.)
-    expect(HUNCHESS_RIDES.map((d) => hunchessBase(d.id)).sort()).toEqual(RIDE_IDS.filter((id) => itemDef(id)?.slot === "ride" && !CRATE_RIDES.includes(id)).sort());
+  it("every ride has one but the crate riders and a one-crate ride (Santa's Sleigh), and only rides do", () => {
+    // (Rides only: an outfit, drawn with the rides' kit since Nov 10, has no colorway; nor a crate rider, Nov 27: the Beta Crate's own; nor,
+    // Dec 17, a ride that comes from one crate only (`only`: Santa's Sleigh, the Claus Crate's).)
+    expect(HUNCHESS_RIDES.map((d) => hunchessBase(d.id)).sort()).toEqual(RIDE_IDS.filter((id) => itemDef(id)?.slot === "ride" && !CRATE_RIDES.includes(id) && !itemDef(id)?.only).sort());
+    expect(RIDE_IDS).toContain("santas-sleigh");
     for (const d of HUNCHESS_RIDES) expect(RIDE_IDS).not.toContain(d.id);
+  });
+
+  it("Santa's Sleigh is always red; its runners and trim take the roll, gold for Red and Yellow (Eric, Dec 18)", async () => {
+    // (Eric: "Keep it always red but the ski thing at the bottom can change color and the gold accent.")
+    const { sleighColors } = await import("../src/components/rides/santas-sleigh.tsx");
+    const gold = { c: "#f2c14e", hi: "#fff0b8", dk: "#a87a14" };
+    expect(sleighColors("red")).toEqual(gold);
+    expect(sleighColors("yellow")).toEqual(gold);
+    expect(sleighColors("cobalt").c).toBe("#2352c9");
+    const sleigh = (await loadRide("santas-sleigh"))!;
+    const cobalt = { ...paint, fill: "#2352c9", hex: "#2352c9", finish: { ...paint.finish, color: "cobalt" } };
+    const body = ((sleigh.Front({ ...props, p: cobalt as never }) as VNode<{ children: VNode<{ name?: string; p?: { fill: string } }>[] }>).props.children).flat();
+    expect(body.find((c) => c?.props?.name === "body")?.props.p?.fill).toBe("#d6342f");
   });
 
   it("each draws: its ride's drawing, every layer of every view and its trail in the remap's filter (the ride's own levels)", async () => {

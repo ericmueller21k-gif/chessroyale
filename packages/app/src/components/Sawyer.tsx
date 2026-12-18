@@ -12,6 +12,7 @@ import { BoardEffects, BossEffect, BossMoment, SpriteAnim, prewarm, prewarmSprit
 import { squareXY } from "./GodKing.tsx";
 import { hash, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { BOARD_SQUARES, boardPieces } from "../board/dom.ts";
+import { notTwice } from "../characters/said.ts";
 
 /**
  * Sawyer on the board: his split pawn after his first move (he leaps onto the pawn, saws it, it cracks, and it morphs
@@ -626,7 +627,7 @@ function sawSwapMoment({ boss, t, orientation, banner, cast }: MomentProps) {
 /** The Saw Swap's line (his kit's `sawSwap` lines, picked by the moment: the same for everyone). */
 const swapLine = (kit: ReturnType<typeof bossKit>, m: Pick<Moment, "key">): string | null => {
   const lines = kit?.lines.sawSwap;
-  return lines?.length ? lines[hash(m.key) % lines.length]! : null;
+  return lines?.length ? notTwice(lines, m.key, hash(m.key)) : null;
 };
 
 // ---------------- Drawn ahead ----------------
@@ -654,7 +655,7 @@ export function prewarmSawyer(name: string): void {
 /** The split's line (his kit's `split` lines, picked by the moment: the same for everyone). */
 const splitLine = (kit: ReturnType<typeof bossKit>, m: Pick<Moment, "key">): string | null => {
   const lines = kit?.lines.split;
-  return lines?.length ? lines[hash(m.key) % lines.length]! : null;
+  return lines?.length ? notTwice(lines, m.key, hash(m.key)) : null;
 };
 
 /** Sawyer's powers on screen. His rules: packages/chess/src/bosses/sawyer.ts. */
