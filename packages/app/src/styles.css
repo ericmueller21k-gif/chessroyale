@@ -7151,14 +7151,14 @@ body:has(.gk-command) > .dk-plus {
 .shop-cards-room {
   container: shop-cards / inline-size;
 }
-/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
-   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
-   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+/* (Six a row on a computer where the cards' room is 540 px or more (five until the Spring Crate's card, Dec 17), the key's card with the
+   crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Its art, words,
+   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   @container shop-cards (min-width: 540px) {
     .shop-cards {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
     }
     .shop-cards .shop-card {
       padding: 24px 5px 10px;
@@ -7168,7 +7168,7 @@ body:has(.gk-command) > .dk-plus {
       height: 74px;
     }
     .shop-cards .shop-card strong {
-      font-size: 15px;
+      font-size: 14px;
     }
     .shop-cards .shop-card-line {
       font-size: 12px;
@@ -9272,6 +9272,10 @@ body:has(.gk-command) > .dk-plus {
 .crate-series {
   display: block;
 }
+/* (Under a title, whose lines touch (line-height 1): room for the name's descenders, the "g" of "Spring" under "#1". Dec 17.) */
+.ff-title .crate-series {
+  margin-top: 4px;
+}
 .crate-row-text strong {
   font-family: "Press Start 2P", ui-monospace, monospace;
   font-size: 11px;
@@ -10513,7 +10517,8 @@ body:has(.gk-command) > .dk-plus {
 .ia-mote,
 .ia-pop,
 .ia-confetti,
-.ia-puff {
+.ia-puff,
+.ia-squirt {
   opacity: 0;
 }
 /* The Candy Cane's strand: at rest its dash sits past the path's end, unseen (pathLength 100). */
@@ -10574,6 +10579,14 @@ body:has(.gk-command) > .dk-plus {
   }
   .ia-live .ia-puff {
     animation: ia-puff 7s ease-out infinite;
+  }
+  /* Rabbit in a Hat: the rabbit ducks into the hat and pops back up (7 s). */
+  .ia-live .ia-peek {
+    animation: ia-peek 7s ease-in-out infinite;
+  }
+  /* Puddles' Watering Hose: three drops squirt from the nozzle and fall away (8 s, at rest for the first 6). */
+  .ia-live .ia-squirt {
+    animation: ia-squirt 8s ease-out infinite;
   }
 }
 /* The Gift-Wrap Tube's twist (Eric, Nov 27: "like a barber shop pole"): its stripes scroll up it, one cell (TUBE_TWIST: two turns, 27.6
@@ -10732,6 +10745,41 @@ body:has(.gk-command) > .dk-plus {
   58%,
   100% {
     transform: rotate(180deg);
+  }
+}
+@keyframes ia-peek {
+  0%,
+  70%,
+  92%,
+  100% {
+    transform: translateY(0);
+  }
+  75%,
+  84% {
+    transform: translateY(8px);
+  }
+  88% {
+    transform: translateY(-1.2px);
+  }
+}
+@keyframes ia-squirt {
+  0%,
+  78% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 0.5)) scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 1.4), calc(var(--dy) * 0.3)) scale(0.8);
   }
 }
 @keyframes ia-puff {
@@ -21090,7 +21138,8 @@ img.qicon {
     padding: 1px 2px 2px;
   }
 }
-@media (min-width: 1100px) and (min-height: 600px) {
+/* (Where Squads' frame has the standings' column: SQ_SIDE, board-size.css "Squads' frame".) */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (min-width: calc(100vh + 684px)) {
   .sq-arena .sq-strip {
     display: none;
   }
@@ -21508,6 +21557,11 @@ button.sq-tiny {
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
   .sq-boards {
     --col: 560px;
+  }
+  /* (A Relay's four matches on one line, Dec 17: at 768 × 1024 they wrapped three and one, and the turn order under the board got 77 px,
+     4 of its 8 rows. Each a little smaller where the window is too narrow for four at the phone's size; the board keeps its size.) */
+  .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
+    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 72px) / 12));
   }
 }
 .sq-clockline {
@@ -22567,12 +22621,22 @@ button.sq-tiny {
     grid-row: 2;
   }
   /* (The strip over the panel, Dec 11: under it, it jumped 94 px each half as the panel swapped the rules line for your duty card.
-     From 1100 px the strip gives way to the standings' column; the panel stays the column's top there.) */
+     Where the standings have their column (SQ_SIDE) the strip gives way to it.) */
   .screen.game.sq-game .sq-strip {
     grid-column: 2;
     grid-row: 3;
     align-self: start;
     margin-top: 24px;
+    /* (Two rows of four, Dec 17: eight across the column's 280 px set the names in 9 px type, "Kniq…".) */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .screen.game.sq-game .sq-strip-name {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .screen.game.sq-game .sq-strip-chip .sq-clock {
+    font-size: 12px;
   }
   .screen.game.sq-game .sq-panel {
     grid-column: 2;
@@ -29931,8 +29995,10 @@ body.mo-on .mm-scrim {
   }
 }
 .sq-to-row {
+  /* (The last move's column: room for the longest SAN, "exd8=Q+", in the widest of the system fonts.) */
+  --sq-move: 6.3em;
   display: grid;
-  grid-template-columns: 4px minmax(0, 1fr) auto 6.3em;
+  grid-template-columns: 4px minmax(0, 1fr) auto var(--sq-move);
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -29968,6 +30034,14 @@ body.mo-on .mm-scrim {
 }
 .sq-to-row.you .sq-to-name {
   font-weight: 800;
+}
+/* Your row: "You" always whole (Dec 17: a computer's column showed "Y…" beside "Your turn · play now"), its words in the rest. */
+.sq-to-row.you {
+  grid-template-columns: 4px max-content minmax(0, 1fr) var(--sq-move);
+}
+.sq-to-row.you .sq-to-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sq-to-row.shown {
   outline: 1.5px solid var(--accent);
@@ -30046,6 +30120,8 @@ body.mo-on .mm-scrim {
     padding: 4px;
   }
   .sq-to-row {
+    /* (14 px type: "exd8=Q+" is at most 5.34em wide, so the names get the rest.) */
+    --sq-move: 5.4em;
     font-size: 14px;
   }
   .sq-to-badge {
@@ -35091,8 +35167,15 @@ body:has(.lp) {
     left: calc(50% - 20px);
     right: calc(50% - 20px);
   }
+  /* (« » keep their 32 px box, a 40 px tap box around it: a 40 px box spilled 8 px out of the 50 v 50's middle box, Dec 18,
+     crowd-play.spec "the scoreboard never moves".) */
   .screen.game.crowd-50 .history-nav > .nav-btn {
-    height: 40px;
+    position: relative;
+  }
+  .screen.game.crowd-50 .history-nav > .nav-btn::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
   }
 }
 /* (The gear keeps its 36 px box, Eric's guard in match-menu.spec.ts; its tap box reaches 4 px past it.) */
@@ -35121,6 +35204,11 @@ body:has(.lp) {
     overflow: visible;
     min-height: 28px;
     clip-path: inset(-12px 0 0 0 round 0 0 10px 10px);
+  }
+  /* (A clip-path clips every child, a fixed one too: the full Leaderboard sheet opens inside the mini tower, so the clip is off while
+     it shows, Dec 18; profile.spec "in a match: a bot's name…" caught it.) */
+  .screen.game.crowd-50 > .under-board.ub-tab > .mini-tower:has(.tower-overlay) {
+    clip-path: none;
   }
   .screen.game.crowd-50 > .under-board.ub-tab .mini-tower-head,
   .screen.game.crowd-50 > .under-board.ub-tab .qhead {

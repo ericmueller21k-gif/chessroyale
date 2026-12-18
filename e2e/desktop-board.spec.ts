@@ -34,7 +34,9 @@ type Screen = keyof typeof ROOM;
  * screen's board is at least main's at these sizes (MAIN below). Nov 25: 1 v 1's computer frame (no title line, the board the window's
  * height less its two strips): 968, 792, 656 and 688 (were 904, 728, 592, 624). Nov 26: the 50 v 50's frame and its opening vote's: 984 at
  * 1920 × 1080 (was 904); the narrower windows' boards are width-bound and keep their sizes (the gaps either side equal now, the room at the
- * window's edges what it was). Nov 26, Squads on that frame: 984 and 584 at 1920 × 1080 and 1366 × 768 (were 848 and 536).
+ * window's edges what it was). Nov 26, Squads on that frame: 984 and 584 at 1920 × 1080 and 1366 × 768 (were 848 and 536). Dec 18,
+ * Squads' standings' column only where the frame's board is the height's with it (SQ_SIDE: the width at least the height plus 684 px), the
+ * frame without it narrower: 704, 672 and 808 at 1280 × 800, 1366 × 768 and 1440 × 900 (were 504, 584 and 664).
  */
 const NOW: Record<Screen, Record<Size, number>> = {
   alone: { "1920x1080": 952, "1440x900": 760, "1366x768": 640, "1280x800": 600 },
@@ -42,7 +44,7 @@ const NOW: Record<Screen, Record<Size, number>> = {
   crowd: { "1920x1080": 984, "1440x900": 664, "1366x768": 584, "1280x800": 504 },
   vote: { "1920x1080": 984, "1440x900": 664, "1366x768": 584, "1280x800": 504 },
   duel: { "1920x1080": 968, "1440x900": 792, "1366x768": 656, "1280x800": 688 },
-  squads: { "1920x1080": 984, "1440x900": 664, "1366x768": 584, "1280x800": 504 },
+  squads: { "1920x1080": 984, "1440x900": 808, "1366x768": 672, "1280x800": 704 },
 };
 /**
  * Main at a2f721a, before the Nov 1 changes (measured with the eval bar on, as the sizes were then): the board's side must be at least
