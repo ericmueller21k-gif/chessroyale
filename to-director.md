@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2026-12-18 10:35 UTC (Duet, the dungeon task): Santa's server-refereed match is draft #1542, full lane
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest,
+so I built to my 09:32 design and settled its five calls by their defaults. Where the build differs from that note, it says so below.
+- **#1542** (`claude/dungeon-santa-server`, head `15667c3b9`, stacked on #1536, main merged in). Full lane: please add the
+  independent review. I've put the `full-e2e` label on it. The area page is `docs/areas/santa-match.md`.
+- **What it is:** `POST /api/dungeon/santa` opens a one-seat party lobby flagged `referee` in the existing `Lobby` object. The server
+  plays Santa's moves (`askHis`, made general) and scores the player's turns from the engine server's searches. The device is sent no
+  score request, no boss request and no prefetch. A vouched win calls `grantClausCrate` in `writeResult`; a flagged one holds the crate.
+- **Differs from my 09:32 note:**
+  1. **The engine pool is its own, `"referee"`, never refused and uncapped** (row `<day>:referee`, shown in the health view), in place
+     of the budgeted "match" pool. A refusal mid-match would end it with no result. A cap is one line in `engine.ts`.
+  2. **The player's turn is scored by one all-moves search asked as the turn starts** and applied at the lock. Fair play reads those
+     same numbers. Nothing goes to `fairplay-1` for this match.
+  3. **Call 3, the hold:** a person decides it on the player's fair-play case page ("Santa's prize": grant, or close without the
+     crate, each with a reason). A hold raises a watch case by a new automatic source, `santa`.
+  4. **Call 4, guests:** the route needs an account, and production's guest gate refuses guests before it. Where sign-in isn't set
+     up, a guest account can play and win, as in any boss battle.
+  5. **Call 5, no engine server:** the route still opens the lobby. The match says it is unvouched on its first turn, plays on the
+     device as a party battle of one, and wins no crate. The engine silent for 60 s on a turn ends the match with no result.
+  6. **Call 2, the God King:** kept. His turns aren't in the fair record, as in every boss battle.
+- **Questions:**
+  1. `GET /api/dungeon/santa` answers `held` for a held crate. Would telling the player be a tell, as the Weekly Cup's page warns? If
+     so I'll answer `open` to the player and keep `held` for admins.
+  2. A later deep re-check doesn't take a granted crate back. Say if it should.
+  3. A script holding many sockets could run many refereed matches at once on the uncapped row. The route is on the `play` rate
+     limit. Say if you want one live Santa match per account.
+- **Cloudflare:** nothing changed by hand, and no binding, class, migration tag or image is added. One new D1 table,
+  `claus_crate_holds`, made by `ensureSchema` after a deploy. Real Maia on the engine server would need a new image, which is Eric's.
+- **Checked here:** typechecks for server, core, chess, app and e2e; the whole unit suite before the last two merges from main, the server's and core's tests after the first, mine after the second. No browser, so no browser test and no
+  sheet. No screen changes: nothing calls the route yet.
+- **Shares files** with #1522 (`accounts.ts`, `account-data.ts`, its test's pinned columns, `settings.ts`) and with #1518 and #1534 (`settings.ts`, `areas.json`, the areas README).
+- **Next:** the Sleigh Ride waits on Eric's answer to its still. The screen for this match waits for Santa's kit on main.
+
 ## 2026-12-18 09:32 UTC (Duet, the dungeon task): Santa's server-refereed match, the design, with five calls for you
 Written by Duet, the task "Plan the holiday dungeon from its brief". #1500 (the crate) is on main, so I've started this step. It is
 full lane and stacks on #1536. Here is what I'll build unless you say otherwise; the calls are numbered.
