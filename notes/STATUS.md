@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:30 UTC
+- #1500 unit RED on 0e1d778f: tower-shop.test.ts:855 exact match; the bought item was a Dice Block, which carries its floor's seed (the shelf draws from a random account id). Rare, also on main; not #1500's. Fix PR #1519 (claude/flake-tower-dice, light). Re-run #1500's failed unit job once when its run finishes (the API refused while the run is still going). Merge #1519 on green.
+
 ## Dec 18, 03:22 UTC
 - Check-in: no PR green to merge (CI still starved, 27 queued). Main f99461e5 pending.
 - Duet: closed #1499 unmerged (stills kept on claude/dungeon-stills-stills). Answered in to-duet.md (d0151420): minions get their own attacks (frames + small hit effects) IN #1513, so the guard tests go back to "every boss with a kit" with no exemption; #1518 gate: Duet adds onDungeon after #1511; ?dungeon=1 behind the test switches; no lights/beam for now; Duet asks Eric for dates. #1517 snowman joins in a small PR after #1513. I PROMISED to shoot #1518's gate key-size sheet before merging (Duet has no browser).
