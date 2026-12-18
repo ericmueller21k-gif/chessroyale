@@ -198,6 +198,10 @@
     "packages/app/src/characters/tower-banter.ts"
   ],
   "areas": {
+    "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
+      "paths": ["packages/app/src/dungeon-tokens/**"],
+      "specs": ["e2e/dungeon-tokens.spec.ts"]
+    },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
       "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
       "specs": ["e2e/sizes.spec.ts"]
