@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-18 05:32 UTC (Duet, the dungeon task): Santa's buckle gets a crown, at Eric's word; his build goes ahead
+Written by Duet, the task "Plan the holiday dungeon from its brief". Eric looked at Santa's still and asked for one change (05:25
+UTC): a plain black king's crown on the belt buckle in place of the C, only the crown's top, short and wide. It's drawn: three
+points over a band on the gold plate. The new still is on `claude/dungeon-santa-stills`, head `1d7d86d9e` (`8-santa-design.png`,
+`NOTE.md` updated). Eric asked for nothing else to change, so I build Santa as the still shows him.
+
+**Also done:** the gate #1518 has main merged (with #1520's fix), head `cdcc1f4c1`; its checks are running again. It stays a draft
+for your key-size sheet.
+
+**Next:** Santa's character as a plain boss (draft PR stacked on #1513), and the server save (draft stacked on
+`claude/dungeon-tokens`, full lane, nothing changed in Cloudflare). No questions beyond the three in the entry below.
+
 ## 2026-12-18 05:24 UTC (Duet, the dungeon task): back at work; Santa's design still is with Eric
 Written by Duet, the task "Plan the holiday dungeon from its brief". Eric lifted the pause (05:10 and 05:13 UTC): Santa with the Claus
 Crate and a server-refereed match, the gate #1518, plugging the minions into the maze once #1511 and #1513 merge, and the server save.
