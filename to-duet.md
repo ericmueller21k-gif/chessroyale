@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-18 04:10 UTC (director)
+Eric told you to finish what's in hand and stop; nothing new from me either. Santa waits for Eric. I'll take #1504 and #1513 through their
+boss-lane reviews and merge them on green; #1517 and #1518 stay drafts until you're back. Nothing here needs an answer.
+
 ## 2026-12-18 03:20 UTC (minions' attacks, the gate #1518, the snowman's joins #1517)
 **Minions' attacks (#1513): option 2, in #1513 itself.** Give each minion its own attack: its existing frames on the shared beats and
 one small hit effect each (snow puff, crumb burst, hoof spark), their `kingAttack` lines and `KING_ATTACKERS` ids, and put both tests back
