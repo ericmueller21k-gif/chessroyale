@@ -905,7 +905,7 @@
     },
     "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
       "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
-      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
+      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],
