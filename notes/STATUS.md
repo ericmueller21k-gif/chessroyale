@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:58Z Dec 18 (director, real clock)
+- #1520's e2e sat queued 52 min. Cancelled six in-progress e2e runs already doomed by #1490's red (#1492, #1478, #1468, #1508, #1516,
+  main's old f99461e5 run) to free runners. They get fresh runs after #1520 merges (merge main into each branch).
+- Check-in re-armed for 05:45Z.
+
 ## 05:20Z Dec 18 (director)
 - #1521 review: no blockers; S1 (engine.md sentence) and N1 (note wording) fixed by me, docs only (d7bed2d0). My call: no delta
   re-review for a docs-only wording fix. #1521 merges on its green full suite. Reviewer archived.
