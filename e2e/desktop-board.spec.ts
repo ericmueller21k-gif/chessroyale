@@ -892,10 +892,11 @@ test("a computer's game screens: the side menu is on each; its labels wherever t
   await page.waitForTimeout(500);
   await check("alone 1920 x 1080", true);
   await page.setViewportSize({ width: 1280, height: 800 });
-  // (1280 × 800: the 1 v 1's board keeps its size with the labels, its column 340 → 280; the others' would shrink.)
+  // (1280 × 800: the 1 v 1's board keeps its size with the labels, its column 340 → 280; the 50 v 50's would shrink. Squads since Dec 17
+  // (SQ_FRAME) keeps the layout under its frame here, its board bound by the height (570 with icons or labels), so the labels.)
   for (const screen of ["crowd", "duel", "squads"] as Screen[]) {
     await into(page, screen);
-    await check(`${screen} 1280 x 800`, screen === "duel");
+    await check(`${screen} 1280 x 800`, screen !== "crowd");
   }
   await ctx.close();
   // Eric's laptop (1536 × 730 at 125%; Eric's order, Nov 25 round 2): the labels on the 1 v 1. The board (its box, laid out at once) the size it
