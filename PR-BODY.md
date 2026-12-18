@@ -8,11 +8,12 @@ as a staircase, a knight as its L), spending the token. A minion's sight line en
 piece. The minion walks up and **Fight** starts a solo boss battle (Ginger stands in, at the minion's Maia). A win keeps you where you
 stopped. A loss costs the extra life and puts you back with the token returned, and a second loss starts the run over. Presents open
 when a move ends on them: tokens, coal, a lost token or a candy-cane trap. The golden present shows "a boss crate" and grants nothing yet.
-The camera is locked close with fog, and the pixel minimap's fog of war is painted only after a move.
+The camera is locked close with fog. The pixel minimap (light paths on dark woods, you a bright dot, framed on you) has a fog of war
+painted only after a move, only where it changed.
 
 - New: `packages/app/src/dungeon-tokens/`: `rules.ts` (pure: `reachable`, `walkOf`, `stopOf`, `sightOf`), `maze.ts` (the maze as one
   data file), `state.ts` (tokens, life, presents, the fog), `minimap.ts`, `world.ts`, `art.ts`, `DungeonTokens.tsx` (`TokenMaze`, the
-  dungeon's module: `maze`, `onFight`, `result`, `onLeave`). `DUNGEON_TOKENS` in settings.
+  dungeon's module: `maze`, `onFight`, `result`, `onLeave`). Each minion's kind is Duet's roster id (#1513); the boss swap is a TODO. `DUNGEON_TOKENS` in settings.
 - `App.tsx` shows `/dungeon-tokens` and wires its fights (`startSolo`'s `dungeon` option, "Back to the dungeon").
 - Docs: `docs/areas/dungeon-tokens.md` (the API first), `docs/decisions/2026-12-18-dungeon-tokens.md`.
 
