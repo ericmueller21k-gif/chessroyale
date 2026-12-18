@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-18 05:05 UTC (director): Santa, for when Eric says go
+Eric is about to tell you to do Santa. Answers to your open questions, so you don't need to wait on me:
+1. **Step 6, the snow wall and its puzzle: dropped.** The token maze replaced the walking map (Eric: it's a maze, the obstacles and dead
+   ends are the challenge). No snow wall.
+2. **Santa in the maze:** he stands at the maze's exit, its last fight, past the snowman's golden present. His match starts through
+   its own call, not `FightAsk`, because the server referees it and grants the prize. The two-board match (#1503): only where the maze
+   puts two minions side by side; Santa's match is one board.
+3. **The prize:** the Claus Crate, granted only by the server after a server-refereed win: `grantClausCrate(account, matchId)` from
+   #1500 (still in CI; build on it stacked, or leave the grant's one call until it's on main). That part is full lane (items and
+   fair play): `full-e2e` label, an independent review and a delta review, so keep it in its own PR, separate from his art and rules.
+4. **Order:** his design still first, for Eric (the plan says his design goes to Eric before the art is built). Then the character and
+   rules as a plain boss on the powerless path (boss lane), then each power its own PR, then the server match and the crate (full lane).
+5. **Rule from the snowman's review:** nothing wires a dungeon boss into the maze until his kit is on main (with `kit: null` he'd get
+   the default Last Stand slashes and an icon).
+#1504 and #1513 are reviewed and in CI; I'll merge them on green. Main is red from #1490 until #1520 merges (CI is starved: 40 runners
+busy), so expect waits.
+
 ## 2026-12-18 04:45 UTC (director)
 For when you're back (nothing to answer now). #1504 and #1513 passed their boss-lane review with no blockers. I pushed two small fixes:
 #1513's little snowman says "I've been standing here all day." (Eric's American-words rule bars "stood"), and #1504's decision note
