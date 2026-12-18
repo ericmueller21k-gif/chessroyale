@@ -24,6 +24,15 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | Play with friends | Entre amis | |
 | Classic (the board) | Normal | the board as it always was |
 | lobby | salon | |
+| the queue | la file | "file d'attente" when there's room |
+| party (friends playing together) | groupe | "Mon groupe", "Chez {name}"; the queue's tag " · Amis" |
+| Find match | Chercher | the party's search button |
+| Crowd (the mode) | Foule | "Foule · 50 v 50" |
+| Classic (the mode) | Classique | |
+| Default (matchmaking) | Normal | "Passer en Normal" |
+| bots | bots | "Sans bot" for Bots off |
+| seat | place | |
+| unranked | non classé | |
 | Auto chess | Auto chess | the genre's name in French too |
 | 1 v 1 | 1 V 1 / 1 v 1 | unchanged |
 | board | plateau | shorter than "échiquier" |
@@ -66,6 +75,10 @@ on-screen guard passes, these are the French:
 | `settings.board` | BOARD (5) | PLATEAU (7) | "ÉCHIQUIER" is 9; "JEU" would read as the whole game |
 | `settings.squads` | SQUADS (6) | ESCOUADES (9) | "ÉQUIPES" would mix the mode up with teams |
 | `settings.signOut` | Sign out (8) | Déconnexion (11) | the standard label; "Quitter" reads as leaving a game |
+| `queue.leave` | Leave (5) | Partir (6) | leaving the party; "Quitter" is 7 |
+| `queue.cancel` | Cancel (6) | Annuler (7) | the only usual word for it |
+| `queue.exit` | Exit (4) | Sortir (6) | no 4-letter word |
+| `queue.leaveParty` | Leave the party (15) | Quitter le groupe (17) | "Sortir du groupe" is 16 |
 
 ## Meaning trimmed to fit
 
@@ -77,7 +90,14 @@ on-screen guard passes, these are the French:
   line count.
 - `menu.events`: if events other than the Cup arrive, "Coupe" needs a new word that still fits.
 
+- `queue.findingLobby`: "for your party" is dropped; the screen is the party's.
+- `queue.tapToInvite`: "invite friends" became "inviter"; `queue.goldRinged` drops "in the grid".
+- `queue.classic`: "Classique ({size})" in place of "{size} players".
+- `queue.exitKeep`, `queue.exitLeave`: "Garder ma place" and "Quitter la file", without "Exit," in front.
+- `queue.invited`: "Invités: {names}" without the space French puts before a colon, to fit.
+
 ## How it was checked
 
 Settings, at every key size, French against English: every text element's box measured (width, height, overflow). After the changes
-above none is wider or taller than its English.
+above none is wider or taller than its English. Core's guard (`e2e/languages.spec.ts`, phone project) passed for French. The queue has
+no scene to open yet, so its strings are checked by character count only.

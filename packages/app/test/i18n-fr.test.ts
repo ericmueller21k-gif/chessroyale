@@ -8,7 +8,18 @@ import fr from "../src/i18n/fr.json" with { type: "json" };
  */
 const EN = en as Record<string, string>;
 const FR = fr as Record<string, string>;
-const LEFT_OUT = ["common.back", "common.soon", "settings.board", "settings.music", "settings.signOut", "settings.squads"];
+const LEFT_OUT = [
+  "common.back",
+  "common.soon",
+  "queue.cancel",
+  "queue.exit",
+  "queue.leave",
+  "queue.leaveParty",
+  "settings.board",
+  "settings.music",
+  "settings.signOut",
+  "settings.squads",
+];
 
 describe("fr.json", () => {
   it("has every key but the ones left out", () => {
