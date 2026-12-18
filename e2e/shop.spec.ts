@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes, readsProfile } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -2509,22 +2509,34 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
 });
 
 /**
- * "Not tradeable" in the locker (Dec 18): a copy that never trades (here a Claus Crate's) says so over its drawing, keeps its color and
- * purity, stacks only with copies like it, and its tile is the size of every other tile.
+ * "Not tradeable" in the locker (Dec 18): a copy that never trades (here a Claus Crate's) says so in a ribbon on its bottom edge, keeps
+ * its color and purity, stacks only with copies like it, and its tile is the size of every other tile. On an etched copy that never
+ * trades, the scoresheet corner mark sits clear of the ribbon (the review of the locker's ribbon, S1). (Scoresheets are open only to
+ * admins until launch, so the locker's answer gets the etching here: this is the tile's layout, not the forge.)
  */
 test("locker: a copy that never trades says Not tradeable, stacks apart, and its tile keeps the same size", async ({ page }) => {
   await asSignedIn(page, "never-trades");
   await page.goto("/shop");
-  const [, , claus] = await giveItems(page, [
+  const [, , claus, etchedClaus] = await giveItems(page, [
     { def: "beanie", color: "red" },
     { def: "beanie", color: "red" },
     { def: "beanie", color: "red" },
+    { def: "candy-cane", color: "red" },
   ]);
-  await localSql(page, "UPDATE items SET crate = ? WHERE id = ?", CLAUS_CRATE.id, claus!);
+  await localSql(page, "UPDATE items SET crate = ? WHERE id IN (?, ?)", CLAUS_CRATE.id, claus!, etchedClaus!);
+  const etching = { id: "e2e-never-etch", etching: "pieces", tier: "gold", slot: 0, count: 41, moves: 0, checks: 0, madeAt: Date.now() };
+  const withEtching = (l: { scoresheets?: unknown } | undefined) => l && { ...l, scoresheets: { forges: [], blocks: {}, etchings: { [etchedClaus!]: [etching] } } };
+  await page.route(/\/api\/(me|locker)(\?|$)/, async (route) => {
+    if (!readsProfile(route.request())) return route.continue();
+    const res = await route.fetch();
+    const body = await res.json().catch(() => null);
+    if (!body) return route.fulfill({ response: res });
+    await route.fulfill({ response: res, json: "items" in body ? withEtching(body) : { ...body, locker: withEtching(body.locker) } });
+  });
   await page.reload();
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
   const tiles = page.locator(".locker-item");
-  await expect(tiles).toHaveCount(2);
+  await expect(tiles).toHaveCount(3);
   const never = page.getByRole("button", { name: /^Beanie, Red, purity [\d.]+%, not tradeable\./ });
   await expect(never.locator(".not-tradeable")).toHaveText("Not tradeable");
   await expect(never.locator(".locker-count")).toHaveCount(0);
@@ -2532,6 +2544,13 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
   await expect(other.locator(".not-tradeable")).toHaveCount(0);
   const sizes = await tiles.evaluateAll((els) => els.map((e) => `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
   expect(new Set(sizes).size, `every tile the same size: ${sizes.join(" ")}`).toBe(1);
+  // The etched one: its corner mark clear of its ribbon.
+  const cell = page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: /^Candy Cane, Red, purity [\d.]+%, not tradeable, with a scoresheet\./ }) });
+  const ribbon = await cell.locator(".locker-never .not-tradeable").boundingBox();
+  const mark = await cell.getByTestId("etch-mark").boundingBox();
+  expect(ribbon && mark, "the ribbon and the mark both show").toBeTruthy();
+  const meet = mark!.y + mark!.height + 1.5 > ribbon!.y && mark!.x - 1.5 < ribbon!.x + ribbon!.width && mark!.x + mark!.width + 1.5 > ribbon!.x;
+  expect(meet, `the corner mark (and its 1.5 px ring) clear of the ribbon: mark ${JSON.stringify(mark)}, ribbon ${JSON.stringify(ribbon)}`).toBe(false);
 });
 
 // (No service worker: page.route sees every save. The saves go with `keepalive`, and in a page the worker has taken, Chromium shows a

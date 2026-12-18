@@ -29930,7 +29930,7 @@ body.mo-on .mm-scrim {
 }
 /* A copy that never trades but shows its color and purity (the Claus Crate's, the Forge Crate's; Dec 18): its tag a ribbon on the tile's
    bottom edge, over the tier's stripe, so it covers none of the drawing or the words, and the tile keeps the size of every other tile
-   (e2e/shop.spec.ts). It reaches 6 px into the 8 px gap below. */
+   (e2e/shop.spec.ts). It reaches 3 px into the 8 px gap below. */
 .locker-never {
   position: absolute;
   bottom: -8px;
@@ -29939,6 +29939,11 @@ body.mo-on .mm-scrim {
   display: flex;
   justify-content: center;
   pointer-events: none;
+}
+/* An etched copy that never trades: its scoresheet corner mark (scoresheets.css .ss-corner, after the ribbon in the tile) lifts clear of the
+   ribbon, ring and all (the review of the ribbon, S1; e2e/shop.spec.ts). */
+.locker-never ~ .ss-corner {
+  bottom: 11px;
 }
 /* On a series crate's page whose items never trade (the Claus Crate, Dec 18): centered under its name, its own width. */
 .crate-room > .not-tradeable {
