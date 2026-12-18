@@ -94,7 +94,7 @@ export interface ShopDef {
    */
   talkAt?: readonly Sq[];
   /** The Shopkeeper: the boss's kid (its sheet's name in town/sidekicks/), drawn at `at` (a square, fractions allowed). */
-  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "blitz" | "hollowdog" | "chubchirp" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper";
+  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "sawyer" | "blitz" | "hollowdog" | "chubchirp" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper" | "moo";
   at: readonly [number, number];
   /**
    * Drawn at the art's own size, this many of the room's pixels (37 a square) from its feet to the top of its idle, rather than the
@@ -151,6 +151,10 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // Rivet stands behind the middle of the 30 px workbench (his 50 px show over it), as the art's notes have him. A light room (honey
   // planks, big windows): the day tone. (Timber's home is in an admin's town only for now: world.ts ADMIN_TOWN.)
   timber: { home: "timber", boss: "Timber", crate: "Timber's Boss Crate", kid: "timber", at: [9.5, 2], keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: ["log-roller"], roof: "lodge", chatTone: "day" },
+  // Sawyer's Woodshed (Dec 17): Timber's lodge as a weathered shed (sawyer-art.ts). Chip stands on the workbench's top, on its row, as
+  // Wrangler's rooster does (`lift`: the bench's foot to its top, where Timber's crate stands). No Boss Crate of his yet: Chip's Talk
+  // says a line. The day tone.
+  sawyer: { home: "sawyer", boss: "Sawyer", crate: null, says: ["Chip keeps the shop! Sawyer's out back, sharpening.", "No crates yet. Chip is building one. It's a little crooked.", "Hard hats on in here. Chip's is too big."], kid: "sawyer", at: [9.5, 3], lift: 26, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "lodge", chatTone: "day" },
   // Tick stands behind the 30 px sneaker counter, on its squares as Rivet does, but drawn half a square further back and west
   // (`at`): a low tortoise, his head out front at his right, which on row 2 behind the counter's middle hid under its shoe boxes and
   // top; from there his head and the clock on his shell show over it. A light room (pale terrazzo, white walls, sunny windows): the
@@ -166,6 +170,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // the corn basket and the rope coil), raised to its plank top (`lift`: the counter's foot is 27 px under it, shop-pig-nov4.md);
   // his squares are behind it, as every Shopkeeper's. He has no name: "Shopkeeper". A plank barn in the evening light: the day tone.
   pig: { home: "pig", boss: "Wrangler", crate: "Wrangler's Boss Crate", kid: "rooster", at: [9.5, 3], lift: 27, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: ["pen-pony"], roof: "barn", chatTone: "day" },
+  // Moo & Moon's barn (Dec 17, Eric's design; docs/decisions/2026-12-17-moo-room.md): Twinkle, Moo's calf, keeps the shop standing on the
+  // counter as Wrangler's rooster does (raised to its top, `lift`). No Boss Crate yet: Talk says a line. The barn's rafters, the night tone.
+  moo: { home: "moo", boss: "Moo & Moon", crate: null, says: ["Moo's out back, counting stars.", "Shh. The cows are sleeping.", "That bell? Don't ring it. It does funny things."], kid: "moo", at: [7.5, 3], lift: 27, keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }], prizes: [], roof: "barn", chatTone: "night" },
   // Grex's shop is "literally just a guy in the corner" (Eric, Nov 4): the shady dealer giraffe in the floor's north-east corner
   // by the taped SHOP sign, facing west, drawn at his art's size (79 px: shop-grex-nov4.md), on his squares; no counter, so a tap on
   // his Boss Crate (on the floor beside him) or the bare corner behind him means talk too. He has no name: "Shopkeeper". Bright

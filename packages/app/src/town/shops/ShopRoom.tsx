@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKeeperSay()` the crate-less Shopkeeper's line showing; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -191,6 +191,8 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   bigboy: () => chunk(import("./bigboy-art.ts")).then((m) => ({ layout: m.SHOP_BIGBOY_LAYOUT, pieces: m.SHOP_BIGBOY_PIECES, crateAt: m.SHOP_BIGBOY_CRATE_AT, lights: m.SHOP_BIGBOY_LIGHTS, pools: m.SHOP_BIGBOY_POOLS, upright: ["airplane"], marks: m.SHOP_BIGBOY_MARKS })),
   // (The giant king being carved, 4 x 2 squares, stands up whole at its foot.)
   timber: () => chunk(import("./timber-art.ts")).then((m) => ({ layout: m.SHOP_TIMBER_LAYOUT, pieces: m.SHOP_TIMBER_PIECES, crateAt: m.SHOP_TIMBER_CRATE_AT, lights: m.SHOP_TIMBER_LIGHTS, pools: m.SHOP_TIMBER_POOLS, upright: ["showpiece"], marks: m.SHOP_TIMBER_MARKS })),
+  // (Sawyer's Woodshed, Dec 17: Timber's lodge recolored, its windows boarded, his blades, stumps and logs; sawyer-art.ts.)
+  sawyer: () => chunk(import("./sawyer-art.ts")).then((m) => ({ layout: m.SHOP_SAWYER_LAYOUT, pieces: m.SHOP_SAWYER_PIECES, crateAt: m.SHOP_SAWYER_CRATE_AT, lights: m.SHOP_SAWYER_LIGHTS, pools: m.SHOP_SAWYER_POOLS, marks: m.SHOP_SAWYER_MARKS })),
   // (The halfpipe, 4 x 2 squares, its skateboard rolling by itself: deep, so it stands up whole at its foot.)
   dash: () => chunk(import("./blitz-art.ts")).then((m) => ({ layout: m.SHOP_BLITZ_LAYOUT, pieces: m.SHOP_BLITZ_PIECES, crateAt: m.SHOP_BLITZ_CRATE_AT, lights: m.SHOP_BLITZ_LIGHTS, pools: m.SHOP_BLITZ_POOLS, upright: ["showpiece"], marks: m.SHOP_BLITZ_MARKS })),
   // (A cave, not a box: walkable only on its floor's shape. The tree of presents, 3 x 2 squares, stands up whole at its foot.)
@@ -199,6 +201,10 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   hopper: () => chunk(import("./hopper-art.ts")).then((m) => ({ layout: m.SHOP_HOPPER_LAYOUT, pieces: m.SHOP_HOPPER_PIECES, crateAt: m.SHOP_HOPPER_CRATE_AT, lights: m.SHOP_HOPPER_LIGHTS, pools: m.SHOP_HOPPER_POOLS, upright: ["knoll"], marks: m.SHOP_HOPPER_MARKS, floor: m.SHOP_HOPPER_FLOOR, outside: m.SHOP_HOPPER_OUTSIDE })),
   // (A box barn. Its two pens of knights, 3 x 2 squares each, stand up whole at their foot; his red mat and your denim one are its marks.)
   pig: () => chunk(import("./pig-art.ts")).then((m) => ({ layout: m.SHOP_PIG_LAYOUT, pieces: m.SHOP_PIG_PIECES, crateAt: m.SHOP_PIG_CRATE_AT, lights: m.SHOP_PIG_LIGHTS, pools: m.SHOP_PIG_POOLS, upright: ["pen", "pen-b"], marks: m.SHOP_PIG_MARKS, stand: m.SHOP_PIG_BOARD_AT })),
+  // (Moo & Moon's barn, Dec 17: a 16 x 16 box room, Wrangler's walls recolored (moo-art.ts); the stalls' partitions and their cows stand up
+  // at their foot; the hay table and the cowbell over it at the battle spot, which his intro stands in for in a challenge. Its doorway and
+  // front wall go see-through over you, as the walk-up's: you start just inside them.)
+  moo: () => chunk(import("./moo-art.ts")).then((m) => ({ n: m.SHOP_MOO_N, layout: m.SHOP_MOO_LAYOUT, pieces: m.SHOP_MOO_PIECES, crateAt: [0, 0] as const, lights: m.SHOP_MOO_LIGHTS, pools: m.SHOP_MOO_POOLS, marks: m.SHOP_MOO_MARKS, seeThru: ["entrance", "hem"] })),
   // (A warehouse with a floor's shape (16 x 16, racking all round), as Hollow's cave; no counter: the crate stands on the floor by the
   // dealer. The board on its crates in the battle spot, its foot on the marks' line; the crew and their machines.)
   grex: () =>

@@ -1,6 +1,7 @@
 import { TRACKERS, TRADES } from "./settings.ts";
 import { WELCOME_CRATE_ID, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
+import type { ItemInstance } from "./crates.ts";
 
 /**
  * Friend trades' rules, pure (Dec 16; docs/decisions/2026-12-16-friend-trades.md): which copies may move and when, who may trade, an
@@ -37,6 +38,17 @@ export interface TradeCopy {
 }
 
 /**
+ * Whether a copy never trades, at any time: one marked so (the Forge Crate's), an item or crate core's `tradeable` refuses (a HunChess ride,
+ * the Welcome Crate's, the Weekly Cup's chest's), or a crate whose items never trade (neverTrades: the Claus Crate's). The trade rules ask
+ * it (copyTradeableAt), and the locker marks each such copy (LockerCopy) so its tile says "Not tradeable" (Dec 18).
+ */
+export const neverTradeable = (copy: Pick<TradeCopy, "def" | "crate" | "noTrade">): boolean =>
+  !!copy.noTrade || !tradeable(copy.def) || !tradeable(copy.crate) || neverTrades(copy.crate);
+
+/** A copy in your locker, as the server sends it: `noTrade` when it never trades (neverTradeable), so the locker says so. */
+export type LockerCopy = ItemInstance & { noTrade?: true };
+
+/**
  * When a copy may be traded: 0 now (or any time from then), a time it waits for, or null never (an admin copy, anything core's `tradeable`
  * refuses: the Welcome Crate's ride, a HunChess ride, the Weekly Cup chest's item; a crate in TRADES.lockedCrates; a copy marked
  * `noTrade`). A copy a trade brought waits TRADES.receivedDays from then. Any other copy that came into the locker
@@ -47,7 +59,7 @@ export interface TradeCopy {
 export function copyTradeableAt(copy: TradeCopy, paid: readonly number[]): number | null {
   // (Core's `tradeable`, which every path moving an item between accounts asks (Eric, Nov 6): the Welcome Crate, its HunChess rides, the
   // Weekly Cup's chest.)
-  if (isAdminCopy(copy.id) || copy.noTrade || !tradeable(copy.def) || !tradeable(copy.crate) || neverTrades(copy.crate)) return null;
+  if (isAdminCopy(copy.id) || neverTradeable(copy)) return null;
   const forged = copy.forgedAt != null ? copy.forgedAt + TRACKERS.forgedTradeDays * DAY : 0;
   if (copy.gotAt !== null) return Math.max(copy.gotAt + TRADES.receivedDays * DAY, forged);
   let last = -Infinity;

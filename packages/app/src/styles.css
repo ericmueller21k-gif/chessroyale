@@ -11688,6 +11688,16 @@ button.fd-logo {
   font-size: 16px;
   cursor: pointer;
 }
+/*
+ * A label that may run longer in another language (components/Fit.tsx; Eric, Dec 18): one line, and when the words would grow or
+ * spill out of their box, Fit gives them a smaller font and keeps the line's height. Top-aligned, so a smaller font never moves the
+ * line it sits on.
+ */
+.fit {
+  display: inline-block;
+  vertical-align: top;
+  white-space: nowrap;
+}
 .fd-btn {
   min-height: 52px;
   border-radius: 14px;
@@ -30296,6 +30306,23 @@ body.mo-on .mm-scrim {
 .locker-item .not-tradeable {
   font-size: 10px;
   padding: 0 4px;
+}
+/* A copy that never trades but shows its color and purity (the Claus Crate's, the Forge Crate's; Dec 18): its tag a ribbon on the tile's
+   bottom edge, over the tier's stripe, so it covers none of the drawing or the words, and the tile keeps the size of every other tile
+   (e2e/shop.spec.ts). It reaches 3 px into the 8 px gap below. */
+.locker-never {
+  position: absolute;
+  bottom: -8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+/* An etched copy that never trades: its scoresheet corner mark (scoresheets.css .ss-corner, after the ribbon in the tile) lifts clear of the
+   ribbon, ring and all (the review of the ribbon, S1; e2e/shop.spec.ts). */
+.locker-never ~ .ss-corner {
+  bottom: 11px;
 }
 /* On a series crate's page whose items never trade (the Claus Crate, Dec 18): centered under its name, its own width. */
 .crate-room > .not-tradeable {

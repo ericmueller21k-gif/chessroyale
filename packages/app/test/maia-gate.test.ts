@@ -2,7 +2,7 @@ import { readdirSync, statSync } from "node:fs";
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOSS_BRAIN, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
 import { HumanUciEngine, type UciTransport } from "@chessroyale/chess";
-import { MaiaGate, retryable } from "../src/maia-gate.ts";
+import { MaiaGate, retryable, sharedMaia } from "../src/maia-gate.ts";
 import { downloadProgress, fileTotal } from "../src/maia.ts";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
 
@@ -178,6 +178,69 @@ describe("the loading step (MaiaGate)", () => {
     expect(log.at(-1)).toBe("Stockfish back");
     // (The step's own timer is gone: what's left is Maia's load timeout.)
     expect(vi.getTimerCount()).toBe(1);
+  });
+});
+
+describe("a two-board match's one Maia (sharedMaia)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** A shared Maia over stand-ins whose loads end as told, in order; each board's onDrop logged. */
+  function shared(outcomes: ({ ok: true } | { error: string } | null)[]) {
+    const engines: HumanUciEngine[] = [];
+    const dropped: string[] = [];
+    const s = sharedMaia((after) => {
+      const e = fakeMaia(outcomes[engines.length] ?? null);
+      engines.push(e);
+      void (after ?? Promise.resolve()).then(() => e.init());
+      return e;
+    });
+    const [a, b] = ["A", "B"].map((n) => s.board(() => dropped.push(n)));
+    return { s, a: a!, b: b!, engines, dropped };
+  }
+
+  it("a memory failure on a short phone: both boards' second tries get one fresh worker, and both play Maia", async () => {
+    const { a, b, engines } = shared([{ error: "RangeError: Out of memory" }, { ok: true }]);
+    const gates = [a, b].map((src) => new MaiaGate({ start: (after) => src.from(after), pause: () => Promise.resolve(), gateMs: 20_000 }));
+    const ends = await Promise.all(gates.map((g) => g.done));
+    expect(ends).toEqual(["ready", "ready"]);
+    // (One worker for both, then one fresh one for both: never two at once.)
+    expect(engines).toHaveLength(2);
+    expect(engines[0]!.status).toBe("closed");
+    expect(gates[0]!.engine).toBe(engines[1]);
+    expect(gates[1]!.engine).toBe(engines[1]);
+  });
+
+  it("closes once no board uses it: a board done releases it, the other keeps it; the last one closes it", async () => {
+    const { s, a, b, engines } = shared([{ ok: true }, { ok: true }]);
+    const e = a.from()!;
+    expect(b.from()).toBe(e);
+    await vi.advanceTimersByTimeAsync(0);
+    a.release();
+    a.release();
+    expect(e.status).toBe("ready");
+    b.release();
+    expect(e.status).toBe("closed");
+    // (Try again: the match's close, then a fresh worker.)
+    s.close();
+    expect(a.from()).toBe(engines[1]);
+  });
+
+  it("a board drops it (Stockfish didn't start again beside it): closed for every board, the other told; none until the match closes", async () => {
+    const { s, a, b, engines, dropped } = shared([{ ok: true }, { ok: true }]);
+    const e = a.from()!;
+    b.from();
+    a.drop();
+    expect(e.status).toBe("closed");
+    expect(dropped).toEqual(["B"]);
+    expect(b.from()).toBeNull();
+    // (Nothing more after: B's own release and drop are no-ops.)
+    b.release();
+    b.drop();
+    expect(dropped).toEqual(["B"]);
+    expect(engines).toHaveLength(1);
+    s.close();
+    expect(b.from()).toBe(engines[1]);
   });
 });
 

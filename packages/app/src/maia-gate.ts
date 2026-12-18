@@ -72,3 +72,67 @@ export class MaiaGate {
     }
   }
 }
+
+/** One board's way to a two-board match's shared Maia (sharedMaia; SoloMatch.maiaFrom). */
+export interface MaiaSource {
+  /**
+   * The worker this board's boss plays on: the one held, or a fresh one when there's none or the held one has failed or closed (a
+   * load's second try gets a fresh worker); null once a board has dropped it (drop) or where Maia can't run.
+   */
+  from: (after?: Promise<unknown>) => HumanUciEngine | null;
+  /** This board is done with it (its battle over or left): the worker closes once no board uses it. */
+  release: () => void;
+  /**
+   * This device's Stockfish didn't start again beside Maia (pauseEngines' revive): the worker closes for every board, so its memory is
+   * freed, and each other board using it is told (its `onDrop`) to play on Stockfish. Until the match closes, none gets a new one.
+   */
+  drop: () => void;
+}
+
+/**
+ * One Maia worker for a two-board match's boards (two-boards.ts, Dec 17), so a phone never holds two: started by the first board that
+ * asks, answering every board in turn (its requests queue), closed once no board uses it, when a board drops it, or by the match
+ * (`close`, at its end or Try again). `start` starts a worker (startMaia).
+ */
+export function sharedMaia(start: (after?: Promise<unknown>) => HumanUciEngine | null): { board: (onDrop: () => void) => MaiaSource; close: () => void } {
+  let engine: HumanUciEngine | null = null;
+  let dropped = false;
+  /** The boards using it, each with its `onDrop`. */
+  const users = new Map<object, () => void>();
+  const closeEngine = () => {
+    engine?.close();
+    engine = null;
+  };
+  return {
+    board: (onDrop) => {
+      const me = {};
+      return {
+        from: (after) => {
+          if (dropped) return null;
+          if (!engine || engine.status === "failed" || engine.status === "closed") {
+            closeEngine();
+            engine = start(after);
+          }
+          users.set(me, onDrop);
+          return engine;
+        },
+        release: () => {
+          if (users.delete(me) && !users.size) closeEngine();
+        },
+        drop: () => {
+          if (!users.has(me)) return;
+          dropped = true;
+          const others = [...users].filter(([k]) => k !== me);
+          users.clear();
+          closeEngine();
+          for (const [, fn] of others) fn();
+        },
+      };
+    },
+    close: () => {
+      users.clear();
+      closeEngine();
+      dropped = false;
+    },
+  };
+}

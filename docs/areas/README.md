@@ -8,6 +8,7 @@ and `docs/history/`.
 | --- | --- | --- |
 | Bosses and their powers (the template, each boss, the battle's rules, art and moments) | [bosses.md](bosses.md) | `god-king` (rules, screens), `characters` (art, sounds), `engine` (strength) |
 | The God King and the boss battle's presentation | [god-king.md](god-king.md) | `god-king` |
+| Match challenges: a boss battle's three challenges (one required, two bonus) that earn pieces; the kit the dungeons use | [match-challenges.md](match-challenges.md) | the director, `god-king` (screens) |
 | The match: Crowd, 50 v 50, the raid's flow, scoring and the cut (and frozen Classic) | [crowd.md](crowd.md) | the director |
 | The board every screen draws (taps, drags, animation, overlays' sizes, the pieces) | [board.md](board.md) | the director |
 | Squads: 8 squads of 4 in a bracket (Relay, Pairs, the team vote; tokens and blocks); the rules, the sim and the server | [squads.md](squads.md) | the director |
@@ -15,6 +16,7 @@ and `docs/history/`.
 | Ranked 1 v 1: classic chess, the on-board time-control vote, ranks and placements | [ranked.md](ranked.md) | `ranked` (ratings, ranks, pairing), the director (rules, screens) |
 | The front door: home, queue, profiles, the live line | [hub.md](hub.md) | `hub` |
 | Auto chess, the demo: buy chess pieces with gold, place them, the engine plays the position out (a bot, in the browser) | [autochess.md](autochess.md) | the director |
+| The two-board match: several opponents at once, each on its own board (the Holiday Dungeon's two-minion rounds); the start call, the shared clock, the God King's board pick | [two-boards.md](two-boards.md) | the director, `god-king` (the God King's pick) |
 | The Battle Tower (designed, not built): climb up to 99 floors against 1 to 3 bosses at once, alone or a party of 4, saved between floors; and the shared board layer | [battle-tower.md](battle-tower.md) | the director, `god-king` (rules) |
 | The town square (/town, Chess Town's button on home): the world where players walk and meet the bosses at their homes (slice 1: the world, five homes, bots) | [town-square.md](town-square.md) | the director |
 | The Holiday Dungeon's gate in Chess Town: the west gate dressed while the dungeon is open, its card (the name, days left, Enter) and the map's mark | [dungeon-gate.md](dungeon-gate.md) | the director |
@@ -24,13 +26,14 @@ and `docs/history/`.
 | Events: the Weekly Cup (a free Saturday Swiss tournament, coin prizes, the secret chest; home's Events card and its pop-up) | [events.md](events.md) | the director, `hub` (card, pop-up), `fairplay` (prize hold) |
 | Accounts and sign-in | [accounts.md](accounts.md) | `hub` |
 | Chat: quick chat, lobby chat, global chat | [chat.md](chat.md) | `social` |
-| Languages: the strings, `t()`, the picker, and the rule that every language fits the English box | [languages.md](languages.md) | the director |
+| Languages: the strings, `t()`, the picker, and the rule that a translation may run longer but never grows a box | [languages.md](languages.md) | the director |
 | The shop, crates, the locker and the icon builder | [shop.md](shop.md) | `item-builder` |
 | Payments: buying coins (packs, purchases, earned-first spending, refunds; Stripe later) | [payments.md](payments.md) | the director |
 | Scoresheets: etchings on items, the Forge, counting at a match's end (part 1: no screens yet) | [scoresheets.md](scoresheets.md) | the director |
 | The engine and the judge (scoring, many judges, the engine server) | [engine.md](engine.md) | `engine` |
 | Fair play | [fairplay.md](fairplay.md) | `fairplay` |
 | Ops: hosting, deploy, capacity, limits | [ops.md](ops.md) | `ops` |
+| The holiday dungeon's minions: bosses with no powers, met only in the dungeon (their roster entries, art, lines and kits) | [dungeon-minions.md](dungeon-minions.md) | the director |
 | Screen containers: what each match screen and the front door hold, where, per size class, and what the Dec 11 audit found moving | [screen-containers.md](screen-containers.md) | the director |
 
 Rules for every area: `CLAUDE.md` and `.claude/LESSONS.md`. Every tunable is in `packages/core/src/settings.ts`.
