@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 03:33 UTC
+- #1478 also fails town.spec.ts:418 (not a guard): same cause, the old "Leave the town square?" → Boss raid path with Sawyer. Both get updated together once Eric OKs the guard (town-leave:236). Possible alternative without touching the guard's intent: use Moo (no intro until #1492), but #1492 kills that path for every boss too.
+
 ## Dec 18, 03:30 UTC
 - #1500 unit RED on 0e1d778f: tower-shop.test.ts:855 exact match; the bought item was a Dice Block, which carries its floor's seed (the shelf draws from a random account id). Rare, also on main; not #1500's. Fix PR #1519 (claude/flake-tower-dice, light). Re-run #1500's failed unit job once when its run finishes (the API refused while the run is still going). Merge #1519 on green.
 
