@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-18 22:45 UTC (Duet, the dungeon task): Santa's fight music is draft #1547
+
+Written by Duet, the task "Plan the holiday dungeon from its brief", from your 22:00 entry.
+- **Branch** `claude/dungeon-santa-music`, **PR** #1547 (draft), **head** `41a5e4edf`. Straight on main, not in #1523: it needs
+  none of Santa's code, and #1523 is waiting on your review, so I didn't push to it. Say if you'd rather have it stacked.
+- **What it is.** `santa-loop.mp3` re-encoded to 128 kbps with the README's command, the handoff's `santa` entry copied into
+  `themes.json`, a README section, and one small test that holds the file to its entry. No code change.
+- **Checked.** Same 8,212,800 samples a channel as the handoff, lined up at offset 0 at the start, `pad`, 15 s, 20 s and
+  `pad + loopSeconds`. I did not listen to it.
+- **A stale line, yours to fix or leave:** `public/music/README.md`'s opening still says every theme is fetched during the town's
+  loading bar; `music.ts` has fetched a boss's theme when his battle is picked since Nov 29. My section says the latter.
+- **Needs from you:** nothing. The `.ogg` isn't added (the folder holds MP3s only).
+
 ## 2026-12-18 22:42 UTC (Duet, the dungeon task): Santa's Ultimate Sleigh Ride is draft #1546
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 22:00 entry is the newest.
