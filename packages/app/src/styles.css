@@ -7151,14 +7151,14 @@ body:has(.gk-command) > .dk-plus {
 .shop-cards-room {
   container: shop-cards / inline-size;
 }
-/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
-   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
-   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+/* (Six a row on a computer where the cards' room is 540 px or more (five until the Spring Crate's card, Dec 17), the key's card with the
+   crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Its art, words,
+   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   @container shop-cards (min-width: 540px) {
     .shop-cards {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
     }
     .shop-cards .shop-card {
       padding: 24px 5px 10px;
@@ -7168,7 +7168,7 @@ body:has(.gk-command) > .dk-plus {
       height: 74px;
     }
     .shop-cards .shop-card strong {
-      font-size: 15px;
+      font-size: 14px;
     }
     .shop-cards .shop-card-line {
       font-size: 12px;
@@ -9272,6 +9272,10 @@ body:has(.gk-command) > .dk-plus {
 .crate-series {
   display: block;
 }
+/* (Under a title, whose lines touch (line-height 1): room for the name's descenders, the "g" of "Spring" under "#1". Dec 17.) */
+.ff-title .crate-series {
+  margin-top: 4px;
+}
 .crate-row-text strong {
   font-family: "Press Start 2P", ui-monospace, monospace;
   font-size: 11px;
@@ -10513,7 +10517,8 @@ body:has(.gk-command) > .dk-plus {
 .ia-mote,
 .ia-pop,
 .ia-confetti,
-.ia-puff {
+.ia-puff,
+.ia-squirt {
   opacity: 0;
 }
 /* The Candy Cane's strand: at rest its dash sits past the path's end, unseen (pathLength 100). */
@@ -10574,6 +10579,14 @@ body:has(.gk-command) > .dk-plus {
   }
   .ia-live .ia-puff {
     animation: ia-puff 7s ease-out infinite;
+  }
+  /* Rabbit in a Hat: the rabbit ducks into the hat and pops back up (7 s). */
+  .ia-live .ia-peek {
+    animation: ia-peek 7s ease-in-out infinite;
+  }
+  /* Puddles' Watering Hose: three drops squirt from the nozzle and fall away (8 s, at rest for the first 6). */
+  .ia-live .ia-squirt {
+    animation: ia-squirt 8s ease-out infinite;
   }
 }
 /* The Gift-Wrap Tube's twist (Eric, Nov 27: "like a barber shop pole"): its stripes scroll up it, one cell (TUBE_TWIST: two turns, 27.6
@@ -10732,6 +10745,41 @@ body:has(.gk-command) > .dk-plus {
   58%,
   100% {
     transform: rotate(180deg);
+  }
+}
+@keyframes ia-peek {
+  0%,
+  70%,
+  92%,
+  100% {
+    transform: translateY(0);
+  }
+  75%,
+  84% {
+    transform: translateY(8px);
+  }
+  88% {
+    transform: translateY(-1.2px);
+  }
+}
+@keyframes ia-squirt {
+  0%,
+  78% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 0.5)) scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 1.4), calc(var(--dy) * 0.3)) scale(0.8);
   }
 }
 @keyframes ia-puff {
