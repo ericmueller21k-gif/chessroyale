@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RANKED_1V1, TOWN_TABLES, WATCH_GUEST } from "@chessroyale/core";
-import { DUEL_PROTOCOL, DUEL_UPDATE, type DuelServerMessage } from "@chessroyale/chess/duel";
+import { DUEL_PING, DUEL_PONG, DUEL_PROTOCOL, DUEL_UPDATE, type DuelServerMessage } from "@chessroyale/chess/duel";
 import { createGuest, createSession, d1Sql, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { duelEntrant, duelGamesOf, rankedRecordOf } from "../src/ranked.ts";
 import { DuelGame } from "../src/duel-do.ts";
@@ -47,6 +47,7 @@ async function runtime(envExtra: Record<string, unknown> = {}) {
   const store = new Map<string, unknown>();
   const writes = { put: 0 };
   let alarm: number | null = null;
+  let autoResponse: unknown = null;
   const sockets: FakeSocket[] = [];
   const pending: Promise<unknown>[] = [];
   const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
@@ -63,6 +64,7 @@ async function runtime(envExtra: Record<string, unknown> = {}) {
     },
     getWebSockets: () => sockets.filter((s) => s.closed === null),
     acceptWebSocket: (ws: FakeSocket) => void sockets.push(ws),
+    setWebSocketAutoResponse: (pair: unknown) => void (autoResponse = pair),
     waitUntil: (p: Promise<unknown>) => void pending.push(p.catch(() => undefined)),
     blockConcurrencyWhile: (fn: () => Promise<unknown>) => fn(),
   };
@@ -112,7 +114,7 @@ async function runtime(envExtra: Record<string, unknown> = {}) {
   const settle = async () => {
     while (pending.length) await pending.shift();
   };
-  return { store, writes, slow, sockets, make, socket, settle, sql, ann, bob, d1, get alarm() { return alarm; } };
+  return { store, writes, slow, sockets, make, socket, settle, sql, ann, bob, d1, get alarm() { return alarm; }, get autoResponse() { return autoResponse; } };
 }
 
 beforeEach(() => {
@@ -122,6 +124,25 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the 1 v 1 game object", () => {
+  it("answers the app's heartbeat (Dec 18): its ping gets its pong from the runtime's auto-response, set as the object starts", async () => {
+    vi.stubGlobal(
+      "WebSocketRequestResponsePair",
+      class {
+        constructor(
+          readonly request: string,
+          readonly response: string,
+        ) {}
+      },
+    );
+    try {
+      const rt = await runtime();
+      await rt.make();
+      expect(rt.autoResponse).toEqual({ request: DUEL_PING, response: DUEL_PONG });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("a hello again on a socket that said one is answered from the room alone (Dec 3, the ranked audit's issue 5): no D1 reads, no storage write", async () => {
     const rt = await runtime();
     const game = await rt.make();

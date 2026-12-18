@@ -852,7 +852,8 @@ describe("the delta review of #1316: a party floor's marks (n2: a member's items
     // (The plan read with Bo idle carries his item; his solo floor begins before the commit: the commit is refused.)
     const first = await preparePartyFloor(sql, [ann.id, bo.id], T0 + 1, { pool: POOL, seed: 777 });
     if (!first.ok) throw new Error("refused");
-    expect(first.prep.settings.towerItems).toEqual([{ item, holder: bo.id }]);
+    // (The shelf is drawn from Bo's random account id, so the item bought can be a Dice Block, which carries its floor's dice seed.)
+    expect(first.prep.settings.towerItems).toEqual([{ item, holder: bo.id, ...(item === "dice-block" ? { seed: expect.any(Number) } : {}) }]);
     const solo = body<{ fight: { id: string } }>(await startTowerFloor(sql, bo.id, T0 + 2, { pool: POOL })).fight.id;
     expect(await commitPartyFloor(sql, first.prep, { id: "f0000000000000n301", startedAt: T0 + 3, lobby: "ROOMN3" }, T0 + 3, new Set())).toBe(false);
     expect(await sql.first("SELECT 1 AS x FROM tower_runs WHERE kind = 'party'")).toBeNull();

@@ -1303,6 +1303,8 @@ export type ServerMessage = { now: number } & (
       ranked?: boolean;
       /** Something in it stood on one device's word alone (LobbyRecord.unvouched): it pays as a solo game, and the results say so. */
       unvouched?: true;
+      /** With `unvouched`: no device scored a round or a job of it (every pick the same), and the results say so. Missing: an older server. */
+      unscored?: true;
       /** A job this player judged that the engine server couldn't check (LobbyRecord.unaudited): theirs pays as a solo game, and the results say why. */
       unaudited?: true;
       /** You played in a 50 v 50 party of 2 or more friends: yours isn't ranked (CROWD_PARTY.ranked), and the results say why. */

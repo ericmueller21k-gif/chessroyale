@@ -787,6 +787,12 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   is the first choke point, already at 1,000; the lobbies, matchmaker and live hub held (moves 42 ms p50). The proposed fixes are listed
   in the report. Since Dec 17 the generator also asks `/api/status` and `/api/events` (each a minute), `/api/quests` (home) and sends the
   heartbeat with `?busy=1`, as the app does.
+  **Since Dec 18** ([decision](../decisions/2026-12-18-schema-run-overload.md)): the report's item 1 is fixed, so an overloaded D1 no
+  longer reads as a fresh database in the schema run, and the run's one-at-a-time fallbacks run only for a statement D1 refused, never on
+  an overload or a reset (`refusedStatement`, accounts.ts). Item 8 is fixed too: `staging.sh run` names each report by date and time, and
+  `down` checks the Worker and the database are gone by a positive sign (wrangler's "does not exist", or a 404 from its address). A local run at 500 ([report](../../reports/load/local-500-dec.md)) found the same first choke point (the arrival path, about
+  78 D1 statements a player), `SELECT sessions` as the biggest steady cost (3.35 per player per minute, `userFromToken` uncached), and
+  no away removals with D1 healthy.
 
 ## Rules for this area
 
