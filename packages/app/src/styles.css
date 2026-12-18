@@ -11688,6 +11688,16 @@ button.fd-logo {
   font-size: 16px;
   cursor: pointer;
 }
+/*
+ * A label that may run longer in another language (components/Fit.tsx; Eric, Dec 18): one line, and when the words would grow or
+ * spill out of their box, Fit gives them a smaller font and keeps the line's height. Top-aligned, so a smaller font never moves the
+ * line it sits on.
+ */
+.fit {
+  display: inline-block;
+  vertical-align: top;
+  white-space: nowrap;
+}
 .fd-btn {
   min-height: 52px;
   border-radius: 14px;
