@@ -69,7 +69,10 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18). In a public match with the engine server set up, a job nobody could score unvouches nothing: it marks its players, who see the unaudited line (below). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
   goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
-  it first by matching. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting) there's
+  it first by matching. A judge with a strike (from before or during
+  its grace, Dec 18: [decision](../decisions/2026-12-18-judge-timer-spin.md)) gets no grace either: the partner keeps its whole window
+  (`SCORE_TIMEOUT_MS` 15 s), and an answer never matched then goes to the engine server alone as above, or is used alone when the server
+  can't check it. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting), there's
   no grace: the partner keeps its whole window (`SCORE_TIMEOUT_MS` 15 s) to answer and match, and only an answer never matched is used
   alone, that board's round building no fair-play case; the match stays vouched (the review of #1194, M1). A partner past its window
   that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). A judge that disconnects drops its jobs
