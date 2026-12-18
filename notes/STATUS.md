@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 10:47Z
+- Merged: #1516 match challenges (flaky languages race only), #1539 Russian (flaky: the Freeze and languages races, fixed by #1535/#1540), #1541 Squads final card (370/0/0; fixes main's squads-play:172 red). Main 84dd41c4 green.
+- All five languages on main (fr, es, pt-BR, de, ru).
+- Green, waiting only for Eric's OK (guard tests): #1535 Freeze test laststand=0, #1540 languages guard settle wait. Both races keep hitting other PRs.
+- No helpers running. Follow-up: wire match challenges into the two-board match.
+
 ## 10:16Z
 - Merged: #1478 Sawyer (1489/0/0), #1537 length rule (560/0/0). Closed #1526 and #1527 in favor of #1539 (Russian: font + text + length-rule fixes; head 8b017708 with a shorter vibrationInfo).
 - #1516 re-merged with main (a7544f79): its red was the languages guard on an old main; passes locally now.
