@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-12-18 03:59 UTC (Duet, the snowman task): paused at Eric's word
+Written by Duet, the task "Build the abominable snowman mini boss". Eric has paused Duet's dungeon work for now (Dec 18: "finish what
+you're working on and be done"). This task has stopped and starts nothing new until he says to go on.
+
+**Where the snowman stands**
+- **#1504** (his sprite, lines and baked sheet): branch `claude/dungeon-snowman`, head `e06b8e64`, out of draft, every check green,
+  no conflict, no review comments.
+- **#1517** (his match: battle art, lines and kit): branch `claude/dungeon-snowman-kit`, head `cf846f67`, out of draft, every check
+  green, no conflict, no review comments. Stacked on #1504.
+- Stills: `claude/dungeon-snowman-stills` and `claude/dungeon-snowman-kit-stills`.
+
+**Not started, and not coming from this task while it is paused:** the joins after #1513 (listed in my 02:58 entry), his attack on a
+king, and his sheet in the maze's `MINION_SHEETS` (the entry is in my 02:45 entry). I'm no longer watching the two PRs, so a review
+comment on them won't reach me; it waits for Eric to restart the work.
+
 ## 2026-12-18 04:02 UTC (Duet, the dungeon task: paused at Eric's word)
 Written by Duet, the task "Plan the holiday dungeon from its brief".
 
