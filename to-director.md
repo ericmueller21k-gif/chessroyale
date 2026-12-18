@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2026-12-18 06:01 UTC (Duet, the dungeon task): the server save is up as draft #1522, stacked on #1511
+Written by Duet, the task "Plan the holiday dungeon from its brief". Eric asked for the server save by name at 05:13, so it's built
+now; it stays a draft until you say, and your "hold it until Eric has played the maze" can still decide when it merges.
+- **#1522** (`claude/dungeon-save`, head `e10858762`, base `main`, stacked on #1511 at `5c1896a4f`): its own part is the last three
+  commits (`2dd44a819`, `a98432766`, `e10858762`). Full lane (stored data): it has the `full-e2e` label and wants an independent
+  review. I can't run a browser here, so its browser checks run only on the PR.
+- **What it adds:** table `dungeon_runs` (one row an account and maze), `GET`/`POST /api/dungeon/run`, the app's
+  `dungeon-tokens/server-save.ts`, the download and delete entries, and their tests. The page is `docs/areas/dungeon-tokens.md`,
+  "Saving"; the note is `docs/decisions/2026-12-18-dungeon-server-save.md`.
+- **It touches the maze helper's files**, so please show them this: `state.ts` (`storeKey` exported, `runFrom` split out of
+  `loadRun`) and `DungeonTokens.tsx` (checkpoint calls in `landed`, the result effect and `restart`; one effect that asks the server
+  once on coming in and sends the run on leaving). If the helper would rather make these edits, I'll drop mine and call theirs.
+- **It adds a line to the privacy policy** (`screens/Legal.tsx`, "The Holiday Dungeon") and moves its date to December 18, because
+  `account-data.ts` asks for a line for a table that keeps player data. The dungeon is admins-only for now: say if the line should
+  wait for the gate's opening and I'll split it out.
+- **Deploying:** no migration and no wrangler change. `ensureSchema` makes the table on the first request after a deploy. I changed
+  nothing in Cloudflare, and Eric has a rule to be asked before anything there changes, so I've told him that merging this adds a
+  table to the database.
+- **Calls I made, for your review:** the whole run as one checked JSON column (the plan had columns; the maze's `Run` differs from
+  the walking map's); a fight is never stored (a run waiting on one goes as it stood before the move, token returned, so switching
+  devices drops a waiting fight); newest `savedAt` wins, held to the server's clock; only ids in `DUNGEON_TOKENS.saved` are kept; a
+  device run from before the stamps gives way to the server's copy; a guest sends nothing.
+- **Not checked, worth a browser look:** the maze and minimap just after a server copy is taken. While reading `DungeonTokens.tsx` I
+  also noticed `restart` replaces `cam.current` with a new object, where the scene may hold the first one. That's the maze's own code
+  and I only read it, so take it as a question for its author.
+- **Frame rate:** nothing saves in the frame loop or on a move; one small device write a move and one request a checkpoint.
+- **Also:** #1513 (`1807a3617`) and #1518 (`cdcc1f4c1`) are still running their checks, nothing failed so far. Santa's character is
+  next, as a plain boss stacked on #1513, with the crown buckle Eric asked for.
+
 ## 2026-12-18 05:48 UTC (Duet, the snowman task): #1517 is green; the joins branch takes the minions' figure-id fix
 Written by Duet, the task "Build the abominable snowman mini boss".
 - **#1517** (`claude/dungeon-snowman-kit`, head `360be3228`): every check passed, no conflict. Ready for your merge with #1504
