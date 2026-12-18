@@ -306,7 +306,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   on the stool's seat (`sitSeat`), facing the board, with no shadow of its own. Closing the card (a tap elsewhere) or walking
   on stands you up. Bots head for a free stool now and then (`botSitChance`, `botSitReach`) and may stay a while
   (`botStaySeated`).
-- **Ranked at the tables** (Nov 27, [decision](../decisions/2026-11-27-town-ranked-tables.md)): Ranked sits you there and opens the 1 v 1 search over the town (App's `townSearch`, `.dv-town-search`; it holds the away clock and the keys); Cancel: still seated. A beat says your seat (`seat`: [table, stool]); others see you seated. The server keeps a seat only when its stool is the square the beat stands on (Dec 4, S1: core's `TOWN_MAP.tables` and `stoolSquare`, which `test/town-world.test.ts` checks against the plan; it was the device's word alone). Paired, the server seats the game at the table of the one who searched from the town (then the longer search; `server/src/town-tables.ts`, the hub's `townMatch`, before the pair hears the code, one deadline a batch: `seatWaitMs`), both players there for everyone (`applyTables`: `match:CODE:k`, named, their look) and walking nowhere else, until the game ends (`tellTown`; a late `townMatch` after that seats nothing) or `TOWN_TABLES.matchMaxMinutes` (90). Only the park's `TOWN_TABLES.parkTables` (12) are seats.
+- **Ranked at the tables** (Nov 27, [decision](../decisions/2026-11-27-town-ranked-tables.md)): Ranked sits you there and opens the 1 v 1 search over the town (App's `townSearch`, `.dv-town-search`; it holds the away clock and the keys); Cancel: still seated. A beat says your seat (`seat`: [table, stool]); others see you seated. The server keeps a seat only when its stool is the square the beat stands on (Dec 4, S1: core's `TOWN_MAP.tables` and `stoolSquare`, which `test/town-world.test.ts` checks against the plan; it was the device's word alone). Paired, the server seats the game at the table of the one who searched from the town (then the longer search; `server/src/town-tables.ts`, the hub's `townMatch`, before the pair hears the code, one deadline a batch: `seatWaitMs`), both players there for everyone (`applyTables`: `match:CODE:k`, named, their look) and walking nowhere else, until the game ends (`tellTown`; a late `townMatch` after that seats nothing) or `TOWN_TABLES.matchMaxMinutes` (90). Only the park's `TOWN_TABLES.parkTables` (12) are seats. A table's card loads the match's screens as it opens (`game.preload()`, Dec 17): the search's stage is in them.
 - **Watching one** (Nov 27): a tap on the table or a player at it: "Ann vs Bo", **Spectate**: the game's spectator view (`DuelWatch`, `NetDuel(code, true)`, `/ws?watch=1`: a town table's game only, seated there on the town's word, never by its own
   players (Dec 3), `watchersMax`), Back to town where you stood (the same visit: no second "entered" line, beats' `floor`).
   Watching needs an account ([decision](../decisions/2026-11-28-town-watch-account.md)): a guest's Spectate is greyed, "Make a free account to watch.". A refused watch (a guest 4003, a full game 4029: `WATCH_REFUSED`) is a socket closed at once with why; the watch screen shows it and stops. A watcher's one short hello is answered; anything else closes its socket unread (`watchMessageMax`). The game's own end page reads **"Back to town"** (Play again: the search again from the stool): you sit on your stool (seat "6.0", nobody across). Tests: e2e `town-ranked.spec.ts`; unit `server/test/town-tables.test.ts`, `town-afk.test.ts`.
@@ -473,7 +473,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the cane's strand) is painted as its loop's frames once as the figure is dressed (`dressedPawn`'s `play`: its CSS animations stopped at each
   moment), each kept as a patch over the still (`patches`); render.ts `loopAt` picks one by the shared clock, drawn after the still in
   `drawSprite`. Identical looks share them (`looks` in Town.tsx); others' looks play `othersLooks` at most; riders, the far band and reduced
-  motion show the still. Kept on the loading screen. Tests: `e2e/town-looks.spec.ts` "an item that plays", `@perf` "Chess Town busy … wearing".
+  motion show the still. Kept on the loading screen: the street's engine queues a look's whole loop with its first frame (engine3d.ts
+  `warmLoop`, Dec 17), so under the card all of it goes up. Tests: `e2e/town-looks.spec.ts` "an item that plays", `@perf` "Chess Town busy … wearing".
 
 - **Rides** (Oct 31, Eric: "a GIF of it running around town with a piece mounted to it… and then… an idle animation, the usual";
   docs/decisions/2026-10-31-rides.md; Nov 1, every boss's, with views and trails: docs/decisions/2026-11-01-rides-v2.md). A pawn
@@ -1236,7 +1237,7 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   intro, `custom: true`), Big Boy (his own, Nov 2), Timber (his own, Nov 3; in an admin's town only while he's in the game for admins
   first), Hollow (his own, Nov 3, everyone's), Wrangler (his own, Nov 4, everyone's: below), Grex (his own, Nov 4, everyone's: below), Ginger (his own, Nov 5, everyone's: above), Folio (its own, Nov 5, everyone's: above; its transition the crumple), Dash (his own, Nov 5, in an admin's town only: above; no God
   King attack was drawn for him, so he stands in his idle through the swing's beat, turned to you by his intro's `facesLeft`), Babur
-  and Puddles (the default intro). Every
+  (his own, Dec 17: below) and Puddles (the default intro). Every
   other boss's card works as before (its confirm, Leave, the Boss
   raid screen). Per player: it all happens on your own screen; the boss stays at its home for everyone else.
 - **The battle's start under the transition (measured Dec 9, [decision](../decisions/2026-12-09-challenge-loading.md)):** the cover holds
@@ -1312,6 +1313,10 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
     beat a number in `CHALLENGE_FEEL.dark` or the art's frames; about 15 s from the marks to the board. His cues each a sound of his own
     (`characters/hollow-sounds.ts`; the table's the app's pop). Only the room changes: the cave's own art and frames are never touched,
     so it is lit as ever the next time you go in. Nothing new for anyone else in the town.
+  - **Babur's** (Dec 17, `shops/intros/tiger.ts`, Birdie's light pattern): his balloon pump (the boss bar's `TIGER_PUMP`, at his figure's
+    scale) stands where the table goes from the walk in; his yawned hello (`tigerHello`) with his line; the pump blows a queen up (put,
+    three grows), it bobs `gapMs`, swells and pops, and in its flash the park table, board and stools are there (the pump gone) as you
+    both hop back; his attack; the default flash and wipe with his `tigerFlame`. e2e `boss-challenge.spec.ts` (Babur).
   - **The default** (`custom: false`): the table pops in (`pop`: grows from its foot past its size and back over `popMs`, a dust puff
     over `puffMs`, the app's soft "pop"); then the flash and the wipe (`startWipe`: `flashes` white flashes over `flashMs`, black bands
     wiping in from alternate sides over `wipeMs`, the boss's own whoosh; held black while the battle loads; faded off over `wipeOutMs`).

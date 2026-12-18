@@ -30,6 +30,7 @@ import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
+import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
@@ -427,7 +428,8 @@ function CrowdScene({ ranked }: { ranked: boolean }) {
       const place = i === 0 ? 7 : i < 7 ? i : i + 1;
       return standing({
         id: i === 0 ? "you" : `p${i}`,
-        name: i === 0 ? youName() : `${CROWD_NAMES[i % CROWD_NAMES.length]}${i > 11 ? i : ""}`,
+        // (3rd is one of the game's longest bot names, so the podium's cut ("…") shows in the sheet, Dec 17.)
+        name: i === 0 ? youName() : i === 3 ? "King's Indian Kip" : `${CROWD_NAMES[i % CROWD_NAMES.length]}${i > 11 ? i : ""}`,
         placement: place,
         isYou: i === 0,
         isBot: i > 0 && !ranked ? true : i > 60,
@@ -565,6 +567,12 @@ export const VIEWS: Record<string, () => VNode> = {
   squads: () => <SquadsScene />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
+  // (The loading view, Dec 17: the Weekly Cup's page while it loads, held there; components/PageLoading.tsx.)
+  loadingCup: () => (
+    <FrontFrame page="events" nav={NO_NAV}>
+      <EventLoading onBack={noop} />
+    </FrontFrame>
+  ),
   trade: () => tradeScene("trade"),
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),

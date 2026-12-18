@@ -16,6 +16,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Past `FRONT_DOOR.loadBarAfterMs` (2 s) the shell shows a thin bar and what's loading (under the splash's logo, centered; the shell is always the splash since Eric's Nov 10 call, never home's outline),
   moved by the app's steps (`loadbar.ts`); a script that won't load, or no step for 20 s: "Try again" (a reload).
   [Decision](../decisions/2026-11-10-loading-bar.md); guard: `e2e/home-layout.spec.ts`, "the loading bar".
+- **The loading view (Eric, Dec 17, [decision](../decisions/2026-12-17-loading-view.md)):** a menu page whose content isn't here yet draws
+  `components/PageLoading.tsx` where its content goes: the logo with "Loading…" under it, centered, on the page's own background, shown after
+  `FRONT_DOOR.loadingViewAfterMs` (200 ms). The head, Back, side menu and chat stay. Used by the Weekly Cup and Past winners, the shop and locker,
+  your profile, the ladder's list, Friends, the Handbook and Auto chess chunks, and Squads' waiting room. Not the town, its shops or a match.
+  Scene `loading`; guard: `e2e/events.spec.ts`, "the loading view".
   The splash's logo is about half the window's width (Eric, Dec 2): `--splash-logo` in `index.html` (8.5vw, at most 18vh, at least 34 px),
   shared by the shell's and the app's splash; the bar sits 17 px under it at every size.
   [Decision](../decisions/2026-12-02-splash-logo-half-width.md); guard: `e2e/home-layout.spec.ts`, "the splash's logo".
@@ -159,6 +164,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     palette swap of the same drawings (`townLook` in `home-art/looks.ts`: the same parts at the same places, the same idle loop; only the night
     adds loose pixels, on pixels that are empty in every frame), picked once as the page loads, so it never swaps while you look; the sky is
     `.fd-town[data-sky]` in `styles.css`. The same in the light and the dark theme.
+    **Snowy while the town's snow is on** (Eric, Dec 17, [decision](../decisions/2026-12-17-home-town-snow.md)): the same `snowOn` as the street
+    (settings.ts `SNOW`, Central time; `?snow=1|0`), read as the page loads (`TOWN_SNOW`, `data-snow`). `townLook(ch, sky, true)` turns the ground
+    part to snow and caps each part's top under its outline (`snowCaps`; the lights, cloth, pieces, pawns and bird stay bare), tinted by the sky;
+    `.fd-town[data-snow]::before` is the snowfall (one CSS layer sliding down, still under reduced motion). After the window, the plain looks.
     The scene (`Scene` in `home-art/Pic.tsx`, its math `sceneLayout` in `home-art/layout.ts`, unit-tested) is drawn on a canvas,
     nearest-neighbor, at the biggest whole-pixel scale whose height fits the button (3 css px an art pixel on a phone, 2 on a computer; B's
     plain last 3 rows are cut when the box is a little short), down on the button's foot and centered; where the button is wider than the
@@ -230,7 +239,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     every boss you can meet and a random one, and for an admin the Hidden Boss after them; the difficulty), over home.
   - Your icon (no coins at the top: the shop shows them, Eric, Oct 18; the profile's coins pill went Nov 17), and the live line ("1,234 games played today"; the online count hidden by `LIVE_LINE.showOnline`, Eric, Nov 28, which follows `PLAYER_COUNTS.show`) with the typical
   - **On a game's screen** (Nov 1, Eric: "the side menu… on the desktop still"; docs/decisions/2026-11-01-game-screens-computer.md):
-    a computer with a mouse has the same side menu beside every game screen (`GameFrame`, `game-frame.css`): 232 px with labels
+    a computer with a mouse has the same side menu beside every game screen from 1024 px, where home's frame starts (`GameFrame`, `GAME_MENU`, `game-frame.css`; 900 to 1023 has none, as home: Dec 17, [decision](../decisions/2026-12-17-crowd-match-layout.md)): 232 px with labels
     wherever the board keeps its size (Eric's order, Nov 25 round 2, [decision](../decisions/2026-11-25-menu-labels-2.md): the board never
     shrinks for the menu; the labels show; the column beside the board narrows first, to its least, 280 px; icons only where the board would
     still shrink). The frame tries them and keeps them where the board is the same size inside its column (`useMenuLabels`), at every width;
@@ -284,7 +293,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     sideways scroll at 320–430 px; on a short card (beside the pawn) your name wraps, up to three lines, and shows whole from 360 px, the tag
     centered above "View profile" (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); on a tall card it's one line and ellipsizes.
   - **Your profile (Nov 11):** "View profile" in the card's bottom-right corner (13 px words and its box at the bottom edge on cards under 110 px); `e2e/home-layout.spec.ts`, "View profile never covers your name".
-  - **Portrait (Nov 11, Eric: rotation off on phones):** a phone held sideways (landscape, 500 px high or less) is covered by `#rotate-lock` in `index.html`; the installed app is locked by its manifest, and `main.tsx` asks `screen.orientation.lock` where a browser allows it.
+  - **Portrait (Nov 11, Eric: rotation off on phones):** a phone held sideways (landscape, 500 px high or less, a touch screen: a computer window as short keeps the game since Dec 17) is covered by `#rotate-lock` in `index.html`; the installed app is locked by its manifest, and `main.tsx` asks `screen.orientation.lock` where a browser allows it.
   - **An upright tablet (Dec 2, Eric: "the same as mobile"):** a touch screen taller than wide is never a computer, whatever its width
     (`src/media.ts`, run over every stylesheet by `vite.config.ts` and by `useMedia`): no side menu, the phone's home and pages in their
     560 px column, a game's screens at the full width. A tablet on its side takes the laptop's layout (below). The phone's pages are zoomed up
@@ -398,9 +407,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     server is asked whether they'd take an invite, then a lobby (or, with Squads picked, a party) is made in the home
     screen's mode and they're invited into it. Not during a match. A lobby and a party have "Invite friends" (a sheet
     of your friends) under their link.
-  - **A new invite** shows in a small box at the top right of a front-door page (never over a match or the queue; Eric, Nov 16; a
-    phone's under its top bar), on top, pushing nothing, for `FRIENDS.toastMs`: "<Name> invited you", Accept (into the lobby or
-    party; off your list) or Decline.
+  - **A new invite or friend request** shows in one small box at the top right of a front-door page (never over a match or the queue;
+    Eric, Nov 16; requests too since Dec 17, [decision](../decisions/2026-12-17-friend-notices.md)), on top, pushing nothing, for
+    `FRIENDS.toastMs`: "<Name> invited you" over "to a Crowd lobby", or "<Name> wants to be friends" over "Friend request"; Decline and
+    Accept (into the lobby or party, off your list; or friends). A phone's is under its top bar, the town's included; a computer's is in
+    the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once. None
+    shows on the friends page: its list has them with their buttons, so they count as seen there (`noticesSeen`).
   - **A friends list load older than an action is dropped** (Dec 17, `friends.ts` `acted`): a load already out when a setting is saved
     or a request answered is asked for again, so it can't turn the new setting back ([2026-12-17-friends-load-race.md](../decisions/2026-12-17-friends-load-race.md)).
   - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
@@ -419,7 +431,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (`fbot-` ids) to the asking admin's own list, or removes them. Their online, busy, `doing` and "Last online" come from
     `friend-bot-schedule.ts` (the time and the bot's id: a seeded schedule, nothing written, no live hub) in `presenceRows`, `friendsState`
     and `publicProfile`. Tests: `packages/server/test/friend-bots.test.ts`; `e2e/friends.spec.ts`, "friend bots".
-  - **The toast waits** for a front-door page: an invite that arrives during a match or in the queue shows when you're
+  - **The toast waits** for a front-door page: an invite or request that arrives during a match or in the queue shows when you're
     back (if it's still open), and its `FRIENDS.toastMs` start only once it's on screen.
 - **Light and dark:** follows the device until you pick (Settings); same layout and accents in both.
 - **Gone from Settings (Eric, Oct 15):** "Relaxed pace" (each mode plays its own pace; `?pace=quick` is a test switch)
@@ -560,7 +572,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   `/bosses` fitting 1280×600 to 1920×1080 and phones at 320-390 px, its last row reachable; one number per boss, the
   stage's and the menu's and the battle's), `landing.spec.ts`, `home-layout.spec.ts`, `live-window.spec.ts`, `profile.spec.ts`, `public-profile.spec.ts` (the public profile on a phone and a computer at 1280 and 1440: every card, the 1v1 menu with the card the same height in every mode, the icon behind the pawn, the level line, nothing shifting while it loads, your own page greyed, Challenge, Add Friend, Block and Report),
   `profile.spec.ts` also checks that home's pawn and your ring ride your ride in the same boxes (Nov 1), at every ride's 0.75 and as drawn too (`?rideScale=1`), and ("rides lazy", Nov 1) that while a ride's drawing (its own chunk) is held back home's pawn and ring, your profile's pawn and the locker's tile keep the same boxes, the pawn sitting where it will ride, the ride appearing under it; `crate-banner.spec.ts` also the crate pages' gambling warning (shop.md);
-  unit: `packages/app/test/home-art.test.ts` (the 50/50 pick and `?town=`, the scene's whole-pixel layout at phone, computer and short-laptop sizes, the four drawings' frames, the clock's three skies and `?sky=`, and that each look keeps every pixel in its place); `home-polish.spec.ts` also checks Chess Town's button under the three skies (the clock's edges, `?sky=`, nothing moving, no swap while you look);
+  unit: `packages/app/test/home-art.test.ts` (the 50/50 pick and `?town=`, the scene's whole-pixel layout at phone, computer and short-laptop sizes, the four drawings' frames, the clock's three skies and `?sky=`, and that each look keeps every pixel in its place; snow only in the SNOW window, in every look); `home-polish.spec.ts` also checks Chess Town's button under the three skies (the clock's edges, `?sky=`, nothing moving, no swap while you look; snow by date and `?snow=`);
   `install.spec.ts`, `crate-banner.spec.ts`, `friends.spec.ts` (two players: request, accept, online, the invites
   setting, an invite joined from its toast, a block; the friends page: search, profile, accept, "In Chess Town", phone and computer), `eval-bar.spec.ts` (never shown, testers
   too: the Testing row shown, off and disabled, the board's room, phone and computer; players: no bar, no switch), `piece-sounds.spec.ts`

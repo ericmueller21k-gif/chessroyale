@@ -269,7 +269,7 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
                     <strong>{b.name}</strong>
                     <BossLevel boss={b} />
                     <span class="boss-ult">
-                      <RageMeter boss={b} />
+                      <RageMeter boss={b} floor />
                       <BossBarExtra boss={b} until={until} part="ult" />
                     </span>
                     <span class="boss-passive">
