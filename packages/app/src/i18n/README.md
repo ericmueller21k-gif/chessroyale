@@ -19,6 +19,9 @@ move it wherever the sentence needs it. Never translate what's inside the braces
 
 - **Never longer than the English** (Eric's rule, `docs/rules/eric.md`: every language fits the English box). Count characters.
   Shorter is fine. When it can't be as short, reword. A key you couldn't fit goes in `<code>.notes.md` with why.
+  Characters are the first check (`npx vitest run packages/app/test/i18n.test.ts`); the real one measures pixels on screen
+  (`e2e/languages.spec.ts`), so wide letters can fail at the same count: "Optionen" is wider than "Settings". Short words (titles,
+  buttons, menu items, headings) should be clearly shorter; long sentences have more room, as they wrap inside a fixed width.
 - Headings in capitals stay in capitals (`"SOUND"` → `"SONIDO"`).
 - Keep `›` at the end of a row link, and keep symbols such as `…`, `&` and `·` where they fit the language.
 - Plain game language, as a player in that country says it. Chess terms as that country's players say them.

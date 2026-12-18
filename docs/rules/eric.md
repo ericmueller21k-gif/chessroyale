@@ -116,8 +116,10 @@ removed (old → new) and says whether any of them guards a rule here.
   little more room). Nothing on a screen moves, wraps to a new line or grows when the language changes. Eric: "they can't move like when
   the words change ... we have to change the actual wording in order so it fits the same text space that it does now ... it can't ever be
   longer than what it is now in different spots, and if it's shorter, that's fine."
-  - Guard: none yet. The languages build adds one: every screen's text in each language measured against its English box, at every key
-    size, and a test that fails on any that's wider or taller.
+  - Guard: `e2e/languages.spec.ts`, "every language fits the English box, …": each translated screen (Settings and the side menu so far)
+    opened in each language with a file and in English at every key size (`KEY_SIZES`); every element with text of its own is measured,
+    and the test fails on any wider or taller than its English twin, or spilling out of its box. Each screen moved to `t()` joins its
+    `SCREENS` list. `packages/app/test/i18n.test.ts` checks each file: English's keys only, the same placeholders, never more characters.
 
 ## Home
 
