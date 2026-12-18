@@ -156,6 +156,9 @@ test("solo 50 v 50: Leave in the votes goes home with nothing recorded; Resign m
   if ((await page.locator(".stage-table tbody tr").count()) === 0) {
     await expect(page.getByTestId("no-judged")).toHaveText("No moves judged this game.");
     await expect(page.locator(".stage-table")).toHaveCount(0);
+    // (One story, Dec 17: nothing judged shows no best move and no "move by move".)
+    await expect(page.locator(".best-worst")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Your game, move by move" })).toHaveCount(0);
   }
   await endPage(page, "50 v 50, phone 390×844");
   await page.getByRole("button", { name: "Home", exact: true }).click();
@@ -212,6 +215,19 @@ test("the 50 v 50's and Squads' end pages on a laptop 1536×730 (125%): one gap,
   // (A table, when there is one, no wider than the column: the XP bar's width.)
   const w = await page.evaluate(() => [".stage-table", ".es-track"].map((q) => document.querySelector(q)?.getBoundingClientRect().width ?? 0));
   expect(w[0], "the stage table the column's width").toBeLessThanOrEqual(w[1]! + 1);
+  // (Your judged moves with no word from the server, as after a resign online (the 50 v 50's scene, Dec 17): one story, the table read
+  // from your moves under the best and worst boards, each board at most 200 px, the pair centered under the column.)
+  await page.goto("/?scene=crowd-unranked");
+  await expect(page.locator(".best-worst > div")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByTestId("no-judged")).toHaveCount(0);
+  await expect(page.locator(".stage-table tbody tr")).toHaveCount(1);
+  const bw = await page.evaluate(() => {
+    const boards = [...document.querySelectorAll(".best-worst > div")].map((d) => d.getBoundingClientRect());
+    const t = document.querySelector(".stage-table")!.getBoundingClientRect();
+    return { widths: boards.map((b) => b.width), mid: (boards[0]!.left + boards[1]!.right) / 2, col: t.left + t.width / 2 };
+  });
+  for (const x of bw.widths) expect(x, "a best or worst board at most 200 px").toBeLessThanOrEqual(200.5);
+  expect(Math.abs(bw.mid - bw.col), "the boards centered under the column").toBeLessThanOrEqual(1);
 
   await page.goto("/squads/test/relay?nolanding&debug&clock=90,0,3,0");
   await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 30_000 });

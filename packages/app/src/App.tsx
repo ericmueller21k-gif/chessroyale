@@ -8,7 +8,7 @@ import { unlockAudio } from "./components/Countdown.tsx";
 import { RaceTower } from "./components/RaceTower.tsx";
 import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
-import { bossAlone, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
+import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
 import { exitFor, exitMatch, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
@@ -72,6 +72,7 @@ import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, unlimitedSwitch } from "./test-switches.ts";
+import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
 import { noteFloorGame, noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGameId, soloTestGame, type SoloGameWatch } from "./xp.ts";
@@ -279,6 +280,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
           bossDifficulty: matchBoss || bossTierFromUrl() ? 0 : difficultyElo(),
           // Boss alone: the difficulty's Maia rating, the boss's moves picked at it (BOSS_DIFFICULTY's `maia`).
           bossAloneMaia: matchBoss || bossTierFromUrl() ? 0 : difficultyMaia(),
+          // The Stranger (Eric, Dec 17): the ultimates your tower climbs have won, each once (?ults=0 to 3, a test switch: how many).
+          ...(strangerUltsNow() ? { strangerUlts: strangerUltsNow()!.length } : {}),
         }
       : // Testing: ?augments=0, no pre-game votes (a team final at the default clock).
         modeSettings(mode === "classic" ? "classic" : "crowd", { augments: q.get("augments") !== "0" })),
@@ -3248,8 +3251,9 @@ export function App() {
   // board is in the same place when the game begins).
   const tower = ["vote", "play", "scoring", "reveal", "spectating", "final", "watching", "boss", "phaseChange", "simul"].includes(match.phase.kind) && match.standings().length > 0;
   // (Boss alone has no scoreboard at all, Eric, Oct 25: alone, there's nobody to rank; its moves are beside the board. Its
-  // column stays, empty, so the board and the boss keep their places, and Babur's pump its room left of him.)
-  const noTower = !!match.boss && bossAlone(match);
+  // column stays, empty, so the board and the boss keep their places, and Babur's pump its room left of him. A Boss Battle
+  // party's battle the same (aloneFrame; Eric, Dec 17): the boss is the same size with teammates or without.)
+  const noTower = !!match.boss && aloneFrame(match);
   if (!tower)
     return (
       <>

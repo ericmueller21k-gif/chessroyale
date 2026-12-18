@@ -5,7 +5,7 @@ import { BOSS_PARTY, BOSS_POWERS, isTowerItem, type ItemLook } from "@chessroyal
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
 import { account } from "../account.ts";
-import { bossAlone, type GameView, type StrikeState } from "../game.ts";
+import { aloneFrame, bossAlone, bossTeam, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { GOD_KING_MADE, play, warmSounds } from "../sound.ts";
@@ -153,6 +153,10 @@ export function BossDock({
   // Your pawn, in Boss alone's and a party's screens (the Hidden Boss's phase change and phase 2 too: Eric, Nov 14, "your pawns
   // aren't here anymore"), where there's a strip or a computer's corner for it.
   const pawn = !!boss && (bossAlone(match) || !!match.party) && (strip || computer);
+  // (A Boss Battle party's battle takes Boss alone's frame and sizes (aloneFrame; Eric, Dec 17: the boss "should stay the same"): your
+  // pawn and the God King where and as big as alone, your teammates behind your pawn (`dk-team`). A tower party's floor and the Hidden
+  // Boss's room keep the raid's corner (`dk-party`).)
+  const team = pawn && bossTeam(match) && aloneFrame(match);
   const raceInBox = computer || (beside && !strip);
   const view = nav?.view;
   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 === 1 ? "" : "…"}`;
@@ -180,14 +184,14 @@ export function BossDock({
   const dockRef = useRef<HTMLDivElement>(null);
   // (A phone's strip with your pawn, not a party's: the pawn and he in one column where its height has room: stackScale.)
   const [stack, setStack] = useState(false);
-  const stacks = strip && pawn && !match.party;
+  const stacks = strip && pawn && (!match.party || team);
   useLayoutEffect(() => lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks]);
   // (His "can't" made ahead in the sound worker, so its first tap never stalls a slow phone.)
   // (His sounds and the battle's START!, made in code: made ahead in the sound worker, never on a frame that plays one.)
   useEffect(() => warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]), []);
   return (
     <>
-    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? " dk-party" : ""}${stacks && stack ? " dk-stack" : ""}`} ref={dockRef}>
+    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${stacks && stack ? " dk-stack" : ""}`} ref={dockRef}>
       <div class={`history-nav boss-dock-main${view?.browsing ? " browsing" : ""}${wide ? " wide" : ""}`}>
         {!wide && (
           <button type="button" class="nav-btn" aria-label="Previous move" disabled={!view || view.ply === 0} onClick={() => view?.go(view.ply - 1)}>
@@ -217,8 +221,12 @@ export function BossDock({
       </div>
       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
       {strip && <div class="dk-panel">{panel}</div>}
-      {pawn && <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt(match)} seat={match.party && match.myId ? match.party.seats[match.myId] : undefined} />}
-      {pawn && match.party && <PartyMates match={match} side={boss.crowdSide} />}
+      {pawn && (
+        <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt(match)} seat={match.party && match.myId ? match.party.seats[match.myId] : undefined}>
+          {team && <PartyMates match={match} side={boss.crowdSide} />}
+        </YourPawn>
+      )}
+      {pawn && match.party && !team && <PartyMates match={match} side={boss.crowdSide} />}
       <GodKingUnit
         show={king}
         side={side}
@@ -295,19 +303,21 @@ function hopAt(match: GameView): number {
  * draw it): a slow, slight bob like his breathing, and one small hop as your move goes in. CSS transforms only; it's drawn once
  * (memo) and again only for a hop, never per frame. It doesn't react to the King's save, a boss's power or the result.
  */
-export const YourPawn = memo(function YourPawn({ look, side, hopAt, seat }: { look: ItemLook | undefined; side: "w" | "b"; hopAt: number; seat?: number }) {
+export const YourPawn = memo(function YourPawn({ look, side, hopAt, seat, children }: { look: ItemLook | undefined; side: "w" | "b"; hopAt: number; seat?: number; children?: ComponentChildren }) {
   // (The bob keeps the clock's phase, so a screen's new dock carries on where the last one was.)
   const [phase] = useState(() => Date.now() % BOB_MS);
   const age = Date.now() - hopAt;
   const hop = hopAt > 0 && age < HOP_MS;
   return (
-    <div class="you-pawn" aria-hidden="true" style={seat !== undefined ? { "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] } : undefined}>
-      {seat !== undefined && <span class="pt-disc" />}
-      <span class="you-pawn-bob" style={{ animationDelay: `-${phase}ms` }}>
+    <div class="you-pawn" aria-hidden={children ? undefined : "true"} style={seat !== undefined ? { "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] } : undefined}>
+      {seat !== undefined && <span class="pt-disc" aria-hidden="true" />}
+      <span class="you-pawn-bob" aria-hidden="true" style={{ animationDelay: `-${phase}ms` }}>
         <span key={hop ? hopAt : 0} class={`you-pawn-hop${hop ? " hop" : ""}`} style={hop ? { animationDelay: `-${age}ms` } : undefined}>
           <Avatar look={look} side={side} live />
         </span>
       </span>
+      {/* (A Boss Battle party's teammates, behind you: PartyMates, `dk-team`.) */}
+      {children}
     </div>
   );
 });
@@ -317,9 +327,10 @@ export const YourPawn = memo(function YourPawn({ look, side, hopAt, seat }: { lo
  * pawns, no names"; docs/decisions/2026-10-30-boss-party.md): each one's pawn on a disc of their seat's color (their
  * arrows' color), over its head a check once they've picked this turn or "…" while they think. For whoever may kick (the
  * leader; those who have picked, when it's the leader who hasn't) a small "Kick" under each one who hasn't picked: grey
- * for the turn's first minute after its first pick, then live; a first tap asks ("Kick?"), a second kicks. Phone: under
- * your pawn and the God King. Computer: stacked by the board's corner, the God King in his place, you above him, your
- * teammates above you (the battle's chat takes the room a row would need; the board never shrinks for them).
+ * for the turn's first minute after its first pick, then live; a first tap asks ("Kick?"), a second kicks. A Boss Battle
+ * party's battle (`dk-team`, Eric, Dec 17): behind your pawn, one each side, in its box, so every figure keeps Boss alone's
+ * size. A tower party's floor and the Hidden Boss's room (`dk-party`): a phone's under your pawn and the God King; a
+ * computer's stacked by the board's corner, the God King in his place, you above him, your teammates above you.
  */
 function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
   const party = match.party!;

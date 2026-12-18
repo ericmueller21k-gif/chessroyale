@@ -563,6 +563,16 @@ export interface GameView {
  */
 export const bossAlone = (m: Pick<GameView, "settings" | "totalPlayers">) => !!m.settings.raid && m.totalPlayers === 1;
 
+/** A Boss Battle party's battle: you and your teammates from the Boss Battle screen (not a tower party's floor, not the Hidden Boss's room). */
+export const bossTeam = (m: Pick<GameView, "settings" | "party" | "towerParty" | "hiddenRoom">) => !!m.settings.raid && !!m.party && !m.towerParty && !m.hiddenRoom;
+
+/**
+ * The Boss Battle screen's battle, alone or with your party: one frame and one size for every figure, whoever is on your team (Eric,
+ * Dec 17: "the boss size should not be changing on this screen ... It's based on the screen size"). The boss's empty column, your pawn
+ * and the God King as in Boss alone; a party's teammates stand behind your pawn. docs/decisions/2026-12-17-solo-boss-size.md.
+ */
+export const aloneFrame = (m: Pick<GameView, "settings" | "totalPlayers" | "party" | "towerParty" | "hiddenRoom">) => bossAlone(m) || bossTeam(m);
+
 /**
  * Boss alone and a raid (solo or online) take the shared game frame on a computer (`bf-frame`, board-size.css; Nov 26): every screen of the
  * battle, so nothing moves between them. The Hidden Boss's whole fight too (round 2: his phase change and phase 2, Recluse2.tsx, keep phase
@@ -693,8 +703,11 @@ export const oneVOneBegins = (m: Pick<GameView, "settings" | "stage" | "roundsPl
  * each stage, then "Final". Crowd: the knockouts as one row (a stage there is a move or two), then its ending (team
  * final, boss final or duel). A raid or Boss alone: the boss battle.
  */
-export function lossRows(match: Pick<GameView, "settings" | "lossesByStage">): { label: string; avg: number }[] {
+export function lossRows(match: Pick<GameView, "settings" | "lossesByStage"> & { moves?: readonly MoveRecord[] }): { label: string; avg: number }[] {
   const s = match.settings;
+  // (No word from the server, as after a resign mid-match (its answer carries none): your own judged moves, by the stage they were
+  // played in. The page then tells one story: the moves it shows as best and worst are the ones in the table, Dec 17.)
+  const byStage = match.lossesByStage.some((l) => l.length) ? match.lossesByStage : judgedByStage(match.moves ?? []);
   const stages = s.knockoutsPerStage.length;
   const avg = (l: readonly number[]) => l.reduce((a, b) => a + b, 0) / l.length;
   const parts: { label: string; losses: number[] }[] = [];
@@ -703,12 +716,19 @@ export function lossRows(match: Pick<GameView, "settings" | "lossesByStage">): {
     if (last?.label === label) last.losses.push(...l);
     else parts.push({ label, losses: [...l] });
   };
-  match.lossesByStage.forEach((l, i) => {
+  byStage.forEach((l, i) => {
     if (s.raid) add("Boss battle", l);
     else if (i >= stages) add(s.mode === "crowd" ? finalName(s) : "Final", l);
     else add(s.mode === "crowd" ? "Knockouts" : `Stage ${i + 1}`, l);
   });
   return parts.filter((p) => p.losses.length).map((p) => ({ label: p.label, avg: avg(p.losses) }));
+}
+
+/** Your judged moves' losses by stage (a move with no move or no loss, never judged, isn't in it). */
+function judgedByStage(moves: readonly MoveRecord[]): number[][] {
+  const out: number[][] = [];
+  for (const m of moves) if (m.move !== null && m.loss !== null) (out[m.stage] ??= []).push(m.loss);
+  return Array.from(out, (l) => l ?? []);
 }
 
 /** The board you're on this turn (highlighted in the strip), if any. */
