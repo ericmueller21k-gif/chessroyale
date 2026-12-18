@@ -1882,7 +1882,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Conflicts resolved and pushed for fresh runs: #1503 two-boards 81a7de83 (App.tsx core import, both names); #1511 maze 081f0072 (startSolo takes both the dungeon's minion and Solo's party; areas.json both areas).
 - #1513 minions: head 1807a361 (main merged in by its author); run in progress; merge on green.
 - Opened: #1524 locker not-tradeable (full-e2e), #1525 judge top-up (full-e2e; note trimmed to 247 words; keeps `!lone || !trusted`), languages #1526 cyrillic-font, #1527 ru, #1528 es, #1529 de, #1530 pt-BR, #1531 fr. The languages still leave keys in English pending Eric's length-rule answer.
+- Re-merged after the batch: #1516 18bb6c7e (startSolo: party plus challenges, challenges only without a party), #1478 1d8818ab and #1492 ea358aee (Puddles' intro plus theirs). #1511 and #1516 both change startSolo's opts and base: the second to merge conflicts; keep dungeon, party and challenges.
 - Still held for Eric: #1478, #1492 (guard test town-leave.spec:236).
+- Helper session_01JuCWRuXERp7SNJ83TNXWEK (Opus medium): crowd.spec:117 name cut at 900 px, brief notes/briefs/fix-crowd-name-cut-900.md.
 
 ## 05:20Z: #1520 merged (main's fix for #1490's red)
 - #1520 green 349/0/0; merged as c1db6054. Main's run 50230835529 on it is queued; the old red main run (f95738c6) cancelled.
