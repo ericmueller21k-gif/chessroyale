@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:05 UTC
+- Merged #1489 (1v1 playtest fixes; 1449/0/0).
+- Ops lane hour done: PR #1505 (claude/ops-load-tier1, d7cefaa: schemaRun only migrates on "no such table", d1Overloaded, staging.sh names/teardown check, local 500-player report). Full lane, full-e2e label. Independent review running: session_01JuCWRvXFguBnoYbBnnKFpa (Opus xhigh, read-only). Ops helper archived. 503-on-overload left out (money path).
+
 ## Dec 18, 02:00 UTC
 - #1485 fixed (1bd78a4: old /boss/party links show "That party has closed."; lobby-close 7/7 both projects; no changed checks); body updated; fix helper archived. Merges on its own green.
 - Duet mailbox: snowman #1504 (draft). Answered in to-duet.md: Maia 1800+, gold present = random boss crate (shown only; real grant full lane later), he blocks it, no powers, lines checked against writing.md by Duet. Token helper asked to add the gold present + snowman minion entry + a per-minion sheet hook, and to push its area page.
