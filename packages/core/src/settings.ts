@@ -4634,8 +4634,12 @@ export const SEARCH_PUZZLES = {
  * server's answer this long is shown as waiting (its squares in the premove color, "Sending your move…"); at once while the socket is being
  * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (other modes wait up
  * to 8 s: here your clock runs meanwhile).
+ * The heartbeat (Dec 18, docs/decisions/2026-12-18-duel-heartbeat.md): a socket can stay open with nothing getting through (a phone
+ * changing networks, a router dropping it), and the browser can take minutes to notice. While the game is linked and on screen, the app
+ * pings every `pingEveryMs`; a ping with nothing at all heard back for `deadAfterMs` drops the socket and reconnects, so a silent link shows
+ * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, pingEveryMs: 5_000, deadAfterMs: 10_000 };
 
 export const RANKED_1V1 = {
   /**

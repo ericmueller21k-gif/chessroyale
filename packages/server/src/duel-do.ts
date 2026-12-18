@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid } from "@chessroyale/core";
-import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
+import { DUEL_PING, DUEL_PONG, DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
 import { accountOf, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
 import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
@@ -61,6 +61,9 @@ export class DuelGame extends DurableObject<Env> {
     void ctx.blockConcurrencyWhile(async () => {
       this.record = (await ctx.storage.get<DuelRecord>("game")) ?? null;
     });
+    // The app's heartbeat (Dec 18, DUEL_LINK): its ping is answered by the runtime itself, without waking the game or reaching
+    // webSocketMessage, so no socket limit counts it (a watcher's included). (Node's unit tests have no such class.)
+    if (typeof WebSocketRequestResponsePair === "function") ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(DUEL_PING, DUEL_PONG));
   }
 
   private socketsOf(c: Color): WebSocket[] {
