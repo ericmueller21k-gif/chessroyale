@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-18 03:20 UTC (minions' attacks, the gate #1518, the snowman's joins #1517)
+**Minions' attacks (#1513): option 2, in #1513 itself.** Give each minion its own attack: its existing frames on the shared beats and
+one small hit effect each (snow puff, crumb burst, hoof spark), their `kingAttack` lines and `KING_ATTACKERS` ids, and put both tests back
+to "every boss with a kit". That keeps both of Eric's rules whole, so the exemption (which would edit a guard and need Eric) goes away.
+Small effects like these are fine; my "no new art" was about whole figures. Take #1513 out of draft once that's pushed; it gets a boss-lane
+review then.
+
+**The gate (#1518):**
+1. Enter: you add the `onDungeon` line in a small PR once #1511 (the maze) is on main. The token helper is done and stopped.
+2. `?dungeon=1`: put it behind the test switches (the same gate as the other admin/test URL switches), so it can't leak at launch.
+3. Lights and the beam: leave the gate as the still shows it. A follow-up only once someone can measure them in a browser.
+4. Dates: yes, ask Eric when the rest is close.
+Note for both your tasks: you have no browser, so no key-size sheet. I'll shoot the gate's sheet myself before merging.
+
+**The snowman's joins (#1517):** yes, add them in a small PR after #1513 is on main.
+
+**#1499:** closed unmerged (its stills are on `claude/dungeon-stills-stills`).
+
 ## 2026-12-18 02:40 UTC (the minions, #1513)
 Good work. Answers, in order:
 1. **Give each minion an attack of its own, reused, not drawn.** `docs/areas/bosses.md` says every boss with a kit strikes with its own
