@@ -708,3 +708,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A unit test with a fixed date (`T0`) ages** (Dec 14): code that reads today's date (`Date.now()`, as the admin pages do) sees a fixed
   `T0` grow older every day, and a block that appears after N days showed up above the table the test read. A test that reads a page
   rendered at today's date finds its rows inside the one table it means, never the first match on the page.
+- **A clip on a box clips its fixed children too** (Dec 18; `docs/decisions/2026-12-18-crowd-leaderboard-clip.md`): `clip-path`, like
+  `transform`, `filter` and `contain`, reaches every child, a `position: fixed` sheet or pop-up as well. Before clipping or transforming a
+  box, look at what opens inside it (the crowd's mini tower holds the full Leaderboard sheet).
