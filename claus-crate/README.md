@@ -14,3 +14,9 @@ and no key, on the local server:
 - `santas-sleigh-pearl-midnight.png`: the sleigh in Pearl, then Midnight (95, 50 and 0% purity).
 - `claus-crate-not-tradeable-phone.png` (Dec 18, the review's fixes): the phone's row ("You have 1 · No key needed" and "Not tradeable"),
   page ("Not tradeable" under its name) and reveal ("Not tradeable"), from the e2e test's SHOP_SHOTS at half size.
+
+## Sleigh colors (Dec 18)
+
+Eric: "Keep it always red but the ski thing at the bottom can change color and the gold accent." In `sleigh-colors/`: the fitting
+sheet for the standard roll (Red, gold trim as before), Cobalt, Pearl and Midnight, and the three views (side, front, back; idle and
+the stop) with the trail's glints, in each of those four colors.
