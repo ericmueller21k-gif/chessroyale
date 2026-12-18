@@ -54,8 +54,36 @@
 .tb-top .mc-box > .mc-list {
   right: calc(-8px - var(--tb-leave-w));
 }
+.tb-screen .mc-intro {
+  container-type: size;
+}
 .tb-screen .mc-card {
   width: min(86%, 420px);
+}
+/* (Each card flies into the tab: from the screen's middle to the top line, left of Leave. The tab's middle: the gutter, Leave, the gap
+   and half the tab in from the right; half the top line down.) */
+@media (prefers-reduced-motion: no-preference) {
+  .tb-screen .mc-card {
+    animation-name: tb-mc-card;
+  }
+}
+@keyframes tb-mc-card {
+  0% {
+    transform: translate(-50%, -50%) translateX(-70cqw);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
+  72% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(calc(50cqw - var(--gutter, 14px) - var(--tb-leave-w) - 40px), calc(24px - 50cqh)) scale(0.12);
+    opacity: 0;
+  }
 }
 .tb-leave.sure {
   color: var(--bad, #c0392b);

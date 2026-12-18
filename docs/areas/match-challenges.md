@@ -43,7 +43,10 @@ startSolo("raid", {
 
 Only a boss battle alone (not a Solo raid with bots). The start turns the option into ids on `Settings.matchChallenges`, so a battle
 resumed after a reload keeps its three (the `onChallenges` callback isn't kept: read `match.challenges.result` instead).
-`startTwoBoardMatch` isn't wired yet (two boards isn't on main).
+`startTwoBoardMatch` takes the same two options (`onChallenges` once a round, before `onResult`): one tracker for the match
+(`SoloMatch.shareChallenges`: each board reads into its own slot), the three counted over both boards (`challengeProgressOn`: counts add
+up, a run "in a row" is one board's, a win-only one is missed if either board misses it). Its tab sits in the top line left of Leave;
+the intro flies into it. [2026-12-18-two-boards-challenges.md](../decisions/2026-12-18-two-boards-challenges.md).
 
 ## Settings
 
