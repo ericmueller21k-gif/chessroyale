@@ -1,0 +1,67 @@
+# The two-board match
+
+You play several opponents at once, each on its own board (two for now). It is the Holiday Dungeon's rounds 3 and 6, and later other
+dungeons'. It's a kit that anything starts with one call, not part of the dungeon. Eric's design: `docs/briefs/holiday-dungeon.md`
+section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../decisions/2026-12-17-two-boards.md).
+
+## How it works today
+
+- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave? })` (`packages/app/src/two-boards.ts`). `opponents`
+  is `[{ bossId, maia, powers? }, …]`, top board first; two is the only count the layout holds (`TWO_BOARDS.boards`; the coordinator
+  throws on another). The app (`App.tsx`, `startTwoBoards`, registered with `onTwoBoards`) takes the screen at once; `onResult` gets
+  `{ won, end: "won" | "lost" | "draw" | "time" | "left", board, boards }` when it's over, `onLeave` runs when the player leaves its
+  result (default: home).
+- **Each board** is a Boss alone battle of its own (`SoloMatch`), with its boss at its Maia rating (`bossAloneMaia`). Its own move
+  clock and bank are a day long, so the match's clock decides. Its powers are off unless `powers: true`: off, the ultimate never
+  comes (`bossNoUltTest`), and a boss without rules of its own (a dungeon's minion) has no powers at all. A roster boss's passive stays
+  on (the runner has no switch for it; the minions' path, Duet's PR 3, is the powerless one).
+- **The coordinator** (`TwoBoardMatch`) owns the boards and adds what they share:
+  - **Your one clock** (`TWO_BOARDS.clock`, 10 minutes plus 10 seconds a move). It runs whenever at least one board waits for your
+    move, at normal speed even when both wait. Each move you're given adds the increment once, as it begins (as Boss Battle's clock
+    does). It stands still before a turn's clock starts and while the God King strikes on a board. Out of time loses the match.
+  - **The God King's charges** are one pool: a charge spent on one board is gone from every board (each board's runner is set to
+    the pool's count).
+  - **His board pick.** Tap him and pick a command as usual; the boards he can act on now glow (`.tb-glow`) and the dock asks for
+    one. A tap on a glowing board sends him there (`pickBoard`); a tap anywhere else drops the pick with the charge kept
+    (`cancelPick`). The pick ends by itself once no board can take him.
+  - **The result.** Win every board to win. The match ends the moment one board is lost or drawn (a draw is a loss:
+    `TWO_BOARDS.drawLoses`) or your clock runs out; every board stops then. A won board stays on screen, dimmed and marked, while you
+    finish the other. Try again (`again`) restarts every board with a full clock and charges. Leave (two taps in the top line) is a
+    loss.
+  - **One Maia worker** answers every board in turn (its requests queue in `HumanUciEngine`), never two at once, for a phone's
+    memory: `sharedMaia()` in `solo.ts`, passed to each board as `SoloMatch.maiaFrom`; the match closes it as it ends.
+- **The screen** (`screens/TwoBoards.tsx`, `two-boards.css`): one column on every size. The top line (title, Leave), the boards
+  stacked with each boss's portrait, name and state at its left, and the boss battle's dock under them (`BossDock`: your pawn, your
+  clock, the God King and his menu). There's no boss bar. The boards take all the room between the top line and the dock, sized from
+  it (`useBoardSize`), so nothing scrolls. Squares: 28 px at 360 x 640, 37 px at 390 x 844, 48 px at 1440 x 900. A phone's dock is the
+  strip, with no move list in it; on a computer your pawn and the God King stand by the bottom board's right corner.
+- **Words** players read: `two-boards-lines.ts` (the boards are named "top" and "bottom").
+- **Not kept on the device.** A reload starts the match again; nothing is saved, paid or sent to the server here (the caller decides).
+- **Not drawn yet:** a boss's power moments (banners, cinematics) and the Last Stand's dive. A power still acts by its rules, and a Last
+  Stand shows as "The God King took your move back." on its board. Minions have no powers, so the dungeon needs neither.
+
+## Settings
+
+`TWO_BOARDS` in `packages/core/src/settings.ts`: `clock` (bank and increment), `drawLoses`, `glowMs`, `boards`, `testMaia`.
+
+## Test address and switches
+
+`/?twoboards=1` (with `?debug`, `window.twoBoards` is the match, each board's game at `twoBoards.boards[i].view`): Ginger and Grex at
+`TWO_BOARDS.testMaia`, powers off. `tb1`, `tb2` pick each board's boss (an id); `tbmaia` their rating; `tbpowers=1` their powers;
+`tbclock` your bank in seconds, `tbinc` its increment. The usual switches work too (`brain=stockfish`, `debug`).
+
+## Tests
+
+- `packages/app/test/two-boards.test.ts`: the coordinator with stand-in boards (the clock running, standing still and at normal speed
+  with both waiting; the increment once a move; the strike's pause; running out; the board pick, its cancel and the pool; win, loss,
+  draw, leave and Try again).
+- `e2e/two-boards.spec.ts`: a match won (a move by taps, the God King's pick and its cancel, a won board waiting), a lost board with
+  Try again, the clock running out, nothing scrolling. Its paths are in `e2e/areas.json`.
+- `e2e/perf.spec.ts`, "the two-board match on a slow phone": both boards waiting, a move and its answer, the pick's glow.
+
+## Lessons
+
+- The account's config must have loaded before any test switch reads true (`testParams()`): a switch read at mount is off. The test
+  address starts once `config` is known.
+- A board's own clock needs its bank too: `allowedMs` is the smaller of the move clock and the bank, so a 0 bank timed every move out at
+  once.
