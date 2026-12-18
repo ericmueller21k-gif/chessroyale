@@ -1,0 +1,140 @@
+/**
+ * The token dungeon's pictures (Dec 18): a few pieces of Christmas pixel art painted once on one small page as the screen opens (pines,
+ * presents, a candy cane, the big tree at the goal), your pawn and the minions' "!". Kept light: one page of 128 x 112 pixels.
+ */
+import type { Pic } from "../world/types.ts";
+
+export const ART_W = 128;
+export const ART_H = 112;
+/** Each picture's place on the page. */
+export const ART = {
+  pine: { page: 0, x: 0, y: 0, w: 24, h: 36 },
+  smallPine: { page: 0, x: 26, y: 0, w: 18, h: 27 },
+  presentRed: { page: 0, x: 46, y: 0, w: 12, h: 11 },
+  presentGreen: { page: 0, x: 60, y: 0, w: 12, h: 11 },
+  cane: { page: 0, x: 74, y: 0, w: 7, h: 18 },
+  snowbank: { page: 0, x: 84, y: 0, w: 20, h: 8 },
+  bigTree: { page: 0, x: 0, y: 40, w: 40, h: 66 },
+} satisfies Record<string, Pic>;
+/** Pixels a tile: a picture `w` pixels wide stands `w / ART_PX` tiles wide. */
+export const ART_PX = 24;
+
+type G = CanvasRenderingContext2D;
+const px = (g: G, x: number, y: number, w: number, h: number, c: string) => {
+  g.fillStyle = c;
+  g.fillRect(x, y, w, h);
+};
+
+/** A pine of `tiers` tiers in a `w` x `h` box at (x0, y0): dark green, lit on its left, snow on each tier's edge, a trunk. */
+function pine(g: G, x0: number, y0: number, w: number, h: number, tiers: number, star = false) {
+  const trunkH = Math.round(h * 0.13);
+  const cx = x0 + w / 2;
+  px(g, Math.round(cx - w * 0.09), y0 + h - trunkH, Math.max(2, Math.round(w * 0.18)), trunkH, "#6b4426");
+  const body = h - trunkH;
+  const tierH = Math.round(body / (tiers * 0.72));
+  for (let t = 0; t < tiers; t++) {
+    const top = y0 + Math.round((t * (body - tierH)) / Math.max(1, tiers - 1)) + (star ? 3 : 0);
+    const half = (w / 2) * (0.55 + (0.45 * (t + 1)) / tiers);
+    const th = Math.min(tierH, y0 + body - top);
+    for (let y = 0; y < th; y++) {
+      const hw = Math.max(0.5, (half * (y + 1)) / th);
+      const l = Math.round(cx - hw);
+      const r = Math.round(cx + hw);
+      px(g, l, top + y, r - l, 1, "#1d6136");
+      px(g, l, top + y, Math.max(1, Math.round((r - l) * 0.4)), 1, "#2f8a4c");
+      // (Snow along the tier's lower edge, every other pixel, and its tip.)
+      if (y === th - 1) for (let x = l; x < r; x += 2) px(g, x, top + y, 1, 1, "#eef6fb");
+      if (y === 0) px(g, Math.round(cx) - 1, top, 2, 1, "#eef6fb");
+    }
+  }
+  if (star) {
+    px(g, Math.round(cx) - 1, y0, 2, 5, "#ffd84a");
+    px(g, Math.round(cx) - 3, y0 + 2, 6, 1, "#ffd84a");
+    // (Baubles.)
+    const balls = ["#e0483c", "#ffd84a", "#4aa3e0", "#e0483c", "#f2f2f2", "#ffd84a"];
+    balls.forEach((c, i) => px(g, Math.round(cx - w * 0.3 + ((i * 37) % Math.round(w * 0.6))), y0 + 12 + i * 8, 2, 2, c));
+  }
+}
+
+function present(g: G, x0: number, y0: number, box: string, ribbon: string) {
+  px(g, x0, y0 + 3, 12, 8, box);
+  px(g, x0, y0 + 3, 12, 1, "rgba(255,255,255,0.35)");
+  px(g, x0 + 5, y0 + 3, 2, 8, ribbon);
+  px(g, x0, y0 + 6, 12, 2, ribbon);
+  px(g, x0 + 3, y0, 3, 3, ribbon);
+  px(g, x0 + 6, y0, 3, 3, ribbon);
+}
+
+function cane(g: G, x0: number, y0: number) {
+  for (let y = 4; y < 18; y++) px(g, x0 + 4, y0 + y, 2, 1, (y >> 1) % 2 ? "#e0483c" : "#f7f7f7");
+  const hook = [
+    [1, 0], [2, 0], [3, 0], [4, 1], [5, 2], [5, 3], [0, 1], [0, 2], [0, 3],
+  ];
+  hook.forEach(([x, y], i) => px(g, x0 + x!, y0 + y!, 1, 1, i % 2 ? "#e0483c" : "#f7f7f7"));
+  px(g, x0 + 4, y0 + 2, 2, 2, "#f7f7f7");
+}
+
+function snowbank(g: G, x0: number, y0: number) {
+  for (let x = 0; x < 20; x++) {
+    const hgt = Math.round(3 + 4 * Math.sin((Math.PI * (x + 0.5)) / 20));
+    px(g, x0 + x, y0 + 8 - hgt, 1, hgt, "#f4f8fc");
+    px(g, x0 + x, y0 + 7, 1, 1, "#cbd9e6");
+  }
+}
+
+/** The page every static picture is on. */
+export function paintArt(): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = ART_W;
+  cv.height = ART_H;
+  const g = cv.getContext("2d")!;
+  pine(g, ART.pine.x, ART.pine.y, ART.pine.w, ART.pine.h, 3);
+  pine(g, ART.smallPine.x, ART.smallPine.y, ART.smallPine.w, ART.smallPine.h, 2);
+  present(g, ART.presentRed.x, ART.presentRed.y, "#c9332b", "#ffd84a");
+  present(g, ART.presentGreen.x, ART.presentGreen.y, "#2f8a4c", "#e0483c");
+  cane(g, ART.cane.x, ART.cane.y);
+  snowbank(g, ART.snowbank.x, ART.snowbank.y);
+  pine(g, ART.bigTree.x, ART.bigTree.y, ART.bigTree.w, ART.bigTree.h, 4, true);
+  return cv;
+}
+
+/** Your pawn: the boards' own pawn (town/render.ts `PAWN_PATH`, HunChess's), white with its dark outline, 90 px square. */
+const PAWN_PATH =
+  "M 22.5,9 A 4,4 0 0 1 25.7,15.4 C 27.8,16.4 29.1,18.4 29.1,20.6 C 29.1,22.8 28,24.6 26.5,25.7 C 29.6,27.2 32.6,31 33,36 L 33.8,36.5 C 34.3,36.8 34.4,37.2 34.4,37.7 L 34.4,38.9 C 34.4,39.3 34.1,39.5 33.7,39.5 L 22.5,39.5 L 11.3,39.5 C 10.9,39.5 10.6,39.3 10.6,38.9 L 10.6,37.7 C 10.6,37.2 10.7,36.8 11.2,36.5 L 12,36 C 12.4,31 15.4,27.2 18.5,25.7 C 17,24.6 15.9,22.8 15.9,20.6 C 15.9,18.4 17.2,16.4 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
+/** Where the pawn's base stands in its box (of 1, from the top), as the town has it (render.ts `PAWN_FOOT`). */
+export const PAWN_FOOT = (39.5 + 0.75) / 45;
+export function paintPawn(): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 90;
+  const g = cv.getContext("2d")!;
+  g.scale(2, 2);
+  const p = new Path2D(PAWN_PATH);
+  g.fillStyle = "#ffffff";
+  g.fill(p);
+  g.lineWidth = 1.5;
+  g.lineJoin = "round";
+  g.strokeStyle = "#000000";
+  g.stroke(p);
+  return cv;
+}
+
+/** The "!" over a minion that spots you: a gold round with a dark mark, at the screen's pixels (`dpr`). */
+export function paintBang(dpr: number): HTMLCanvasElement {
+  const s = Math.round(30 * dpr);
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = s;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = "#ffd84a";
+  g.strokeStyle = "#3a2a10";
+  g.lineWidth = 2 * dpr;
+  g.beginPath();
+  g.arc(s / 2, s / 2, s / 2 - dpr * 1.5, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#3a2a10";
+  g.font = `900 ${Math.round(20 * dpr)}px system-ui, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("!", s / 2, s / 2 + dpr);
+  return cv;
+}

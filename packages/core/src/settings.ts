@@ -8773,3 +8773,29 @@ export const WEEKLY_CUP_TEXT = {
   /** Ranked 1 v 1's queue while you're playing in a running event (the server refuses it: a Cup game and a ranked game never clash). */
   inCup: "You're playing in the Weekly Cup until it ends. To play ranked now, withdraw on the event's page.",
 } as const;
+
+/**
+ * The token dungeon (Eric, Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). You move along the path by spending a
+ * piece's token, and a minion who sees you stops your move on the first tile of its sight line. A prototype beside the walking dungeon,
+ * so Eric can compare the two.
+ */
+export const DUNGEON_TOKENS = {
+  /**
+   * Tokens you start with, by piece. Null: unlimited (Eric: "for now just make it unlimited of each"). The king is always free and never
+   * counted, so you can never be stuck.
+   */
+  start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  /** How long your pawn takes to cross one tile on a move (ms), and a knight's hop. */
+  stepMs: 190,
+  hopMs: 420,
+  /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
+  spotMs: 650,
+  minionStepMs: 260,
+  /**
+   * The fight: a solo boss battle against a stand-in boss from the roster until the minions are built (docs/decisions/
+   * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the map gives it).
+   */
+  standIn: "gingerbread",
+  /** The camera's zoom step on the town's street steps (town/feel.ts `streetZoomSteps`: 3 is the high overview, good for picking tiles). */
+  zoom: 3,
+} as const;
