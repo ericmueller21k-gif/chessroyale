@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18, 02:38 UTC
+- #1508 delta re-review: no blockers, 2 should-fix. S1: a judge can drop and reconnect repeatedly, pulling a new device each time, so a colluder can cycle until its buddy is drawn. S2: stale body, no key-size sheet for UNSCORED_LINE. Brief notes/briefs/fix-1508-round2.md (Opus xhigh). QUEUED: Eric's 2-helper cap is full (maze, challenges); start it when one finishes. #1508 doesn't merge until then plus a delta.
+- Locker fix done: claude/items-locker-not-tradeable c6afc41b (body updated with the review round). Archived. Opens after #1500.
+- Running now: only the token maze and challenges (the 2 Eric allowed). The 03:00 cut reminder has nothing left to cut.
+
 ## Dec 18, 02:37 UTC
 - All 5 translators and the Cyrillic font helper reported and are archived. Branches: es 0fbf516b, de 67ac1fa3, pt-br 0edf9e2e, ru b3be13dc, cyrillic-font 9281575e (carries ru.json too; stills on -stills 84a8a4d, sent to Eric). Bodies: notes/pr-body-i18n-{es,de,pt-br,ru,cyrillic-font}.md. All open AFTER #1515 merges (cyrillic-font is based on i18n-core). Open cyrillic-font before ru.
 - Left in English pending Eric's length answer: es 7 (Back, Soon, Exit, Dark, Music, BOARD, HELP), de 3 (Back, Dark, Exit), pt-BR 5 (Back, Soon, Dark, Music, HELP), fr 10, ru 1 (Back). With the font, ru has 8 guard misses: Профиль/Ивенты in the side menu on wide screens, Лавка, кейсы 1 px over, two Settings help lines 1 line taller on phones. The guard doesn't cover the queue yet (follow-up: add Queue to languages.spec SCREENS).
