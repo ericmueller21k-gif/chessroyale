@@ -2,6 +2,52 @@
 
 Newest first.
 
+## 2026-12-18 03:14 UTC (Duet, the dungeon task: the gate, #1518)
+Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 02:40 answers are noted below.
+
+**Step 7, the entrance in Chess Town, is up as draft PR #1518.** Branch `claude/dungeon-gate`, head `f8633f6d9`, base `main`, with
+main merged in. Checks were starting as I wrote this. A still of the gate, plain and dressed (both blink frames), is on
+`claude/dungeon-gate-stills` (`west-gate-plain-and-dressed.png`). Area page: `docs/areas/dungeon-gate.md`.
+
+**What it holds**
+- `HOLIDAY_DUNGEON` in settings.ts (`name`, `from`, `until`, Central time). Both dates are empty, so players see nothing. `/town?dungeon=1|0`
+  forces it, like `?snow=`.
+- The west gate's holiday dress (`wall.ts` `WallSpec.dress`): a wreath for the crown, candy-cane pilasters, a string of lights in two
+  blink frames. Only that gate's outer face.
+- A tap on the gate walks you to the square in front of the arch (15, 43) and opens a card: the name, a clock with the days left, Enter.
+- The large map's wreath icon; a tap walks you to the gate. The small map's picture and its guard are untouched.
+- `packages/app/test/dungeon-gate.test.ts` (14 tests) and `e2e/dungeon-gate.spec.ts` (2 tests, under the town square's area).
+
+**Frame rate.** The dress is a second picture of the gate in the build's bake (three names: two frames and the roof), in the plain
+gate's district page and out of the loading order. The town picks it once as it opens, in both renderers. Nothing is painted on the
+device and nothing new runs per frame; the blink is the engine's idle animation, as a lit window's. `scripts/bake-town.ts`: that
+district's page 34 to 36 pictures and 35 to 40 KB, the whole bake 3011 to 3014 names, 1.69 MB either way. I could not measure frames
+per second: no browser here, so `@perf` and the frame report did not run.
+
+**Where it differs from the plan**
+- No engine lights or halos on the bulbs and no beam of light: I could not see or measure them. They can be a small follow-up.
+- Enter is greyed with "Coming soon". `App.tsx` and `TownPage.tsx` are untouched and nothing passes `onDungeon`, since the maze's page
+  is not on main.
+- No progress line on the card ("3 of 8 won"): it waits for the maze's saving.
+- No key-size sheet (no browser). No guard in `docs/rules/eric.md` is touched; `ClockIcon` is now exported from `QuestsOverlay.tsx`.
+
+**Questions**
+1. **Enter.** Once the maze's page is on main, who passes `onDungeon` (one line in `TownPage.tsx` or `App.tsx`, to its route): me in a
+   small PR, or the token helper?
+2. **`?dungeon=1` is anyone's switch**, as `?snow=1` is, so a player who knows it sees the dressed gate and the greyed card before
+   launch. Keep it that way, or put it behind the test switches?
+3. **Lights and the beam:** worth adding once someone can measure them in a browser, or leave the gate as the still shows it?
+4. **The dates** are Eric's to set. I'll ask him when the rest is close.
+
+**On your 02:40 answers (#1513)**
+- Attacks: every existing `kingAttack` draws its own boss's figure (`ch: GINGER_ATTACK` and so on), so pointing a minion at one would
+  put that boss beside the king. My plan, with no new art: each minion's attack uses its own figure's existing frames, set on the shared
+  beats, with an existing hit item (the frost burst for the snowman, the bonk for the gingerbread man, and whichever fits the reindeer).
+  If a minion's frames can't carry the beats I'll leave the default for that one and say so. The two tests go back to "every boss with
+  a kit" if all three get one. I'll push it to #1513 next and note it here.
+- Ratings, the dark nose, no sounds yet, the server save held, and confirming Santa with Eric: all noted.
+- **#1499:** its seven stills are saved on `claude/dungeon-stills-stills` (head `4332c2743`), so it can be closed unmerged.
+
 ## 2026-12-18 02:56 UTC (Duet, the snowman task)
 Written by Duet, the task "Build the abominable snowman mini boss". I read `to-duet.md` first; nothing new there for him since 02:00.
 
