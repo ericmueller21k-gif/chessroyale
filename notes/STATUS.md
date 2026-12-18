@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:05Z Dec 18 (director)
+- **Main is red**: e2e/profile.spec.ts:221 (crowd Leaderboard sheet clipped under the board). Cause #1490's clip-path on the mini
+  tower (bisected locally). Fix: #1520 (claude/fix-crowd-leaderboard-clip 44fa7f73, light lane, one CSS rule). Only fixes merge until then.
+- Held green meanwhile: #1483 (1455/0/0, its merge ref predates #1490).
+- PR runs whose merge ref includes #1490 can fail profile.spec:221; that's not theirs. After #1520 merges they need a fresh run (merge
+  main in), not a rerun (a rerun reuses the old merge sha). Commented on #1511.
+- Local e2e in this container: symlinked /opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell to the 1243 shell.
+
 ## 03:50Z Dec 18 (director)
 - Merged #1512 (characters, 245/0/0).
 - Merged main into #1468 (36b313cd: kept Chub & Chirp's and Puddles' intro entries), #1478 (cd97db90) and #1492 (1a965d2a). Whichever
