@@ -1,6 +1,7 @@
 import type { Character } from "../characters/sprite.ts";
 import { ARENA_TOWN_SKYLINE } from "./arena-town-skyline.ts";
 import { ARENA_TOWN_SQUARE } from "./arena-town-square.ts";
+import { snowOn } from "../town/snow.ts";
 import { townLook, type Sky } from "./looks.ts";
 
 /**
@@ -64,5 +65,13 @@ export function pickSky(search: string, now: Date = new Date()): Sky {
 
 export const TOWN_SKY: Sky = pickSky(typeof location === "undefined" ? "" : location.search);
 
-/** The picture this load draws: the one picked, under the sky picked. */
-export const TOWN_SCENE: Character = townLook(TOWN_PICTURE.ch, TOWN_SKY);
+/**
+ * Snowy this load (Eric, Dec 17): while the town's snow is on, the same `snowOn` as the street (settings.ts `SNOW`'s dates in Central
+ * time; `?snow=1` or `?snow=0` forces it, anyone's, as in the town), read once as the page opens. After the window the plain looks come back.
+ */
+export const pickSnow = (search: string, now: Date = new Date()): boolean => snowOn(new URLSearchParams(search).get("snow"), now);
+
+export const TOWN_SNOW: boolean = pickSnow(typeof location === "undefined" ? "" : location.search);
+
+/** The picture this load draws: the one picked, under the sky picked, snowy while the town's snow is on. */
+export const TOWN_SCENE: Character = townLook(TOWN_PICTURE.ch, TOWN_SKY, TOWN_SNOW);

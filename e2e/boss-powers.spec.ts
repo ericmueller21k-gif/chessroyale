@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, stackRun, type SplatMark } from "@chessroyale/core";
-import { applyMove, behindSquares, choosePieThrow, followSplats, pieceAt } from "@chessroyale/chess";
+import { applyMove, behindSquares, chooseFreeze, choosePieThrow, followSplats, pieceAt } from "@chessroyale/chess";
 import { BOARD_SEL, createLobbyFromHome, engineTop, expectCoordsInSquares, pickMove, submitMove, test, watchFor, bossAloneFromHome } from "./helpers.ts";
 import { engineMove, phase, powers, submit, yourMove } from "./boss-battle.ts";
 
@@ -48,10 +48,26 @@ function lasts(board: { fen: string; history: string[] | null }, mv: string): bo
 }
 
 /**
- * Waits for your move, then plays the engine's best allowed move (a power-up's hints follow the same rules). With
- * `lasting`, the best one after which the battle lasts (`lasts`): a test that needs the battle to last.
+ * Whether the freeze can come as the crowd's next turn begins, whatever the boss answers `mv` with: after every reply the crowd
+ * has a piece the freeze may take (ginger.ts `chooseFreeze`: never the king, never a piece without a move). Checked by every
+ * reply the boss has: his checks can leave the king alone to move (CI, Dec 17: 5… Bxf2+ 6. Kxf2 Ng4+, and no freeze on turn 7).
  */
-async function playBest(page: Page, lasting = false) {
+function freezeCanCome(fen: string, mv: string): boolean {
+  const c = new Chess(fen);
+  c.move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] ?? "q" });
+  return c.moves({ verbose: true }).every((r) => {
+    const n = new Chess(c.fen());
+    n.move(r.lan);
+    return n.isGameOver() || chooseFreeze(n.fen(), n.turn(), 0, 0) !== null;
+  });
+}
+
+/**
+ * Waits for your move, then plays the engine's best allowed move (a power-up's hints follow the same rules). With
+ * `lasting`, the best one after which the battle lasts (`lasts`): a test that needs the battle to last. With `keep`, the best
+ * one it keeps (a test that needs the next turn to allow something).
+ */
+async function playBest(page: Page, lasting = false, keep?: (fen: string, mv: string) => boolean) {
   await yourMove(page, { timeout: 60_000, settle: false, pause: 300 });
   // (The engine's answer is polled for, never awaited inside the page: see engineTop.)
   const ranked = await engineTop(page);
@@ -62,9 +78,10 @@ async function playBest(page: Page, lasting = false) {
   });
   // (Solo, the runner's are already the allowed moves, as the judge sees them; online, this device's engine's are filtered.)
   let move = solo ? (top[0]?.move ?? null) : ((allowed ? top.find((t) => allowed.includes(t.move))?.move : top[0]?.move) ?? allowed?.[0] ?? null);
-  if (lasting && move) {
+  if ((lasting || keep) && move) {
     const board = await boardNow(page);
-    if (!lasts(board, move)) move = await engineMove(page, { wait: false, keep: (mv) => lasts(board, mv), engine: ranked });
+    const ok = (mv: string) => (!lasting || lasts(board, mv)) && (!keep || keep(board.fen, mv));
+    if (!ok(move)) move = await engineMove(page, { wait: false, keep: ok, engine: ranked });
   }
   if (allowed && move && !allowed.includes(move)) throw new Error(`hint ${move} isn't allowed`);
   await submit(page, move, undefined, 20_000);
@@ -258,7 +275,8 @@ test("the gingerbread man (Freeze): the rage warning, the blizzard (one random p
   await expect(page.locator(".rage-meter")).toBeVisible();
   await expect(page.locator(".rage-meter.now, .rage-meter.warned, .rage-meter.paused")).toHaveCount(0);
 
-  await playBest(page);
+  // (A move after which the boss can't leave only your king to move: then the freeze rightly waits a turn, and the battle ends first.)
+  await playBest(page, false, freezeCanCome);
   // As the seventh turn begins, the quiet over: FREEZE!; the clock waits for it.
   await expect(banner(page, "FREEZE!")).toBeVisible({ timeout: 30_000 });
   // Eric's rule (Nov 5): the power's banner shows your pawn on the right, never the God King; his name whole on the strip.

@@ -56,8 +56,8 @@ import { GROWING_HEADS, RECLUSE_GROWING, RECLUSE_GROWING_BUST } from "./recluse-
 import { growUpExchange } from "../components/RecluseChild.ts";
 import type { BossView } from "../game.ts";
 import { mapFrames, type Character } from "./sprite.ts";
-import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, STRANGER_ATTACK } from "./king-strikes.ts";
-import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
+import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, RECLUSE_ATTACK, STRANGER_ATTACK } from "./king-strikes.ts";
+import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -448,15 +448,16 @@ export const BOSS_KITS: Record<string, BossKit> = {
       smug: "idle",
       rattled: "rattled",
       defeat: "defeat",
-      victory: "giggle",
+      // (Winning: his own happy dance, arms up, his lollipop waving, a "yay!"; looping on the result screen. Dec 17.)
+      victory: "victory",
       strike: "swing",
       power: "toss",
       ultimateWarn: "wail",
       ultimate: "bigBounce",
       snack: "snack",
     },
-    // (Beaten: sat down hard on his bottom, dazed, sobbing now and then.)
-    loops: { defeat: "defeatLoop" },
+    // (Beaten: down hard on his bottom, dazed, sobbing now and then. Winning: his dance again and again, silent after the first.)
+    loops: { defeat: "defeatLoop", victory: "victoryLoop" },
     sounds: {
       swing: "bigboySwish",
       bonk: "bigboyBonk",
@@ -469,6 +470,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       boing: "bigboyBoing",
       whoosh: "bigboyToss",
       crash: "bigboyCrash",
+      yay: "bigboyYay",
     },
     lines: BIGBOY_LINES,
     chance: BIGBOY_CHANCE,
@@ -1204,7 +1206,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       thinking: "idle",
       move: "idle",
       capture: "idle",
-      hurt: "idle",
+      // (Hurt: he consults the book, as when behind on material. Dec 17.)
+      hurt: "consult",
       check: "idle",
       smug: "idle",
       rattled: "consult",
@@ -1215,7 +1218,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       ultimateWarn: "idle",
       ultimate: "spellbook",
     },
-    loops: { defeat: "collapseLoop" },
+    // (Winning, his laugh again and again on the result screen, silent after the first: Dec 17.)
+    loops: { defeat: "collapseLoop", victory: "laughLoop" },
     // (Every cue has a sound; his laugh is breath, no voice.)
     sounds: {
       dip: "recluseRustle",
@@ -1256,6 +1260,11 @@ export const BOSS_KITS: Record<string, BossKit> = {
     suit: true,
     // (His words above his head as it's drawn now, beside the board: kneeling as he mumbles, beaten.)
     heads: RECLUSE_HEADS,
+    // His attack on a king (Dec 17; king-strikes.ts): he drops in beside it and slams his book shut on it ten times, page dust bursting off it
+    // each time (pageItem). Facing front, the king on our left (his book hand's side: `facesLeft`). The loss screen only: he blocks the God King
+    // (no save), and his mate is as it was (not on KING_ATTACKERS). Drawn from his adult figure. His child form has none (RECLUSE_CHILD_KIT;
+    // every reader takes the kit by his form, `bossKitOf`), so a Last Stand in the child's fight plays the default slashes.
+    kingAttack: { ch: RECLUSE_ATTACK, anim: "kingAttack", perSquare: 50, stand: 0.82, facesLeft: true, hit: pageItem },
   },
   // Chandy (docs/decisions/2026-11-16-chandy-art.md, his rules 2026-11-16-chandy-rules.md): every moment at the rifle's stage now (his
   // locked pieces taken, 0-5: `stageOf`, each animation's `_sN` twin); he points at what he locks, every shot a fire. His sounds are
@@ -1275,9 +1284,9 @@ export const BOSS_KITS: Record<string, BossKit> = {
     ch: CHANDY,
     bar: CHANDY_BAR,
     sprite: CHANDY_SPRITE,
-    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "fire", defeat: "defeat" },
-    // (Beaten: slumped on his knees, his head hung, the lens dark.)
-    loops: { defeat: "defeatLoop" },
+    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "victory", defeat: "defeat" },
+    // (Beaten: slumped on his knees, his head hung, the lens dark. Winning (Dec 17): both fists pumped high, a bellow, then pumping them, silent; the rifle stays on his back.)
+    loops: { defeat: "defeatLoop", victory: "victoryLoop" },
     sounds: CHANDY_SOUNDS,
     lines: CHANDY_LINES,
     chance: { entrance: 1, capture: 0.3, rattled: 0.3, victory: 1, defeat: 1, ultimateWarn: 1 },

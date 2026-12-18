@@ -117,12 +117,14 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
     custom: true,
     cues: { rumble: "alfilRumble", crack: "alfilCrunch", crumble: "alfilThud", table: "alfilGlow", storm: "alfilWhoosh" },
   },
+  // (Dec 17: his own, shops/intros/tiger.ts: his balloon pump where the table goes blows a queen up till it pops, and the table is
+  // there; his hello yawned with his line; the default flash and wipe, his fire hoop's flame.)
   tiger: {
     name: "Babur",
     line: "Fine. One more show. Then I'm on break.",
     layout: "across",
-    custom: false,
-    cues: { table: "pop", wipe: "tigerWhoosh" },
+    custom: true,
+    cues: { hello: "tigerHello", pump: "tigerPump", squeak: "tigerSqueak", pop: "tigerPop", wipe: "tigerFlame" },
   },
   gardener: {
     name: "Puddles",

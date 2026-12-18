@@ -352,3 +352,39 @@ test("a new tier opens the rank-up over the end page and closes back to it; a di
   await expect(emblem()).toHaveAttribute("data-emblem", "pearlescent");
   await expect(up).toHaveCount(0);
 });
+
+test("the end page fits its window (the ranked playtest, Dec 17): at 960 × 1080 every button under the result can be clicked and the coin strip's words stand apart; at 683 × 768 the review board stays inside the page", async ({ browser }) => {
+  test.skip(!isComputer(), "A computer's windows");
+  // Half a 1080p monitor: the board is held by the window's width (536 px), so the panel beside it must fit that height, not the window's.
+  const tall = await (await browser.newContext({ ...test.info().project.use, viewport: { width: 960, height: 1080 } })).newPage();
+  await tall.goto("/?scene=duel-win");
+  const col = tall.locator(".dv-end-col");
+  await expect(col.getByRole("button", { name: "Home", exact: true })).toBeVisible({ timeout: 30_000 });
+  // (Measured where they stand, never scrolled to: the column clips its content, and a click would scroll it into view first.)
+  const reach = await col.evaluate((c) => {
+    const foot = c.getBoundingClientRect().bottom;
+    return [...c.querySelectorAll("button")]
+      .filter((b) => ["Play again", "Home", "Download PGN"].includes(b.textContent!.trim()))
+      .map((b) => {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return `${b.textContent!.trim()}: ${r.bottom <= foot + 0.5 && !!hit && b.contains(hit) ? "reachable" : "cut off"}`;
+      });
+  });
+  expect(reach).toEqual(["Play again: reachable", "Home: reachable", "Download PGN: reachable"]);
+  const strip = tall.getByTestId("es-coin-strip");
+  const words = [strip.locator(".es-cs-pump"), strip.locator(".es-cs-label"), strip.getByTestId("es-cs-today")];
+  const boxes = await Promise.all(words.map(async (w) => (await w.boundingBox())!));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i]!, boxes[j]!), `the coin strip's words ${i} and ${j} apart`).toBe(false);
+  await tall.context().close();
+
+  // Half a laptop's screen: the phone's layout beside the side menu; the review board never wider than its column.
+  const half = await (await browser.newContext({ ...test.info().project.use, viewport: { width: 683, height: 768 } })).newPage();
+  await half.goto("/?scene=duel-win");
+  const next = half.locator(".breakdown.inline").getByRole("button", { name: "Next move" });
+  await expect(next).toBeAttached({ timeout: 30_000 });
+  expect(await half.evaluate(() => document.documentElement.scrollWidth - innerWidth), "no sideways scroll").toBeLessThanOrEqual(0);
+  const n = (await next.boundingBox())!;
+  expect(n.x + n.width, "Next move inside the window").toBeLessThanOrEqual(683);
+  await half.context().close();
+});

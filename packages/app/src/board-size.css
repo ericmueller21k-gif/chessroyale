@@ -176,6 +176,21 @@
   .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
     max-width: min(250px, calc(var(--side-w) - 98px));
   }
+  /* (A 50 v 50, its vote too (Dec 17): no eval bar, so the column takes all the board leaves, up to 340 px: 314 at 900 × 700.) */
+  .screen.game:is(.crowd-50, .cf-vote) {
+    --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h)), 340px);
+  }
+}
+/* Under 1024 px there is no side menu (GAME_MENU, Dec 17), so Boss alone's empty column keeps the 60 px the menu had beside it (230 px):
+   the board and the figures are where they were (404 px at 900 × 700), and a boss wider than his column (Chandy, the Stranger:
+   side-size.ts `overMenu`) lies over its spare room instead of past the window's edge. */
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .tower-space {
+    flex-basis: 230px;
+  }
+  .arena:has(> .tower-space) .screen.game {
+    --scr: min(var(--win-w) - 230px - 20px, max(1000px, var(--scr-need)));
+  }
 }
 
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
@@ -350,6 +365,25 @@
     padding-top: var(--side-pad, 14px);
     padding-bottom: 0;
   }
+  /* (Its type a phone's 12 px and its number columns as narrow as their widest numbers, so the names get the room: Dec 17, the playtest
+     found them cut to about seven letters at every width, "Blunder…". The table's width is the frame's.) */
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .tower {
+    font-size: 12px;
+  }
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
+    grid-template-columns: 28px minmax(0, 1fr) 46px 38px 38px 36px 14px;
+    column-gap: 3px;
+    padding-right: 6px;
+  }
+  /* (The streak's fire on the rank square's corner reaches 4 px into the gap after it (styles.css, .t-pos .streak-fire), so that gap stays
+     4 px, the name's cell 1 px further right; and a two-digit rank keeps clear of the fire's left edge in the 28 px square.) */
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-name {
+    margin-left: 1px;
+    padding-left: 4px;
+  }
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-pos.streak {
+    padding-right: 9px;
+  }
   .screen.game.crowd-50 > .poll {
     gap: 3px;
   }
@@ -445,9 +479,27 @@
     height: calc(var(--crowd-slot) - 36px);
     margin-top: 36px;
   }
-  /* (A card as tall as the slot: its name and blurb at the top, its count at the foot; its fill rises from the foot.) */
+  /* (A card as tall as the slot: its name and blurb at the top, its count at the foot; its fill rises from the foot. The three stay side
+     by side, Bullet on the left and the longest on the right (Eric, Oct 13 and 16: the options never change position). Dec 17, the
+     playtest: at 95 px wide their words were on five lines in small type, so the cards take the gaps' room and the type is bigger:
+     the name 16 px, the blurb 13 px, the count 18 px; the slot's height holds the extra lines.) */
+  .screen.game.cf-vote > .vote-cards {
+    gap: 4px;
+  }
   .screen.game.cf-vote > .vote-cards > .vote-card {
     grid-template-rows: auto 1fr auto;
+    gap: 4px;
+    padding: 8px 5px;
+  }
+  .screen.game.cf-vote > .vote-cards > .vote-card > strong {
+    font-size: 16px;
+    line-height: 1.15;
+  }
+  .screen.game.cf-vote > .vote-cards > .vote-card > .vote-card-blurb {
+    font-size: 13px;
+  }
+  .screen.game.cf-vote > .vote-cards > .vote-card > .vote-card-count {
+    font-size: 18px;
   }
 }
 /* ---- Squads' frame on a computer (Nov 26, the shared frame's second job: the 50 v 50's frame above, reused; docs/decisions/2026-11-26-squads-frame.md) ----
