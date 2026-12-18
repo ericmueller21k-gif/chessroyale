@@ -141,5 +141,12 @@
   "queue.exitKeep": "Sair, a busca segue",
   "queue.exitLeave": "Sair e deixar a fila",
   "queue.inLine": "Na fila",
-  "queue.seatSoon": "Você entra assim que abrir uma vaga"
+  "queue.seatSoon": "Você entra assim que abrir uma vaga",
+
+  "handbook.title": "Manual HunChess",
+  "handbook.contents": "Índice",
+  "handbook.toContents": "↑ Índice",
+  "handbook.privacy": "Privacidade",
+  "handbook.terms": "Termos de uso",
+  "handbook.contact": "Contato"
 }
