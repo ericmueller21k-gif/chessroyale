@@ -3013,6 +3013,8 @@ export class LobbyCore {
     const lock = kind === "elo" ? runner.bossLocks() : null;
     // (The held pieces' rule: the held pawns he may take, for his move's swing check, the same on the host and a checker.)
     const held = step ? null : runner.bossHeldPawns();
+    // (Santa's hats: his ordinary move steered by his two pawns, the same on the host and a checker, as it decides the move.)
+    const hats = kind === "elo" && !step ? runner.bossHats() : null;
     const own = kind === "elo" || kind === "stumble" || kind === "stagger" || kind === "best";
     const bare = checker && !this.bossExtrasAsked();
     // (Moo's Moonbeam lands after this move: the host lists the crowd's top moves after it.)
@@ -3057,6 +3059,7 @@ export class LobbyCore {
       ...(race ? { race } : {}),
       ...(lock ? { lock } : {}),
       ...(held ? { held } : {}),
+      ...(hats ? { hats: { ...hats } } : {}),
       ...(beam ? { beam } : {}),
       ...(balloon ? { balloon } : {}),
     });

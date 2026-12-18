@@ -76,10 +76,10 @@ describe("Santa's missing piece: his battle", () => {
     return new MatchRunner({ settings, rng: mulberry32(seed), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide });
   };
 
-  it("has rules that are his opening alone, and no powers on the roster yet", () => {
+  it("has his opening in his rules, beside his naughty and nice (santa-hats.test.ts)", () => {
     const rules = bossRules({ id: "santa" })!;
-    expect(Object.keys(rules).sort()).toEqual(["id", "opening", "passive", "ultimate"]);
-    expect(bossPowers({ id: "santa" })).toBeNull();
+    expect(rules.opening?.setUp).toBeTypeOf("function");
+    expect(bossPowers({ id: "santa" })).toEqual({ passive: "naughtynice", ultimate: "sleighride" });
   });
 
   it("starts from the starting position less his pawn, with his piece on its square, the board's base the same, and the view saying so", () => {
@@ -90,13 +90,15 @@ describe("Santa's missing piece: his battle", () => {
       const m = r.state.boss!.powers!.missing!;
       expect(view.id).toBe("santa");
       expect(view.missing).toEqual(m);
-      expect(view.powers).toBeUndefined();
+      // (His view's powers carry his two hats alone, never a pawn his missing piece took: santa-hats.test.ts.)
+      expect(view.powers?.santa?.naughty).not.toBe(m.pawn);
+      expect(view.powers?.santa?.nice).not.toBe(m.pawn);
       expect(board.history).toEqual([]);
       expect(board.bases?.[0]).toEqual({ ply: 0, fen: board.fen });
       expect(pieceAt(board.fen, m.square)).toEqual({ color: "b", type: m.piece });
       if (m.square !== m.pawn) expect(pieceAt(board.fen, m.pawn)).toBeNull();
       expect(view.crowdSide).toBe("w");
-      // (Nothing limits your moves: he has no powers.)
+      // (Nothing limits your first move: no capture of his nice pawn is on the board.)
       r.deal();
       expect(r.crowdAllowed()).toBeNull();
     }

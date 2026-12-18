@@ -214,7 +214,7 @@ import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, ro
 import { carries, helpedTurn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
 import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
-import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
+import type { BossPowerSettings, BossPowerState, SantaHats } from "@chessroyale/core";
 import { quietOf, ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, botsUnderBest, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
@@ -1918,7 +1918,7 @@ export class MatchRunner {
       mate ??
       paint ??
       grab ??
-      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns()));
+      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns(), this.bossHats()));
     const asks = this.bossAsks();
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
@@ -2371,6 +2371,13 @@ export class MatchRunner {
     return held.length ? held : null;
   }
 
+  /** Santa's hatted pawns for his move now (bossMoveFrom's `hats`: his engine steered by them), or null: not his, or either is gone. */
+  bossHats(): SantaHats | null {
+    const b = this.state.boss;
+    const hats = b?.id === "santa" ? b.powers?.santa : null;
+    return hats?.naughty && hats.nice && this.bossToMove() ? hats : null;
+  }
+
   /** Chandy's locked squares for his move now (the boss request's `lock`: his engine steered toward them), or null. */
   bossLocks(): string[] | null {
     return chandyBattle.steer(this.battle);
@@ -2739,7 +2746,7 @@ export class MatchRunner {
       ...(b.result ? { result: b.result } : {}),
       id: def.id,
       ...(b.form ? { form: b.form, formStep: this.childStepNow(b) } : {}),
-      // (Santa's missing piece: his opening, for the intro's scene. Outside `powers`, which a boss with none yet doesn't send.)
+      // (Santa's missing piece: his opening, for the intro's scene.)
       ...(b.powers?.missing ? { missing: { ...b.powers.missing } } : {}),
       ...(powers && p
         ? {
