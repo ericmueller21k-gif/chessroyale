@@ -29,6 +29,16 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Ranked | Ranqueada | |
 | rank / rank points (RP) | rank / pontos de rank (RP) | |
 | queue | fila | |
+| party | grupo | |
+| seat | vaga | |
+| Find match | Buscar | |
+| Cancel (a search) | Parar | "Cancelar" is 8 characters to 6 |
+| Default (the queue's bots-on option) | Padrão | |
+| Bots off | Sem bots | |
+| bots | bots | |
+| Unranked | Casual | |
+| Classic (the mode) | Clássico | |
+| Crowd (the mode) | Povo | "Multidão" is too long beside "· 50 v 50" |
 | lobby | sala | |
 | Quick chat | Frases | "Chat rápido" is 11 characters to English's 10; the profile's "Quick chat and emoji" is "Frases e emoji" |
 | scoresheet | planilha | the Brazilian chess word |
