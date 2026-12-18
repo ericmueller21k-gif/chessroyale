@@ -1,4 +1,5 @@
 import { devices, expect } from "@playwright/test";
+import { BOT_NAMES } from "@chessroyale/chess";
 import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
@@ -144,6 +145,14 @@ test("a small computer window (900 × 700, Dec 17): no side menu, as home; besid
   expect(at.skel, "the slot's skeleton rows wait above it").toBeGreaterThanOrEqual(4);
   expect(at.names, "the scoreboard's rows fill the box").toBeGreaterThanOrEqual(8);
   expect(at.cut, "every name whole").toEqual([]);
+  // (Bots are drawn at random, so the check above passed or failed by luck, Dec 18: every name in the pool, in a row's name cell.)
+  const pool = await page.locator(".under-board .t-name-text").first().evaluate((el, all) => {
+    const was = el.textContent;
+    const cut = all.filter((n) => ((el.textContent = n), el.scrollWidth > el.clientWidth));
+    el.textContent = was;
+    return cut;
+  }, [...BOT_NAMES]);
+  expect(pool, "every bot's name whole").toEqual([]);
   expect(at.page, "nothing scrolls").toEqual([900, 700]);
 });
 

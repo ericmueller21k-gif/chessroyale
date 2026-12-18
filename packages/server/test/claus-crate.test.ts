@@ -103,6 +103,25 @@ describe("the Claus Crate on the server", () => {
     expect(await ledgerMismatches(sql, user.id)).toEqual([]);
   });
 
+  it("the locker marks each copy that never trades (Dec 18): the Claus Crate's and one marked no_trade; a Winter Crate's isn't", async () => {
+    const { sql, db, user } = await world();
+    await grantTestItems(sql, user.id, { crate: "winter-1", crates: 2, keys: 2 }, T0);
+    await grantClausCrate(sql, user.id, "santa-match-1", T0 + 1);
+    const sleigh = await openCrate(sql, user.id, CLAUS_CRATE.id, {}, T0 + 2, false, null, { bonus: "off", rng: mulberry32(sleighSeed) });
+    const winter = await openCrate(sql, user.id, "winter-1", {}, T0 + 3, false, null, { bonus: "off", rng: mulberry32(3) });
+    const forged = await openCrate(sql, user.id, "winter-1", {}, T0 + 4, false, null, { bonus: "off", rng: mulberry32(4) });
+    if (!sleigh.ok || !winter.ok || !forged.ok) throw new Error("an opening failed");
+    // (As the Forge Crate's copy is stored: items.no_trade = 1.)
+    db.prepare("UPDATE items SET no_trade = 1 WHERE id = ?").run(forged.item.id);
+    const { items } = await lockerState(sql, user.id);
+    const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+    expect(byId[sleigh.item.id]!.noTrade).toBe(true);
+    expect(byId[forged.item.id]!.noTrade).toBe(true);
+    expect(byId[winter.item.id]!.noTrade).toBeUndefined();
+    // (Only the mark goes out: never the copy's crate or its stored column.)
+    for (const it of items) expect(Object.keys(it).filter((k) => ["crate", "fischer", "no_trade"].includes(k))).toEqual([]);
+  });
+
   it("an opening takes no key even when you hold some, and keeps its bonus crate's key rule (a series bonus comes with a key)", async () => {
     const { sql, user } = await world();
     await grantTestItems(sql, user.id, { keys: 3 }, T0);
