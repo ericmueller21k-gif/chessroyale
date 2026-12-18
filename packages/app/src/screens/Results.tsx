@@ -51,8 +51,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const sidebar = useMedia(MOUSE_LAYOUT);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
   const elim = elimination.current;
-  const best = [...played].sort((a, b) => b.roundScore - a.roundScore)[0];
-  const worst = [...played].sort((a, b) => a.roundScore - b.roundScore)[0];
+  // (Best and worst from the judged moves only, the ones the stage table averages: one story on the page, Dec 17.)
+  const judgedMoves = played.filter((m) => m.loss !== null);
+  const best = [...judgedMoves].sort((a, b) => b.roundScore - a.roundScore)[0];
+  const worst = [...judgedMoves].sort((a, b) => a.roundScore - b.roundScore)[0];
   const standings = match.standings();
   const team = myTeam(match);
   const gameWinner = match.phase.kind === "results" ? match.phase.gameWinner : undefined;
@@ -185,7 +187,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // the page's, centered: never a half-empty page, Nov 25.)
   const hasReview = !!bossResult && (!!simulBoard || played.some((m) => m.bestMove));
   // (The 50 v 50's stage table: its rows, or one line when nothing was judged, never an empty table.)
+  // (After a resign the server's word never comes: the table is read from your own judged moves then, lossRows.)
   const rows = bossResult ? [] : lossRows(match);
+  // (Either moves were judged or they weren't: no best move, no "move by move" under "No moves judged this game.", Dec 17.)
+  const judged = rows.length > 0;
   // A guest where sign-in is set up (Eric, Dec 14: "the end game screen should just be completely wiped and just be like nothing here,
   // sign in to view"): none of the result, standings, rewards or review, one line and the ways in where they were, and the screen's own
   // buttons where they always are. Signing up or in leaves the match first.
@@ -345,7 +350,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
               <p class="muted small" data-testid="no-judged">No moves judged this game.</p>
             )}
             {/* (Only with a move to show: an empty box still took a gap, Nov 25, round 2c.) */}
-            {best && <div class="best-worst">
+            {judged && best && <div class="best-worst">
               {best && (
                 <div>
                   <h2>Best move</h2>
@@ -366,7 +371,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
                 </div>
               )}
             </div>}
-            {played.some((m) => m.bestMove) && (
+            {judged && played.some((m) => m.bestMove) && (
               <button type="button" class="btn btn-secondary btn-wide" onClick={() => setReview(true)}>
                 {elim ? "Why you went out" : "Your game, move by move"}
               </button>

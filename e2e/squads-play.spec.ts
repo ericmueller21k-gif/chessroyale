@@ -278,10 +278,23 @@ test("the party: one makes it, a friend joins by link, the leader presses PLAY, 
   // The leader queues everyone: both land in one lobby, in one squad, once bots fill it.
   await page.getByRole("button", { name: /^PLAY · 2 players/ }).click();
   for (const p of [page, friend]) await expect(p.locator(".fd-queue-mode")).toHaveText("Squads · 8 squads of 4", { timeout: 20_000 });
+  // The waiting room keeps its size when the squads form (Dec 17, the playtest's item 5; Eric's rule, nothing shifts): the seats' box and
+  // Exit (or Cancel) stand where they stood before the bots filled it.
+  const room = () =>
+    page.evaluate(() => {
+      const at = (sel: string) => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height].map(Math.round);
+      };
+      return { formed: !!(window as any).squads?.lobby?.squads?.length, room: at(".sq-room"), exit: at(".fd-exit-row, .fd-cancel") };
+    });
   const lobby = async (p: Page) => p.evaluate(() => (window as any).squads?.code ?? null);
   expect(await lobby(page)).toBe(await lobby(friend));
   await expect(page.locator(".fd-queue-rank")).toHaveText("Your party sits together in one squad", { timeout: 10_000 });
+  const waiting = await room();
+  expect(waiting.formed).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).squads.lobby.squads.length), { timeout: 30_000 }).toBe(8);
+  expect(await room()).toEqual({ ...waiting, formed: true });
   const squadOf = (p: Page) => p.evaluate(() => (window as any).squads.mySquad?.id ?? null);
   expect(await squadOf(page)).not.toBeNull();
   expect(await squadOf(page)).toBe(await squadOf(friend));
