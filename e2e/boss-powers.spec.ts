@@ -157,7 +157,7 @@ const mayPlay = (p: { allowed: string[] | null }, fen: string): string[] => p.al
 
 test("the gingerbread man (Freeze): the rage warning, the blizzard (one random piece moves, then it thaws), then a frozen piece", async ({ page }) => {
   test.setTimeout(6 * 60_000);
-  await page.goto("/?debug&clock=40&bossMoves=7&boss=gingerbread&power=blizzard");
+  await page.goto("/?debug&clock=40&bossMoves=7&boss=gingerbread&power=blizzard&laststand=0");
   await bossAloneFromHome(page);
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
   expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Ginger");
