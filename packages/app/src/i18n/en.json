@@ -30,6 +30,7 @@
 
   "settings.title": "Settings",
   "settings.language": "LANGUAGE",
+  "settings.languageTitle": "Language",
   "settings.languageInfo": "The language of the game's menus and text.",
   "settings.theme": "THEME",
   "settings.themeLabel": "Theme",

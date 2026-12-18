@@ -105,7 +105,7 @@ function LanguageChoice() {
   return (
     <label class="fd-toggle fd-country">
       <span class="fd-toggle-text">
-        <strong>{LANGUAGES.find((l) => l.code === lang())?.name}</strong>
+        <strong>{t("settings.languageTitle")}</strong>
         <span>{t("settings.languageInfo")}</span>
       </span>
       <select aria-label={t("settings.language")} value={lang()} onChange={(e) => pickLang(e.currentTarget.value as Lang)}>

@@ -198,6 +198,10 @@
     "packages/app/src/characters/tower-banter.ts"
   ],
   "areas": {
+    "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings; Eric's rule that every language fits the English box": {
+      "paths": ["packages/app/src/i18n/**"],
+      "specs": ["e2e/languages.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
+    },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
       "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
       "specs": ["e2e/sizes.spec.ts"]
@@ -717,7 +721,7 @@
         "packages/app/src/components/FrontMenu.tsx",
         "packages/app/src/home-art/**"
       ],
-      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
+      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts", "e2e/languages.spec.ts"]
     },
     "the stylesheet (one file for every screen: the specs that measure layouts)": {
       "paths": ["packages/app/src/styles.css"],
@@ -876,7 +880,8 @@
         "e2e/handbook.spec.ts",
         "e2e/home-layout.spec.ts",
         "e2e/install.spec.ts",
-        "e2e/piece-sounds.spec.ts"
+        "e2e/piece-sounds.spec.ts",
+        "e2e/languages.spec.ts"
       ]
     },
     "boss music (Nov 11): each boss's theme from the battle's start to its result, the Music switch; the town's own theme (Nov 15)": {
