@@ -79,8 +79,6 @@ reading `t()` yet, so they're unchecked.
 | --- | --- | --- | --- |
 | common.back | Back | Atrás | +1 |
 | common.soon | Soon | Pronto | +2 |
-| menu.events, home.events | Events (the menu and home card: tournaments) | Copas; "eventos" only as a plain word in a sentence |
-| Play with friends (menu) | Con amigos | +1 |
 | settings.themeDark | Dark | Oscuro | +2 |
 | settings.music | Music | Música | +1 |
 | settings.board | BOARD | TABLERO | +2 |
