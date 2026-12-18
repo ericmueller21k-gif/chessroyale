@@ -1,15 +1,15 @@
 # The engine server's daily searches: a launch plan (Dec 18, 2026)
 
-The director asked for the daily search budget's launch plan, with numbers and no setting change: `reports/engine-budget-plan.md`.
+The director asked for the daily search budget's launch plan: `reports/engine-budget-plan.md`.
 
 **What it found:**
 
-- Money doesn't limit us. Each 1,000 searches a day costs about $1.80 a month of CPU, and the instance's memory (about $41 a month) is
-  paid whenever it's awake.
-- `engine-1`'s one queue does, at about 1,200 searches an hour. At 1,000 daily players the audits' 1,000 arrive in the first hour of the
-  US evening (the UTC day starts at 7 pm Eastern), so it runs at about 131% for about 50 minutes on today's settings.
+- The money is small: each 1,000 searches a day costs about $1.80 a month of CPU, and the instance's memory (about $41 a month) is paid
+  whenever it's awake.
+- The limit is `engine-1`'s one queue, about 1,200 searches an hour. At 1,000 daily players the audits' 1,000 arrive in the first hour of the
+  US evening, so it runs at 120% to 135% for about 50 minutes on today's settings.
 - When `<day>` runs out, a lobby's close calls get no re-check at all (the host was told to leave them to the server), so strong players
-  are cut unfairly about 4.6 times as often. The area page said the host re-checks; it's corrected.
+  are cut unfairly about 4.6 times as often. The area page is corrected.
 
 **My calls, as proposals (the money ones are Eric's):**
 

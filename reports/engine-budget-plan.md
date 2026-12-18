@@ -1,11 +1,11 @@
 # The engine server's daily searches: a launch plan (Dec 18, 2026)
 
-The engine lane's plan for `ENGINE_DAILY_SEARCHES` (3,000) before launch, with numbers. It changes no setting. Raising the cap and adding
-an instance cost money, so those steps wait for Eric's OK. The pacing step is code, and the director decides it.
+The engine lane's plan for `ENGINE_DAILY_SEARCHES` (3,000) before launch, with numbers. It changes no setting. Raising the cap and a bigger
+instance cost money, so those steps wait for Eric's OK. The pacing and the re-check's fallback are code, and the director decides them.
 
-**The short version:** money isn't what limits us. A day's 3,000 searches cost about $5 a month of CPU, and the instance's memory, about
-$41 a month, is paid whenever it's awake, whatever the cap. What limits us is the one `engine-1` instance, which answers about 1,200
-searches an hour, one at a time. At 1,000 daily players today's settings already ask it for more than that in the first hour of the US
+**The short version:** the limit is the one `engine-1` instance, which answers about 1,200 searches an hour, one at a time. The money is
+small beside it: a day's 3,000 searches cost about $5 a month of CPU, and the instance's memory, about $41 a month, is paid whenever it's
+awake, whatever the cap. At 1,000 daily players today's settings already ask it for more than that in the first hour of the US
 evening, because the judges' audits spend their whole day's slice in that hour. So the plan paces the live audits first, raises the cap
 to 6,000 at launch for the close-call re-checks, and at about 2,000 to 3,000 daily players moves the instance to two vCPUs running two
 engines. On the way it found a gap: when the day's searches run out, a lobby's close calls get no re-check at all, where the area page
@@ -26,7 +26,7 @@ Every search the Worker sends `engine-1` is counted once in D1 (`engine_usage`, 
 
 Fair play's deep re-check has its own instance (`fairplay-1`) and its own cap (`FAIRPLAY.deep.dailySearches`, 500), outside all of these.
 
-Only one fallback costs players anything they can see, and it's worse than the area page said until today. When `<day>` runs out (or the
+The fallback that costs honest players the most is the re-check's, and it's worse than the area page said until today. When `<day>` runs out (or the
 server doesn't answer in time), a lobby's close calls aren't re-checked at all. The host was told to leave its re-check to the server
 (`serverRecheck` in the score request: `packages/app/src/net.ts` `hostScore` skips `recheckCloseCalls`), and when the server can't answer,
 `lobby-do.ts` `recheckOnServer` keeps the host's quick numbers. The judges' path does the same: "the judges' numbers stand if the server
@@ -68,14 +68,21 @@ ops.md suggests a $20 a month billing alert. Once players keep `engine-1` awake,
 
 One run of `packages/sim/scripts/many-judges.ts` (honest scenario, as shipped, `JUDGE_OUT=budget-plan MODES=judges run honest 3`): a
 public 50 v 50 through the real `LobbyCore`, six devices judging (two computers, four phones), devices and the stand-in server scored by
-real Stockfish. The audits at 10, 30 and 60 people judging are the Dec 3 measurement (`2026-12-03-judges-review-fixes.md`).
+real Stockfish. The audits at 10, 30 and 60 people judging are the Dec 3 measurement (`2026-12-03-judges-review-fixes.md`). The run's
+data is in `reports/budget-plan/` (`matches.jsonl`, `rounds.jsonl`, and `audit-diffs.txt`, each honest audit's points off).
 
-SIM_TABLE
+| Seed | Rounds | Jobs judged | Close-call re-checks | Audits | Lone checks | Verdicts | Server searches |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 62 | 62 | 7 | 51 | 0 | 0 | 58 |
+| 2 | 120 | 120 | 5 | 107 | 0 | 0 | 112 |
+| 3 | 112 | 112 | 2 | 101 | 0 | 0 | 103 |
+| All | 294 | 294 | 14 (0.05 a round) | 259 (88%) | 0 | 0 | 273 |
 
-Honest devices never disagreed, so there were no verdicts and no lone checks. The re-checks come to about 0.11 a round, the same rate as
-`reports/many-judges.md` measured before the audits (15.5 in 127 rounds). **An 80-round match asks for about 9 re-checks.** The audits
-depend on how many people judge, because every job after a pair's first together is audited (`pairAudits` 2): **about 66 of 80 jobs with
-6 people judging, 49 with 10, 21 with 30 and 17 with 60.**
+Honest devices never disagreed, so there were no verdicts and no lone checks. The re-checks came to 0.05 a round here, against 0.12 a
+round in `reports/many-judges.md` (15.5 in 127 rounds, Nov), so the close calls a match meets vary a lot. **An 80-round match asks for
+about 4 to 10 re-checks.** The audits depend on how many people judge, because every job after a pair's first together is audited
+(`pairAudits` 2): **about 70 of 80 jobs with 6 people judging, 49 with 10, 21 with 30 and 17 with 60.** Audits are most of what a match
+asks the server for.
 
 ## 4. Demand and the one instance
 
@@ -86,22 +93,22 @@ section 5): a daily player plays about two public matches a day, with about 10 p
 
 | Daily players | Matches a day | Re-checks | Audits wanted | Solo | Squads | `<day>` wanted (re-checks + solo) vs 1,700 | Busiest hour, while audits last |
 | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| 100 | ~33 | ~300 | ~2,200 | ~200 | small | ~500: fits | ~340 an hour: 28% of `engine-1` |
-| 1,000 | ~200 | ~1,800 | ~9,800 | ~1,000 | ≤300 | ~2,800: **about 1,100 re-checks a day fall back to devices** | **~1,575 an hour: 131%** for about 50 minutes |
-| 10,000 | ~330 to 670 | ~3,000 to 6,000 | ~5,700 to 14,000 | 1,000 | ≤300 | ~4,000 to 7,000: **most re-checks fall back** | ~1,200 to 2,600 an hour: 100% to 220% |
+| 100 | ~33 | ~130 to 330 | ~2,300 | ~200 | small | ~330 to 530: fits | ~330 to 350 an hour: under 30% of `engine-1` |
+| 1,000 | ~200 | ~800 to 2,000 | ~9,800 | ~1,000 | ≤300 | ~1,800 to 3,000: **about 100 to 1,300 re-checks a day go unmade** | **~1,450 to 1,600 an hour: 120% to 135%** for about 50 minutes |
+| 10,000 | ~330 to 670 | ~1,300 to 6,700 | ~5,700 to 14,000 | 1,000 | ≤300 | ~2,300 to 7,700: **up to most re-checks go unmade** | ~1,000 to 2,700 an hour: 85% to 225% |
 
 **The instance.** `engine-1` searches one request at a time (`engine/server.mjs`, `serial`), and a request has 12 s
 (`ENGINE_SERVER.requestMs`) from when it's sent, its wait in the queue included. At 3 s a search it answers about 1,200 an hour. Waits grow
 fast near that: with requests arriving at random, one waits about 3.5 s in the queue at 70% busy and 8.5 s at 85%, and at about 86% the
 wait and its own search pass the 12 s limit. A request that runs out rests the engine server for that lobby's judges for 5 minutes
-(`serverRestMs`), so overload spreads. **About 840 searches an hour
-(70%) is the most one instance should be asked for, which is about 6,700 a day with the evening's peak.**
+(`serverRestMs`), so overload spreads. **About 840 searches an hour (70%) is the most one instance should be asked for, which is about
+6,700 a day with the evening's peak.**
 
 **Why the first hour of the US evening.** The UTC day starts at 7 pm Eastern (winter). Every row is fresh then, and the audits come at
-about 12.5% of 9,800, 1,225 an hour, so at 1,000 daily players the audits' 1,000 are gone in about 50 minutes, with `engine-1` over its
-limit the whole time. Raising the cap without pacing makes that burst longer. The same timing helps the other rows: the US evening falls at
-the start of the UTC day, so `<day>` runs out (at 1,000 daily players) after about 60% of the day's matches, in the US morning or afternoon.
-Europe's evening (18:00 to 22:00 UTC) gets the spent end of the day.
+about 12.5% of 9,800, 1,225 an hour, so at 1,000 daily players the audits' 1,000 are gone in about 50 minutes. With the re-checks and
+solo beside them, `engine-1` is over its limit the whole time. Raising the cap without pacing makes that burst longer. The same timing
+helps the other rows: the US evening falls at the start of the UTC day, so `<day>` runs out (at 1,000 daily players) after about 60% to 95%
+of the day's matches, in the US morning or afternoon. Europe's evening (18:00 to 22:00 UTC) gets the spent end of the day.
 
 ## 5. The plan
 
@@ -110,8 +117,8 @@ Europe's evening (18:00 to 22:00 UTC) gets the spent end of the day.
 | 0. Measure | Now | The morning digest shows only "N of cap searches today", read at 14:00 UTC partway through the day. Show yesterday's total on each row and the hour each one ran out, plus the busiest hour's searches. | Director (ops' digest, engine's health numbers) | None |
 | 1. Pace the live checks | Before launch | A live audit or lone check goes only while the last 5 minutes' searches on every row are under 70 (70% of what one engine does in 5 minutes; a row a 5-minute slot beside the day's). Past it, it's queued for replay exactly as on a spent day. Re-checks, verdicts and solo are never paced, so they keep the instance at the peak. An hour's line would let the first half hour burst at full speed, hence 5 minutes. | Director (full lane: it changes when audits run) | None (the replays' CPU is the same either way) |
 | 1b. Mend the re-check's fallback | Before launch | When a lobby's server re-check is refused for the day, or not answered, the lobby stops sending `serverRecheck` for the rest of the match, so the host re-checks its own close calls at 700k again. This is the host path's fix (`lobby-do.ts`, `lobby.ts` `serverRechecks`). The judges' path has no device re-check while `JUDGES.deepOnDevices` is off, so its fix is the director's call. | Director (targeted lane, engine) | None |
-| 2. Raise the cap | At launch, after step 1 | `ENGINE_DAILY_SEARCHES` 3,000 → 6,000. `<day>` grows from 1,700 to 3,400, which covers 1,000 daily players' re-checks and solo (about 2,800). The audits' slice grows to 2,000, paced by step 1. One engine takes it: 6,000 a day is 750 in the busiest hour, 62%. | **Eric** (money) | **+$5.40** of CPU ($10.80 in all) |
-| 3. Two engines in the instance | At about 2,000 to 3,000 daily players, or when step 0 shows `<day>` spent before 18:00 UTC two days running, or the busiest hour over 840 | `EngineServer` from `standard-2` to `standard-3` (2 vCPU, 8 GiB), with `engine/server.mjs` running two single-thread Stockfish processes and handing each request to the free one (container code and a new image; no Worker routing). Step 1's line doubles to 140, and the cap goes to 12,000. At 10,000 daily players that's about 6,800 for re-checks and solo against about 7,000 wanted, and the busiest hour (about 1,500) is 62% of two engines. | **Eric** (money), director (code) | **+$13.70** of memory and disk on `engine-1` (and `fairplay-1`'s awake hours cost a third more, about +$5), plus $10.80 of CPU for the extra 6,000 |
+| 2. Raise the cap | At launch, after step 1 | `ENGINE_DAILY_SEARCHES` 3,000 → 6,000. `<day>` grows from 1,700 to 3,400, which covers 1,000 daily players' re-checks and solo (about 1,800 to 3,000). The audits' slice grows to 2,000, paced by step 1. One engine takes it: 6,000 a day is 750 in the busiest hour, 62%. | **Eric** (money) | **+$5.40** of CPU ($10.80 in all) |
+| 3. Two engines in the instance | At about 2,000 to 3,000 daily players, or when step 0 shows `<day>` spent before 18:00 UTC two days running, or the busiest hour over 840 | `EngineServer` from `standard-2` to `standard-3` (2 vCPU, 8 GiB), with `engine/server.mjs` running two single-thread Stockfish processes and handing each request to the free one (container code and a new image; no Worker routing). Step 1's line doubles to 140, and the cap goes to 12,000. At 10,000 daily players that's about 6,800 for re-checks and solo against about 2,300 to 7,700 wanted, and the busiest hour (about 1,500) is 62% of two engines. | **Eric** (money), director (code) | **+$13.70** of memory and disk on `engine-1` (and `fairplay-1`'s awake hours cost a third more, about +$5), plus $10.80 of CPU for the extra 6,000 |
 | 4. Four engines | Past about 10,000 daily players, by step 0's numbers | `standard-4` (4 vCPU, 12 GiB) with four engines, the same code as step 3. | **Eric** (money) | About +$40 over `standard-2` for `engine-1` |
 
 Things this plan rules out, and why:
@@ -145,8 +152,10 @@ replay CPU at 1,000 daily players.
 - **Solo's demand:** no keen solo player has been measured against `perAccountDaily` (200). It's held at its 1,000 here.
 - **Raids, Classic and Squads** ask the server the same way a 50 v 50 does and are folded into the director's "two public matches a day".
   Squads' own checks stay inside their 300.
-- **Search time:** 3 s is ops' average. If most audits are split requests (4 s), one instance answers about 900 an hour and the 70% line
-  is 630; step 1's line would then be 630.
-- **The honest audits' differences** in this run (the stand-in server, the full-network WebAssembly build at 1M nodes, not native 17.1)
-  reached HONEST_MAX points, under `JUDGES.soloBlame` (60). That isn't the calibration the solo line needs (native 17.1, 2,000+ jobs:
-  `docs/decisions/2026-12-05-solo-blame-60.md`), but nothing here argues against 60.
+- **Search time:** 3 s is ops' average. If most audits are split requests (4 s), one instance answers about 900 an hour, the 70% line is
+  630 an hour, and step 1's 5-minute line would be about 52.
+- **The honest audits came close to the 60-point line.** In this run's 259 audits of honest pairs, the agreed numbers were a median 6.6
+  points off the stand-in server, 14 were 40 or more off, and two were 58.7 and 59.2 off, just under `JUDGES.soloBlame` (60). The stand-in
+  is the full-network WebAssembly build at 1M nodes, shallower than the real server's native 17.1 at 2M, so it likely overstates the
+  differences. But at about 9,800 checks a day, live or replayed (1,000 daily players), a tail that reaches 59 in 259 would cross 60 somewhere most days. So
+  the solo line's calibration (native 17.1, 2,000+ jobs: `docs/decisions/2026-12-05-solo-blame-60.md`) belongs before launch.
