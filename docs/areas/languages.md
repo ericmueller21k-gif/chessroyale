@@ -23,6 +23,14 @@ A translation never takes more room than its English: no move, wrap or growth (d
   may not be wider or taller than its English twin, or spill out. It measures pixels, so the same letter count can still fail.
 - `packages/app/test/i18n.test.ts`: each file has English's keys only, the same placeholders, and never more characters.
 
+## Known: Russian and the Archivo font (Dec 18)
+
+Archivo (the headings' and labels' font) has no Cyrillic letters, so Russian text in it falls back to the system font, whose line
+spacing is taller (a 13 px label: 14 px tall in English, 16 px in Russian). The guard fails Russian on nearly every label for that
+reason, not for its words. Rewording can't fix it; the fix is a font: an Archivo with Cyrillic, or a Cyrillic face added to the
+Archivo family with its metrics set to Archivo's (`ascent-override`, `descent-override`, `line-gap-override`). Until then, Russian
+doesn't ship.
+
 ## Running the guard locally
 
 `npx playwright test e2e/languages.spec.ts --project phone` (under the shared e2e lock). It skips when no language file exists.
