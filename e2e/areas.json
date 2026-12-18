@@ -199,6 +199,10 @@
     "packages/app/src/dungeon/holiday/abominable-snowman*"
   ],
   "areas": {
+    "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
+      "paths": ["packages/app/src/dungeon-tokens/**"],
+      "specs": ["e2e/dungeon-tokens.spec.ts"]
+    },
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings; Eric's rule that every language fits the English box": {
       "paths": ["packages/app/src/i18n/**"],
       "specs": ["e2e/languages.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
