@@ -9,7 +9,7 @@ import type { Beat } from "../../characters/boss-beats.ts";
 
 export const ABOMINABLE_SNOWMAN_LINES: { readonly spot: readonly string[]; readonly beaten: readonly string[] } = {
   spot: [
-    "Nobody gets near the gold present while I'm standing here.",
+    "Nobody gets near the golden present while I'm standing here.",
     "I've guarded this present all winter, and I'm not going to blunder it now.",
     "You're a long way from home, little pawn. Let's see you get past me.",
   ],
