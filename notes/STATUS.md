@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:50Z Dec 18 (director)
+- #1509 green 1452/0/1: flaky boss-powers.spec.ts:158 (desktop, FREEZE! banner not in 30 s, passed on retry). In #1509's scope by
+  path, but my call: #1509 changes which line is said (said.ts notTwice, useMomentSpeech), never when a power fires or its banner
+  shows; the freeze's turn depends on the engine's game. Merges with the held batch once main is green. WATCH: if boss-powers:158
+  flakes again anywhere, it gets a cause fix (follow-up), not a rerun.
+
 ## 04:45Z Dec 18 (director)
 - Top-up delta re-review: B1 fixed, no blocker/should-fix; its 2 doc/comment nits folded in by me (claude/fairplay-judge-topup
   52589949). Reviewer archived. The top-up's PR opens after #1508 merges (full-e2e, LONG=1, body on claude/fairplay-judge-topup-stills).
