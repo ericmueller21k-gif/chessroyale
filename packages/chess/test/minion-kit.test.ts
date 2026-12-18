@@ -29,7 +29,8 @@ describe("a boss with no powers plays a whole battle (a dungeon's minion)", () =
     expect(minions().length).toBeGreaterThan(0);
     for (const d of minions()) {
       expect(kitBosses().map((b) => b.id)).not.toContain(d.id);
-      expect(bossRules({ id: d.id }), d.id).toBeNull();
+      // (No rules at all, but for Santa's, which are his opening alone, the missing piece: bosses/santa.ts, santa.test.ts.)
+      expect(Object.keys(bossRules({ id: d.id }) ?? {}).filter((k) => !(d.id === "santa" && ["id", "opening", "passive", "ultimate"].includes(k))), d.id).toEqual([]);
       expect(bossPowers({ id: d.id }), d.id).toBeNull();
     }
   });

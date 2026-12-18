@@ -804,6 +804,11 @@ export interface BossPowerState {
   /** Big Boy's snack: the crowd's center pawn he ate before move 1 (its square). */
   snack?: { square: string };
   /**
+   * Santa's missing piece (the holiday dungeon's boss; his opening, chess bosses/santa.ts): the pawn of his that was gone before move 1
+   * (its square), and the knight or bishop he pulled out of his bag instead and the square he threw it onto.
+   */
+  missing?: { pawn: string; piece: "n" | "b"; square: string };
+  /**
    * Big Boy's tower of toy blocks (Nov 18): its square (empty; nothing slides through it, and nothing moves onto it but a crowd
    * piece once it's BOSS_POWERS.towerEnter tall, which topples it, or rarely one of his: hisToppleOpen), its height in blocks (1
    * to towerMax), the crowd turn its first block landed. Never at the same time as `scatter`.

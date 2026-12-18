@@ -321,6 +321,11 @@ export interface NetBoss {
   id?: string;
   /** Its powers as they stand (boss-powers.ts): the same on every screen. */
   powers?: NetBossPowers;
+  /**
+   * Santa's missing piece (bosses/santa.ts; his opening, so it's here and not in `powers`, which a boss with no powers yet doesn't
+   * send): his pawn that was gone before move 1, and the knight or bishop he threw onto `square` instead. The intro plays it.
+   */
+  missing?: { pawn: string; piece: "n" | "b"; square: string };
 }
 
 /** A boss's powers, for every screen: what to draw and which moves the crowd may play. */

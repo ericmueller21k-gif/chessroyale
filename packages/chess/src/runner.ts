@@ -2739,6 +2739,8 @@ export class MatchRunner {
       ...(b.result ? { result: b.result } : {}),
       id: def.id,
       ...(b.form ? { form: b.form, formStep: this.childStepNow(b) } : {}),
+      // (Santa's missing piece: his opening, for the intro's scene. Outside `powers`, which a boss with none yet doesn't send.)
+      ...(b.powers?.missing ? { missing: { ...b.powers.missing } } : {}),
       ...(powers && p
         ? {
             powers: {

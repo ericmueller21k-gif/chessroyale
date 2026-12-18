@@ -1,0 +1,27 @@
+/* Santa's missing piece (SantaMissing.tsx): the knight or bishop he pulls from his bag, thrown from his hand onto its square. One
+   element, the board's own piece art, moved by one animation (styles.css `.pw-flight` gives it its place, its size and --fx/--fy);
+   it spins once as it's lobbed and lands at the piece's own size, where the board then draws the piece itself. */
+.pw-flight.sm-piece {
+  /* (`.hb-pieces` would make it a layer in the page's flow: it's the flight's own box.) */
+  position: absolute;
+  animation-name: sm-lob;
+}
+.pw-flight.sm-piece piece {
+  width: 100%;
+  height: 100%;
+}
+@keyframes sm-lob {
+  from {
+    scale: 0.45;
+    rotate: -40deg;
+  }
+  50% {
+    scale: 1.35;
+  }
+  to {
+    left: var(--fx);
+    top: var(--fy);
+    scale: 1;
+    rotate: 360deg;
+  }
+}
