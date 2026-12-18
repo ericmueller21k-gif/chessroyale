@@ -105,9 +105,17 @@ export function ringMatch(o: {
   // (Matchmade: the lobby the queue made, as PLAY's.)
   core.record.auto = { fillAt: null };
   const last = <T extends Msg["t"]>(id: string, t: T) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === t) as Extract<Msg, { t: T }> | undefined;
+  /** When each of the lobby's alarms fired (advance's), to count them. */
+  const alarms: number[] = [];
   const advance = (ms: number) => {
     now += ms;
-    while (core.nextAlarm && core.nextAlarm <= now) core.alarm();
+    // (A timer armed at a time already past fires again at once, as the Durable Object's alarm does: on the same instant, a spin fails
+    // here rather than hanging the test. The judging timer of Dec 18: docs/decisions/2026-12-18-judge-timer-spin.md.)
+    for (let n = 0; core.nextAlarm && core.nextAlarm <= now; n++) {
+      if (n >= 100) throw new Error(`the lobby's timer fired ${n} times at ${now} (${core.record.timer?.kind}), always in the past`);
+      alarms.push(now);
+      core.alarm();
+    }
   };
   const seen = new Set<string>();
   let picked = "";
@@ -184,5 +192,5 @@ export function ringMatch(o: {
   const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => void sent.push(...serveAll(core, serverAsks, truth, answer, server.clock));
   /** Ends the match now (its results to everyone): the private finishMatch, as other tests reach it. */
   const finish = () => (core as unknown as { finishMatch(): void }).finishMatch();
-  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, clock: server.clock, askedScoring, replays };
+  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, alarms, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, clock: server.clock, askedScoring, replays };
 }

@@ -40,6 +40,8 @@ const DRAWINGS: Readonly<Record<string, () => Promise<RiderDraft>>> = {
   "magic-carpet": () => chunk(import("./magic-carpet.tsx")).then((m) => m.magicCarpet),
   "skateboard": () => chunk(import("./skateboard.tsx")).then((m) => m.skateboard),
   "rocket": () => chunk(import("./rocket.tsx")).then((m) => m.rocket),
+  // (Santa's Sleigh, Dec 17: the Claus Crate's, the Candy Cane Sled's rig.)
+  "santas-sleigh": () => chunk(import("./santas-sleigh.tsx")).then((m) => m.santasSleigh),
   // (An outfit, Nov 10: drawn with the rides' kit, the pawn's head in its face hole.)
   "banana-suit": () => chunk(import("./banana-suit.tsx")).then((m) => m.bananaSuit),
 };
