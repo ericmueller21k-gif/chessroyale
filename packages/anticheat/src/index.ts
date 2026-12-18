@@ -1,6 +1,0 @@
-// HunChess AntiCheat (Dec 2; docs/areas/fairplay.md, "HunChess AntiCheat"): fair play's one block.
-export * from "./fairplay.ts";
-export * from "./boss-guard.ts";
-export * from "./duel-fairplay.ts";
-export * from "./adapters.ts";
-export * from "./decide.ts";
