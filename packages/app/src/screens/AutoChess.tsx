@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren } from "preact";
 import { AUTOCHESS, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
@@ -426,7 +427,12 @@ function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number
  */
 export function AutoChessScreen({ onBack }: { onBack: () => void }) {
   const { config } = useAccount();
-  if (!config && location.search) return <div class="fd-splash" />;
+  if (!config && location.search)
+    return (
+      <div class="screen">
+        <PageLoading />
+      </div>
+    );
   return <AutoChessGame onBack={onBack} />;
 }
 

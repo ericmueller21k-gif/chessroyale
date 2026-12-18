@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_POWERS, floorUltimates, mulberry32, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, floorUltimates, mulberry32, ultimatesWon, type Settings } from "@chessroyale/core";
 import { MatchRunner, STRANGER, STRANGER_FX, legalMoves, ragePaused, rageOf, type EngineLike } from "../src/index.ts";
 import { bladeFits, ultInPlay, ultSetUp, ultsLeft } from "../src/bosses/stranger.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
@@ -103,14 +103,16 @@ describe("his ultimates by floor (BATTLE_TOWER.bossFloorUltimates)", () => {
   });
 
   it("what a battle starts with: a floor's list with its count as ultMax; one alone at its own cap; a test switch's alone, whatever the floor", () => {
-    expect(ultSetUp(10, "")).toEqual({});
+    // (One alone carries its own cap as ultMax (Dec 17): his rules' cap a battle is a list's longest, three.)
+    const storms = Math.round(BOSS_POWERS.stranger.stormMax);
+    expect(ultSetUp(10, "")).toEqual({ ultMax: storms });
     expect(ultSetUp(20, "")).toEqual({ ultOrder: ["gravity", "soulblade"], ultMax: 2 });
     expect(ultSetUp(30, "")).toEqual({ ultOrder: ["soulblade", "storm"], ultMax: 2 });
     expect(ultSetUp(40, "")).toEqual({ ultOrder: ["soulblade", "gravity"], ultMax: 2 });
-    expect(ultSetUp(undefined, "")).toEqual({});
-    expect(ultSetUp(20, "gravity")).toEqual({ ult: "gravity" });
-    expect(ultSetUp(30, "soulblade")).toEqual({ ult: "soulblade" });
-    expect(ultSetUp(20, "storm")).toEqual({});
+    expect(ultSetUp(undefined, "")).toEqual({ ultMax: storms });
+    expect(ultSetUp(20, "gravity")).toEqual({ ult: "gravity", ultMax: Math.round(BOSS_POWERS.stranger.wellMax) });
+    expect(ultSetUp(30, "soulblade")).toEqual({ ult: "soulblade", ultMax: Math.round(BOSS_POWERS.stranger.bladeMax) });
+    expect(ultSetUp(20, "storm")).toEqual({ ultMax: storms });
     // (A passive's test switch keeps the floor's ultimates.)
     expect(ultSetUp(30, "cyclone")).toEqual({ ultOrder: ["soulblade", "storm"], ultMax: 2 });
     // (In a battle: his state from the start; solo and the server build it the same way.)
@@ -118,7 +120,7 @@ describe("his ultimates by floor (BATTLE_TOWER.bossFloorUltimates)", () => {
     expect(r.boss!.powers!.ultMax).toBe(2);
     expect(r.boss!.powers!.stranger?.ultOrder).toEqual(["soulblade", "storm"]);
     expect(r.boss!.powers!.stranger?.ult).toBeUndefined();
-    expect(battle(10, 4).boss!.powers!.ultMax).toBeUndefined();
+    expect(battle(10, 4).boss!.powers!.ultMax).toBe(storms);
   });
 
   it("which one is in play: the next at `ults`, the one under way while `ultAt` holds, the last once all have come", () => {
@@ -355,5 +357,87 @@ describe("Soul Blade skipped when no pair can ever fit (the review of #1411, M1)
     expect(p.stranger?.ult).toBe("soulblade");
     expect(ragePaused(r.boss)).toBe(true);
     expect(r.triggerUltimate()).toBe(false);
+  });
+});
+
+/**
+ * Boss Battle off the tower (Eric, Dec 17: "When you play the Stranger in solo mode, he should have whatever you've unlocked ... as far as
+ * you've gotten is how many ults he has ... he just randomly picks those every time ... maybe he just does 1 each per game";
+ * docs/decisions/2026-12-17-stranger-solo-ults.md): one ultimate for each floor of his at or under your best floor won, each once a
+ * battle, in an order drawn from the battle's seed; none won, none.
+ */
+const soloOn = (won: number | undefined, test = ""): Settings => ({ ...kitSettings({ boss: "stranger", test, maxMoves: 90 }), bossUnfinished: true, ...(won !== undefined ? { strangerUlts: won } : {}) });
+const solo = (won: number | undefined, seed: number, test = "") => new MatchRunner({ settings: soloOn(won, test), rng: mulberry32(seed), engines: [fakeEngine()], library: [KIT_OPENING], entrants, raidSide: "w" });
+
+describe("Boss Battle off the tower: the ultimates your climbs have won, each once, in a random order (Eric, Dec 17)", () => {
+  it("how many: one for each floor of his won, 10, 20 and 30, in the order the tower brings them; never a boss without a list", () => {
+    expect(BATTLE_TOWER.soloUltimates.stranger).toEqual(["storm", "gravity", "soulblade"]);
+    const want: [number, string[]][] = [
+      [0, []],
+      [9, []],
+      [10, ["storm"]],
+      [19, ["storm"]],
+      [20, ["storm", "gravity"]],
+      [29, ["storm", "gravity"]],
+      [30, ["storm", "gravity", "soulblade"]],
+      [99, ["storm", "gravity", "soulblade"]],
+    ];
+    for (const [best, list] of want) expect(ultimatesWon("stranger", best), `best ${best}`).toEqual(list);
+    expect(ultimatesWon("gingerbread", 99)).toEqual([]);
+    // (His rules' cap a battle holds the three: the screens and the quiet around an ultimate read it.)
+    expect(STRANGER.ultimateMax).toBe(3);
+  });
+
+  it("what a battle starts with: none won, no ultimate; one, his storm once; two or three, each once in an order from the seed", () => {
+    expect(ultSetUp(undefined, "", 0, 1)).toEqual({ noUlt: true });
+    expect(ultSetUp(undefined, "", 1, 1)).toEqual({ ultMax: 1 });
+    const orders = (won: number) => new Set(Array.from({ length: 200 }, (_, seed) => ultSetUp(undefined, "", won, seed)).map((u) => (expect(u.ultMax).toBe(won), u.ultOrder!.join(" "))));
+    expect([...orders(2)].sort()).toEqual(["gravity storm", "storm gravity"]);
+    // (All six orders of the three come up, each a full set.)
+    expect(orders(3).size).toBe(6);
+    for (const o of orders(3)) expect(o.split(" ").sort()).toEqual(["gravity", "soulblade", "storm"]);
+    // (The same seed, the same order: solo and a restored battle agree.)
+    expect(ultSetUp(undefined, "", 3, 42)).toEqual(ultSetUp(undefined, "", 3, 42));
+    // (A test switch, then a tower floor, come first; unset: his storm, as online.)
+    expect(ultSetUp(undefined, "gravity", 3, 1)).toEqual({ ult: "gravity", ultMax: Math.round(BOSS_POWERS.stranger.wellMax) });
+    expect(ultSetUp(20, "", 3, 1)).toEqual({ ultOrder: ["gravity", "soulblade"], ultMax: 2 });
+    expect(ultSetUp(undefined, "", undefined, 1)).toEqual({ ultMax: Math.round(BOSS_POWERS.stranger.stormMax) });
+  });
+
+  it("none won: no warning all battle, his meter empty and dimmed, the trigger refuses", async () => {
+    const r = solo(0, 3);
+    expect(r.boss!.powers!.noUlt).toBe(true);
+    const got = await play(r, fakeEngine(), 30);
+    expect(got.came).toEqual([]);
+    expect(rageOf(r.boss)).toBe(0);
+    expect(ragePaused(r.boss)).toBe(true);
+    expect(r.triggerUltimate()).toBe(false);
+  });
+
+  it("one won: his storm once, then his meter spent for the rest of the battle (never the second storm a raid allows)", async () => {
+    const r = solo(1, 4);
+    const got = await play(r, fakeEngine(), 40);
+    expect(kinds(got)).toEqual(["warn", "storm"]);
+    expect(r.boss!.powers!.ults).toBe(1);
+    expect(r.boss!.crowdMoves).toBeGreaterThan(got.came[1]!.turn + Math.round(BOSS_POWERS.stranger.stormTurns));
+    expect(rageOf(r.boss)).toBe(0);
+    expect(ragePaused(r.boss)).toBe(true);
+    expect(r.triggerUltimate()).toBe(false);
+  });
+
+  it("three won: each of the three once, in the battle's order, then no more", async () => {
+    const seen = new Set<string>();
+    for (const seed of [5, 6, 7]) {
+      const r = solo(3, seed);
+      const order = r.boss!.powers!.stranger!.ultOrder!;
+      expect([...order].sort()).toEqual(["gravity", "soulblade", "storm"]);
+      const got = await play(r, fakeEngine(), 90);
+      expect(kinds(got).filter((k) => k !== "warn"), `seed ${seed}`).toEqual(order);
+      expect(r.boss!.powers!.ults).toBe(3);
+      expect(rageOf(r.boss)).toBe(0);
+      expect(r.triggerUltimate()).toBe(false);
+      seen.add(order.join(" "));
+    }
+    expect(seen.size).toBeGreaterThan(1);
   });
 });

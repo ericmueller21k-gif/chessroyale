@@ -269,7 +269,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   expect(errors).toEqual([]);
 });
 
-test("his locked card: a tap shows him and how to unlock him, every way to play greyed; floor 10 (his): out of the elevator with his two lines and his blades, won; back in the room his farewell (a reload: again from the start), his notice once, and he's yours to pick", { tag: "@phone-only" }, async ({ page }) => {
+test("his locked card: a tap shows him and how to unlock him, every way to play greyed; floor 10 (his): out of the elevator with his two lines and his blades, won; back in the room his farewell (a reload: again from the start), his notice once, and he's yours to pick, his storm once a battle", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(300_000);
   await page.goto(`/?debug&wip=1`);
   await openBossRaid(page);
@@ -537,6 +537,11 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
   await expect(page.locator(".boss-menu-list .boss-row:not(.match)")).toHaveCount(1);
   await expect(page.locator(".boss-menu-list .boss-row:not(.match)")).toHaveAttribute("aria-label", /^The Stranger, /);
+  // (Eric, Dec 17: floor 10 won, his storm is the one ultimate he brings to Boss Battle, once a battle: his row names it, and a battle
+  // from it carries one, never the raid's two.)
+  await expect(page.locator(".boss-menu-list .boss-row:not(.match) .br-powers")).toHaveText(/ · Storm of Two Worlds$/);
+  await page.locator(".boss-menu-list .boss-row:not(.match)").click();
+  await expect.poll(() => page.evaluate(() => (window as any).match?.boss?.powers?.ultMax ?? null), { timeout: 45_000 }).toBe(1);
 });
 
 /** Every frame from now (an init-free recorder: started before your move goes in), for his finisher's test: what the page draws. */

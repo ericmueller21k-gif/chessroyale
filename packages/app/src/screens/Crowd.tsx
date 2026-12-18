@@ -11,7 +11,7 @@ import { seatKey } from "../board/yours.ts";
 import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
-import { ChatSection, LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx";
+import { ChatSection, CROWD_MID, LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { HistoryNav, type useHistoryView } from "../components/HistoryNav.tsx";
 import { PowerUps } from "../components/PowerUpButton.tsx";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
@@ -259,7 +259,9 @@ export function LockedPowerRow({ match }: { match: GameView }) {
 export function SlotSkeleton({ match }: { match: GameView }) {
   const computer = useMedia(COMPUTER_SLOT);
   const phone = useMedia(LOCKED_PHONE);
-  const on = (computer || phone) && isCrowdFifty(match);
+  // (A small computer window's slot too, Dec 17: it stood empty above the scoreboard while you picked.)
+  const mid = useMedia(CROWD_MID);
+  const on = (computer || phone || mid) && isCrowdFifty(match);
   const ref = useRef<HTMLDivElement>(null);
   const slots = useBarSlots(ref, true);
   return on ? (

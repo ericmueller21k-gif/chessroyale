@@ -81,6 +81,7 @@ test("Chess Town's button under day, dusk and night: the clock picks one as the 
       const sky = getComputedStyle(b).backgroundImage.match(/rgb\((\d+), (\d+), (\d+)\)/)!.slice(1).map(Number);
       return {
         sky: b.dataset.sky,
+        snow: b.dataset.snow,
         town: box(".fd-town"),
         play: box(".fd-play"),
         cards: box(".rd-card"),
@@ -140,6 +141,16 @@ test("Chess Town's button under day, dusk and night: the clock picks one as the 
   expect(after.sky, "still the dusk it opened with").toBe("dusk");
   expectSameBoxes(after.town, seen.dusk!.town);
   expect((await load("?town=B")).sky, "a new load at 19:01").toBe("night");
+  // Snow (Eric, Dec 17): snowy only while the town's snow is on (settings.ts SNOW, in Central time; ?snow=1|0 forces it), nothing moved.
+  expect(after.snow, "June: no snow").toBeUndefined();
+  await page.clock.setFixedTime(new Date("2026-12-20T18:00:00Z"));
+  const snowy = await load("?town=A");
+  expect(snowy.snow, "Dec 20: snowy").toBe("on");
+  for (const k of ["town", "play", "cards", "label"] as const) expectSameBoxes(snowy[k], seen.dusk![k], `snow: ${k} as without`);
+  expect((await load("?town=A&snow=0")).snow, "?snow=0").toBeUndefined();
+  await page.clock.setFixedTime(new Date("2027-03-01T18:00:00Z"));
+  expect((await load("?town=A")).snow, "Mar 1: the plain looks are back").toBeUndefined();
+  expect((await load("?town=A&snow=1")).snow, "?snow=1").toBe("on");
 });
 
 test("home: your pawn hops on a phone and a computer alike, 4 s after home shows and then every 30 s, never under reduced motion; the hop's animation runs", async ({ page }) => {
