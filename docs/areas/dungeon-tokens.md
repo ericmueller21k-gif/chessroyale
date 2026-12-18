@@ -23,7 +23,8 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 - `onLeave()`: the Back button.
 
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, a fight waiting) is kept on the device under
-`hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. Today App.tsx is the host:
+`hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. A signed-in player's run is also
+saved on the server at checkpoints (see Saving below). Today App.tsx is the host:
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
 result's "Back to the dungeon" (also Leave and "again") hands `result` back.
 
@@ -58,6 +59,25 @@ elf's). Once #1513 is on main, `FightAsk.bossId` becomes that roster id in place
   woods only within two tiles of a path; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and
   sight lines as ground marks. Your pawn and the minions are the town's sizes. Nothing is made a frame.
 
+## Saving
+
+- **The device first.** Every change to the run is written on the device at once, with a stamp beside it (`…<maze id>.savedAt.v1`,
+  `server-save.ts` `stampDevice`), and the maze always paints from the device's copy as you come in.
+- **The server at checkpoints** (`packages/server/src/dungeon.ts`, table `dungeon_runs`, one row an account and maze): a fight's result,
+  a present opened or the goal reached, Start over, and leaving (the screen closing or `pagehide`, sent with `keepalive`). Never on a move
+  or from the frame loop. One request at a time, the latest run winning (`Checkpoints`); a failure is silent.
+- **Newest wins.** `POST /api/dungeon/run {dungeon, run, savedAt}` saves only a `savedAt` above the stored one's (a future one is held to
+  the server's clock). As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once; its copy is taken only when it's newer
+  (`takeServer`: a tie, or a device run from before the stamps, keeps the device's; a device with no run takes it) and you haven't played
+  yet this visit. Taken, the line reads "We picked up your saved run."
+- **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
+  started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
+  map), dropping fields it doesn't know.
+- **Guests** where sign-in is set up keep the run on the device only (the guest gate refuses the route). Where it isn't (local, e2e), a
+  guest's account saves as the tower's does.
+- **Progress only.** A run is the device's word, so nothing that pays, ranks or unlocks reads `dungeon_runs`. "Download my data" lists it
+  (`dungeon`) and Delete account removes it (`account-data.ts`).
+
 ## Settings
 
 `DUNGEON_TOKENS` in `packages/core/src/settings.ts`: starting tokens (null is unlimited, every piece's default for now; the limited
@@ -70,6 +90,10 @@ minion's Maia and sight are in the maze.
 - `packages/app/test/dungeon-tokens.test.ts`: every piece's tiles, the four-way walk (staircase, L, ice), the stop rule for every piece,
   the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens (unlimited by default;
   switched on, they count down), lives, presents.
+- `packages/app/test/dungeon-save.test.ts`: which copy is taken as you come in, the run sent without its fight, the checkpoints' sender
+  (one at a time, the latest winning, leaving at once), the stamps, and that no move, tap or frame sends anything.
+- `packages/server/test/dungeon.test.ts`: every field's check, unknown fields dropped, the size cap, newest wins, a future `savedAt` held,
+  each account and maze its own, guests refused, the download and Delete account. `account-data.test.ts` pins the table.
 - `e2e/dungeon-tokens.spec.ts` (phone and computer): every token 44 px or more and the tray on screen, tokens glow, a tap walks you
   (the token stays ∞), the minimap paints once a move,
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back.

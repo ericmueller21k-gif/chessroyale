@@ -1,6 +1,7 @@
 /**
- * Your run through a token maze, kept on this device only (a prototype: Dec 18). Where you stand, the minions you've beaten, your
- * tokens and lives, the presents opened, the tiles you've seen (the minimap's fog of war), and the fight waiting for its result.
+ * Your run through a token maze, kept on this device, and for a signed-in player on the server too at checkpoints (server-save.ts). Where
+ * you stand, the minions you've beaten, your tokens and lives, the presents opened, the tiles you've seen (the minimap's fog of war), and
+ * the fight waiting for its result.
  */
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { isGoal, same, type Piece, type Place, type Tile } from "./rules.ts";
@@ -40,15 +41,19 @@ export function newRun(p: Place): Run {
   return reveal({ at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.d), done: false }, p, p.start);
 }
 
-const storeKey = (p: Place) => `hunchess.tokenMaze.${p.maze.id}.v1`;
+export const storeKey = (p: Place) => `hunchess.tokenMaze.${p.maze.id}.v1`;
+/** A kept run (this device's, or the server's copy: server-save.ts) as a run of this maze, or null when it isn't one. */
+export function runFrom(p: Place, v: unknown): Run | null {
+  const r = v as Run | null;
+  // (The tiles round where you stand are always seen.)
+  if (r && typeof r === "object" && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal({ ...newRun(p), ...r }, p, r.at);
+  return null;
+}
 export function loadRun(p: Place): Run {
   try {
     const raw = localStorage.getItem(storeKey(p));
-    if (raw) {
-      const r = JSON.parse(raw) as Run;
-      // (The tiles round where you stand are always seen.)
-      if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal({ ...newRun(p), ...r }, p, r.at);
-    }
+    const r = raw ? runFrom(p, JSON.parse(raw)) : null;
+    if (r) return r;
   } catch {
     /* No storage, or a damaged entry: a new run. */
   }

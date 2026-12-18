@@ -202,6 +202,10 @@
       "paths": ["packages/app/src/dungeon-tokens/**"],
       "specs": ["e2e/dungeon-tokens.spec.ts"]
     },
+    "The dungeon's saving (Dec 18, step 4): the server's copy of a run (/api/dungeon/run), the download and deleting": {
+      "paths": ["packages/server/src/dungeon.ts"],
+      "specs": ["e2e/account-delete.spec.ts", "e2e/dungeon-tokens.spec.ts"]
+    },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
       "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
       "specs": ["e2e/sizes.spec.ts"]

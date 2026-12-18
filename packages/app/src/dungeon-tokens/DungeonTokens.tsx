@@ -12,7 +12,8 @@ import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, isGoal, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
-import { canSpend, clearRun, loadRun, newRun, openPresent, reveal, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
+import { canSpend, clearRun, loadRun, newRun, openPresent, reveal, runFrom, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
+import { deviceStamp, dungeonSave, hasDeviceRun, stampDevice, takeServer } from "./server-save.ts";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
 
@@ -97,13 +98,24 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const place = useRef<Place>(null as unknown as Place);
   if (!place.current || place.current.maze !== maze) place.current = placeOf(maze);
   const P = place.current;
+  // (This device's copy as you came in, before anything here writes it: what the server's copy is weighed against. server-save.ts.)
+  const cameWith = useRef<{ has: boolean; savedAt: number | null } | null>(null);
+  cameWith.current ??= { has: hasDeviceRun(P), savedAt: deviceStamp(P) };
   const [run, setRunState] = useState<Run>(() => loadRun(P));
   const runRef = useRef(run);
+  const sync = useRef<ReturnType<typeof dungeonSave> | null>(null);
+  sync.current ??= dungeonSave(P);
+  /** The run changed this visit (a move, a result, a new run): the server's copy is never taken from then on. */
+  const played = useRef(false);
   const setRun = (r: Run) => {
     runRef.current = r;
     saveRun(P, r);
+    stampDevice(P);
+    played.current = true;
     setRunState(r);
   };
+  /** A checkpoint: the run goes to the server (never on a move: server-save.ts). */
+  const checkpoint = () => sync.current!.checkpoint(runRef.current);
   const [stage, setStageState] = useState<Stage>(() => (run.fight ? "fight" : run.done ? "done" : "idle"));
   const stageRef = useRef(stage);
   const setStage = (s: Stage) => {
@@ -146,6 +158,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const done = isGoal(P, next.at);
     if (done) next = { ...next, done: true };
     setRun(next);
+    if (opened.prize || done) checkpoint();
     if (opened.prize) setNote(prizeLine(opened.prize));
     setStage(opened.prize?.kind === "golden" ? "golden" : done ? "done" : "idle");
   };
@@ -162,12 +175,43 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     if (result.won) {
       setNote(`You beat ${name}. Keep going!`);
       landed(next, f.from);
+      checkpoint();
       return;
     }
     setRun(next);
+    checkpoint();
     setStage("idle");
     setNote(over ? `${name} won again, so your run starts over from the beginning.` : `${name} won this time. That cost your extra life. You're back where your move started, with your token back.`);
   }, [result?.n]);
+
+  // The server's copy, asked for once as you come in: taken only when it's newer and you haven't played yet this visit, so the run is
+  // never swapped under you. Leaving (this screen closing, or the page) sends the run as it stands. server-save.ts.
+  useEffect(() => {
+    let alive = true;
+    void sync.current!.fetch().then((server) => {
+      const s = stageRef.current;
+      if (!alive || played.current || anim.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done") || !takeServer(cameWith.current!, server)) return;
+      const r = runFrom(P, server!.run);
+      if (!r) return;
+      runRef.current = r;
+      saveRun(P, r);
+      stampDevice(P, server!.savedAt!);
+      setRunState(r);
+      // (The camera's object is the scene's too: moved in place.)
+      cam.current.x = r.at.c;
+      cam.current.y = r.at.r;
+      setPicked(null);
+      setStage(r.done ? "done" : "idle");
+      setNote("We picked up your saved run.");
+    });
+    const leave = () => sync.current!.leave(runRef.current);
+    addEventListener("pagehide", leave);
+    return () => {
+      alive = false;
+      removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
 
   // The world: started once, drawn every frame while the screen is up.
   useEffect(() => {
@@ -368,6 +412,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     clearRun(P);
     const r = newRun(P);
     setRun(r);
+    checkpoint();
     cam.current = { x: r.at.c, y: r.at.r };
     setPicked(null);
     setNote(null);

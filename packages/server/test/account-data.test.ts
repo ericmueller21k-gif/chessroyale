@@ -32,6 +32,7 @@ import { LiveBoard } from "../src/live.ts";
 import { equipLocker, openCrate } from "../src/locker.ts";
 import { countBossBattle, grantTestItems, startSoloBattle } from "../src/boss-tokens.ts";
 import { finishTowerFloor, newTowerRun, seenFarewell, startTowerFloor } from "../src/tower.ts";
+import { saveDungeonRun } from "../src/dungeon.ts";
 import { towerPool } from "@chessroyale/core";
 import { fightRow, fightStrength, writeFight } from "../src/recluse-stats.ts";
 import { memoryDb, stockCrates } from "./memory-db.ts";
@@ -44,6 +45,8 @@ import { memoryDb, stockCrates } from "./memory-db.ts";
 const T0 = 1_800_000_000_000;
 const DAY = 86_400_000;
 const DEVICE = "device-marker-0123456789";
+/** A dungeon run as the app keeps it (dungeon.ts). */
+const DUNGEON_RUN = { at: { c: 10, r: 29 }, beaten: ["jingle"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "0011", done: false };
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "../src");
 const count = async (sql: Sql, q: string, ...p: unknown[]) => (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${q}`, ...p))!.n;
 const tablesOf = async (sql: Sql) => (await sql.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")).map((t) => t.name);
@@ -123,6 +126,8 @@ async function world() {
   await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", a.id, T0 + 18);
   // (And his farewell seen in the floor room after: its own row, `farewell:stranger` (tower.ts seenFarewell), Nov 29.)
   await seenFarewell(sql, a.id, "stranger", T0 + 19);
+  // The Holiday Dungeon (dungeon.ts, Dec 18): her run saved at a checkpoint.
+  expect((await saveDungeonRun(sql, a.id, { dungeon: "holiday", run: DUNGEON_RUN, savedAt: T0 + 19 }, T0 + 19)).status).toBe(200);
   // A fight against the Hidden Boss with Bo (recluse-stats.ts, Dec 14): beaten in phase 2, 3 of 4 boards won.
   await writeFight(
     sql,
@@ -158,6 +163,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
   closed_identities: "kind hash at",
+  dungeon_runs: "user_id dungeon run saved_at",
   payment_counts: "kind hash refund_count chargebacks hold_until at",
   anticheat_events: "id at kind user_id game opp points detail",
   rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
@@ -313,6 +319,8 @@ describe("download my data", () => {
     expect(d.tower.farewellSeen).toEqual([{ boss: "stranger", at: new Date(T0 + 19).toISOString() }]);
     // (The seal's shop, Dec 5: floor 1's tickets (the wallet's above too), nothing carried, the counter re-rolled once, its odds kept
     // for floor 2, the floor she plays next.)
+    // The Holiday Dungeon: her saved run and when.
+    expect(d.dungeon).toEqual({ runs: [{ dungeon: "holiday", run: DUNGEON_RUN, saved_at: new Date(T0 + 19).toISOString() }] });
     expect(d.tower.shop).toEqual({ tickets: floorTickets(1), carrying: [], shopRoll: 1, shopRefreshed: false, shopFloor: 2, shopBought: [] });
     // Her fight against the Hidden Boss (Dec 14): when, where, her rating then and how far it got; never Bo's rating or account.
     expect(d.hiddenBoss.fights).toEqual([
