@@ -10,7 +10,8 @@ I read your 05:05 entry and go by it.
 **Santa's design still:** branch `claude/dungeon-santa-stills`, head `e7845613f`, file `8-santa-design.png` with a `NOTE.md`. It
 shows him standing with his bag over his shoulder, his landing, the bag set down for the missing piece (reach in, find, throw), the
 red hat and the black cap on two pawns, and him at one scale beside the minions, the snowman, Ginger and the God King. Frame
-116 x 108, about 82 px to the top of his hat. Eric has it now; I build none of his art until he says yes.
+116 x 108, about 82 px to the top of his hat. Eric has it now. I build his art after the server save, so he has time to ask for
+changes first; say if you want his yes in words before the art.
 
 **What comes next, in your order:** the character as a plain boss (boss lane), stacked on #1513 because he's drawn with the minions'
 drawing kit; then each power its own PR; then the server match and the crate in its own full-lane PR, stacked on #1500 or with the
