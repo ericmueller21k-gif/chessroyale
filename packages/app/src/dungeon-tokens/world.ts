@@ -153,6 +153,8 @@ export function treesOf(world: WorldData): (Sprite | undefined)[] {
   return out;
 }
 
+/** How far inside its rectangle a solid middle's picture starts (texels). */
+const INSET = 0.02;
 /** The forest's trees, cut into pieces as they're drawn (`drawnOf`). A drift and a cane stay whole: they're small. */
 const SPLIT: ReadonlySet<Sprite["pic"]> = new Set([...TALL, ART.spruceMid, ART.spruceLow, ART.smallPine]);
 /**
@@ -173,7 +175,11 @@ export function drawnOf(world: WorldData, page: HTMLCanvasElement): WorldData {
     for (const q of ps) {
       const w = q.w / ART_PX;
       const h = q.h / ART_PX;
-      sprites.push({ ...s, w, h, ax: (s.ax * s.w - q.x / ART_PX) / w, ay: (s.ay * s.h - q.y / ART_PX) / h, pic: { ...s.pic, x: s.pic.x + q.x, y: s.pic.y + q.y, w: q.w, h: q.h }, ...(q.solid ? { solid: true } : {}) });
+      // (A solid middle's picture a hair inside its rectangle: at its edge the GPU could sample the clear pixel past it, drawn black
+      // with no alpha test. Seen Dec 18 as dark lines at a band's foot.)
+      const e = q.solid ? INSET : 0;
+      const pic = { ...s.pic, x: s.pic.x + q.x + e, y: s.pic.y + q.y + e, w: q.w - 2 * e, h: q.h - 2 * e };
+      sprites.push({ ...s, w, h, ax: (s.ax * s.w - q.x / ART_PX) / w, ay: (s.ay * s.h - q.y / ART_PX) / h, pic, ...(q.solid ? { solid: true } : {}) });
     }
   }
   return { ...world, sprites };

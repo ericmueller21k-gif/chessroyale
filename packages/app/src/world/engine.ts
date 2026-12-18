@@ -1161,7 +1161,8 @@ const GRID = 30;
 export function softOf(world: WorldData, pages: readonly Page[]): (s: Sprite) => boolean {
   const key = (p: Pic) => `${p.page}|${p.x}|${p.y}|${p.w}|${p.h}`;
   const pics = new Map<string, { p: Pic; x: number; y: number; soft: boolean }>();
-  for (const s of world.sprites) for (const p of [s.pic, ...(s.frames?.pics ?? [])]) if (!pics.has(key(p))) pics.set(key(p), { p, x: 0, y: 0, soft: true });
+  // (A solid sprite has no see-through pixels by its mark, and its picture may start between texels: not read.)
+  for (const s of world.sprites) if (!s.solid) for (const p of [s.pic, ...(s.frames?.pics ?? [])]) if (!pics.has(key(p))) pics.set(key(p), { p, x: 0, y: 0, soft: true });
   const g = typeof document === "undefined" || !pics.size ? null : document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   if (!g) return () => true;
   // (Shelves on one canvas, a texel apart.)
