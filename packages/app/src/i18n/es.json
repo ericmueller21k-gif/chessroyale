@@ -87,7 +87,7 @@
   "settings.musicOff": "Activa Audio para oír la música.",
   "settings.musicInfo": "El tema de cada jefe en la batalla.",
   "settings.vibration": "Vibración",
-  "settings.vibrationInfo": "Un toque suave al tomar y mover una pieza, y una vibración en momentos de jefe.",
+  "settings.vibrationInfo": "Un toque suave al mover una pieza y una vibración en momentos de jefe.",
   "settings.moveSound": "Al mover",
   "settings.moveSoundInfo": "El sonido de una pieza al caer. Toca {play} para oírlo.",
   "settings.captureSound": "Al capturar",
