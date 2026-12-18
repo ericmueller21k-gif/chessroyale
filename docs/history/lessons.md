@@ -1676,9 +1676,10 @@ baked in where the ride's frames are made: the pawn's picture was placed on its 
 frame held it blurred by half a pixel before the screen enlarged it. An upright pawn now lands on whole pixels and is copied as it is.
 docs/decisions/2026-12-17-figures-sharp-down-to-half.md.
 
-## Two checks that read the wrong moment (Dec 18, 2026)
+## Three checks that read the wrong moment (Dec 18, 2026)
 
-Two tests flaked on PR #1471's run in code the PR didn't touch. Neither was the game's fault; each check compared or timed the wrong moment.
+Three tests flaked on PR #1471's and #1477's runs in code those PRs didn't touch. None was the game's fault; each check compared or timed
+the wrong moment.
 
 `e2e/town-street-render.spec.ts:906`, the sharp pawn on the street at 0.94x, compared the grey in a screenshot with the grey in the ride's
 picture. The chirp's idle loop has 10 frames, and the bird's front hides a different part of the pawn in each, so the frames' own greys
@@ -1691,3 +1692,8 @@ for Eric's OK because the test guards his sharp-pawn rule.
 `e2e/shop.spec.ts:2011` tapped Buy and gave the bought line the usual 5 s. The tap landed (both buttons grayed), but CI's server took longer
 than that to answer, where it answers in about 40 ms locally. The test now waits for the buy's answer and then gives the pop-up its 5 s
 (`docs/decisions/2026-12-18-shop-buy-answer-wait.md`).
+
+`e2e/town-controls.spec.ts:251` (phone, PR #1477's run) waited 10 s for a run's first square and failed with the pawn already 30 squares
+on. The phone page drew nothing for about 10 s as the run began. Playwright's timer counted that time, and the error's read of your square
+waited for the page, so it saw where a single frame afterward had put the pawn. The run checks now count drawn time
+(`docs/decisions/2026-12-18-run-wait-drawn-time.md`), as the powers' beats have since Dec 13.
