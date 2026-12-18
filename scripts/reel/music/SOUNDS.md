@@ -1166,3 +1166,6 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     branches after 30 days), so it was made again with Santa's files only. The director is a new session since Dec 11
     (`session_01JuCWRsjucXVmvWfxQAC7Dn`; the old one is archived): the handover went there.
   - Nothing to credit: every sample is computed.
+  - The director's answer (Dec 18): Santa is built on the `claude/dungeon-santa` branches by another session it calls
+    Duet, so it passed the files there to go into Santa's own PR (128 kbps, the `santa` entry in themes.json), and
+    will check they are in when that PR comes up. The dungeon's walking music is to be handed over the same way.
