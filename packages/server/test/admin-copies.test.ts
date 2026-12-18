@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ADMIN_ROLL, ITEM_DEFS, SHOP_ITEMS, isAdminCopy, itemDef, wornFromLocker } from "@chessroyale/core";
+import { ADMIN_ROLL, ITEM_DEFS, SHOP_ITEMS, isAdminCopy, itemDef, ownColors, wornFromLocker } from "@chessroyale/core";
 import { buyItem, createGuest, createSession, ensureSchema, equipItem, grantReward, profile, publicProfile, shopState, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { isAdmin } from "../src/admin.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -91,7 +91,7 @@ describe("an admin owns one of every item", () => {
       expect(c).toEqual({
         id: `admin:${c.def}`,
         def: c.def,
-        color: ADMIN_ROLL.color,
+        color: ownColors(c.def)?.[0]!.id ?? ADMIN_ROLL.color,
         ...(itemDef(c.def)!.colors === 2 ? { color2: ADMIN_ROLL.color2 } : {}),
         blemish: 0,
         seed: ADMIN_ROLL.seed,

@@ -1,3 +1,5 @@
+import { notTwice } from "../characters/said.ts";
+
 /**
  * The bosses' shared reaction lines (Eric, Dec 6: "maybe it's like 30 or 40 total"; drafted in docs/ideas/tower-shop-v2.md on the tower
  * shop v2 design's branch), the categories the Dice Block uses: one of his pieces frozen, one stunned (a Moonbeam, Rapid Fire's dizzy), a
@@ -41,7 +43,7 @@ export function freezeLine(key: string, piece: string): { by: "king" | "boss"; t
   const h = hash(key);
   const by = h % 2 === 0 ? "king" : "boss";
   const lines = FREEZE_LINES[by];
-  return { by, text: lines[(h >>> 1) % lines.length]!.replace("{piece}", piece) };
+  return { by, text: notTwice(lines, key, h >>> 1).replace("{piece}", piece) };
 }
 
 /** A small, stable hash (FNV-1a): the same pick on every screen. */

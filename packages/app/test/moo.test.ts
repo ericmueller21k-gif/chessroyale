@@ -65,7 +65,7 @@ describe("Moo & Moon (code-drawn pixel art)", () => {
     expect(shape("moonbeam")).toEqual([11, 1040]);
     expect(length(MOO, "fullMoon")).toBeGreaterThanOrEqual(1250);
     expect(length(MOO, "fullMoon")).toBeLessThanOrEqual(1450);
-    for (const n of ["idle", "sit", "thinking", "smug", "rattled", "victory", "powerIdle"]) expect(MOO.anims[n]!.loop, n).toBe(true);
+    for (const n of ["idle", "sit", "thinking", "smug", "rattled", "victoryLoop", "powerIdle"]) expect(MOO.anims[n]!.loop, n).toBe(true);
   });
 
   it("leaves a cue frame for every bit of board art", () => {

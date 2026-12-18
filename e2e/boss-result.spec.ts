@@ -262,3 +262,20 @@ test("a boss battle resigned: one gap between every container, nothing stretched
     await ctx.close();
   }
 });
+
+// Dec 17: on a 360 × 640 phone the Hidden Boss's loss row was 228 px tall (Ginger's 108): his box kept its 172 px floor while he was drawn
+// smaller, and Home went off the screen. His box's floor now scales with him (end-screen.css).
+test("the Hidden Boss's loss on a 360 × 640 phone: his row as short as another boss's, Home on the screen", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+  const page = await ctx.newPage();
+  await page.goto("/?scene=boss-loss&boss=recluse");
+  await expect(page.locator(".results-duo .ch-recluse")).toHaveCount(1, { timeout: 30_000 });
+  const m = await page.evaluate(() => {
+    const home = [...document.querySelectorAll("button, a")].find((b) => /^\s*Home\s*$/.test(b.textContent ?? ""))!.getBoundingClientRect();
+    return { row: document.querySelector(".results-duo")!.getBoundingClientRect().height, home: home.bottom, vh: innerHeight };
+  });
+  expect(m.row, "his row's height").toBeLessThan(130);
+  expect(m.home, "Home's bottom inside the screen").toBeLessThanOrEqual(m.vh);
+  await ctx.close();
+});

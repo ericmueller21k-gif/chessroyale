@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
+import { DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
+import { DUEL_PONG } from "@chessroyale/chess/duel";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
 import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
@@ -337,17 +338,30 @@ test("the start (Eric, Dec 13): the vote's result, the countdown, and your lines
   await a.getByRole("button", { name: "Pick Bullet 1+1" }).click();
   for (const p of [a, b]) await expect(p.locator(".dv-label.win")).toHaveText("Bullet 2+1");
   await expect(a.locator(".vote-zone.win")).toHaveCount(1);
-  // Ann's 8 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, a to h, one a square, clear of the zones.
+  // Ann's 8 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, a to h, one a square, clear of the zones; on a phone's board
+  // (under 420 px, Dec 17: a square was 33 px with 8 px words) two rows of four on her third and second ranks, two squares each, one line each.
   const lines = a.locator(".dv-sx-line");
   await expect(lines).toHaveText(["Good luck!", "Have fun!", "Let's go!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
   const board = (await a.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
   const sq = board.width / 8;
-  const boxes = await lines.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
+  const two = board.width < 420;
+  const boxes = await lines.evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      const rows = new Set([...words.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size;
+      return { x: r.x, y: r.y, width: r.width, height: r.height, rows, px: parseFloat(getComputedStyle(e).fontSize) };
+    }),
+  );
   boxes.forEach((r, i) => {
-    expect(r.x - board.x, `line ${i + 1} in its own square`).toBeGreaterThanOrEqual(i * sq - 1);
-    expect(r.x + r.width - board.x).toBeLessThanOrEqual((i + 1) * sq + 1);
-    expect(r.y - board.y, "on the third rank from Ann's side").toBeGreaterThanOrEqual(5 * sq - 1);
-    expect(r.y + r.height - board.y).toBeLessThanOrEqual(6 * sq + 1);
+    const [file, rank, wide] = two ? [(i % 4) * 2, 5 + Math.floor(i / 4), 2] : [i, 5, 1];
+    expect(r.x - board.x, `line ${i + 1} in its own square`).toBeGreaterThanOrEqual(file * sq - 1);
+    expect(r.x + r.width - board.x).toBeLessThanOrEqual((file + wide) * sq + 1);
+    expect(r.y - board.y, "on Ann's third (or second) rank").toBeGreaterThanOrEqual(rank * sq - 1);
+    expect(r.y + r.height - board.y).toBeLessThanOrEqual((rank + 1) * sq + 1);
+    if (two) expect(r.rows, `line ${i + 1} on one line`).toBe(1);
+    if (two) expect(r.px, `line ${i + 1}'s words at least 12 px`).toBeGreaterThanOrEqual(12);
   });
   for (const z of await a.locator(".vote-zone").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))) for (const r of boxes) expect(r.y).toBeGreaterThanOrEqual(z - 1);
   // A real tap: Ann's pawn says it, on her board and on Bo's; it's in both chats too; her buttons wait (QUICK_CHAT's gap).
@@ -491,8 +505,16 @@ test("a first move that never comes: the game is aborted, a dodge for the one wh
   await meet(a, b, poolName());
   await waitForPlay(a, b);
   const { white, black } = await bySide(a, b);
+  // (Nothing shifts, Dec 17: the footer and the chat keep their boxes when it's called off; the card is over the board.)
+  const boxes = (p: Page) => p.evaluate(() => [".play-footer.dv-panel", ".dv-chat"].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+  const before = await boxes(white);
   // White never moves: 20 s later it's called off.
   await expect(white.locator(".dv-result-title")).toHaveText("Game aborted", { timeout: 35_000 });
+  expect(await boxes(white), "the footer and the chat where they were").toEqual(before);
+  const card = (await white.locator(".dv-result").boundingBox())!;
+  const sq = (await white.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  expect(card.y >= sq.y && card.y + card.height <= sq.y + sq.height, "the result over the board").toBe(true);
+  await expect(white.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
   await expect(white.locator(".dv-result-why")).toHaveText("Your first move didn't come in time.");
   await expect(black.locator(".dv-result-why")).toHaveText(/'s first move didn't come in time\. No rank change\.$/);
   // (In placements there are no rank points to take: the dodge only goes on the record.)
@@ -553,21 +575,35 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
  * A dropped game socket (the Dec 17 playtest's F04: nothing said so, and a move made meanwhile looked played, its clock stopped and "… is
  * thinking", while the server still had that player to move, their clock running). Cut, the status line says "Reconnecting…" in its own
  * place (the board stays put); a move made meanwhile is drawn as waiting (its squares in the premove color), the turn and the running clock
- * still the player's; back, the move is played once and the other player gets it.
+ * still the player's; back, the move is played once and the other player gets it. Then silent (Dec 18): the socket stays open on both ends
+ * with nothing getting through (a phone changing networks), which the browser can take minutes to notice; the heartbeat's ping goes
+ * unanswered, so "Reconnecting…" shows within DUEL_LINK's pingEveryMs + deadAfterMs, and back, the other player's move is there.
  */
-test("a dropped socket (F04): Reconnecting… in the status line, a move made meanwhile waits with its clock running, then it's played", { tag: "@phone-only" }, async ({ browser }) => {
+test("a dropped socket (F04): Reconnecting… in the status line, a move made meanwhile waits with its clock running, then it's played; a silent one too", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Cut");
   const b = await player(browser, "Bo Cut");
   const nameOf = (p: Page) => (p === a ? "Ann Cut" : "Bo Cut");
-  // Each player's game socket goes through the test, so it can be cut and kept cut (a try while cut is closed at once).
+  // Each player's game socket goes through the test, so it can be cut and kept cut (a try while cut is closed at once), or go silent (its
+  // messages no longer passed on, either way). The game object's pongs to the heartbeat are counted.
   const cut = new Set<Page>();
   const open = new Map<Page, { close(): Promise<void> }[]>();
+  const routes = new Map<Page, object[]>();
+  const silent = new Set<object>();
+  const pongs = new Map<Page, number>();
   for (const p of [a, b]) {
     open.set(p, []);
+    routes.set(p, []);
     await p.routeWebSocket(/\/api\/1v1\/game\/[A-Z2-9]{5}\/ws/, (ws) => {
       if (cut.has(p)) return void ws.close();
-      open.get(p)!.push(ws, ws.connectToServer());
+      const server = ws.connectToServer();
+      ws.onMessage((m) => void (silent.has(ws) || server.send(m)));
+      server.onMessage((m) => {
+        if (m === DUEL_PONG) pongs.set(p, (pongs.get(p) ?? 0) + 1);
+        if (!silent.has(ws)) ws.send(m);
+      });
+      open.get(p)!.push(ws, server);
+      routes.get(p)!.push(ws);
     });
   }
   await meet(a, b, poolName());
@@ -606,6 +642,20 @@ test("a dropped socket (F04): Reconnecting… in the status line, a move made me
   expect(back).toMatchObject({ moves: ["e2e4", "e7e5", "g1f3"] });
   expect(back.pending).toBeUndefined();
   expect(back.reconnecting).toBeUndefined();
+  expect(await boardBox()).toEqual(board);
+  // The game object answers the heartbeat's ping itself (the runtime's auto-response).
+  await expect.poll(() => pongs.get(white) ?? 0, { timeout: DUEL_LINK.pingEveryMs * 3 }).toBeGreaterThan(0);
+  // Silent: White's socket open on both ends, nothing passed on (its tries again refused, so "Reconnecting…" stays to be seen). Black's
+  // move never reaches White; the unanswered ping drops the socket.
+  for (const r of routes.get(white)!.splice(0)) silent.add(r);
+  cut.add(white);
+  await tapMove(black, "b8c6");
+  await expect(white.locator(".dv-status")).toHaveText("Reconnecting…", { timeout: DUEL_LINK.pingEveryMs + DUEL_LINK.deadAfterMs + 5_000 });
+  expect(await boardBox()).toEqual(board);
+  // Back: Black's move there, White to move.
+  cut.delete(white);
+  await expect(white.locator(".dv-status")).toHaveText("Your move", { timeout: 15_000 });
+  expect((await game(white)).moves).toEqual(["e2e4", "e7e5", "g1f3", "b8c6"]);
   expect(await boardBox()).toEqual(board);
 });
 
@@ -938,6 +988,8 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
     let held = false;
     server.onMessage((m) => {
       if (held) return;
+      // The 1 v 1 heartbeat's "pong" (Dec 18) isn't JSON: it goes to the page as it came.
+      if (!String(m).startsWith("{")) return ws.send(m);
       const msg = JSON.parse(String(m));
       const g = msg.game;
       if (g?.players) for (const c of ["w", "b"]) g.players[c] = { ...g.players[c], name: WIDE, rank: gm };

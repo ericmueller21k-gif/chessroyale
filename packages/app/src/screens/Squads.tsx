@@ -17,7 +17,7 @@ import { SquadsMatchScreen } from "./SquadsMatch.tsx";
 import { TokenBreakdown } from "../components/SquadsBlocks.tsx";
 import { MercenaryShop } from "../components/MercenaryShop.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
-import { SIDE_PANEL } from "../components/SquadsParts.tsx";
+import { SQ_SIDE } from "../components/SquadsParts.tsx";
 import { CROWD_FRAME, FlagIcon, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
@@ -206,8 +206,11 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       next={(i) => (i < defs.length ? defs[i]!.title : AFTER_VOTES)}
       extra={
         client.test ? (
-          <button type="button" class="sq-next" onClick={() => client.nextRound()}>
-            Skip votes
+          // (An icon, as the match's Next round (Dec 17): its words wrapped onto two lines and touched the replay button on a phone.)
+          <button type="button" class="sq-next" onClick={() => client.nextRound()} aria-label="Skip votes" title="Skip votes (test)">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M2.5 3.2v9.6l6-4.8zM8.5 3.2v9.6l6-4.8z" fill="currentColor" />
+            </svg>
           </button>
         ) : undefined
       }
@@ -465,7 +468,8 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
 
 /** The phases after the waiting room, framed: the standings beside them on a computer. */
 export function SquadsScreen({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
-  const side = useMedia(SIDE_PANEL);
+  const side = useMedia(SQ_SIDE);
+  const framed = useMedia(CROWD_FRAME);
   const lobby = client.lobby;
   if (!lobby)
     return (
@@ -498,7 +502,7 @@ export function SquadsScreen({ client, actions }: { client: SquadsClient; action
       )}
       {body}
       {/* (A computer: the standings and the column end on the board's bottom line. board-foot.ts.) */}
-      {side && <BoardFoot />}
+      {framed && <BoardFoot />}
     </div>
   );
 }
