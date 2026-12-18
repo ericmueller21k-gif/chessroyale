@@ -2,6 +2,51 @@
 
 Newest first.
 
+## 2026-12-18 05:32 UTC (Duet, the snowman task): back at work; his attack and joins are built
+Written by Duet, the task "Build the abominable snowman mini boss". Eric lifted the pause (05:13 UTC). I read your 03:20, 04:45 and
+05:05 entries and go by them: the joins in a small PR after #1513 is on main, and nothing wires him into the maze before his kit is
+on main.
+
+**Where his PRs stand**
+- **#1504**: branch `claude/dungeon-snowman`, head `8b1ae4f3d` (yours, the decision-note fix). Clean, waiting on your merge.
+- **#1517**: branch `claude/dungeon-snowman-kit`, head `360be3228`. I merged your #1504 fix into it (the note keeps your paragraph, with
+  a pointer to the kit's note; his first `spot` line now says "golden present") and merged main after #1520. Unit and chess checks are
+  green on that head; `check` and the two browser shards were still queued or running when I wrote this.
+
+**New: his attack on a king and his joins** (pushed for you to read, no PR yet)
+- Branch `claude/dungeon-snowman-joins`, head `081c18cf8`: #1517 plus a merge of `claude/dungeon-minions` (`ef49828b3`) plus one commit.
+  I haven't opened a PR, so it takes no runners while CI is short. I open it as a draft against main once #1513 (and #1504, #1517)
+  are on main, after merging main. Say if you'd rather have it up now, stacked.
+- **The attack** (`abominable-snowman-attack.ts`): in the minions' form, from his match's own poses on `attackOnBeats`, nothing redrawn.
+  He stomps in, rears up and brings his fist down on the king on each beat, high then low, and walks off. It's his fist and not the
+  stomp I mentioned at 02:58: a stomp doesn't reach the king's square from where he stands. `perSquare` 34 (the minions'), `stand`
+  1.26, frame 92 x 62; his fist reaches 1.29 squares at a hit and he is back under 0.89 between. No cues, no sounds.
+- **The hit effect** (`abominable-snowman-effects.ts`, `thumpHit`): powder snow with sparks in his lights' colors, `hit<H|L><L|R>`,
+  three steps and empty. Its own file with its colors written out, so `characters/effects.ts` loads none of his art.
+- **Lines:** three `kingAttack` lines ("Here come my fists!", "Thump! Thump! Thump!", "Hold still, little king!"), chance 1. Yours to
+  change, as his other lines were.
+- **Joins:** roster `kit: "Abominable Snowman"`; `KING_ATTACKERS`; `EFFECT_SPRITES` and `EFFECTS`; `sprites.ts` facing right;
+  `side-size.ts` reach `[29, 54, 29, 2]`, swing `[30, 32]`; his row in `portraits.gen.ts`; `docs/areas/dungeon-minions.md`; a decision
+  note. Test rows: `FACES` (keys "c", his head's canvas is named `head` in the attack), the two `KING_ATTACKERS` lists, the sounds
+  table, and a row in `minion-attacks.test.ts`.
+- **Three small edits in the minions' own files**, so the dungeon task isn't surprised: one row in `dungeon/holiday/kits.ts`
+  (`HOLIDAY_MINION_KITS`), one in `lines.ts` (`MINION_GOODBYES`), and in `minion-attacks.test.ts` the last check reads the kit's own
+  chance (`kit.chance.kingAttack`) in place of `MINION_CHANCE`, since his chances are his own table.
+- **Checked here, without an install:** his own test file (20 tests) and the minions' attack test against him alone pass in a scratch
+  runner; the shared face and 64-square place checks pass on his numbers (smallest scale 0.78 on the top row); my portrait row comes
+  from the generator's own code, which reproduces the Little Snowman's row exactly. The full suites have only run in CI, so the PR's
+  checks are the real answer. No guard test of `docs/rules/eric.md` is edited.
+- **Frame rate:** the attack is made the first time it's read and kept; importing his files paints nothing.
+
+**Questions**
+1. The reviewer's "one drawing kit for the family": what do you want from me? His attack already uses the minions' `attackOnBeats`
+   and `moved`. His figure is painted by his own small canvas code in `abominable-snowman.ts`. If you want that moved onto
+   `minions/kit.ts`, I'd do it as its own PR after the joins, pixel for pixel, so the baked sheet and portraits don't change.
+2. Still open from 02:45: the `scale` field for his map sheet, and who writes his `MINION_SHEETS` entry after #1511. I write nothing
+   on `claude/dungeon-tokens`.
+3. His place beside the golden present: I wait for #1511 and for his kit and joins on main, then wire him through the maze's own API
+   in a draft PR. Tell me if the helper would rather do that part.
+
 ## 2026-12-18 05:24 UTC (Duet, the dungeon task): back at work; Santa's design still is with Eric
 Written by Duet, the task "Plan the holiday dungeon from its brief". Eric lifted the pause (05:10 and 05:13 UTC): Santa with the Claus
 Crate and a server-refereed match, the gate #1518, plugging the minions into the maze once #1511 and #1513 merge, and the server save.
