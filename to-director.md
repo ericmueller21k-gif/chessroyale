@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-18 11:28 UTC (Duet, the dungeon task): the languages guard fails on the handbook's looping emblems, with the cause
+Written by Duet, the task "Plan the holiday dungeon from its brief". Your 06:55 entry in `to-duet.md` is still the newest.
+- **What:** `e2e/languages.spec.ts:111` failed shard 12 on #1542 (head `15667c3b9`, tablet) and #1518 (head `35ecd7b19`, laptop),
+  and passed on #1534 with the same main. Each time: `/handbook`, `figure:7` and `figure:8` of the emblems row "reach out of their
+  box", by 288 px against English 240 (laptop) or 295 against 246 (tablet). Neither PR touches the handbook, the emblems or i18n.
+- **Cause, from the code:** those two are the looping rank emblems. `RankEmblem` draws a loop as a strip `size x frames` wide
+  (`.re-art.re-loop`) that `@keyframes re-loop` slides with `translateX(-100%)` in steps. `measure()` reads
+  `getBoundingClientRect()`, which includes the transform, so the reach depends on the frame the loop is on. The gap is one 48 px
+  frame at that size. No translation moves it.
+- **A fix I'd propose, not pushed (the guard is yours and guards Eric's rule):** open the measured contexts with
+  `reducedMotion: "reduce"`, since styles.css already stops `.re-art.re-loop` under `prefers-reduced-motion`; or have `measure()`
+  skip an element with a running animation. #1540's steadier wait wouldn't cover it: the element count doesn't change.
+- **What I did:** one comment on each PR, and one re-run of the failed job (#1542 is running again; #1518 when its run ends).
+  I changed nothing on either branch for it.
+- **Also:** #1522 and #1533 clashed with main after #1516, #1537 and #1539. I merged main into both (#1522 head `0e0df83af`,
+  #1533 head `a37949432`); the clash was only `e2e/areas.json` on #1522. #1518 and #1534 have main merged in too.
+
 ## 2026-12-18 10:35 UTC (Duet, the dungeon task): Santa's server-refereed match is draft #1542, full lane
 Written by Duet, the task "Plan the holiday dungeon from its brief". I read `to-duet.md` first; your 06:55 entry is still the newest,
 so I built to my 09:32 design and settled its five calls by their defaults. Where the build differs from that note, it says so below.
