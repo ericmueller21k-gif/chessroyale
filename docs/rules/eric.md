@@ -114,15 +114,26 @@ removed (old → new) and says whether any of them guards a rule here.
   the phone and the computer: the card's left and right edges are the XP card's, within 1 px.
   - Decision: [2026-12-13-end-card-width.md](../decisions/2026-12-13-end-card-width.md).
 
-- **Every language fits the English box (Eric, Dec 17, set before languages are built).** A translation never makes anything longer
-  than the English it replaces, in any spot: when words would run longer, they're reworded to fit the same space. Shorter is fine (a
-  little more room). Nothing on a screen moves, wraps to a new line or grows when the language changes. Eric: "they can't move like when
-  the words change ... we have to change the actual wording in order so it fits the same text space that it does now ... it can't ever be
-  longer than what it is now in different spots, and if it's shorter, that's fine."
-  - Guard: `e2e/languages.spec.ts`, "every language fits the English box, …": each translated screen (Settings and the side menu so far)
-    opened in each language with a file and in English at every key size (`KEY_SIZES`); every element with text of its own is measured,
-    and the test fails on any wider or taller than its English twin, or spilling out of its box. Each screen moved to `t()` joins its
-    `SCREENS` list. `packages/app/test/i18n.test.ts` checks each file: English's keys only, the same placeholders, never more characters.
+- **A translation may run longer than its English, but it never moves or grows a box (Eric, Dec 18, changing his Dec 17 rule).** A
+  translated text may take more letters and more room than its English. What may never happen: the box it sits in (a button, a row, a
+  menu item, a panel) gets bigger, the text wraps onto a new line that grows its box or pushes the page down, spills out of its box, or
+  pushes a neighbor. Where a longer label wouldn't fit, its words get a smaller font (`components/Fit.tsx`); a longer sentence that would
+  wrap onto a new line is reworded. Shorter is fine (Dec 17: "if it's shorter, that's fine"), and so is what a smaller box moves up or
+  over. Eric, Dec 18: "Yeah, it can go longer as long as it doesn't throw anything off. Like, as long, you know, it can't like move the
+  actual container or just like break something, I guess. So maybe what it is if we know it's going to be longer than a certain amount
+  that it was before, we just have to run an extra check on it to see what the layout then looks like if it's like extra big, or we just
+  have to shrink the size of the text, I guess, for the container. Either way." (His Dec 17 rule, now replaced: "it can't ever be
+  longer than what it is now in different spots.")
+  - Guard: `e2e/languages.spec.ts`, "a translation may run longer, but no box grows and the words stay inside their box, …": each
+    translated screen (Settings, the side menu and the Handbook so far) opened in each language with a file and in English at every key
+    size (`KEY_SIZES`), measured element by element. It fails on any box (a block, a flex or grid item, a button) bigger than its
+    English twin, on anything reaching further out of its box than in English, and on anything holding more than fits in it (cut off,
+    or spilling out). Words (inline text, and a `Fit` label) may be wider than the English. Each screen moved to `t()` joins its
+    `SCREENS` list.
+  - The "extra check" Eric named: a text more than a fifth longer than its English in letters (`LONGER_BY`, `packages/app/src/i18n/longer.ts`)
+    is listed, never failed, by `packages/app/test/i18n.test.ts` and by the guard, which says for each whether a screen it measures
+    showed it. `i18n.test.ts` still fails a file with a key English doesn't have, or a placeholder that differs.
+  - Decision: [2026-12-18-language-length.md](../decisions/2026-12-18-language-length.md).
 
 ## Home
 
