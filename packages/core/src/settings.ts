@@ -8975,8 +8975,11 @@ export const DUNGEON_TOKENS = {
   },
   fogNear: 5,
   fogFar: 10,
-  /** The forest stands on every woods tile within this many tiles of a path (either way), past the fog's end, so you never see past it. */
-  woods: 10,
+  /**
+   * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
+   * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here.
+   */
+  woods: 4,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
 } as const;

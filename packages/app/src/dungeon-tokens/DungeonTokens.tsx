@@ -278,7 +278,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         setStage("fight");
       }
     }
-    // (The camera is locked close on you, easing after you as you walk: Eric, "can't cheat by zoom out".)
+    // (The camera is locked on you, easing after you as you walk, or to frame a picked token's tiles: never a zoom, Eric: "can't cheat
+    // by zoom out".)
     const k = 1 - Math.exp(-Math.min(0.1, (now - (lastNow.current || now)) / 1000) * 9);
     lastNow.current = now;
     const to = (stageRef.current === "picked" && aimAt.current) || you;

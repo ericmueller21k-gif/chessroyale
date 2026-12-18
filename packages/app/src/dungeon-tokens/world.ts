@@ -15,9 +15,9 @@ import type { Sprite, WorldData } from "../world/types.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn } from "./art.ts";
 import { Kind, isGoal, kindAt, type Place, type Tile } from "./rules.ts";
 
-/** The world's margin round the map (tiles): the forest past the map's edge, to the fog's end, so the camera never looks off the world. */
-export const OX = DUNGEON_TOKENS.woods;
-export const OY = DUNGEON_TOKENS.woods;
+/** The world's margin round the map (tiles): the forest's floor past the map's edge, to the fog's end, so the camera never looks off the world. */
+export const OX = 10;
+export const OY = 10;
 
 /** A minion's sprite sheet: rows idle then walk, a frame a column (town/sidekick-sheets.ts' layout). */
 interface MinionSheet {
@@ -75,8 +75,8 @@ const sprite = (x: number, y: number, pic: (typeof ART)[keyof typeof ART], cut: 
 
 /**
  * The maze as a world: the ground's kinds (0 the forest's floor, 1 the path, 2 the goal, 3 ice), the snowbanks and fences standing on the
- * path, and a tree on every woods tile within `DUNGEON_TOKENS.woods` of a path (a tile farther is never seen: the fog ends first). The
- * presents are drawn as figures (`draw`), so an opened one goes.
+ * path, and a tree on every woods tile within `DUNGEON_TOKENS.woods` of a path (deeper ones would be hidden by nearer trees and the fog,
+ * and still cost the GPU). The presents are drawn as figures (`draw`), so an opened one goes.
  */
 export function worldOf(p: Place): WorldData {
   const w = p.w + 2 * OX;
@@ -116,6 +116,8 @@ export function worldOf(p: Place): WorldData {
       sprites.push(sprite(jx, jy, treeOf(ahead, h), true));
     }
   sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
+  // (Nearest the camera first: it always looks north, so a tree behind a nearer one fails the depth test before it's shaded.)
+  sprites.sort((a, b) => a.y - b.y);
   return {
     ground: {
       w,
