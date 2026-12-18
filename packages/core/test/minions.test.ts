@@ -24,8 +24,8 @@ import {
 describe("a dungeon's minions", () => {
   const ids = minions().map((b) => b.id);
 
-  it("are the holiday dungeon's three and its mini boss, each with no powers", () => {
-    expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman"]);
+  it("are the holiday dungeon's three, its mini boss, and its boss while he has no powers yet, each with no powers", () => {
+    expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman", "santa"]);
     for (const b of minions()) expect(b.powers, b.id).toBeNull();
     expect(BOSS_ROSTER.filter((b) => b.minion).every(isMinion)).toBe(true);
     expect(isMinion(bossDef("gingerbread"))).toBe(false);
@@ -79,5 +79,7 @@ describe("a dungeon's minions", () => {
   it("take \"the\" in a sentence", () => {
     expect(bossInText("Gingerbread Man")).toBe("the Gingerbread Man");
     expect(bossInText("Little Reindeer", true)).toBe("The Little Reindeer");
+    // (Santa is a name: no "the".)
+    expect(bossInText("Santa")).toBe("Santa");
   });
 });
