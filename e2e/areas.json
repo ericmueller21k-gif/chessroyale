@@ -195,7 +195,8 @@
     "e2e/perf-probe.d.ts",
     "e2e/mem-probe.js",
     "e2e/mem-probe.d.ts",
-    "packages/app/src/characters/tower-banter.ts"
+    "packages/app/src/characters/tower-banter.ts",
+    "packages/app/src/dungeon/holiday/abominable-snowman*"
   ],
   "areas": {
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings; Eric's rule that every language fits the English box": {
