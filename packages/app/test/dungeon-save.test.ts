@@ -6,7 +6,7 @@ import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
 import { newRun, runFrom, saveRun, type Run } from "../src/dungeon-tokens/state.ts";
-import { Checkpoints, deviceStamp, forServer, hasDeviceRun, stampDevice, takeServer, type Stamped } from "../src/dungeon-tokens/server-save.ts";
+import { Checkpoints, deviceStamp, forServer, hasDeviceRun, stampDevice, stamped, takeServer, type Stamped } from "../src/dungeon-tokens/server-save.ts";
 
 /**
  * The token maze's server copy (dungeon-tokens/server-save.ts; server dungeon.ts): which copy is taken as you come in, the run as the
@@ -165,6 +165,25 @@ describe("this device's copy and its stamp", () => {
     expect(deviceStamp(P)).toBe(b);
     stampDevice(P, 1234);
     expect(deviceStamp(P)).toBe(1234);
+  });
+
+  it("a run that never changed on this device has no stamp and is never sent, by a checkpoint or by leaving: a new device's untouched run can't replace the account's real one", () => {
+    // (The maze opened on a new device and closed before the server answered: no move, so no stamp. The browser check's own start is
+    // this case: e2e/dungeon-tokens.spec.ts reloads an untouched maze and expects the maze's first line, with no run picked up.)
+    const run = newRun(P);
+    expect(deviceStamp(P)).toBeNull();
+    expect(stamped(P, run)).toBeNull();
+    expect(deviceStamp(P)).toBeNull();
+    // (A move stamps it, DungeonTokens.tsx setRun: from then on it goes with that stamp, the same one each time.)
+    const t = stampDevice(P);
+    expect(stamped(P, run)).toEqual({ run, savedAt: t });
+    expect(stamped(P, run)).toEqual({ run, savedAt: t });
+    // (A copy taken from the server carries the server's stamp: sent back, it's a tie and the server keeps its own.)
+    stampDevice(P, 1234);
+    expect(stamped(P, run)).toEqual({ run, savedAt: 1234 });
+    const src = readFileSync(join(SRC, "server-save.ts"), "utf8");
+    expect(src).toMatch(/checkpoint: \(run: Run\) => \{\s+const s = stamped\(p, run\);\s+if \(s\) points\.save\(s\);/);
+    expect(src).toMatch(/leave: \(run: Run\) => \{\s+const s = stamped\(p, run\);\s+if \(s\) points\.leave\(s\);/);
   });
 
   it("the server's run is taken only when it's a run of this maze (state.ts runFrom)", () => {

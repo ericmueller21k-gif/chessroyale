@@ -66,6 +66,8 @@ elf's). Once #1513 is on main, `FightAsk.bossId` becomes that roster id in place
 - **The server at checkpoints** (`packages/server/src/dungeon.ts`, table `dungeon_runs`, one row an account and maze): a fight's result,
   a present opened or the goal reached, Start over, and leaving (the screen closing or `pagehide`, sent with `keepalive`). Never on a move
   or from the frame loop. One request at a time, the latest run winning (`Checkpoints`); a failure is silent.
+- **Only a run this device changed is sent** (`stamped`): a run with no stamp was never changed here, so a checkpoint or leaving sends
+  nothing. Stamped as it left, a maze opened and closed without a move would go up as the newest copy and replace the account's real run.
 - **Newest wins.** `POST /api/dungeon/run {dungeon, run, savedAt}` saves only a `savedAt` above the stored one's (a future one is held to
   the server's clock). As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once; its copy is taken only when it's newer
   (`takeServer`: a tie keeps the device's; a device with no run, or with a run from before the stamps, takes it) and you haven't played

@@ -125,6 +125,17 @@ export function stampDevice(p: Place, at?: number): number {
   return t;
 }
 
+/**
+ * The run with this device's stamp, as a checkpoint or leaving sends it, or null: no stamp, so nothing to send. A run is stamped when it
+ * changes here (a move, a result, a new run) or is taken from the server; one with no stamp was never changed on this device. Stamped
+ * as it left instead, a run nobody has played (you open the maze on a new device and leave before the server answers) would go up as the
+ * newest copy and replace the account's real run.
+ */
+export function stamped(p: Place, run: Run): Stamped | null {
+  const savedAt = deviceStamp(p);
+  return savedAt === null ? null : { run, savedAt };
+}
+
 /** An account the server keeps a run for: signed in, or a guest's account where sign-in isn't set up (as the tower's). */
 const canSync = () => !!account().profile && !limitedGuest();
 const PATH = "/api/dungeon/run";
@@ -144,10 +155,15 @@ async function post(p: Place, s: Stamped, leaving: boolean): Promise<boolean> {
 /** The maze's saving to the server: its checkpoints, leaving, and the server's copy asked for once as you come in. */
 export function dungeonSave(p: Place) {
   const points = new Checkpoints((s, leaving) => post(p, s, leaving));
-  const now = (run: Run): Stamped => ({ run, savedAt: deviceStamp(p) ?? stampDevice(p) });
   return {
-    checkpoint: (run: Run) => points.save(now(run)),
-    leave: (run: Run) => points.leave(now(run)),
+    checkpoint: (run: Run) => {
+      const s = stamped(p, run);
+      if (s) points.save(s);
+    },
+    leave: (run: Run) => {
+      const s = stamped(p, run);
+      if (s) points.leave(s);
+    },
     /** The server's copy, or null (a guest, offline, an error). */
     async fetch(): Promise<ServerCopy | null> {
       try {
