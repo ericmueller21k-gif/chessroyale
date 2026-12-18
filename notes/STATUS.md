@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:10Z Dec 18 (director)
+- Eric paused Duet ("finish what you're working on and be done"); Santa not started. #1504 and #1513 (out of draft) get boss-lane
+  reviews from me once a slot frees; #1517/#1518 stay drafts.
+
 ## 04:05Z Dec 18, later (director)
 - #1490 broke a second phone test on main: crowd-play.spec.ts:117 (« » 40 px spilled 8 px). Fixed in #1520 too (2807c61a; « » keep 32 px
   with a 40 px ::after tap box). Both tests pass locally with #1520. Commented on #1511 and #1516 (their reds are main's).
