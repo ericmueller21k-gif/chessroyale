@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, GUEST_LINES, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
@@ -370,6 +371,14 @@ function OwnProfileScreen({
     // accounts at all (local dev) says so.
     const trouble = own && !me ? failed : error;
     const noAccounts = own && !me && !failed && config && !config.accounts;
+    if (!trouble && !noAccounts)
+      return (
+        <div class="fd-page fd-profile">
+          {head}
+          {viewPublic}
+          <PageLoading />
+        </div>
+      );
     return (
       <div class="fd-page fd-profile">
         {head}
@@ -390,7 +399,7 @@ function OwnProfileScreen({
               }
             />
           ) : (
-            <p class="fd-sub">{noAccounts ? "Profiles aren't available here." : "Loading…"}</p>
+            <p class="fd-sub">Profiles aren't available here.</p>
           )}
         </div>
       </div>

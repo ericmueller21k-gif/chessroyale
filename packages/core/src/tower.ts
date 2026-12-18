@@ -30,6 +30,8 @@ export interface TowerRules {
   bossFloorUltimates?: Readonly<Record<string, readonly (readonly string[])[]>>;
   /** Which passive a boss of his own floors brings on each, by meeting, the last repeating (BATTLE_TOWER.bossFloorPowers). Left out: his roster one. */
   bossFloorPowers?: Readonly<Record<string, readonly string[]>>;
+  /** The ultimates a boss of his own floors brings off the tower, in the order wins on his floors earn them (BATTLE_TOWER.soloUltimates). */
+  soloUltimates?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** How many bosses floor `floor` has: the pattern looping (1, 2, 2, 3: floors 1, 5, 9 … one; 4, 8 … three). */
@@ -159,6 +161,17 @@ const ownFloors = (id: string, s: Pick<TowerRules, "bossFloors">) => Object.valu
 export function unlockFloor(id: string, s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): number | null {
   const floors = Object.entries(s.bossFloors ?? {}).filter(([, b]) => b === id).map(([f]) => Number(f));
   return floors.length ? Math.min(...floors) : null;
+}
+
+/**
+ * The ultimates `id` brings in a boss battle off the tower (Eric, Dec 17: "as far as you've gotten is how many ults he has"): the first of
+ * BATTLE_TOWER.soloUltimates, one for each floor of his own (bossFloors) at or under `best`, your best floor won (the higher of the solo
+ * and party bests); none for a boss without such a list. The Stranger: his storm from floor 10, Gravity Well from 20, Soul Blade from 30.
+ */
+export function ultimatesWon(id: string, best: number, s: Pick<TowerRules, "bossFloors" | "soloUltimates"> = BATTLE_TOWER): string[] {
+  const list = s.soloUltimates?.[id] ?? [];
+  const floors = Object.entries(s.bossFloors ?? {}).filter(([f, b]) => b === id && Number(f) <= best).length;
+  return list.slice(0, floors);
 }
 
 /**

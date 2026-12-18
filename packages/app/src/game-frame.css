@@ -2,7 +2,7 @@
  * ---- A computer's game screens (Eric, Nov 1: "we should be having [the side menu] on the desktop still… there's in fact no
  * way to even exit this because the left side menu is gone"; docs/decisions/2026-11-01-game-screens-computer.md) ----
  * Loaded after board-size.css (main.tsx). Nothing here applies to a phone or a tablet (touch): the frame is transparent there
- * (`display: contents`), and the rules below are for a computer with a mouse only (MOUSE_LAYOUT).
+ * (`display: contents`), and the rules below are for a computer with a mouse only (MOUSE_LAYOUT; the side menu from 1024 px, GAME_MENU).
  *
  * - The side menu: the front door's (components/FrontMenu.tsx, SideMenu, `game`), on every game screen with a board. 232 px with its
  *   labels (`gm-labels`) wherever the board keeps its size: the column beside the board narrows first, down to its least (280 px), and the
@@ -20,7 +20,7 @@
   display: contents;
 }
 
-@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .gm-frame {
     --gm-menu: 80px;
     --win-w: calc(100vw - var(--gm-menu));
@@ -34,7 +34,8 @@
     min-width: 0;
   }
 
-  /* The side menu: the front door's column (styles.css, "The computer's frame"), at every width from 900 px. */
+  /* The side menu: the front door's column (styles.css, "The computer's frame"), from 1024 px, where home's frame starts (Dec 17: at 900 to
+     1023 px home had the phone's top bar and the match the side menu; now both have the phone's way out, the gear). */
   .gm-frame > .fd-side {
     display: flex;
     position: sticky;
@@ -107,14 +108,14 @@
 }
 
 /* The labels (232 px) wherever the board keeps its size (FrontMenu.tsx useMenuLabels, Nov 25). */
-@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .gm-frame.gm-labels {
     --gm-menu: 232px;
   }
 }
 /* Elsewhere icons only (Nov 1, round 2: 1366 and 1440 laptops and screens lost 152 px of board to the labels). The labels stay in the
    page for screen readers (visually hidden), and show as tooltips. */
-@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .gm-frame:not(.gm-labels) > .fd-side {
     padding: 24px 8px;
     align-items: stretch;
@@ -142,9 +143,9 @@
     white-space: nowrap;
   }
 }
-/* From 900 to 1099 px wide (no leaderboard: the column beside the board is already at its least): 60 px, so the board keeps main's
+/* From 1024 to 1099 px wide (no leaderboard: the column beside the board is already at its least): 60 px, so the board keeps main's
    size there (round 3: at 1024 × 768 Boss alone's was 440, main's 464; the 20 px are the difference). The icons are the same 34 px. */
-@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (max-width: 1099px) {
+@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (max-width: 1099px) {
   .gm-frame:not(.gm-labels) {
     --gm-menu: 60px;
   }
