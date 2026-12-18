@@ -4,7 +4,7 @@
 
 export const ABOMINABLE_SNOWMAN_SHEET = {
   /** The sprite's id. */
-  id: "minion-abominable-snowman",
+  id: "abominable-snowman",
   /** A frame's size, and where the ground between his feet is in it, in pixels. */
   w: 64,
   h: 62,

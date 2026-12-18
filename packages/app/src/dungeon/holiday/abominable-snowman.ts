@@ -1,5 +1,5 @@
 /**
- * The Abominable Snowman (id "minion-abominable-snowman"), the Holiday Dungeon's mini boss: he guards the gold present (Eric,
+ * The Abominable Snowman (id "abominable-snowman", his roster id), the Holiday Dungeon's mini boss: he guards the gold present (Eric,
  * Dec 18: "it's an abominable snowman, it really just a glorified minion"). A minion with more to him, so he is drawn the way the
  * three minions are (their design drafts: branch `claude/dungeon-stills`, `scripts/dungeon-stills/minions/`), about half again
  * their height: a big round heap of shaggy white fur with long arms, wide feet and a small blue face (a heavy brow, an underbite
@@ -432,7 +432,7 @@ const victory = loop(() => [
 ]);
 
 export const ABOMINABLE_SNOWMAN: Character = {
-  id: "minion-abominable-snowman",
+  id: "abominable-snowman",
   name: "The Abominable Snowman",
   w: W,
   h: H,
