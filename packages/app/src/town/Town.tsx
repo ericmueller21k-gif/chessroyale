@@ -42,7 +42,7 @@ import { UserIcon } from "../components/PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { openProfile } from "../profile-nav.ts";
 import { account, askForfeitFirst, myPawnColor, onAccountChange, playerName } from "../account.ts";
-import { PREVIEW, TOWN_ASKED, testParams, testSwitchesAllowed, townRideAsked } from "../test-switches.ts";
+import { PREVIEW, TOWN_ASKED, dungeonAsked, testParams, testSwitchesAllowed, townRideAsked } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
 import { snowOn } from "./snow.ts";
 import { daysLeftLine, dungeonDaysLeft, gateDress, type GateDress } from "./dungeon-gate.ts";
@@ -295,7 +295,7 @@ export function TownScreen({
   const [zoomStep, setZoomStep] = useState<number>(TOWN_FEEL.streetStartZoomedOut ? TOWN_FEEL.streetZoomStart + 1 : TOWN_FEEL.streetZoomStart);
   const [card, setCard] = useState<Card | null>(null);
   /** (Dec 18) The west gate's dress this visit: the holidays' while the Holiday Dungeon is open (dungeon-gate.ts), decided once as the town opens. */
-  const [dress] = useState(() => gateDress(TOWN_ASKED.dungeon, new Date()));
+  const [dress] = useState(() => gateDress(dungeonAsked(), new Date()));
   // Inside a shop (Nov 2, round 1; shops/ShopRoom.tsx, loaded when you go in): the room, and its zoom (− / + switch Close and the
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each

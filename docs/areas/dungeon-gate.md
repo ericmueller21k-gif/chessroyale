@@ -9,8 +9,9 @@ Colosseum. This page covers the gate only. The maze behind it is `dungeon-tokens
 
 - `HOLIDAY_DUNGEON` in `packages/core/src/settings.ts`: `name`, `from`, `until` (dates in Central time, both days included). Both dates
   are empty for now, so players see the plain gate until launch.
-- `/town?dungeon=1` holds it open and `?dungeon=0` shut, whatever the date (anyone's switch, like `?snow=`; `test-switches.ts`
-  `TOWN_ASKED.dungeon`).
+- `/town?dungeon=1` holds it open and `?dungeon=0` shut, whatever the date. It is a test switch (`test-switches.ts` `dungeonAsked`:
+  an admin, a server with `TEST_SWITCHES` on, or the local dev server), so for players the address does nothing and only the dates
+  open the dungeon (the director, Dec 18).
 - The town decides once as it opens (`town/dungeon-gate.ts` `gateDress`, read by `TownScreen`). A town left open across the first or
   last day changes on the next visit.
 

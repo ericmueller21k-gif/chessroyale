@@ -5,6 +5,7 @@ import { renderFrame } from "../src/characters/sprite.ts";
 import { bakeList } from "../src/town/bake.ts";
 import { lotArt, streetBoxes } from "../src/town/boxes.ts";
 import { DUNGEON_GATE, daysLeftLine, dungeonDaysLeft, dungeonOpen, gateDress } from "../src/town/dungeon-gate.ts";
+import { dungeonAskedFor } from "../src/test-switches.ts";
 import { MAP_DUNGEON, MAP_H, MAP_W, colosseumPoint, dungeonPoint } from "../src/town/minimap.ts";
 import { makeTownArt, townWants } from "../src/town/pictures.ts";
 import { STREET_LOTS } from "../src/town/street.ts";
@@ -21,6 +22,17 @@ const WINDOW = { from: "2026-12-20", until: "2027-02-17" };
 const noon = (day: string) => new Date(`${day}T18:00:00Z`);
 
 describe("when the Holiday Dungeon is open (settings.ts HOLIDAY_DUNGEON; `?dungeon=1|0`)", () => {
+  it("`?dungeon=` is a test switch (the director, Dec 18): for a player the address does nothing, so only the dates open the dungeon", () => {
+    expect(dungeonAskedFor("1", () => true)).toBe("1");
+    expect(dungeonAskedFor("0", () => true)).toBe("0");
+    expect(dungeonAskedFor("1", () => false)).toBeNull();
+    expect(dungeonAskedFor("0", () => false)).toBeNull();
+    expect(dungeonAskedFor(null, () => true)).toBeNull();
+    // (A player's address in the dates' window, and outside it: as if it weren't there.)
+    expect(gateDress(dungeonAskedFor("0", () => false), noon("2026-12-25"), WINDOW)).toBe("holiday");
+    expect(gateDress(dungeonAskedFor("1", () => false), noon("2026-06-01"), WINDOW)).toBeNull();
+  });
+
   it("is open from its first day to its last, both included, by the date in Central time", () => {
     expect(dungeonOpen(null, noon("2026-12-19"), WINDOW)).toBe(false);
     expect(dungeonOpen(null, noon("2026-12-20"), WINDOW)).toBe(true);
