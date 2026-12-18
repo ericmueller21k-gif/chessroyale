@@ -553,9 +553,11 @@ door's look; every class is `sq-`.
   the next visit (Nov 18, `2026-11-18-closed-party-once.md`). Escape closes the sheet as ✕ does, from
   its first frame (leaving a party made while it was open; `2026-10-16-flaky-e2e-batch-4.md`).
 - **The waiting room** is the home screen's queue (as Crowd's), 32 seats: people as they join (your party's dashed),
-  then the eight squads of four once bots fill. Its Exit with "Keep me in the queue" (Nov 10, [matchmaking.md](matchmaking.md)) lets you
+  then the eight squads of four once bots fill, in one box that keeps the larger size of the two from the start, so nothing moves (Dec 17,
+  `.sq-room`; a computer's squads span the column, four across). Its Exit with "Keep me in the queue" (Nov 10, [matchmaking.md](matchmaking.md)) lets you
   browse still queued: home's rows say "Searching · Squads", "Solo queue · 5 of 32" (or Party); Start with bots greys ("Soon"). **The votes** use Crowd's vote board (`VoteScreen`, given Squads' own
-  votes, no eval bar, no chimes or ticks): everyone's pawn on one side, three zones, three cards.
+  votes, no eval bar, no chimes or ticks): everyone's pawn on one side, three zones, three cards (on a phone each card 102 px tall, the
+  tallest any vote has, so the strip under them never moves between votes: Dec 17).
 - **Standings everywhere.** Every squad's name (display only, by id: Rooks, Knights, Bishops, Queens, Kings, Pawns,
   Towers, Crowns, each with a color), members, where it stands in the bracket, and its team clock counting down
   (`squads-view.ts`: `liveBank` runs a bank down during a half from the match's banks, its duties and who has locked
@@ -616,8 +618,8 @@ door's look; every class is `sq-`.
   - **Relay's match screen** (Eric, Nov 5; docs/decisions/2026-11-05-squads-three-boards.md):
     - **The tiny boards**: each match's 3 side by side, centered. A finished board isn't grayed: a border and a check
       mark in the winning squad's color (`wonBy`, `.sq-done`); a drawn one a neutral border and "½".
-    - **The top line**: the test-only "Next round" a tiny icon hard left (admins and test lobbies), and on a phone's
-      Relay Cheat lines a tiny icon beside it (grayed when there's nothing to choose; its lines the arrows on the board).
+    - **The top line**: the test-only "Next round" a tiny icon hard left (admins and test lobbies), and on a phone (every
+      format since Dec 17, so it never pushes Lock in down) Cheat lines a tiny icon beside it (grayed when there's nothing to choose; its lines the arrows on the board).
     - **Under the board** only the move arrows (with the clocks' line) and **the turn order** (`TurnOrderBox`,
       `boardQueue`, `queueLine`, `whenText` in squads-view.ts; Eric's correction): one queue for the board on screen,
       all 8 players in the order they'll move on it, the next there on top (lit while it's their move now), each with
@@ -627,7 +629,7 @@ door's look; every class is `sq-`.
       "exd8=Q+"; 5.4em at a computer's 14 px); a tap on a row shows that board at the position after it. Whole names, cut with an ellipsis. Your row:
       a bold "You", always whole, "Your turn · play now" while your move there is on, else "next" / "in N". All 8 everywhere (Eric,
       Nov 7): a phone's box fills the screen from under the arrows to its foot (the screen exactly `--app-h` tall, the
-      board 26 px smaller for 6 whole rows at 390 × 664) and scrolls inside itself (`overscroll-behavior: contain`),
+      board 26 px smaller for 6 whole rows at 390 × 664; where all 8 fit, the rows share the box, up to 26 px: Dec 17) and scrolls inside itself (`overscroll-behavior: contain`),
       never the page; a computer all 8, in the column beside the board. Never rebuilt (`Island`):
       its element is made once and moved into each board's view before paint, its rows kept by player and gliding to
       their new places (`useGlide`, FLIP, about 220 ms). No "Your move" box, no "Back to my board", no
@@ -640,7 +642,8 @@ door's look; every class is `sq-`.
       rest dimmed, a ring and a short line to the thing: "Tap here for settings, like Quick board jump.", "Tap to replay
       moves: the last 2, all of them, or off.", "Tap a board to watch it. Tap yours to come back." A tap anywhere or OK
       goes on; the last has "Don't show these again" (Eric): ticked, never again on this device (`brc.squads.coach`);
-      not ticked, again at the next lobby's Relay.
+      not ticked, again at the next lobby's Relay. They show from the round's intro and never over your turn: while you have a move to
+      make they step aside (`paused`), and come back at the same tip once it's made (Dec 17).
     - **The tick** (`tickSecond`): only while your squad's real bank is in its last `SQUADS_LOBBY.tickBankSeconds` (5)
       and you still have a move to make, never in the free seconds (Eric: it "makes you panic").
   - **Move replay** (Eric, Nov 5; `move-replay.ts`, `components/MoveReplay.tsx`): back on a board (Relay, Pairs), the
@@ -664,7 +667,11 @@ door's look; every class is `sq-`.
     between them and lands on the coin's, then the move plays; the same move: one ghost with both names, no coin
     ("Same move: Qxd4 plays · a token used"). A refund a few seconds later: "Token refunded: only move".
   - **The final:** "Vote with your squad"; teammates' picks live as blue arrows with their names where they land
-    (`PickTags`), each with Copy in the panel; lock in. The reveal: every pick as a ghost with its voters' names, then
+    (`PickTags`; on the two files by each edge a tag is held to the board's edge), each with Copy in the panel; lock in.
+    The pick list, then Lock in under it, in Pairs too (beside it only where the panel is 480 px or wider, a tablet upright: a
+    container query); a phone's duty card is the panel's first; a really small phone's final board is `--app-h` − 372 px (Dec 17). A Mercenary final on a phone or tablet
+    also fits its coins' line: the board `--app-h` − 392 px (− 436 at 650 px tall and under), Lock in and Block side by side in a one-column
+    card, Block under Lock in in a wide one (Dec 17). The strip is two rows of four from 900 to 1099 px wide, names 11 px. The reveal: every pick as a ghost with its voters' names, then
     the most picked lands ("Nf3 plays · 3 of 4 votes"), or a reel between the tied moves lands on the coin's.
   - **Blocks** (`components/SquadsBlocks.tsx`): Block (with the squad's points) in the panel while your squad's move
     there isn't settled; their pieces that can be blocked are ringed with their cost; tap one, then a dot where it
@@ -687,9 +694,10 @@ door's look; every class is `sq-`.
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
 - **Knocked out:** a sheet with your placement and reward: "Spectate the bracket" or "Queue again" ("Back to your
   party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **Results:** every
-  squad's placement and members, yours ringed, your reward, the bracket; Play again or Home.
+  squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
+  scrolling), the table, the tokens and the bracket.
 - **Test controls on screen** (only when the server's `welcome` says `test`): "Next round" beside the title in a
-  match, "Skip votes" in the votes. A test lobby: an admin's Party sheet has Start · Relay · Pairs · Final, and the link
+  match, "Skip votes" in the votes (both the same tiny ⏩ icon since Dec 17). A test lobby: an admin's Party sheet has Start · Relay · Pairs · Final, and the link
   `/squads/test[/start|relay|pairs|final][?clock=bullet|blitz|rapid or BANK,TOPUP,FREE,INC[,CAP]]` opens one (admins on hunchess.com; anyone
   locally with `SQUADS_TEST`); `/squads/test` alone (or `/start`) is the whole tournament from the first vote.
 - **Cheat lines** (test controls only, Eric Oct 12; known, left as is, Oct 18: on a phone the Cheat lines button pushes

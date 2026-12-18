@@ -58,6 +58,7 @@ export const SCENES: readonly Scene[] = [
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "squads", name: "Squads: end page", view: "squads" },
   { id: "trial-ended", name: "A guest's trial has ended", view: "trialEnded" },
+  { id: "loading", name: "Loading view: the Weekly Cup while it loads", view: "loadingCup" },
   { id: "trade", name: "Friend trade: the trade page", view: "trade" },
   { id: "trade-final", name: "Friend trade: Check your trade", view: "tradeFinal" },
   { id: "trade-gift", name: "Friend trade: a gift", view: "tradeGift" },
