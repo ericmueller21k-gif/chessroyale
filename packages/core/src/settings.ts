@@ -2,6 +2,7 @@
  * Every tunable in HunChess lives here, so playtest changes never
  * touch game code. Starting values come from buildspec.md.
  */
+import type { ChallengeId } from "./challenges.ts";
 import type { RideId } from "./crates.ts";
 
 export type ScoreCarry = "reset" | "carry";
@@ -534,6 +535,11 @@ export interface Settings {
    * finds, the bubble grace). Unset: every other mode scores as before.
    */
   crowdScoring?: CrowdScoring;
+  /**
+   * Match challenges (Eric, Dec 18; challenges.ts, docs/areas/match-challenges.md): this match's three by id, the mandatory one first.
+   * Set by a solo boss battle's start (`matchChallenges`); kept with the battle, so a resumed one keeps its three.
+   */
+  matchChallenges?: readonly ChallengeId[];
 }
 
 /**
@@ -1367,6 +1373,25 @@ export const RAID_SETTINGS: Partial<Settings> = {
  * the team's one bank. Out of time loses. docs/decisions/2026-10-30-boss-battle-clock.md.
  */
 export const BOSS_CLOCK = { bankSeconds: 600, incrementSeconds: 10 } as const;
+
+/**
+ * The two-board match (Eric, Dec 17: the Holiday Dungeon's rounds 3 and 6, and later other dungeons'): you play several opponents
+ * at once, each on its own board (packages/app/src/two-boards.ts; docs/areas/two-boards.md).
+ * - `clock`: your one bank for every board, 10 minutes plus 10 seconds a move (the director's call, Dec 17). It runs whenever at
+ *   least one board waits for your move, at normal speed even when both wait; each move you're given adds the increment once, as
+ *   Boss Battle's clock adds it as a move begins. Each opponent has its own clock, as a boss has.
+ * - `drawLoses`: a drawn board ends the match as a loss (Eric's design: win every board to win).
+ * - `glowMs`: one breath of the soft glow on the boards the God King can play on, while you pick one for his move.
+ * - `boards`: how many boards the layout holds (two for now).
+ * - `testMaia`: the opponents' Maia rating at the test address (/?twoboards=1).
+ */
+export const TWO_BOARDS = {
+  clock: { bankSeconds: 600, incrementSeconds: 10 },
+  drawLoses: true,
+  glowMs: 1600,
+  boards: 2,
+  testMaia: 900,
+} as const;
 
 /**
  * Boss Battle's live party (Eric, Oct 29 and 30; docs/decisions/2026-10-30-boss-party.md):
@@ -8895,6 +8920,51 @@ export const WEEKLY_CUP_TEXT = {
 } as const;
 
 /**
+ * Match challenges (Eric, Dec 18; core in `challenges.ts`, docs/areas/match-challenges.md): each match with them shows three, one
+ * mandatory and two optional (harder, paying more). `goal` is the count a challenge asks for; `reward` the pieces it earns. Only
+ * these numbers live here; each challenge's words and test are in challenges.ts.
+ */
+export const MATCH_CHALLENGES = {
+  /** You clear the match only by winning with the mandatory one done (the director's call, Dec 18: Eric can flip it). */
+  clearNeedsMandatory: true,
+  /** A challenge pays only when the match is cleared (a loss, or a win without the mandatory one, pays nothing). */
+  payOnlyWhenCleared: true,
+  /** The intro at the match's start: each card's time on screen (ms) and the stack's fold into the corner. */
+  introCardMs: 1300,
+  introFoldMs: 450,
+  /** A completed challenge: the list opens by itself, shows the check this long (ms), then closes. */
+  doneOpenMs: 2200,
+  mandatory: {
+    "lose-piece": { goal: 1, reward: { piece: "p", count: 1 } },
+    castle: { goal: 1, reward: { piece: "p", count: 1 } },
+    "same-piece-2": { goal: 2, reward: { piece: "p", count: 1 } },
+    checks: { goal: 3, reward: { piece: "p", count: 1 } },
+    "pawn-captures": { goal: 2, reward: { piece: "p", count: 1 } },
+  },
+  optional: {
+    "capture-pawns": { goal: 6, reward: { piece: "p", count: 2 } },
+    "capture-rooks": { goal: 2, reward: { piece: "r", count: 1 } },
+    "capture-bishops": { goal: 2, reward: { piece: "b", count: 1 } },
+    "capture-knights": { goal: 2, reward: { piece: "n", count: 1 } },
+    "capture-queen": { goal: 1, reward: { piece: "b", count: 1 } },
+    "same-piece-3": { goal: 3, reward: { piece: "n", count: 1 } },
+    promote: { goal: 1, reward: { piece: "r", count: 1 } },
+    "en-passant": { goal: 1, reward: { piece: "p", count: 2 } },
+    "queen-stays": { goal: 1, reward: { piece: "b", count: 1 } },
+    "quick-win": { goal: 30, reward: { piece: "n", count: 1 } },
+    "lose-queen": { goal: 1, reward: { piece: "q", count: 1 } },
+  },
+} as const satisfies {
+  clearNeedsMandatory: boolean;
+  payOnlyWhenCleared: boolean;
+  introCardMs: number;
+  introFoldMs: number;
+  doneOpenMs: number;
+  mandatory: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;
+  optional: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;
+};
+
+/**
  * The token maze (Eric, Dec 18: "I'm deciding that this mode is going to be the default mode"; admins only at /dungeon-tokens for now:
  * docs/areas/dungeon-tokens.md). You move through the dungeon's maze by spending a piece's token, and a minion who sees you stops your
  * move on the first tile of its sight line.
@@ -8935,13 +9005,24 @@ export const DUNGEON_TOKENS = {
    */
   standIn: "gingerbread",
   /**
-   * The camera, locked close (Eric: "Your view is locked closer in this mode, so can't cheat by zoom out"): the town's street zoom step
-   * (town/feel.ts `streetZoomSteps`: 3 looks down enough to read the maze), and the fog that ends the view (tiles from you: clear to
-   * `fogNear`, gone at `fogFar`), so a phone or a computer sees only a few tiles each way.
+   * The camera, locked (Eric: "Your view is locked closer in this mode, so can't cheat by zoom out"), low and close behind your pawn,
+   * looking down the path through the forest (Eric, Dec 18: "it feels like you're actually running through"). The town's camera numbers
+   * (town/feel.ts `CamSet`: height, pitch, distance back, focal length as a share of the width, the lens center as a share of the height,
+   * the ground's curve and rim): `tall` a phone's (your pawn low on the screen, the path ahead filling it), `wide` a computer's (a wider
+   * view), blended by the box's shape as the town's are. The fog ends the view (tiles from the camera's focus: clear to `fogNear`, gone at
+   * `fogFar`), so the woods fade into mist and nothing past them shows.
    */
-  zoom: 3,
-  fogNear: 3.5,
-  fogFar: 6,
+  cam: {
+    tall: { h: 7, th: 46, back: 3.6, R: 60, kx: 0.3, fW: 1, cy: 0.6, rim: 12, rimX: 1.2 },
+    wide: { h: 5.0, th: 36, back: 5.6, R: 60, kx: 0.3, fW: 0.5, cy: 0.62, rim: 12, rimX: 2 },
+  },
+  fogNear: 5,
+  fogFar: 10,
+  /**
+   * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
+   * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here.
+   */
+  woods: 4,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
 } as const;

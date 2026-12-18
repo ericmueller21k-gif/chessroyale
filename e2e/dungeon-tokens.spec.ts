@@ -45,6 +45,16 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   // Tapped again, the token goes back and nothing glows.
   await page.locator('[data-piece="rook"]').click();
   expect((await state(page)).glow).toEqual([]);
+  // (The camera looks down the path, Dec 18: the queen's tiles up the corridor are all on screen, above the tray, and a thumb's height
+  // apart at the far end, so each can be tapped.)
+  await page.locator('[data-piece="queen"]').click();
+  await page.waitForTimeout(300);
+  const up = await page.evaluate(() => (window as any).__dungeonTokens().glow.map((t: Tile) => (window as any).__dungeonTile(t.c, t.r)) as { x: number; y: number }[]);
+  expect(up.length).toBe(6);
+  for (const p of up) expect(p.x > 0 && p.x < vw && p.y < tray.y, `${p.x}, ${p.y}`).toBe(true);
+  const ys = up.map((p) => p.y).sort((a, b) => a - b);
+  expect(ys[1]! - ys[0]!, "the far rows' spacing (px)").toBeGreaterThanOrEqual(10);
+  await page.locator('[data-piece="queen"]').click();
   // A pawn steps up or sideways, never down: in the corridor, only up.
   await page.locator('[data-piece="pawn"]').click();
   expect(key((await state(page)).glow)).toEqual(["10,2"]);
