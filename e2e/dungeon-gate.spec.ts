@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { DUNGEON_PLACE } from "../packages/app/src/town/world.ts";
-import { tapInTown, test, townTap, type TownThing } from "./helpers.ts";
+import { DUNGEON_PLACE, onDungeonGate } from "../packages/app/src/town/world.ts";
+import { tapInTown, test, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
 
 /**
  * The Holiday Dungeon's way in from Chess Town (Dec 18; docs/areas/dungeon-gate.md): the west gate, on a phone and a computer. Open
@@ -8,6 +8,12 @@ import { tapInTown, test, townTap, type TownThing } from "./helpers.ts";
  * opens its card (the name and Enter, greyed with "Coming soon" until the dungeon's own page is on main), and the large map marks it with
  * a wreath, a tap on which walks you there. Shut (`?dungeon=0`, and any day outside the dates): the gate is a wall as before, no card
  * and no mark.
+ *
+ * Dec 18, after this spec's first run in a PR: shut, the gate has no tap point of its own (`__townAt("dungeon")` answers only while it's
+ * dressed: engine3d.ts `pick`), so the shut test taps a square of the wall's own row, whose middle is drawn on the wall from the plaza
+ * (`wallPoint`); the open test checks those same points are the gate's. And you walk off by `__townWalk`, not a tap on a square behind
+ * you: that tap found no point to land on, on a phone and a computer (read from the log, not seen: most likely the square, four rows
+ * back from a camera that stands behind your pawn, is off the screen).
  */
 test.use({ actionTimeout: 15_000 });
 
@@ -26,6 +32,7 @@ const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
 const moving = (p: Page) => p.evaluate(() => (window as unknown as { __townYou?: () => { moving: boolean } | null }).__townYou?.()?.moving ?? false);
 const glide = (p: Page, to: readonly [number, number]) => p.evaluate((sq) => (window as unknown as { __townGlide?: (to: readonly [number, number]) => void }).__townGlide?.(sq), to);
+const walk = (p: Page, to: readonly [number, number]) => p.evaluate((sq) => (window as unknown as { __townWalk?: (to: readonly [number, number]) => boolean }).__townWalk?.(sq) ?? false, to);
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -39,12 +46,43 @@ function watchErrors(page: Page) {
 const door = DUNGEON_PLACE!.door;
 // (`__townAt("dungeon")`: the west gate's tap point. Named here, not in helpers.ts's `TownThing`: a change to that file runs every spec.)
 const GATE = "dungeon" as TownThing;
+// The wall's own squares (its lot's row, which nobody walks), the door's column first. Looked at from the plaza, a square's middle there
+// lies behind the wall's front, so the point it's drawn at is on the wall.
+const WALL = [0, -1, 1, -2].map((d) => [door.c + d, door.r + 1] as const).filter(([c, r]) => onDungeonGate(c, r));
+
+/**
+ * A point on the gate's wall where a tap would open `card` now ("dungeon": the gate's card; null: none), on the page, with the town's
+ * frames held on the frame it was read from (`townTapPoint` with `hold`; the caller lets go: `townLetGo`). Null: no square of the wall
+ * drawn, clear and still within `waitMs` whose tap would do that. (A square with a pawn standing in front of it answers its card: the
+ * next square of the wall is tried.)
+ */
+async function wallPoint(page: Page, card: "dungeon" | null, waitMs: number): Promise<{ x: number; y: number } | null> {
+  for (const sq of WALL) {
+    const at = await townTapPoint(page, "square", sq, waitMs, true);
+    if (at) {
+      const would = await page.evaluate(([x, y]) => {
+        const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!.getBoundingClientRect();
+        return (window as unknown as { __townPick?: (x: number, y: number) => { card: string | null } | null }).__townPick?.(x - cv.left, y - cv.top)?.card ?? null;
+      }, [at.x, at.y] as const);
+      if (would === card) return at;
+    }
+    await townLetGo(page);
+    // (The view is still by now: the other squares are there or they aren't.)
+    waitMs = 3000;
+  }
+  return null;
+}
 
 test("the dungeon open: a tap on the west gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\", Enter greyed, \"Coming soon\"); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day&dungeon=1");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+
+  // The wall's squares, looked at from the plaza, are the gate's: a tap on one would open its card (the points the shut test taps).
+  await glide(page, [door.c, door.r]);
+  expect(await wallPoint(page, "dungeon", 20_000), "a square of the wall's row is drawn on the gate: a tap there would open its card").not.toBeNull();
+  await townLetGo(page);
 
   const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
   await tapInTown(page, GATE, 0, card, { glide: [door.c, door.r] });
@@ -59,7 +97,7 @@ test("the dungeon open: a tap on the west gate walks you to the square in front 
   // The card closes, and you walk off (the map's tap has somewhere to bring you back from).
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
-  expect(await townTap(page, "tap-square", [door.c, door.r - 4]), "a square down the plaza tapped").toBe(true);
+  expect(await walk(page, [door.c, door.r - 4]), "a way to a square down the plaza").toBe(true);
   await expect.poll(async () => (await you(page))[1], { message: "you walk off down the plaza", timeout: 15_000 }).toBeLessThan(door.r - 1);
   await expect.poll(() => moving(page), { timeout: 15_000 }).toBe(false);
 
@@ -88,9 +126,20 @@ test("the dungeon shut: the west gate is a wall as before (a tap on it opens no 
   await expect(page.locator(".tm-big [data-icon=dungeon]")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // The gate brought into view and tapped: you may walk toward it, and no card opens.
+  // The gate brought into view and its wall tapped (a quick tap on the frame its point was read from, as helpers.ts `townTap`): you may
+  // walk toward it, and no card opens.
   await glide(page, [door.c, door.r]);
-  expect(await townTap(page, GATE, 0, 20_000), "the gate drawn and tapped").toBe(true);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const at = await wallPoint(page, null, 20_000);
+    expect(at, "a square of the wall's row drawn, clear and still, a tap on which opens no card").not.toBeNull();
+    const ev = (type: "mousePressed" | "mouseReleased", buttons: number) =>
+      cdp.send("Input.dispatchMouseEvent", { type, x: Math.round(at!.x), y: Math.round(at!.y), button: "left", buttons, clickCount: 1, pointerType: "mouse" });
+    await Promise.all([ev("mousePressed", 1), ev("mouseReleased", 0)]);
+  } finally {
+    await townLetGo(page);
+    await cdp.detach().catch(() => undefined);
+  }
   // (A walk the tap starts, if any, has begun and ended; a card would be up from the tap on.)
   await page.waitForTimeout(500);
   await expect.poll(() => moving(page), { timeout: 30_000 }).toBe(false);
