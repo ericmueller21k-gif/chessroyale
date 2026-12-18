@@ -15,6 +15,7 @@ import { exitFor, exitMatch, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { LeftHow } from "@chessroyale/chess";
+import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
 import { FriendsLayer, HomeScreen } from "./screens/Home.tsx";
 import { QuestsLayer } from "./components/QuestsOverlay.tsx";
@@ -69,13 +70,14 @@ import { BotDuel, DuelQueue, NetDuel, savedDuelQueue, setRanked1v1Starter, start
 import { confirmLeaveSearch, keepInQueue, saveAwayLobby, savedAwayLobby, searchFoundAlert, searchSlots, setAwaySearch, type AwaySearch } from "./search.ts";
 import { chosenBotLevel } from "./components/BotLevelBox.tsx";
 import { clockShown } from "./clock-text.ts";
-import { measureSound } from "./sound.ts";
+import { measureSound, play } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
@@ -1844,7 +1846,7 @@ export function App() {
    * bots first, and a raid has 49 of them in the crowd with a boss matched to you. Boss alone: you against the boss
    * picked from the menu, at once.
    */
-  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; dungeon?: FightAsk; party?: readonly SoloBot[] } = {}) => {
+  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; dungeon?: FightAsk; party?: readonly SoloBot[]; /** Match challenges (Dec 18; docs/areas/match-challenges.md): three by a seed or by ids, in a boss battle alone. */ matchChallenges?: MatchChallengesOption; /** Told the challenges' result once, at the battle's end. */ onChallenges?: (r: ChallengeResult) => void } = {}) => {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
@@ -1873,14 +1875,18 @@ export function App() {
     const child = testParams().get("form") !== "adult" && testParams().get("phase") !== "2";
     // (`waiting`: a random boss, never the Hidden Boss.)
     const random = opts.waiting ? { bossId: "", bossHidden: false } : {};
+    // (Match challenges, Dec 18: the start's, or the test switch's `?challenges=`, in a boss battle alone (no party); the seed's pick fixed now.)
+    const asked = mode === "raid" && !fill && !opts.waiting && !opts.party?.length ? (opts.matchChallenges ?? challengesSwitch()) : null;
+    const challenges = asked ? { matchChallenges: challengeIds(asked) } : {};
     // (A token dungeon minion's fight: the stand-in boss at the minion's Maia rating, Boss alone's way of setting a difficulty.)
     const minion = opts.dungeon ? { bossId: opts.dungeon.bossId, bossHidden: false, bossDifficulty: 0, bossAloneMaia: opts.dungeon.maia } : {};
-    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random, ...minion };
+    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random, ...minion, ...challenges };
     // (Solo's party, the bots you brought on the Boss Battle screen (Eric, Dec 17): Boss alone's battle with them in it, a party's rules.
     // Never against the Hidden Boss, whose fight is Boss alone's: partyMayMeet.)
     const party = mode === "raid" && !opts.waiting && opts.party?.length && partyMayMeet(base.bossId) ? opts.party : null;
     const bots = fill || !!party;
     const m = new SoloMatch(engines, playerName(), party ? { ...base, ...soloPartySettings(party, base) } : base, practiceOn(), bots);
+    m.onChallenges = opts.onChallenges ?? null;
     // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)
     if (opts.waiting) {
       waitingBattles.add(m);
@@ -2045,6 +2051,8 @@ export function App() {
         return soloBoard(m);
       },
       () => maia.close(),
+      // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
+      { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
     );
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
@@ -2061,7 +2069,9 @@ export function App() {
     twoBoardsTest.current = true;
     const bank = Number(q.get("tbclock"));
     const inc = q.has("tbinc") ? Number(q.get("tbinc")) : TWO_BOARDS.clock.incrementSeconds;
-    startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}) });
+    // (`?challenges=`, as on a boss battle: the match's three, counted over both boards.)
+    const asked = challengesSwitch();
+    startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}), ...(asked ? { matchChallenges: asked } : {}) });
   }, [config]);
   /**
    * Leaving a two-board match's result: its caller's way out (onLeave), else home. `page`: a computer's side menu took you to a page of

@@ -199,12 +199,16 @@
     "packages/app/src/dungeon/holiday/abominable-snowman*"
   ],
   "areas": {
+    "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
+      "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
+      "specs": ["e2e/match-challenges.spec.ts"]
+    },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
       "specs": ["e2e/dungeon-tokens.spec.ts"]
     },
-    "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings; Eric's rule that every language fits the English box": {
-      "paths": ["packages/app/src/i18n/**"],
+    "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings, the Fit label; Eric's rule that a translation may run longer but never grows a box": {
+      "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx"],
       "specs": ["e2e/languages.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
@@ -555,6 +559,10 @@
         "packages/app/src/components/Timber.tsx"
       ],
       "specs": ["e2e/timber.spec.ts", "e2e/boss-smoke.spec.ts", "e2e/king-attack.spec.ts"]
+    },
+    "Sawyer's Woodshed (Dec 17: his room, Timber's lodge recolored, Chip on the workbench, his tape-measure intro and spinning blades' wipe)": {
+      "paths": ["e2e/sawyer-home.spec.ts", "packages/app/src/town/shops/sawyer-*.ts", "packages/app/src/town/shops/timber-art.ts", "packages/app/src/town/shops/timber-intro-art.ts", "packages/app/src/town/shops/intros/sawyer.ts"],
+      "specs": ["e2e/sawyer-home.spec.ts"]
     },
     "Folio (folio)": {
       "paths": [

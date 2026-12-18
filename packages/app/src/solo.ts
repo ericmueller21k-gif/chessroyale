@@ -1,4 +1,4 @@
-import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
+import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
@@ -8,7 +8,7 @@ import { playInPlace, resetBeats, setSuitAt, setFigureRun } from "./components/B
 import { resetBattleBanners } from "./battle-banners.ts";
 import { clearPremoves } from "./board/yours.ts";
 import { BLACKOUT, DARK_FORCED } from "./components/Hollow.tsx";
-import { play, warmSounds } from "./sound.ts";
+import { play, warmQuestSounds, warmSounds } from "./sound.ts";
 import { trackCamo } from "./camo.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { RoundProgress } from "./progress.ts";
@@ -28,6 +28,9 @@ import { gardenClock, setGardenSource } from "./garden-clock.ts";
 import { chunk } from "./stale.ts";
 import { type FloorPlay, type KeptGame, floorOutcome, leaveIsFree } from "./tower.ts";
 import type { SoloKeep } from "./solo-kept.ts";
+import { ChallengeTracker } from "./match-challenges.ts";
+// (The two-board match makes its one tracker with the game's code: App.tsx, startTwoBoards.)
+export { ChallengeTracker };
 
 export const HUMAN = "you";
 /** A solo match's result, as its result screen shows it (and SoloMatch.decided, from the moment it's known). */
@@ -166,6 +169,12 @@ export class SoloMatch implements GameView {
     // Against Hollow, Boss alone plays his ten bulbs instead of points (Eric, Nov 5: `hollowBulbs`, solo only).
     this.engines = engines.map((e) => whileOn(e, () => this.stopped));
     if (baseSettings.raid && !raidBots) this.baseSettings = { ...baseSettings, ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, ...(baseSettings.bossAloneClock ? bossClockSettings(baseSettings) : {}) };
+    // (Match challenges, Dec 18: a boss battle's three, named by its settings so a resumed battle keeps them.)
+    if (baseSettings.raid && baseSettings.matchChallenges?.length) {
+      this.challenges = new ChallengeTracker(baseSettings.matchChallenges);
+      // (Its sound loaded now, before a challenge is done: it plays on the move that does it.)
+      warmQuestSounds();
+    }
     // (The hippo gardener's seeds count by this page's visible time, not an earlier online match's server.)
     setGardenSource(null);
     // (A game on this device: a tester's ?bannerplus= counts.)
@@ -347,6 +356,7 @@ export class SoloMatch implements GameView {
     this.keepShown();
     if (this.stopped && !was) return;
     this.noteEnded();
+    this.readChallenges();
     this.listeners.forEach((l) => l());
   }
 
@@ -2597,7 +2607,53 @@ export class SoloMatch implements GameView {
     this.finish();
   }
 
+  // ---------------- Match challenges (match-challenges.ts; Eric, Dec 18) ----------------
+
+  /** This battle's three challenges and their progress (null: a battle without them). */
+  challenges: ChallengeTracker | null = null;
+  /** Told the challenges' result once, at the battle's end (the start's `onChallenges`: the dungeon's tokens). */
+  onChallenges: ((r: ChallengeResult) => void) | null = null;
+  /** A two-board match's board (shareChallenges): its slot in the match's one tracker, which the match ends, not the board. */
+  private challengeSlot: number | null = null;
+
+  /** One board of a two-board match: its moves count toward the match's challenges (`t`, shared by every board) in slot `i`. */
+  shareChallenges(t: ChallengeTracker, i: number) {
+    this.challenges = t;
+    this.challengeSlot = i;
+    warmQuestSounds();
+  }
+
+  /** The boss battle's board, as the challenges read it, and the side you play. */
+  private challengeBoard(): { board: BoardState; you: "w" | "b"; from: number } | null {
+    const boss = this.runner?.boss;
+    const id = this.runner?.state.boards[0];
+    const board = id === undefined ? undefined : this.runner.boards.get(id);
+    return boss && board ? { board, you: boss.crowdSide, from: boss.startPly ?? 0 } : null;
+  }
+
+  /** At every update: the moves played since the last, and a short sound for each challenge they complete. */
+  private readChallenges() {
+    const t = this.challenges;
+    const at = t && !t.result ? this.challengeBoard() : null;
+    if (!t || !at) return;
+    if (t.update(at.board.history, at.board.bases, at.from, at.you, Date.now(), this.challengeSlot ?? 0).length) play("questDone");
+  }
+
+  /** The battle's end: the challenges' verdict (a win-only one comes now) and what they earned, told once. */
+  private finishChallenges() {
+    const t = this.challenges;
+    const at = this.challengeBoard();
+    // (A two-board match's board: the match ends its challenges, once every board is done: TwoBoardMatch.)
+    if (!t || t.result || !at || this.challengeSlot !== null) return;
+    const had = t.doneAt.size;
+    t.update(at.board.history, at.board.bases, at.from, at.you);
+    const r = t.finish(this.runner.boss?.result === "crowd");
+    if (t.doneAt.size > had) play("questDone");
+    this.onChallenges?.(r);
+  }
+
   private finish() {
+    this.finishChallenges();
     // (A tower floor: its result, kept until the server takes it.)
     // (Boingo's towers on the floor, Dec 14: your taps for each, from his part of the side.)
     const stacks = this.runner.boss ? this.runner.sideBosses().flatMap((b) => (b.powers?.stacks ?? []).map((x) => x.taps ?? [])) : [];

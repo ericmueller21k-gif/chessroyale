@@ -1,5 +1,7 @@
 {
+  "common.back": "Voltar",
   "common.tryAgain": "Deu erro. Tente de novo.",
+  "common.soon": "Em breve",
 
   "menu.label": "Menu",
   "menu.home": "Início",
@@ -142,6 +144,9 @@
   "queue.exitLeave": "Sair e deixar a fila",
   "queue.inLine": "Na fila",
   "queue.seatSoon": "Você entra assim que abrir uma vaga",
+  "settings.themeDark": "Escuro",
+  "settings.music": "Música",
+  "settings.help": "AJUDA",
 
   "handbook.title": "Manual HunChess",
   "handbook.contents": "Índice",

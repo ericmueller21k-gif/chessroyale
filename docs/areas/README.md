@@ -8,6 +8,7 @@ and `docs/history/`.
 | --- | --- | --- |
 | Bosses and their powers (the template, each boss, the battle's rules, art and moments) | [bosses.md](bosses.md) | `god-king` (rules, screens), `characters` (art, sounds), `engine` (strength) |
 | The God King and the boss battle's presentation | [god-king.md](god-king.md) | `god-king` |
+| Match challenges: a boss battle's three challenges (one required, two bonus) that earn pieces; the kit the dungeons use | [match-challenges.md](match-challenges.md) | the director, `god-king` (screens) |
 | The match: Crowd, 50 v 50, the raid's flow, scoring and the cut (and frozen Classic) | [crowd.md](crowd.md) | the director |
 | The board every screen draws (taps, drags, animation, overlays' sizes, the pieces) | [board.md](board.md) | the director |
 | Squads: 8 squads of 4 in a bracket (Relay, Pairs, the team vote; tokens and blocks); the rules, the sim and the server | [squads.md](squads.md) | the director |
@@ -24,7 +25,7 @@ and `docs/history/`.
 | Events: the Weekly Cup (a free Saturday Swiss tournament, coin prizes, the secret chest; home's Events card and its pop-up) | [events.md](events.md) | the director, `hub` (card, pop-up), `fairplay` (prize hold) |
 | Accounts and sign-in | [accounts.md](accounts.md) | `hub` |
 | Chat: quick chat, lobby chat, global chat | [chat.md](chat.md) | `social` |
-| Languages: the strings, `t()`, the picker, and the rule that every language fits the English box | [languages.md](languages.md) | the director |
+| Languages: the strings, `t()`, the picker, and the rule that a translation may run longer but never grows a box | [languages.md](languages.md) | the director |
 | The shop, crates, the locker and the icon builder | [shop.md](shop.md) | `item-builder` |
 | Payments: buying coins (packs, purchases, earned-first spending, refunds; Stripe later) | [payments.md](payments.md) | the director |
 | Scoresheets: etchings on items, the Forge, counting at a match's end (part 1: no screens yet) | [scoresheets.md](scoresheets.md) | the director |

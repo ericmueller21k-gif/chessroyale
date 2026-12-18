@@ -56,19 +56,36 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **Presents** (`state.ts` `openPresent`) open when a move ends on them: tokens of a piece, or coal, a lost token, or a candy-cane trap
   (back two tiles along the way you came), by the weights in settings. The golden present shows "Inside is a boss crate." and grants
   nothing yet (the decision note says how it will).
-- **The camera** is locked close on your pawn (the town's street zoom step 3), and fog ends the view a few tiles away. There's no zoom.
+- **The camera** is locked on your pawn, looking north down the path, with the maze's own numbers (`DUNGEON_TOKENS.cam`: a phone's and
+  a computer's, blended by the box's shape as the town's are; Eric, Dec 18: "I don't think it should be kind of the same as the
+  desktop"). On a phone your pawn stands low (about 74% down), with about four tiles to each side and the far rows of a slide about
+  22 px apart; a computer sees wider. Fog ends the view (`fogNear` to `fogFar` tiles), the woods fading into a misty sky. There's no
+  zoom. While a token is picked, the camera eases to frame its tiles (`TokenWorld.frame`, worked out once a pick): of the spots up to
+  4 tiles sideways or 5 back, the one that shows the most glowing tiles inside the screen's safe box (clear of the line and the tray)
+  and not behind a tree, you always seen, the nearest on a tie. A tap within 26 px of a glowing tile's middle takes it (`TAP_SLACK`).
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
   framed on you, stopping at the maze's edges (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
   within 4 of every tile you walk are revealed. It paints only after a move, and only the tiles that changed; never in the frame loop.
-- **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`, unchanged) with the maze as a world (snow, path, ice, goal; the
-  woods only within two tiles of a path; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and
-  sight lines as ground marks. Your pawn and the minions are the town's sizes. Nothing is made a frame.
+- **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`; Dec 18: it drops a sprite past the fog and draws a `solid` one with no alpha test) with the maze as a world (the forest's shaded floor,
+  path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
+  marks. Your pawn and the minions are the town's sizes. Nothing is made a frame.
+- **The forest** (Eric, Dec 18: "bigger trees ... as tall as the eye can see ... it needs to look more like a forest"): a tree on every
+  woods tile within `DUNGEON_TOKENS.woods` (2) of a path, tall pixel spruces 6 to 8 tiles high (`art.ts` `spruce`), staggered rows
+  fading into the fog. A tree's height goes by how near a path is ahead of it in its column (`treeOf`; the camera always looks north):
+  right in front of a path a snow drift (or a candy cane), then a small pine, a low spruce and a middling one, so none hides a tile, a
+  minion or your pawn. The camera leaves out what stands more than 2.4 tiles behind its focus (`CUT_BACK`). The sprites go to the
+  engine nearest first.
+- **What the forest costs** (Dec 18, [2026-12-18-maze-fill.md](../decisions/2026-12-18-maze-fill.md)): the five tree pictures are on one
+  page; a tree is drawn as pieces of its picture (`art.ts` `piecesOf`, `world.ts` `drawnOf`): bands down the crown, each a solid middle
+  (no alpha test, so the GPU skips it where it's hidden) and two thin alpha-tested sides. A tree past the fog's end isn't drawn at all
+  (the engine). What the GPU pays is pixels, layer on layer: `__dungeonFill()` gives the forest's overdraw (screens of quads drawn,
+  `tested` and `solid`), and the e2e holds it at each view. About 29,000 triangles and 9 draw calls a frame.
 
 ## Settings
 
 `DUNGEON_TOKENS` in `packages/core/src/settings.ts`: starting tokens (null is unlimited, every piece's default for now; the limited
 counts are the commented line beside it, one change to switch on), lives, the presents' weights, the side boss's
-lowest Maia, the walk's and the minion's timings, the stand-in boss, the camera's zoom step, the fog and the minimap's reveal. Each
+lowest Maia, the walk's and the minion's timings, the stand-in boss, the camera (a phone's and a computer's), the fog, how deep the forest goes and the minimap's reveal. Each
 minion's Maia and sight are in the maze.
 
 ## Tests
@@ -76,15 +93,30 @@ minion's Maia and sight are in the maze.
 - `packages/app/test/dungeon-tokens.test.ts`: every piece's tiles, the four-way walk (staircase, L, ice), the stop rule for every piece,
   the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens (unlimited by default;
   switched on, they count down), lives, presents.
-- `e2e/dungeon-tokens.spec.ts` (phone and computer): every token 44 px or more and the tray on screen, tokens glow, a tap walks you
+- `e2e/dungeon-tokens.spec.ts` (phone and computer): every token 44 px or more and the tray on screen, the queen's tiles up the
+  corridor all on screen above the tray and at least 10 px apart, tokens glow, a tap walks you
   (the token stays ∞), the minimap paints once a move,
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back.
-- `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on.
+- `e2e/dungeon-tokens.spec.ts` also holds the forest's overdraw at the start, the queen picked and the first room: under 2.8 screens,
+  under 1.25 of it alpha-tested (main before Dec 18's fill work: 5.6, all alpha-tested).
+- `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on; and the GPU's
+  part: the frame rate at 2x pixels against the same maze with no trees (`?notrees`), over 0.4 (main: 0.23; since: 0.55).
 - `packages/app/test/dungeon-minion-sheets.test.ts`: each baked sheet is its minion's drawing today (a changed sprite fails until
   the bake is run again), every kind in the maze but the side boss has its own sheet, the frame clock, and which boss each minion fights.
-- Hooks: `__dungeonTokens()`, `__dungeonTile(c, r)`, `__dungeonMap()` (paints, tiles), `__dungeonFrames()`.
+- Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, and `cam`), `__dungeonTile(c, r)`, `__dungeonMap()` (paints,
+  tiles), `__dungeonFrames()`, `__dungeonFill()` (the forest's overdraw, the draw calls and triangles). `?notrees`: the maze with no
+  forest (a test switch).
 
 ## Lessons
 
 - A frame's time (`requestAnimationFrame`'s) can come a hair before a tap's `performance.now()`: an animation's progress is clamped at 0.
-- With the camera locked close, a phone shows about four tiles to each side: a slide's far tiles glow off screen and can't be tapped.
+- With the camera locked close, a phone shows about four tiles to each side: a room's far tiles glow off screen. The camera now eases to
+  frame what it can (above), but a slide across a whole room still takes two moves on a phone.
+- A low camera squeezes the far rows (Dec 18: 10 px apart at h 3.6 against 22 at h 7 with a longer lens): check a slide's far rows
+  stay a thumb apart when the camera changes (`e2e/dungeon-tokens.spec.ts`, the queen's tiles).
+- Tall trees cost a phone's GPU by how much screen they cover, layer on layer (each is alpha-tested, so the depth test can't skip the
+  ones behind). Measured in the container's software GPU on Dec 18: main's maze 17 fps, the forest at 10 rows deep 5, at 4 rows 6.4
+  (no trees: 22). Keep the woods shallow; `woods` is the knob.
+- The CPU's frame time never saw that (Dec 18): the @perf test passed while the GPU ran at 7 fps. A drawing change is checked by what
+  the GPU draws (`__dungeonFill`) and by the frame rate at 2x pixels against a bare maze, not by our part of a frame alone. Most of
+  the cost was trees past the fog, rasterized only to be discarded; the engine now drops them whole.

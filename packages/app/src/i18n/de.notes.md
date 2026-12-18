@@ -50,25 +50,23 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | sign in / sign out | anmelden / abmelden | |
 | account | Konto | |
 | theme (light/dark) | Stil | "Design" is one letter too long for THEME. |
-| Light / Dark / Match device | Hell / Dunkel / Wie Gerät | "Dunkel" waits for room: see below. |
+| Light / Dark / Match device | Hell / Dunkel / Wie Gerät | |
 | sound | Ton | |
 | Auto chess | Autoschach | |
 | fair play | Fairplay | |
 | cheater | Betrüger | |
 | ban | Sperre | |
 
-## Keys that don't fit
+## Once left out or reworded, now in (Dec 18)
 
-The core's checks allow no key more characters than its English, and no text wider on screen, so:
+Until Dec 18 the core's checks allowed no key more characters than its English. Eric's Dec 18 rule lets a translation run longer as long
+as no box grows (docs/rules/eric.md), so:
 
-- `common.back` (Back, 4): left out, so it shows "Back". The German word is "Zurück" (6), and no shorter one means the same. Fix: give
-  the back button room for 6 characters, or make it an arrow with "Zurück" as its label for screen readers.
-- `settings.themeDark` (Dark, 4): left out, so it shows "Dark" beside "Hell". The German word is "Dunkel" (6). Fix: let the three theme
-  buttons share one width (German's three, "Wie Gerät", "Hell" and "Dunkel", are shorter in total than English's), then add "Dunkel".
-- `queue.exit` (Exit, 27 px): left out, so it shows "Exit", which German players know from games. "Raus" (37 px), "Weg" and "Ende"
-  are all wider in this font. Fix: give the Exit button room for "Raus".
-- `settings.help` (HELP, 4): "INFO". "HILFE" is 5. INFO reads naturally above the Feedback link.
-- `settings.signedIn` (Signed in, 9): "Verbunden" ("connected"), above "Google · your email". "Angemeldet" is 10.
+- `common.back`: "Zurück" (the back arrow's screen-reader label).
+- `settings.themeDark`: "Dunkel", beside "Hell" and "Wie Gerät" (a `Fit` label: it gets a smaller font if it ever wouldn't fit).
+- `queue.exit`: "Verlassen", as German games label leaving a queue (a `Fit` label on the Exit button).
+- `settings.help`: "HILFE" (was "INFO").
+- `settings.signedIn`: "Angemeldet" (was "Verbunden").
 
 ## Checks
 

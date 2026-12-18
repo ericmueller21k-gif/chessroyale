@@ -76,13 +76,11 @@ Calls made:
   "Jugar con amigos" was 10 px wider there too, so the menu says "Con amigos".
 - **Shop & crates → Tienda.** "Tienda y cajas" is 14 against 13.
 
-## Keys left out (they show the English)
+## Once left out, now in (Dec 18)
 
-The core's unit check (`packages/app/test/i18n.test.ts`) fails any text with more characters than its English, and these one-word
-labels have no Spanish word that short. They're left out of `es.json` so the check stays green, which means a Spanish player sees
-the English word. Here is the Spanish for each, ready to add once the check allows it. Most fit the English box in pixels: on Dec 18
-I measured Settings at all 8 key sizes, and "Oscuro", "Música", "TABLERO" and "AYUDA" were no wider than "Dark", "Music", "BOARD" and
-"HELP".
+Until Dec 18 the core's unit check failed any text with more characters than its English, so these one-word labels showed the English.
+Eric's Dec 18 rule lets a translation run longer as long as no box grows (docs/rules/eric.md), and the screen check passes with them, so
+they're in:
 
 | Key | English | Spanish | Over |
 | --- | --- | --- | --- |
