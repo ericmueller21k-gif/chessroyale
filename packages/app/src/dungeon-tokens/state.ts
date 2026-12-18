@@ -46,7 +46,8 @@ export function loadRun(p: Place): Run {
     const raw = localStorage.getItem(storeKey(p));
     if (raw) {
       const r = JSON.parse(raw) as Run;
-      if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return { ...newRun(p), ...r };
+      // (The tiles round where you stand are always seen.)
+      if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal({ ...newRun(p), ...r }, p, r.at);
     }
   } catch {
     /* No storage, or a damaged entry: a new run. */
