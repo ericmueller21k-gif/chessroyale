@@ -66,7 +66,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
   before). Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone, or nobody scored one (or, in a
-  friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18). In a public match with the engine server set up, a job nobody could score unvouches nothing: it marks its players, who see the unaudited line (below). **One answer alone** (its partner past the
+  friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where the match's first reason (it keeps only that one) was a round or job nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18), and else the usual unvouched line. In a public match with the engine server set up, a job nobody could score unvouches nothing: it marks its players, who see the unaudited line (below). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
   goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
   it first by matching. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting) there's
@@ -75,9 +75,13 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). A judge that disconnects drops its jobs
   (`judgeGone`: another device is drawn while one is left). With nobody left to ask, a job waits out the windows of the devices that
   dropped it (`mayReturn`), and a judge past its window is still heard while the job is open, so a blip never settles a job as nobody
-  could (Dec 18, the review of #1508). Either is back on the job only while it's short of judges (`resendJudgeWork`, `judged`), or once
-  nobody else is on it (`settleTask` gives it to one that's here, in its old window). One whose place a replacement took stays off it, so
-  dropping and coming back draws nobody new (its round 2, S1: else a device could cycle until its partner was drawn beside it). **The audit** (Dec 3, issue 2):
+  could (Dec 18, the review of #1508). Either is back on the job only while it's short of judges: as it comes back or answers
+  (`resendJudgeWork`, `judged`), or once the job is short later where a drop draws nobody (`settleTask`'s `topUp` gives it to those here,
+  the latest window's end first, up to `want`, each in its old window; round 2's delta review, S-a: before, one back while the job was full
+  stayed idle once it was short but not empty, so its partner's answer was used alone and, during a rest, failed it closed for all). One
+  whose place a replacement took stays off it while the job is full, so dropping and coming back draws nobody new (its round 2, S1: else a
+  device could cycle until its partner was drawn beside it). A device benched, or at its `uncheckedJobs` limit, is never put back on a job
+  or heard on one it dropped (`mayJudge`, as for a draw; N-3). **The audit** (Dec 3, issue 2):
   in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
   of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
@@ -377,7 +381,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `packages/server/test/judges.test.ts`, `engine-server.test.ts` (a refused position never reaches the container, from
   any path; a legal one does, Chess960 too). (Engine tests run real Stockfish.)
 - The audits and lone checks: `judges-audit.test.ts` (its harness for k devices, with bystanders and the host scoring: `judges-ring.ts`,
-  for counting draws and marks, never a lie's points; `timed` gives people the real time to pick), `lobby-do-judges.test.ts` (through the
+  for counting draws and marks, never a lie's points; `timed` gives people the real time to pick; "the review of #1508": a job waiting
+  for devices that dropped it, those back topping it up, never a benched one), `lobby-do-judges.test.ts` (through the
   Durable Object: a spent budget is a refusal and its audit queued for a replay in D1, a D1 error a rest and its audit owed, audits due
   once the server is set up, an audit over 8 moves searched in groups), `judge-replays.test.ts` (verify after: the queue, a replay alike
   and one that strikes, a lone answer's, a host that's behind striking no one, the residents' loop, its Stockfish the Dockerfile's;

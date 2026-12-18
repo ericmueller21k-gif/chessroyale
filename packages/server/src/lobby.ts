@@ -4201,6 +4201,11 @@ export class LobbyCore {
     return (this.r.judges?.devices[id]?.strikes ?? 0) >= this.jcfg.strikes;
   }
 
+  /** A device may be given a job: not benched, and its account not at JUDGES.uncheckedJobs jobs unchecked this match (JudgesRecord.unchecked). */
+  private mayJudge(id: string): boolean {
+    return !this.benched(id) && (this.r.judges?.unchecked?.[this.r.accounts?.[id] ?? id] ?? 0) < this.jcfg.uncheckedJobs;
+  }
+
   /**
    * The host's scores will be re-checked on the engine server (lobby-do.ts, as they come in), so it's told to skip its own re-check
    * (`serverRecheck`): never for a lobby of residents alone, whose scores the server never re-checks (residentsOnly).
@@ -4253,7 +4258,7 @@ export class LobbyCore {
     const devices = this.r.judges?.devices ?? {};
     // (`owner`: the account, so no two judges of a job are one person's; one seat per account makes it so already.)
     return this.r.humans
-      .filter((h) => h.connected && devices[h.id] && !this.benched(h.id) && (this.r.judges?.unchecked?.[this.r.accounts?.[h.id] ?? h.id] ?? 0) < this.jcfg.uncheckedJobs)
+      .filter((h) => h.connected && devices[h.id] && this.mayJudge(h.id))
       .map((h) => ({ id: h.id, nps: measuredNps(devices[h.id], this.jcfg), owner: this.r.accounts?.[h.id] ?? h.id, kind: h.device }));
   }
 
@@ -4521,12 +4526,31 @@ export class LobbyCore {
 
   /**
    * Devices given a job that dropped it by disconnecting and can still answer it: in the match, with time left in their window (`sent` +
-   * SCORE_TIMEOUT_MS). The job isn't settled as nobody could while one is (settleTask; armJudgeTimer). One back is on it again while the
-   * job is short of judges (resendJudgeWork), else once nobody else is left on it (settleTask). Before, both judges of a two-device ring
-   * blipping for a second failed it closed for both at once, and a mass close did so for nearly everyone (the review of #1508, 1).
+   * SCORE_TIMEOUT_MS), and still allowed jobs (mayJudge). The job isn't settled as nobody could while one is (settleTask; armJudgeTimer).
+   * One back is on it again whenever the job is short of judges: as it comes back (resendJudgeWork), or once the job is short later
+   * (settleTask's topUp). Before, both judges of a two-device ring blipping for a second failed it closed for both at once, and a mass
+   * close did so for nearly everyone (the review of #1508, 1). (Not a benched device, nor one at its unchecked jobs' limit: none is ever
+   * drawn for a job, so neither is put back on one, where it could be its only judge. Round 2's delta review, N-3.)
    */
   private mayReturn(t: JudgeTask, now = this.io.now()): string[] {
-    return [...new Set(t.tried)].filter((j) => j !== t.refereeBy && !t.judges.includes(j) && !(j in t.reports) && !!this.human(j) && now < (t.sent[j] ?? t.sentAt) + SCORE_TIMEOUT_MS);
+    return [...new Set(t.tried)].filter((j) => j !== t.refereeBy && !t.judges.includes(j) && !(j in t.reports) && !!this.human(j) && this.mayJudge(j) && now < (t.sent[j] ?? t.sentAt) + SCORE_TIMEOUT_MS);
+  }
+
+  /**
+   * A job short of judges goes to the devices back that dropped it (mayReturn, connected), up to `want`, the latest window's end first, each
+   * in the window it had (`sent` stands). settleTask calls it where a drop draws nobody: replaceJudge has been tried first (judgeGone,
+   * judgeTick, an answer that doesn't hold together) or isn't by design (someone has answered), so it never brings back the cycle of
+   * round 2's S1. (Before, one back while the job was full stayed idle once it was short but not empty: its partner's answer was used
+   * alone, and during the engine server's rest that failed it closed for every device given the job, the honest one back included.
+   * Round 2's delta review, S-a.)
+   */
+  private topUp(t: JudgeTask, now: number) {
+    const back = this.mayReturn(t, now).filter((j) => this.human(j)?.connected);
+    back.sort((x, y) => (t.sent[y] ?? t.sentAt) - (t.sent[x] ?? t.sentAt));
+    for (const j of back.slice(0, Math.max(0, t.want - t.judges.length))) {
+      t.judges.push(j);
+      this.io.send(j, { t: "judge", key: this.r.round?.key ?? "", jobs: [t.job] });
+    }
   }
 
   /** A strike: benched at JUDGES.strikes, and each goes on the account's fair-play record with the match's results (`why`). */
@@ -4553,8 +4577,9 @@ export class LobbyCore {
     const t = this.r.judges?.tasks?.[id];
     // (A judge past its window (judgeTick) is still heard while the job is open and short of judges, back on it: an honest answer a moment
     // late counts. Never the third device of a dispute, whose answer is a second opinion, nor one whose place a replacement took
-    // (resendJudgeWork). The review of #1508, 1; round 2, S1.)
-    const back = !!t && !t.judges.includes(playerId) && t.tried.includes(playerId) && playerId !== t.refereeBy && t.judges.length < t.want;
+    // (resendJudgeWork), nor one benched or at its unchecked jobs' limit since (mayJudge: round 2's delta review, N-3). The review of #1508,
+    // 1; round 2, S1.)
+    const back = !!t && !t.judges.includes(playerId) && t.tried.includes(playerId) && playerId !== t.refereeBy && t.judges.length < t.want && this.mayJudge(playerId);
     // (While the engine server checks the other judge's answer alone, this one's can still settle the job: settleTask.)
     if (this.r.phase !== "scoring" || this.r.round?.key !== key || !t || t.done || (t.server && t.server.kind !== "lone") || !(t.judges.includes(playerId) || back) || playerId in t.reports) return;
     if (back) t.judges.push(playerId);
@@ -4584,7 +4609,6 @@ export class LobbyCore {
     if (t.done) return;
     const now = this.io.now();
     const valid = t.judges.filter((j) => t.boards[j]);
-    const pending = t.judges.filter((j) => !(j in t.reports));
     // (The engine server checking one answer alone: the other's, come meanwhile, settles it as two answers do. Its answer is then ignored.)
     if (t.server && (t.server.kind !== "lone" || valid.length < 2)) return;
     t.server = undefined;
@@ -4603,6 +4627,10 @@ export class LobbyCore {
       console.log(`judges disagree: ${this.r.code} job ${t.job.id} (${a} v ${b}), worst difference ${(diff * 100).toFixed(1)} points`);
       return this.dispute(t, a, b);
     }
+    // (Short of judges where a drop draws nobody: the devices back that dropped it are on it again before anything is decided. Round 2's
+    // delta review, S-a.)
+    if (t.judges.length < t.want) this.topUp(t, now);
+    const pending = t.judges.filter((j) => !(j in t.reports));
     // (A device with a strike is never trusted alone while its partner is still searching: the job waits for both,
     // up to the usual deadline.)
     const trusted = valid.length === 1 && !(this.jr.devices[valid[0]!]?.strikes ?? 0);
@@ -4639,17 +4667,9 @@ export class LobbyCore {
       return;
     }
     if (!valid.length && !pending.length && !this.replaceJudge(t)) {
-      // (A device that dropped it by disconnecting can still come back in its window: the job waits (mayReturn). One already back, which
-      // came while the job had its judges (resendJudgeWork), gets it again now, in its old window (`sent` stands). The review of #1508, 1;
-      // round 2, S1.)
-      const may = this.mayReturn(t, now);
-      if (may.length) {
-        for (const j of may.filter((x) => this.human(x)?.connected).slice(0, t.want - t.judges.length)) {
-          t.judges.push(j);
-          this.io.send(j, { t: "judge", key: this.r.round?.key ?? "", jobs: [t.job] });
-        }
-        return;
-      }
+      // (A device that dropped it by disconnecting can still come back in its window: the job waits (mayReturn). Those back are on it
+      // already (topUp, above). The review of #1508, 1; round 2, S1.)
+      if (this.mayReturn(t, now).length) return;
       // Nobody left who can score it: every pick counts the same, as when no host could.
       console.log(`judges: nobody could score job ${t.job.id} in ${this.r.code}`);
       this.jr.stats.fallback++;
