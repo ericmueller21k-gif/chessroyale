@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## Dec 18 01:10Z
+- Eric on the sleigh: always red; the runners and the gold accents take the rolled color. Brief notes/briefs/sleigh-colors.md (item-builder, Opus high, on #1500). Starts when one of the two high helpers (#1491 layout, #1503 fix) finishes; then the Claus delta re-review covers it too.
+- Merged #1479 (Crowd layout at 900x700/tablet/big), 0 flaky.
+
 ## Dec 18 01:05Z
 - Eric OK'd #1502 (sharp-pawn guard test reads one held frame): merge on its green, 0 flaky.
 - Eric: two-board layout stacked on phones, side by side on wider (he told Duet; best of its proposals). Sent to the #1503 fix helper with a focused check and a new key-size sheet.
