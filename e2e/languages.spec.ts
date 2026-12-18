@@ -84,7 +84,9 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
 test("every language fits the English box, on every translated screen at every key size (Eric, Dec 17: docs/rules/eric.md) @phone-only", async ({ browser }) => {
   test.skip(LANGS.length === 0, "no language but English yet");
   test.setTimeout(60_000 + LANGS.length * SCREENS.length * KEY_SIZES.length * 8_000);
-  const misses: string[] = [];
+  // (One line per text that doesn't fit, with the sizes where it doesn't: a language's file is fixed text by text.)
+  const misses = new Map<string, string[]>();
+  const miss = (what: string, size: string) => misses.set(what, [...(misses.get(what) ?? []), size]);
   for (const screen of SCREENS) {
     for (const size of KEY_SIZES) {
       const english = await boxes(browser, size, screen, "en");
@@ -94,11 +96,13 @@ test("every language fits the English box, on every translated screen at every k
         expect(theirs.map((b) => b.path), `${where}: the same elements as English`).toEqual(english.map((b) => b.path));
         theirs.forEach((b, i) => {
           const en = english[i]!;
-          if (b.w > en.w + SLACK || b.h > en.h + SLACK) misses.push(`${where}: "${b.text}" is ${Math.round(b.w)} × ${Math.round(b.h)}, English "${en.text}" ${Math.round(en.w)} × ${Math.round(en.h)}`);
-          if (b.spills && !en.spills) misses.push(`${where}: "${b.text}" spills out of its box`);
+          const text = `${lang} ${screen.path}: "${b.text}" (English "${en.text}")`;
+          if (b.w > en.w + SLACK) miss(`${text} is wider`, `${size.name} ${Math.round(b.w)} > ${Math.round(en.w)} px`);
+          if (b.h > en.h + SLACK) miss(`${text} is taller (it wrapped, or its font's lines are taller)`, `${size.name} ${Math.round(b.h)} > ${Math.round(en.h)} px`);
+          if (b.spills && !en.spills) miss(`${text} spills out of its box`, size.name);
         });
       }
     }
   }
-  expect(misses, "a translation took more room than its English: reword it to fit (packages/app/src/i18n/README.md)").toEqual([]);
+  expect([...misses].map(([what, sizes]) => `${what}: ${sizes.join(", ")}`), "a translation took more room than its English: reword it to fit (packages/app/src/i18n/README.md)").toEqual([]);
 });
