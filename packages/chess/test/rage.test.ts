@@ -41,7 +41,7 @@ const RUY = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "
 const opening = (moves: string[]): Opening => ({ id: "o", eco: "", name: "Test", family: "Test", unusual: false, moves, namedPlies: moves.length, expected: { [moves.length]: 0.52 } });
 
 /** Each boss's ultimate and the moment that shows it has come. */
-const ULTIMATES = { gingerbread: "blizzard", clown: "funhouse", grex: "candle", hollow: "lightsout", bigboy: "bounce", sawyer: "boardsaw", pig: "showdown" } as const;
+const ULTIMATES = { gingerbread: "blizzard", clown: "funhouse", grex: "candle", hollow: "lightsout", bigboy: "bounce", sawyer: "boardsaw", pig: "showdown", santa: "sleigh" } as const;
 
 describe("every boss's ultimate, again and again (Wrangler's once)", () => {
   for (const [id, ult] of Object.entries(ULTIMATES)) {
@@ -72,6 +72,7 @@ describe("every boss's ultimate, again and again (Wrangler's once)", () => {
             landDue(r, "lightsout", {});
           }
           if (dueKind(r) === "bounce") await playDue(r, "bounce");
+          if (dueKind(r) === "sleigh") await playDue(r, "sleigh");
           look();
           await r.playBoss();
           look();

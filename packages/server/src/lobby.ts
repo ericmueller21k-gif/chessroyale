@@ -1022,6 +1022,11 @@ const hoopsAsk = (runner: MatchRunner): { hoops?: HoopsAsk } => {
   const hoops = runner.hoopsAsk();
   return hoops ? { hoops } : {};
 };
+/**
+ * The time a step's own search may take on the host, on top of the boss timeout, as `hoopsMs` is for a move's extras: Santa's Sleigh
+ * Ride searches for up to `santa.rideTimeMs` (its whole search's deadline), so a slow host's answer never comes near the timeout.
+ */
+const stepSearchMs = (kind: string): number => (kind === "sleigh" ? BOSS_POWERS.santa.rideTimeMs : 0);
 const hoopsMs = (runner: MatchRunner | null): number => (runner?.hoopsAsk() ? BOSS_POWERS.hoopsTimeMs : 0) + (runner?.creaseAsk() ? BOSS_POWERS.creaseTimeMs : 0) + (runner?.stormAsk() ? BOSS_POWERS.stranger.stormTimeMs : 0);
 
 /** Folio's Crease for the host to pick after its move (the boss request's `crease`), or nothing (hoopsMs gives the host its time too). */
@@ -3160,7 +3165,7 @@ export class LobbyCore {
     if (!host && this.r.humans.some((h) => h.connected)) return this.noEngine();
     this.setHost(host);
     this.askBoss(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
+    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS + stepSearchMs(due.kind));
   }
 
   /** The request's step for the step due: whose, its kind, his sheet's ask (worked out now, the same in every request of it), the pass guard. */
@@ -3250,7 +3255,8 @@ export class LobbyCore {
         return;
       }
       this.sendBossRequest(next);
-      this.setTimer("bossTimeout", this.io.now() + bossTimeoutMs(this.bossAsks()) + hoopsMs(this.runner));
+      // (A step asked again of the next host: its own search time too, as the first host had: requestStep.)
+      this.setTimer("bossTimeout", this.io.now() + bossTimeoutMs(this.bossAsks()) + hoopsMs(this.runner) + (this.r.step ? stepSearchMs(this.r.step.kind) : 0));
       return;
     }
     // (The Hidden Boss with no engine server set up (local runs, the e2e suite, staging): the server's quick move, never a random one,

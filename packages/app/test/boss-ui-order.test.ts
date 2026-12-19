@@ -34,7 +34,8 @@ describe("the bosses' screens, in order: who wins a shown board", () => {
   it("the bosses that show a board, in the old chain's order (Chandy's and the Stranger's under everyone's; the Saw Swap at Sawyer's place, Nov 29; Boingo's tower's piece at his, Dec 14)", () => {
     const ids = [...everyBossUi()].map((u) => u.id);
     expect(ids.slice(0, 9)).toEqual(["chandy", "stranger", "gingerbread", "clown", "grex", "hollow", "bigboy", "sawyer", "pig"]);
-    expect([...everyBossUi()].filter((u) => u.shownBoard).map((u) => u.id)).toEqual(["chandy", "stranger", "clown", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "gardener", "folio", "timber", "zebra", "birdie", "dash"]);
+    expect([...everyBossUi()].filter((u) => u.shownBoard).map((u) => u.id)).toEqual(["chandy", "stranger", "clown", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "gardener", "folio", "timber", "zebra", "birdie", "dash", "santa"]);
+    // (Santa's Sleigh Ride, Dec 18: the dungeon's boss, never on a floor with another, so his board comes after everyone's.)
     // (The jolts' order: Big Boy's bounce, then Sawyer's board saw, then Alfil's Slam.)
     expect([...everyBossUi()].filter((u) => u.jolt).map((u) => u.id)).toEqual(["bigboy", "sawyer", "alfil"]);
   });

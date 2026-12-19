@@ -92,6 +92,8 @@ interface Pose {
   tail?: number;
   /** His hat slipped down over his eyes (px): beaten. */
   hatDrop?: number;
+  /** Seated in his sleigh, both mittens out in front on the reins: no legs (the sleigh's wall hides them). */
+  drive?: boolean;
 }
 
 /** A canvas of a frame, back to front: outlined unless it says not, and named when a test needs to find it. */
@@ -185,7 +187,7 @@ function draw(p: Pose): Piece[] {
 
   // His legs, cuffs and boots.
   const legs = K.cv();
-  for (const lx of [FX - 9, FX + 9]) {
+  for (const lx of p.drive ? [] : [FX - 9, FX + 9]) {
     K.box(legs, lx - 5, FY - 17, lx + 5, FY - 10, lx < FX ? "d" : "r");
     ovalAt(legs, lx + 2, FY - 4.5, 8.5, 4.6, (u, v) => (v < -0.35 && u < 0.2 ? "B" : "b"));
     K.box(legs, lx - 6, FY - 8, lx + 9, FY - 1, "b");
@@ -194,8 +196,15 @@ function draw(p: Pose): Piece[] {
     K.box(legs, lx - 6, FY - 9, lx + 6, FY - 9, "s");
     K.put(legs, lx - 6, FY - 12, "W");
   }
-  out.push(legs);
+  if (!p.drive) out.push(legs);
 
+  if (p.drive) {
+    const farD = K.cv();
+    limb(farD, FX + 10, cy - 13, FX + 26, cy - 13, 5, lit("r", "d", "D"));
+    K.box(farD, FX + 29, cy - 18, FX + 31, cy - 9, "s");
+    K.oval(farD, FX + 35, cy - 14, 4.4, 4.2, lit("m", "u", "u"));
+    out.push(farD);
+  }
   // His body: the round red coat, fur down its front (toward our right, where he faces) and round its hem, the belt across it.
   const body = K.cv();
   ovalAt(body, FX, cy, rx, ry, (u, v, x, y) => {
@@ -213,7 +222,9 @@ function draw(p: Pose): Piece[] {
 
   // His far arm (toward our left): bent up, its mitten on the bag's neck at his shoulder; with the bag down, on the bag's lip.
   const far = K.cv();
-  if (front) {
+  if (p.drive) {
+    // (drawn before the body)
+  } else if (front) {
     limb(far, FX - 20, cy - 8, FX - 22, cy + 4, 5.2, lit("r", "d", "D"));
     K.box(far, FX - 27, cy + 8, FX - 18, cy + 10, "w");
     K.oval(far, FX - 23, cy + 14, 4.6, 4.4, lit("M", "m", "u"));
@@ -292,7 +303,13 @@ function draw(p: Pose): Piece[] {
   const sx = FX + 19;
   const sy = cy - 9;
   const sleeve = lit("R", "r", "d");
-  if (p.arm === "in") {
+  if (p.drive) {
+    const [ax, ay] = [sx + 9, sy + 1];
+    limb(near, sx, sy, ax, ay, 5.4, sleeve);
+    K.box(near, ax + 3, ay - 6, ax + 5, ay + 4, "w");
+    K.box(near, ax + 5, ay - 6, ax + 5, ay + 4, "s");
+    K.oval(near, ax + 9, ay - 1, 4.8, 4.6, lit("M", "m", "u"));
+  } else if (p.arm === "in") {
     limb(near, sx, sy, FX + 31, FY - 36, 5.4, sleeve);
     K.box(near, FX + 27, FY - 35, FX + 36, FY - 33, "w");
   } else if (p.arm === "up" || p.arm === "throw") {
@@ -409,7 +426,7 @@ export const SANTA: Character = {
   parts: K.parts,
   // (Drawn in a match as a boss is: the page draws no ground shadow under him. sprite.ts `boss`.)
   boss: true,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, missingKnight: missing("knight"), missingBishop: missing("bishop") },
+  anims: { drive: loop(() => [f({ drive: true, mouth: "open", eyes: "happy", tail: 2 }, 200), f({ drive: true, bob: 1, tail: 0 }, 200)]), idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, missingKnight: missing("knight"), missingBishop: missing("bishop") },
 };
 
 /** The part of him a portrait shows (his face, beard and hat), in frame pixels. */

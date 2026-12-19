@@ -1,4 +1,4 @@
-import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SantaHats, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
+import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, RideResult, SantaHats, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook, TowerItemPlay } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
@@ -577,6 +577,8 @@ export interface NetBossPowers {
    * now (null: that pawn is gone, or its hat is). While both stand, `allowed` leaves out every capture of his nice pawn.
    */
   santa?: SantaHats | null;
+  /** Santa's Ultimate Sleigh Ride (missing for other bosses and from older servers): what his last ride did, once it has (bosses/santa.ts). */
+  ride?: RideResult | null;
   /** Chandy: his locks (each with its turns left), the rifle's upgrades and unlocked moves, his move meter, this turn's effects, the queen lock's aim and shot, Dodge (online, what has been seen of it: dodgeSeen). */
   chandy?: ChandyView | null;
   /**

@@ -6,8 +6,8 @@
  * loses.
  *
  * Every line fits the boss bar's bubble in two rows on a small phone (packages/app/test/boss-bar-lines.test.ts), and every moment has
- * at least three (docs/rules/eric.md, "Every boss moment has several lines"). He has no powers yet, so no power or ultimate lines:
- * those come with each power's own change. `kingAttack` is what he says as he lands by the king for his attack
+ * at least three (docs/rules/eric.md, "Every boss moment has several lines"). `ultimateWarn` is his Ultimate Sleigh Ride coming
+ * (his meter full), `ultimate` what he says as he takes the reins. His naughty and nice pawns have no moment of their own, so no line. `kingAttack` is what he says as he lands by the king for his attack
  * (components/KingAttack.tsx), every time.
  */
 import type { Beat } from "../../characters/boss-beats.ts";
@@ -25,6 +25,8 @@ export const SANTA_LINES: Partial<Record<Beat, readonly string[]>> = {
   victory: ["Merry Christmas to me!", "Ho, ho, ho! Try again!", "Better luck next year!"],
   strike: ["A present for your king!", "Special delivery!", "Ho, ho! That one landed!"],
   kingAttack: ["Presents for the king!", "One for you, and one more!", "I brought plenty for you!"],
+  ultimateWarn: ["I hear sleigh bells!", "My reindeer are ready.", "Who wants a sleigh ride?"],
+  ultimate: ["All aboard my sleigh!", "Hold on tight, friends!", "Giddy-up! Ho, ho, ho!", "Up and away we go!"],
 };
 
 /**
@@ -44,6 +46,8 @@ export const SANTA_CHANCE: Partial<Record<Beat, number>> = {
   victory: 1,
   strike: 0.8,
   kingAttack: 1,
+  ultimateWarn: 1,
+  ultimate: 1,
 };
 
 /** What he says as you walk on after his match, by his roster id (boss-select.ts GOODBYE_LINES keeps the same rule: under 60 characters). */
