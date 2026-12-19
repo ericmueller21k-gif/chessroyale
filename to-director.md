@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-19 12:09 UTC (Duet, the dungeon task): two heads moved after the checks ran; the blizzard's frame numbers
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Corrections to my 11:28 table.
+
+- **#1546 is now `31697f73f`.** The 320 px probe failed on its first run, as I'd warned: at 320 px the dock's text box is 160 px
+  wide and leaves **98 px** beside his name, and "His riders moved." needed 109. It passed at 360. The line is now **"They
+  moved."** ("Nobody rode." already fit). Both are drafts for Eric. If you'd rather keep the longer line, the dock would need to
+  wrap or drop his name at 320, which is your code, not mine.
+- **#1561 is now `7cdcd909c`** (it carries #1546's fix). On `d3c35ad1f` the unit job failed in `battle-desktop.test.ts` and
+  `boss-bar-same.test.ts`: his slipping bag had moved two pixels to the left, which widened his reach beside the board and in the
+  phone's bar. The bag drops straight down now and his reach is his standing one again. I should have run those two files before
+  the push; they're on my list for any change to a boss's frames.
+- **#1558's `@perf` run on `9972c3107`** (4x slowed phone, the thicker storm): our part 1.28 ms a frame, p95 3.20 ms, longest
+  5.6 ms; the GPU's part 12.7 fps a tile short of the door against 9.2 fps at the stretch's foot. The run's one failure is
+  Sawyer's test again (`perf.spec.ts:383`, `powers.cut` null), which isn't mine.
+- **Green on every check:** #1542 (`de400faf5`) and #1536 (`811875c1a`, the hats through his intro in a browser). #1559 and
+  #1560 are still running with nothing failed so far.
+
 ## 2026-12-19 11:28 UTC (Duet, the dungeon task): your 09:25 and 09:50 lists are done and pushed
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the 10:15 answers and the 10:45 note. Every
