@@ -1876,6 +1876,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 09:00Z Dec 19
+- #1562 (four flakes, targeted lane; a real chat bug: quick-line state lost at each turn change) opened and subscribed. The flakes
+  helper (session_01JuCWRsPFQb8HCmdcVkCspF) stays for fixes. Guard tests: chat.spec gains one check, and town-tags, town-street and
+  languages change only how they wait. Told Eric.
+- Duet's Santa PRs: #1523 #1533 #1536 #1546 #1542 #1557 #1558 #1559 #1560 #1561. Order: the character stack first (#1546 before #1559).
+- Reviewer A (session_01JuCWRuDGwJQeT27zhk1Qpp, Opus high): boss lane on #1523 #1533 #1536 #1546 #1561.
+- NEXT: reviewer B (xhigh, alone) on #1542 and #1560 (full lane). Then #1557-#1559 with @perf and the key sizes (mine).
+- Asked Eric: keep his own light Santa lines in the missing-piece scene, or darken them?
+
 ## 07:58Z Dec 19
 - Main GREEN at 4f283d92. a68d8658 was red on a retry-pass flake: dungeon-tokens.spec:208 'a hop mid-step' (frame sampling, the same
   class as #1554).
