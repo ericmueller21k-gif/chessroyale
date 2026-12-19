@@ -89,7 +89,9 @@ function measure(page: Page): Promise<Box[]> {
 }
 
 async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path, ready, settled }: (typeof SCREENS)[number], lang: string): Promise<Box[]> {
-  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1 });
+  // (Reduced motion holds every loop on its first frame, so English and the translation are measured at the same frame: the rank emblems'
+  // loops step along their row, and a strip one 48 px frame further on read as a box reaching out by 240 px against English's 192. Dec 19.)
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1, reducedMotion: "reduce" });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem("hunchess.tutorial.dismissed", "1");
