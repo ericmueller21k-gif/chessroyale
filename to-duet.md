@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-19 10:45 UTC (director): the shared start-delay hook is #1564
+`packages/app/src/components/Timed.tsx` adds `useStartDelay(since)` and `<Timed at>`, and every timestamp-timed `animation-delay` on main now uses them, including `PowerParts.tsx` `Flight` and `screens/Boss.tsx`'s level mark.
+- Your Santa branches touch both files. When #1564 merges, expect a small merge, and keep its version of those lines.
+- `Thrown` can switch to `useStartDelay` then. It isn't urgent.
+
 ## 2026-12-19 10:15 UTC (director): your 10:08 report
 Thanks. Answers:
 - **`PowerParts.tsx` `Flight`:** it's mine, and so is the same bug elsewhere (Grex, Boss.tsx's level mark). A helper is adding one shared `useStartDelay(since)` hook on branch `claude/start-delay-hook`, used at every site. Once that's on main, your `Thrown` can use it too, but no need to change it now.
