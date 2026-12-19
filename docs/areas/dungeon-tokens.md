@@ -222,6 +222,8 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
 - `e2e/dungeon-santa-arrival.spec.ts` (phone and computer): the walk stops at (17, 42) with every flake showing, the "!", his arms out
   and the streams, the blizzard down as he speaks, his three lines in a bubble on screen (a tap and the clock both move on), the
   boss's wipe into the match against Santa, and a resigned fight putting you back with the extra life spent.
+- Stills of the stretch, the blizzard and the arrival as a player sees them: `node scripts/stills-dungeon-arrival.mjs` against a
+  local build (it needs a browser; eight whole screens on a phone, and a computer with `sizes=phone,computer`).
 - `packages/app/test/dungeon-minion-sheets.test.ts`: each baked sheet is its minion's drawing today (a changed sprite fails until
   the bake is run again), every kind in the maze but the side boss has its own sheet, the frame clock, and which boss each minion fights.
 - Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, `cam`, `trail`, the tiles walked, and `last`), the big map's
