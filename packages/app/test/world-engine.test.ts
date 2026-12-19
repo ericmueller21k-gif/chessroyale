@@ -141,6 +141,12 @@ describe("the world engine: blocks", () => {
     expect(sprites.map((m) => [m.cx, m.cy, m.size, m.position.length / 12])).toEqual([[0, 0, 32, 2], [1, 1, 32, 1], [2, 0, 32, 1]]);
   });
 
+  it("a sprite marked solid (a maze tree's middle, Dec 18) goes to its own mesh, drawn with no alpha test, and never to the soft pass", () => {
+    const sprite = (x: number, solid?: boolean) => ({ x, y: 3, w: 1, h: 2, ax: 0.5, ay: 1, pic: PIC, ...(solid ? { solid } : {}) });
+    const ms = meshes({ ...world([]), sprites: [sprite(1, true), sprite(2, true), sprite(3)] }, PAGES);
+    expect(ms.map((m) => [m.kind, m.position.length / 12]).sort()).toEqual([["soft", 1], ["solid", 2], ["sprite", 1]]);
+  });
+
   it("a moving picture: its rectangle's four corners get each frame's texture points, and nothing else of the mesh changes", () => {
     const second: Pic = { page: 0, x: 64, y: 128, w: 64, h: 64 };
     const a = box("a", 0, 0, 2, 2, 2);

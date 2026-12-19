@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { devices, expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { ITEM_DEFS, RECLUSE_PHASE2, TRACKERS, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
@@ -1173,10 +1173,11 @@ test("the 1 v 1's scoresheet pops on a slow phone (Dec 17): a move read and both
  * walking, the glowing tiles pulsing, the minions' sight lines, and the minimap (painted only after a move). Our part of a frame (the
  * scene worked out and the engine's draw) stays within budget, and nothing is made a frame.
  */
-test("the token maze on a slow phone: moves, glowing tiles, the minions' lines and the minimap stay within budget (Dec 18)", { tag: "@perf" }, async ({ page }) => {
+test("the token maze on a slow phone: moves, glowing tiles, the minions' lines and the minimap stay within budget (Dec 18)", { tag: "@perf" }, async ({ page, browser }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
-  await page.goto("/dungeon-tokens");
+  // (Any piece, whatever the roll: `?allpieces`, a test switch.)
+  await page.goto("/dungeon-tokens?allpieces");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
@@ -1186,12 +1187,16 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   await page.waitForTimeout(1000);
   await page.evaluate(() => (window as unknown as W).__dungeonFrames(true));
   // (Up the corridor a tile at a time with the pawn, then slides, a staircase and a knight's L: each with its token's tiles glowing first.)
+  // (The pawn stays picked after its move, Dec 19: its token is tapped only when it isn't picked already.)
   for (const [piece, c, r] of [["pawn", 10, 2], ["pawn", 10, 3], ["rook", 10, 6], ["bishop", 11, 7], ["rook", 11, 6], ["rook", 15, 6], ["knight", 17, 7]] as const) {
-    await page.locator(`[data-piece="${piece}"]`).click();
+    const token = page.locator(`[data-piece="${piece}"]`);
+    if ((await token.getAttribute("aria-pressed")) !== "true") await token.click();
     await page.waitForTimeout(600);
     const at = await page.evaluate(([c, r]) => (window as unknown as W).__dungeonTile(c, r), [c, r] as const);
     await page.mouse.click(at.x, at.y);
-    await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight)$/, { timeout: 30_000 });
+    await expect
+      .poll(() => page.evaluate(() => { const s = (window as any).__dungeonTokens(); return /^(idle|picked|fight)$/.test(s.stage) ? `${s.you.c},${s.you.r}` : s.stage; }), { timeout: 30_000 })
+      .toBe(`${c},${r}`);
   }
   const s = await page.evaluate(() => (window as unknown as W).__dungeonFrames());
   const m = await page.evaluate(() => (window as unknown as W).__dungeonMap());
@@ -1203,4 +1208,81 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   expect(s.p95, "our part a frame, 95th percentile (ms)").toBeLessThan(12);
   // (The minimap: once as it opened and once a move, never a frame.)
   expect(m.paints, "the minimap's paints").toBeLessThanOrEqual(8);
+
+  // The GPU's part (Dec 18, docs/decisions/2026-12-18-maze-fill.md): the frame rate at a phone's 2x pixels, the forest against the same
+  // maze with no trees (`?notrees`), unslowed. A ratio, so the runner's speed cancels out; the CPU part above never saw the forest's fill.
+  // Measured here in the container's software GPU: main's forest 9.2 fps against 39.5 with no trees (0.23); since the fill work 21.9
+  // against 39.7 (0.55).
+  // (The CPU back at full speed: the slowdown above would hold both frame rates to the CPU's.)
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await page.close();
+  const fps = async (q: string) => {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 2, baseURL: test.info().project.use.baseURL, serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    await p.goto(`/dungeon-tokens${q}`);
+    await p.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+    await p.reload();
+    await expect(p.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await p.waitForTimeout(1500);
+    const n = await p.evaluate(() => new Promise<number>((done) => { let k = 0; const t0 = performance.now(); const f = (t: number) => (++k, t - t0 < 4000 ? requestAnimationFrame(f) : done((k * 1000) / (t - t0))); requestAnimationFrame(f); }));
+    await ctx.close();
+    return n;
+  };
+  const forest = await fps("");
+  const bare = await fps("?notrees");
+  console.log(`The token maze's GPU part (2x pixels): the forest ${forest.toFixed(1)} fps, no trees ${bare.toFixed(1)} fps, ratio ${(forest / bare).toFixed(2)}`);
+  expect(forest / bare, "the forest's frame rate over the bare maze's").toBeGreaterThan(0.4);
+});
+
+test("match challenges' intro on a slow phone (Dec 18): the three cards sliding in, holding and flying to the tab stay within budget", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(3 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/?debug&nolanding&clock=60&boss=gingerbread&laststand=0&challenges=castle,capture-pawns,promote");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await bossAloneFromHome(page);
+  // From the first card to the intro's end.
+  await page.locator(".mc-intro .mc-card").first().waitFor({ state: "attached", timeout: 90_000 });
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await expect(page.locator(".mc-intro")).toHaveCount(0, { timeout: 30_000 });
+  const s = frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  console.log(`match challenges' intro (slowed phone): ${f(s)}`);
+  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
+  expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
+});
+
+test("the two-board match on a slow phone (Dec 17): two boards waiting, a move on one while the other waits, and the God King's board pick glowing stay within budget", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(3 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/?nolanding&debug&twoboards=1&brain=stockfish");
+  const both = () => page.evaluate(() => !!(window as any).twoBoards?.waiting(0) && !!(window as any).twoBoards?.waiting(1)).catch(() => false);
+  await expect.poll(both, { timeout: 90_000 }).toBe(true);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.waitForTimeout(1000);
+  // Both boards waiting, your clock running, 4 s.
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await page.waitForTimeout(4000);
+  const idle = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
+  // A move on the top board (its boss thinking and answering) while the bottom one waits.
+  const t = await page.evaluate(() => {
+    const g = (window as any).twoBoards.boards[0].view;
+    return { fen: g.phase.board.fen as string, allowed: (g.runner.crowdAllowed() ?? null) as string[] | null };
+  });
+  await page.evaluate((m) => (window as any).twoBoards.boards[0].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+  await expect.poll(both, { timeout: 60_000 }).toBe(true);
+  const move = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
+  // The God King's board pick: both boards glowing, 4 s.
+  await page.evaluate(() => (window as any).twoBoards.callKing(false));
+  await expect(page.locator(".tb-row.tb-glow")).toHaveCount(2);
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await page.waitForTimeout(4000);
+  const glow = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
+  console.log(`two boards on a 4x-slowed phone: both waiting ${f(idle)}; a move and its answer ${f(move)}; the board pick's glow ${f(glow)}`);
+  for (const [what, s] of [["both boards waiting", idle], ["a move and its answer", move], ["the board pick's glow", glow]] as const) {
+    expect(s.p95, `${what}: 95th percentile frame (ms)`).toBeLessThan(50);
+    expect(s.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
+  }
 });

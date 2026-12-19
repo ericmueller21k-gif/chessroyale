@@ -1713,3 +1713,36 @@ waited for the page, so it saw where a single frame afterward had put the pawn. 
 `e2e/profile.spec.ts:221` (main, Dec 18) couldn't tap a bot's name in a crowd match's Leaderboard sheet: the board took the tap. #1490 had
 put a `clip-path` on the crowd's mini tower to round its foot, and the sheet opens inside the mini tower, so the clip cut the fixed sheet
 down to the tower's own box (`docs/decisions/2026-12-18-crowd-leaderboard-clip.md`).
+
+## The Freeze that waited for a re-pick (Dec 18, 2026)
+
+`e2e/boss-powers.spec.ts`, the gingerbread man's Freeze, failed twice on desktop on Dec 18 (#1509, #1525), in code neither PR touched:
+FREEZE! never showed in 30 s. The traces were of the passing retries; the failing attempts' page snapshots told the story. Each ended on
+"Your move." with the crowd's 6th move barred ("✕ Qe2", "✕ d4"), the God King fallen and the clock running: his Last Stand had taken the
+move back, and the test, which only waited for the phase to leave "play", never played the re-pick.
+
+Dec 17's fix for the same test (`freezeCanCome`) steers the 6th move to one after which no reply leaves the crowd only its king to move.
+In those two positions it kept 3 of 31 moves (Qe2 Qf3 Nh3) and 7 of 32 (d4 Be3 Qd2 …), so the move was often a real blunder, which is what
+the Last Stand is for. Every other solo test in the spec already ran with `?laststand=0`; this one now does too
+(`docs/decisions/2026-12-18-freeze-test-laststand-off.md`). The same trap caught boss-speech, maia and grex before: a test that picks a
+move for what it sets up, rather than for its strength, plays into the Last Stand.
+
+## The final's vote card grew as the bots picked (Dec 18, 2026)
+
+`e2e/squads-play.spec.ts:172` passed only on its retry in main's run on d45ec7ab and flaked on #1505 the same day: `copies: false` at
+768 × 1024. A teammate's row is 17 px while they think and 30 px once their pick brings a Copy button, so the vote card grew 39 px as the
+three bots picked. The Dec 17 fit was sized and checked with whatever picks were in when the first Copy showed, usually one. With all
+three in, Lock in was 11 px below a 360 × 640 phone's foot and the last Copy 6 px below an upright tablet's; the check failed only when
+the bots happened to pick fast. Locally it passed 20 of 20 until the test waited for all three picks, then failed every time. Each
+teammate's row is now a Copy's height from the start, the final's board is sized for that card (also on an upright tablet, where no
+Classic rule had sized it), and the spec checks that Lock in holds its place as picks arrive (`docs/decisions/2026-12-18-squads-final-card-holds.md`).
+
+## The main menu flashed between the token maze and a minion's fight (Dec 19, 2026)
+
+Eric, on his iPhone: "it glitched and showed the main menu for a sec, I've said before we need to never have random shit flashing between
+screens". The maze's Fight handler in App.tsx set `dungeonTokens` false and then called `startSolo`, which is async (forfeit check, the
+engines, solo's code). Until the battle was set, App had no match and no maze, so it drew home. No test looked at the screen between
+the two: the e2e only waited for the battle to show. The maze now stays until the battle is set, all of it under the bosses' default
+wipe, and the way back opens the maze under black until it has drawn. `e2e/dungeon-tokens.spec.ts` samples every frame both ways and
+fails on any frame that shows home or nothing. Run against the old order, it fails on home frames
+(`docs/decisions/2026-12-19-maze-playtest-1.md`).

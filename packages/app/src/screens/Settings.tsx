@@ -15,7 +15,8 @@ import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { BOARD_COLORS, boardColorsShown, boardMarksOn, setAccountBoard, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardColors, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn, type BoardColors } from "../prefs.ts";
-import { LANGUAGES, lang, pickLang, t, type Lang } from "../i18n/index.ts";
+import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
+import { Fit } from "../components/Fit.tsx";
 import { clearAllPremoves } from "../board/yours.ts";
 import { hapticWay, vibrationGreyed } from "../haptics.ts";
 import { REEL_VOICES, getReelVoice, isMuted, onMuteChange, previewPieceSound, previewReel, setMuted, setReelVoice, soundReport, unlockAudio, type ReelVoice } from "../sound.ts";
@@ -120,18 +121,18 @@ function LanguageChoice() {
 }
 
 /** Light or dark: Match device (until someone picks), Light or Dark. The same pick as the sun button. */
-const THEMES = (): { id: ThemePref; label: string }[] => [
-  { id: "system", label: t("settings.themeSystem") },
-  { id: "light", label: t("settings.themeLight") },
-  { id: "dark", label: t("settings.themeDark") },
+const THEMES: { id: ThemePref; label: Key }[] = [
+  { id: "system", label: "settings.themeSystem" },
+  { id: "light", label: "settings.themeLight" },
+  { id: "dark", label: "settings.themeDark" },
 ];
 function ThemeChoice() {
   const { pref } = useTheme();
   return (
     <div class="fd-seg" role="radiogroup" aria-label={t("settings.themeLabel")}>
-      {THEMES().map((th) => (
+      {THEMES.map((th) => (
         <button type="button" role="radio" key={th.id} aria-checked={pref === th.id} class={pref === th.id ? "on" : ""} onClick={() => setThemePref(th.id)}>
-          {th.label}
+          <Fit k={th.label} />
         </button>
       ))}
     </div>
@@ -420,8 +421,11 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
   const [greyed] = useState(() => vibrationGreyed(hapticWay()));
   const canVibrate = greyed === null;
   const u = profile?.user;
+  // (Tests: `data-settled` once the account's answers are in (its profile, or why it failed; none to wait for with accounts off), so the
+  // sections that wait on them are drawn: e2e/languages.spec.ts measures the page then, Dec 19.)
+  const settled = !!config && (!config.accounts || !!profile || !!failed);
   return (
-    <div class="fd-page fd-settings">
+    <div class="fd-page fd-settings" data-settled={settled ? "1" : undefined}>
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
         <h1>{t("settings.title")}</h1>
@@ -613,7 +617,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
                   void signOut().finally(() => setBusy(false));
                 }}
               >
-                {t("settings.signOut")}
+                <Fit k="settings.signOut" />
               </button>
             </div>
           ) : config.google || config.email ? (

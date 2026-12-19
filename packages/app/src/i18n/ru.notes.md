@@ -1,0 +1,86 @@
+# Russian (ru): notes
+
+## Glossary
+
+Use these words everywhere so later strings stay consistent. We speak to the player as **ты** (casual, as most mobile games do, and
+shorter than **вы**). Avoid forms that show the player's gender (write "всё купленное", not "ты купил").
+
+| English | Russian | Why |
+|---|---|---|
+| HunChess, Classic Gold, boss and character names, the God King | unchanged | the README's rule |
+| Chess Town | Шахград | a short, city-like name; "Шахматный город" is too long |
+| Boss Battle | Босс-битва | "Битва с боссом" is too long; in a sentence "бой с боссом" is fine; the side menu says "Боссы" to fit |
+| boss | босс | |
+| Ladder | Лига | "Ладдер" is wider than "Ladder" in pixels and "Лестница" reads as stairs; the game has no leagues, so the word is free |
+| Squads | Отряды | |
+| Relay | Эстафета | |
+| Daily Quests / quests | Задания дня / задания | the side menu says just "Задания" to fit |
+| Events | События | the menu item and home's card (was the gamer word "Ивенты", while letters were counted) |
+| Shop | Лавка | "Магазин" doesn't fit "Shop & crates" ("Лавка, кейсы") |
+| crate | кейс | what Russian players call loot crates |
+| Auto chess | Авточесс | the genre's name among Russian players |
+| Handbook | Справка | |
+| Language | Язык | |
+| music | музыка | |
+| Settings | Настройки | |
+| Profile | Профиль | |
+| Main menu | Главная | |
+| Quick chat | Фразы | preset lines; "Быстрый чат" is one letter too long |
+| emoji | эмодзи | |
+| premove | премув | what players say |
+| scoresheet | бланк | бланк записи партии |
+| the crowd | толпа | |
+| pick (a crowd vote) | выбор | |
+| ghost piece | фигура-призрак | |
+| square | поле | |
+| piece | фигура | |
+| pawn | пешка | |
+| capture (to take) | взятие (бить) | |
+| move | ход | |
+| engine | движок | |
+| account | аккаунт | |
+| sign in / sign out | войти / выйти | |
+| guest | гость | |
+| online | онлайн | |
+| match | матч | |
+| cheater | читер | |
+| Light / Dark theme | День / Ночь | "Светлая" and "Тёмная" don't fit |
+| Classic / Green (board colors) | Песок / Трава | named for their colors like themes; "Обычная" is wider than "Classic" |
+| Match device (theme) | Системная | |
+| 1 V 1 (heading) | 1 V 1 | Russian players read it as is; "ДУЭЛЬ" and "1 НА 1" are much wider |
+| HELP (heading) | ПОМОЩЬ | |
+| Vibration | Вибро | as phones' own settings say it; "Вибрация" is wider |
+| Play with friends (menu) | С друзьями | |
+| Quick board jump | Сразу к доске | |
+| party | пати (feminine: "твоя пати") | the gamer word; short |
+| Solo | Соло | |
+| Classic (the mode) | Классика | "Классика · на {size}" avoids the number's case ("64 игрока", "100 игроков") |
+| Crowd | Толпа | "Толпа · 50 v 50", kept like "1 V 1" |
+| Find match | Искать | "Найти матч" is wider than "Find match" |
+| Cancel (the search) | Стоп | "Отмена" is wider |
+| invite | звать / позвать | |
+| real players | люди | "людей меньше {n}" |
+| bots | боты | " · 0 ботов" for "Bots off" |
+| Handbook contents | Разделы | "Содержание" and "Оглавление" don't fit |
+| Privacy policy / Terms of service | Приватность / Условия | |
+
+## Once left out or reworded, now as Russian says it (Dec 18)
+
+Until Dec 18 the core's check allowed nothing longer than the English, so `common.back` showed "Back" and a few labels were bent to fit.
+Eric's Dec 18 rule lets a translation run longer as long as no box grows (docs/rules/eric.md), so: `common.back` "Назад" (the back
+arrow's screen-reader label), `common.soon` "Скоро", `settings.music` "Музыка", `settings.playSound` "Слушать {name}", `settings.help`
+"ПОМОЩЬ", Settings "Настройки" (the page's title, in free room in its header, and the side menu's item), Events "События".
+
+Three sentences wrapped onto a new line on phones, growing their rows, and are shorter now: `settings.marksInfo` (the mouse's arrows and
+squares), `settings.emailUpdatesInfo` ("возврат очков за читера") and `settings.vibrationInfo` ("Лёгкий толчок при ходе и дрожь в
+сценах с боссом.", where the vibration line shows: a small phone).
+
+## Width, not only letters
+
+Cyrillic letters run wider than Latin ones (ж, ш, ы and ю against i, l, t and f), so a Russian line with fewer letters can still be
+wider. Since Dec 18 that's fine where the box has room: the side menu's Профиль and События are wider than Profile and Events but sit
+in the menu's fixed width, and its items are `Fit` labels, so a word that ever wouldn't fit gets a smaller font. The guard
+(`e2e/languages.spec.ts`) passes for Russian at every key size with the Cyrillic font.
+
+The front door's font, Archivo, has no Cyrillic letters; the game ships a Cyrillic face with Archivo's sizes (#1526,
+`archivo-cyrillic.woff2`), so Russian lines are as tall as the English.

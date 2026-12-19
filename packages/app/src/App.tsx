@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -15,6 +15,7 @@ import { exitFor, exitMatch, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { LeftHow } from "@chessroyale/chess";
+import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
 import { FriendsLayer, HomeScreen } from "./screens/Home.tsx";
 import { QuestsLayer } from "./components/QuestsOverlay.tsx";
@@ -42,6 +43,8 @@ import { COMPUTER as TOWN_FRAMED, TownPage, type BotGameAsk, type Stand } from "
 import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown.tsx";
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
+import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
+import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, type FloorEntry } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
@@ -67,13 +70,14 @@ import { BotDuel, DuelQueue, NetDuel, savedDuelQueue, setRanked1v1Starter, start
 import { confirmLeaveSearch, keepInQueue, saveAwayLobby, savedAwayLobby, searchFoundAlert, searchSlots, setAwaySearch, type AwaySearch } from "./search.ts";
 import { chosenBotLevel } from "./components/BotLevelBox.tsx";
 import { clockShown } from "./clock-text.ts";
-import { measureSound } from "./sound.ts";
+import { measureSound, play } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
@@ -101,6 +105,7 @@ const CrowdReveal = game.screen("CrowdReveal");
 const WatchScreen = game.screen("WatchScreen");
 const VoteScreen = game.screen("VoteScreen");
 const BossScreen = game.screen("BossScreen");
+const TwoBoardsScreen = game.screen("TwoBoardsScreen");
 const SpectateScreen = game.screen("SpectateScreen");
 const StageBreakScreen = game.screen("StageBreakScreen");
 const SquadsQueue = game.screen("SquadsQueue");
@@ -491,7 +496,7 @@ type AnyMatch = GameView & { dispose(): void };
 /** The pages a computer's side menu goes to from a match (each leaves the match first, App's matchPage). */
 type MatchPage = Exclude<keyof FrontNav, "signIn">;
 /** The game a computer's side menu leaves (App's sideNav): a match, a 1 v 1 duel, a Squads lobby or auto chess. */
-type SideFrom = "match" | "duel" | "squads" | "auto";
+type SideFrom = "match" | "duel" | "squads" | "auto" | "twoBoards";
 
 /** What's on screen, for error reports (problems.ts): a match's phase (a boss battle's moment too), else the page. */
 function screenOf(match: AnyMatch | null, page: string): string {
@@ -510,6 +515,8 @@ function newCrowdClient(code: string, placed: { readonly current: (p: PartyClien
 
 export function App() {
   const [match, setMatch] = useState<AnyMatch | null>(null);
+  /** A two-board match on screen (two-boards.ts): its own screen, never the app's one `match`. */
+  const [twoBoards, setTwoBoards] = useState<TwoBoardMatch | null>(null);
   // (The match under way, for callbacks set once: the sign-up prompt's route leaves it first.)
   const matchRef = useRef(match);
   matchRef.current = match;
@@ -583,6 +590,8 @@ export function App() {
    */
   const [dungeonTokens, setDungeonTokens] = useState(() => location.pathname === "/dungeon-tokens");
   const dungeonReturn = useRef(false);
+  /** The minion's fight's theme (its ask's `theme`: the maze's own, carried on from the maze; Santa's his), kept through its result. */
+  const dungeonTheme = useRef<string | null>(null);
   const [dungeonResult, setDungeonResult] = useState<FightResult | null>(null);
   const [towerBack, setTowerBack] = useState<TowerBack | null>(null);
   /**
@@ -1579,7 +1588,8 @@ export function App() {
   useLayoutEffect(() => setAwaySearch(awaySearchNow));
   // The boss's music (music.ts): its theme fetched as the battle is picked (its loading step and intro), started as the battle
   // starts (the intro's end), faded out at the result or on leaving. Solo, raids and online alike: it goes by the match shown.
-  useLayoutEffect(() => bossMusic(musicBattle(match)));
+  // (A token dungeon fight plays the theme its ask names, through its result: the maze's own carries on from the maze and back.)
+  useLayoutEffect(() => bossMusic(musicBattle(match, dungeonReturn.current ? dungeonTheme.current : null)));
 
   // ?debug (a test switch): the match, the Squads clients and the 1 v 1 game on `window`, for tests and the console. (Each render, so
   // they're there once your account says you may, and a match joined before that, from a link, is too.)
@@ -1839,7 +1849,7 @@ export function App() {
    * bots first, and a raid has 49 of them in the crowd with a boss matched to you. Boss alone: you against the boss
    * picked from the menu, at once.
    */
-  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; dungeon?: FightAsk; party?: readonly SoloBot[] } = {}) => {
+  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; dungeon?: FightAsk; party?: readonly SoloBot[]; /** Match challenges (Dec 18; docs/areas/match-challenges.md): three by a seed or by ids, in a boss battle alone. */ matchChallenges?: MatchChallengesOption; /** Told the challenges' result once, at the battle's end. */ onChallenges?: (r: ChallengeResult) => void } = {}) => {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
@@ -1868,14 +1878,18 @@ export function App() {
     const child = testParams().get("form") !== "adult" && testParams().get("phase") !== "2";
     // (`waiting`: a random boss, never the Hidden Boss.)
     const random = opts.waiting ? { bossId: "", bossHidden: false } : {};
+    // (Match challenges, Dec 18: the start's, or the test switch's `?challenges=`, in a boss battle alone (no party); the seed's pick fixed now.)
+    const asked = mode === "raid" && !fill && !opts.waiting && !opts.party?.length ? (opts.matchChallenges ?? challengesSwitch()) : null;
+    const challenges = asked ? { matchChallenges: challengeIds(asked) } : {};
     // (A token dungeon minion's fight: the stand-in boss at the minion's Maia rating, Boss alone's way of setting a difficulty.)
     const minion = opts.dungeon ? { bossId: opts.dungeon.bossId, bossHidden: false, bossDifficulty: 0, bossAloneMaia: opts.dungeon.maia } : {};
-    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random, ...minion };
+    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random, ...minion, ...challenges };
     // (Solo's party, the bots you brought on the Boss Battle screen (Eric, Dec 17): Boss alone's battle with them in it, a party's rules.
     // Never against the Hidden Boss, whose fight is Boss alone's: partyMayMeet.)
     const party = mode === "raid" && !opts.waiting && opts.party?.length && partyMayMeet(base.bossId) ? opts.party : null;
     const bots = fill || !!party;
     const m = new SoloMatch(engines, playerName(), party ? { ...base, ...soloPartySettings(party, base) } : base, practiceOn(), bots);
+    m.onChallenges = opts.onChallenges ?? null;
     // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)
     if (opts.waiting) {
       waitingBattles.add(m);
@@ -2001,6 +2015,77 @@ export function App() {
     else m.start();
   };
   useEffect(() => onEnterFloor((e) => void startTowerFloor(e)), []);
+  /**
+   * A two-board match (two-boards.ts startTwoBoardMatch, Dec 17; docs/areas/two-boards.md): one Boss alone battle per opponent, at its
+   * Maia rating, under one coordinator (your one clock, the God King's pool and board pick, the joint result), on its own screen. Each
+   * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Never kept on the device: a
+   * reload starts again. `onLeave` (or home) when its result is left.
+   */
+  const startTwoBoards = async (o: TwoBoardOptions) => {
+    unlockAudio();
+    setLoading(true);
+    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
+    setLoading(false);
+    if (!soloCode || !engines) return setError("Couldn't load the game. Check your connection and try again.");
+    const maia = soloCode.sharedMaia();
+    const tb = new TwoBoardMatch(
+      o,
+      (opp) => {
+        const m = new soloCode.SoloMatch(engines, playerName(), {
+          ...DEFAULT_SETTINGS,
+          ...overridesFromUrl("raid", true),
+          bossId: opp.bossId,
+          bossAloneMaia: opp.maia,
+          bossDifficulty: 0,
+          bossHidden: false,
+          bossUnfinished: false,
+          bossesOff: undefined,
+          // (Powers off: his ultimate never comes; a boss without rules of his own (a minion) has none at all. TwoBoardOpponent.powers.)
+          ...(opp.powers ? {} : { bossNoUltTest: true }),
+          // (The match's clock decides: each board's own move clock past any bank, no bank of its own.)
+          bossAloneClock: false,
+          bossClock: false,
+          timeBankSeconds: 24 * 3600,
+          timeIncrementSeconds: 0,
+          moveClockSeconds: 24 * 3600,
+          moveClockSteps: [],
+        }, false, false);
+        m.shareMaia(maia);
+        return soloBoard(m);
+      },
+      () => maia.close(),
+      // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
+      { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
+    );
+    if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
+    setTwoBoards((was) => (was?.dispose(), tb));
+    tb.start();
+  };
+  useEffect(() => onTwoBoards((o) => void startTwoBoards(o)), []);
+  // (The test address, /?twoboards=1: two roster bosses at TWO_BOARDS.testMaia, powers off; tb1, tb2, tbmaia, tbpowers, tbclock (your
+  // bank in seconds) and tbinc (its increment, with tbclock) its switches.)
+  // (Once the account's config says whether test switches are on: read before it, they're all off.)
+  const twoBoardsTest = useRef(false);
+  useEffect(() => {
+    const q = testParams();
+    if (twoBoardsTest.current || q.get("twoboards") !== "1") return;
+    twoBoardsTest.current = true;
+    const bank = Number(q.get("tbclock"));
+    const inc = q.has("tbinc") ? Number(q.get("tbinc")) : TWO_BOARDS.clock.incrementSeconds;
+    // (`?challenges=`, as on a boss battle: the match's three, counted over both boards.)
+    const asked = challengesSwitch();
+    startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}), ...(asked ? { matchChallenges: asked } : {}) });
+  }, [config]);
+  /**
+   * Leaving a two-board match's result: its caller's way out (onLeave), else home. `page`: a computer's side menu took you to a page of
+   * your own (twoBoardsNav), which takes the place of the caller's way out (its onResult was called as the match ended).
+   */
+  const leaveTwoBoards = (page = false) => {
+    const tb = twoBoards;
+    tb?.dispose();
+    setTwoBoards(null);
+    if (!page) tb?.options.onLeave?.();
+  };
   /**
    * Into a Battle Tower party's floor (Nov 20; tower-party.ts enterPartyFloor, the floor room's walk-in done): its match room, joined
    * with your pass and seat as a Boss Battle party's battle, the floor's settings (towerPartySettings: its bosses, its strength, the
@@ -2494,6 +2579,12 @@ export function App() {
     setShowAutoChess(false);
     history.replaceState(null, "", "/");
   };
+  // (A two-board match's: mid-match, its confirm (a loss, as its own Leave), then the page; over, the page at once.)
+  const twoBoardsNav = sideNav(
+    "twoBoards",
+    () => (twoBoards && !twoBoards.result ? { kind: "leave", note: TWO_BOARD_LINES.leaveNote, go: () => twoBoards.leave(), row: TWO_BOARD_LINES.leave, ask: TWO_BOARD_LINES.leaveAsk } : null),
+    () => leaveTwoBoards(true),
+  );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
@@ -2506,12 +2597,15 @@ export function App() {
           ? !duel || duelOver
           : s.from === "squads"
             ? !squads || !!squads.resigned
-            : !showAutoChess;
+            : s.from === "twoBoards"
+              ? !twoBoards || !!twoBoards.result
+              : !showAutoChess;
     if (!out) return;
     setSideNext(null);
     if (s.from === "match" && match) leave();
     if (s.from === "duel") leaveDuel();
     if (s.from === "squads" && squads) leaveSquads();
+    if (s.from === "twoBoards" && twoBoards) leaveTwoBoards(true);
     nav[s.page]();
   });
   const sideConfirm = sideAsk && (
@@ -2754,6 +2848,15 @@ export function App() {
       </>
     );
   }
+  if (twoBoards)
+    return (
+      <>
+        <GameFrame nav={twoBoardsNav}>
+          <TwoBoardsScreen tb={twoBoards} onLeave={() => leaveTwoBoards()} />
+        </GameFrame>
+        {sideConfirm}
+      </>
+    );
   if (!match && showAutoChess) {
     return (
       <>
@@ -2845,11 +2948,15 @@ export function App() {
       <DungeonTokensScreen
         allowed={testSwitchesAllowed()}
         result={dungeonResult}
-        onFight={(ask) => {
+        onFight={async (ask) => {
+          // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
+          // set, so nothing (home) is ever drawn between them; then two frames, the battle drawn under the cover before it slides off.)
           dungeonReturn.current = true;
-          setDungeonTokens(false);
+          dungeonTheme.current = ask.theme;
           history.replaceState(null, "", "/");
-          void startSolo("raid", { dungeon: ask });
+          await startSolo("raid", { dungeon: ask });
+          setDungeonTokens(false);
+          await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
         }}
         onLeave={() => {
           setDungeonTokens(false);
@@ -3426,8 +3533,14 @@ export function App() {
  * the fade play out before the result screen) or at its result; live once its intro ("START!") is over and the first move is
  * being played (a battle joined in the middle: at once).
  */
-function musicBattle(match: AnyMatch | null): MusicBattle | null {
+function musicBattle(match: AnyMatch | null, dungeon: string | null = null): MusicBattle | null {
   const p = match?.phase;
+  // (A token dungeon fight (`dungeon`: the theme its ask names): that theme, from its start through its result, until you're back in
+  // the maze (Eric, Dec 19: "keep the music running for the dungeon except for vs Santa").)
+  if (match && p && dungeon) {
+    const boss = p.kind === "boss" ? p.boss : match.boss;
+    return { key: match, boss: boss?.id ?? dungeon, theme: dungeon, live: !(p.kind === "boss" && (p.intro || p.loading)) };
+  }
   if (!match || !p || p.kind === "results") return null;
   const boss = p.kind === "boss" ? p.boss : match.boss;
   if (!boss?.id) return null;

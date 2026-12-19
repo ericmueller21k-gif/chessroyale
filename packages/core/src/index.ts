@@ -41,3 +41,4 @@ export * from "./play-coins.ts";
 export * from "./quests.ts";
 export * from "./mode-ranks.ts";
 export * from "./weekly-cup.ts";
+export * from "./challenges.ts";

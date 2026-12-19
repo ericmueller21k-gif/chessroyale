@@ -2,6 +2,7 @@
  * Every tunable in HunChess lives here, so playtest changes never
  * touch game code. Starting values come from buildspec.md.
  */
+import type { ChallengeId } from "./challenges.ts";
 import type { RideId } from "./crates.ts";
 
 export type ScoreCarry = "reset" | "carry";
@@ -534,6 +535,11 @@ export interface Settings {
    * finds, the bubble grace). Unset: every other mode scores as before.
    */
   crowdScoring?: CrowdScoring;
+  /**
+   * Match challenges (Eric, Dec 18; challenges.ts, docs/areas/match-challenges.md): this match's three by id, the mandatory one first.
+   * Set by a solo boss battle's start (`matchChallenges`); kept with the battle, so a resumed one keeps its three.
+   */
+  matchChallenges?: readonly ChallengeId[];
 }
 
 /**
@@ -1367,6 +1373,25 @@ export const RAID_SETTINGS: Partial<Settings> = {
  * the team's one bank. Out of time loses. docs/decisions/2026-10-30-boss-battle-clock.md.
  */
 export const BOSS_CLOCK = { bankSeconds: 600, incrementSeconds: 10 } as const;
+
+/**
+ * The two-board match (Eric, Dec 17: the Holiday Dungeon's rounds 3 and 6, and later other dungeons'): you play several opponents
+ * at once, each on its own board (packages/app/src/two-boards.ts; docs/areas/two-boards.md).
+ * - `clock`: your one bank for every board, 10 minutes plus 10 seconds a move (the director's call, Dec 17). It runs whenever at
+ *   least one board waits for your move, at normal speed even when both wait; each move you're given adds the increment once, as
+ *   Boss Battle's clock adds it as a move begins. Each opponent has its own clock, as a boss has.
+ * - `drawLoses`: a drawn board ends the match as a loss (Eric's design: win every board to win).
+ * - `glowMs`: one breath of the soft glow on the boards the God King can play on, while you pick one for his move.
+ * - `boards`: how many boards the layout holds (two for now).
+ * - `testMaia`: the opponents' Maia rating at the test address (/?twoboards=1).
+ */
+export const TWO_BOARDS = {
+  clock: { bankSeconds: 600, incrementSeconds: 10 },
+  drawLoses: true,
+  glowMs: 1600,
+  boards: 2,
+  testMaia: 900,
+} as const;
 
 /**
  * Boss Battle's live party (Eric, Oct 29 and 30; docs/decisions/2026-10-30-boss-party.md):
@@ -8028,6 +8053,9 @@ export const CRATES_TAB: { readonly background: "purple" | "blue" } = { backgrou
  *   the music over seamlessly (Eric, Nov 14: "it froze, stopped for a second... restarted at a different part"): it starts on the new
  *   one at the place the old one is heard at, once the new one's clock runs (waiting at most `handoffWaitMs`), and the old one fades
  *   out over `handoffMs` from there.
+ * - `carryWaitMs`: a room's theme handed across (Eric, Dec 19: "when you get into minion matches keep the music running for the dungeon"):
+ *   the token maze's theme carried into a minion's fight that names it, and back into the maze after, plays on meanwhile; one whose
+ *   taker hasn't come within this long (the fight never started, the maze not shown again) fades out as a room left does.
  * - `switchAheadMs`: a theme due at a moment known ahead (the Hidden Boss's transformation, its drop on the split: MusicBattle.then)
  *   is scheduled on the audio clock this long before its intro starts, so a busy moment then never starts it late (Dec 11: it was
  *   scheduled about 180 ms ahead, as the phase change showed). Nothing heard moves: the theme playing fades from the intro's start.
@@ -8050,7 +8078,7 @@ export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
  * many floors before it on this device (Eric, Nov 19: "it doesn't reuse the same one for, 5 or 6 rounds"; app tower.ts pickFloorTheme).
  */
-export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000 } as const;
+export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000, carryWaitMs: 4000 } as const;
 
 /**
  * Chess Town's own music (Eric, Nov 14-15: "a song where people literally are like, I want to turn this song on while I'm in the chess
@@ -8864,6 +8892,51 @@ export const WEEKLY_CUP_TEXT = {
 } as const;
 
 /**
+ * Match challenges (Eric, Dec 18; core in `challenges.ts`, docs/areas/match-challenges.md): each match with them shows three, one
+ * mandatory and two optional (harder, paying more). `goal` is the count a challenge asks for; `reward` the pieces it earns. Only
+ * these numbers live here; each challenge's words and test are in challenges.ts.
+ */
+export const MATCH_CHALLENGES = {
+  /** You clear the match only by winning with the mandatory one done (the director's call, Dec 18: Eric can flip it). */
+  clearNeedsMandatory: true,
+  /** A challenge pays only when the match is cleared (a loss, or a win without the mandatory one, pays nothing). */
+  payOnlyWhenCleared: true,
+  /** The intro at the match's start: each card's time on screen (ms) and the stack's fold into the corner. */
+  introCardMs: 1300,
+  introFoldMs: 450,
+  /** A completed challenge: the list opens by itself, shows the check this long (ms), then closes. */
+  doneOpenMs: 2200,
+  mandatory: {
+    "lose-piece": { goal: 1, reward: { piece: "p", count: 1 } },
+    castle: { goal: 1, reward: { piece: "p", count: 1 } },
+    "same-piece-2": { goal: 2, reward: { piece: "p", count: 1 } },
+    checks: { goal: 3, reward: { piece: "p", count: 1 } },
+    "pawn-captures": { goal: 2, reward: { piece: "p", count: 1 } },
+  },
+  optional: {
+    "capture-pawns": { goal: 6, reward: { piece: "p", count: 2 } },
+    "capture-rooks": { goal: 2, reward: { piece: "r", count: 1 } },
+    "capture-bishops": { goal: 2, reward: { piece: "b", count: 1 } },
+    "capture-knights": { goal: 2, reward: { piece: "n", count: 1 } },
+    "capture-queen": { goal: 1, reward: { piece: "b", count: 1 } },
+    "same-piece-3": { goal: 3, reward: { piece: "n", count: 1 } },
+    promote: { goal: 1, reward: { piece: "r", count: 1 } },
+    "en-passant": { goal: 1, reward: { piece: "p", count: 2 } },
+    "queen-stays": { goal: 1, reward: { piece: "b", count: 1 } },
+    "quick-win": { goal: 30, reward: { piece: "n", count: 1 } },
+    "lose-queen": { goal: 1, reward: { piece: "q", count: 1 } },
+  },
+} as const satisfies {
+  clearNeedsMandatory: boolean;
+  payOnlyWhenCleared: boolean;
+  introCardMs: number;
+  introFoldMs: number;
+  doneOpenMs: number;
+  mandatory: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;
+  optional: Record<string, { goal: number; reward: { piece: "p" | "n" | "b" | "r" | "q"; count: number } }>;
+};
+
+/**
  * The token maze (Eric, Dec 18: "I'm deciding that this mode is going to be the default mode"; admins only at /dungeon-tokens for now:
  * docs/areas/dungeon-tokens.md). You move through the dungeon's maze by spending a piece's token, and a minion who sees you stops your
  * move on the first tile of its sight line.
@@ -8871,10 +8944,12 @@ export const WEEKLY_CUP_TEXT = {
 export const DUNGEON_TOKENS = {
   /**
    * Tokens you start with, by piece (null: unlimited). Unlimited for now (Eric: "for now just make it unlimited"); the limits come later
-   * with the match challenges. To switch them on, use the line below instead. The king is always free and never counted.
+   * with the match challenges. To switch them on, use the line below instead, with `stuck: "held"` and `outOfTokens: "over"` (below), once
+   * the maze pays the match challenges' rewards: the balance sim's numbers (Dec 19, reports/dungeon-balance.md; with Holly at Maia 900 the
+   * careful 1200 player reaches Santa 87% of the time, the typical one 68%). The king is always free and never counted.
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  // start: { pawn: 8, knight: 2, bishop: 2, rook: 3, queen: 1 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
   lives: 1,
   /**
@@ -8899,18 +8974,54 @@ export const DUNGEON_TOKENS = {
   spotMs: 650,
   minionStepMs: 260,
   /**
+   * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
+   * fades off over this (ms) once its first frame is drawn.
+   */
+  coverOutMs: 400,
+  /**
    * The fight: a solo boss battle against a stand-in boss from the roster until the minions are built (docs/decisions/
    * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the maze gives it).
    */
   standIn: "gingerbread",
   /**
-   * The camera, locked close (Eric: "Your view is locked closer in this mode, so can't cheat by zoom out"): the town's street zoom step
-   * (town/feel.ts `streetZoomSteps`: 3 looks down enough to read the maze), and the fog that ends the view (tiles from you: clear to
-   * `fogNear`, gone at `fogFar`), so a phone or a computer sees only a few tiles each way.
+   * The camera, locked (Eric: "Your view is locked closer in this mode, so can't cheat by zoom out"), low and close behind your pawn,
+   * looking down the path through the forest (Eric, Dec 18: "it feels like you're actually running through"). The town's camera numbers
+   * (town/feel.ts `CamSet`: height, pitch, distance back, focal length as a share of the width, the lens center as a share of the height,
+   * the ground's curve and rim): `tall` a phone's (your pawn low on the screen, the path ahead filling it), `wide` a computer's (a wider
+   * view), blended by the box's shape as the town's are. The fog ends the view (tiles from the camera's focus: clear to `fogNear`, gone at
+   * `fogFar`), so the woods fade into mist and nothing past them shows.
    */
-  zoom: 3,
-  fogNear: 3.5,
-  fogFar: 6,
+  cam: {
+    tall: { h: 7, th: 46, back: 3.6, R: 60, kx: 0.3, fW: 1, cy: 0.6, rim: 12, rimX: 1.2 },
+    wide: { h: 5.0, th: 36, back: 5.6, R: 60, kx: 0.3, fW: 0.5, cy: 0.62, rim: 12, rimX: 2 },
+  },
+  fogNear: 5,
+  fogFar: 10,
+  /**
+   * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
+   * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until
+   * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)
+   */
+  woods: 2,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
+  /**
+   * The roll (Eric, Dec 19: "after each move. You are randomly given only one special piece to choose from ... the math is random from the
+   * other pieces, not based on how many you have total"): after every move one of these is lit, by weight, whatever tokens you hold;
+   * only it and the pawn can be used. Equal for now; the balance sim tunes them. The king stays free when it comes up.
+   */
+  roll: { knight: 1, bishop: 1, rook: 1, queen: 1, king: 1 } as Record<"knight" | "bishop" | "rook" | "queen" | "king", number>,
+  /** A stuck roll (neither the pawn nor the lit piece can move) is rolled again for free, at most this many times; then the king, who always can. */
+  rerollsMax: 40,
+  /**
+   * A stuck roll (neither the pawn nor the lit piece can be used). "any" rolls again from every piece (above), so with limited tokens a run
+   * with no pawn token left walks the free king whenever it likes and tokens stop mattering (the balance sim, Dec 19); "held" lights one of
+   * the pieces you hold a token for that can move, by the roll's weights, else the king. "held" goes with the limited `start`.
+   */
+  stuck: "any" as "any" | "held",
+  /**
+   * With no tokens left at all: "play" carries on (the stuck roll ends on the free king, so a run can never run out); "over" starts the run
+   * over, as a second lost fight does. "over" goes with the limited `start`.
+   */
+  outOfTokens: "play" as "play" | "over",
 } as const;
