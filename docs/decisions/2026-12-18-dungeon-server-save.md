@@ -12,3 +12,5 @@ The calls:
 - Checkpoints only, one request at a time. A move never saves.
 - Progress only: nothing that pays, ranks or unlocks reads the table. A guest's run isn't carried to an account, as since Dec 14.
 - The table keeps player data, so the privacy policy gains its line (`account-data.ts`'s rule), and the download and deleting cover it.
+- Dec 19: the maze's second playtest gave the run six fields (the trail, the last way, the lit piece and its seed, the pickups). The
+  server's check knows them, each optional, and a piece picked up is a checkpoint, as a present is.

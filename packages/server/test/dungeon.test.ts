@@ -29,6 +29,9 @@ const RUN = {
   done: false,
 };
 
+/** The fields the maze's second playtest added (Dec 19): the trail, the last way, the lit piece and its seed, the pickups. */
+const NEWER = { trail: "10".repeat(325) + "0", last: "N", roll: "rook", seed: 4_000_000_000, next: null, grabbed: ["14,7", "3,12"] };
+
 async function world() {
   const { sql, d1 } = memoryDb();
   await ensureSchema(sql);
@@ -43,6 +46,14 @@ describe("a run is checked", () => {
   it("a good run round-trips as it was sent", () => {
     expect(dungeonRunOf(RUN)).toEqual(RUN);
     expect(dungeonRunOf(JSON.parse(JSON.stringify(RUN)))).toEqual(RUN);
+  });
+
+  it("the maze's newer fields are kept when sent, and a run from before them still saves", () => {
+    expect(dungeonRunOf({ ...RUN, ...NEWER })).toEqual({ ...RUN, ...NEWER });
+    expect(dungeonRunOf({ ...RUN, ...NEWER, last: null, next: "queen", roll: "king", seed: 0, grabbed: [] })).toEqual({ ...RUN, ...NEWER, last: null, next: "queen", roll: "king", seed: 0, grabbed: [] });
+    // (Sent one at a time, each is kept by itself; none is made up when it isn't sent.)
+    for (const [k, v] of Object.entries(NEWER)) expect(dungeonRunOf({ ...RUN, [k]: v }), k).toEqual({ ...RUN, [k]: v });
+    expect(Object.keys(dungeonRunOf(RUN)!)).toEqual(Object.keys(RUN));
   });
 
   it("fields it doesn't know are dropped, and a fight is kept as null", () => {
@@ -80,6 +91,23 @@ describe("a run is checked", () => {
       ["seen with other characters", { ...RUN, seen: "0120" }],
       ["seen too long", { ...RUN, seen: "1".repeat(DUNGEON_LIMITS.seen + 1) }],
       ["seen not text", { ...RUN, seen: [1, 0] }],
+      ["a trail with other characters", { ...RUN, trail: "0120" }],
+      ["a trail too long", { ...RUN, trail: "1".repeat(DUNGEON_LIMITS.seen + 1) }],
+      ["a trail not text", { ...RUN, trail: null }],
+      ["a last way that isn't one", { ...RUN, last: "NE" }],
+      ["a last way as a number", { ...RUN, last: 0 }],
+      ["a lit piece that can't be lit", { ...RUN, roll: "pawn" }],
+      ["no lit piece where one is sent", { ...RUN, roll: null }],
+      ["a negative seed", { ...RUN, seed: -1 }],
+      ["a fractional seed", { ...RUN, seed: 1.5 }],
+      ["a seed past 32 bits", { ...RUN, seed: 2 ** 32 }],
+      ["a seed as text", { ...RUN, seed: "7" }],
+      ["a picked-up piece that can't be", { ...RUN, next: "king" }],
+      ["grabbed not a list", { ...RUN, grabbed: "14,7" }],
+      ["a grabbed piece that isn't a tile", { ...RUN, grabbed: ["knight"] }],
+      ["a grabbed piece off the map", { ...RUN, grabbed: ["1,300"] }],
+      ["a piece grabbed twice", { ...RUN, grabbed: ["14,7", "14,7"] }],
+      ["too many grabbed", { ...RUN, grabbed: Array.from({ length: DUNGEON_LIMITS.grabbed + 1 }, (_, i) => `${i},1`) }],
     ];
     for (const [why, run] of bad) expect(dungeonRunOf(run), why).toBeNull();
   });
@@ -89,7 +117,7 @@ describe("a run is checked", () => {
     expect(JSON.stringify(big).length).toBeGreaterThan(DUNGEON_LIMITS.run);
     expect(dungeonRunOf(big)).toBeNull();
     // (The Holiday maze's biggest honest run is far under the cap: every tile seen, every present opened, every minion beaten.)
-    const full = { ...RUN, seen: "1".repeat(21 * 31), opened: ["13,1", "7,6", "13,6", "18,19", "3,20", "5,29", "1,22"], beaten: ["jingle", "tinsel", "sprout", "holly", "abominable-snowman"] };
+    const full = { ...RUN, ...NEWER, seen: "1".repeat(21 * 31), trail: "1".repeat(21 * 31), grabbed: ["14,7", "3,12", "9,24", "17,3", "5,16", "19,27"], opened: ["13,1", "7,6", "13,6", "18,19", "3,20", "5,29", "1,22"], beaten: ["jingle", "tinsel", "sprout", "holly", "abominable-snowman"] };
     expect(dungeonRunOf(full)).toEqual(full);
     expect(JSON.stringify(full).length).toBeLessThan(DUNGEON_LIMITS.run / 4);
   });

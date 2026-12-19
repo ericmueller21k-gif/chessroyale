@@ -3,9 +3,10 @@
  * follows the account to another device. This device's copy (state.ts) stays the truth here: the maze paints from it at once, and the
  * server's copy is taken only as you come in, when it's newer and you haven't played yet this visit.
  *
- * Saved at checkpoints only (a fight's result, a present opened, the end, a new run, leaving), never on a move and never from the frame
- * loop. One request at a time, the latest run winning; leaving sends at once with `keepalive`, so it still goes as the page closes. A guest
- * and a device that's offline send nothing, and a failure is silent: the next checkpoint carries the latest run anyway.
+ * Saved at checkpoints only (a fight's result, a present opened, a piece picked up, the end, a new run, leaving), never on a move and
+ * never from the frame loop. One request at a time, the latest run winning; leaving sends at once with `keepalive`, so it still goes as
+ * the page closes. A guest and a device that's offline send nothing, and a failure is silent: the next checkpoint carries the latest run
+ * anyway.
  *
  * Each copy carries `savedAt`: when this device last wrote its run (a stamp beside it in storage, so `Run` keeps its shape), or when the
  * server's copy was saved. The newer wins and a tie keeps this device's; a run with no stamp is older than any copy the server holds.

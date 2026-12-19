@@ -15,7 +15,11 @@ import type { Sprite, WorldData } from "../world/types.ts";
 import type { YouFigure } from "../town/you-figure.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
-import { Kind, isGoal, kindAt, type Place, type Tile } from "./rules.ts";
+import { Kind, isGoal, kindAt, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import wn from "../board/pieces/hunchess/wn.svg?url";
+import wb from "../board/pieces/hunchess/wb.svg?url";
+import wr from "../board/pieces/hunchess/wr.svg?url";
+import wq from "../board/pieces/hunchess/wq.svg?url";
 
 /** The world's margin round the map (tiles): the forest's floor past the map's edge, to the fog's end, so the camera never looks off the world. */
 export const OX = 10;
@@ -254,7 +258,35 @@ export interface Scene {
   minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean; spot: number; left: boolean }[];
   /** One slot a present, the golden one last (`show` false: opened). */
   presents: readonly { show: boolean }[];
+  /** One slot a piece to pick up, in the maze's order (`show` false: picked up). */
+  pickups: readonly { show: boolean }[];
 }
+
+/**
+ * The pieces to pick up (Dec 19; Eric: "little rotating 3d pieces like flat with a little 3d"): the tray's own pictures painted once on a
+ * small page, a column a piece, the second row darker (the piece side-on, its edge). Drawn as a figure squashed by the cosine of its turn.
+ */
+const PICK_ORDER: readonly PickupPiece[] = ["knight", "bishop", "rook", "queen"];
+const PICK_PX = 48;
+async function paintPickups(): Promise<HTMLCanvasElement> {
+  const cv = document.createElement("canvas");
+  cv.width = PICK_PX * PICK_ORDER.length;
+  cv.height = PICK_PX * 2;
+  const g = cv.getContext("2d")!;
+  const imgs = [wn, wb, wr, wq].map((src) => Object.assign(new Image(), { src }));
+  await Promise.all(imgs.map((i) => i.decode().catch(() => undefined)));
+  imgs.forEach((img, k) => {
+    if (!img.naturalWidth) return;
+    g.drawImage(img, k * PICK_PX, 0, PICK_PX, PICK_PX);
+    g.filter = "brightness(0.55)";
+    g.drawImage(img, k * PICK_PX, PICK_PX, PICK_PX, PICK_PX);
+    g.filter = "none";
+  });
+  return cv;
+}
+/** A piece to pick up: its size (tiles) and how long a whole turn takes (ms). */
+const PICK_SIZE = 0.7;
+const PICK_TURN_MS = 2400;
 
 /**
  * A glowing tile (`draw`): its half size (tiles), its face's gold and how opaque it is (plus a slow pulse), and its edge (its width, a
@@ -310,6 +342,8 @@ export class TokenWorld {
     private readonly trees: readonly (Sprite | undefined)[],
     /** The forest as drawn: every piece of every tree (`drawnOf`), for `fill`. */
     private readonly forest: readonly Sprite[],
+    /** The pieces to pick up's page (`paintPickups`). */
+    private readonly picks: HTMLCanvasElement,
   ) {
     this.fig = mod.newFigure();
     this.bang = paintBang(1);
@@ -338,8 +372,8 @@ export class TokenWorld {
     const world = worldOf(p, trees);
     const drawn = drawnOf(world, art);
     const engine = new mod.Engine(canvas, drawn, pages);
-    await Promise.all([engine.load(pages), ...[...byUrl.values()].map((i) => i.decode().catch(() => undefined))]);
-    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut));
+    const [, picks] = await Promise.all([engine.load(pages), paintPickups(), ...[...byUrl.values()].map((i) => i.decode().catch(() => undefined))]);
+    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement);
   }
 
   resize(W: number, H: number, DPR: number): void {
@@ -542,6 +576,29 @@ export class TokenWorld {
       f.v1 = (pic.y + pic.h) / ART_H;
       e.figure(f);
     });
+    // The pieces to pick up, each turning slowly: squashed by the cosine of its turn, its darker side shown edge-on.
+    this.place.pickups.forEach((k, i) => {
+      if (!sc.pickups[i]?.show) return;
+      const cos = Math.cos((now / PICK_TURN_MS) * Math.PI * 2 + i);
+      const col = PICK_ORDER.indexOf(k.piece);
+      const row = Math.abs(cos) < 0.35 ? 1 : 0;
+      f.x = k.c + OX;
+      f.y = k.r + OY;
+      f.z = 0.08 + 0.04 * Math.sin(now / 400 + i);
+      f.w = PICK_SIZE * Math.max(0.12, Math.abs(cos));
+      f.h = PICK_SIZE;
+      f.ax = 0.5;
+      f.ay = 0.95;
+      f.flip = cos < 0;
+      f.img = this.picks;
+      f.u0 = col / PICK_ORDER.length;
+      f.u1 = (col + 1) / PICK_ORDER.length;
+      f.v0 = row / 2;
+      f.v1 = (row + 1) / 2;
+      e.shadow(f.x, f.y, 0.2, 0.08, 0.2);
+      e.figure(f);
+    });
+    f.flip = false;
     this.drawYou(now, sc.you);
     e.draw(dt);
   }

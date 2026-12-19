@@ -5,8 +5,8 @@ import { jsonBody } from "./body.ts";
 /**
  * The Holiday Dungeon's saving (docs/decisions/2026-12-18-dungeon-server-save.md; docs/areas/dungeon-tokens.md, "Saving"): a signed-in
  * player's run through a token maze, kept on the server too, so it follows the account to another device. The device keeps its own copy
- * and stays the truth on that device; this copy is written at checkpoints only (a fight's result, a present opened, the end, a new run,
- * leaving), never as you walk.
+ * and stays the truth on that device; this copy is written at checkpoints only (a fight's result, a present opened, a piece picked up,
+ * the end, a new run, leaving), never as you walk.
  *
  * This is progress only. A dungeon's fights are played on the device, so a run is the device's word, as a solo tower climb's is. Nothing
  * that pays, ranks or unlocks may read this table: a reward for the dungeon is granted by its own check on the server (the golden present's
@@ -46,6 +46,17 @@ export interface DungeonRun {
   golden: boolean;
   seen: string;
   done: boolean;
+  /**
+   * The maze's newer fields (its second playtest, Dec 19): the tiles walked, your last move's way, the piece lit and the roll's seed, a
+   * piece picked up this move and the pieces picked up. Each is optional, so a run from an app built before them still saves (the app
+   * fills what's missing as it loads a run: state.ts `mended`); one that's sent is checked like the rest.
+   */
+  trail?: string;
+  last?: (typeof WAYS)[number] | null;
+  roll?: (typeof LIT)[number];
+  seed?: number;
+  next?: (typeof PICKED)[number] | null;
+  grabbed?: string[];
 }
 
 /** The bounds a run is checked against: well above the Holiday maze (21 by 31 tiles, five minions, five presents). */
@@ -56,8 +67,10 @@ export const DUNGEON_LIMITS = {
   beaten: 64,
   /** The presents opened. */
   opened: 256,
-  /** The tiles seen, one character a tile. */
+  /** The tiles seen, one character a tile (the tiles walked are held to the same). */
   seen: 4096,
+  /** The pieces picked up off their tiles. */
+  grabbed: 64,
   /** A token's count (null: unlimited). */
   tokens: 999,
   lives: 9,
@@ -68,6 +81,10 @@ export const DUNGEON_LIMITS = {
 } as const;
 
 const TOKENS = ["pawn", "knight", "bishop", "rook", "queen"] as const;
+/** The ways a move's last step can go, the pieces the roll can light, and the pieces that can be picked up (the app's rules.ts and state.ts). */
+const WAYS = ["N", "E", "S", "W"] as const;
+const LIT = ["knight", "bishop", "rook", "queen", "king"] as const;
+const PICKED = ["knight", "bishop", "rook", "queen"] as const;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const OPENED = /^(\d{1,3}),(\d{1,3})$/;
 const SEEN = /^[01]*$/;
@@ -78,6 +95,11 @@ const tileOf = (v: unknown): { c: number; r: number } | null => {
   const { c, r } = v as { c?: unknown; r?: unknown };
   return count(c, DUNGEON_LIMITS.tile) && count(r, DUNGEON_LIMITS.tile) ? { c, r } : null;
 };
+const tileKey = (s: string): boolean => {
+  const m = OPENED.exec(s);
+  return !!m && Number(m[1]) <= DUNGEON_LIMITS.tile && Number(m[2]) <= DUNGEON_LIMITS.tile;
+};
+const oneOf = <T extends string>(all: readonly T[], v: unknown): v is T => typeof v === "string" && (all as readonly string[]).includes(v);
 const listOf = (v: unknown, max: number, ok: (s: string) => boolean): string[] | null =>
   Array.isArray(v) && v.length <= max && v.every((s) => typeof s === "string" && ok(s)) && new Set(v).size === v.length ? [...(v as string[])] : null;
 
@@ -93,10 +115,7 @@ export function dungeonRunOf(v: unknown): DungeonRun | null {
   const r = v as Record<string, unknown>;
   const at = tileOf(r.at);
   const beaten = listOf(r.beaten, DUNGEON_LIMITS.beaten, (s) => SLUG.test(s));
-  const opened = listOf(r.opened, DUNGEON_LIMITS.opened, (s) => {
-    const m = OPENED.exec(s);
-    return !!m && Number(m[1]) <= DUNGEON_LIMITS.tile && Number(m[2]) <= DUNGEON_LIMITS.tile;
-  });
+  const opened = listOf(r.opened, DUNGEON_LIMITS.opened, tileKey);
   if (!at || !beaten || !opened) return null;
   if (!r.tokens || typeof r.tokens !== "object" || Array.isArray(r.tokens)) return null;
   const t = r.tokens as Record<string, unknown>;
@@ -109,6 +128,32 @@ export function dungeonRunOf(v: unknown): DungeonRun | null {
   if (!count(r.lives, DUNGEON_LIMITS.lives) || typeof r.golden !== "boolean" || typeof r.done !== "boolean") return null;
   if (typeof r.seen !== "string" || r.seen.length > DUNGEON_LIMITS.seen || !SEEN.test(r.seen)) return null;
   const run: DungeonRun = { at, beaten, tokens, lives: r.lives, fight: null, opened, golden: r.golden, seen: r.seen, done: r.done };
+  // The newer fields: left out when the run has none, refused when one is off.
+  if (r.trail !== undefined) {
+    if (typeof r.trail !== "string" || r.trail.length > DUNGEON_LIMITS.seen || !SEEN.test(r.trail)) return null;
+    run.trail = r.trail;
+  }
+  if (r.last !== undefined) {
+    if (r.last !== null && !oneOf(WAYS, r.last)) return null;
+    run.last = r.last;
+  }
+  if (r.roll !== undefined) {
+    if (!oneOf(LIT, r.roll)) return null;
+    run.roll = r.roll;
+  }
+  if (r.seed !== undefined) {
+    if (!count(r.seed, 0xffffffff)) return null;
+    run.seed = r.seed;
+  }
+  if (r.next !== undefined) {
+    if (r.next !== null && !oneOf(PICKED, r.next)) return null;
+    run.next = r.next;
+  }
+  if (r.grabbed !== undefined) {
+    const grabbed = listOf(r.grabbed, DUNGEON_LIMITS.grabbed, tileKey);
+    if (!grabbed) return null;
+    run.grabbed = grabbed;
+  }
   return JSON.stringify(run).length <= DUNGEON_LIMITS.run ? run : null;
 }
 

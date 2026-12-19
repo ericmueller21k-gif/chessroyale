@@ -6,6 +6,7 @@ import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
 import { newRun, runFrom, saveRun, type Run } from "../src/dungeon-tokens/state.ts";
+import { dungeonRunOf } from "../../server/src/dungeon.ts";
 import { Checkpoints, deviceStamp, forServer, hasDeviceRun, stampDevice, stamped, takeServer, type Stamped } from "../src/dungeon-tokens/server-save.ts";
 
 /**
@@ -193,6 +194,33 @@ describe("this device's copy and its stamp", () => {
     expect(runFrom(P, null)).toBeNull();
     expect(runFrom(P, "run")).toBeNull();
   });
+
+  it("every field of a run comes back from the server's check as it was sent, the maze's newer ones too (server dungeon.ts)", () => {
+    // (A run a few moves in, as the maze after its second playtest keeps it: a trail, a last way, a lit piece, a pickup. Dec 19.)
+    const start = newRun(P, 6);
+    const pick = P.pickups[0]!;
+    const run: Run = { ...start, beaten: ["jingle"], opened: [`${P.presents[0]!.c},${P.presents[0]!.r}`], last: "N", next: "queen", grabbed: [`${pick.c},${pick.r}`], trail: start.trail.replace("0", "1") };
+    for (const k of ["trail", "last", "roll", "seed", "next", "grabbed"] as const) expect(run, k).toHaveProperty(k);
+    const sent = JSON.parse(JSON.stringify(forServer(run)));
+    // (A field the server's check doesn't know would be dropped here: add it there when the run gains one.)
+    expect(dungeonRunOf(sent)).toEqual(sent);
+    expect(Object.keys(dungeonRunOf(sent)!).sort()).toEqual(Object.keys(run).sort());
+    expect(runFrom(P, dungeonRunOf(sent))).toEqual(run);
+    // A run with a fight waiting goes whole too, its fight left out.
+    const waiting: Run = { ...run, fight: { minion: "tinsel", from: { ...run.at }, at: { ...run.at }, piece: "pawn", dir: "E" } };
+    expect(dungeonRunOf(JSON.parse(JSON.stringify(forServer(waiting))))).toEqual(sent);
+  });
+
+  it("a copy the server kept before the maze's newer fields still loads: no trail but where you stand, no last way, a piece lit", () => {
+    const { trail: _t, last: _l, roll: _r, seed: _s, next: _n, grabbed: _g, ...old } = { ...newRun(P), beaten: ["jingle"] };
+    const r = runFrom(P, JSON.parse(JSON.stringify(old)))!;
+    expect(r.beaten).toEqual(["jingle"]);
+    expect(r.trail).toHaveLength(P.w * P.d);
+    expect(r.trail[r.at.r * P.w + r.at.c]).toBe("1");
+    expect(r.last).toBeNull();
+    expect(r.grabbed).toEqual([]);
+    expect(["knight", "bishop", "rook", "queen", "king"]).toContain(r.roll);
+  });
 });
 
 describe("nothing sends on a move or from the frame loop", () => {
@@ -210,8 +238,8 @@ describe("nothing sends on a move or from the frame loop", () => {
   it("the drawing and the minimap never touch the server copy", () => {
     for (const f of ["world.ts", "minimap.ts", "rules.ts", "state.ts"]) expect(readFileSync(join(SRC, f), "utf8"), f).not.toMatch(/from "\.\/server-save|\/api\/dungeon/);
   });
-  it("the checkpoints: a fight's result, a present opened or the end, a new run, and leaving", () => {
-    expect(body("landed")).toMatch(/if \(opened\.prize \|\| done\) checkpoint\(\);/);
+  it("the checkpoints: a fight's result, a present opened, a piece picked up or the end, a new run, and leaving", () => {
+    expect(body("landed")).toMatch(/if \(opened\.prize \|\| done \|\| got\.length\) checkpoint\(\);/);
     expect(body("restart")).toMatch(/checkpoint\(\);/);
     expect(screen.match(/checkpoint\(\);/g)).toHaveLength(4);
     expect(screen).toMatch(/addEventListener\("pagehide", leave\)/);

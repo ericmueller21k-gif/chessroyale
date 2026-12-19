@@ -4,8 +4,8 @@
  * the fight waiting for its result.
  */
 import { hasKingAttack } from "@chessroyale/chess";
-import { DUNGEON_TOKENS, bossDef, isMinion } from "@chessroyale/core";
-import { isGoal, same, type MazeData, type MinionDef, type Piece, type Place, type Tile } from "./rules.ts";
+import { DUNGEON_TOKENS, bossDef, isMinion, mulberry32 } from "@chessroyale/core";
+import { DIRS, isGoal, reachable, same, type Dir, type MazeData, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
 
 /**
  * The boss a minion's fight is played against: its kind's roster id (`MinionDef.sheet`), once that kind is a minion on the roster
@@ -29,6 +29,9 @@ export function themeOf(m: Pick<MinionDef, "theme">, maze: Pick<MazeData, "music
 }
 
 export type Token = Exclude<Piece, "king">;
+/** A piece the roll can light (every piece but the pawn, the king included). */
+export type Special = Exclude<Piece, "pawn">;
+export const SPECIALS: readonly Special[] = ["knight", "bishop", "rook", "queen", "king"];
 export type Tokens = Record<Token, number | null>;
 export interface Fight {
   minion: string;
@@ -36,6 +39,8 @@ export interface Fight {
   from: Tile;
   at: Tile;
   piece: Piece;
+  /** The way the move's last step went: your last move's way once the fight is won (the pawn's two-step, `Run.last`). */
+  dir?: Dir | null;
 }
 export interface Run {
   at: Tile;
@@ -52,6 +57,18 @@ export interface Run {
   seen: string;
   /** You reached the goal. */
   done: boolean;
+  /** The tiles you've walked, one character a tile as `seen` ("1" walked): your trail on the big map (BigMap.tsx). */
+  trail: string;
+  /** The way your last move's last step went (rules.ts `lastDirOf`): the pawn can't go two tiles that way. Null: no move yet. */
+  last: Dir | null;
+  /** The piece lit this turn (`rollAfter`): only it and the pawn can be used. */
+  roll: Special;
+  /** The roll's random state (a seed for `mulberry32`), so a reload can't roll again and a test or the sim can replay a run. */
+  seed: number;
+  /** A piece picked up this move: the next roll lights it (`grab`). */
+  next: PickupPiece | null;
+  /** The pieces picked up off their tiles, as "c,r". */
+  grabbed: string[];
 }
 
 /** What a present held. */
@@ -59,19 +76,91 @@ export type Prize = { kind: "tokens"; piece: Token; n: number } | { kind: "coal"
 
 export const keyOf = (t: Tile) => `${t.c},${t.r}`;
 
-export function newRun(p: Place): Run {
-  return reveal({ at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.d), done: false }, p, p.start);
+/** A new run, its rolls drawn from `seed` (a random one when none is given). */
+export function newRun(p: Place, seed: number = (Math.random() * 2 ** 32) >>> 0): Run {
+  const fresh: Run = { at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.d), done: false, trail: "0".repeat(p.w * p.d), last: null, roll: "knight", seed: seed >>> 0, next: null, grabbed: [] };
+  return rollAfter(tread(reveal(fresh, p, p.start), p, [p.start]), p).run;
+}
+
+/** A piece can be used now: the pawn or the lit piece, with a token to spend and a tile to go to. */
+export function usable(r: Run, p: Place, piece: Piece): boolean {
+  return (piece === "pawn" || piece === r.roll) && canSpend(r.tokens, piece) && reachable(piece, r.at, p, { beaten: new Set(r.beaten) }, r.last).length > 0;
+}
+/** One roll drawn from the run's seed by `DUNGEON_TOKENS.roll`'s weights; the seed moves on. */
+function draw(r: Run): Run {
+  const x = mulberry32(r.seed)();
+  const w = DUNGEON_TOKENS.roll;
+  let left = x * SPECIALS.reduce((t, k) => t + w[k], 0);
+  const roll = SPECIALS.find((k) => (left -= w[k]) < 0) ?? SPECIALS[SPECIALS.length - 1]!;
+  return { ...r, roll, seed: (r.seed + 0x6d2b79f5) >>> 0 };
+}
+/**
+ * The roll after a move (Eric, Dec 19: "after each move. You are randomly given only one special piece to choose from"), and at a run's
+ * start: the piece picked up this move (`next`) if any, else one drawn by weight, whatever tokens you hold. If neither the pawn nor the lit
+ * piece can move, it's rolled again for free (the director's call, so a run never dead-ends on luck), at most `rerollsMax` times, then
+ * the king, who always can. `rerolls`: how many free rolls it took (the balance sim counts them).
+ */
+export function rollAfter(r: Run, p: Place): { run: Run; rerolls: number } {
+  let run = draw(r);
+  if (r.next) run = { ...run, roll: r.next };
+  run = { ...run, next: null };
+  let rerolls = 0;
+  while (!usable(run, p, "pawn") && !usable(run, p, run.roll)) {
+    if (++rerolls > DUNGEON_TOKENS.rerollsMax) return { run: { ...run, roll: "king" }, rerolls };
+    run = draw(run);
+  }
+  return { run, rerolls };
+}
+/**
+ * The pieces standing on the tiles walked, picked up (Eric, Dec 19: "if you grab it, it adds a knight and makes your next move
+ * automatically highlight knight"): a token of each, and the next roll lights the last one. `got`: the pieces picked up, in order.
+ */
+export function grab(r: Run, p: Place, tiles: readonly Tile[]): { run: Run; got: PickupPiece[] } {
+  let run = r;
+  const got: PickupPiece[] = [];
+  for (const t of tiles) {
+    const k = p.pickups.find((x) => same(x, t));
+    if (!k || run.grabbed.includes(keyOf(k))) continue;
+    run = { ...run, grabbed: [...run.grabbed, keyOf(k)], tokens: spend(run.tokens, k.piece, 1), next: k.piece };
+    got.push(k.piece);
+  }
+  return { run, got };
+}
+/**
+ * A kept run's newer fields made safe: a run kept before the trail and the last move's way (Dec 19) starts its trail where you stand and
+ * has no last way.
+ */
+function mended(r: Run, p: Place): Run {
+  const trail = typeof r.trail === "string" && r.trail.length === p.w * p.d && /^[01]*$/.test(r.trail) ? r.trail : "0".repeat(p.w * p.d);
+  const last = DIRS.includes(r.last as Dir) ? r.last : null;
+  // (A run kept before the roll gets its first roll from a new seed; a damaged one is drawn again.)
+  const seed = Number.isInteger(r.seed) && r.seed >= 0 && r.seed < 2 ** 32 ? r.seed : (Math.random() * 2 ** 32) >>> 0;
+  const roll = SPECIALS.includes(r.roll) ? r.roll : null;
+  const next = r.next && (["knight", "bishop", "rook", "queen"] as const).includes(r.next) ? r.next : null;
+  const grabbed = Array.isArray(r.grabbed) ? r.grabbed.filter((k) => typeof k === "string") : [];
+  const run = tread({ ...r, trail, last, seed, next, grabbed, roll: roll ?? "knight" }, p, [r.at]);
+  return roll && (usable(run, p, "pawn") || usable(run, p, roll)) ? run : rollAfter(run, p).run;
+}
+/** The run with the tiles in `tiles` marked walked on its trail. */
+export function tread(r: Run, p: Place, tiles: readonly Tile[]): Run {
+  let trail: string[] | null = null;
+  for (const t of tiles) if (t.c >= 0 && t.r >= 0 && t.c < p.w && t.r < p.d && r.trail[t.r * p.w + t.c] !== "1") (trail ??= r.trail.split(""))[t.r * p.w + t.c] = "1";
+  return trail ? { ...r, trail: trail.join("") } : r;
 }
 
 export const storeKey = (p: Place) => `hunchess.tokenMaze.${p.maze.id}.v1`;
-/** A kept run (this device's, or the server's copy: server-save.ts) as a run of this maze, or null when it isn't one. */
+/**
+ * A kept run (this device's, or the server's copy: server-save.ts) as a run of this maze, its newer fields made safe (`mended`), or null
+ * when it isn't one.
+ */
 export function runFrom(p: Place, v: unknown): Run | null {
   const r = v as Run | null;
   // (The tiles round where you stand are always seen.)
-  if (r && typeof r === "object" && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal({ ...newRun(p), ...r }, p, r.at);
+  if (r && typeof r === "object" && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal(mended({ ...newRun(p), ...r }, p), p, r.at);
   return null;
 }
-export function loadRun(p: Place): Run {
+/** The run kept on this device, or a new one (its rolls from `seed`, when given). */
+export function loadRun(p: Place, seed?: number): Run {
   try {
     const raw = localStorage.getItem(storeKey(p));
     const r = raw ? runFrom(p, JSON.parse(raw)) : null;
@@ -79,7 +168,7 @@ export function loadRun(p: Place): Run {
   } catch {
     /* No storage, or a damaged entry: a new run. */
   }
-  return newRun(p);
+  return newRun(p, seed);
 }
 export function saveRun(p: Place, r: Run): void {
   try {
@@ -115,14 +204,15 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
 }
 
 /**
- * A fight's result. A win leaves you where the move stopped, the minion beaten. A loss (or a draw, or leaving) costs a life: you're back
- * where the move started, the token given back. With no life left the run starts over (Eric: "If you lose, you lose the whole challenge.
- * Actually let's add one extra life"). `over`: it did.
+ * A fight's result. A win leaves you where the move stopped, the minion beaten, and the move's way your last (`Fight.dir`). A loss (or a
+ * draw, or leaving) costs a life: you're back where the move started, the token given back, and your last way as it was before the move.
+ * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life"). `over`: it
+ * did.
  */
 export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolean } {
   const f = r.fight;
   if (!f) return { run: r, over: false };
-  if (won) return { run: { ...r, at: { ...f.at }, beaten: r.beaten.includes(f.minion) ? r.beaten : [...r.beaten, f.minion], fight: null }, over: false };
+  if (won) return { run: { ...r, at: { ...f.at }, beaten: r.beaten.includes(f.minion) ? r.beaten : [...r.beaten, f.minion], fight: null, last: f.dir ?? r.last }, over: false };
   if (r.lives <= 0) return { run: newRun(p), over: true };
   return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), lives: r.lives - 1, fight: null }, over: false };
 }

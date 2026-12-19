@@ -1,7 +1,8 @@
 /**
  * The Holiday Dungeon's maze (Eric, Dec 18: "rebuild the map with more obstacles and more dead ends ... it's a maze, the wrong direction
  * can fuck you over"). One file: change a row to change the maze. North is the top row. The legend (rules.ts `MazeData`): `#` woods,
- * `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden present, a capital letter a minion.
+ * `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden present, `n` `x` `r` `q` a knight, bishop, rook
+ * or queen to pick up, a capital letter a minion. The six pieces to pick up (Dec 19) stand on side paths and near dead ends.
  *
  * The way to the goal passes all four minions (J, T, P, H): nothing walks around them (test: dungeon-tokens.test.ts). The golden present
  * sits in the west pocket behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this boss always run 1800 or higher"). Each
@@ -21,13 +22,13 @@ export const HOLIDAY_MAZE: MazeData = {
     "#################H###",
     "#######p#####p###.###",
     "#######.#####.###.###",
-    "#######.#####.###.###",
+    "#######n#####x###.###",
     "###........f....P.###",
     "###..b............###",
     "###T#################",
     "###.#################",
     "###.######.##########",
-    "###.######.##########",
+    "###.######q##########",
     "###.######.##########",
     "###...f....iiiii..###",
     "#.......f.........###",
@@ -35,12 +36,12 @@ export const HOLIDAY_MAZE: MazeData = {
     "#A###############.p##",
     "#.#p#############..##",
     "#.#.#############..##",
-    "#g#.#############..##",
-    "###.........b......##",
+    "#g#x#############..##",
+    "###.........b.n....##",
     "###......b.........##",
     "#####.####.###.######",
     "#####.####.###.######",
-    "#####.####.###.######",
+    "#####r####.###.######",
     "#####.####.###.######",
     "#####p####S###.######",
     "#####################",

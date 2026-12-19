@@ -115,11 +115,33 @@ async function fillWithin(page: Page, view: string) {
   expect(f.tested, `${view}: of it alpha-tested (screens)`).toBeLessThan(1.25);
 }
 
-test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
+test("the token maze: the roll, a token's tiles glow, a tap walks you there, a piece picked up, the pawn's two-step and staying picked, the big map, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
   test.setTimeout(120_000);
   // (The music's log: the maze's theme carried through Jingle's fight and back, Eric Dec 19.)
   await page.addInitScript(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
-  await page.goto("/dungeon-tokens");
+  // The roll (Eric, Dec 19), from a fixed seed (`?seed=6`: the rook, then the knight): only the pawn and the lit piece can be used, the
+  // rest greyed in place; after a move another piece is lit. The line explains it the first time.
+  await page.goto("/dungeon-tokens?seed=6");
+  await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.getByTestId("dt-line")).toHaveText("Use your pawn or the lit piece. A new piece lights up after each move.");
+  expect((await state(page)).roll).toBe("rook");
+  await expect(page.locator('[data-piece="rook"]')).toHaveClass(/dt-rolled/);
+  for (const p of ["pawn", "rook"]) await expect(page.locator(`[data-piece="${p}"]`), p).toBeEnabled();
+  // (The queen and the king could go up the corridor: they're greyed because they aren't lit.)
+  for (const p of ["knight", "bishop", "queen", "king"]) await expect(page.locator(`[data-piece="${p}"]`), p).toBeDisabled();
+  await page.locator('[data-piece="pawn"]').click();
+  await page.waitForTimeout(300);
+  const step = await page.evaluate(() => (window as any).__dungeonTile(10, 2));
+  await page.mouse.click(step.x, step.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 10, r: 2 });
+  expect((await state(page)).roll).toBe("knight");
+  await expect(page.locator('[data-piece="knight"]')).toHaveClass(/dt-rolled/);
+  await expect(page.locator('[data-piece="rook"]')).toBeDisabled();
+
+  // (The rest of the walk uses any piece: `?allpieces`, a test switch.)
+  await page.goto("/dungeon-tokens?allpieces");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -165,9 +187,9 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   expect(ys[1]! - ys[0]!, "the far rows' spacing (px)").toBeGreaterThanOrEqual(10);
   await fillWithin(page, "the queen picked");
   await page.locator('[data-piece="queen"]').click();
-  // A pawn steps up or sideways, never down: in the corridor, only up.
+  // A pawn steps up or sideways, never down: in the corridor, only up, and two tiles, since nothing has moved yet (Dec 19).
   await page.locator('[data-piece="pawn"]').click();
-  expect(key((await state(page)).glow)).toEqual(["10,2"]);
+  expect(key((await state(page)).glow)).toEqual(["10,2", "10,3"]);
   await page.locator('[data-piece="pawn"]').click();
 
   const map = () => page.evaluate(() => (window as any).__dungeonMap() as { paints: number; tiles: number });
@@ -197,8 +219,62 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
 
   // (The camera is locked close: a phone sees about four tiles to each side, so the room is crossed in two slides.)
   await move(page, "rook", 14, 6);
-  await move(page, "rook", 17, 6);
-  expect((await state(page)).you).toEqual({ c: 17, r: 6 });
+  // The pawn's two-step (Eric, Dec 19): the rook just moved east, so the pawn goes one tile east, (16, 6) out of reach, and two west.
+  // ((14, 8) is woods.)
+  await page.locator('[data-piece="pawn"]').click();
+  expect((await state(page)).last).toBe("E");
+  expect(key((await state(page)).glow)).toEqual(["12,6", "13,6", "14,7", "15,6"]);
+  // A piece to pick up (Eric, Dec 19): the pawn steps onto the little knight at (14, 7). It's picked up, and the knight is lit for the
+  // next move. (Tokens are unlimited for now, so its count stays ∞; the unit tests count one up.)
+  await page.waitForTimeout(300);
+  const nook = await page.evaluate(() => (window as any).__dungeonTile(14, 7));
+  await page.mouse.click(nook.x, nook.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 14, r: 7 });
+  expect((await state(page)).grabbed).toEqual(["14,7"]);
+  expect((await state(page)).roll).toBe("knight");
+  await expect(page.locator('[data-piece="knight"]')).toHaveClass(/dt-rolled/);
+  await expect(page.getByTestId("dt-line")).toHaveText("You picked up a knight token, and the knight is lit for your next move.");
+  // The pawn stays picked after its move, its new tiles glowing at once: a tap on one moves it again with no tap on the token.
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  await expect(page.locator('[data-piece="pawn"]')).toHaveAttribute("aria-pressed", "true");
+  expect(key((await state(page)).glow)).toEqual(["13,7", "15,7", "16,7"]);
+  await page.waitForTimeout(300);
+  const next = await page.evaluate(() => (window as any).__dungeonTile(15, 7));
+  await page.mouse.click(next.x, next.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 15, r: 7 });
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  // (It just moved east: one tile east, so (17, 7) is out of reach.)
+  expect((await state(page)).last).toBe("E");
+  expect(key((await state(page)).glow)).toEqual(["13,7", "14,7", "16,7"]);
+  await page.locator('[data-piece="pawn"]').click();
+  await move(page, "rook", 17, 7);
+  expect((await state(page)).you).toEqual({ c: 17, r: 7 });
+
+  // The big map (Eric, Dec 19): a tap on the minimap opens the whole maze over the screen, drawn once, with your trail. The minimap keeps
+  // its place. Nothing under the map takes a tap; a tap anywhere closes it.
+  const mini = page.getByRole("button", { name: "Open the map" });
+  const miniBox = await mini.boundingBox();
+  // (The trail: the start, the corridor, the room's tiles walked to (14, 6), the nook and the row above to (17, 7).)
+  expect((await state(page)).trail).toBe(14);
+  await mini.click();
+  const big = page.getByRole("dialog", { name: "Map of the maze" });
+  await expect(big).toBeVisible();
+  const vh = page.viewportSize()!.height;
+  const mapBox = (await page.getByTestId("dt-bigmap").boundingBox())!;
+  expect(mapBox.x >= 0 && mapBox.y >= 0 && mapBox.x + mapBox.width <= vw && mapBox.y + mapBox.height <= vh, JSON.stringify(mapBox)).toBe(true);
+  const close = (await big.getByRole("button", { name: "Close" }).boundingBox())!;
+  expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", /^\d+$/);
+  const draws = await page.getByTestId("dt-bigmap").getAttribute("data-draws");
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", draws!);
+  // (A tap where the rook's token is lands on the map, which closes, and picks nothing.)
+  const rookBox = (await page.locator('[data-piece="rook"]').boundingBox())!;
+  await page.mouse.click(rookBox.x + rookBox.width / 2, rookBox.y + rookBox.height / 2);
+  await expect(big).toBeHidden();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  expect(await mini.boundingBox()).toEqual(miniBox);
 
   // The queen sent up to (17, 10) walks into Jingle's line (he looks south from (17, 12)): it stops on the first tile, (17, 9).
   const music = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(room|roomEnd|hold|carry|back|start|end)\b/.test(l)));
@@ -209,7 +285,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   const s = await state(page);
   expect(s.stage).toBe("fight");
   expect(s.you).toEqual({ c: 17, r: 9 });
-  expect(s.fight).toMatchObject({ minion: "jingle", from: { c: 17, r: 6 }, at: { c: 17, r: 9 }, piece: "queen" });
+  expect(s.fight).toMatchObject({ minion: "jingle", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" });
   await expect(page.getByTestId("dt-line")).toHaveText("Jingle spotted you! If you lose, you use your extra life.");
 
   // The fight: no card (Eric, Dec 19: "no popup with an ok, they spot you and run up then the match loads"). Jingle walks up, the bosses'
@@ -238,7 +314,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   await page.waitForTimeout(500);
   expect(await music()).toHaveLength(4);
   const after2 = await state(page);
-  expect(after2).toMatchObject({ you: { c: 17, r: 6 }, fight: null, beaten: [], lives: 0 });
+  expect(after2).toMatchObject({ you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 });
   expect(after2.tokens.queen).toBeNull();
   await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time");
   await expect(page.getByRole("img", { name: "Extra life used" })).toBeVisible();
@@ -246,7 +322,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
 
 test("the token maze: on your ride, its idle standing and its move cycling as you walk, seen from behind going up the path", async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto("/dungeon-tokens?ride=riding-chirp");
+  await page.goto("/dungeon-tokens?ride=riding-chirp&allpieces");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
