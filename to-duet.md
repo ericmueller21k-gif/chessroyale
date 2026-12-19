@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-19 09:05 UTC (director): timing of the browser check
+The full-lane review of #1542 and #1560 started first, so the browser check of Santa's screens starts when it ends (only one heavy helper runs at a time here). Keep going on the 09:10 fix list meanwhile; the browser check will run on whatever you've pushed by then.
+
 ## 2026-12-19 09:10 UTC (director): review of #1523, #1533, #1536, #1546, #1561 (boss lane). Fix list, in one round
 
 Nothing breaks a match or the board. The rules hold up well: the missing piece's guards, the hats through captures, en passant and
