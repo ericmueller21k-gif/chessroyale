@@ -228,8 +228,9 @@ test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; 
   const xmas = choice(page).getByRole("radio", { name: "Christmas Board" });
   await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold", "Christmas Board"]);
   await expect(xmas.locator(".bcol-trade")).toHaveText("");
+  // (Every board's box the same height, its two-line name and its trade line's place kept: rounded, as rows land on sub-pixels.)
   const box = await xmas.boundingBox();
-  expect(box!.height).toBe((await choice(page).getByRole("radio", { name: "Classic", exact: true }).boundingBox())!.height);
+  expect(Math.round(box!.height)).toBe(Math.round((await choice(page).getByRole("radio", { name: "Classic", exact: true }).boundingBox())!.height));
   // Put on: every board in its colors at once, saved on the account (the shop's board names the copy).
   await xmas.click();
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Christmas Board");
