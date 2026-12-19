@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 06:00Z Dec 19
+- #1554 merged (6da63728; ride test by step progress).
+- Eric: Holly stays at 1200 ('pretty soft'). Abominable Snowman side quest for LATER: a wall he rattles, broken with 'one of each boss token', a reward, a 3-min match, fair-play checks, snowball/freeze powers. Recorded in #1555 (docs, light), which merges when main is green.
+- Reaching the goal shows 'You made it!'; there's no Santa fight in the maze yet (told Eric).
+- Re-check the sim's token numbers with Holly at 1200 before the limits go on.
+
 ## 05:45Z Dec 19
 - #1553 merged (71198ebf; maze test 240 s). Main's run on it will show whether languages.spec:125 repeats.
 - #1554 opened (light lane): the ride test was flaky on #1553's run (all frames drawn mid-walk were one move frame). It now checks each drawn frame against its step progress. LESSONS updated.
