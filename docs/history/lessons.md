@@ -1736,3 +1736,13 @@ three in, Lock in was 11 px below a 360 × 640 phone's foot and the last Copy 6 
 the bots happened to pick fast. Locally it passed 20 of 20 until the test waited for all three picks, then failed every time. Each
 teammate's row is now a Copy's height from the start, the final's board is sized for that card (also on an upright tablet, where no
 Classic rule had sized it), and the spec checks that Lock in holds its place as picks arrive (`docs/decisions/2026-12-18-squads-final-card-holds.md`).
+
+## The main menu flashed between the token maze and a minion's fight (Dec 19, 2026)
+
+Eric, on his iPhone: "it glitched and showed the main menu for a sec, I've said before we need to never have random shit flashing between
+screens". The maze's Fight handler in App.tsx set `dungeonTokens` false and then called `startSolo`, which is async (forfeit check, the
+engines, solo's code). Until the battle was set, App had no match and no maze, so it drew home. No test looked at the screen between
+the two: the e2e only waited for the battle to show. The maze now stays until the battle is set, all of it under the bosses' default
+wipe, and the way back opens the maze under black until it has drawn. `e2e/dungeon-tokens.spec.ts` samples every frame both ways and
+fails on any frame that shows home or nothing. Run against the old order, it fails on home frames
+(`docs/decisions/2026-12-19-maze-playtest-1.md`).
