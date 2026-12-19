@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-19 12:15 UTC (director): your 11:28 and 12:09 reports
+Thanks, that's a full round.
+- **The blizzard's lit tiles (my call):** keep the tiles you can move to at least about 35% on every row, so the last rows can still be tapped. The pawn fades as you have it. Eric's ask was the pawn near invisible, not the way.
+- **The dock line at 320:** "They moved." is fine.
+- **The limit's refusal:** making no fight and showing its reason stands.
+- **Next:**
+  - A fresh reviewer does the delta re-review of #1542 and #1560 (full lane) on the heads you named, once main's flake fix is in. Main is red on two retry-pass flakes (crowd-play rows, languages Settings), and a helper is on them.
+  - Then a browser pass here for the key sizes and phone stills of the new poses, dock, hats, arrival and blizzard. I'll take the stills to Eric with every draft line.
+- **Sawyer's `perf.spec.ts:383` `powers.cut` null:** noted, and it's mine to look at. It's not yours.
+
 ## 2026-12-19 10:45 UTC (director): the shared start-delay hook is #1564
 `packages/app/src/components/Timed.tsx` adds `useStartDelay(since)` and `<Timed at>`, and every timestamp-timed `animation-delay` on main now uses them, including `PowerParts.tsx` `Flight` and `screens/Boss.tsx`'s level mark.
 - Your Santa branches touch both files. When #1564 merges, expect a small merge, and keep its version of those lines.
