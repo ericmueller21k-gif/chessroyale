@@ -5,7 +5,9 @@ import { test } from "./helpers.ts";
  * Santa's arrival at the end of the maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "Santa's arrival"). Your walk north
  * stops where he sees you, two tiles from him, with the blizzard at its thickest. An "!" shows over him, the snow winds into his two
  * hands while the blizzard eases off, and he says his three lines in a bubble over his head (a tap moves on). Then the bosses' wipe
- * starts his fight: Santa himself. Resigned, it costs your extra life and you're back where the move started, as with any minion.
+ * starts his fight: Santa himself, in the match the server makes for it (a one-seat lobby; the checks' server has no engine server, so
+ * the match plays on the device and wins no crate). Left or resigned, it costs your extra life and you're back where the move
+ * started, as with any minion.
  */
 type State = { bossShown: boolean; stage: string; you: { c: number; r: number }; storm: number; flakes: number; said: number; swirl: number; act: string; bang: boolean; streams: boolean; fight: { minion: string } | null; lives: number; beaten: string[] };
 const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens() as State);
@@ -105,6 +107,8 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
 
   // The rook toward him: the walk ends on the further of the two tiles he sees, and he doesn't walk up. Then nothing is touched from
   // here: the "!", the snow drawn in, his three lines and the bosses' wipe that starts his fight.
+  // (The maze asks the server for his match as he sees you, at his "!", and keeps the answer for his fight.)
+  const asked = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/santa") && r.request().method() === "POST", { timeout: 120_000 }).catch(() => null);
   await page.locator('[data-piece="rook"]').click();
   await expect(root).toHaveAttribute("data-stage", "picked");
   await page.waitForTimeout(300);
@@ -152,12 +156,18 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   expect(seen.tap.hit).toBe(true);
   expect(lines[2]!.at - seen.tap.at).toBeLessThan(2400);
 
-  // His fight: after the bosses' wipe, the match against Santa himself.
+  // His fight: after the bosses' wipe, the match against Santa himself, in the lobby the server made for it.
+  const answer = await asked;
+  expect(answer, "the maze asked the server for Santa's match").not.toBeNull();
+  const seat = (await answer!.json()) as { lobby?: string; seat?: number };
+  expect(seat.lobby).toMatch(/^[A-Z0-9]+$/);
+  expect(seat.seat).toBe(0);
+  await expect(page).toHaveURL(new RegExp(`/lobby/${seat.lobby}`), { timeout: 20_000 });
   await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
   await page.getByRole("button", { name: "Match options" }).click();
-  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
   const back = page.getByRole("button", { name: "Back to the dungeon" });
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
   if (await back.isVisible()) await back.click();
@@ -169,4 +179,163 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   expect(s3.beaten).not.toContain("santa");
   await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won this time");
   await expect.poll(async () => (await state(page)).storm).toBeCloseTo(15 / 17, 5);
+});
+
+/** The maze open on a run kept as the device keeps one (its place, who's beaten, whether it's done). */
+async function openRun(page: Page, run: { at: { c: number; r: number }; beaten: string[]; done: boolean }) {
+  await page.goto("/dungeon-tokens?allpieces");
+  await page.evaluate((r) => {
+    const kept = { ...r, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48) };
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(kept));
+  }, run);
+  await page.reload();
+  const root = page.locator(".dt-root");
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
+  return root;
+}
+
+test("Santa's match that can't be joined: you're back in the maze with nothing lost, and never on a Can't join screen", async ({ page }) => {
+  test.setTimeout(180_000);
+  // (The server's answer stood in for, a seat in a lobby that isn't there: the join is refused. Before, the wipe sat out its whole wait
+  // on a refusal, a Can't join screen came up, and its Home cost your extra life: the review of #1560, S4 and N4.)
+  await page.route("**/api/dungeon/santa", (route) =>
+    route.request().method() === "POST" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ lobby: "ZZZZZ", pass: "0".repeat(24), seat: 0 }) }) : route.continue(),
+  );
+  const root = await openRun(page, { at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], done: false });
+  // (Any screen but the maze, seen from inside the page once a frame: a Can't join screen under the wipe counts too.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__cantJoin = false;
+    const look = () => {
+      if ([...document.querySelectorAll("h1")].some((h) => h.textContent === "Can't join")) w.__cantJoin = true;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.locator('[data-piece="rook"]').click();
+  await expect(root).toHaveAttribute("data-stage", "picked");
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(17, 43));
+  await page.mouse.click(at.x, at.y);
+  // His arrival plays out by its own clock, his fight is asked for and refused, and the meeting is called off.
+  await expect(page.getByTestId("dt-line")).toHaveText("Your match with Santa Claus couldn't start. Nothing was lost.", { timeout: 120_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/dungeon-tokens/);
+  const s = await state(page);
+  expect(s).toMatchObject({ stage: "idle", you: { c: 17, r: 40 }, fight: null, lives: 1 });
+  expect(s.beaten).not.toContain("santa");
+  expect(await page.evaluate(() => (window as any).__cantJoin as boolean)).toBe(false);
+});
+
+test("a match the server won't start is said at his \"!\", before his lines, in two rows of the maze's line", async ({ page }) => {
+  test.setTimeout(180_000);
+  // (The server's answer stood in for: one of the account's matches with him is still on. Before, the server was asked as his fight
+  // started, so the refusal came after his whole arrival, about 17 s, and its line took three rows and grew the line's box over the
+  // minimap: the director's second browser check, Dec 19.)
+  let posts = 0;
+  await page.route("**/api/dungeon/santa", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Your match against Santa is still going.", limit: "on" }) });
+  });
+  const root = await openRun(page, { at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], done: false });
+  // (Watched from inside the page once a frame: his "!", any line of his, the wipe, and when the maze's line said why.)
+  await page.evaluate(() => {
+    const w = window as any;
+    const seen = { bang: 0, said: false, wipe: false, told: 0 };
+    w.__refused = seen;
+    const look = () => {
+      const s = w.__dungeonTokens?.();
+      const t = performance.now();
+      if (s?.bang && !seen.bang) seen.bang = t;
+      if (s?.said || document.querySelector('[data-testid="dt-say"]')) seen.said = true;
+      if (document.querySelector(".boss-wipe")) seen.wipe = true;
+      if (!seen.told && document.querySelector('[data-testid="dt-line"]')?.textContent === "Your last match with Santa is still closing. Try again soon.") seen.told = t;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.locator('[data-piece="rook"]').click();
+  await expect(root).toHaveAttribute("data-stage", "picked");
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(17, 43));
+  await page.mouse.click(at.x, at.y);
+  const line = page.getByTestId("dt-line");
+  await expect(line).toHaveText("Your last match with Santa is still closing. Try again soon.", { timeout: 60_000 });
+  // The meeting is off: back where the move started, with your life, nobody shown, and the "!" gone.
+  await expect(root).toHaveAttribute("data-stage", "idle");
+  await expect(page.getByTestId("dt-bang")).toBeHidden();
+  const s = await state(page);
+  expect(s).toMatchObject({ stage: "idle", you: { c: 17, r: 40 }, fight: null, lives: 1, bossShown: false, bang: false, said: 0 });
+  // He never spoke and no fight's wipe came up: the line came once his "!" had had its beat, while the snow was still to play (his
+  // first line is 4.1 s after his "!").
+  await page.waitForTimeout(1500);
+  const seen = await page.evaluate(() => (window as any).__refused as { bang: number; said: boolean; wipe: boolean; told: number });
+  expect(seen.said).toBe(false);
+  expect(seen.wipe).toBe(false);
+  // (His "!" has its beat first, 0.9 s; a machine drawing a frame or two a second can miss sampling it, so its time is used when seen.)
+  if (seen.bang) expect(seen.told - seen.bang, JSON.stringify(seen)).toBeLessThan(4000);
+  expect(posts).toBe(1);
+  await expect(page).toHaveURL(/\/dungeon-tokens/);
+  // Every line the maze says about his match, in the maze's own line: two rows (48 px) at this size and at a phone's narrowest,
+  // never three (67 px). Measured in the real box and font; the line's own words put back after.
+  const tall = () =>
+    line.evaluate((el, lines) => {
+      const own = el.textContent;
+      const out = lines.map((l) => ((el.textContent = l), { line: l, h: Math.round(el.getBoundingClientRect().height) })).filter((m) => m.h > 49);
+      el.textContent = own;
+      return out;
+    }, [
+      "Your last match with Santa is still closing. Try again soon.",
+      "Santa has no more matches today. Come back tomorrow.",
+      "Your match with Santa Claus couldn't start. Nothing was lost.",
+      "Your match with Santa Claus had no result. Nothing was lost.",
+      "Someone is standing in the snow ahead.",
+      "Santa Claus has been waiting at the end of this path.",
+    ]);
+  expect(await tall()).toEqual([]);
+  if (test.info().project.name === "phone") {
+    const size = page.viewportSize()!;
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: size.height });
+      expect(await tall(), `${width} px`).toEqual([]);
+    }
+    await page.setViewportSize(size);
+  }
+});
+
+test("the end card with Santa beaten keeps its size and place when the Claus Crate's line arrives", async ({ page }) => {
+  test.setTimeout(120_000);
+  // (The server's answer is held back until the card has been measured without its line. Before, the line's arrival made the card
+  // taller: the review of #1560, S5.)
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route("**/api/dungeon/santa", async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  await openRun(page, { at: { c: 17, r: 42 }, beaten: ["jingle", "tinsel", "sprout", "holly", "santa"], done: true });
+  const card = page.getByRole("dialog", { name: "The end of the dungeon" });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByRole("heading")).toHaveText("You beat Santa Claus!");
+  const line = page.getByTestId("dt-prize");
+  await expect(line).toHaveText("");
+  const before = (await card.boundingBox())!;
+  const button = (await card.getByRole("button", { name: "Start over" }).boundingBox())!;
+  release();
+  // (A fresh page hasn't fought him on the server: the device's line, the longest the card says.)
+  await expect(line).toHaveText("Our server couldn't referee this match, so it didn't win the Claus Crate. Beat him again to win it.", { timeout: 20_000 });
+  const after = (await card.boundingBox())!;
+  expect(after, JSON.stringify({ before, after })).toEqual(before);
+  expect((await card.getByRole("button", { name: "Start over" }).boundingBox())!).toEqual(button);
+  const vp = page.viewportSize()!;
+  expect(after.x >= 0 && after.y >= 0 && after.x + after.width <= vp.width && after.y + after.height <= vp.height, JSON.stringify(after)).toBe(true);
+  // (The line shown lies inside the room kept for it.)
+  const fits = await line.evaluate((el) => {
+    const room = el.parentElement!.getBoundingClientRect();
+    const own = el.getBoundingClientRect();
+    return own.top >= room.top - 0.5 && own.bottom <= room.bottom + 0.5 && own.height > 0;
+  });
+  expect(fits).toBe(true);
 });

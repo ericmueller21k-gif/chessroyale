@@ -78,9 +78,10 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   position as it is. The thrown piece's animation is timed once, at its first draw (`Thrown`): the boss screen redraws every
   frame, and a delay worked out again each time would restart the lob (`e2e/santa.spec.ts` reads the delay every frame).
 - **The token maze starts his match** (Dec 19): he stands at the end of its last stretch as its boss, his arrival plays and he says
-  three lines of his own before the fight (`docs/areas/dungeon-tokens.md`, "Santa's arrival"). For now that fight is a boss
-  battle on the device; the server's refereed match with the Claus Crate (built, [santa-match.md](santa-match.md)) replaces it in
-  its own change. An admin's test link also meets him: `?boss=santa` on Boss alone (`chosenBoss`).
+  three lines of his own before the fight (`docs/areas/dungeon-tokens.md`, "Santa's arrival"). That fight is the server's refereed
+  match, with the Claus Crate as its prize, whenever the server answers with one ([santa-match.md](santa-match.md)); otherwise it
+  is a boss battle on the device, which wins no crate. An admin's test link also meets him:
+  `?boss=santa` on Boss alone (`chosenBoss`).
 - **His look** (Eric's still, Dec 18): huge and round in his red suit, a wide black belt whose gold buckle bears a plain black
   crown (only the crown's top, short and wide), green mittens, his bag over his shoulder, three-quarters toward our right.
 - **His voice** (Eric, Dec 19: "the theme for him is kind of dark ... prepares you for more of like a serious fight"): cold,
@@ -114,17 +115,17 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   `smug`, `rattled`, `defeat`, `victory`, `drive`), the part a portrait shows, and his attack (`SANTA_ATTACK`), all from one `draw(pose)`
   with the minions' small drawing kit (`dungeon/holiday/minions/kit.ts`).
 - `packages/app/src/dungeon/holiday/santa-kit.ts`: his boss kit, spread into `BOSS_KITS` (`characters/kits.ts`).
-- `packages/app/src/dungeon/holiday/santa-lines.ts`: three lines a moment, how often a moment speaks, his goodbyes, and the
+- `packages/app/src/dungeon/holiday/santa-lines.ts`: three lines a moment, how often a moment speaks, his goodbyes, the
   scene's own lines (`SANTA_MISSING_LINES`: four questions, four verdicts, one of them in two parts), and what he says in the maze
   before his fight (`SANTA_ARRIVAL`).
-- `SANTA_MAZE` in `santa.ts`: the same drawing for the maze (his bag set down, rows idle, draw with both arms out, and speak), baked by
-  `scripts/bake-dungeon-santa.ts` into `dungeon/holiday/santa-maze.png` with the snow's stream (`santa-swirl.png`) and their numbers
-  (`santa-maze-sheet.ts`). Run the bake after changing him; `packages/app/test/dungeon-santa-arrival.test.ts` fails until you do.
 - `packages/chess/src/bosses/santa.ts`: his rules (the opening above, his hats and how he plays them) and the scene's clock.
 - `packages/app/src/dungeon/holiday/SantaHats.tsx` and `santa-hats.css`: the two hats, a board decor joined into `battleDecor`
   (`components/BossPowers.tsx`), each hat one small drawing inside its pawn's own element.
 - `packages/app/src/dungeon/holiday/SantaMissing.tsx` and `santa-missing.css`: the scene. His bag animations are
   `missingKnight` and `missingBishop` in `characters/santa.ts`, their frames cut on the same clock.
+- `SANTA_MAZE` in `santa.ts`: the same drawing for the maze (his bag set down, rows idle, draw with both arms out, and speak), baked by
+  `scripts/bake-dungeon-santa.ts` into `dungeon/holiday/santa-maze.png` with the snow's stream (`santa-swirl.png`) and their numbers
+  (`santa-maze-sheet.ts`). Run the bake after changing him; `packages/app/test/dungeon-santa-arrival.test.ts` fails until you do.
 - `packages/app/src/dungeon/holiday/santa-effects.ts`: `giftHit`, listed in `characters/effects.ts` and `characters/power-art.ts`.
 - `packages/app/src/dungeon/holiday/SantaSleigh.tsx` and `santa-sleigh.css`: the ride on the board, and `SANTA_UI`, his part
   in `components/BossPowers.tsx` (his moment, the board under it, the hats during it, what is drawn ahead).
@@ -190,6 +191,5 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
 - The ride in his server-refereed match is the engine server's pick, among the same candidates and by the same rule as a
   device's ([santa-match.md](santa-match.md), "His Ultimate Sleigh Ride"). The band is the number to tune once he has been played.
 - A line of his for the refused capture and one for the naughty pawn falling: drafts go to Eric; the dock's line is the hint today.
-- His sounds, his entrance in the maze (the thuds, the trees, the snow), and the screen for his server-refereed match
-  ([santa-match.md](santa-match.md), "Open").
+- His sounds, and what's left of his server-refereed match ([santa-match.md](santa-match.md), "Open").
 - His lines are drafts for Eric, the scene's fourth question and fourth verdict among them.

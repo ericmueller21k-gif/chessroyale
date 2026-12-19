@@ -2,15 +2,40 @@
 
 Lane: the director, full lane (stored data, items, fair play). Santa himself, his art, lines and rules:
 [dungeon-santa.md](dungeon-santa.md). The crate and its grant: [shop.md](shop.md), "The Claus Crate". Why it's built this way:
-[2026-12-18-santa-server-match.md](../decisions/2026-12-18-santa-server-match.md).
+[2026-12-18-santa-server-match.md](../decisions/2026-12-18-santa-server-match.md), and for starting it from the maze,
+[2026-12-19-dungeon-santa-fight.md](../decisions/2026-12-19-dungeon-santa-fight.md).
 
 ## How it works today
 
 - **The server referees the whole match** (Eric, Dec 18, through the director's review of #1497: "make sure that those matches should
   probably get run on our server ... just so we can verify no cheating"). No device's word is in its result: the server holds the
   seed, plays Santa's moves, scores the player's turns and runs fair play on its own numbers.
-- **Nothing starts it for players yet.** This is the server's half. No screen calls its route; the maze will, at its exit, once
-  Santa's kit is on main (its own change).
+- **The token maze starts it** (Dec 19; [dungeon-tokens.md](dungeon-tokens.md), "Santa's arrival"). After his third line the
+  maze's host (`App.tsx`) asks the route (`dungeon/holiday/santa-match-net.ts` `askSantaMatch`) as he sees you, at his "!" (the
+  dungeon's `onMeet`), keeps the answer for `SANTA_ASK_KEEP_MS` (45 s, inside the lobby's 60 s wait for you; his arrival takes
+  about 15), and his fight (`onFight`) joins the lobby it answered as a party battle of one (`santaFight`, `joinLobby` with
+  `santaMatchSettings()`), under the bosses' wipe. An answer that's missing or older is asked for again there.
+  No answer (the server away, Santa or boss battles resting): the fight is a boss battle on the device, as a minion's, which
+  wins no crate. A win ends the run and a loss costs what a minion's does. There is no guest case: guests never reach the
+  dungeon (Eric, Dec 14; `docs/decisions/2026-12-14-no-guest-carryover.md`).
+- **Nothing is lost when his match isn't played** (`state.ts` `callOff`: you're back where your move started, your token and
+  life kept). That covers:
+  - a limit's refusal (the answer's own `limit`, "on" or "day"; never the status alone, since the play rate limit answers
+    429 too): no fight is made, and the maze's line says why (`SANTA_REFUSED_LINES`). It's said once his "!" has had its
+    beat, before his lines (the director's second browser check, Dec 19: asked for as his fight started, it came after his
+    whole arrival, about 17 s); an answer that comes after his fight's wipe is up calls it off under the wipe, as before;
+  - a join that's refused or a lobby gone before the battle: `santaFight` stops waiting at once and you're back in the maze
+    under the same wipe, never on a "Can't join" screen (`FightResult.unmet`);
+  - backing out of its lobby or loading screen, or its lobby going while you wait there (`App.tsx` `unmet`, `leave`, the gone
+    lobby's effect);
+  - a match the server ends with no result.
+  A resign or a leave once the battle is up is a loss.
+- **The end card says where the crate is** in one line (`santaPrizeLine`, `prizeLineFor`, `SANTA_PRIZE_LINES`), from the
+  server's answer and how he was fought (`App.tsx` `santaFought`: the server's vouched match or the device, and whether the
+  account had the crate before the fight, asked beside the POST). "You won the Claus Crate" shows only on the run that won it.
+  A refereed win whose save hasn't finished says it's still being saved. The device's line shows only after a device fight.
+  The card keeps room for the longest line from its first frame (`TokenMazeProps.prizeLines`, `.dt-prize`), so the answer's
+  arrival moves nothing.
 - **`POST /api/dungeon/santa`** starts one: a party lobby of one seat that only the asking account can take
   (`santa-match.ts` `startSantaMatch`, `santaParty`; `PartyLobby.referee`), with `santaMatchSettings()` (core `settings.ts`: a boss
   battle of one against `SANTA_MATCH.boss` at `SANTA_MATCH.maia`). It answers `{ lobby, pass, seat }`, which the party socket takes
@@ -108,11 +133,14 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 | The routes | `packages/server/src/index.ts` (`/api/dungeon/santa`) |
 | The case page's card and actions | `packages/server/src/admin.ts` |
 | The match's settings | `packages/core/src/settings.ts` (`SANTA_MATCH`, `santaMatchSettings`) |
+| The app's two requests and the end card's lines | `packages/app/src/dungeon/holiday/santa-match-net.ts` |
+| Starting it from the maze, and its result going back in | `packages/app/src/App.tsx` (`santaFight`, the dungeon's `onFight`, `leave`) |
 
 ## What a frame costs
 
-Nothing: this is the server's code and draws nothing. In a refereed match the device does less than in any other boss battle,
-since it runs no engine search and loads no Maia network for his moves or the scores.
+Nothing: the server's code draws nothing, and the app's side is two requests a fight at the most (one as it starts, one on the
+end card), never in a frame. In a refereed match the device does less than in any other boss battle, since it runs no engine
+search and loads no Maia network for his moves or the scores.
 
 ## Tests
 
@@ -123,17 +151,39 @@ since it runs no engine search and loads no Maia network for his moves or the sc
   card and both decisions.
 - `packages/server/test/engine-server.test.ts`: the referee's row is never refused and is its own.
 - `packages/server/test/account-data.test.ts`: the new table's columns are pinned, and every table with a `user_id` is in a store.
-- No browser check yet: no screen starts the match. On the browser checks' server there is no engine server, so a match started
-  there would be the unvouched kind.
+- `packages/app/test/dungeon-santa-fight.test.ts`: the app's requests (a seat, a limit's refusal, null for every other no), the
+  end card's line for each case, a meeting called off (back where the move started, the token back, no life spent, nobody
+  beaten), and the wiring (the boss's fight asks the server first, the device's fight is the fallback, a fight that never
+  reached its battle or ended with no result goes back in as one, the card's room for its line).
+- `e2e/dungeon-santa-arrival.spec.ts`, three checks:
+  - After his third line the maze asks the route and lands in the lobby it answered, against Santa. On the browser checks'
+    server there is no engine server, so that match is the unvouched kind: it plays on the device and wins no crate.
+  - A seat in a lobby that isn't there: back in the maze with nothing lost, and no "Can't join" screen in any frame.
+  - The end card with Santa beaten is the same size and in the same place before and after the crate's line arrives.
+  A refereed match end to end has no browser check; the server's tests cover it.
 
 ## Open
 
 - **The maze can be skipped** (the review of #1542, S2): any signed-in account can POST and fight Santa without walking the maze,
   whose run lives on the device. Accepted before launch; the two limits bound it. Before launch it needs a run token the server
   checks ([2026-12-19-santa-match-limits.md](../decisions/2026-12-19-santa-match-limits.md)).
-- The one-at-a-time limit asks a lobby by its code (`Lobby.refereeing`, tested on a fake runtime in `santa-match.test.ts`). A match made and never joined holds its account as "still on" for the join wait (60 s), until its lobby closes at its start time.
-- The screen: starting it from the maze's exit, his no-result words there (the Hidden Boss's show until then), and telling the
-  player their crate is held.
+- The one-at-a-time limit asks a lobby by its code (`Lobby.refereeing`, tested on a fake runtime in `santa-match.test.ts`).
+- His own no-result words on the match's results screen (the Hidden Boss's show until then; the maze has its own note).
+- A known gap (the director, Dec 19: acceptable for now): a page reload in the middle of his refereed match comes back to the
+  match, but its result no longer goes back into the maze, which counts the meeting as left. A win that way still settles the
+  crate on the server, which is what matters.
+- Before he's a playable boss outside the dungeon (the director's list, Dec 19; after the dungeon): his sounds (his victory and
+  defeat are silent), `SAY_AT`, his select lines and `SELECT_SOUND`, a passive event for `PASSIVE_EVENTS` with boss-smoke
+  coverage, his roster row in bosses.md and `BOSS_BLOCKS` in faq-content.ts, and a town intro if he's challenged outside the
+  dungeon.
+- The end card's line when the crate wasn't won says to beat him again, which today means a new run of the maze.
+- A limit's refusal stops the fight for now: a player past the day's 20 matches can't finish the maze until the oldest ages
+  out. Playing him on the device there instead is one line in `App.tsx` if the director prefers it.
+- A match that was made and never joined (the app closed, its join failed, or, now that it's asked for at his "!", the maze
+  left or started over during his arrival) refuses the next walk up as "still on" for the join wait (60 s), until its lobby
+  closes at its start time.
+- Every line the maze says about his match is 62 characters or fewer (`SANTA_LINE_MAX`), two rows of the maze's line at
+  320 px, measured in a browser on the PR: the longer ones took three rows and grew the line's box over the minimap.
 - The ride's search has not run against the production engine server. Against the same engine locally (the review of #1567,
   Dec 19) a ride took 10 to 17 s on an idle queue: 270 to 400 requests, nearly all of it the glance. Each ride logs its time
   and how far it got, to tune `rideServerMs` and `rideServerAtOnce` from. Two rides at once roughly double each other's time.
