@@ -3156,9 +3156,12 @@ export class LobbyCore {
     this.r.step = this.stepRequest(due);
     if (!due.step.crowdMove) this.broadcast(this.bossMessage(0, { thinking: true }));
     if (this.r.step.ask === null) return this.playBoss("");
-    // (A refereed match: a step only a device can answer is that device's word, so the match is no longer the server's alone. Santa
-    // has none today; a power of his that needs one gets its server step first: docs/areas/santa-match.md.)
-    if (this.refereedNow()) this.unvouch("a step of the boss's that only a device can answer, in a refereed match");
+    // (A refereed match asks no device: a device's answer would be that device's word, and the match would no longer be the
+    // server's alone. The step lands as it does with no engine anywhere, by its own fallback, so the match stays refereed. Santa's
+    // Ultimate Sleigh Ride is the one such step today: each rider hops a rank (chess/src/bosses/santa.ts `rideHop`). Before, the
+    // ride took the match off the server's word, so no refereed win that saw a ride could reach the Claus Crate. A ride picked by
+    // the engine server is the next step: docs/areas/santa-match.md, "Open".)
+    if (this.refereedNow()) return this.noEngine();
     // (The host, or, when it's a tab left open across a deploy, another that answers steps: hostNow's canAnswer.)
     const host = this.hostNow();
     // (Nobody here answers steps, only tabs left open across a deploy: its fallback now, as with no engine anywhere.)
