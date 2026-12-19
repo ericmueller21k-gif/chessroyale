@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { CLAUS_CRATE, DEFAULT_SETTINGS, FAIRPLAY, RECLUSE_ONLINE, SANTA_MATCH, levelForMaia, mulberry32, santaMatchSettings, type Settings } from "@chessroyale/core";
+import { BOSS_POWERS, CLAUS_CRATE, DEFAULT_SETTINGS, FAIRPLAY, RECLUSE_ONLINE, SANTA_MATCH, cpFromExpected, expectedFromCp, levelForMaia, mulberry32, santaMatchSettings, type Settings } from "@chessroyale/core";
 import { legalMoves, type MatchRunner, type MoveScore, type ScoreJob, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, PARTY_ONLY, lobbyClosing, newLobbyRecord, refereeBoard, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
+import { rideAnswer, rideAsks, rideHeard, rideStart, rideTop } from "../src/bosses/santa-ride.ts";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAdmin } from "../src/admin.ts";
@@ -27,9 +28,13 @@ const T0 = 1_800_000_000_000;
 
 /**
  * A refereed match of one seat. `engine: false`: no engine server here. `auto`: each search answered as it's asked (every legal move
- * scored by `score`, default the first best); otherwise the test answers them (`searches`, `answer`).
+ * scored by `score`, default the first best); otherwise the test answers them (`searches`, `answer`). `ride`: the engine server's
+ * answer to each search of his Sleigh Ride's (ids "rr-…"), by the look ("g": the glance, "l": the proper look) and the position's
+ * index (0: the position before; `i`: candidate `i - 1`): his expected score there, null for "it couldn't answer", or undefined
+ * for no answer at all. Without it a ride's searches are answered as any other (`score`).
  */
-function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: number) => number; base?: Partial<Settings> } = {}) {
+type RideAsk = { look: "g" | "l"; i: number; fen: string };
+function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: number) => number; ride?: (a: RideAsk) => number | null | undefined; base?: Partial<Settings> } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const searches: Phase2SearchRequest[] = [];
@@ -40,7 +45,17 @@ function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: num
     {
       now: () => now,
       send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]),
-      ...(o.engine === false ? {} : { phase2Search: (req: Phase2SearchRequest) => void (searches.push(req), asked.push(req)), warmEngine: () => {}, phase2NoResult: () => {} }),
+      ...(o.engine === false
+        ? {}
+        : {
+            phase2Search: (req: Phase2SearchRequest) => {
+              searches.push(req);
+              asked.push(req);
+              if (req.id.startsWith("rr-")) ride.most = Math.max(ride.most, ++ride.out);
+            },
+            warmEngine: () => {},
+            phase2NoResult: () => {},
+          }),
     },
     library,
     mulberry32(7),
@@ -48,7 +63,17 @@ function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: num
     { ...DEFAULT_SETTINGS, ...overrides, boardIntroSeconds: 0, ...o.base } as Settings,
   );
   const all = <K extends Msg["t"]>(t: K) => (inbox.get("p1") ?? []).filter((m) => m.t === t) as Extract<Msg, { t: K }>[];
+  /** How many of a ride's searches are out now (asked, not yet answered or dropped), and the most that ever were. */
+  const ride = { out: 0, most: 0 };
   const answer = (s: { id: string; fen: string }, score: (m: string, i: number) => number = o.score ?? ((_m, i) => (i === 0 ? 0.6 : 0.4))) => {
+    const r = /^rr-.+\.([gl])(\d+)$/.exec(s.id);
+    if (r) ride.out--;
+    if (r && o.ride) {
+      const his = o.ride({ look: r[1] as "g" | "l", i: Number(r[2]), fen: s.fen });
+      if (his === undefined) return;
+      // (His best move scores `his`, every other a little less.)
+      return core.phase2Searched(s.id, his === null ? null : legalMoves(s.fen).map((m, i) => ({ move: m, expected: i === 0 ? his : Math.max(0.001, his - 0.05) })));
+    }
     const moves: MoveScore[] = legalMoves(s.fen).map((m, i) => ({ move: m, expected: score(m, i) }));
     core.phase2Searched(s.id, moves);
   };
@@ -91,6 +116,7 @@ function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: num
     all,
     searches,
     asked,
+    ride,
     answer,
     advance,
     runner,
@@ -197,23 +223,200 @@ describe("a refereed match: the server plays Santa's moves and scores the player
     for (const r of results) expect(r.noResult).toBe(true);
   });
 
-  it("his Ultimate Sleigh Ride lands on the server by its own fallback, and the match stays refereed", () => {
-    // (Before: the ride's step asked the host's device for its pick, which took the match off the server's word, so a refereed win
-    // that saw a ride could never reach the Claus Crate. Found when the Sleigh Ride and this match met on main, Dec 19. No device is
-    // asked now: nothing searched, so each rider hops one rank, the ride's own answer for no engine. A ride picked by the engine
-    // server is the next step.)
-    const m = match({ auto: true, score: (_m, i) => (i === 1 ? 0.6 : i === 0 ? 0.55 : 0.4) });
+  // ---- His Ultimate Sleigh Ride in a refereed match: the engine server's pick (bosses/santa-ride.ts; the director, Dec 19) ----
+  // (Before Dec 19 the ride's step asked the host's device for its pick, which took the match off the server's word, so a refereed
+  // win that saw a ride could never reach the Claus Crate: found when the Sleigh Ride and this match met on main. Its first fix
+  // landed the ride by its fallback, each rider hopping a rank, which no engine had looked at. Now the engine server searches the
+  // same candidates a device would, a few at a time, and picks by the same rule.)
+
+  type Ride = { at: number; before: string; moves: { from: string; to: string; piece: string }[]; gain: number | null };
+  const powersOf = (m: ReturnType<typeof match>) => m.runner().state.boss!.powers as unknown as { ults: number; ride: Ride };
+  /** The searches of the first ride of a match, by look, in the order asked. */
+  const rideAsked = (m: ReturnType<typeof match>) => {
+    const all = m.asked.filter((r) => r.id.startsWith("rr-"));
+    const key = all[0]?.id.split(".")[0];
+    const mine = all.filter((r) => r.id.startsWith(`${key}.`));
+    return { glance: mine.filter((r) => /\.g\d+$/.test(r.id)), look: mine.filter((r) => /\.l\d+$/.test(r.id)) };
+  };
+  /** His expected score for a gain of `cp` centipawns over an even position before. */
+  const gained = (cp: number) => expectedFromCp(cpFromExpected(0.5) + cp);
+  const S = BOSS_POWERS.santa;
+
+  it("his Ultimate Sleigh Ride is the engine server's pick among the step's candidates: no device is asked, and the match stays refereed", () => {
+    // (The engine server's numbers: even before; candidate 7 a gain of 100, the target; every other too big a swing either way.)
+    const m = match({ auto: true, ride: ({ i }) => (i === 0 ? 0.5 : i === 7 ? gained(100) : i % 2 ? gained(400) : gained(-200)) });
     const fair = m.play(20);
-    const powers = m.runner().state.boss!.powers as unknown as { ults: number; ride: { at: number; moves: { from: string; to: string; piece: string }[]; gain: number | null } };
-    // He rode once in those twenty turns, with riders aboard, and nothing was searched for it (no gain worked out).
+    const powers = powersOf(m);
     expect(powers.ults).toBe(1);
+    const { glance, look } = rideAsked(m);
+    // The glance: the position before and every candidate, each once, in order, on the refereed matches' row, at the glance's nodes.
+    expect(glance.length).toBeGreaterThan(8);
+    expect(glance.map((r) => r.id.split(".g")[1])).toEqual(glance.map((_, i) => String(i)));
+    for (const r of glance) expect(r).toMatchObject({ referee: true, nodes: S.rideScreenNodes });
+    expect(glance[0]!.fen).toBe(powers.ride.before);
+    // The proper look: the position before and the nearest few, at the proper look's nodes; candidate 7 among them.
+    expect(look.length).toBe(1 + S.rideConfirm);
+    for (const r of look) expect(r).toMatchObject({ referee: true, nodes: S.rideNodes });
+    expect(look[0]!.fen).toBe(powers.ride.before);
+    expect(look.map((r) => r.fen)).toContain(glance[7]!.fen);
+    // Never more out at once than the engine server's one queue is given.
+    expect(m.ride.most).toBe(S.rideServerAtOnce);
+    // The ride that landed is candidate 7: its position is on the board's record, with riders aboard.
     expect(powers.ride.moves.length).toBeGreaterThan(0);
-    expect(powers.ride.gain).toBeNull();
-    // Each rider hopped one rank toward you, on its own file.
-    for (const r of powers.ride.moves) expect([r.to[0], Number(r.to[1])], `${r.from}-${r.to}`).toEqual([r.from[0], Number(r.from[1]) - 1]);
-    // The match is still the server's alone, and every one of the player's turns was judged by it.
+    const board = m.runner().boards.get(m.runner().state.boards[0]!)!;
+    expect((board.bases ?? []).map((b) => b.fen)).toContain(glance[7]!.fen);
+    // No device was asked for anything of his, the match is still the server's alone, and every turn of the player's was judged.
+    expect(m.all("bossRequest")).toHaveLength(0);
+    expect(m.core.record.unvouched).toBeUndefined();
+    expect(m.core.record.refRide).toBeUndefined();
+    expect(fair).toHaveLength(20);
+  });
+
+  it("a ride no smaller than a crushing one: nobody rides, and the sleigh crosses empty", () => {
+    const m = match({ auto: true, ride: ({ i }) => (i === 0 ? 0.5 : gained(400)) });
+    m.play(20);
+    const powers = powersOf(m);
+    expect(powers.ults).toBe(1);
+    expect(powers.ride.moves).toEqual([]);
+    // (The whole search ran: it looked, and found no ride small enough.)
+    expect(rideAsked(m).look).toHaveLength(1 + S.rideConfirm);
+    expect(m.core.record.unvouched).toBeUndefined();
+  });
+
+  it("the engine server silent on his ride: at the deadline nobody rides (never the hop, which nothing searched), and the match goes on refereed", () => {
+    const m = match({ auto: true, ride: () => undefined });
+    const fair = m.play(20);
+    const powers = powersOf(m);
+    expect(powers.ults).toBe(1);
+    expect(powers.ride.moves).toEqual([]);
+    // Only the first few searches ever went out: nothing more is sent while they are unanswered.
+    const { glance, look } = rideAsked(m);
+    expect(glance).toHaveLength(S.rideServerAtOnce);
+    expect(look).toHaveLength(0);
     expect(m.core.record.unvouched).toBeUndefined();
     expect(fair).toHaveLength(20);
+  });
+
+  it("the engine server can't score the position before his ride: nobody rides, at once", () => {
+    const m = match({ auto: true, ride: ({ i }) => (i === 0 ? null : gained(100)) });
+    m.play(20);
+    expect(powersOf(m).ride.moves).toEqual([]);
+    expect(rideAsked(m).glance.length).toBeLessThanOrEqual(S.rideServerAtOnce);
+    expect(rideAsked(m).look).toHaveLength(0);
+  });
+
+  it("his ride's deadline passes with the glance half in: the pick is made from the glance", () => {
+    // (The first ten positions answer, candidate 3 with the target's gain; the rest never do.)
+    const m = match({ auto: true, ride: ({ i }) => (i >= 10 ? undefined : i === 0 ? 0.5 : i === 3 ? gained(100) : gained(400)) });
+    m.play(20);
+    const { glance, look } = rideAsked(m);
+    expect(glance).toHaveLength(10 + S.rideServerAtOnce);
+    expect(look).toHaveLength(0);
+    const board = m.runner().boards.get(m.runner().state.boards[0]!)!;
+    expect(powersOf(m).ride.moves.length).toBeGreaterThan(0);
+    expect((board.bases ?? []).map((b) => b.fen)).toContain(glance[3]!.fen);
+    expect(m.core.record.unvouched).toBeUndefined();
+  });
+
+  it("the ride's search waits for its deadline, santa.rideServerMs, and no longer; a device's answer for it isn't heard", () => {
+    const m = match({ auto: true, ride: () => undefined });
+    for (let i = 0; i < 4000 && !m.core.record.refRide; i++) {
+      if (m.core.record.phase === "play" && m.core.record.round && !m.core.record.round.picks["p1"]) m.pick();
+      m.advance(250);
+    }
+    const a = m.core.record.refRide!;
+    expect(a).toBeDefined();
+    expect(m.core.record.phase).toBe("boss");
+    // A device's own answer for the step isn't heard while the search is out, were it the host's and a real candidate.
+    const key = m.core.record.bossKey!;
+    const candidate = (m.core.record.step!.ask as { candidates: string[] }).candidates[0]!;
+    expect(m.core.record.hostId).toBe("p1");
+    m.core.message("p1", { t: "bossMove", key, move: candidate });
+    expect(m.core.record.bossKey).toBe(key);
+    expect(m.core.record.refRide).toBe(a);
+    m.advance(a.since + S.rideServerMs - m.now - 300);
+    expect(m.core.record.refRide).toBeDefined();
+    m.advance(600);
+    expect(m.core.record.refRide).toBeUndefined();
+    expect(powersOf(m).ride.moves).toEqual([]);
+  });
+
+  describe("the ride's search, on its own (santa-ride.ts)", () => {
+    const before = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+    // Positions with him (White) to move: two quiet ones, and one where he mates on the spot (Qxf7: a ride he couldn't be left to play on from).
+    const quietA = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 2";
+    const quietB = "rnbqkbnr/pppp1ppp/8/4p3/4P3/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 2";
+    const mating = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 4";
+    const scores = (fen: string, his: number): MoveScore[] => legalMoves(fen).map((move, i) => ({ move, expected: i === 0 ? his : his - 0.1 }));
+    /** A whole search over `cands`, each answered with `his(i)` at both looks. */
+    const run = (cands: string[], his: (i: number, look: string) => number | null) => {
+      const a = rideStart("x-1", before, 0);
+      for (let n = 0; n < 200; n++) {
+        const asks = rideAsks(a, cands);
+        if (!asks.length) break;
+        for (const r of asks) {
+          const [, look, i] = /\.([gl])(\d+)$/.exec(r.id)!;
+          const e = his(Number(i), look!);
+          if (rideHeard(a, cands, r.id, e === null ? null : scores(r.fen, e))) return { a, pick: rideAnswer(a, cands) };
+        }
+      }
+      return { a, pick: rideAnswer(a, cands) };
+    };
+
+    it("rideTop: his expected score in a position is the best of his legal moves', and nothing else's", () => {
+      const legal = legalMoves(before);
+      expect(rideTop(before, [{ move: legal[0]!, expected: 0.4 }, { move: legal[1]!, expected: 0.7 }, { move: "a1a8", expected: 0.99 }, { move: legal[2]!, expected: Number.NaN }])).toBe(0.7);
+      expect(rideTop(before, null)).toBeNull();
+      expect(rideTop(before, [{ move: "a1a8", expected: 0.9 }])).toBeNull();
+    });
+
+    it("picks from the proper look's numbers, which can overrule the glance", () => {
+      // (At a glance B is the nearer the target; looked at properly it is far too big, and A is the one.)
+      const { a, pick } = run([quietA, quietB], (i, look) => (i === 0 ? 0.5 : look === "g" ? (i === 2 ? gained(100) : gained(70)) : i === 2 ? gained(400) : gained(90)));
+      expect(a.near).toEqual([0, 2, 1]);
+      expect(pick).toEqual({ answer: quietA, gain: 90, from: "look" });
+    });
+
+    it("cut off inside the proper look: a ride the look already found too big is never picked on the glance's word (the review of #1567, S1)", () => {
+      // (At a glance B is the nearer the target (+100) and A a little short (+70); B's proper look is in, and it is +450.)
+      const cands = [quietA, quietB];
+      const a = rideStart("x-1", before, 0);
+      for (const r of rideAsks(a, cands)) rideHeard(a, cands, r.id, scores(r.fen, Number(r.id.slice(-1)) === 0 ? 0.5 : r.id.endsWith("2") ? gained(100) : gained(70)));
+      expect(a.near).toEqual([0, 2, 1]);
+      for (const r of rideAsks(a, cands).slice(0, 2)) rideHeard(a, cands, r.id, scores(r.fen, r.id.endsWith("l0") ? 0.5 : gained(450)));
+      expect(Object.keys(a.looked!)).toEqual(["0", "2"]);
+      // (The deadline passes with A's look still out: B is out on its look's number, and A rides on the glance's.)
+      expect(rideAnswer(a, cands)).toEqual({ answer: quietA, gain: 70, from: "glance" });
+    });
+
+    it("a pick he couldn't be left to play on from is passed over for the next best, never for an unsearched hop", () => {
+      const { pick } = run([mating, quietA], (i) => (i === 0 ? 0.5 : i === 1 ? gained(100) : gained(80)));
+      expect(pick).toEqual({ answer: quietA, gain: 80, from: "look" });
+      expect(run([mating], (i) => (i === 0 ? 0.5 : gained(100))).pick).toEqual({ answer: "stay", gain: null, from: "look" });
+    });
+
+    it("a decided position, before or after, is never ridden into or out of (the engine server never says mate)", () => {
+      // Before: decided either way, no ride, and nothing more is asked.
+      for (const b of [0.9999, 0.0001]) {
+        const { a, pick } = run([quietA, quietB], (i) => (i === 0 ? b : 0.5));
+        expect(pick).toEqual({ answer: "stay", gain: null, from: "none" });
+        expect(a.near).toBeUndefined();
+      }
+      // After: a candidate at the bounds is never picked, though from 0.999 before its gain in centipawns reads as small.
+      expect(run([quietA], (i) => (i === 0 ? 0.999 : 0.9999)).pick.answer).toBe("stay");
+    });
+
+    it("an answer that isn't this search's, or one already in, changes nothing", () => {
+      const a = rideStart("x-1", before, 0);
+      const asks = rideAsks(a, [quietA, quietB]);
+      expect(asks.map((r) => r.id)).toEqual(["rr-x-1.g0", "rr-x-1.g1", "rr-x-1.g2"]);
+      expect(rideHeard(a, [quietA, quietB], "rr-x-2.g0", scores(before, 0.5))).toBe(false);
+      expect(rideHeard(a, [quietA, quietB], "rr-x-1.l0", scores(before, 0.5))).toBe(false);
+      expect(a.seen).toEqual({});
+      expect(rideHeard(a, [quietA, quietB], "rr-x-1.g1", scores(quietA, 0.6))).toBe(false);
+      expect(rideHeard(a, [quietA, quietB], "rr-x-1.g1", scores(quietA, 0.9))).toBe(false);
+      expect(a.seen).toEqual({ 1: 0.6 });
+    });
   });
 
   it("with no engine server it plays on the device as a battle of one, unvouched: no prize rests on it", () => {
