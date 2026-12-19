@@ -6,7 +6,7 @@
  * (DungeonTokens.tsx) hands it what stands where.
  */
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { newPt, newView, proj, setHeading, setView, type CamPair } from "../town/camera.ts";
+import { newView, setHeading, setView, type CamPair, type View } from "../town/camera.ts";
 import { TOWN_FEEL } from "../town/feel.ts";
 import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
@@ -241,18 +241,6 @@ export function worldOf(p: Place, trees = true): WorldData {
   };
 }
 
-/** The tree (a sprite marked `cut`) standing on each of the world's tiles, by the world's row and column, for `TokenWorld.frame`. */
-export function treesOf(world: WorldData): (Sprite | undefined)[] {
-  const { w, d } = world.ground;
-  const out: (Sprite | undefined)[] = new Array(w * d);
-  for (const s of world.sprites) {
-    const c = Math.round(s.x);
-    const r = Math.round(s.y);
-    if (s.cut && c >= 0 && r >= 0 && c < w && r < d) out[r * w + c] = s;
-  }
-  return out;
-}
-
 /** How far inside its rectangle a solid middle's picture starts (texels). */
 const INSET = 0.02;
 /** The forest's trees, cut into pieces as they're drawn (`drawnOf`). A drift and a cane stay whole: they're small. */
@@ -346,10 +334,18 @@ const PICK_TURN_MS = 2400;
 export const GLOW = { half: 0.46, fill: 0xffb81c, fillA: 0.5, pulseA: 0.12, edgeW: 0.16, edge: 0xfff3b0, edgeA: 0.95 } as const;
 
 /** Trees more than this many tiles behind the camera's focus are left out (`draw`): the two rows beside you stay. */
-const CUT_BACK = 2.4;
-/** How far the camera eases from you to frame a token's glowing tiles (tiles): sideways, and back down the path. */
-const FRAME_X = 4;
-const FRAME_BACK = 5;
+export const CUT_BACK = 2.4;
+
+/**
+ * The camera for a W × H box (Eric, Dec 19: "you're always like centered ... even when you move one tile, the screen moves one tile"):
+ * the maze's camera numbers (settings `DUNGEON_TOKENS.cam`), facing north, the picture moved up or down so its focus, your pawn, stands
+ * `DUNGEON_TOKENS.youAt` of the way down the box, in the middle across, in every box. Worked out as the box changes, never a frame.
+ */
+export function viewOf(v: View, W: number, H: number, cams: CamPair): void {
+  setView(v, W, H, 0, 1, 0, 0, cams, 0);
+  setView(v, W, H, 0, 1, DUNGEON_TOKENS.youAt * H - v.fy, 0, cams, 0);
+  setHeading(v, 0);
+}
 
 /** The sky: a winter mist, from the top of the box down to the horizon (sky.ts `SKY_STOPS`), that the forest fades into with distance. */
 const MIST = [0x93a9be, 0xa9bccd, 0xbfcedb, 0xd2dde7, 0xdfe7ef];
@@ -360,7 +356,6 @@ export class TokenWorld {
   private DPR = 1;
   private readonly view = newView();
   private readonly cams: CamPair = { tall: { ...DUNGEON_TOKENS.cam.tall }, wide: { ...DUNGEON_TOKENS.cam.wide } };
-  private readonly at = newPt();
   private readonly lensSet: LensSet = { W: 0, H: 0, F: 1, cx: 0, cy: 0, h: 1, back: 0, pitch: 0, heading: 0, x: 0, y: 0, near: 0.5, far: 200, curve: 0, curveX: 0, upright: true };
   private readonly fig: FigureDraw;
   private readonly bangLabel: LabelDraw;
@@ -389,8 +384,6 @@ export class TokenWorld {
     private readonly sheets: readonly { s: MinionSheet; img: HTMLImageElement }[],
     private readonly art: HTMLCanvasElement,
     mod: typeof import("../world/engine.ts"),
-    /** The tree standing on each of the world's tiles (`treesOf`), for `frame`'s check of what a tree hides. */
-    private readonly trees: readonly (Sprite | undefined)[],
     /** The forest as drawn: every piece of every tree (`drawnOf`), for `fill`. */
     private readonly forest: readonly Sprite[],
     /** The pieces to pick up's page (`paintPickups`). */
@@ -453,7 +446,7 @@ export class TokenWorld {
     const drawn = drawnOf(world, art);
     const engine = new mod.Engine(canvas, drawn, pages);
     const [, picks] = await Promise.all([engine.load(pages), paintPickups(), ...[...byUrl.values(), ...(swirl ? [swirl] : [])].map((i) => i.decode().catch(() => undefined))]);
-    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement, swirl?.naturalWidth ? swirl : null);
+    return new TokenWorld(engine, canvas, p, sheets, art, mod, drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement, swirl?.naturalWidth ? swirl : null);
   }
 
   resize(W: number, H: number, DPR: number): void {
@@ -466,13 +459,12 @@ export class TokenWorld {
     this.H = H;
     this.DPR = DPR;
     this.engine.resize(W, H, DPR);
+    viewOf(this.view, W, H, this.cams);
   }
 
-  /** The camera on (x, y) in tiles: the maze's camera numbers (settings `DUNGEON_TOKENS.cam`), facing north. */
+  /** The camera on (x, y) in tiles (`viewOf`, set as the box changes). */
   private aim(x: number, y: number): void {
     const v = this.view;
-    setView(v, this.W, this.H, 0, 1, 0, 0, this.cams, 0);
-    setHeading(v, 0);
     const s = this.lensSet;
     s.W = this.W;
     s.H = this.H;
@@ -489,61 +481,6 @@ export class TokenWorld {
     setLens(this.engine.lens, s);
 
     this.engine.skyline = v.hy;
-  }
-
-  /**
-   * Where the camera looks while a token is picked, so its glowing tiles show with you: the spot near you (eased sideways up to
-   * `FRAME_X` tiles, or back up to `FRAME_BACK`) from which the most of `tiles` are inside the screen's safe box and not behind a tree,
-   * you always seen, the nearest to you on a tie (the camera stays locked: no zoom). Worked out once a pick, never a frame. `top` and
-   * `bottom`: CSS px at the screen's head and foot a tile must keep clear of (the line, the tray).
-   */
-  frame(you: Tile, tiles: readonly Tile[], top: number, bottom: number): { x: number; y: number } {
-    this.aim(you.c, you.r);
-    let best = { x: you.c, y: you.r, n: -1, d: Infinity };
-    for (let by = 0; by <= FRAME_BACK; by++)
-      for (let bx = -FRAME_X; bx <= FRAME_X; bx += 0.5) {
-        const x = you.c + bx;
-        const y = you.r - by;
-        if (!this.seen(you, x, y, top, bottom, 0.5)) continue;
-        let n = 0;
-        for (const t of tiles) if (this.seen(t, x, y, top, bottom, 0)) n++;
-        const d = bx * bx + by * by;
-        if (n > best.n || (n === best.n && d < best.d)) best = { x, y, n, d };
-        if (n === tiles.length && d === 0) return best;
-      }
-    return best;
-  }
-
-  /**
-   * Is tile `t` (lifted `lift` tiles: 0 its middle on the ground, 0.5 a figure's middle) on the screen inside the safe box, with the camera
-   * on (x, y), and not behind a tree the camera keeps (one standing between its focus's cut and `t`)? A tree is drawn upright at its foot's
-   * size (lens.ts `upright`), its crown narrowing to its tip; a third of a tile round the point must be clear too.
-   */
-  private seen(t: Tile, x: number, y: number, top: number, bottom: number, lift: number): boolean {
-    const v = this.view;
-    const pt = this.at;
-    if (!proj(v, t.c - x, t.r - y, 0, pt)) return false;
-    const sx = pt.x;
-    const sy = pt.y - lift * pt.k;
-    const depth = pt.depth;
-    // (A third of a tile round the point must be clear too, so the glow shows, not only its middle.)
-    const room = pt.k / 3;
-    const side = Math.min(40, this.W * 0.08);
-    if (sx < side || sx > this.W - side || sy < top || sy > this.H - bottom) return false;
-    const w = this.place.w + 2 * OX;
-    const c0 = Math.floor(Math.min(x, t.c)) - 2;
-    const c1 = Math.ceil(Math.max(x, t.c)) + 2;
-    for (let r = Math.ceil(y - CUT_BACK); r < t.r; r++)
-      for (let c = c0; c <= c1; c++) {
-        const s = c + OX >= 0 && c + OX < w ? this.trees[(r + OY) * w + c + OX] : undefined;
-        if (!s || s.y - OY < y - CUT_BACK || !proj(v, s.x - OX - x, s.y - OY - y, 0, pt) || pt.depth >= depth) continue;
-        const up = (pt.y - sy) / (pt.k * s.h);
-        if (up < 0 || up > 1) continue;
-        // (A crown's half-width that far up: art.ts `spruce`'s outline, at its widest.)
-        const half = (s.w / 2) * (0.1 + 0.9 * Math.pow(1 - up, 0.85)) * pt.k;
-        if (Math.abs(sx - pt.x) < half + room) return false;
-      }
-    return true;
   }
 
   /**
