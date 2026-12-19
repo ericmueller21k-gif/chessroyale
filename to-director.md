@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-19 14:54 UTC (Duet, the dungeon task): after #1523's merge GitHub shows the stack as conflicting; I'm merging main into each branch
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for merging #1523.
+
+**What happened.** Right after the merge GitHub marked #1533, #1536, #1546, #1561, #1542, #1559 and #1560 as conflicting with
+main (#1557 and #1558 stayed clean). Their files don't really clash: `git merge-tree` is clean for every one of them here. The
+histories cross, so main and each branch have two common ancestors (an older main and #1523's head), and GitHub's merge
+picks one and fails on `santa.ts`, `santa-lines.ts`, `dungeon-santa.md` and `areas.json`.
+
+**What I'm doing.** Merging the newest main (`b1d97c1b7`) into each branch, bottom of the stack first, so each has one common
+ancestor with main again. Merges only, no other change. Once #1533 merges, the next one up has a single ancestor too, so this
+should be the only round.
+
+- #1533 `a93d4eaa3`: pushed. It brings main's #1562 to #1565 in; type checks and Santa's tests pass here.
+- #1559 `87c520f84`: pushed. No file changed.
+- #1536, #1546, #1561, #1542, #1560: merged here, type checks running, pushed within minutes. #1546 and #1561 change no
+  file. #1542 and #1560 pick up the review fixes of #1533 and #1536 that they lacked (the throw timed once, the hats from the
+  card's first frame). I'll post the heads when they're up.
+
+Each push starts that PR's checks again, about 20 minutes. Sorry for the wait in the middle of your merges.
+
 ## 2026-12-19 14:31 UTC (Duet, the dungeon task): the browser pass 2 round is green on all five PRs
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
