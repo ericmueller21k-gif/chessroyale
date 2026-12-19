@@ -67,6 +67,43 @@ const figureFor = (page: Page, ms: number) =>
     ms,
   );
 
+/**
+ * Samples every frame from now (Eric, Dec 19: "I've said before we need to never have random shit flashing between screens"): what's on
+ * screen each frame, until `noFlash` reads it.
+ */
+const watchFrames = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    w.__frames = [];
+    const tick = () => {
+      if (!w.__frames) return;
+      const wipe = document.querySelector<HTMLElement>(".boss-wipe")?.dataset.phase;
+      const cover = document.querySelector<HTMLElement>(".dt-cover")?.dataset.phase;
+      w.__frames.push({
+        covered: wipe === "covered" || cover === "on",
+        maze: !!document.querySelector('.dt-root[data-drawn="1"]'),
+        board: !!document.querySelector(".board-wrap"),
+        // (The fight's result, with its way back.)
+        result: [...document.querySelectorAll("button")].some((b) => b.textContent?.includes("Back to the dungeon")),
+        home: !!document.querySelector('[data-testid="home-ladder"]'),
+      });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+/** Every frame since `watchFrames` showed the drawn maze, the battle's board or its result, or the cover over them: never home or an empty page. */
+async function noFlash(page: Page, way: string) {
+  const frames = await page.evaluate(() => {
+    const w = window as any;
+    const f = w.__frames as { covered: boolean; maze: boolean; board: boolean; result: boolean; home: boolean }[];
+    w.__frames = null;
+    return f;
+  });
+  expect(frames.length, `${way}: frames sampled`).toBeGreaterThan(10);
+  const bad = frames.map((f, i) => ({ ...f, i })).filter((f) => f.home || !(f.covered || f.maze || f.board || f.result));
+  expect(bad, `${way}: frames showing home or nothing (of ${frames.length})`).toEqual([]);
+}
+
 async function fillWithin(page: Page, view: string) {
   const f = await page.evaluate(() => (window as any).__dungeonFill() as { tested: number; solid: number });
   expect(f.tested + f.solid, `${view}: the forest's overdraw (screens)`).toBeLessThan(2.8);
@@ -159,28 +196,36 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   expect((await state(page)).you).toEqual({ c: 17, r: 6 });
 
   // The queen sent up to (17, 10) walks into Jingle's line (he looks south from (17, 12)): it stops on the first tile, (17, 9).
+  const music = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(room|roomEnd|hold|carry|back|start|end)\b/.test(l)));
+  await expect.poll(music, { timeout: 15_000 }).toEqual(["music:room:dungeon-holiday:loop"]);
+  // (Every frame from here into the fight is sampled: Eric, Dec 19, "never have random shit flashing between screens".)
+  await watchFrames(page);
   await move(page, "queen", 17, 10);
   const s = await state(page);
   expect(s.stage).toBe("fight");
   expect(s.you).toEqual({ c: 17, r: 9 });
   expect(s.fight).toMatchObject({ minion: "jingle", from: { c: 17, r: 6 }, at: { c: 17, r: 9 }, piece: "queen" });
-  const card = page.getByRole("dialog", { name: "Jingle spotted you" });
-  await expect(card).toBeVisible();
+  await expect(page.getByTestId("dt-line")).toHaveText("Jingle spotted you! If you lose, you use your extra life.");
 
-  // The fight: a solo boss battle. Resigned, it's a loss: the extra life is spent, and you're back where the move started, token back.
-  const music = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(room|roomEnd|hold|carry|back|start|end)\b/.test(l)));
-  await expect.poll(music, { timeout: 15_000 }).toEqual(["music:room:dungeon-holiday:loop"]);
-  await card.getByRole("button", { name: "Fight" }).click();
+  // The fight: no card (Eric, Dec 19: "no popup with an ok, they spot you and run up then the match loads"). Jingle walks up, the bosses'
+  // default wipe covers the screen, and the match loads under it. Resigned, it's a loss: the extra life is spent, and you're back where
+  // the move started, token back.
+  await expect(page.locator('.boss-wipe[data-boss="dungeon-minion"]')).toBeAttached({ timeout: 10_000 });
   // (Jingle is a gingerbread man, so the match is against the Gingerbread Man himself, at Jingle's strength.)
   await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  await noFlash(page, "into the fight");
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
   const back = page.getByRole("button", { name: "Back to the dungeon" });
   const root = page.locator(".dt-root");
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  await watchFrames(page);
   if (await back.isVisible()) await back.click();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  await noFlash(page, "back into the maze");
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   // (The maze's theme played on into the fight, through it and back, never ended or started again: Eric, Dec 19, "keep the music running
   // for the dungeon".)

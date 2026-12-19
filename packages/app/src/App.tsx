@@ -2948,12 +2948,15 @@ export function App() {
       <DungeonTokensScreen
         allowed={testSwitchesAllowed()}
         result={dungeonResult}
-        onFight={(ask) => {
+        onFight={async (ask) => {
+          // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
+          // set, so nothing (home) is ever drawn between them; then two frames, the battle drawn under the cover before it slides off.)
           dungeonReturn.current = true;
           dungeonTheme.current = ask.theme;
-          setDungeonTokens(false);
           history.replaceState(null, "", "/");
-          void startSolo("raid", { dungeon: ask });
+          await startSolo("raid", { dungeon: ask });
+          setDungeonTokens(false);
+          await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
         }}
         onLeave={() => {
           setDungeonTokens(false);

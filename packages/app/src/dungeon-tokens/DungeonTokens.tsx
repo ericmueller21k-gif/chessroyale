@@ -39,10 +39,16 @@ export interface TokenMazeProps {
   /** The last fight's result (null: none yet). */
   result: FightResult | null;
   /** A minion stopped you and you tapped Fight: start its match, then hand its result back in `result`. */
-  onFight: (a: FightAsk) => void;
+  onFight: (a: FightAsk) => void | Promise<void>;
   /** Back out of the maze. */
   onLeave: () => void;
 }
+
+/** The bosses' default transition (town/shops/intro.ts `startWipe`), fetched as the maze opens so a fight's wipe starts at once. */
+let wipeMod: Promise<typeof import("../town/shops/intro.ts")> | null = null;
+const wipeModule = () => (wipeMod ??= import("../town/shops/intro.ts"));
+/** A minion has no intro of its own: the wipe with no sound cue (`data-boss` "dungeon-minion", for tests). */
+const WIPE = { home: "dungeon-minion", def: { cues: {} } };
 
 const NAMES: Record<Piece, string> = { pawn: "Pawn", knight: "Knight", bishop: "Bishop", rook: "Rook", queen: "Queen", king: "King" };
 const PLURAL: Record<Token, string> = { pawn: "pawn", knight: "knight", bishop: "bishop", rook: "rook", queen: "queen" };
@@ -121,6 +127,24 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const [note, setNote] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** The world has drawn its first frame. */
+  const [drawn, setDrawn] = useState(false);
+  const drawnRef = useRef(false);
+  /**
+   * Back from a minion's fight (a result to settle for the fight waiting), the maze opens under black and the black fades off once its
+   * first frame is drawn (Eric, Dec 19: "never have random shit flashing between screens"). Null: no cover.
+   */
+  const [cover, setCover] = useState<"on" | "out" | null>(() => (result && run.fight ? "on" : null));
+  useEffect(() => {
+    if (!drawn || cover !== "on") return;
+    setCover("out");
+    const t = setTimeout(() => setCover(null), DUNGEON_TOKENS.coverOutMs);
+    return () => clearTimeout(t);
+  }, [drawn]);
+  // (A fight waiting as the maze opens with no result for it (the page loaded again meanwhile): it starts again once the maze is drawn.)
+  useEffect(() => {
+    if (drawn && stageRef.current === "fight" && !anim.current) fight();
+  }, [drawn]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
   const minimap = useRef<Minimap | null>(null);
@@ -195,6 +219,10 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   // room's theme does, and fades out as you leave. Into a minion's fight that names it (Eric: "keep the music running for the dungeon
   // except for vs Santa"), it plays on: the battle carries it and hands it back as the maze shows again (music.ts `roomMusicHold`).
   const toFight = useRef(false);
+  useEffect(() => void wipeModule().catch(() => undefined), []);
+  const fighting = useRef(false);
+  const onFightRef = useRef(onFight);
+  onFightRef.current = onFight;
   useEffect(() => {
     roomMusic(P.maze.music);
     return () => (toFight.current ? roomMusicHold() : roomMusic(null));
@@ -213,6 +241,10 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       const t0 = performance.now();
       world.draw(now, sceneAt(now));
       ours[frames++ % FRAMES] = performance.now() - t0;
+      if (!drawnRef.current) {
+        drawnRef.current = true;
+        setDrawn(true);
+      }
     };
     // (Your figure as the town draws you, made meanwhile: the plain pawn stands in until it's ready. Its share of your rider given back
     // as the maze goes.)
@@ -290,7 +322,10 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       if (now - a.t0 >= f.spotMs) {
         const tiles = walkUp(P, a.minion, r.fight?.at ?? r.at);
         anim.current = tiles.length ? { kind: "walk", minion: a.minion, tiles, t0: now } : null;
-        if (!tiles.length) setStage("fight");
+        if (!tiles.length) {
+          setStage("fight");
+          fight();
+        }
       }
     } else if (a?.kind === "walk") {
       const pos = Math.min(a.tiles.length, Math.max(0, (now - a.t0) / f.minionStepMs));
@@ -306,6 +341,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       if (pos >= a.tiles.length) {
         anim.current = null;
         setStage("fight");
+        fight();
       }
     }
     // (The camera is locked on you, easing after you as you walk, or to frame a picked token's tiles: never a zoom, Eric: "can't cheat
@@ -425,13 +461,31 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     }
   };
 
+  /**
+   * The minion has walked up beside you: its fight starts with no card (Eric, Dec 19: "no popup with an ok, they spot you and run up then
+   * the match loads"). The bosses' default transition (town/shops/intro.ts `startWipe`, the flash and the black bands) covers the screen,
+   * the match loads under it (`onFight`: the host keeps the maze until the battle is set and drawn), and it slides off the board. Read
+   * from refs only: the frame loop calls it.
+   */
   const fight = () => {
-    if (!fightMinion) return;
-    const maia = fightMinion.side ? Math.max(fightMinion.maia, DUNGEON_TOKENS.sideMaiaMin) : fightMinion.maia;
+    const f = runRef.current.fight;
+    const m = f && P.minions.find((x) => x.id === f.minion);
+    if (!m || fighting.current) return;
+    fighting.current = true;
+    const maia = m.side ? Math.max(m.maia, DUNGEON_TOKENS.sideMaiaMin) : m.maia;
     // (Its own kind's boss, once that kind has its battle kit: state.ts `bossOf`.)
-    const theme = themeOf(fightMinion, P.maze);
+    const ask: FightAsk = { minion: m, bossId: bossOf(m), maia, theme: themeOf(m, P.maze) };
     toFight.current = true;
-    onFight({ minion: fightMinion, bossId: bossOf(fightMinion), maia, theme });
+    void (async () => {
+      const cover = (await wipeModule().catch(() => null))?.startWipe(WIPE) ?? null;
+      try {
+        await cover?.covered;
+        await onFightRef.current(ask);
+      } finally {
+        await cover?.out();
+        fighting.current = false;
+      }
+    })();
   };
   const restart = () => {
     anim.current = null;
@@ -485,13 +539,13 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       : stage === "moving"
         ? " "
         : stage === "spotted" || stage === "fight"
-          ? `${fightMinion?.name ?? "A minion"} spotted you!`
+          ? `${fightMinion?.name ?? "A minion"} spotted you! ${run.lives > 0 ? "If you lose, you use your extra life." : "If you lose, your run starts over."}`
           : stage === "done"
             ? "You made it through the dungeon!"
             : "Tap a token to see where that piece can go.");
 
   return (
-    <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-stage={stage}>
+    <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
       <canvas ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
       <header class="dt-top">
         <button type="button" class="dt-btn" onClick={onLeave}>
@@ -534,17 +588,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
           </svg>
         </span>
       </div>
-      {stage === "fight" && fightMinion && (
-        <div class="dt-card" role="dialog" aria-label={`${fightMinion.name} spotted you`}>
-          <h2>{fightMinion.name} spotted you!</h2>
-          <p>
-            Beat {fightMinion.name} to go on. {run.lives > 0 ? "If you lose, it costs your extra life and you go back to where your move started." : "You have no extra life left, so if you lose, your run starts over."}
-          </p>
-          <button type="button" class="dt-go" onClick={fight}>
-            Fight
-          </button>
-        </div>
-      )}
+      {cover && <div class="dt-cover" data-phase={cover} style={{ transitionDuration: `${DUNGEON_TOKENS.coverOutMs}ms` }} aria-hidden="true" />}
       {stage === "golden" && (
         <div class="dt-card" role="dialog" aria-label="The golden present">
           <h2>The golden present!</h2>

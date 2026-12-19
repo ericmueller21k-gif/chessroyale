@@ -8960,6 +8960,11 @@ export const DUNGEON_TOKENS = {
   spotMs: 650,
   minionStepMs: 260,
   /**
+   * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
+   * fades off over this (ms) once its first frame is drawn.
+   */
+  coverOutMs: 400,
+  /**
    * The fight: a solo boss battle against a stand-in boss from the roster until the minions are built (docs/decisions/
    * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the maze gives it).
    */
