@@ -150,22 +150,23 @@ async function holdPoint(page: Page, dir: string, px = 110, origin?: { x: number
   const c = origin ?? (await pawn(page));
   return { x: c.x + OFF[dir]![0] * px, y: c.y + OFF[dir]![1] * px };
 }
-/** Records the camera's heading and look every frame from now (read with `headings`). */
+/** Records the camera's heading and look every frame from now, and your square that frame (read with `headings`). */
 const watchHeadings = (page: Page) =>
   page.evaluate(() => {
-    const w = window as unknown as { __hs: number[][]; __townCam: () => Cam; __stop?: boolean };
+    const w = window as unknown as { __hs: [number, number, string][]; __townCam: () => Cam; __stop?: boolean };
+    const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
     w.__hs = [];
     w.__stop = false;
     const f = () => {
       const c = w.__townCam();
-      w.__hs.push([c.heading, c.look]);
+      w.__hs.push([c.heading, c.look, cv.dataset.you!]);
       if (!w.__stop) requestAnimationFrame(f);
     };
     requestAnimationFrame(f);
   });
 const headings = (page: Page) =>
   page.evaluate(() => {
-    const w = window as unknown as { __hs: number[][]; __stop?: boolean };
+    const w = window as unknown as { __hs: [number, number, string][]; __stop?: boolean };
     w.__stop = true;
     return w.__hs;
   });
@@ -255,7 +256,8 @@ test(`hold to run: a press held still runs you each way the finger is from your 
     expect(Math.abs(end[0] - at0[0]) + Math.abs(end[1] - at0[1]), `${dir}: stops at the next square`).toBeLessThanOrEqual(1);
     expect((await cam(page)).run, "nothing held after").toBeNull();
     const seen = await headings(page);
-    expect(seen.length).toBeGreaterThan(5);
+    // (The frames span the run: from the square it began on to the one it stopped on. How many a runner draws isn't counted, Dec 19.)
+    expect([seen[0]?.[2], seen.at(-1)?.[2]], `${dir}: the frames span the run`).toEqual([from.join(","), end.join(",")]);
     expect([...new Set(seen.map(([h, l]) => `${h}/${l}`))], `${dir}: the camera never turned`).toEqual(["0/0"]);
   }
 });

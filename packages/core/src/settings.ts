@@ -8084,6 +8084,9 @@ export const CRATES_TAB: { readonly background: "purple" | "blue" } = { backgrou
  *   the music over seamlessly (Eric, Nov 14: "it froze, stopped for a second... restarted at a different part"): it starts on the new
  *   one at the place the old one is heard at, once the new one's clock runs (waiting at most `handoffWaitMs`), and the old one fades
  *   out over `handoffMs` from there.
+ * - `carryWaitMs`: a room's theme handed across (Eric, Dec 19: "when you get into minion matches keep the music running for the dungeon"):
+ *   the token maze's theme carried into a minion's fight that names it, and back into the maze after, plays on meanwhile; one whose
+ *   taker hasn't come within this long (the fight never started, the maze not shown again) fades out as a room left does.
  * - `switchAheadMs`: a theme due at a moment known ahead (the Hidden Boss's transformation, its drop on the split: MusicBattle.then)
  *   is scheduled on the audio clock this long before its intro starts, so a busy moment then never starts it late (Dec 11: it was
  *   scheduled about 180 ms ahead, as the phase change showed). Nothing heard moves: the theme playing fades from the intro's start.
@@ -8106,7 +8109,7 @@ export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
  * many floors before it on this device (Eric, Nov 19: "it doesn't reuse the same one for, 5 or 6 rounds"; app tower.ts pickFloorTheme).
  */
-export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000 } as const;
+export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000, carryWaitMs: 4000 } as const;
 
 /**
  * Chess Town's own music (Eric, Nov 14-15: "a song where people literally are like, I want to turn this song on while I'm in the chess
@@ -8972,10 +8975,12 @@ export const MATCH_CHALLENGES = {
 export const DUNGEON_TOKENS = {
   /**
    * Tokens you start with, by piece (null: unlimited). Unlimited for now (Eric: "for now just make it unlimited"); the limits come later
-   * with the match challenges. To switch them on, use the line below instead. The king is always free and never counted.
+   * with the match challenges. To switch them on, use the line below instead, with `stuck: "held"` and `outOfTokens: "over"` (below), once
+   * the maze pays the match challenges' rewards: the balance sim's numbers (Dec 19, reports/dungeon-balance.md; with Holly at Maia 900 the
+   * careful 1200 player reaches Santa 87% of the time, the typical one 68%). The king is always free and never counted.
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  // start: { pawn: 8, knight: 2, bishop: 2, rook: 3, queen: 1 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
   lives: 1,
   /**
@@ -8999,6 +9004,11 @@ export const DUNGEON_TOKENS = {
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,
+  /**
+   * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
+   * fades off over this (ms) once its first frame is drawn.
+   */
+  coverOutMs: 400,
   /**
    * The fight: a solo boss battle against a stand-in boss from the roster until the minions are built (docs/decisions/
    * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the maze gives it).
@@ -9026,4 +9036,23 @@ export const DUNGEON_TOKENS = {
   woods: 2,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
+  /**
+   * The roll (Eric, Dec 19: "after each move. You are randomly given only one special piece to choose from ... the math is random from the
+   * other pieces, not based on how many you have total"): after every move one of these is lit, by weight, whatever tokens you hold;
+   * only it and the pawn can be used. Equal for now; the balance sim tunes them. The king stays free when it comes up.
+   */
+  roll: { knight: 1, bishop: 1, rook: 1, queen: 1, king: 1 } as Record<"knight" | "bishop" | "rook" | "queen" | "king", number>,
+  /** A stuck roll (neither the pawn nor the lit piece can move) is rolled again for free, at most this many times; then the king, who always can. */
+  rerollsMax: 40,
+  /**
+   * A stuck roll (neither the pawn nor the lit piece can be used). "any" rolls again from every piece (above), so with limited tokens a run
+   * with no pawn token left walks the free king whenever it likes and tokens stop mattering (the balance sim, Dec 19); "held" lights one of
+   * the pieces you hold a token for that can move, by the roll's weights, else the king. "held" goes with the limited `start`.
+   */
+  stuck: "any" as "any" | "held",
+  /**
+   * With no tokens left at all: "play" carries on (the stuck roll ends on the free king, so a run can never run out); "over" starts the run
+   * over, as a second lost fight does. "over" goes with the limited `start`.
+   */
+  outOfTokens: "play" as "play" | "over",
 } as const;
