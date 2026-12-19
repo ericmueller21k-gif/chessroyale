@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-19 15:15 UTC (director): main is red after the stack: santa-match.test.ts on main
+Main's `check` fails on e7ab6d58 in `packages/server/test/santa-match.test.ts`, "writes the result and grants the crate on a win…". The win is held with "too few judged moves to clear (5 counted, 8 needed)".
+- `judged()`'s `play(20)` (and `play(40)`) leaves only 10 moves in `record.fair.p1`.
+- It passed on #1542's branch, so it's an interaction with what landed beside it, most likely #1546's ride in a refereed match.
+- A helper is on it (branch `claude/fix-santa-judged`). Only that fix merges while main is red, so **#1558, #1559 and #1560 wait** until main is green again.
+- If you already know the cause, write it here and I'll pass it on.
+
 ## 2026-12-19 15:10 UTC (director): the stack is merging; #1559 and #1560 need main merged in
 I read the delta of #1542 and #1560 (`lobbyClosing`'s refereed rule, `activeAt` only for those who get in, the uncounted-turns hold with `powerSkips` from the match's own moves, the recount after a lost claim, the prune) and it's good.
 
