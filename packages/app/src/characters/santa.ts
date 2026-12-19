@@ -9,11 +9,13 @@
  * (boss-beats.ts), with no powers yet (his powers come in their own PRs):
  * - `idle`, `thinking` (a hand in his beard), `smug`, `rattled` and `victory` loop; `entrance` (he lands, snow thrown up round his
  *   boots), `move`, `capture`, `hurt`, `check` and `defeat` play once (his defeat holds its last frame: slumped, his hat over his eyes).
+ * - His missing piece, before move 1 (`missingKnight`, `missingBishop`): he swings the bag round, pulls a chess piece out and throws it.
  * - His attack on a king (`SANTA_ATTACK`, at the end): presents from his bag, one a beat.
  *
  * Every animation is made the first time a frame of it is read (`lazyAnim`) and kept: nothing here is drawn again while a match runs.
  */
 import type { Anim, Character, Frame, Speck } from "./sprite.ts";
+import { SANTA_MISSING } from "@chessroyale/chess";
 import { lazyAnim } from "./sprite.ts";
 import { attackOnBeats, kit, lit, moved, type Cv, type Timed } from "../dungeon/holiday/minions/kit.ts";
 
@@ -89,8 +91,8 @@ interface Pose {
   arm?: "in" | "up" | "throw" | "beard" | "out";
   /** His far arm held out wide and up, its mitten open, as his near arm's `out` (with `bag: "down"`). */
   far?: "out";
-  /** A present in his raised hand (with `arm: "up"`). */
-  holds?: "gift";
+  /** In his raised hand (with `arm: "up"`): a present, or the chess piece he pulls out of his bag for his missing pawn. */
+  holds?: "gift" | "knight" | "bishop";
   /** The hat's tail swings (px up). */
   tail?: number;
   /** His hat slipped down over his eyes (px): beaten. */
@@ -132,6 +134,24 @@ const GIFT = [
 ];
 function gift(c: Cv, x: number, y: number): void {
   GIFT.forEach((row, j) => [...row].forEach((ch, i2) => ch !== "." && K.put(c, x + i2, y + j, ch)));
+}
+
+/**
+ * The chess piece from his bag (his missing piece; 9 x 11): a black knight or bishop with a sheen, and a pale rim round it so it reads
+ * against his dark outline and the board (drawn with no outline of its own).
+ */
+const HELD: Record<"knight" | "bishop", readonly string[]> = {
+  knight: ["..bb.b...", ".bbbbbb..", "bbBbbbbb.", "bBbbbbbbb", "bb.bbbbbb", "...bbbbbb", "..bbBbbb.", "..bbbbb..", ".bbbbbbb.", "bbbbbbbbb", "bbbbbbbbb"],
+  bishop: ["....b....", "...bbb...", "..bbBbb..", "..bBbbb..", "..bbbbb..", "...bbb...", "..bbbbb..", "...bbb...", "..bbbbb..", ".bbbbbbb.", "bbbbbbbbb"],
+};
+function held(c: Cv, which: "knight" | "bishop", x: number, y: number): void {
+  const rows = HELD[which];
+  const on = (i: number, j: number) => (rows[j]?.[i] ?? ".") !== ".";
+  for (let j = -1; j <= rows.length; j++)
+    for (let i = -1; i <= 9; i++) {
+      if (on(i, j)) K.put(c, x + i, y + j, rows[j]![i]!);
+      else if (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1)) K.put(c, x + i, y + j, "S");
+    }
 }
 
 /** The crown on his buckle: three points over a band. */
@@ -312,6 +332,10 @@ function draw(p: Pose): Piece[] {
       const g = K.cv();
       gift(g, mx - 5, my - 14);
       out.push(g);
+    } else if (p.holds && p.holds !== "gift" && p.arm === "up") {
+      const g = K.cv();
+      held(g, p.holds, mx - 4, my - 15);
+      out.push({ cv: g, outline: false });
     }
   } else if (p.arm === "out") {
     // (Held out wide and up to our right, its mitten open.)
@@ -383,6 +407,28 @@ const defeat = once(() => [
 ]);
 const victory = loop(() => [f({ mouth: "open", eyes: "happy", tail: 2 }, 200), f({ mouth: "open", eyes: "happy", bob: 2 }, 160), f({ mouth: "open", eyes: "happy", tail: 1 }, 200), f({ mouth: "open", eyes: "happy", bob: 2 }, 160)]);
 
+/**
+ * His missing piece in the intro (chess bosses/santa.ts, SANTA_MISSING: the board's own clock; this is his part, cut to the same
+ * beats): he looks about for it, swings his bag round to his front, rummages, pulls out the knight or the bishop and holds it up, throws
+ * it (at SANTA_MISSING.throwAt), watches it land, and is pleased with it. One animation for each piece he may pull out. No frame has a
+ * cue: he is silent until his sounds come (santa-kit.ts), and the scene's clock (SantaMissing.tsx) is the rules', not a cue's.
+ */
+const missing = (piece: "knight" | "bishop"): Anim =>
+  once(() => {
+    const B = SANTA_MISSING;
+    /** Poses sharing a beat's time evenly. */
+    const beat = (ms: number, poses: readonly Pose[]) => poses.map((p) => f(p, ms / poses.length));
+    return [
+      ...beat(B.bagAt, [{ eyes: "wide", mouth: "o" }, { lean: -1, eyes: "wide" }, { lean: 1, eyes: "wide", arm: "beard" }]),
+      ...beat(B.reachAt - B.bagAt, [{ bag: "front", bob: 1, tail: 2 }, { bag: "front" }]),
+      ...beat(B.pullAt - B.reachAt, [{ bag: "front", arm: "in", eyes: "blink" }, { bag: "front", arm: "in", bob: 1, lean: 1 }, { bag: "front", arm: "in", eyes: "blink", tail: 1 }, { bag: "front", arm: "in", bob: 1, eyes: "wide" }]),
+      ...beat(B.throwAt - B.pullAt, [{ bag: "front", arm: "up", holds: piece, eyes: "happy", mouth: "open", bob: 1 }, { bag: "front", arm: "up", holds: piece, eyes: "happy" }]),
+      ...beat(B.landAt - B.throwAt, [{ bag: "front", arm: "throw", mouth: "open", tail: 2 }, { bag: "front", arm: "throw", tail: 1 }]),
+      ...beat(B.verdictAt - B.landAt, [{ bag: "front", eyes: "wide" }]),
+      ...beat(B.ms - B.verdictAt, [{ bag: "front", eyes: "happy", mouth: "open", bob: 1 }, { bag: "front", eyes: "happy" }, { eyes: "happy", tail: 2, bob: 1 }]),
+    ];
+  });
+
 export const SANTA: Character = {
   id: "santa",
   name: "Santa",
@@ -394,7 +440,7 @@ export const SANTA: Character = {
   parts: K.parts,
   // (Drawn in a match as a boss is: the page draws no ground shadow under him. sprite.ts `boss`.)
   boss: true,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, missingKnight: missing("knight"), missingBishop: missing("bishop") },
 };
 
 /** The part of him a portrait shows (his face, beard and hat), in frame pixels. */

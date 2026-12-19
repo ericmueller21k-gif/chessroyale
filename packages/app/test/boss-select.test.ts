@@ -166,7 +166,8 @@ describe("the boss select", () => {
 
   it("has a framing and a tint for every boss in the roster with a sprite (a boss without one shows its icon in the grid: Don Dough's did, Nov 11)", () => {
     // (A dungeon's minion, Dec 17, is never on the select: met only in its dungeon. No tile, so no framing or tint.)
-    const sprited = BOSS_ROSTER.filter((b) => b.kit && !b.minion);
+    // (Nor is a dungeon's own boss, Santa, Dec 18: his dungeon starts his match.)
+    const sprited = BOSS_ROSTER.filter((b) => b.kit && !b.minion && !b.dungeon);
     expect(sprited.length).toBeGreaterThanOrEqual(17);
     for (const b of sprited) {
       expect(SELECT_FRAMING[b.id], `${b.id}: SELECT_FRAMING`).toBeDefined();

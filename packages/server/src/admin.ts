@@ -14,6 +14,7 @@ import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type 
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
+import { clausHoldOf, releaseClausHold, voidClausHold, type ClausHold } from "./santa-match.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { LINK_LIVE, OLDER_REVIEW, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
@@ -794,6 +795,10 @@ export async function handleAdmin(
       // The boss results guard's flag (fairplay-bosses.ts), a person's to clear: battles until now were weighed.
       const r = await clearBossFlag(sql, m[1]!, by, form.get("boss_reason"), now);
       note = r.ok ? "Boss flag cleared." : r.message;
+    } else if (action === "claus:grant" || action === "claus:void") {
+      // Santa's prize held for a person (santa-match.ts): release it (the crate is granted for the held match) or close it without one.
+      const r = action === "claus:grant" ? await releaseClausHold(sql, m[1]!, by, form.get("claus_reason"), now) : await voidClausHold(sql, m[1]!, by, form.get("claus_reason"), now);
+      note = !r.ok ? r.message : action === "claus:void" ? "Hold closed: no Claus Crate for that match." : "granted" in r && r.granted ? "Claus Crate granted." : "Hold closed: the account had its Claus Crate already.";
     } else if (action === "boss:weigh") {
       // The schedule's check for this player now (fairplay-bosses.ts weighPlayer): their battles weighed, flagged if improbable.
       const r = await weighPlayer(sql, m[1]!, now);
@@ -824,7 +829,7 @@ export async function handleAdmin(
     const d = await caseDetail(sql, cm[1]!, { email: true, lines: true });
     const bosses = d ? { flag: await bossFlagOf(sql, cm[1]!), battles: await bossBattles(sql, cm[1]!, 0, BOSS_PAGE_BATTLES) } : null;
     // (Download and Erase for a closed or banned account, as on the Payments tab: payments-admin.ts dataActions.)
-    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!, await dataActions(sql, cm[1]!, "fairplay")), "fairplay") : notFound();
+    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!, await dataActions(sql, cm[1]!, "fairplay"), await clausHoldOf(sql, cm[1]!)), "fairplay") : notFound();
   }
   // The engine pool's download, a file a page (?after=<userId>): pooled players, the evidence and how they do in the pool (JSON, no emails).
   if (url.pathname === "/admin/fairplay/pool.json") {
@@ -1019,6 +1024,17 @@ function bossCard(id: string, bosses: { flag: BossFlag | null; battles: BossBatt
 ${bosses.battles.length ? `<div class="card scroll"><table><tr><th>When</th><th>Where</th><th>Boss</th><th>Level</th><th>Floor</th><th>Item</th><th>Result</th><th>Moves</th><th>Time</th><th>Host</th><th>Checked</th><th>Strength then</th></tr>${bosses.battles.map(bossBattleRow).join("")}</table></div>` : '<p class="muted">No boss battles recorded.</p>'}`;
 }
 
+/** Santa's prize on a player's page, when a win of theirs was ever held (santa-match.ts): the hold, and its two decisions while it waits. */
+function clausCard(id: string, hold: ClausHold | null): string {
+  if (!hold) return "";
+  const state =
+    hold.status === "held"
+      ? `<b class="review">Held</b> ${when(hold.held_at)}: ${esc(hold.why)} <span class="muted">(match ${esc(hold.match_id)})</span>
+<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><input type="text" name="claus_reason" placeholder="Reason (for the record; required)" required minlength="5"><button class="clear" name="action" value="claus:grant">Grant the Claus Crate</button><button class="ban" name="action" value="claus:void">Close without the crate</button></form>`
+      : `<span class="${hold.status === "granted" ? "cleared" : "muted"}">${hold.status === "granted" ? "Granted" : "Closed without the crate"}</span> ${when(hold.decided_at)} by ${esc(hold.decided_by)} <span class="muted">(held ${when(hold.held_at)}: ${esc(hold.why)})</span>`;
+  return `<h2>Santa's prize</h2><div class="card">${state}</div><p class="muted">A win against Santa grants the Claus Crate once per account. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run.</p>`;
+}
+
 /** How many long-pooled players the review page lists above the cases (the rest: the pool tab). */
 const LONG_SHOWN = 20;
 
@@ -1202,7 +1218,7 @@ function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
 }
 
-function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
+function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = "", claus: ClausHold | null = null): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
   const decision = `<form class="row" method="post">
@@ -1248,6 +1264,7 @@ ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a hr
 <h2>Matches (${d.matches.length})</h2>${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.</p>'}
 <h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel)}${d.duels.map(duelCard).join("") || '<p class="muted">None kept.</p>'}
 ${bossCard(d.player.id, bosses)}
+${clausCard(d.player.id, claus)}
 <h2>Appeals</h2>${d.appeals.map((a) => `<div class="card">${when(a.at)} · <b>${esc(a.status)}</b>${a.decided_by ? ` by ${esc(a.decided_by)}` : ""}<p>${esc(a.text)}</p>${a.reply ? `<p class="muted">Reply: ${esc(a.reply)}</p>` : ""}</div>`).join("") || '<p class="muted">None.</p>'}
 <h2>Log</h2><div class="card scroll"><table><tr><th>When</th><th>Action</th><th>By</th><th>Reason</th></tr>${d.log
     .map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.reason)}</td></tr>`)

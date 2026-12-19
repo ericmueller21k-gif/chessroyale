@@ -52,6 +52,19 @@ export const SANTA_GOODBYES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
+ * His missing piece, the scene before "START!" (Eric's brief, Dec 17; SantaMissing.tsx beside this file). `ask`: what he says as he
+ * sees one of his pawns is gone, before he reaches into his bag. `verdict`: what he says once the knight or bishop he threw has
+ * landed; `then`: what he adds straight after one of them (a verdict in two parts, each its own bubble). The first of `ask`, the
+ * first three of `verdict` and its second part are Eric's own words; the rest are drafts for him. Every part fits the bubble in two
+ * rows, as his other lines do (packages/app/test/dungeon-santa.test.ts).
+ */
+export const SANTA_MISSING_LINES = {
+  ask: ["Oh, where's that missing piece?", "Hm. I'm one piece short.", "Now, where did that pawn go?", "One of mine is missing!"] as readonly string[],
+  verdict: ["Yep, that looks right.", "Yep, seems legit to me.", "Oh, I don't have time to fix that.", "Close enough. Ho, ho, ho!"] as readonly string[],
+  then: { "Oh, I don't have time to fix that.": "I've got Christmas to take care of." } as Readonly<Record<string, string>>,
+} as const;
+
+/**
  * What he says in the token maze once he has drawn the blizzard into his hands and stands in front of you, before his fight starts
  * (Eric, Dec 19: "something sort of like dark after he like clears the snow from the screen, and then something about chess ... he's
  * seen how chess is played everywhere in the world ... then maybe like a dark line after that, because like the theme for him is kind

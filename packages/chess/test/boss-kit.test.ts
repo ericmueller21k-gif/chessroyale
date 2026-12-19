@@ -172,6 +172,13 @@ describe("the boss kit: its checks catch the past bugs' own positions", () => {
   });
 });
 
+/**
+ * Bosses whose powers so far put no event in the queue: Santa (Dec 18), whose naughty and nice is a standing rule on two pawns
+ * (santa-hats.test.ts plays whole battles against it) and whose ultimate, the Sleigh Ride, is still to come (`noUlt` until then). His id
+ * leaves this list with the Sleigh Ride.
+ */
+const QUIET: readonly string[] = ["santa"];
+
 describe("the boss kit: every boss, every step", () => {
   for (const def of kitBosses()) {
     it(`${def.id}: his passive and his ultimate forced on early, the invariants after every step`, async () => {
@@ -192,7 +199,8 @@ describe("the boss kit: every boss, every step", () => {
       // (Enough of the battle to mean something, and his powers seen at work.)
       expect(steps).toBeGreaterThan(30);
       expect(kinds.has("step:boss") && kinds.has("step:crowd")).toBe(true);
-      expect([...kinds].filter((k) => !k.startsWith("step:") && k !== "warn").length, `no power event in ${def.id}'s battles`).toBeGreaterThan(0);
+      // (A boss whose powers so far are a standing rule alone has no event to show, QUIET: his rule's own tests see it at work.)
+      if (!QUIET.includes(def.id)) expect([...kinds].filter((k) => !k.startsWith("step:") && k !== "warn").length, `no power event in ${def.id}'s battles`).toBeGreaterThan(0);
     }, 60_000 * (1 + EXTRA));
   }
 });

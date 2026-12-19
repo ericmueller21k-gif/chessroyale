@@ -1,7 +1,7 @@
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
-import { KING_ATTACK, MOO_BEATS, SNACK, bossIntroTimeline, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
+import { KING_ATTACK, MOO_BEATS, SNACK, bossIntroTimeline, openingSceneMs, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
 import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, ItemBoard, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
 import { CHANDY_FIRE_AT, DashHangOn, DodgeLayer, LightsDock, LightsOutLayer, RushLayer, SHOWDOWN_KING_AT, SnackTime, ZEBRA_BEATS, dodgeDock, dodgeFen, fireLine, hangOnAt, kingBlocked, lightsStatus, noteMooMoments, rushBoard, rushDock, snackPawnShown, zebraGold } from "../components/BossPowers.tsx";
 import { BossMoment } from "../components/BossEffect.tsx";
@@ -26,6 +26,7 @@ import { Hud } from "./Hud.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots } from "../components/BossDock.tsx";
+import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
 import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats } from "../components/BossCharacter.tsx";
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
@@ -262,7 +263,10 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const snacker = partOf(boss, "bigboy");
   const claimed = !!intro && !!claimer.powers?.claimed;
   const snack = intro && snacker.powers?.snack ? snacker.powers.snack : null;
-  const tl = useMemo(() => bossIntroTimeline(history.length, claimed, !!snack), [history.length, claimed, !!snack]);
+  // (Santa's missing piece: he pulls a knight or a bishop from his bag and throws it onto the board then, dungeon/holiday/SantaMissing.tsx.)
+  const missing = intro && boss.missing ? boss.missing : null;
+  const sceneMs = openingSceneMs(missing ? { missing } : null);
+  const tl = useMemo(() => bossIntroTimeline(history.length, claimed, !!snack, sceneMs), [history.length, claimed, !!snack, sceneMs]);
   // (Solo, the loading step before the intro, while the boss's brain loads: the intro's first frame, held, under its
   // own card. The intro then starts afresh: App mounts it anew.)
   const t = loading ? 0 : now - mountedAt;
@@ -270,11 +274,14 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const bases = boss.board.bases;
   const snackAt = mountedAt + tl.claimAt;
   const pawnBack = !!snack && snackPawnShown(snackAt, now);
+  // (Santa's piece is in the air until it lands: the board shows its square empty until then, the held first frame too.)
+  const inAir = !!missing && missingInAir(t - tl.claimAt);
   const introFen = useMemo(() => {
     const f = intro ? fenAtPly(history, plies, bases) : boss.board.fen;
+    if (inAir) return boardBeforeLanding(f, missing!, boss.crowdSide === "w" ? "b" : "w");
     // (Big Boy's snack: the pawn is on the board until he grabs it.)
     return pawnBack ? withPiece(f, snack!, { color: boss.crowdSide, type: "p" }) : f;
-  }, [intro, plies, boss.board.fen, pawnBack]);
+  }, [intro, plies, boss.board.fen, pawnBack, inAir]);
   const introLast = intro ? (plies > 0 ? history[plies - 1]! : null) : boss.board.lastMove;
   const showCard = intro && !loading && t < tl.replayAt;
   // The Hidden Boss: the God King's own opening line for this fight (Eric's "I sense a tremendous power within this
@@ -604,6 +611,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             <FireBurn burnt={burnt} since={burnAt} now={now} orientation={orientation} />
             {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={claimer} since={mountedAt + tl.claimAt} now={now} />}
             {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={snacker} since={snackAt} now={now} orientation={orientation} />}
+            {missing && t >= tl.claimAt && t < tl.bannerAt && <SantaMissing boss={boss} since={mountedAt + tl.claimAt} now={now} orientation={orientation} />}
             {intro && t >= tl.bannerAt && <FightBanner text="START!" sound="bannerStart" ms={tl.total - tl.bannerAt} />}
             {/* (The queen banners are silent: Eric, Oct 11, the gasp sounded wrong; it was deleted on Dec 3.) */}
             {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="QUEEN SLAIN!" sub={`You take ${bossInText(boss.name)}'s queen`} ms={bossBannerMs()} />}

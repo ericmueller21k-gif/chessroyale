@@ -106,7 +106,8 @@ describe("the God King's Last Stand on a board a boss has changed: Eric's case",
  * it's on, and comes again once it's gone), or why none does. A new boss fails "every boss is audited" until it's here.
  */
 const TIMBER_FRESH = { prog: [0, 0, 0, 0, 0], done: [], n: 0, since: 0, wseed: 1, drops: 0, gnaws: 0 };
-const AUDIT: Record<string, { on: Record<string, Patch>; off: Patch } | { none: string }> = {
+// (`fen`: the board the boss's case needs, where the kit's opening can't show it: Santa's, whose battle starts from his own opening, with no capture yet.)
+const AUDIT: Record<string, { on: Record<string, Patch>; off: Patch; fen?: string } | { none: string }> = {
   gingerbread: {
     on: {
       "a frozen piece": (f) => ({ frozen: { square: crowdPiece(f), piece: "n", until: 3 } }),
@@ -222,6 +223,13 @@ const AUDIT: Record<string, { on: Record<string, Patch>; off: Patch } | { none: 
     on: { "a piece of yours frozen, its square to burn": (f) => ({ stranger: { next: 99, strike: { turn: 1, square: crowdPiece(f), piece: "n", frozenUntil: 1, burnAt: 3 }, burn: null } }) },
     off: () => ({ stranger: { next: 99, strike: null, burn: null } }),
   },
+  // (Santa's naughty and nice, Dec 18: while his naughty pawn is on the board, your capture of his nice pawn is no move: a turn his hats
+  // limit, so the save sits it out. With the naughty pawn gone, or no capture of the nice pawn on the board, plain chess.)
+  santa: {
+    on: { "his nice pawn safe from your capture": () => ({ santa: { naughty: "h7", nice: "e5" } }) },
+    off: () => ({ santa: { naughty: null, nice: "e5" } }),
+    fen: "6k1/5ppp/8/4p3/3P4/8/5PPP/6K1 w - - 0 1",
+  },
 };
 
 describe("the God King's Last Stand on a board a boss has changed: every boss", () => {
@@ -234,8 +242,8 @@ describe("the God King's Last Stand on a board a boss has changed: every boss", 
     if ("none" in a) continue;
     for (const [what, on] of Object.entries(a.on))
       it(`${id}: ${what}: the save sits out; once it's gone, he saves again`, async () => {
-        expect(await saves(id, on), "while it's on").toBe(false);
-        expect(await saves(id, a.off), "once it's gone").toBe(true);
+        expect(await saves(id, on, a.fen), "while it's on").toBe(false);
+        expect(await saves(id, a.off, a.fen), "once it's gone").toBe(true);
       });
   }
 

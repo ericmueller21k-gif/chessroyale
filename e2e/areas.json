@@ -99,6 +99,7 @@
     "packages/anticheat/src/**",
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
+    "packages/server/src/santa-match.ts",
     "packages/server/src/boss-tokens.ts",
     "packages/server/src/ranked.ts",
     "packages/server/src/text-filter.ts",
@@ -1129,9 +1130,23 @@
       "paths": ["packages/app/src/dungeon/holiday/kits.ts", "packages/app/src/dungeon/holiday/lines.ts", "packages/app/src/dungeon/holiday/effects.ts", "packages/app/src/dungeon/holiday/minions/**"],
       "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
     },
-    "Santa, the holiday dungeon's boss (Dec 18: a boss with no powers yet; his figure, lines, kit and his attack on a king)": {
-      "paths": ["packages/app/src/characters/santa.ts", "packages/app/src/dungeon/holiday/santa-kit.ts", "packages/app/src/dungeon/holiday/santa-lines.ts", "packages/app/src/dungeon/holiday/santa-effects.ts", "packages/app/src/dungeon/holiday/santa-maze-sheet.ts", "packages/app/src/dungeon/holiday/santa-maze.png", "packages/app/src/dungeon/holiday/santa-swirl.png", "scripts/bake-dungeon-santa.ts"],
-      "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
+    "Santa, the holiday dungeon's boss (Dec 18: his figure, lines, kit and his attack on a king; his missing piece, its rules and its scene before START!; his naughty and nice pawns' hats)": {
+      "paths": [
+        "packages/app/src/characters/santa.ts",
+        "packages/app/src/dungeon/holiday/santa-kit.ts",
+        "packages/app/src/dungeon/holiday/santa-lines.ts",
+        "packages/app/src/dungeon/holiday/santa-effects.ts",
+        "packages/app/src/dungeon/holiday/SantaMissing.tsx",
+        "packages/app/src/dungeon/holiday/santa-missing.css",
+        "packages/app/src/dungeon/holiday/SantaHats.tsx",
+        "packages/app/src/dungeon/holiday/santa-hats.css",
+        "packages/chess/src/bosses/santa.ts",
+        "packages/app/src/dungeon/holiday/santa-maze-sheet.ts",
+        "packages/app/src/dungeon/holiday/santa-maze.png",
+        "packages/app/src/dungeon/holiday/santa-swirl.png",
+        "scripts/bake-dungeon-santa.ts"
+      ],
+      "specs": ["e2e/santa.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
     },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],

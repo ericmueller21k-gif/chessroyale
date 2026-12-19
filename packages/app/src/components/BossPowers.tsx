@@ -27,6 +27,7 @@ import { DASH_UI } from "./Dash.tsx";
 import { ZEBRA_UI } from "./Zebra.tsx";
 import { CHANDY_UI } from "./Chandy.tsx";
 import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
+import { santaDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
 import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
 import { DICE_CAST_MOMENT, DICE_MOMENT, DiceHover, diceDecor, diceShownBoard } from "./DiceBlock.tsx";
@@ -556,8 +557,8 @@ export function battleDecor(
     const follow = <M extends { square: string; piece: string; n: number }>(m: M[] | undefined) => (m?.length ? followSplats(m, pending.move, pending.fen, b.crowdSide) : m);
     return { ...b, powers: { ...p, splats: follow(p.splats), charred: follow(p.charred) } };
   };
-  // (The Dice Block's holds on his pieces, the side's, from the view's top level: DiceBlock.tsx.)
-  return joinDecor(boingoDecor(part("clown"), moments, now), grexDecor(part("grex"), burnt, since, now), birdieDecor(part("birdie"), moments, now), diceDecor(boss, moments, now));
+  // (The Dice Block's holds on his pieces, the side's, from the view's top level: DiceBlock.tsx. Santa's two hats: dungeon/holiday/SantaHats.tsx.)
+  return joinDecor(boingoDecor(part("clown"), moments, now), grexDecor(part("grex"), burnt, since, now), birdieDecor(part("birdie"), moments, now), santaDecor(part("santa")), diceDecor(boss, moments, now));
 }
 
 /**

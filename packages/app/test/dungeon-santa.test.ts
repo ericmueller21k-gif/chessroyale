@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { KING_ATTACK, KING_ATTACKERS, kingAttackHits } from "@chessroyale/chess";
-import { BOSS_ROSTER, isMinion, isPlayable } from "@chessroyale/core";
+import { KING_ATTACK, KING_ATTACKERS, SANTA_MISSING, kingAttackHits, missingPiece, pieceAt, withPiece } from "@chessroyale/chess";
+import { BOSS_ROSTER, adminFirstBosses, chooseBoss, dungeonOnly, guestBosses, hiddenBosses, isDungeonBoss, isMinion, isPlayable, menuBosses, playableBosses, tokenBosses, towerPool, unlockBosses } from "@chessroyale/core";
 import { pickLine, type Beat } from "../src/characters/boss-beats.ts";
 import { BOSS_KITS } from "../src/characters/kits.ts";
 import { EFFECTS } from "../src/characters/power-art.ts";
 import { SANTA, SANTA_ATTACK, SANTA_PORTRAIT } from "../src/characters/santa.ts";
 import { animLength, frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { KING_MIDDLE } from "../src/components/KingAttack.tsx";
-import { SANTA_CHANCE, SANTA_GOODBYES, SANTA_LINES } from "../src/dungeon/holiday/santa-lines.ts";
+import { SANTA_CHANCE, SANTA_GOODBYES, SANTA_LINES, SANTA_MISSING_LINES } from "../src/dungeon/holiday/santa-lines.ts";
+import { askHoldMs, boardBeforeLanding, missingInAir, missingLines } from "../src/dungeon/holiday/SantaMissing.tsx";
+import { typeMs } from "../src/speech.tsx";
+import { SPEECH } from "@chessroyale/core";
 
 // Santa, the holiday dungeon's boss, as a plain boss (Eric's brief, Dec 17: "until a power is described he plays without it"; the
 // director, Dec 18: his character first, on the path a boss with no powers takes). The shared checks (his face toward the king, his
@@ -25,10 +28,16 @@ const starts = (a: Anim) => {
 
 describe("Santa on the roster", () => {
   const boss = BOSS_ROSTER.find((b) => b.id === "santa")!;
-  it("is met only where the dungeon asks for him by id, with no powers yet, and is on the server's list of attackers", () => {
-    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: null });
-    expect(isMinion(boss)).toBe(true);
+  it("is met only where the dungeon asks for him by id, his dungeon's own boss with his two powers, and is on the server's list of attackers", () => {
+    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true });
+    // (His dungeon's boss, no minion: he has powers. Neither is on a menu, a tile, a tower floor or a random pick.)
+    expect(isMinion(boss)).toBe(false);
+    expect(isDungeonBoss(boss) && dungeonOnly(boss)).toBe(true);
     expect(isPlayable(boss)).toBe(false);
+    expect(chooseBoss(0.5, "santa")).toBe(boss);
+    for (const list of [playableBosses(), menuBosses({ admin: true, raid: false }), hiddenBosses(), adminFirstBosses(), unlockBosses(BOSS_ROSTER, true, true), tokenBosses()]) expect(list).not.toContain(boss);
+    expect(towerPool(undefined, BOSS_ROSTER, { unfinished: true, admin: true })).not.toContain("santa");
+    expect(guestBosses()).not.toContain("santa");
     expect(KING_ATTACKERS).toContain("santa");
     // (His figure by his roster id: an admin's test link and the browser checks open him by it.)
     expect(kit.ch.id).toBe(boss.id);
@@ -38,7 +47,8 @@ describe("Santa on the roster", () => {
 describe("Santa's figure", () => {
   it("has every animation a boss battle plays, each made on first use, the loops looping and the rest playing once", () => {
     const loops = ["idle", "thinking", "smug", "rattled", "victory"];
-    const once = ["entrance", "move", "capture", "hurt", "check", "defeat"];
+    // (His missing piece's two, one for the knight and one for the bishop he pulls from his bag: below.)
+    const once = ["entrance", "move", "capture", "hurt", "check", "defeat", "missingKnight", "missingBishop"];
     expect(Object.keys(SANTA.anims).sort()).toEqual([...loops, ...once].sort());
     for (const n of loops) expect(SANTA.anims[n]!.loop, n).toBe(true);
     for (const n of once) expect(SANTA.anims[n]!.loop, n).toBe(false);
@@ -202,5 +212,102 @@ describe("Santa attacks a king", () => {
         // (Something to see in each of its three steps.)
         for (const fr of a.frames.slice(0, 3)) expect(fr.specks!.length).toBeGreaterThanOrEqual(5);
       }
+  });
+});
+
+describe("Santa's missing piece, the scene before START!", () => {
+  const knight = SANTA.anims.missingKnight!;
+  const bishop = SANTA.anims.missingBishop!;
+  /** The rows a line takes in the bar's bubble on a small phone: 20 characters a row, words wrapping whole (boss-bar-lines.test.ts). */
+  const rows = (text: string) => {
+    let n = 1;
+    let len = 0;
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      if (len === 0) len = word.length;
+      else if (len + 1 + word.length <= 20) len += 1 + word.length;
+      else {
+        n++;
+        len = word.length;
+      }
+    }
+    return n;
+  };
+
+  it("his bag animation runs the scene's length, and his throw leaves his hand as the piece starts to fly", () => {
+    for (const a of [knight, bishop]) {
+      expect(animLength(a)).toBe(SANTA_MISSING.ms);
+      const s = starts(a);
+      for (const t of [SANTA_MISSING.bagAt, SANTA_MISSING.reachAt, SANTA_MISSING.pullAt, SANTA_MISSING.throwAt, SANTA_MISSING.landAt, SANTA_MISSING.verdictAt]) expect(s, `a frame starts at ${t}`).toContain(t);
+      // (Silent, like the rest of him: a cue needs a sound of his own, boss-character.test.ts.)
+      expect(a.frames.filter((f) => f.cue)).toEqual([]);
+    }
+  });
+
+  it("holds the piece up only between pulling it out and throwing it: the knight's frames and the bishop's differ only then", () => {
+    const at = starts(knight);
+    expect(starts(bishop)).toEqual(at);
+    const same = (i: number) => {
+      const a = renderFrame(SANTA, knight.frames[i]!).data;
+      const b = renderFrame(SANTA, bishop.frames[i]!).data;
+      return a.length === b.length && a.every((v, k) => v === b[k]);
+    };
+    const held = at.map((t, i) => (same(i) ? null : t)).filter((t): t is number => t !== null);
+    expect(held.length).toBeGreaterThanOrEqual(2);
+    expect(held[0]).toBe(SANTA_MISSING.pullAt);
+    for (const t of held) expect(t >= SANTA_MISSING.pullAt && t < SANTA_MISSING.throwAt, String(t)).toBe(true);
+  });
+
+  it("has four things to ask and four to say after, each part in two rows, none said elsewhere", () => {
+    const { ask, verdict, then } = SANTA_MISSING_LINES;
+    expect(ask.length).toBeGreaterThanOrEqual(4);
+    expect(verdict.length).toBeGreaterThanOrEqual(4);
+    const all = [...ask, ...verdict, ...Object.values(then)];
+    expect(new Set(all).size).toBe(all.length);
+    for (const l of all) expect(rows(l), l).toBeLessThanOrEqual(2);
+    for (const first of Object.keys(then)) expect(verdict).toContain(first);
+    const kitLines = new Set(Object.values(SANTA_LINES).flat());
+    for (const l of all) expect(kitLines.has(l), l).toBe(false);
+    // (Eric's own words, from his brief.)
+    expect(ask[0]).toBe("Oh, where's that missing piece?");
+    expect(verdict.slice(0, 3)).toEqual(["Yep, that looks right.", "Yep, seems legit to me.", "Oh, I don't have time to fix that."]);
+    expect(then["Oh, I don't have time to fix that."]).toBe("I've got Christmas to take care of.");
+  });
+
+  it("his question has faded by the time he speaks again, whichever he asks", () => {
+    for (const l of SANTA_MISSING_LINES.ask) {
+      const ends = SANTA_MISSING.askAt + typeMs(l) + askHoldMs(l) + SPEECH.fadeMs;
+      expect(ends, l).toBeLessThan(SANTA_MISSING.verdictAt);
+      expect(askHoldMs(l), l).toBeGreaterThanOrEqual(1000);
+    }
+  });
+
+  it("picks his lines once for a battle, from that battle's pawn, piece and square", () => {
+    const boss = { id: "santa", startMove: 1 };
+    const m = { pawn: "d7", piece: "n", square: "e4" } as const;
+    const first = missingLines(boss, m);
+    expect(missingLines(boss, m)).toEqual(first);
+    expect(SANTA_MISSING_LINES.ask).toContain(first.ask);
+    expect(SANTA_MISSING_LINES.verdict).toContain(first.verdict);
+    expect(first.then).toBe(SANTA_MISSING_LINES.then[first.verdict] ?? null);
+    // (Every verdict is reached over a run of battles.)
+    const seen = new Set<string>();
+    for (let i = 0; i < 80; i++) seen.add(missingLines({ id: "santa", startMove: 1 }, { pawn: "abcdefgh"[i % 8] + "7", piece: i % 2 ? "n" : "b", square: "abcdefgh"[(i * 3) % 8] + String(3 + (i % 4)) }).verdict);
+    expect([...seen].sort()).toEqual([...SANTA_MISSING_LINES.verdict].sort());
+  });
+
+  it("shows the piece's square empty until it lands, and only while his piece is the one on it", () => {
+    const made = missingPiece("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "b", 7)!;
+    expect(pieceAt(made.fen, made.square)).toEqual({ color: "b", type: made.piece });
+    const before = boardBeforeLanding(made.fen, made, "b");
+    expect(pieceAt(before, made.square)).toBeNull();
+    // (Nothing else changes: his pawn is already gone, every other piece is where it was.)
+    expect(withPiece(before, made.square, { color: "b", type: made.piece })).toBe(made.fen);
+    // (A game replayed from further in, another piece on that square by then: shown as it was played.)
+    const later = withPiece(before, made.square, { color: "w", type: "q" });
+    expect(boardBeforeLanding(later, made, "b")).toBe(later);
+    expect(boardBeforeLanding(before, made, "b")).toBe(before);
+    expect(missingInAir(-2600)).toBe(true);
+    expect(missingInAir(SANTA_MISSING.landAt - 1)).toBe(true);
+    expect(missingInAir(SANTA_MISSING.landAt)).toBe(false);
   });
 });

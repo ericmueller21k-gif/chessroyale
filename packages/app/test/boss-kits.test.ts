@@ -26,7 +26,8 @@ describe("the playable rule: a complete character and its powers", () => {
     // (A boss hidden from players, the Hidden Boss, is never playable either: only an admin meets him, in Boss alone.)
     // (Nor one in the game for admins first, BOSS_ADMIN_FIRST: Timber, until Eric says go. Nor one unlocked by a win, the Stranger: his
     // card, locked until won, never picked at random.)
-    for (const b of BOSS_ROSTER) expect(isPlayable(b)).toBe(b.kit !== null && b.powers !== null && !b.adminOnly && !adminFirst(b) && !b.unlock);
+    // (Nor a dungeon's own boss, Santa, Dec 18: met only where his dungeon starts his match.)
+    for (const b of BOSS_ROSTER) expect(isPlayable(b)).toBe(b.kit !== null && b.powers !== null && !b.adminOnly && !adminFirst(b) && !b.unlock && !b.dungeon);
     expect(playableBosses().every((b) => b.powers)).toBe(true);
   });
 });

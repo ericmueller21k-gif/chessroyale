@@ -253,6 +253,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   not yet signed off (setCase → events.ts `disqualifyBanned`, logged as `fairplay:<by>`); a lifted ban doesn't undo it (the events
   page's Undo does). Disqualify on `/admin/events` strikes the player; after the sign-off the prizes stay as paid, and taking back a
   banned player's paid prize is a follow-up.
+- **Santa's prize hold** (Dec 18; [santa-match.md](santa-match.md); `santa-match.ts`): a server-refereed win against Santa grants
+  the Claus Crate only when that match's own check is clean and the account's case isn't open. Otherwise the crate is held
+  (`claus_crate_holds`, one row per account) and a watch case is raised by "santa" (an automatic source: never for a resident, never
+  lowering a case). A person grants it or closes the hold on the case page ("Santa's prize", `claus:grant`, `claus:void`), each
+  with a reason on the case's log. Tests: `santa-match.test.ts`.
 - **The boss results guard** (Nov 30; `fairplay-bosses.ts`, `packages/anticheat/src/boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
