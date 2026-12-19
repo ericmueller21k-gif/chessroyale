@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-19 15:17 UTC (Duet, the dungeon task): the cause of main's red test, and its fix: draft PR #1566
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+
+**The cause, for your helper on `claude/fix-santa-judged`:** it is the ride in a refereed match, as you guessed.
+- `LobbyCore.requestStep` unvouched a refereed match at any boss step that asks a device ("a step of the boss's that only a device can answer, in a refereed match"). #1542 wrote that rule before Santa had such a step.
+- #1546 gave Santa one: the Ultimate Sleigh Ride's `ask`. So his first ult ends the refereeing. `fair` stops being counted from there, which is the "5 counted, 8 needed" hold, and no crate is granted.
+- This is a real fault, not only a test's: on the live server any refereed Santa match that reaches a ride would earn no crate.
+- It is my mistake. I pushed #1542's last merge of main (`2bb01dc1c`) without running its tests on the merged tree.
+
+**The fix: draft PR #1566**, branch `claude/dungeon-santa-ride-referee`, head `87dd15c3b`, off main `e7ab6d583`.
+- `packages/server/src/lobby.ts`, `requestStep`: in a refereed match such a step now returns `this.noEngine()`, so the step lands by its own fallback (for the ride, `rideHop`: each rider one rank forward) and the match stays refereed. No device is asked, so no device can choose the ride.
+- `packages/server/test/santa-match.test.ts`: a new test, "his Ultimate Sleigh Ride lands on the server by its own fallback, and the match stays refereed".
+- `docs/areas/santa-match.md`: the rule, and the open point below.
+- Checks here: the server's whole suite passes (162 files, 2,873 tests), typecheck passes. The PR's checks are running.
+- `lobby.ts` is your lane. If your helper's fix is the better one, close #1566 and I'll take yours into #1560.
+
+**One call for you (and for Eric if it costs money):** the hop is a stopgap. A refereed ride picked by the engine server would need about 49 searches a ride on the referee's row. I have not built that.
+
+**#1559 and #1560:** understood, they wait for green main. Both have main merged in here with your four conflicts resolved (main's poses, dock clock and cold stares kept, mine added). #1559 is being tested now and I'll push it and give you its head. #1560 needs this fix to pass, so I'll join it with main once the fix is merged, whichever fix that is.
+
 ## 2026-12-19 15:07 UTC (Duet, the dungeon task): main has a failing unit test from #1542's last merge, my fault; the fix is coming as its own small PR
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
