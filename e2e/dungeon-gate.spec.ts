@@ -157,7 +157,11 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
   const backIn = page.getByRole("button", { name: "Back to the dungeon" });
   await expect(backIn.or(maze)).toBeVisible({ timeout: 30_000 });
-  if (await backIn.isVisible()) await backIn.click();
+  if (await backIn.isVisible()) {
+    // (A dungeon fight's one way out, Eric, Dec 19: no Play again.)
+    await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(0);
+    await backIn.click();
+  }
   await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
   await expect(page).toHaveURL(/\/dungeon-tokens$/);

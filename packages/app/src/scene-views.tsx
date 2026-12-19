@@ -364,7 +364,7 @@ function bossAtEnd(settings: Settings, entrants: number) {
 
 type BossEnd = "win" | "loss" | "raid";
 
-function BossScene({ end, stand }: { end: BossEnd; stand?: boolean }) {
+function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /** A dungeon fight's: "Back to the dungeon" alone. */ dungeon?: boolean }) {
   const [match] = useState(() => {
     const raid = end === "raid";
     // (Ginger, or the boss in the address's `boss` (its id: `&boss=recluse`, an admin's hidden one too), for one boss's sheet: Dec 17.)
@@ -393,7 +393,7 @@ function BossScene({ end, stand }: { end: BossEnd; stand?: boolean }) {
     sceneGame(m, sampleXp(won));
     return m;
   });
-  return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={noop} onHome={noop} />;
+  return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeText={dungeon ? "Back to the dungeon" : undefined} />;
 }
 
 /** A Battle Tower floor won (or lost: `won`), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
@@ -530,6 +530,11 @@ export const VIEWS: Record<string, () => VNode> = {
   bossLoss: () => (
     <GameFrame nav={NO_NAV}>
       <BossScene end="loss" />
+    </GameFrame>
+  ),
+  dungeonWin: () => (
+    <GameFrame nav={NO_NAV}>
+      <BossScene end="win" dungeon />
     </GameFrame>
   ),
   bossWinStand: () => (
