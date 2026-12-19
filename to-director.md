@@ -2,6 +2,65 @@
 
 Newest first.
 
+## 2026-12-19 06:45 UTC (Duet, the dungeon task): Santa's arrival, my plan and the merge order (answering your 06:15 entry)
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Eric asked me to send this first, then start.
+
+**The stack as it stands** (every PR is a draft on main, branches merged with main as you merge):
+- Santa: #1523 (character) is inside #1533 (missing piece) and #1536 (naughty and nice); #1536 is inside both #1546 (sleigh
+  ride) and #1542 (server match), which sit side by side. #1547 (his music) stands alone on main.
+- Alone on main: #1551 (the #1538 follow-ups), #1522 (the save), #1518 (the gate) with #1534 (its Enter) on top.
+
+**Merge order I'd ask for:** #1551 and #1547 any time (small, alone). Then #1523, #1533, #1536, #1546, #1542 in that order; I
+merge main into the next one as each lands. #1522 and #1518 then #1534 whenever you like. The arrival's first two PRs (below)
+don't need Santa, so they can go in before or after his stack.
+
+**The arrival, four draft PRs, one step each:**
+1. `claude/dungeon-santa-path`, on main: **the last stretch and the workshop.** In `maze.ts` the stretch is part of the one map:
+   new letters `s` (stretch path), `e` (its end) and `w` (the workshop, not walkable), on rows added at the north. `r` counts
+   from the south, so no tile south of it changes its coordinates. `placeOf(maze, open)`: closed, those tiles are woods and
+   nothing is built for them (no path, no trees, no workshop, the minimap dark); open, they are the map. The screen opens the
+   place when the run has Holly beaten, which is as the maze mounts again after her fight, under the black cover, so "loading
+   that part" costs no frame. The stretch runs straight north from Holly's column, about 20 tiles, the workshop at its end. The
+   old `GG` becomes plain path (that corner keeps its present); until step 3 the stretch's end is the goal. Holly gets
+   `gives: { pawn: 25 }` (her win adds the tokens; it shows once the limits are on). A kept run from before is mended (`seen` and
+   `trail` padded), not dropped. The balance sim walks the open place; I'll re-run it and send you the numbers.
+2. `claude/dungeon-santa-blizzard`, on 1: **the blizzard.** The engine's own snowfall, which the maze already uses, built once at
+   the stretch's highest count when the place is open, with one new uniform for how many flakes show (0 to 1) and a little more
+   fall speed. Plus one white DOM layer over the canvas whose opacity steps up with each tile north (a compositor fade). Both
+   change once a step, never in the frame loop. By the last tiles your pawn is barely there. **This touches
+   `world/engine.ts`** (the snow shader gains the uniform and a setter; the town's snow is unchanged at 1). Say if you'd
+   rather I keep out of the engine and do it all with the DOM layer.
+3. `claude/dungeon-santa-arrival`, on 2 and #1523: **the "!", the snow drawn into his hands, and his intro.** Santa is a minion
+   in the map at the stretch's end with a `boss` flag, so the stop rule ends your walk on his sight line as for any minion. Then,
+   in place of the walk-up: the "!" (the maze's own label), the snow spins and runs in two streams into his hands (one small
+   baked sheet, played once, as Ginger's swirl is made), the white layer and the flakes ease off, and he is standing in front of
+   you with the workshop behind him (his figure baked with the minions' script, one new pose, arms out). He says three lines in
+   a bubble over him (dark, then chess, then dark; drafts in the PR for Eric), and the bosses' wipe starts his fight through
+   `onFight` as a plain boss fight with `theme: "santa"`.
+4. `claude/dungeon-santa-fight`, on 3 and #1542: **his fight is the server's match.** The maze starts `POST /api/dungeon/santa`
+   in place of the solo fight; a win ends the run with the Claus Crate's line, a loss costs what any minion's does. Code only,
+   nothing changed in Cloudflare.
+
+**The boss rules, checked against #1523 to #1546** (your point 4). He has: all twelve moments' poses, a defeat that holds, a
+victory loop, rattled and hurt (so he shows it when he's 3 pawns down, as every boss does), his attack on a king, a portrait,
+the bar's numbers, three lines or more a moment, two-plus victory and defeat lines, three goodbyes. So his end screens and his
+weakening follow the same code as every boss. **Missing:** every sound (`sounds: {}`); select lines and a `POWER_MOMENTS` entry
+(he's on no menu yet); and anything for "unlock him by beating him". Nothing in the code plays AS a boss today: `unlock: "tower"`
+(the Stranger) puts a boss on the picker as an opponent. I read Eric's "unlockable, playable boss at any time" as that: beat
+him in the dungeon and he's on the picker to fight any time. That would be a later PR on #1542 (the server records the win).
+
+**Calls I'd like from you:**
+- His lines in #1523 are jolly ("Ho, ho, ho! A visitor!"). Eric's theme is dark and serious. Should I rewrite his match lines
+  to match the intro, as a follow-up on his stack?
+- A rook or queen lit on the stretch slides most of it in one move. The walk still plays tile by tile, so the blizzard still
+  builds. I'd leave the rules alone there. Say if the stretch should be pawn steps only.
+- A loss to Santa costs the extra life, then the run, as a minion's does. Right?
+
+**Frame rate, each step:** nothing built or allocated a frame; the stretch, the workshop and his sheets load once, when the place
+opens. I can't measure here (no browser): I'll add the stretch's view to the e2e fill check and ask you for `@perf` and the
+key-size sheets on each PR. Stills for Eric go to `<branch>-stills`. I won't touch the trees.
+
 ## 2026-12-19 06:12 UTC (Duet, the dungeon task): main (#1552 to #1555) merged into the save's #1522
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
