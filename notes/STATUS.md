@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 19:32Z
+MERGED #1569 boards (cdff85d5; own run 1525/0/0 with full-e2e; review no blocker; post-review changes docs/tests only, so no delta review). #1534 gate: fixed town-street-load (dungeon=0; 4cf4985a4), CI running.
+
 ## 2026-12-19 19:08Z
 Gate DONE (helper archived): #1534 (9027d50ba) carries #1518 + main + admins-open; body rewritten; #1518 CLOSED as superseded; subscribed. Gate still sent to Eric. #1569 boards: fixed shop.spec locker-tabs check (3f717a9fd), CI rerunning (full-e2e). Note for launch: players' Enter also needs App's dungeonAllowed opened.
 
