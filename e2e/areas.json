@@ -42,7 +42,8 @@
       "packages/app/src/components/EvalBar.tsx",
       "packages/app/src/components/SlotIdle.tsx",
       "packages/app/src/components/RaceTower.tsx",
-      "packages/app/src/components/LeaderboardSheet.tsx"
+      "packages/app/src/components/LeaderboardSheet.tsx",
+      "packages/app/src/components/Timed.tsx"
     ],
     "hubs": ["packages/app/src/App.tsx"],
     "hubsAbout": "A traced change that reaches a hub runs everything: App.tsx makes the matches and the account and hands them to every screen, so what it imports reaches every area, not only home's (a change to App.tsx's own code still runs home's specs, as before)."
@@ -99,6 +100,8 @@
     "packages/anticheat/src/**",
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
+    "packages/server/src/santa-match.ts",
+    "packages/server/src/bosses/santa-ride.ts",
     "packages/server/src/boss-tokens.ts",
     "packages/server/src/ranked.ts",
     "packages/server/src/text-filter.ts",
@@ -133,6 +136,7 @@
     "packages/app/src/screens/Play.tsx",
     "packages/app/src/screens/Hud.tsx",
     "packages/app/src/components/BoardClock.tsx",
+    "packages/app/src/components/Timed.tsx",
     "packages/app/src/components/Countdown.tsx",
     "packages/app/src/components/EvalBar.tsx",
     "packages/app/src/components/SlotIdle.tsx",
@@ -205,7 +209,7 @@
     },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
-      "specs": ["e2e/dungeon-tokens.spec.ts"]
+      "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/dungeon-last-stretch.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
     },
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings, the Fit label; Eric's rule that a translation may run longer but never grows a box": {
       "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx"],
@@ -1128,6 +1132,28 @@
     "the holiday dungeon's minions (Dec 18: bosses with no powers, their figures, lines and kits; a match draws one as it draws a boss)": {
       "paths": ["packages/app/src/dungeon/holiday/kits.ts", "packages/app/src/dungeon/holiday/lines.ts", "packages/app/src/dungeon/holiday/effects.ts", "packages/app/src/dungeon/holiday/minions/**"],
       "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
+    },
+    "Santa, the holiday dungeon's boss (Dec 18: his figure, lines, kit and his attack on a king; his missing piece, its rules and its scene before START!; his naughty and nice pawns' hats; his Ultimate Sleigh Ride, its rules and its sleigh, reindeer and reins on the board)": {
+      "paths": [
+        "packages/app/src/characters/santa.ts",
+        "packages/app/src/dungeon/holiday/santa-kit.ts",
+        "packages/app/src/dungeon/holiday/santa-lines.ts",
+        "packages/app/src/dungeon/holiday/santa-effects.ts",
+        "packages/app/src/dungeon/holiday/SantaMissing.tsx",
+        "packages/app/src/dungeon/holiday/santa-missing.css",
+        "packages/app/src/dungeon/holiday/SantaHats.tsx",
+        "packages/app/src/dungeon/holiday/santa-hats.css",
+        "packages/app/src/dungeon/holiday/SantaSleigh.tsx",
+        "packages/app/src/dungeon/holiday/santa-sleigh.css",
+        "packages/app/src/dungeon/holiday/santa-sleigh-art.ts",
+        "packages/app/src/dungeon/holiday/santa-reindeer.ts",
+        "packages/chess/src/bosses/santa.ts",
+        "packages/app/src/dungeon/holiday/santa-maze-sheet.ts",
+        "packages/app/src/dungeon/holiday/santa-maze.png",
+        "packages/app/src/dungeon/holiday/santa-swirl.png",
+        "scripts/bake-dungeon-santa.ts"
+      ],
+      "specs": ["e2e/santa.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
     },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],

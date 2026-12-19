@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef } from "@chessroyale/core";
+import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed } from "@chessroyale/core";
 import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 
 /**
@@ -88,13 +88,14 @@ test("the walrus's Forge (Dec 17): greyed with why when nothing can be forged; b
   await reveal.getByRole("button", { name: "▶ Done" }).click();
   await expect(layer).toHaveCount(0);
 
-  // The Locker: the crown's own tile with the corner mark; its card's Scoresheet names the etching, 1/3.
+  // The Locker: the crown's own tile with the corner mark; its card's Scoresheet names the etching and the slots it fills: 1/3, or 3/3 for
+  // a Transcendent, which takes all three (the tier is the Forge's roll, 2 in 100 Transcendent: PR #1552's run drew Rook's Rampart, Dec 19).
   await page.goto("/shop?scene=locker&nolanding");
   const tile = page.locator(".locker-cell", { has: page.locator(`[aria-label^="Fire & Ice Crown, Pearl"]`) });
   await expect(tile.getByTestId("etch-mark")).toBeVisible();
   await tile.locator(".locker-peek").click();
   const plate = page.getByTestId("etch-plate");
-  await expect(plate).toContainText("1/3");
+  await expect(plate).toContainText(`${slotsUsed([row!])}/${TRACKERS.slots}`);
   await expect(plate.getByTestId("etch-row")).toContainText(named);
 });
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { InstallCard } from "../components/InstallCard.tsx";
 import { FriendSettings } from "../components/Friends.tsx";
+import { friendsLoad, useFriends } from "../friends.ts";
 import { openReport, reportLocked } from "../components/Problems.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
@@ -344,8 +345,15 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
   const [greyed] = useState(() => vibrationGreyed(hapticWay()));
   const canVibrate = greyed === null;
   const u = profile?.user;
+  // (Tests: `data-settled` once the account's answers are in (its profile and then the friends list, or why either failed; none to wait
+  // for with accounts off), so the sections that wait on them are drawn: e2e/languages.spec.ts measures the page then, Dec 19. "1": all
+  // came; "failed": one didn't, so a section is missing or in trouble, and the page isn't the one to compare.)
+  useFriends();
+  const friends = friendsLoad();
+  const settled = !!config && (!config.accounts || !!failed || (!!profile && friends !== "waiting"));
+  const loaded = !config?.accounts || (!failed && friends === "done");
   return (
-    <div class="fd-page fd-settings">
+    <div class="fd-page fd-settings" data-settled={settled ? (loaded ? "1" : "failed") : undefined}>
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
         <h1>{t("settings.title")}</h1>

@@ -8,8 +8,10 @@ import {
   canPick,
   chooseBoss,
   dropBosses,
+  dungeonOnly,
   guestBosses,
   hiddenBosses,
+  isDungeonBoss,
   isMinion,
   isPlayable,
   menuBosses,
@@ -25,6 +27,7 @@ describe("a dungeon's minions", () => {
   const ids = minions().map((b) => b.id);
 
   it("are the holiday dungeon's three and its mini boss, each with no powers", () => {
+    // (Its boss, Santa, was one while he had no powers, until Dec 18: he's the dungeon's own boss now, `dungeon`, below.)
     expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman"]);
     for (const b of minions()) expect(b.powers, b.id).toBeNull();
     expect(BOSS_ROSTER.filter((b) => b.minion).every(isMinion)).toBe(true);
@@ -76,8 +79,37 @@ describe("a dungeon's minions", () => {
     expect(isPlayable(chooseBoss(0.5, "little-snowman", null, BOSS_ROSTER.filter((b) => b.id !== "little-snowman")))).toBe(true);
   });
 
+  it("a dungeon's own boss, Santa, has his powers and is met the same way: by id, in no list, never at random", () => {
+    const santa = bossDef("santa")!;
+    expect(santa.powers).toEqual({ passive: "naughtynice", ultimate: "sleighride" });
+    expect(isDungeonBoss(santa) && dungeonOnly(santa) && !isMinion(santa)).toBe(true);
+    expect(minions().every((b) => dungeonOnly(b) && !isDungeonBoss(b))).toBe(true);
+    expect(isDungeonBoss(bossDef("gingerbread")) || dungeonOnly(bossDef("gingerbread")) || dungeonOnly(null)).toBe(false);
+    expect(isPlayable(santa)).toBe(false);
+    expect(canPick(santa, ["santa"], true, true)).toBe(false);
+    const lists: readonly string[][] = [
+      playableBosses().map((b) => b.id),
+      menuBosses({ admin: true, raid: false }).map((b) => b.id),
+      menuBosses({ admin: true, raid: true }).map((b) => b.id),
+      hiddenBosses().map((b) => b.id),
+      adminFirstBosses().map((b) => b.id),
+      unlockBosses(BOSS_ROSTER, true, true).map((b) => b.id),
+      towerPool(undefined, BOSS_ROSTER, { unfinished: true, admin: true }),
+      guestBosses(),
+      dropBosses().map((b) => b.id),
+      tokenBosses().map((b) => b.id),
+    ];
+    for (const list of lists) expect(list).not.toContain("santa");
+    for (let i = 0; i <= 200; i++) expect(chooseBoss(i / 200).id).not.toBe("santa");
+    expect(chooseBoss(0.5, "santa")).toBe(santa);
+    expect(chooseBoss(0.5, "santa", "santa")).toBe(santa);
+    expect(isPlayable(chooseBoss(0.5, "santa", null, BOSS_ROSTER.filter((b) => b.id !== "santa")))).toBe(true);
+  });
+
   it("take \"the\" in a sentence", () => {
     expect(bossInText("Gingerbread Man")).toBe("the Gingerbread Man");
     expect(bossInText("Little Reindeer", true)).toBe("The Little Reindeer");
+    // (Santa is a name: no "the".)
+    expect(bossInText("Santa")).toBe("Santa");
   });
 });

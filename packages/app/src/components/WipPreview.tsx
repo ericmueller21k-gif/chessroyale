@@ -5,6 +5,7 @@ import { wipKit } from "../characters/kits.ts";
 import { testParams } from "../test-switches.ts";
 import { hash, pickLine } from "../characters/boss-beats.ts";
 import { BoardEffects, BossEffect, BossMoment, prewarm } from "./BossEffect.tsx";
+import { Timed } from "./Timed.tsx";
 
 /**
  * Test links only: a boss's moments previewed over a real board before its power rules exist, the way a power test link
@@ -130,13 +131,14 @@ export function WipPreview({ fen, orientation, crowd }: { fen: string; orientati
       const to = pct(target, orientation);
       const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
       parts.push(
-        <span
+        <Timed
           key={`pour-${k}`}
           class="pw-flight darkPour"
-          style={{ left: `${from.x - 6.25}%`, top: `${from.y - 6.25}%`, "--fx": `${to.x - 6.25}%`, "--fy": `${to.y - 6.25}%`, animationDuration: `${land - hit}ms`, animationDelay: `${hit - Date.now()}ms`, rotate: `${angle}deg` }}
+          at={hit}
+          style={{ left: `${from.x - 6.25}%`, top: `${from.y - 6.25}%`, "--fx": `${to.x - 6.25}%`, "--fy": `${to.y - 6.25}%`, animationDuration: `${land - hit}ms`, rotate: `${angle}deg` }}
         >
           <BossEffect name="darkPour" since={hit} />
-        </span>,
+        </Timed>,
       );
     }
     if (now >= land) items.push(darkItem(target, "new", land));

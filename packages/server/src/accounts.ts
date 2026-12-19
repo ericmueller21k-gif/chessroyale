@@ -73,6 +73,7 @@ import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from ".
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
+import { SANTA_SCHEMA } from "./santa-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -290,6 +291,8 @@ const SCHEMA = [
   ...TRADES_SCHEMA,
   // Scoresheets (Dec 17): the etchings on copies, each counted game's counts, and the forges (scoresheets-store.ts).
   ...SCORESHEETS_SCHEMA,
+  // Santa's prize held for a person's look (Dec 18): a refereed win whose fair-play check found something (santa-match.ts).
+  ...SANTA_SCHEMA,
 ];
 
 /**

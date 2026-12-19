@@ -93,6 +93,8 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   "gingerbread-man": [19, 41, 19, 3],
   "little-snowman": [17, 40, 19, 2],
   "little-reindeer": [14, 41, 21, 3],
+  // (Santa, Dec 18: his bag over his shoulder on our left, his arm at his side on our right.)
+  santa: [44, 86, 36, 2],
 };
 
 /**
@@ -129,16 +131,18 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   "gingerbread-man": [19, 19],
   "little-snowman": [17, 19],
   "little-reindeer": [14, 21],
+  // (Santa: his mitten out at the board on his move.)
+  santa: [44, 51],
 };
 
 /**
  * Animations whose drawing lies over the board on a computer, left out of a boss's SIDE_REACH (his room is his rest's): Chandy's level
- * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself. Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
+ * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself; Santa's pose at the reins (Dec 18), drawn only in his sleigh on the board. Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
  * whole in the window.
  */
-export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/ };
-/** Scenes a boss plays only on the board, never in the phone's bar, so they don't size or place his bar (test/bar-fit.ts): the Stranger's Soul Blade (Dec 14). */
-export const BOARD_SCENES: Readonly<Record<string, RegExp>> = { stranger: /^soul[A-Z]\w*$/ };
+export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/, santa: /^drive$/ };
+/** Scenes a boss plays only on the board, never in the phone's bar, so they don't size or place his bar (test/bar-fit.ts): the Stranger's Soul Blade (Dec 14); Santa's pose at the reins, drawn only in his sleigh (Dec 18). */
+export const BOARD_SCENES: Readonly<Record<string, RegExp>> = { stranger: /^soul[A-Z]\w*$/, santa: /^drive$/ };
 /** The God King's the same (characters/god-king.ts: his frame 108 × 104, his feet at 64, 99), measured by the same test. */
 export const KING_REACH = [38, 98, 34, 3] as const;
 

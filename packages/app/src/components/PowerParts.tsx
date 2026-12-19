@@ -18,6 +18,7 @@ import type { Priority } from "../speech.tsx";
 import { play, type SoundName } from "../sound.ts";
 import { media } from "../media";
 import { notTwice } from "../characters/said.ts";
+import { useStartDelay } from "./Timed.tsx";
 
 /**
  * The pieces every boss's powers on screen are built from, and the shape each boss's screen file fills in (BossUi):
@@ -117,9 +118,10 @@ export interface MomentUi {
   /**
    * What it means for you, in the dock, only where no banner says it (a moment without a banner, or whose banner has no
    * line under its name). Left out: the dock keeps the turn's own line (the boss's move). Never the power's name: the
-   * banner names it, and the boss's bubble is his character (DECISIONS.md, "Nothing said twice").
+   * banner names it, and the boss's bubble is his character (DECISIONS.md, "Nothing said twice"). `t`: ms into the moment, for a
+   * line that's only true from one of its beats on (Santa's ride: nothing moved until a rider has landed); null until then.
    */
-  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count" | "empty" | "pick">) => string | null;
+  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count" | "empty" | "pick">, t?: number) => string | null;
   /** When what it puts on a square appears there (ms, wall clock); undefined: it puts nothing on that square. */
   appearAt?: (m: Moment, square: string, orientation: "white" | "black") => number | undefined;
   /** It plays on a screen of its own (the funhouse, his extra move, the Big Bounce) when this says so. */
@@ -436,13 +438,18 @@ export function kitLine(kit: BossKit | null, moment: KitMoment, key: string): st
  */
 /** Where a flight leaves on a computer (the board 800 across): the board's left edge, at the standing boss's hands. */
 const SIDE_FROM = { x: -16, y: 680 } as const;
+/** Where it leaves on a phone: the boss's corner of the board, its top-left (Cast). */
+const CORNER_FROM = { x: 60, y: 30 } as const;
+/** Where something the boss throws leaves from, as he's drawn on this screen (Cast): for a flight drawn outside `Flight` (Santa's piece). */
+export const flightFrom = (): { x: number; y: number } => (onComputer() ? SIDE_FROM : CORNER_FROM);
 export function Flight({ name, anim, square, orientation, since, ms, aim = false, from: fromPct, fromNudge, fromSquare, bit = false }: { name: "iceBolt" | "pieFly" | "sparkFly" | "darkPour" | "blockFly"; anim?: string; square: string; orientation: "white" | "black"; since: number; ms: number; aim?: boolean; from?: { x: number; y: number }; /** `from`'s box nudged right as `Cast` nudges it (casterNudge), as CSS. */ fromNudge?: string; fromSquare?: string; bit?: boolean }) {
   const turn = useContext(BoardTurn);
+  const delay = useStartDelay(since);
   const { x, y } = squareXY(square, orientation, turn);
   // (From the boss's corner of the board; Hollow's darkness from the void in his chest, given in % of the board. On a computer from
   // where the boss stands, by the board's bottom-left corner: Cast.)
   const inBox = !fromSquare && !onComputer() && !!fromPct;
-  const from = fromSquare ? squareXY(fromSquare, orientation, turn) : onComputer() ? SIDE_FROM : fromPct ? { x: fromPct.x * 8, y: fromPct.y * 8 } : { x: 60, y: 30 };
+  const from = fromSquare ? squareXY(fromSquare, orientation, turn) : onComputer() ? SIDE_FROM : fromPct ? { x: fromPct.x * 8, y: fromPct.y * 8 } : CORNER_FROM;
   const angle = (Math.atan2(y - from.y, x - from.x) * 180) / Math.PI;
   const style: Record<string, string> = {
     left: inBox && fromNudge ? `calc(${(from.x - 50) / 8}% + ${fromNudge})` : `${(from.x - 50) / 8}%`,
@@ -450,7 +457,7 @@ export function Flight({ name, anim, square, orientation, since, ms, aim = false
     "--fx": `${(x - 50) / 8}%`,
     "--fy": `${(y - 50) / 8}%`,
     animationDuration: `${ms}ms`,
-    animationDelay: `${since - Date.now()}ms`,
+    animationDelay: `${delay}ms`,
     ...(aim ? { rotate: `${angle}deg` } : {}),
   };
   return (

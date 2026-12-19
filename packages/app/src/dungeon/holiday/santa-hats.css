@@ -1,0 +1,9 @@
+/* Santa's naughty and nice pawns (SantaHats.tsx): the hat and the face are one still drawing inside the piece's own element,
+   filling its box, so they move with the pawn. Nothing here animates. */
+.hb piece .sn-hat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

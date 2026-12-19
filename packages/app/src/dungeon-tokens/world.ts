@@ -14,8 +14,9 @@ import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
 import type { YouFigure } from "../town/you-figure.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
+import { SANTA_MAZE_SHEET, SANTA_SWIRL_SHEET } from "../dungeon/holiday/santa-maze-sheet.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
-import { Kind, isGoal, kindAt, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import { Kind, bossIn, isGoal, kindAt, type PickupPiece, type Place, type Tile } from "./rules.ts";
 import wn from "../board/pieces/hunchess/wn.svg?url";
 import wb from "../board/pieces/hunchess/wb.svg?url";
 import wr from "../board/pieces/hunchess/wr.svg?url";
@@ -48,6 +49,14 @@ export interface MinionSheet {
   walkMs: number;
   /** Drawn facing our right: mirrored when it looks or walks west (a front-on figure never is). */
   right: boolean;
+  /** How many times a minion's height it stands (the boss; none: 1). */
+  tall?: number;
+  /**
+   * (The boss) Rows of its own beyond idle, by name (`Scene`'s `act`): each its row on the sheet, its frames' times and a loop's whole
+   * time. And where its two hands are in a frame (pixels), for the snow drawn into them.
+   */
+  acts?: Readonly<Record<string, { row: number; ms: readonly number[]; loopMs: number }>>;
+  hands?: readonly (readonly [number, number])[];
 }
 /** A baked sheet's numbers (dungeon/holiday/minions/sheets.ts, abominable-snowman-sheet.ts) as the maze reads them. */
 interface Baked {
@@ -86,6 +95,34 @@ export const MINION_SHEETS: Readonly<Record<string, MinionSheet>> = {
   "little-reindeer": bakedSheet(LITTLE_REINDEER_SHEET, new URL("../dungeon/holiday/minions/little-reindeer.png", import.meta.url).href, true),
 };
 /**
+ * The dungeon's boss's sheet by its `sheet` name (rules.ts `MinionDef.boss`): Santa's (dungeon/holiday/santa-maze-sheet.ts, baked by
+ * scripts/bake-dungeon-santa.ts), rows idle, draw and speak. He never walks and never startles: his arrival is his own (`Scene`'s `act`
+ * and `swirl`). Loaded once, as the place that holds him opens.
+ */
+const S = SANTA_MAZE_SHEET;
+export const BOSS_SHEETS: Readonly<Record<string, MinionSheet>> = {
+  santa: {
+    url: new URL("../dungeon/holiday/santa-maze.png", import.meta.url).href,
+    w: S.w,
+    h: S.h,
+    foot: S.foot,
+    top: S.top,
+    cols: Math.max(S.ms.idle.length, S.ms.draw.length, S.ms.speak.length),
+    rows: S.rows.length,
+    idle: S.ms.idle,
+    walk: S.ms.idle,
+    spot: null,
+    idleMs: sum(S.ms.idle),
+    walkMs: sum(S.ms.idle),
+    right: false,
+    tall: DUNGEON_TOKENS.arrival.tall,
+    acts: { draw: { row: 1, ms: S.ms.draw, loopMs: sum(S.ms.draw) }, speak: { row: 2, ms: S.ms.speak, loopMs: sum(S.ms.speak) } },
+    hands: S.hands,
+  },
+};
+/** The snow drawn into one of the boss's hands (santa-swirl.png): its frames, `cols` across, the hand at each frame's middle. */
+const SWIRL = { ...SANTA_SWIRL_SHEET, url: new URL("../dungeon/holiday/santa-swirl.png", import.meta.url).href, rows: Math.ceil(SANTA_SWIRL_SHEET.frames / SANTA_SWIRL_SHEET.cols) };
+/**
  * The frame showing `t` ms into a row of frame times: a loop goes round (`loopMs`, its whole time), anything else holds its last frame.
  * No more than a dozen numbers are read, and nothing is made.
  */
@@ -96,7 +133,9 @@ export function frameAt(ms: readonly number[], t: number, loopMs: number): numbe
 }
 /** The figures at the town's sizes (town/feel.ts): your pawn's box `youSquares`, a sidekick `sidekickSquares` from its idle's top to its feet. */
 const PAWN_SQ = TOWN_FEEL.youSquares;
-const heightOf = (s: MinionSheet) => (TOWN_FEEL.sidekickSquares * s.h) / (s.foot[1] - s.top);
+/** (`drawYou`) The move-frame ends a figure on foot shows (it has none: one hop a tile). */
+const NO_ENDS: readonly number[] = [];
+export const heightOf = (s: MinionSheet) => (TOWN_FEEL.sidekickSquares * (s.tall ?? 1) * s.h) / (s.foot[1] - s.top);
 
 /** A tile's own random number, 0 to 1, the same every time (where the trees stand). */
 const hash = (c: number, r: number): number => (((Math.imul(c + 101, 73856093) ^ Math.imul(r + 37, 19349663)) >>> 0) % 1000) / 1000;
@@ -126,6 +165,8 @@ function treeOf(ahead: number, h: number): (typeof ART)[keyof typeof ART] {
   return TALL[Math.floor(h * TALL.length) % TALL.length]!;
 }
 
+/** How wide Santa's workshop stands, in tiles (its picture is three tiles of pixels). */
+const WORKSHOP_W = 3.6;
 const sprite = (x: number, y: number, pic: (typeof ART)[keyof typeof ART], cut: boolean): Sprite => ({ x, y, w: pic.w / ART_PX, h: pic.h / ART_PX, ax: 0.5, ay: 1 - 0.5 / pic.h, pic, cut });
 
 /**
@@ -139,9 +180,11 @@ export function worldOf(p: Place, trees = true): WorldData {
   const d = p.d + 2 * OY;
   const kind = new Uint8Array(w * d);
   const sprites: Sprite[] = [];
-  // (Where the big tree past the goal stands.)
+  // (Where the big tree past the goal stands. A goal at a building's door has the building in its place (Santa's workshop), and a place
+  // with no goal, the maze before its last stretch opens, has neither.)
+  const bigTree = p.goal.length > 0 && !p.workshop;
   const gx = p.goal.reduce((s, t) => s + t.c, 0) / Math.max(1, p.goal.length);
-  const gy = Math.max(...p.goal.map((t) => t.r));
+  const gy = bigTree ? Math.max(...p.goal.map((t) => t.r)) : -9;
   for (let r = -OY; r < p.d + OY; r++)
     for (let c = -OX; c < p.w + OX; c++) {
       const i = (r + OY) * w + (c + OX);
@@ -171,7 +214,9 @@ export function worldOf(p: Place, trees = true): WorldData {
       const jy = y + (h - 0.5) * (near ? 0.1 : 0.35);
       sprites.push(sprite(jx, jy, treeOf(ahead, h), true));
     }
-  sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
+  if (bigTree) sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
+  // (Santa's workshop: one picture standing on its tiles' middle, a little bigger than its pixels so it reads past the fog's start.)
+  if (p.workshop) sprites.push({ ...sprite(p.workshop.c + OX, p.workshop.r + OY + 0.3, ART.workshop, false), w: WORKSHOP_W, h: (WORKSHOP_W * ART.workshop.h) / ART.workshop.w });
   // (Nearest the camera first: it always looks north, so a tree behind a nearer one fails the depth test before it's shaded.)
   sprites.sort((a, b) => a.y - b.y);
   return {
@@ -253,9 +298,15 @@ export interface Scene {
   sight: readonly Tile[];
   /** One slot a minion, in the maze's order (`show` false: beaten, not drawn). */
   /**
-   * `spot`: ms since it saw you while it still stands there (-1: not now); `left`: it looks or walks west.
+   * `spot`: ms since it saw you while it still stands there (-1: not now); `left`: it looks or walks west; `act`: a row of its own it
+   * plays (the boss's "draw" or "speak": `MinionSheet.acts`), or "" for none.
    */
-  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean; spot: number; left: boolean }[];
+  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean; spot: number; left: boolean; act: string }[];
+  /**
+   * The snow drawn into the boss's two hands (his arrival): how much of the two streams shows (0: none drawn) and their size (1: the
+   * settings' `arrival.swirl` of the screen's shorter side).
+   */
+  swirl: { a: number; k: number };
   /** One slot a present, the golden one last (`show` false: opened). */
   presents: readonly { show: boolean }[];
   /** One slot a piece to pick up, in the maze's order (`show` false: picked up). */
@@ -344,14 +395,41 @@ export class TokenWorld {
     private readonly forest: readonly Sprite[],
     /** The pieces to pick up's page (`paintPickups`). */
     private readonly picks: HTMLCanvasElement,
+    /** The snow drawn into the boss's hands (santa-swirl.png), in a place that holds him; null: none. */
+    swirl: HTMLImageElement | null,
   ) {
     this.fig = mod.newFigure();
+    this.bossAt = place.minions.findIndex((m) => m.boss);
+    // (The two streams, one a hand, made once: a frame only moves and sizes them.)
+    this.streams = swirl && this.bossAt >= 0 && this.sheets[this.bossAt]!.s.hands ? [mod.newLabel(swirl), mod.newLabel(swirl)] : null;
     this.bang = paintBang(1);
     this.bangLabel = Object.assign(mod.newLabel(this.bang), { w: 30, h: 30, ax: 0.5, ay: 1 });
     // (The view ends in fog a few tiles from you, whatever the box: the camera is locked close. The forest fades into the sky's color at
     // its height on the screen, so the sky is a winter mist, pale at the horizon.)
     engine.setLight({ sky: MIST, stops: SKY_STOPS, tint: 0xffffff, tintA: 0, glow: 0, fogNear: DUNGEON_TOKENS.fogNear, fogFar: DUNGEON_TOKENS.fogFar, fogWide: 1, haze: TOWN_FEEL.hazeNear });
-    engine.setSnow(500, 0xf4f8fc, 0);
+    // (The snowfall. A place with its last stretch has the blizzard's flakes, of which the calm's share shows until it blows: `storm`.)
+    const s = DUNGEON_TOKENS.storm;
+    this.stormy = !!place.maze.last && place.d === place.full;
+    engine.setSnow(this.stormy ? s.flakes : s.calm, 0xf4f8fc, 0);
+    if (this.stormy) engine.snowShow(s.calm / s.flakes);
+  }
+  /** The boss's slot among the minions (-1: none here), and the two streams of snow drawn into his hands (null: none). */
+  private readonly bossAt: number;
+  private readonly streams: readonly [LabelDraw, LabelDraw] | null;
+  /** This place has its last stretch, so the blizzard can blow here. */
+  private readonly stormy: boolean;
+  private blow = 0;
+  /**
+   * The blizzard blowing `a` hard (0 to 1; rules.ts `stormAt`): more of the flakes show, and the fog is drawn in round your pawn by
+   * `a`'s square. Three numbers written when `a` changes (the screen calls it as you step onto a tile); nothing is made.
+   */
+  storm(a: number): void {
+    if (!this.stormy || a === this.blow) return;
+    this.blow = a;
+    const s = DUNGEON_TOKENS.storm;
+    const t = DUNGEON_TOKENS;
+    this.engine.snowShow((s.calm + (s.flakes - s.calm) * a) / s.flakes);
+    this.engine.setFog(t.fogNear + (s.fogNear - t.fogNear) * a * a, t.fogFar + (s.fogFar - t.fogFar) * a * a, 1);
   }
 
   /**
@@ -362,18 +440,20 @@ export class TokenWorld {
     const mod = await import("../world/engine.ts");
     const byUrl = new Map<string, HTMLImageElement>();
     const sheets = p.minions.map((m) => {
-      const s = (m.sheet && MINION_SHEETS[m.sheet]) || ELF;
+      const s = (m.sheet && ((m.boss && BOSS_SHEETS[m.sheet]) || MINION_SHEETS[m.sheet])) || ELF;
       let img = byUrl.get(s.url);
       if (!img) byUrl.set(s.url, (img = Object.assign(new Image(), { src: s.url })));
       return { s, img };
     });
+    // (The snow drawn into the boss's hands: loaded with his sheet, only in a place that holds him.)
+    const swirl = bossIn(p) ? Object.assign(new Image(), { src: SWIRL.url }) : null;
     const art = paintArt();
     const pages = [{ img: art, w: ART_W, h: ART_H }];
     const world = worldOf(p, trees);
     const drawn = drawnOf(world, art);
     const engine = new mod.Engine(canvas, drawn, pages);
-    const [, picks] = await Promise.all([engine.load(pages), paintPickups(), ...[...byUrl.values()].map((i) => i.decode().catch(() => undefined))]);
-    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement);
+    const [, picks] = await Promise.all([engine.load(pages), paintPickups(), ...[...byUrl.values(), ...(swirl ? [swirl] : [])].map((i) => i.decode().catch(() => undefined))]);
+    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement, swirl?.naturalWidth ? swirl : null);
   }
 
   resize(W: number, H: number, DPR: number): void {
@@ -521,13 +601,17 @@ export class TokenWorld {
     // that spotted you.
     const f = this.fig;
     sc.minions.forEach((m, i) => {
-      if (!m.show) return;
+      // (One not shown is beaten, or the boss before he shows himself: of him nothing is drawn here. His "!" is the page's, over the
+      // blizzard's veil: `bossBangZ`.)
+      if (!m.show && (!m.bang || i === this.bossAt)) return;
       const { s, img } = this.sheets[i]!;
       const walk = m.walking;
       // (Its row and frame: walking, the moment it sees you (a sheet of its own), or idle.)
       const spot = !walk && m.spot >= 0 ? s.spot : null;
-      const row = walk ? 1 : spot ? 2 : 0;
-      const k = walk ? frameAt(s.walk, now, s.walkMs) : spot ? frameAt(spot, m.spot, 0) : frameAt(s.idle, now, s.idleMs);
+      // (The boss's own rows, his arms out or speaking: `MinionSheet.acts`.)
+      const act = m.act && s.acts ? s.acts[m.act] : undefined;
+      const row = act ? act.row : walk ? 1 : spot ? 2 : 0;
+      const k = act ? frameAt(act.ms, now, act.loopMs) : walk ? frameAt(s.walk, now, s.walkMs) : spot ? frameAt(spot, m.spot, 0) : frameAt(s.idle, now, s.idleMs);
       const H = heightOf(s);
       f.x = m.x + OX;
       f.y = m.y + OY;
@@ -544,9 +628,12 @@ export class TokenWorld {
       f.u1 = ((k + 1) * s.w) / sw;
       f.v0 = (row * s.h) / sh;
       f.v1 = ((row + 1) * s.h) / sh;
-      e.shadow(f.x, f.y, 0.32, 0.12, 0.25);
-      e.figure(f);
-      if (m.bang) {
+      const big = s.tall ?? 1;
+      if (m.show) {
+        e.shadow(f.x, f.y, big > 1 ? 0.3 * big : 0.32, big > 1 ? 0.1 * big : 0.12, 0.25);
+        e.figure(f);
+      }
+      if (m.bang && i !== this.bossAt) {
         const l = this.bangLabel;
         l.x = f.x;
         l.y = f.y;
@@ -600,6 +687,33 @@ export class TokenWorld {
     });
     f.flip = false;
     this.drawYou(now, sc.you);
+    // The snow drawn into the boss's two hands: one stream a hand, the far hand's mirrored, each a label on its hand (drawn over the
+    // scene at a size on the screen, never fogged). A frame picks the stream's picture by the time and sizes it; nothing is made.
+    if (sc.swirl.a > 0 && this.streams) {
+      const { s } = this.sheets[this.bossAt]!;
+      const b = this.place.minions[this.bossAt]!;
+      const px = heightOf(s) / s.h;
+      const size = DUNGEON_TOKENS.arrival.swirl * Math.min(this.W, this.H) * sc.swirl.k;
+      const fr = Math.floor(now / SWIRL.ms) % SWIRL.frames;
+      const u = (fr % SWIRL.cols) / SWIRL.cols;
+      const v = Math.floor(fr / SWIRL.cols) / SWIRL.rows;
+      for (let i = 0; i < 2; i++) {
+        const l = this.streams[i]!;
+        const hand = s.hands![i]!;
+        l.x = b.c + OX + (hand[0] - s.foot[0]) * px;
+        l.y = b.r + OY;
+        l.z = (s.foot[1] - hand[1]) * px;
+        l.w = l.h = size;
+        l.ax = l.ay = 0.5;
+        l.alpha = sc.swirl.a;
+        // (The far hand's stream winds the other way.)
+        l.u0 = i ? u + 1 / SWIRL.cols : u;
+        l.u1 = i ? u : u + 1 / SWIRL.cols;
+        l.v0 = v;
+        l.v1 = v + 1 / SWIRL.rows;
+        e.label(l);
+      }
+    }
     e.draw(dt);
   }
 
@@ -670,7 +784,7 @@ export class TokenWorld {
     f.flip = this.facing < 0;
     this.shade(1, sq, f.z, true);
     e.figure(f);
-    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z });
+    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: NO_ENDS });
     // (An item that plays in the town: its loop's frame, a patch over the still in the same place.)
     const patch = art?.loop ? fy!.loop(now) : null;
     if (art && patch && up(patch)) {
@@ -710,8 +824,24 @@ export class TokenWorld {
     return { c: Math.round(this.gp.x) - OX, r: Math.round(this.gp.y) - OY };
   }
   /** Where tile (c, r)'s middle is on the screen (CSS px), or null: behind the camera. */
-  screenOf(c: number, r: number): { x: number; y: number } | null {
-    return this.engine.project(c + OX, r + OY, 0, this.pt) ? { x: this.pt.x, y: this.pt.y } : null;
+  screenOf(c: number, r: number, z = 0): { x: number; y: number } | null {
+    return this.engine.project(c + OX, r + OY, z, this.pt) ? { x: this.pt.x, y: this.pt.y } : null;
+  }
+  /** How tall the boss stands, his foot to the top of his hat (tiles); 0: no boss here. */
+  get bossTall(): number {
+    const s = this.bossAt >= 0 ? this.sheets[this.bossAt]!.s : null;
+    return s ? (heightOf(s) * (s.foot[1] - s.top)) / s.h : 0;
+  }
+  /**
+   * How high over his tile the boss's "!" stands (tiles), where a minion's is drawn over it. His is an element of the page, over the
+   * blizzard's veil, which washed a drawn one out to near white (the director's second browser check, Dec 19); 0: no boss here.
+   */
+  get bossBangZ(): number {
+    return this.bossAt >= 0 ? heightOf(this.sheets[this.bossAt]!.s) * 0.92 : 0;
+  }
+  /** (Tests) Whether the two streams of snow could be drawn here: the boss's picture of them loaded. */
+  get hasStreams(): boolean {
+    return !!this.streams;
   }
 
   dispose(): void {

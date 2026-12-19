@@ -14,6 +14,7 @@ import { NORMAL, Say, bossVoice } from "../speech.tsx";
 import { BoardEffects, BossEffect, prewarm, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { figureBusy, figurePoint, playInPlace } from "./BossCharacter.tsx";
 import { SoundAt, onSquare, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { Timed } from "./Timed.tsx";
 
 /**
  * Puddles', the hippo gardener's, powers on screen (his rules: packages/chess/src/bosses/gardener.ts; docs/decisions/2026-10-21-gardener-rules.md
@@ -281,11 +282,11 @@ function SeedFlights({ orientation }: { orientation: Orientation }) {
         const { col, row } = cellOf(s.to, orientation);
         const hand = t.hand ?? { x: -0.1, y: -0.12 };
         const [x0, y0, x1, y1] = [hand.x - 1 / 16, hand.y - 1 / 16, col / 8, row / 8];
-        const style = { "--x0": x0.toFixed(4), "--y0": y0.toFixed(4), "--x1": x1.toFixed(4), "--y1": y1.toFixed(4), "--yp": (Math.min(y0, y1) - 0.03 - 0.08 * Math.min(1, Math.hypot(x1 - x0, y1 - y0))).toFixed(4), animationDuration: `${SEED_FLY_MS}ms`, animationDelay: `${s.leaveAt - now}ms` };
+        const style = { "--x0": x0.toFixed(4), "--y0": y0.toFixed(4), "--x1": x1.toFixed(4), "--y1": y1.toFixed(4), "--yp": (Math.min(y0, y1) - 0.03 - 0.08 * Math.min(1, Math.hypot(x1 - x0, y1 - y0))).toFixed(4), animationDuration: `${SEED_FLY_MS}ms` };
         out.push(
-          <span key={`fly-${id}`} class="gd-seed" data-square={s.to} style={style}>
+          <Timed key={`fly-${id}`} class="gd-seed" at={s.leaveAt} data-square={s.to} style={style}>
             <BossEffect name="seedFly" since={s.leaveAt} id={id} />
-          </span>,
+          </Timed>,
         );
       } else
         out.push(

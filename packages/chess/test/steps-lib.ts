@@ -5,7 +5,7 @@
  * never plays instead of it.
  */
 import { expect } from "vitest";
-import type { BoingoStackDone, BounceResult, CarrotPatch, DodgeResult, LightsOutTest, RepaintResult, WaterResult } from "@chessroyale/core";
+import type { BoingoStackDone, BounceResult, CarrotPatch, DodgeResult, LightsOutTest, RepaintResult, RideResult, WaterResult } from "@chessroyale/core";
 import type { AlfilStep, EngineLike, HopperStep, MatchRunner, StepAnswer, StepDone, StepWhen } from "../src/index.ts";
 import type { hopperBattle } from "../src/bosses/hopper.ts";
 
@@ -22,6 +22,8 @@ export interface StepResults {
   /** Boingo's tower's verdict (null: none was due). */
   stack: BoingoStackDone | null;
   bounce: BounceResult;
+  /** Santa's Sleigh Ride: who rode where. */
+  sleigh: RideResult;
   slam: AlfilStep | null;
   fuse: AlfilStep | null;
   tusks: AlfilStep | null;

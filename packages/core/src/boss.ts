@@ -78,7 +78,7 @@ export interface BossInfo {
 }
 
 /** The boss powers there are: a passive (or opening) and an ultimate per boss. */
-export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm" | "stack";
+export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm" | "stack" | "naughtynice" | "sleighride";
 /**
  * Every power, for the test switch (?power=<id>: a boss's ultimate comes early; its passive as usual, but for Wrangler's
  * drag and Alfil's Tusks, which come sooner and more often, the hopper's Leapfrog, whose battle starts with a hop due
@@ -105,7 +105,7 @@ export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | 
  * never an empty line); ?power=fall brings his fall at the start of his turn after the crowd's second move (the warning's train first,
  * if it rides then).
  */
-export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack"];
+export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack", "naughtynice", "sleighride"];
 /**
  * Test switches that aren't a power of their own (?power=<id>), for one boss's moments: Dash's stall skit early (`stall`: its slam and
  * fake move a few seconds into the first move it can come on), his lying-down clock tap from the first move (`clocktap`) and his
@@ -163,6 +163,12 @@ export interface BossDef {
    * home or the dice: every list players pick from needs `powers`, and the lists that don't (the dice's faces) leave a minion out.
    */
   minion?: true;
+  /**
+   * A dungeon's own boss (the holiday dungeon's Santa; Eric's brief, Dec 17): a boss with powers who is met only where his dungeon
+   * starts his match by id (`chooseBoss`'s `wanted`), as its minions are. Never chosen at random, never on a menu, in the tower's
+   * deal, a raid, a town home or the dice (`isPlayable` leaves him out, and every list players pick from is built on it).
+   */
+  dungeon?: true;
 }
 
 /**
@@ -318,6 +324,10 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): its figure is drawn for the dungeon's map alone so far
   // (PR #1504), so in a match it shows its icon until it has a battle kit.
   { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: null, offset: 0, powers: null, minion: true, the: true },
+  // The holiday dungeon's boss (Eric's brief, Dec 17): met only where the dungeon starts his match by id (`dungeon`). His passive is
+  // naughty and nice (two of his pawns in hats; bosses/santa.ts); his ultimate is the Ultimate Sleigh Ride (at the start of his turn,
+  // from the rage meter: his sleigh carries two of his pawns and one other piece into your half; the same file).
+  { id: "santa", name: "Santa", icon: "🎅", kit: "Santa", offset: 0, powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },
   { id: "knight", name: "The Black Knight", icon: "🐴", kit: null, offset: 0, powers: null },
@@ -330,7 +340,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
 ];
 
 /** The one rule for choosing a boss: it has a complete character and its powers, and isn't hidden from players. */
-export const isPlayable = (b: BossDef | null | undefined): b is BossDef => !!b && b.kit !== null && b.powers !== null && !b.adminOnly && !adminFirst(b) && !b.unlock;
+export const isPlayable = (b: BossDef | null | undefined): b is BossDef => !!b && b.kit !== null && b.powers !== null && !b.adminOnly && !adminFirst(b) && !b.unlock && !b.dungeon;
 /**
  * A boss unlocked by a win (`unlock`: the Stranger) that's ready to meet: his powers and his character (`unfinished`: a test's, his
  * powers alone, with placeholders), never hidden. Never at random; on the picker locked until the account's unlocks name him. While
@@ -363,6 +373,10 @@ export const adminFirstBosses = (roster: readonly BossDef[] = BOSS_ROSTER): Boss
 export const adminPlayable = (b: BossDef | null | undefined): b is BossDef => !!b && b.kit !== null && b.powers !== null;
 /** A dungeon's minion (`minion`: no powers, by design; until its character is drawn, `kit` null, the screens show its icon). */
 export const isMinion = (b: BossDef | null | undefined): b is BossDef => !!b && !!b.minion;
+/** A dungeon's own boss (`dungeon`: Santa), met only where his dungeon starts his match by id. */
+export const isDungeonBoss = (b: BossDef | null | undefined): b is BossDef => !!b && !!b.dungeon;
+/** Met only in a dungeon, by id: one of its minions, or its own boss. No list players pick from, and no random pick, has one. */
+export const dungeonOnly = (b: BossDef | null | undefined): b is BossDef => isMinion(b) || isDungeonBoss(b);
 /** Every minion, in the roster's order. */
 export const minions = (roster: readonly BossDef[] = BOSS_ROSTER): BossDef[] => roster.filter(isMinion);
 /** The bosses only admins meet (in Boss alone), in roster order. */
@@ -412,7 +426,7 @@ export const BOSS_ALIASES: Readonly<Record<string, string>> = { jefferson: "grex
 export const bossIdFromLink = (q: string | null | undefined): string | null => (q ? (BOSS_ALIASES[q.toLowerCase()] ?? q) : null);
 
 /**
- * Which boss a match meets: `wanted` if it's playable (or a dungeon's minion: `isMinion`), else a random playable one (from `roll`, 0-1), not `avoid`
+ * Which boss a match meets: `wanted` if it's playable (or a dungeon's minion or its own boss: `dungeonOnly`), else a random playable one (from `roll`, 0-1), not `avoid`
  * when there's another to meet (no repeats: solo avoids your last boss, online the one most of the lobby met last).
  * `hidden`: an admin's Boss alone, where `wanted` may be a boss hidden from players (adminPlayable); never at random.
  */
@@ -424,9 +438,9 @@ export function chooseBoss(roll: number, wanted?: string | null, avoid?: string 
   // (A boss unlocked by a win: whoever set `wanted` checked the unlock and, while he's admins first, the admin (the server's lobby and
   // party, the tower's deal; solo, the device): `admin` true here.)
   if (isPlayable(pick) || unlockReady(pick, false, true) || (hidden && adminPlayable(pick))) return pick;
-  // (A dungeon's minion: only ever `wanted` by the dungeon's own match (a player's link and a lobby's pick go through `canPick`,
+  // (A dungeon's minion, or its own boss: only ever `wanted` by the dungeon's own match (a player's link and a lobby's pick go through `canPick`,
   // which needs powers), and the battle's own lookup of its boss by id.)
-  if (isMinion(pick)) return pick;
+  if (dungeonOnly(pick)) return pick;
   const all = playableBosses(roster);
   if (!all.length) throw new Error("No playable boss");
   const pool = all.length > 1 ? all.filter((b) => b.id !== avoid) : all;
@@ -799,6 +813,15 @@ export interface BossPowerState {
   lightsOut?: LightsOutTest | null;
   /** Big Boy's snack: the crowd's center pawn he ate before move 1 (its square). */
   snack?: { square: string };
+  /**
+   * Santa's missing piece (the holiday dungeon's boss; his opening, chess bosses/santa.ts): the pawn of his that was gone before move 1
+   * (its square), and the knight or bishop he pulled out of his bag instead and the square he threw it onto.
+   */
+  missing?: { pawn: string; piece: "n" | "b"; square: string };
+  /** Santa's naughty and nice: his two hatted pawns (their squares now), from his opening on. */
+  santa?: SantaHats | null;
+  /** Santa's Ultimate Sleigh Ride (his ultimate, at the start of his turn, after the crowd's move): what it did, once it has. */
+  ride?: RideResult | null;
   /**
    * Big Boy's tower of toy blocks (Nov 18): its square (empty; nothing slides through it, and nothing moves onto it but a crowd
    * piece once it's BOSS_POWERS.towerEnter tall, which topples it, or rarely one of his: hisToppleOpen), its height in blocks (1
@@ -1562,6 +1585,20 @@ export interface BounceResult {
 }
 
 /**
+ * Santa's Ultimate Sleigh Ride, once it has happened (chess bosses/santa.ts): after which crowd move (crowdMoves), the position before
+ * it (the crowd's move just played, him to move), his pieces that rode, in the order they hopped on (each from its square to an empty
+ * one in the crowd's half; none: nobody rode, the sleigh still crossed the board), and the edge the engine put on it for him (in
+ * centipawns; null when nobody rode, when the riders only hopped a rank forward with no engine to ask, or not known here: online the
+ * host's engine picked it).
+ */
+export interface RideResult {
+  at: number;
+  before: string;
+  moves: { from: string; to: string; piece: string }[];
+  gain: number | null;
+}
+
+/**
  * Sawyer's split pawn: after his first move (crowd turn `turn` begins with it), the pawn sawn in two (`pawn`: the one
  * he moved, or another of his when it had no square to split into; null: his first move wasn't a pawn's, a check
  * leaving him no pawn move), or later (`waiting`), the new half on `square` beside it (null: no split yet). The
@@ -1619,7 +1656,17 @@ export interface TowerScatter {
 }
 
 /** (`roadblock`: the Battle Tower's Roadblock item, a square barred to the bosses for one of their moves: chess tower-uses.ts.) */
-export type StopReason = "boardsaw" | "cut" | "pie" | "block" | "paint" | "plant" | "hoop" | "crease" | "gold" | "dough" | "beam" | "scatter" | "shield" | "roadblock";
+/** (`nice`: Santa's nice pawn, which nothing of yours takes while his naughty pawn is on the board: chess bosses/santa.ts.) */
+export type StopReason = "boardsaw" | "cut" | "pie" | "block" | "paint" | "plant" | "hoop" | "crease" | "gold" | "dough" | "beam" | "scatter" | "shield" | "roadblock" | "nice";
+
+/**
+ * Santa's naughty and nice (the holiday dungeon's boss; Eric's brief, Dec 17; chess bosses/santa.ts): his two pawns in hats, each by its
+ * square now. Null: that pawn is gone, or its hat is (a pawn's hat comes off when it promotes).
+ */
+export interface SantaHats {
+  naughty: string | null;
+  nice: string | null;
+}
 
 /** Wrangler's long pull: his center pawn's double step (`from` to `via`), lassoed on to `to`, as crowd turn `turn` begins. */
 export interface LongPull {
@@ -2022,6 +2069,8 @@ export type PowerEventKind =
   | "stack"
   | "topple"
   | "bounce"
+  // Santa's Ultimate Sleigh Ride (Dec 18): at the start of his turn, before his move (what it moved: `ride`).
+  | "sleigh"
   | "split"
   | "cut"
   | "boardsaw"

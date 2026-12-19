@@ -52,6 +52,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - An animation that plays as a state begins (a pop, a slash) must not play again when its element is drawn again: the match's
     screens are rebuilt at every phase. Keep when the state began outside the component and give a redrawn copy a negative
     `animation-delay` from it. A test records every insertion of the element and whether its animation is running.
+  - A delay worked out from a timestamp is worked out once, at the element's first draw, with `useStartDelay` or `<Timed at>`
+    (`components/Timed.tsx`). A delay set from each draw's clock retimes the running animation (Dec 19, `2026-12-19-start-delay-hook.md`).
   - A guard that refuses an action while something is busy (a door's fade) keeps the tap for when it's free, or greys the button: it
     never drops it silently. Test the tap at the first moment it can come (a MutationObserver that taps as the thing is drawn).
 
@@ -69,6 +71,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A banner covers what plays under it: a scene's beats begin as its banner leaves.
   - A component's cleanup isn't "the battle is over": the match's screens are drawn again every phase. What must outlive a redraw (a
     decoded sheet, a layer over the page) is let go a moment after, called off by the next drawing (`keepStranger`).
+  - What a player opens or types in a panel every phase's screen draws (a name's menu, the quick lines, a half-typed message) is kept
+    outside the panel, on what outlives the screens (the match chat's `menuFor`, `pick`, `typeBar`): in the panel it closed at each turn
+    (Oct 16, the menu; Dec 19, the quick lines under chat.spec's click: `docs/decisions/2026-12-19-chat-open-across-screens.md`).
   - A figure a moment takes over starts and ends in the box of the figure it replaces, measured, to a pixel.
   - A hole in a headless recording isn't a freeze: check a trace's draws before blaming the game, and record true screenshots
     (`scripts/frames-stranger-storm.mjs`); a still taken mid-recording holes it too.
@@ -590,6 +595,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Babur's pump in the taller bar after a toss** (Nov 17, [story](../docs/history/lessons.md#baburs-pump-in-the-taller-bar-after-a-toss-nov-17-2026)):
   - A layout is measured from settled state (a figure at rest in its place, `figureRestBox`), never from what's drawn this moment: a
     turn, a hop or a mid-animation frame changes the box for a moment, and a measure taken then can stick for the whole match.
+  - A test reads a layout after a resize only once two frames have run (Dec 19, `2026-12-19-flakes-friends-and-resize.md`): what
+    re-fits in a ResizeObserver changes only in a frame, so a read straight after the resize sees the new size with the old contents,
+    a state no frame paints. "Holds still" watches every box the test measures, not one of them.
+  - A screen's "settled" mark for tests covers every late part it draws (the account, then the friends list), and says when one failed
+    to load: a page missing a section is never compared.
 
 - **The FAQ follows the rules** (Oct 11): a PR that changes a rule, a number's meaning or a boss updates its words in `packages/app/src/faq/content.ts` in the same PR; numbers there come from the settings objects, never typed in.
 
@@ -626,6 +636,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A position the bots reached at random may have any number and kind of legal moves (in check: two replies; every move a capture). A
     test that needs a move prefers the kind it wants and falls back to any legal one, and names the position if none fits; a count of
     lines or arrows is `min(n, legal moves)`. A fixed, scripted position is the only place to rely on a move's kind.
+  - A random reward is the same (Dec 19, scoresheets.spec on #1552's run: "1/3" met a 2-in-100 Transcendent, which fills 3/3): a test
+    that shows what came reads the roll the server stored and expects what the rule gives for it (`slotsUsed`), never the common case.
   - A battle's first position is a boss's, not always the starting one (Dec 4, tower-party.spec, `docs/decisions/2026-12-04-tower-party-pick.md`):
     Big Boy's snack takes the crowd's d2 or e2 pawn before move 1, so a fixed `e2e4` was refused on half his floors and the floor waited out
     the team's clock. Where the bosses aren't fixed (a tower floor, a dealt raid), read the position and the allowed moves from the page

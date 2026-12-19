@@ -287,8 +287,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   each other. e2e `shop.spec.ts` "locker: a copy that never trades…".
   **Granted only by the server**, once per account ever: server `locker.ts` `grantClausCrate(sql, user, matchId)`, its ledger op keyed by the
   account alone (`opKeys.clausCrate`), so a retry, a race or a second win grants nothing more; answers `{ granted }`, true for the win that
-  granted it, also when that same match is retried after a lost answer (its ledger row's `source_id`), false for any other. **Not wired yet**: no
-  route calls it; the Holiday Dungeon's server-refereed Santa win will, after its fair-play check (a flagged win holds it for review).
+  granted it, also when that same match is retried after a lost answer (its ledger row's `source_id`), false for any other. **Its one caller** (Dec 18):
+  a server-refereed win against Santa, after that match's fair-play check; a flagged win holds it for a person
+  ([santa-match.md](santa-match.md); server `santa-match.ts` `settleSantaWin`). No screen starts that match yet.
   Admins' "+5 crates" gives it for testing (never counting as the prize). Tests: core `crates.test.ts` ("the Claus Crate"), server
   `claus-crate.test.ts` (idempotence and races), `e2e/shop.spec.ts` ("the Claus Crate").
 - **Rides** (Oct 31: [2026-10-31-rides.md](../decisions/2026-10-31-rides.md); Nov 1, every boss's:

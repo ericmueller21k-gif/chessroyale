@@ -337,9 +337,9 @@ export const needToOpen = (name: string, keyless = false) =>
  * review S3: its batch committed but its answer was lost, so the player who won it isn't told "already won"); false for any other match (the
  * account had it already) or no such account.
  *
- * Only the server calls it: no route gives it. The Holiday Dungeon's Santa match, refereed by the server with its fair-play check, will call
- * it on a win (that PR wires it; a flagged win holds it for review). Admins' test grants give the crate too, as any series crate, and never
- * count as this one.
+ * Only the server calls it: no route gives it. The Holiday Dungeon's Santa match, refereed by the server with its fair-play check, calls
+ * it on a win (santa-match.ts settleSantaWin, Dec 18; a flagged win holds it for a person, who may release it). Admins' test grants give the
+ * crate too, as any series crate, and never count as this one.
  */
 export async function grantClausCrate(sql: Sql, userId: string, matchId: string, now = Date.now()): Promise<{ granted: boolean }> {
   const me = await ledgerAccount(sql, userId);
@@ -349,6 +349,12 @@ export async function grantClausCrate(sql: Sql, userId: string, matchId: string,
   if (done !== "replay") return { granted: done === "applied" };
   // (A replay: granted already, by this match (a retry whose first answer was lost) or by an earlier one.)
   return { granted: (await firstLeg(sql, op))?.source_id === matchId };
+}
+
+/** Whether the account has won its Claus Crate (grantClausCrate's one op is in the ledger), opened since or not. */
+export async function clausCrateWon(sql: Sql, userId: string): Promise<boolean> {
+  const me = await ledgerAccount(sql, userId);
+  return !!me && !!(await firstLeg(sql, keyFor(opKeys.clausCrate, me)));
 }
 
 /** An opening's etching as stored (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
