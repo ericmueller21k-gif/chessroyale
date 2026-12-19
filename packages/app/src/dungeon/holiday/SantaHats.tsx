@@ -51,8 +51,9 @@ export function HatArt({ kind, dark }: { kind: Hat; dark: boolean }) {
  * one of his own pawns: a screen that shows your capture before the rules count it draws your piece there, and no hat on it.
  * Undefined: he isn't the boss, or both hats are off.
  */
-export function santaDecor(boss: Pick<BossView, "id" | "crowdSide" | "powers"> | null | undefined): PieceDecor | undefined {
-  const hats = boss?.id === "santa" ? boss.powers?.santa : null;
+export function santaDecor(boss: Pick<BossView, "id" | "crowdSide" | "powers"> | null | undefined, shown?: { naughty: string | null; nice: string | null } | null): PieceDecor | undefined {
+  // (`shown`: the hats' squares on the board as it's drawn now, where that isn't the state's position: his intro's replay.)
+  const hats = boss?.id === "santa" ? (shown ?? boss.powers?.santa) : null;
   if (!hats || (!hats.naughty && !hats.nice)) return undefined;
   const dark = boss!.crowdSide === "w";
   const pawn = `${dark ? "b" : "w"}p`;
@@ -64,4 +65,24 @@ export function santaDecor(boss: Pick<BossView, "id" | "crowdSide" | "powers"> |
       return kind ? { cls: `sn-hatted sn-${kind}-pawn`, kids: <HatArt kind={kind} dark={dark} /> } : null;
     },
   };
+}
+
+/**
+ * Where a hatted pawn stands with only the first `plies` of the opening played: its square now, walked back through the moves not
+ * yet shown (a move onto its square was its own). His intro replays the opening, and each hat follows its pawn through it.
+ */
+export function hatSquareAt(square: string | null, history: readonly string[], plies: number): string | null {
+  let at = square;
+  for (let i = history.length - 1; at && i >= plies; i--) if (history[i]!.slice(2, 4) === at) at = history[i]!.slice(0, 2);
+  return at;
+}
+
+/**
+ * The hats through his intro (his card, the opening's replay, his missing piece's scene and START!), on the board as it's drawn at
+ * `plies`. They were first drawn as play began, and popped onto two bare pawns (the director's browser check, Dec 19).
+ */
+export function santaIntroDecor(boss: Pick<BossView, "id" | "crowdSide" | "powers"> | null | undefined, history: readonly string[], plies: number): PieceDecor | undefined {
+  const hats = boss?.id === "santa" ? boss.powers?.santa : null;
+  if (!hats) return undefined;
+  return santaDecor(boss, { naughty: hatSquareAt(hats.naughty, history, plies), nice: hatSquareAt(hats.nice, history, plies) });
 }

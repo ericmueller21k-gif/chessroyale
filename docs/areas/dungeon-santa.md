@@ -14,7 +14,9 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   what every list reads as "met only where a dungeon asks for him by id": no menu, no tile, no random pick, no tower floor, no
   token, no dice face. `chooseBoss` returns him when a match asks for him by id.
 - **Naughty and nice** (Eric's brief, Dec 17). Two of his pawns wear hats from the first position: a black Santa cap on his
-  naughty pawn, a red Santa hat on his nice pawn, each with a little face. The rules pick the two at random from his pawns after
+  naughty pawn, a red Santa hat on his nice pawn, each with a little face. They're on from his intro's first frame, through
+  his card, his missing piece's scene and START! (`santaIntroDecor`, `screens/Boss.tsx` `introHats`), each following its pawn
+  through an opening's replay (`hatSquareAt`). The rules pick the two at random from his pawns after
   his missing piece (`hatPick`, from the battle's seed), so the pawn that power took is never one. While his naughty pawn is on
   the board you can't capture his nice pawn: the capture is off your allowed moves (a board-layer mark from `hatMarks`, as Don
   Dough's gold is), and the dock says "Take the naughty pawn first." (`REFUSED.nice`). En passant counts as a capture. The rule

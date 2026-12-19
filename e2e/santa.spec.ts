@@ -24,6 +24,8 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
     ask: { selector: ".bc-bubble", text: inText(SANTA_MISSING_LINES.ask) },
     verdict: { selector: ".bc-bubble", text: inText(SANTA_MISSING_LINES.verdict) },
     start: { selector: ".fight-banner", text: /START!/ },
+    // (His two hats, on their pawns through the whole intro: they popped on as play began, the director's browser check, Dec 19.)
+    hats: { selector: `${BOARD_SEL.piece} .sn-hat` },
   });
   const frames = await watchFrames(page);
   await bossAloneFromHome(page);
@@ -46,6 +48,8 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
   await expect(page.locator(`${BOARD_SEL.piece}.black.pawn`)).toHaveCount(7);
   await expect(his).toHaveCount(2);
   expect((await watch.spans()).landed).toBeNull();
+  // (And two of those pawns already wear their hats, before the scene.)
+  await expect(page.locator(`${BOARD_SEL.piece} .sn-hat`)).toHaveCount(2);
   // The scene: he asks, the piece flies from his hand, and it's on the board as he says it looks right, all before START!.
   await expect(his).toHaveCount(3, { timeout: 25_000 });
   await expect.poll(async () => !!(await watch.spans()).start, { timeout: 20_000 }).toBe(true);
@@ -81,5 +85,8 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
   expect(at.ask!.first).toBeLessThan(at.verdict!.first);
   expect(at.landed!.first).toBeLessThanOrEqual(at.verdict!.first);
   expect(at.landed!.first).toBeLessThan(at.start!.first);
+  // The hats were on before he reached into his bag, and stayed on through START!.
+  expect(at.hats!.first).toBeLessThan(at.bag!.first);
+  expect(at.hats!.last).toBeGreaterThan(at.start!.first);
   expect(errors).toEqual([]);
 });

@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { POWER_IDS } from "@chessroyale/core";
 import type { VNode } from "preact";
 import { battleDecor } from "../src/components/BossPowers.tsx";
-import { HatArt, santaDecor } from "../src/dungeon/holiday/SantaHats.tsx";
+import { HatArt, hatSquareAt, santaDecor, santaIntroDecor } from "../src/dungeon/holiday/SantaHats.tsx";
 import type { BossView } from "../src/game.ts";
 import { POWER_WORDS } from "../src/power-words.ts";
 import { REFUSED, REFUSED_OTHER, THROUGH, refusedLine } from "../src/refused.ts";
@@ -83,6 +84,39 @@ describe("Santa's hats on his two pawns", () => {
     expect(d?.of("c7", "bp")?.cls).toContain("sn-naughty-pawn");
     expect(d?.of("f7", "bp")?.cls).toContain("sn-nice-pawn");
     expect(d?.of("a7", "bp") ?? null).toBeNull();
+  });
+});
+
+describe("his hats through his intro (the director's browser check, Dec 19: they popped onto two bare pawns as play began)", () => {
+  // An opening where his naughty pawn went c7 to c5 and his nice pawn stayed home.
+  const history = ["e2e4", "c7c5", "g1f3", "d7d6"];
+  it("each hat is on its pawn from his card's first frame, and follows it through the opening's replay", () => {
+    expect(hatSquareAt("c5", history, 4)).toBe("c5");
+    expect(hatSquareAt("c5", history, 2)).toBe("c5");
+    expect(hatSquareAt("c5", history, 1)).toBe("c7");
+    expect(hatSquareAt("c5", history, 0)).toBe("c7");
+    expect(hatSquareAt("f7", history, 0)).toBe("f7");
+    expect(hatSquareAt(null, history, 0)).toBeNull();
+    const boss = view({ naughty: "c5", nice: "f7" });
+    const start = santaIntroDecor(boss, history, 0)!;
+    expect(start.of("c7", "bp")?.cls).toBe("sn-hatted sn-naughty-pawn");
+    expect(start.of("c5", "bp")).toBeNull();
+    expect(start.of("f7", "bp")?.cls).toBe("sn-hatted sn-nice-pawn");
+    const end = santaIntroDecor(boss, history, history.length)!;
+    expect(end.of("c5", "bp")?.cls).toBe("sn-hatted sn-naughty-pawn");
+    // (With the whole opening shown, it's the battle's own decor, key and all: nothing is drawn again as play begins.)
+    expect(end.key).toBe(santaDecor(boss)!.key);
+    expect(start.key).not.toBe(end.key);
+    // (From the start position, as in his own match: the same from the first frame on.)
+    expect(santaIntroDecor(view({ naughty: "c7", nice: "f7" }), [], 0)!.key).toBe(santaDecor(view({ naughty: "c7", nice: "f7" }))!.key);
+    expect(santaIntroDecor(view({ naughty: "c7", nice: "f7" }, "w", "moo"), [], 0)).toBeUndefined();
+    expect(santaIntroDecor(view(null), [], 0)).toBeUndefined();
+  });
+  it("the boss screen draws them in the intro, built again only when a hatted pawn moves", () => {
+    const screen = readFileSync(new URL("../src/screens/Boss.tsx", import.meta.url), "utf8");
+    // (Before: `intro ? undefined : battleDecor(...)`, no decor at all until play.)
+    expect(screen).toMatch(/decor=\{top\?\.decor \?\? \(intro \? introHats : battleDecor\(/);
+    expect(screen).toMatch(/const introHats = useMemo\(\(\) => santaIntroDecor\(hatter, history, plies\), \[!!hatter, plies, hatter\?\.powers\?\.santa\?\.naughty, hatter\?\.powers\?\.santa\?\.nice\]\);/);
   });
 });
 
