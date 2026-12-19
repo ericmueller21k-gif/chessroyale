@@ -1876,6 +1876,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 07:58Z Dec 19
+- Main GREEN at 4f283d92. a68d8658 was red on a retry-pass flake: dungeon-tokens.spec:208 'a hop mid-step' (frame sampling, the same
+  class as #1554).
+- Flakes helper session_01JuCWRsPFQb8HCmdcVkCspF (Opus high), brief briefs/flakes-dec19.md, branch claude/flakes-dec19:
+  dungeon-tokens:208 plus a sweep, chat:81, scoresheets:33, languages:125 (a data-settled mark; a guard test, so change only how it waits).
+- Boards helper (session_01JuCWRvBKtCECzQFVdVzdQW) is idle at fd2eafe87, waiting on Eric's palette pick (A-D) and the twinkle strength.
+  Then: open the PR in the full lane with an independent review.
+- Duet: #1558 (the blizzard, stacked on #1557). Answered its calls: dark Santa lines yes; rook/queen slides allowed; a loss to Santa
+  costs a life, then the run. #1557 and #1558 need @perf and key sizes from me when Duet says they're ready.
+
 ## 07:05Z Dec 19
 - Boards helper reported (claude/boards-locker 0262028b7; stills on claude/boards-locker-stills/boards-locker/). Sent back three fixes:
   a true Christmas red (it was salmon), bigger multicolor bulbs that read on a phone, and the Claus Crate's 'Not tradeable' line made
