@@ -602,6 +602,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A per-frame recorder sees only the frames drawn** (Nov 27, `docs/decisions/2026-11-27-rides-test-pace.md`): CI's software WebGL can
   draw a phone's town 3 or 4 frames a second, so a moment the test must see drawn lasts well over a second there. Slow it with a test
   hook (`__townPace`), never a shorter check; prove it with the CPU slowed (CDP `Emulation.setCPUThrottlingRate`).
+  Never assert how many frames were drawn (Dec 19, #1549: "more than 5 mid-walk" and "more than 10 through the change" each failed
+  on CI at 4 and 10): assert what the frames show and that they reach the screen the change ends on.
 
 - **A typed "hello" that never left** (Nov 25, [story](../docs/history/lessons.md#a-typed-hello-that-never-left-nov-25-2026)):
   - Code that passes a message between two protocols forwards it whole (spread it, leave off only what the other side can't take),
