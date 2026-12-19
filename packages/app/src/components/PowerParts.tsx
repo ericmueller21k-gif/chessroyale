@@ -18,6 +18,7 @@ import type { Priority } from "../speech.tsx";
 import { play, type SoundName } from "../sound.ts";
 import { media } from "../media";
 import { notTwice } from "../characters/said.ts";
+import { useStartDelay } from "./Timed.tsx";
 
 /**
  * The pieces every boss's powers on screen are built from, and the shape each boss's screen file fills in (BossUi):
@@ -438,6 +439,7 @@ export function kitLine(kit: BossKit | null, moment: KitMoment, key: string): st
 const SIDE_FROM = { x: -16, y: 680 } as const;
 export function Flight({ name, anim, square, orientation, since, ms, aim = false, from: fromPct, fromNudge, fromSquare, bit = false }: { name: "iceBolt" | "pieFly" | "sparkFly" | "darkPour" | "blockFly"; anim?: string; square: string; orientation: "white" | "black"; since: number; ms: number; aim?: boolean; from?: { x: number; y: number }; /** `from`'s box nudged right as `Cast` nudges it (casterNudge), as CSS. */ fromNudge?: string; fromSquare?: string; bit?: boolean }) {
   const turn = useContext(BoardTurn);
+  const delay = useStartDelay(since);
   const { x, y } = squareXY(square, orientation, turn);
   // (From the boss's corner of the board; Hollow's darkness from the void in his chest, given in % of the board. On a computer from
   // where the boss stands, by the board's bottom-left corner: Cast.)
@@ -450,7 +452,7 @@ export function Flight({ name, anim, square, orientation, since, ms, aim = false
     "--fx": `${(x - 50) / 8}%`,
     "--fy": `${(y - 50) / 8}%`,
     animationDuration: `${ms}ms`,
-    animationDelay: `${since - Date.now()}ms`,
+    animationDelay: `${delay}ms`,
     ...(aim ? { rotate: `${angle}deg` } : {}),
   };
   return (
