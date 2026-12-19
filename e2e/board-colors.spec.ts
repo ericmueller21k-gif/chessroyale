@@ -218,7 +218,7 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
 
 test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; put on, a match's board in red and green in its frame of lights, the board's size kept; off again", async ({ page }) => {
   test.setTimeout(3 * 60_000);
-  const XMAS = { dark: "rgb(63, 143, 88)", light: "rgb(242, 182, 174)" };
+  const XMAS = { dark: "rgb(47, 125, 72)", light: "rgb(236, 127, 116)" };
   await asSignedIn(page, "xmas");
   await page.goto("/shop?debug");
   const [copy] = await giveItems(page, [{ def: "christmas-board", color: "holly" }]);

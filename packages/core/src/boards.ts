@@ -90,10 +90,11 @@ function christmasLights(): CrateBoard["edge"] {
 
 /**
  * The crate boards (Dec 19): the Christmas Board, the Claus Crate's (CLAUS_CRATE_ODDS.board). Never sold by the board keeper (not in
- * BOARD_SKINS). Its squares: a soft candy red and holly green, checked for contrast as the keeper's are (the pieces read on both).
+ * BOARD_SKINS). Its squares: candy red and holly green, the red the lighter by about 2:1, so they read as light and dark squares to a
+ * color-blind player too, and the pieces read on both (as the keeper's are checked).
  */
 export const CRATE_BOARDS: readonly CrateBoard[] = [
-  { id: "christmas", def: "christmas-board", name: "Christmas Board", light: "#f2b6ae", dark: "#3f8f58", last: "rgba(255, 214, 70, 0.55)", ink: "10, 40, 22", edge: christmasLights() },
+  { id: "christmas", def: "christmas-board", name: "Christmas Board", light: "#ec7f74", dark: "#2f7d48", last: "rgba(255, 214, 70, 0.55)", ink: "10, 40, 22", edge: christmasLights() },
 ];
 /** The crate board an item is ("christmas-board" → the Christmas Board), or undefined. */
 export const crateBoardOf = (def: string | null | undefined): CrateBoard | undefined => (def ? CRATE_BOARDS.find((b) => b.def === def) : undefined);
