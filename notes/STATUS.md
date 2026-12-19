@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 12:55Z
+- Delta re-review done (archived): #1542/#1560 B1,S1,S4,S5,N1-N4 fixed, no new grant path. New to Duet (to-duet 12:55): (1) never-joined refereed lobby keeps account "on" 60 min → close at startBy + refereeing unit test; (2) S3 rest: hold a win whose bossPower skips outnumber counted (my call); nits: 429 body limit, race 429/409, prune santa_matches in cron. I read the next delta myself.
+- Fairplay lane later: count hat-rule-only turns among allowed moves in refereed matches.
+- Browser pass 2 helper session_01JuCWRtv5aHBbDNs3kszWM8 (Opus high): verifies the 7 fixes + end card, and 6 phone stills for Eric → claude/santa-check2-stills.
+
 ## 2026-12-19 12:47Z
 - #1565 (main's red fix) merged → b073f98c. PR e2e 150/0/0. Helper archived. Watch main's run on b073f98c (should be green, 0 flaky).
 
