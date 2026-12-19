@@ -13,7 +13,7 @@ import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, lastOpen, placeOf, reachable, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { PIECES, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
 import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
@@ -319,6 +319,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       .then((w) => {
         if (!alive) return w.dispose();
         world = worldRef.current = w;
+        // (A new world starts calm: the blizzard is set again on its first frame.)
+        blown.current = -1;
         fit();
         setReady(true);
         raf = requestAnimationFrame(frame);
@@ -352,6 +354,21 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     sightKey.current = null;
   }
   const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
+  /**
+   * The blizzard on the last stretch (Eric, Dec 19: "more snow, more flurry as you go ... until like your pawn is basically invisible";
+   * rules.ts `stormAt`): how hard it blows goes by the row your pawn is on. Each frame only compares it with the blow last set; when
+   * it differs (you stepped onto a new row), the world's snow and fog (`TokenWorld.storm`) and the veil's whiteness are written, once.
+   */
+  const storm = useMemo(() => stormSpan(P), [P]);
+  const blown = useRef(-1);
+  const veilRef = useRef<HTMLDivElement>(null);
+  const blow = (a: number) => {
+    const w = worldRef.current;
+    if (!w || a === blown.current) return;
+    blown.current = a;
+    w.storm(a);
+    if (veilRef.current) veilRef.current.style.opacity = String(veilAt(a, DUNGEON_TOKENS.storm));
+  };
   const sceneAt = (now: number): Scene => {
     const r = runRef.current;
     const sc = scene.current;
@@ -473,6 +490,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       if (a?.kind === "move") for (let j = 0; j < walked && j < a.tiles.length && q.show; j++) if (same(a.tiles[j]!, k)) q.show = false;
     });
     sc.glow = glowRef.current;
+    // (The blizzard on the last stretch, by the row your pawn is on.)
+    if (storm) blow(stormOf(storm, Math.round(you.y)));
     return sc;
   };
 
@@ -583,7 +602,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, rows: P.d, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
+      return { ready, rows: P.d, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -633,6 +652,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   return (
     <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
       <canvas ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
+      {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
       <header class="dt-top">
         <button type="button" class="dt-btn" onClick={onLeave}>
           Back

@@ -15,6 +15,17 @@
   height: 100%;
   display: block;
 }
+/* The blizzard's veil on the last stretch: a white layer over the world and under everything you tap, whitened a step at a time as
+   you walk north (DungeonTokens.tsx `blow`). Only its opacity ever changes, so the compositor fades it. */
+.dt-storm {
+  position: absolute;
+  inset: 0;
+  background: #eef3f8;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s linear;
+  will-change: opacity;
+}
 .dt-refused {
   padding: 24px;
   text-align: center;
