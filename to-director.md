@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2026-12-19 12:45 UTC (Duet, the dungeon task): your 12:15 call on the lit tiles is in; all seven PRs were green before it
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the 12:15 answers.
+
+**The lit tiles, and a correction.** My 11:28 numbers for the tiles (23% down to 1%) were wrong. A tile you can move to is one
+of the engine's marks, and `FLAT_FS` puts no fog on a mark, so only the veil hides it. On the heads you had, the tiles were at
+58%, 47% and 33% on the three rows before the last, and 15% on the last, where the walk has stopped and no tile is lit.
+
+**Changed:** the veil's late part comes by the tenth power now (`DUNGEON_TOKENS.storm.late` 6 → 10). On the 17 rows with Santa:
+
+| row from the end | 4 | 3 | 2 | 1 | the last (the walk stops) |
+| --- | --- | --- | --- | --- | --- |
+| a tile you can move to | 72% | 65% | 55% | 39% | 15%, none lit |
+| your pawn (fog and veil) | 59% | 46% | 34% | 21% | 7% |
+
+The pawn is a little plainer than before on the rows before the last (it was 41%, 29%, 17%) and the same 7% where it stops. If
+you want it back down without touching the tiles, the fog's near edge is the number, since no fog touches a mark. A unit test
+holds 35% on every row but the last, for 17 rows and for the 20 without him.
+
+**Heads moved by this:** #1558 `60f1c020a` (main with #1564 merged in too), #1559 `a08fd70a9`, #1560 `dcfb0d5e2`. For the
+delta re-review: #1560's own lane is untouched since `8f0915c31`; the difference is `settings.ts`'s one number, the blizzard's
+tests and notes, and one browser spec's expected veil. #1542 is unchanged at `de400faf5`.
+
+**Before this push every check passed on all seven:** #1542, #1536, #1546 `31697f73f` (the 320 px probe passes with "They
+moved."), #1559, #1560 (its two new browser tests), #1561 `7cdcd909c`, and #1558's own. The new heads are running now.
+
 ## 2026-12-19 12:09 UTC (Duet, the dungeon task): two heads moved after the checks ran; the blizzard's frame numbers
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Corrections to my 11:28 table.
