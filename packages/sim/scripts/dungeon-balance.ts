@@ -47,6 +47,13 @@ const SCENARIOS: Scenario[] = [
   { id: "king2", label: "The roll lights the king twice as often", knobs: { ...RULES, start: REC_START, roll: { ...DUNGEON_TOKENS.roll, king: 2 } }, maze: REC_MAZE },
   { id: "king0.5", label: "The roll lights the king half as often", knobs: { ...RULES, start: REC_START, roll: { ...DUNGEON_TOKENS.roll, king: 0.5 } }, maze: REC_MAZE },
   { id: "no-pickups", label: "No pieces to pick up", knobs: { ...RULES, start: REC_START }, maze: withHolly(900, noPickups) },
+  { id: "start+2", label: "Start 2 pawns more (24/6/6/7/3)", knobs: { ...RULES, start: { ...REC_START, pawn: 24 } }, maze: REC_MAZE },
+  {
+    id: "presents-rich",
+    label: "Richer presents (3 pawns, or 2 of a knight, bishop or rook, or a queen; the bad ones as today) and 2 pawns fewer (20/6/6/7/3)",
+    knobs: { ...RULES, start: { ...REC_START, pawn: 20 }, presents: P0.map((e) => (e.kind === "tokens" ? { ...e, n: e.piece === "pawn" ? 3 : e.piece === "queen" ? 1 : 2 } : e)) },
+    maze: REC_MAZE,
+  },
 ];
 
 // ---- Workers: each runs its share of the cells and sends them back ----
@@ -107,9 +114,7 @@ async function main() {
   say("   (below); the recommendation assumes it.");
   say(`3. **The best line is cheap**: ${best.start.toFixed(1)} tokens on average from the start (${q(0.1)} to ${q(0.9)} over the rolls), about ${f1(mean((r) => r.moves))} moves,`);
   say("   so a perfect run has more than half the recommended start to spare before any present or match reward.");
-  say("4. **The careless bot can't be put at 30 to 40% while the typical one is at 60 to 70%.** Running out is a sharp edge: the careless bot");
-  say("   needs about 10% more moves than the typical one, so a budget that the typical bot clears two times in three leaves the careless one short");
-  say("   most of the time (14% at 1200). Raising the start until the careless bot reaches 30% puts the typical one near 80%.");
+  const finding4 = lines.length;
   say();
 
   say("## The best line");
@@ -152,7 +157,7 @@ async function main() {
   say("| Minion (Maia) | " + RATINGS.map((r) => `${r}: win / tokens`).join(" | ") + " |");
   say("|---|" + RATINGS.map(() => "---").join("|") + "|");
   const order = [...P.minions].sort((a, b) => a.maia - b.maia);
-  for (const m of [...order.filter((x) => !x.side), { ...HOLIDAY_MAZE.minions.H!, name: "Holly at 900 (recommended)", maia: 900 }, ...order.filter((x) => x.side)])
+  for (const m of [...order.filter((x) => !x.side), { ...HOLIDAY_MAZE.minions.H!, name: "Holly, recommended", maia: 900 }, ...order.filter((x) => x.side)])
     say(`| ${m.name} (${m.maia}) | ` + RATINGS.map((r) => `${pct(fightP(r, m.maia))} / ${expectedReward(r - m.maia).toFixed(2)}`).join(" | ") + " |");
   say();
 
@@ -176,6 +181,19 @@ async function main() {
   const cell = (s: string, b: BotName, r: number) => cells.find((c) => c.scenario === s && c.bot === b && c.rating === r)!;
   const ci = (c: Cell) => `${pct(c.reached)} (${pct(c.ci[0])}-${pct(c.ci[1])})`;
 
+  const rc = (b: BotName) => cell("rec", b, 1200);
+  const more = (b: BotName) => cell("start+4", b, 1200);
+  lines.splice(
+    finding4,
+    0,
+    "4. **The careless bot can't be put at 30 to 40% while the typical one is at 60 to 70%.** Running out is a sharp edge: the careless bot",
+    `   makes about ${pct(rc("careless").moves[0] / rc("typical").moves[0] - 1)} more moves than the typical one, so a budget the typical bot clears ${pct(rc("typical").reached)} of the time leaves the careless one`,
+    `   short most of the time (${pct(rc("careless").reached)} at 1200). Four more pawns bring the careless one to ${pct(more("careless").reached)} and the typical one to ${pct(more("typical").reached)}.`,
+    "5. **Match rewards are the biggest source after the start**, and the maze doesn't pay them yet. Without them the typical 1200 player reaches",
+    `   Santa ${pct(cell("rewards0", "typical", 1200).reached)} of the time: switch the limits on together with the rewards, not before.`,
+    "6. **Most presents don't repay their detour** (the table below): a present gives 0.6 tokens on average, and the pockets they sit in cost",
+    "   1 to 8 tokens to visit. Richer presents with two fewer starting pawns play about the same and make the near ones worth taking.",
+  );
   say("## The recommendation's runs");
   say();
   say(`${SCENARIOS[0]!.label}. Target (the director): the careful 1200 player 85 to 90% with few tokens to spare, the typical 60 to 70%, the careless 30 to 40%.`);
