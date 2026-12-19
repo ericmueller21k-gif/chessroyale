@@ -490,7 +490,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       if (isPaused(rawEnv, `boss:${SANTA_MATCH.boss}`)) return pausedResponse(`boss:${SANTA_MATCH.boss}`);
       const may = await mayPlay(request, env, waitUntil);
       if (may instanceof Response) return may;
-      return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false);
+      // (An account's two limits, SANTA_MATCH.atOnce and perDay: counted in the database, a lobby asked whether its match is still on.)
+      const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
+      return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits);
     }
     // POST /api/lobby → { code }: the creator's choices, and the test switches for those allowed them (lobby-options.ts).
     if (url.pathname === "/api/lobby" && request.method === "POST") {

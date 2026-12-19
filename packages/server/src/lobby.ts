@@ -1046,7 +1046,10 @@ export class LobbyCore {
     this.settings = { ...settings, ...(record.overrides ?? {}) };
     // The bosses resting now (kill switches: the Durable Object passes them in each time): never met, whatever the
     // lobby was made with (one made before a boss was rested, by code, picked for a raid, or a queue's filling lobby).
-    if (settings.bossesOff) this.settings = { ...this.settings, bossesOff: settings.bossesOff };
+    // (Not a refereed match, which was made for one boss and checked his switch as it was made, santa-match.ts: resting him later
+    // stops new ones, and this one plays him still, never someone else in his place. The review of #1542, B1.)
+    if (record.party?.referee) this.settings = { ...this.settings, bossesOff: [] };
+    else if (settings.bossesOff) this.settings = { ...this.settings, bossesOff: settings.bossesOff };
     if (record.moveClock) this.settings = { ...this.settings, moveClockSeconds: record.moveClock, moveClockSteps: [] };
     // (The Hidden Boss's phase 2 stored by an older server, a deploy mid-fight: what it didn't store filled in. The review of #744, M2.)
     if (record.recluse2) recluseLobby.upgrade(record.recluse2);
