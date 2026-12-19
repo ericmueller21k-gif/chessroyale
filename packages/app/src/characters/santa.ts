@@ -192,9 +192,10 @@ function draw(p: Pose): Piece[] {
   if (!front) {
     const bag = K.cv();
     const sag = p.sag ?? 0;
-    sack(bag, FX - 27 - Math.ceil(sag / 3), cy - 9 + sag, 15, 18);
+    // (Straight down, never out to our left: his reach beside the board and in the phone's bar stays his standing one.)
+    sack(bag, FX - 27, cy - 9 + sag, 15, 18);
     // Its gathered neck, tied with rope, up and over his shoulder.
-    limb(bag, FX - 23 - Math.ceil(sag / 3), cy - 27 + sag, FX - 12, cy - 21, 3, burlap);
+    limb(bag, FX - 23, cy - 27 + sag, FX - 12, cy - 21, 3, burlap);
     K.line(bag, FX - 22, cy - 23 + sag, FX - 18, cy - 29 + sag, "o");
     K.line(bag, FX - 21, cy - 23 + sag, FX - 17, cy - 29 + sag, "o");
     out.push(bag);
