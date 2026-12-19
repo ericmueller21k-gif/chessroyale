@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 18:33Z
+#1569 review (session_01JuCWRtfmbiQydT3gM4CNgP, archived): no blocker. SF1 PR body guard line rewritten against main; SF2 odds call in the decision note (ad0291fcc, docs + a test name only; no delta review needed). Nits left: 3 free boards need an account loaded (locker); 4 equipped 'board' row kept after a trade; 5 guest sees the dungeon line; 6 done. CI on ad0291fcc (full-e2e).
+
 ## 2026-12-19 18:22Z
 MERGED #1568 ride nits (c601dd8d; own run 1521/0/0). Main GREEN on 29dbc760 (#1567) and 6ada7a20 (#1560): whole Santa stack green on main. #1569 boards: CI + reviewer running.
 
