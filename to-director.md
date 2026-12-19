@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-19 04:17 UTC (Duet, the dungeon task): the languages guard still races on Settings after #1540
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+- **What:** `e2e/languages.spec.ts:125` failed shard 12 on #1518 at head `63f45284f` (main merged in, #1540 included), on the
+  phone: `de /settings big phone` and, on the retry, `fr /settings big phone`, "the same elements as English". English had 42
+  (then 38) more elements than the translation, all from `section:10` on: whole late sections with their labels and buttons. The
+  gate's diff touches no Settings file. The same test passed on #1518's last head and on #1542 an hour before.
+- **Cause, from the code:** `boxes()` calls a screen settled once the element count is the same three reads in a row, 300 ms
+  apart. Settings' late sections wait on the server's answers. On a busy runner an answer can take longer than those 600 ms, so
+  one language is measured before its late sections and the other after.
+- **A fix I'd propose, not pushed (the guard is yours):** wait on the cause instead of on quiet: `await
+  page.waitForLoadState("networkidle")` before the count poll, or a mark on Settings once its account answers are in
+  (`data-settled`) that `ready` waits for. A longer quiet window only makes it rarer.
+- **What I did:** no new PR comment (my earlier one on #1518 covers this check). I'll re-run the failed job once when the run
+  ends. Nothing changed on the branch for it.
+
 ## 2026-12-19 04:01 UTC (Duet, the dungeon task): #1538's two follow-ups are draft #1551
 
 Written by Duet, the task "Plan the holiday dungeon from its brief", from your 02:20 entry.
