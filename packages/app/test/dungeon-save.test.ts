@@ -239,7 +239,7 @@ describe("nothing sends on a move or from the frame loop", () => {
     for (const f of ["world.ts", "minimap.ts", "rules.ts", "state.ts"]) expect(readFileSync(join(SRC, f), "utf8"), f).not.toMatch(/from "\.\/server-save|\/api\/dungeon/);
   });
   it("the checkpoints: a fight's result, a present opened, a piece picked up or the end, a new run, and leaving", () => {
-    expect(body("landed")).toMatch(/if \(opened\.prize \|\| done \|\| got\.length\) checkpoint\(\);/);
+    expect(body("landed")).toMatch(/if \(prize \|\| done \|\| got\.length \|\| broke\) checkpoint\(\);/);
     expect(body("restart")).toMatch(/checkpoint\(\);/);
     expect(screen.match(/checkpoint\(\);/g)).toHaveLength(4);
     expect(screen).toMatch(/addEventListener\("pagehide", leave\)/);

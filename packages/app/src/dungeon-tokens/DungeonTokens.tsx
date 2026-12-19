@@ -13,8 +13,8 @@ import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, isGoal, lastDirOf, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { bossOf, themeOf, canSpend, clearRun, grab, loadRun, newRun, openPresent, reveal, rollAfter, runFrom, saveRun, settle, spend, tread, usable, type Prize, type Run, type Token } from "./state.ts";
+import { PIECES, placeOf, reachable, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
 import { deviceStamp, dungeonSave, hasDeviceRun, stampDevice, takeServer } from "./server-save.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
@@ -225,16 +225,19 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
   const landed = (r: Run, back: Tile, got: readonly PickupPiece[] = []) => {
-    const opened = openPresent(r, P, back);
-    let next = opened.run;
-    const done = isGoal(P, next.at);
-    // (The move is done: a new piece is lit, or the one you picked up; stuck, it's rolled again for free: state.ts `rollAfter`.)
-    let rerolls = 0;
-    if (done) next = { ...next, done: true };
-    else ({ run: next, rerolls } = rollAfter(next, P));
+    // (The present opens; the move is done: a new piece is lit, or the one you picked up; stuck, it's rolled again for free: state.ts `land`.)
+    const { run: next, prize, done, rerolls, broke } = land(r, P, back);
     setRun(next);
-    // (A checkpoint for the server's copy: a present opened, a piece picked up, the end. server-save.ts.)
-    if (opened.prize || done || got.length) checkpoint();
+    // (A checkpoint for the server's copy: a present opened, a piece picked up, the end, or a run that started over for want of tokens.
+    // server-save.ts.)
+    if (prize || done || got.length || broke) checkpoint();
+    if (broke) {
+      // (No tokens left, with `DUNGEON_TOKENS.outOfTokens` "over": the run starts over.)
+      cam.current = { x: next.at.c, y: next.at.r };
+      setPicked(null);
+      setStage("idle");
+      return setNote("You ran out of tokens, so your run starts over from the beginning.");
+    }
     if (!rollTold()) {
       setTold(true);
       try {
@@ -244,13 +247,13 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       }
     }
     if (rerolls) setNote("Neither lit piece could move from here, so you got a new piece for free.");
-    else if (opened.prize) setNote(prizeLine(opened.prize));
+    else if (prize) setNote(prizeLine(prize));
     else if (got.length) setNote(gotLine(got[got.length - 1]!));
     // (The pawn stays picked after its move, its new tiles glowing at once, while it has somewhere to go: Eric, Dec 19, "some may wanna
     // exhaust pawns and not keep tapping the token".)
-    const keep = pickedRef.current === "pawn" && !done && opened.prize?.kind !== "golden" && usable(next, P, "pawn");
+    const keep = pickedRef.current === "pawn" && !done && prize?.kind !== "golden" && usable(next, P, "pawn");
     if (!keep) setPicked(null);
-    setStage(opened.prize?.kind === "golden" ? "golden" : done ? "done" : keep ? "picked" : "idle");
+    setStage(prize?.kind === "golden" ? "golden" : done ? "done" : keep ? "picked" : "idle");
   };
 
   // A fight's result, as you come back from it (state.ts `settle`).
@@ -494,24 +497,17 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
 
   /** A walk has ended: a minion stopped it (its "!" and walk up, then the fight), or you stand there (a present, the goal). */
   const arrive = (a: Extract<Anim, { kind: "move" }>, now: number) => {
-    // (A piece standing on any tile walked is picked up: state.ts `grab`.)
-    const g = grab(tread(runRef.current, P, a.tiles), P, a.tiles);
-    let r = g.run;
-    for (const t of a.tiles) r = reveal(r, P, t);
-    const at = a.tiles[a.tiles.length - 1]!;
-    // (The way the move's last step went: the pawn can't go two tiles that way next.)
-    const dir = lastDirOf(a.from, a.tiles);
+    // (A piece standing on any tile walked is picked up; a minion's fight waits, or you stand there: state.ts `endWalk`.)
+    const { run: r, got, back } = endWalk(runRef.current, P, a);
     if (a.minion) {
       setPicked(null);
-      setRun({ ...r, fight: { minion: a.minion.id, from: a.from, at, piece: a.piece, dir } });
+      setRun(r);
       anim.current = { kind: "spot", minion: a.minion, t0: now };
       setStage("spotted");
       return;
     }
     anim.current = null;
-    // (Two tiles back along the way you came, for a candy-cane trap.)
-    const way = [a.from, ...a.tiles];
-    landed({ ...r, at, last: dir }, way[Math.max(0, way.length - 3)]!, g.got);
+    landed(r, back!, got);
   };
 
   const pick = (p: Piece) => {
@@ -527,11 +523,12 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
 
   const moveTo = (to: Tile) => {
     const r = runRef.current;
-    if (!picked || !glowRef.current.some((t) => same(t, to)) || !canSpend(r.tokens, picked)) return;
-    const stop = stopOf(picked, r.at, to, P, boardOf(r));
-    if (!stop.walk.length) return;
-    setRun({ ...r, tokens: spend(r.tokens, picked) });
-    anim.current = { kind: "move", piece: picked, from: { ...r.at }, tiles: stop.walk, t0: performance.now(), minion: stop.minion };
+    if (!picked || !glowRef.current.some((t) => same(t, to))) return;
+    // (The token is spent and the walk worked out, up to a minion's sight: state.ts `startMove`.)
+    const m = startMove(r, P, picked, to);
+    if (!m) return;
+    setRun(m.run);
+    anim.current = { kind: "move", ...m.walk, t0: performance.now() };
     // (The pawn stays picked through its move: `landed`.)
     if (picked !== "pawn") setPicked(null);
     setStage("moving");
