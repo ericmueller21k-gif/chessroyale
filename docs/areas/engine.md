@@ -197,7 +197,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `waitUntil` (the delta review of #683, m1). **His phase 1 moves** stay the devices' (Maia), but one no device answered in its
   window goes to the engine server the same way (`p1-…` searches, his row), and he plays one at the strength the devices were asked
   for (`bossMoveFromScores`: a device's seeded Stockfish pick from the server's numbers), never a random move
-  (docs/decisions/2026-11-13-recluse-phase1-pause.md).
+  (docs/decisions/2026-11-13-recluse-phase1-pause.md). **A refereed match** (Santa's, Dec 18; [santa-match.md](santa-match.md))
+  takes every move of his this way from its first, and the scores of the player's turns too (`rs-…` searches), on its own row
+  (`<day>:referee`, the pool `"referee"`): never refused, never the day's budget, counted in the health view.
   The reports measured the re-check with the full-network Stockfish 19 build standing in for the server; the
   container's own 17.1 reads the same re-checks 3.2 points apart on average (`reports/container-accuracy.md`), so
   moving it to Stockfish 19 (built from the browsers' stockfish.js source) is recommended (DECISIONS.md, "The engine
