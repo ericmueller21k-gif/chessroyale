@@ -3,6 +3,7 @@ import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type SantaHat
 import { MatchRunner, START_FEN, bossMoveFrom, bossPowers, bossRules, crowdAllowed, hatMarks, hatPick, hatSteer, hatsAfter, legalMoves, missingPiece, naughtySafe, pieceAt, powerTurn, santaStop, stopReason, trackedPieces } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine } from "./boss-kit-lib.ts";
 import type { EngineLike } from "../src/index.ts";
+import { dueKind, playDue } from "./steps-lib.ts";
 
 /**
  * Santa's naughty and nice (bosses/santa.ts; Eric's brief, Dec 17): two of his pawns wear hats. You can't capture his nice pawn
@@ -241,12 +242,12 @@ describe("Santa's naughty and nice: his move, solo and online alike (bossMoveFro
 });
 
 describe("Santa's naughty and nice: his battle", () => {
-  it("has his powers on the roster, his rule in his rules, and no ultimate yet (the Sleigh Ride is its own change)", () => {
+  it("has his powers on the roster, his rule in his rules, and the meter for his ultimate (the Sleigh Ride: santa-sleigh.test.ts)", () => {
     expect(bossPowers({ id: "santa" })).toEqual({ passive: "naughtynice", ultimate: "sleighride" });
     const rules = bossRules({ id: "santa" })!;
     expect(rules.layer).toBeTypeOf("function");
     const r = start(2);
-    expect(r.boss!.powers!.noUlt).toBe(true);
+    expect(r.boss!.powers!.noUlt).toBeUndefined();
   });
 
   it("starts with both hats on his pawns, in the view every screen draws, and tracked as his pieces", () => {
@@ -255,7 +256,7 @@ describe("Santa's naughty and nice: his battle", () => {
       const hats = hatsOf(r);
       const view = r.bossView()!;
       expect(view.powers!.santa).toEqual(hats);
-      expect(view.powers!.noUlt).toBe(true);
+      expect(view.powers!.noUlt).toBeUndefined();
       for (const sq of [hats.naughty!, hats.nice!]) expect(pieceAt(fenOf(r), sq)).toEqual({ color: "b", type: "p" });
       expect(hats.naughty).not.toBe(r.boss!.powers!.missing?.square);
       expect(trackedPieces(r.boss!)).toEqual([
@@ -267,8 +268,9 @@ describe("Santa's naughty and nice: his battle", () => {
     expect(hatsOf(black).naughty).toMatch(/^[a-h]2$/);
   });
 
-  it("through whole battles: each hat stays on a pawn of his until that pawn is taken or promotes, you are never allowed to take the nice pawn while the naughty one is on the board, and he never ults", async () => {
+  it("through whole battles: each hat stays on a pawn of his until that pawn is taken or promotes, you are never allowed to take the nice pawn while the naughty one is on the board, his Sleigh Rides included (a hat rides with its pawn)", async () => {
     let captures = 0;
+    let rides = 0;
     for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
       const r = start(seed);
       for (let turn = 0; turn < 40 && !r.isOver(); turn++) {
@@ -287,12 +289,19 @@ describe("Santa's naughty and nice: his battle", () => {
         };
         check();
         if (r.isOver() || !r.bossToMove()) break;
+        // (His ride, when the meter has filled: before his move, and the hats are checked where it left them.)
+        if (dueKind(r) === "sleigh") {
+          await playDue(r, "sleigh");
+          rides++;
+          check();
+        }
         await r.playBoss(fakeEngine());
         check();
-        expect(r.boss!.powers!.noUlt).toBe(true);
-        expect((r.boss!.powers!.events ?? []).map((e) => e.kind)).toEqual([]);
+        // (His passive puts no event in the queue: the only ones are his ultimate's.)
+        expect((r.boss!.powers!.events ?? []).map((e) => e.kind).filter((k) => k !== "warn" && k !== "sleigh")).toEqual([]);
       }
     }
+    expect(rides).toBeGreaterThan(0);
     // (The hunt found hatted pawns to take in these battles: the checks above ran on real captures.)
     expect(captures).toBeGreaterThan(0);
   });
