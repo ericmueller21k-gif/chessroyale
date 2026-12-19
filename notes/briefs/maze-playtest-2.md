@@ -33,3 +33,21 @@ two-step glowing, the pawn staying picked, on phone and computer, plus the key-s
 report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) with send_message: what changed, the stills' branch, a PR body (checks
 changed old -> new). Commit messages end only with the `Claude-Session:` line. Never force-push. Never print env vars or read auth
 files. Aim for about 90 minutes.
+
+## Added (Eric, Dec 19, 02:30Z): the roll
+"after each move. You are randomly given only one special piece to choose from, pawns remain highlited, you can only use a token from the
+highlitrd piece or a pawn and then hope the next rotation is better, the math is random from the other pieces, not based on how many you
+have total, this will make it more fun I think"
+4. **One special piece a turn.** After every move (and at a run's start), one of the other pieces is rolled at random with equal odds,
+   whatever tokens you hold: knight, bishop, rook, queen or king (the director's call: the king is in the roll and stays free when it
+   comes up). Only the pawn and the rolled piece are lit and usable; the rest show greyed in place (nothing hidden, nothing shifts). A
+   rolled piece with no tokens shows greyed too, so that turn it's pawns only. A minion's fight is not a move: the roll stays. The roll is
+   kept with the run (a reload or leaving can't reroll it) and drawn from a seeded random so the sim and tests can replay it.
+   - A short, plain cue when the roll changes (the token lights up with a small pop; reuse an existing tray animation), and one line
+     the first time explaining it.
+   - The odds are a setting in `DUNGEON_TOKENS` (equal weights now) so the balance sim can tune them.
+   - Stuck: if no lit token can move, say so in the line and roll again for free (the director's call, so a run never dead-ends on luck);
+     the balance sim reports how often this happens.
+   - Unit tests in rules/state; one focused e2e check (only the pawn and the rolled token are lit; after a move the roll changes from a
+     fixed seed).
+Allow about 45 more minutes.

@@ -46,3 +46,9 @@ with send_message: the headline numbers, the recommendation, any map problems, a
 - The best-line search counts both: which fights and presents pay for themselves. The sweeps vary the challenges' rewards and the
   presents' odds along with the starting tokens, and the recommendation covers all three (start, gifts, match rewards).
 - The report shows, per bot and rating, where tokens came from (start / presents / matches) and where they went.
+
+## Added (Eric, Dec 19, 02:30Z): the roll
+After every move one random special piece (knight, bishop, rook, queen or king, equal odds) is usable besides the pawn
+(maze-playtest-2, point 4). The bots play with it, the best-line search treats the roll as chance (report the best line's expected token
+cost and its spread, not a single path), and the sweeps include the roll's weights (`DUNGEON_TOKENS`) and how often a run needs the free
+reroll when stuck.
