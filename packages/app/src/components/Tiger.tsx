@@ -21,6 +21,7 @@ import { SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { figureBusy, figurePoint, figureRestBox, playInPlace, type FigureMove } from "./BossCharacter.tsx";
 import { casterPoint, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
 import { media } from "../media";
+import { Timed } from "./Timed.tsx";
 
 /**
  * Babur's, the circus tiger's, powers on screen (his rules: packages/chess/src/bosses/tiger.ts; docs/decisions/2026-10-23-tiger-rules.md
@@ -410,9 +411,9 @@ export function TigerPump({ boss, moments }: { boss: BossView; moments: () => Mo
           side,
         )}
       {limp && now >= limp.at && now < limp.at + LIMP_FLY_MS && (
-        <span class="tg-limp" style={{ "--x0": `${limp.from.x}px`, "--y0": `${limp.from.y}px`, "--x1": `${limp.to.x}px`, "--y1": `${limp.to.y}px`, "--lw": `${LIMP.w * limp.scale}px`, "--lh": `${LIMP.h * limp.scale}px`, animationDuration: `${LIMP_FLY_MS}ms`, animationDelay: `${limp.at - now}ms` }}>
+        <Timed class="tg-limp" at={limp.at} style={{ "--x0": `${limp.from.x}px`, "--y0": `${limp.from.y}px`, "--x1": `${limp.to.x}px`, "--y1": `${limp.to.y}px`, "--lw": `${LIMP.w * limp.scale}px`, "--lh": `${LIMP.h * limp.scale}px`, animationDuration: `${LIMP_FLY_MS}ms` }}>
           <SpriteAnim ch={LIMP} anim="fly" since={limp.at} look={limp.look} />
-        </span>
+        </Timed>
       )}
     </span>
   );
@@ -483,13 +484,13 @@ function TigerLayer({ boss, p, orientation, moments, now }: BoardLayerProps) {
       // (Board units from the balloon's rest: the fly sprite's knot starts at the pump's; the offsets are in its own frame, FRAME.)
       const dx = from.x - (box.x + FLY_KNOT.x * PX);
       const dy = from.y - (box.y + FLY_KNOT.y * PX);
-      const timing = { animationDuration: `${FLY_MS}ms`, animationDelay: `${beats.flyAt - now}ms` };
+      const timing = { animationDuration: `${FLY_MS}ms` };
       out.push(
-        <span key={`fly-${end.key}`} class="tg-fly" data-square={end.square} style={{ "--x1": r4(box.x), "--y1": r4(box.y), "--bs": r4(FRAME), "--dx": r4(dx / FRAME), "--dy": r4(dy / FRAME), "--dyp": r4((Math.min(dy, 0) - 0.6 / 8) / FRAME), ...timing }}>
-          <span class="tg-fly-in" style={timing}>
+        <Timed key={`fly-${end.key}`} class="tg-fly" at={beats.flyAt} data-square={end.square} style={{ "--x1": r4(box.x), "--y1": r4(box.y), "--bs": r4(FRAME), "--dx": r4(dx / FRAME), "--dy": r4(dy / FRAME), "--dyp": r4((Math.min(dy, 0) - 0.6 / 8) / FRAME), ...timing }}>
+          <Timed class="tg-fly-in" at={beats.flyAt} style={timing}>
             <SpriteAnim ch={EFFECTS.balloonFly.ch} anim={flyAnim(end.shape)} since={beats.flyAt} look={look} id={`fly:${end.key}`} />
-          </span>
-        </span>,
+          </Timed>
+        </Timed>,
       );
     } else if (now >= beats.landAt && now < beats.landAt + LAND_MS)
       out.push(
