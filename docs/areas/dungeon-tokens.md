@@ -71,8 +71,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (`Engine.snowShow`, one uniform; `TokenWorld.storm`); the engine's fog, drawn in round your pawn by the blow's square
   (`setFog`: from 5 to 10 tiles out to -9 to 2.2, so at the end only the tiles next to you show, nothing two tiles off is drawn
   and your pawn stands in mist); and a white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone:
-  `rules.ts` `veilAt`, 0.42 of it by the blow's square and the rest, to 0.85 at the end, by its sixth power, so the last two rows
-  go near white). Nothing is made, built or
+  `rules.ts` `veilAt`, 0.42 of it by the blow's square and the rest, to 0.85 at the end, by its tenth power, so only the last
+  row, where the walk stops, goes near white: on every row before it the veil is under 0.65, so the tiles you can move to, which
+  no fog touches, show at 35% or more). Nothing is made, built or
   measured for it while the maze is up, and trees past the nearer fog aren't drawn, so the storm draws less forest, not more. The
   place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's arrival ends it.
 - **Santa's arrival** (Eric, Dec 19: "all of a sudden like a little exclamation point ... two different kind of streams of snow
