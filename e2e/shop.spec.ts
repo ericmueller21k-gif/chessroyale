@@ -1991,12 +1991,23 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toHaveCount(0);
   }
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
-  await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride"]);
+  await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride", "Boards"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
-  // The six on one row, also on the small phone (the layout sweep, Dec 2: at 360 px "Ride" wrapped to a row of its own).
+  // Seven tabs since Boards (Dec 19), in even rows that never leave one stretched alone (the layout sweep, Dec 2: at 360 px "Ride" wrapped
+  // to a row of its own): one row on a computer; two rows of four places on a phone, the small one too, the eighth kept for Outfit.
   const size = page.viewportSize()!;
   if (size.width < 900) await page.setViewportSize({ width: 360, height: 740 });
-  await expect.poll(() => page.locator(".locker-tabs [role=tab]").evaluateAll((tabs) => new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size)).toBe(1);
+  const rows = () =>
+    page.locator(".locker-tabs [role=tab]").evaluateAll((tabs) => {
+      const by = new Map<number, number[]>();
+      for (const t of tabs) {
+        const r = t.getBoundingClientRect();
+        by.set(Math.round(r.top), [...(by.get(Math.round(r.top)) ?? []), Math.round(r.width)]);
+      }
+      return [...by.values()].map((w) => ({ n: w.length, even: Math.max(...w) - Math.min(...w) <= 1 }));
+    });
+  if (size.width < 900) await expect.poll(rows).toEqual([{ n: 4, even: true }, { n: 3, even: true }]);
+  else await expect.poll(async () => (await rows()).map((r) => r.n)).toEqual([7]);
   await page.setViewportSize(size);
   // One pawn, white by default, in a box 252 px tall.
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);
