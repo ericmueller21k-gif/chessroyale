@@ -38,6 +38,7 @@ import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { Timed } from "../components/Timed.tsx";
 
 /** The Crowd's boss final as it starts: how many face the boss (crowdFinalists: the top 4), as a word. */
 const NUMBER_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -187,13 +188,13 @@ export function BossLevel({ boss }: { boss: BossView }) {
   const since = levelSince(`${boss.name}:${boss.startMove}`, mark);
   return (
     // (Its own element for each direction, and each new level up: a lift or a slash plays as it begins, then stays as a color.)
-    <span key={mark} class={`boss-level${dir ? ` lv-${dir}` : ""}${dir === "up" && boss.powers?.fullMoon ? " lv-aura" : ""}`} data-level={lv ?? "unknown"} style={dir ? { animationDelay: `${since - Date.now()}ms` } : undefined}>
+    <Timed key={mark} class={`boss-level${dir ? ` lv-${dir}` : ""}${dir === "up" && boss.powers?.fullMoon ? " lv-aura" : ""}`} data-level={lv === null ? "unknown" : String(lv)} at={dir ? since : null}>
       <span class="lv-text" aria-hidden="true">
         LVL {lv ?? "???"}
       </span>
       {dir && <i class="lv-mark" aria-hidden="true" />}
       <span class="lv-sr">{lv === null ? "Level unknown" : `Level ${lv}`}</span>
-    </span>
+    </Timed>
   );
 }
 

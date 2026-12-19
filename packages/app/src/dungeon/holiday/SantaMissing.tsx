@@ -8,7 +8,7 @@
  * ahead with the rest of them when his battle shows (BossCharacter); the flying piece is the board's own piece art in one element,
  * moved by one CSS animation (santa-missing.css); his lines go to his voice once each.
  */
-import { useContext, useLayoutEffect } from "preact/hooks";
+import { useContext, useLayoutEffect, useState } from "preact/hooks";
 import { SANTA_MISSING, pieceAt, withoutPiece } from "@chessroyale/chess";
 import { SPEECH } from "@chessroyale/core";
 import { BoardTurn } from "../../board-view.ts";
@@ -21,6 +21,21 @@ import { SANTA_MISSING_LINES } from "./santa-lines.ts";
 import "./santa-missing.css";
 
 type Missing = NonNullable<BossView["missing"]>;
+
+/**
+ * The thrown piece, from his hand to its square. `at`: when the throw starts (ms, the wall clock). Its animation's delay is counted
+ * from its first draw and kept: the boss screen redraws every frame, and a delay worked out again on each draw restarts the lob's
+ * clock, so the piece lands early and jumps back (the director's review, Dec 19; Birdie's bug of Nov 23; `Flyer` in SantaSleigh.tsx
+ * keeps its own the same way).
+ */
+function Thrown({ at, left, top, fx, fy, piece }: { at: number; left: string; top: string; fx: string; fy: string; piece: string }) {
+  const [drawn] = useState(Date.now);
+  return (
+    <span class="pw-flight sm-piece hb-pieces" aria-hidden="true" style={{ left, top, "--fx": fx, "--fy": fy, animationDuration: `${SANTA_MISSING.flyMs}ms`, animationDelay: `${at - drawn}ms` }}>
+      <piece class={piece} />
+    </span>
+  );
+}
 
 /** The scene's own key for a battle: its pawn, piece and square differ from one battle to the next, so his lines do too. */
 const sceneKey = (boss: Pick<BossView, "id" | "startMove">, m: Missing) => `${boss.id}:${boss.startMove}:missing:${m.pawn}${m.piece}${m.square}`;
@@ -80,15 +95,7 @@ export function SantaMissing({ boss, since, now, orientation }: { boss: BossView
   return (
     <div class="power-moment pm-missing" data-piece={m.piece} data-square={m.square} data-stage={t < SANTA_MISSING.throwAt ? "bag" : flying ? "fly" : "landed"}>
       <Cast boss={boss.name} anim={m.piece === "n" ? "missingKnight" : "missingBishop"} since={since} now={now} runKey={`${sceneKey(boss, m)}:cast`} toward={[m.square]} orientation={orientation} />
-      {flying && (
-        <span
-          class="pw-flight sm-piece hb-pieces"
-          aria-hidden="true"
-          style={{ left: pct(from.x), top: pct(from.y), "--fx": pct(to.x), "--fy": pct(to.y), animationDuration: `${SANTA_MISSING.flyMs}ms`, animationDelay: `${since + SANTA_MISSING.throwAt - Date.now()}ms` }}
-        >
-          <piece class={`${his} ${WORD[m.piece]}`} />
-        </span>
-      )}
+      {flying && <Thrown at={since + SANTA_MISSING.throwAt} left={pct(from.x)} top={pct(from.y)} fx={pct(to.x)} fy={pct(to.y)} piece={`${his} ${WORD[m.piece]}`} />}
     </div>
   );
 }
