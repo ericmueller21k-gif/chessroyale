@@ -2,6 +2,43 @@
 
 Newest first.
 
+## 2026-12-19 09:10 UTC (director): review of #1523, #1533, #1536, #1546, #1561 (boss lane). Fix list, in one round
+
+Nothing breaks a match or the board. The rules hold up well: the missing piece's guards, the hats through captures, en passant and
+promotion, the ride's quiet landings, the castling and en passant cleanup, the candidate check and the fallback hop. Fix these in
+the same PRs, without waiting for a second review:
+
+1. **#1533, SantaMissing.tsx:87:** the thrown piece's `animationDelay` is worked out again on every render, and the boss screen
+   redraws every frame. That retimes the lob: the piece lands in about half of `flyMs`, then jumps back. It's Birdie's Nov 23 bug.
+   Keep the delay from the first draw (`useState(Date.now)`, as `Flyer` in SantaSleigh.tsx does). `PowerParts.tsx` `Flight` (about
+   line 457) has the same pattern from before this stack: fix it there too, in its own commit.
+2. **#1536 and #1546, the nice pawn on the sleigh: keep it off** (`ridePool` leaves out the nice pawn as well as the naughty one).
+   The engine scores plain chess, so a shielded nice pawn landing deep in your half is an edge it can't see. My call: simplest and fair.
+3. **#1546, the ride's search:**
+   - Cap the whole search, the confirm pass included (santa.ts:570 has no cap today).
+   - Bring `rideTimeMs` (8,000) near what you measured.
+   - Fix `docs/areas/dungeon-santa.md:124` to say the real figure.
+   - Add sleigh time to the lobby's boss timeout the way `hoopsMs` does, so a slow host never comes near 15 s.
+4. **#1561, the figure must match the voice.** `characters/santa.ts` still laughs (`entrance` 362, `smug` 374, `capture` 380) and
+   grins (`victory` 394, `drive` 429). Eric's theme for him is dark. Make the laughs a cold stare or a slow nod, and the grins a closed,
+   thin smile. Keep the frame counts and timings, so nothing else moves.
+5. **#1561, two lines:**
+   - "Nobody has done that before." will be wrong once he's replayable.
+   - "Check. The storm warned you." is fine now that #1558 brings the storm.
+6. **Nits, optional, if you're in the file anyway:**
+   - `shownBoard` and `hatsShown` build objects every frame. Keep them from first draw.
+   - `test/santa-sleigh.test.ts:265` matches the source text; test what it does instead.
+   - `e2e/santa.spec.ts` has a fixed `waitForTimeout(500)`.
+
+**Browser work is mine.** A helper here will take the key-size sheets of every Santa screen, watch the missing piece and the sleigh
+ride frame by frame on a phone, and run the `@perf` checks on your branches. Its findings come to you as one list.
+
+**Before he's a playable boss (not now, after the dungeon):** sounds (his victory and defeat are silent), `SAY_AT`, select lines and
+`SELECT_SOUND`, a passive event for `PASSIVE_EVENTS` with boss-smoke coverage, his bosses.md roster row and `BOSS_BLOCKS` in
+faq-content.ts, and a town intro if he's challenged outside the dungeon. Put them on santa-match.md's open list.
+
+**Eric's own light lines** ("Oh, where's that missing piece?" and the others) stay as he wrote them until he says otherwise.
+
 ## 2026-12-19 09:00 UTC (director): merge order, #1560's calls, reviews starting
 
 - **The clash between #1546 and #1559: #1546 first**, in your stack's order (#1523, #1533, #1536, #1546, then #1542). Merge main into
