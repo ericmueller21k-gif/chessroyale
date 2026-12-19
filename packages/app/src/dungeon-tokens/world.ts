@@ -601,8 +601,9 @@ export class TokenWorld {
     // that spotted you.
     const f = this.fig;
     sc.minions.forEach((m, i) => {
-      // (One not shown is beaten, or the boss before he shows himself: of him only his "!" is drawn.)
-      if (!m.show && !m.bang) return;
+      // (One not shown is beaten, or the boss before he shows himself: of him nothing is drawn here. His "!" is the page's, over the
+      // blizzard's veil: `bossBangZ`.)
+      if (!m.show && (!m.bang || i === this.bossAt)) return;
       const { s, img } = this.sheets[i]!;
       const walk = m.walking;
       // (Its row and frame: walking, the moment it sees you (a sheet of its own), or idle.)
@@ -632,7 +633,7 @@ export class TokenWorld {
         e.shadow(f.x, f.y, big > 1 ? 0.3 * big : 0.32, big > 1 ? 0.1 * big : 0.12, 0.25);
         e.figure(f);
       }
-      if (m.bang) {
+      if (m.bang && i !== this.bossAt) {
         const l = this.bangLabel;
         l.x = f.x;
         l.y = f.y;
@@ -830,6 +831,13 @@ export class TokenWorld {
   get bossTall(): number {
     const s = this.bossAt >= 0 ? this.sheets[this.bossAt]!.s : null;
     return s ? (heightOf(s) * (s.foot[1] - s.top)) / s.h : 0;
+  }
+  /**
+   * How high over his tile the boss's "!" stands (tiles), where a minion's is drawn over it. His is an element of the page, over the
+   * blizzard's veil, which washed a drawn one out to near white (the director's second browser check, Dec 19); 0: no boss here.
+   */
+  get bossBangZ(): number {
+    return this.bossAt >= 0 ? heightOf(this.sheets[this.bossAt]!.s) * 0.92 : 0;
   }
   /** (Tests) Whether the two streams of snow could be drawn here: the boss's picture of them loaded. */
   get hasStreams(): boolean {

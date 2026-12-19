@@ -7,7 +7,8 @@ simple beats flashy. Step 3 of Santa's arrival. Page: [dungeon-tokens.md](../are
 The calls:
 - Santa is a minion in the map with a `boss` flag, so the maze's own stop rule ends your walk where he sees you: two tiles from
   him, 17 past Holly. The blizzard is full on that tile now, not at the door.
-- He never walks up. The "!" is the maze's label. The two streams are one baked picture of eight frames, drawn twice as the
+- He never walks up. The "!" was the maze's label; under the veil's white it washed out, so his is the same round as an
+  element of the page over the veil (Dec 19, the director's second browser check). The two streams are one baked picture of eight frames, drawn twice as the
   engine's labels, one on each mitten. No second particle system.
 - The blizzard eases off in sixteen steps while the snow is drawn in.
 - His figure is baked like the minions', his bag set down so both hands are free. He doesn't laugh here, and his three lines are

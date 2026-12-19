@@ -316,6 +316,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       if (!world) return;
       const t0 = performance.now();
       world.draw(now, sceneAt(now));
+      placeBang();
       ours[frames++ % FRAMES] = performance.now() - t0;
       if (!drawnRef.current) {
         drawnRef.current = true;
@@ -379,6 +380,34 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     blown.current = a;
     w.storm(a);
     if (veilRef.current) veilRef.current.style.opacity = String(veilAt(a, DUNGEON_TOKENS.storm));
+  };
+  /**
+   * The boss's "!" (Eric, Dec 19): an element of the page over the blizzard's veil, so it's as bright as a minion's (drawn in the world
+   * it was under the veil's white, near invisible: the director's second browser check, Dec 19). While it shows, about a second, a
+   * frame works out where his head is on the page and writes the element's `transform` when that changed by a pixel (the camera
+   * may still be settling); its bob is the stylesheet's. Any other frame this is one comparison.
+   */
+  const bangRef = useRef<HTMLDivElement>(null);
+  const bangAt = useRef<{ x: number; y: number } | null>(null);
+  const placeBang = () => {
+    const el = bangRef.current;
+    const w = worldRef.current;
+    if (!el || !w || !boss) return;
+    const p = scene.current.minions[bossAt]!.bang ? w.screenOf(boss.c, boss.r, w.bossBangZ) : null;
+    if (!p) {
+      if (bangAt.current) {
+        bangAt.current = null;
+        el.hidden = true;
+      }
+      return;
+    }
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const at = bangAt.current;
+    if (at && at.x === x && at.y === y) return;
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    if (!at) el.hidden = false;
+    bangAt.current = { x, y };
   };
   const sceneAt = (now: number): Scene => {
     const r = runRef.current;
@@ -729,6 +758,11 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
       <canvas ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
       {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
+      {boss && (
+        <div ref={bangRef} class="dt-bang" data-testid="dt-bang" aria-hidden="true" hidden>
+          <span>!</span>
+        </div>
+      )}
       <header class="dt-top">
         <button type="button" class="dt-btn" onClick={onLeave}>
           Back

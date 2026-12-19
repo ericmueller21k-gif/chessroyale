@@ -233,13 +233,40 @@ describe("how the maze draws him", () => {
     expect(part).toMatch(/slot\.bang = t < v\.bangMs \+ v\.bangHoldMs;\n[^\n]*\n\s+slot\.show = slot\.show && u >= 0;/);
     // With his fight waiting he stays shown, and with nobody having met him he's never drawn.
     expect(part).toMatch(/\} else \{\n[^\n]*\n[^\n]*\n\s+slot\.show = false;/);
-    // The world draws the "!" of one that isn't shown, and neither his figure nor his shadow.
+    // The world draws the "!" of a minion that isn't shown, and neither his figure nor his shadow; of him it draws nothing until then.
     const world = read("dungeon-tokens/world.ts");
-    expect(world).toMatch(/if \(!m\.show && !m\.bang\) return;/);
-    expect(world).toMatch(/if \(m\.show\) \{\n\s+e\.shadow\([^\n]*\n\s+e\.figure\(f\);\n\s+\}\n\s+if \(m\.bang\) \{/);
+    expect(world).toMatch(/if \(!m\.show && \(!m\.bang \|\| i === this\.bossAt\)\) return;/);
+    expect(world).toMatch(/if \(m\.show\) \{\n\s+e\.shadow\([^\n]*\n\s+e\.figure\(f\);\n\s+\}\n\s+if \(m\.bang && i !== this\.bossAt\) \{/);
     // And at full blow the fog ends nearer than he stands from where your walk stops, so his workshop behind him isn't drawn either.
     const stop = { c: SANTA.c, r: SANTA.r - (SANTA.sight ?? 0) };
     expect(SANTA.r - stop.r).toBeGreaterThanOrEqual(DUNGEON_TOKENS.storm.fogFar - 0.5);
+  });
+
+  it("his \"!\" is an element of the page over the blizzard's veil, so the white doesn't wash it out", () => {
+    // (Drawn in the world it sat under the veil at 85% white and was near invisible: the director's second browser check, Dec 19.)
+    // In the page it comes after the veil and before the header, so it's over the one and under the other, with no order of its own.
+    const veil = screen.indexOf('class="dt-storm"');
+    const bang = screen.indexOf('class="dt-bang"');
+    expect(veil).toBeGreaterThan(0);
+    expect(bang).toBeGreaterThan(veil);
+    expect(bang).toBeLessThan(screen.indexOf('class="dt-top"'));
+    const css = read("dungeon-tokens/dungeon-tokens.css");
+    const rule = css.slice(css.indexOf(".dt-bang {"), css.indexOf("/* The boss's line as he speaks"));
+    expect(rule).not.toMatch(/opacity|z-index/);
+    // The minions' round: the same gold, the same dark edge and mark, the same 30 px (art.ts `paintBang`).
+    const art = read("dungeon-tokens/art.ts");
+    for (const c of ["#ffd84a", "#3a2a10"]) {
+      expect(art).toContain(c);
+      expect(rule).toContain(c);
+    }
+    expect(rule).toMatch(/width: 30px;\n\s+height: 30px;/);
+    // A frame writes its place only when that moved by a pixel, and shows or hides it only on a change; its bob is the stylesheet's,
+    // by `translate` alone, so nothing is laid out.
+    const place = screen.slice(screen.indexOf("  const placeBang = () => {"), screen.indexOf("  const sceneAt = "));
+    expect(place).toMatch(/if \(at && at\.x === x && at\.y === y\) return;\n\s+el\.style\.transform = /);
+    expect(place.match(/el\.hidden = /g)).toHaveLength(2);
+    expect(rule).toMatch(/@keyframes dt-bang-bob \{\n\s+to \{\n\s+translate: 0 -4px;/);
+    expect(screen).toMatch(/world\.draw\(now, sceneAt\(now\)\);\n\s+placeBang\(\);/);
   });
 
   it("the maze's line at the top has words while he arrives: who it is isn't said before he has shown himself", () => {

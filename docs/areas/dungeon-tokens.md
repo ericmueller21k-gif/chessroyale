@@ -80,10 +80,11 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   getting sucked in ... into both ... of his hands", then "something sort of like dark ... something about chess ... a dark line after
   that"). Santa (`C` in `maze.ts`) is the maze's boss (`MinionDef.boss`): he stands in front of the workshop's door, at Maia 1800, and
   sees two tiles down the path, so the stop rule ends your walk two tiles from him, where the blizzard is full. He never walks up.
-  His arrival plays where he stands (`DungeonTokens.tsx`, the `boss` animation in `sceneAt`): the maze's own "!" over him in the
-  whiteout; then his arms go out and two streams of snow wind into his mittens while the blizzard eases off in sixteen steps, so he
-  and the workshop behind him show. He isn't drawn at all before the streams start (`Scene.minions[].show`; `world.ts` draws the
-  "!" of one that isn't shown), and at full blow the fog ends nearer than his workshop stands, so the snow clearing is what
+  His arrival plays where he stands (`DungeonTokens.tsx`, the `boss` animation in `sceneAt`): the minions' "!" over him in the
+  whiteout, his as an element of the page over the blizzard's veil (`.dt-bang`, `placeBang`, `TokenWorld.bossBangZ`), because a
+  "!" drawn in the world sat under the veil's white and was near invisible; then his arms go out and two streams of snow wind into his mittens while the blizzard eases off in sixteen steps, so he
+  and the workshop behind him show. He isn't drawn at all before the streams start (`Scene.minions[].show`; `world.ts` draws a minion's
+  "!" when it isn't shown, and nothing of him), and at full blow the fog ends nearer than his workshop stands, so the snow clearing is what
   reveals both. The maze's line at the top says "Someone is standing in the snow ahead." until he has shown himself and "Santa
   Claus has been waiting at the end of this path." while he speaks (`MinionDef.notes`, `SANTA_ARRIVAL_NOTES`; drafts for Eric).
   After a pause he says his three lines (stage `intro`, a bubble over his head, each line for
@@ -226,7 +227,7 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
   tiles off, 17 past Holly, where the blizzard is full; nothing walks round him), his fight's result (a win ends the run, a loss costs
   a life), his two baked pictures against the sprite and the bake, his hands on his mittens, how the world and the screen draw him
   (made once; a frame makes nothing), the arrival's timing and his three lines.
-- `e2e/dungeon-santa-arrival.spec.ts` (phone and computer): the walk stops at (17, 42) with every flake showing, the "!", his arms out
+- `e2e/dungeon-santa-arrival.spec.ts` (phone and computer): the walk stops at (17, 42) with every flake showing, the "!" (over the veil at full strength, over his tile, in every frame of it), his arms out
   and the streams, the blizzard down as he speaks, his three lines in a bubble on screen (a tap and the clock both move on; the
   arrival is watched once a frame from inside the page, and tapped there, since the checks' machine draws the blizzard slowly), the
   boss's wipe into the match against Santa, and a resigned fight putting you back with the extra life spent.
