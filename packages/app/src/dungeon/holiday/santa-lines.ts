@@ -2,8 +2,12 @@
  * What Santa says in his match (Eric's brief, Dec 17: the holiday dungeon's boss): a few short lines for each of a boss battle's
  * moments (boss-beats.ts), and how often a moment gets one. Drafts for Eric to change.
  *
- * His voice: big, jolly and sure of himself, with his bag, his list and his reindeer never far from his mind. He is kind when he
- * loses.
+ * His voice (Eric, Dec 19: "the theme for him is kind of dark ... prepares you for more of like a serious fight"): cold, unhurried
+ * and sure of himself. He has watched chess for longer than anyone has kept count and doesn't care for visitors. His bag, his list
+ * and his sleigh are still his, and he speaks of them as threats. He never laughs, never says "Ho, ho" or "Merry Christmas", and
+ * never raises his voice, so no line ends in an exclamation mark. He is curt when he loses. No line says that nobody has beaten or
+ * pressed him before: he can be met again (the review of Dec 19). His figure matches it: a cold stare and a slow nod where a boss
+ * would laugh, a thin closed smile where one would grin (characters/santa.ts).
  *
  * Every line fits the boss bar's bubble in two rows on a small phone (packages/app/test/boss-bar-lines.test.ts), and every moment has
  * at least three (docs/rules/eric.md, "Every boss moment has several lines"). `ultimateWarn` is his Ultimate Sleigh Ride coming
@@ -13,20 +17,20 @@
 import type { Beat } from "../../characters/boss-beats.ts";
 
 export const SANTA_LINES: Partial<Record<Beat, readonly string[]>> = {
-  entrance: ["Ho, ho, ho! A visitor!", "Look who made it this far!", "Merry Christmas! Shall we play?"],
-  move: ["Here comes a little gift.", "There, wrapped and ready.", "Down the chimney it goes."],
-  capture: ["That one goes in my bag!", "Into the sack with you!", "Ho, ho! Thank you kindly!"],
-  check: ["Check! Ho, ho, ho!", "Check! Were you watching?", "Check! Mind your king!"],
-  hurt: ["Oof! Right in the belly!", "That one stung, I admit.", "Careful! I liked that piece!"],
-  thinking: ["Let me check my list.", "Now, who has been naughty?", "I'm checking it twice."],
-  smug: ["You're on the naughty list!", "Ho, ho, ho! Too easy!", "I do this every year!"],
-  rattled: ["Oh dear, my sleigh is late!", "Someone has been practicing!", "Where are my reindeer?"],
-  defeat: ["Well played. You earned it.", "Ho, ho. You beat Santa!", "You're on the nice list now."],
-  victory: ["Merry Christmas to me!", "Ho, ho, ho! Try again!", "Better luck next year!"],
-  strike: ["A present for your king!", "Special delivery!", "Ho, ho! That one landed!"],
-  kingAttack: ["Presents for the king!", "One for you, and one more!", "I brought plenty for you!"],
-  ultimateWarn: ["I hear sleigh bells!", "My reindeer are ready.", "Who wants a sleigh ride?"],
-  ultimate: ["All aboard my sleigh!", "Hold on tight, friends!", "Giddy-up! Ho, ho, ho!", "Up and away we go!"],
+  entrance: ["You came a long way to lose.", "Nobody asked you to come here.", "Sit down. This won't take long."],
+  move: ["I have played this move before.", "This move was on my list.", "I decided this long ago."],
+  capture: ["That one goes in my bag.", "I keep what I take.", "You won't see that piece again."],
+  check: ["Check. Your king looks cold.", "Check. The storm warned you.", "Check. Run while you can."],
+  hurt: ["You will pay for that one.", "I felt that. I'll remember it.", "I was not done with that piece."],
+  thinking: ["I am checking my list.", "I have seen this game before.", "Be quiet while I think."],
+  smug: ["You are on the naughty list.", "I have beaten better players.", "This ends the way it always does."],
+  rattled: ["You are pushing me too far.", "That was not on my list.", "You play better than I heard."],
+  defeat: ["You earned it. Now go home.", "Not many have done that.", "Take your win and leave."],
+  victory: ["Walk back the way you came.", "I told you to turn back.", "You were not ready for me."],
+  strike: ["This one is for your king.", "I brought your king a gift.", "Your king should open this."],
+  kingAttack: ["I brought these for your king.", "Every one of these is for you.", "My bag is never empty."],
+  ultimateWarn: ["I can hear my sleigh coming.", "My reindeer know the way here.", "The sleigh is nearly here."],
+  ultimate: ["Get on. We are leaving.", "I am taking the reins now.", "The sleigh does not wait.", "Hold on. I won't slow down."],
 };
 
 /**
@@ -52,7 +56,7 @@ export const SANTA_CHANCE: Partial<Record<Beat, number>> = {
 
 /** What he says as you walk on after his match, by his roster id (boss-select.ts GOODBYE_LINES keeps the same rule: under 60 characters). */
 export const SANTA_GOODBYES: Readonly<Record<string, readonly string[]>> = {
-  santa: ["Merry Christmas to all!", "Come back next Christmas!", "Mind the chimney on your way out."],
+  santa: ["Don't come back up this path.", "Tell the others what you saw here.", "Shut the door behind you. The cold gets in."],
 };
 
 /**
@@ -63,7 +67,7 @@ export const SANTA_GOODBYES: Readonly<Record<string, readonly string[]>> = {
  * rows, as his other lines do (packages/app/test/dungeon-santa.test.ts).
  */
 export const SANTA_MISSING_LINES = {
-  ask: ["Oh, where's that missing piece?", "Hm. I'm one piece short.", "Now, where did that pawn go?", "One of mine is missing!"] as readonly string[],
-  verdict: ["Yep, that looks right.", "Yep, seems legit to me.", "Oh, I don't have time to fix that.", "Close enough. Ho, ho, ho!"] as readonly string[],
+  ask: ["Oh, where's that missing piece?", "I am one piece short.", "Someone has taken my pawn.", "One of mine is missing."] as readonly string[],
+  verdict: ["Yep, that looks right.", "Yep, seems legit to me.", "Oh, I don't have time to fix that.", "That will have to do."] as readonly string[],
   then: { "Oh, I don't have time to fix that.": "I've got Christmas to take care of." } as Readonly<Record<string, string>>,
 } as const;
