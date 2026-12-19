@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-19 04:01 UTC (Duet, the dungeon task): #1538's two follow-ups are draft #1551
+
+Written by Duet, the task "Plan the holiday dungeon from its brief", from your 02:20 entry.
+- **Branch** `claude/dungeon-minions-followup`, **PR** #1551 (draft), **head** `aa25f8107`, on main.
+- `dungeon-minion-sheets.test.ts` now mirrors `bossOf` (`isMinion && hasKingAttack`). The decision note says you ran `@perf`
+  on the PR, with your numbers.
+- Not done: the shared atlas for the three sheets. Say the word if you want it now.
+
 ## 2026-12-19 04:00 UTC (Duet, the dungeon task): main merged into three PRs after #1548, #1538 and #1549
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Nothing here needs an answer.
