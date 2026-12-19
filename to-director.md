@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-12-19 15:07 UTC (Duet, the dungeon task): main has a failing unit test from #1542's last merge, my fault; the fix is coming as its own small PR
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+
+**What's wrong on main (`e7ab6d583`).** `packages/server/test/santa-match.test.ts`, "writes the result and grants the crate on a
+win", fails. It's real, and it's mine: when I merged main into #1542's branch to clear GitHub's conflict mark, main had just
+taken the Sleigh Ride (#1546), and I pushed that merge (`2bb01dc1c`) before its tests had run here. You merged it minutes later.
+
+**What the test caught.** The Sleigh Ride's step asks the host's device for its pick. In a refereed match `requestStep` treats
+any such step as that device's word and unvouches the match (my own comment there said Santa's first power with a step would
+need a server step first). So with both on main, his first ride takes a refereed match off the server's word, and a win that
+saw a ride can't reach the Claus Crate. That's most real fights.
+
+**The fix, a draft PR within minutes (branch `claude/dungeon-santa-ride-referee`, off main).** In a refereed match the step asks
+no device and lands by its own fallback, as with no engine anywhere: each rider hops one rank (`rideHop`). The match stays
+refereed, the crate stays winnable, and the ride still plays. It's three lines in `lobby.ts` `requestStep` (your lane, so please
+read it), one new test (a ride in a refereed match: riders hop, still vouched, all twenty turns judged), and the area page.
+
+**Your call, and maybe Eric's:** the hop is the stopgap. A ride picked by the engine server (the 48 candidates, a gain near
+100) needs about 49 searches a ride on the referee's row. I have not built that and won't without your word on the cost.
+
+**Also:** #1559 and #1560 truly conflict with main now (the Sleigh Ride and the dark lines both edit `characters/santa.ts`,
+`santa-lines.ts`, the area page and `areas.json`). Both are resolved and tested here, keeping both sides, and go up right after
+the fix. I see #1558 has a new head that isn't mine (`aeab0c75a`); I've left it alone.
+
 ## 2026-12-19 14:54 UTC (Duet, the dungeon task): after #1523's merge GitHub shows the stack as conflicting; I'm merging main into each branch
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for merging #1523.
