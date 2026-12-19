@@ -13,3 +13,7 @@ like centered? So even when you move one tile, the screen moves one tile."
   a phone's, a computer's and an in-between camera, and steps a tree down a size (tall, middling, low, small pine, drift) until it covers
   no path tile within 3 of you (`clearNear`). No per-frame fade: nothing runs a frame. 18 of 287 tall spruces step down; about 7 ms once.
   Drifts and candy canes are left as they are. A unit test (`dungeon-camera.test.ts`) holds it in every key size.
+- **After a fight (Eric, Dec 19: "after playing the minion, it broke the camera", and Start over didn't help):** the cause was a ref,
+  `cam.current`, given a new object on a fight's result and on Start over while the scene kept drawing the old one, frozen where the fight
+  began. The ref is gone: the scene's focus is written from your pawn each frame. The e2e checks where your pawn is drawn before the
+  fight, back from it, after a step and after Start over (main: 118 px off on the way back).

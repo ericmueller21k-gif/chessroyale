@@ -162,6 +162,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   slide about 22 px apart; a computer sees wider. Fog ends the view (`fogNear` to `fogFar` tiles), the woods fading into a misty sky.
   There's no zoom. A tap within 26 px of a glowing tile's middle takes it (`TAP_SLACK`). The minion's walk-up, Santa's arrival and the
   blizzard don't move the camera: you stand still through them, so it holds still.
+  The focus is the scene's own (`Scene.cam`), written from you each frame: no ref beside it. Until Dec 19 a ref replaced on a fight's
+  result or Start over left the scene drawing the old object, and the camera stayed where the fight began (Eric: "after playing the
+  minion, it broke the camera").
 - **The big map** (`BigMap.tsx`, Eric, Dec 19: "tap mini map to see where you've already been"): the minimap is a button; a tap opens
   the maze over the screen with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
   as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
@@ -229,7 +232,8 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
   the pawn's two-step (two from the start; one east after the rook moved east), the little knight at (14, 7) picked up (lit next), the
   pawn staying picked through two moves, the big
   map (on screen, Close 44 px, drawn once, a tap closes it and picks nothing, the minimap unmoved, the trail's count),
-  Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back. Since Dec 19 it also
+  Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back. Your pawn is drawn at the same spot on the screen before the fight, back from it, after a step and after Start over
+  (Dec 19: on main it was 118 px off on the way back). Since Dec 19 it also
   checks that a lit tile's middle and a point near its corner both turn gold, that your plain pawn hops mid-step at the town's size, that
   the maze's theme is carried through Jingle's fight and back with no restart (the music log), and, on `?ride=riding-chirp`, that the
   ride's move frames cycle as you walk up the path, seen from behind (with `?allpieces`, so the rook can be used). Jingle's fight starts with no card under the wipe, and every frame
@@ -268,6 +272,8 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
 - A screen that hands over to another through async work (the maze into a battle, Dec 19) must stay until the next is set, or the app
   draws whatever is under it for a moment (Eric saw home). Cover the change and check every frame through it, both ways.
 
+- The frame loop's camera is the scene's own, written each frame: a ref given a new object (`cam.current = {...}`) on a fight's result
+  left the scene drawing the old one (Dec 19). Test where the pawn is drawn, not the camera's state.
 - A frame's time (`requestAnimationFrame`'s) can come a hair before a tap's `performance.now()`: an animation's progress is clamped at 0.
 - With the camera locked close, a phone shows about four tiles to each side: a room's far tiles glow off screen, and a slide across a
   whole room takes two moves on a phone. Easing the camera toward the lit tiles (Dec 18) put Eric's pawn half under the tray and let
