@@ -1,18 +1,18 @@
-# Boards in the locker, tradable crate boards and the Christmas Board (Dec 19, 2026)
+# Boards in the locker, Santa's Board and the winter boards (Dec 19, 2026)
 
-**Eric:** "make it so chessboards are tradable ... a Christmas, like a red and green, with possibly even tiny lights ... a 5% chance ...
-remove it from the settings and put it in your locker ... this Santa one would be an example of a tradable one."
+**Eric:** "make it so chessboards are tradable ... put it in your locker ... this Santa one would be an example of a tradable one." Then:
+"Cranberry, Snow, and let's call the softer version ... come up with a similar kind of name. And then the main one, you can just call it
+Santa's board ... The other 3 come from the board shop ... after you beat Santa, those 3 boards become available ... it says ...
+complete winter dungeon to unlock."
 
-**Built.** Settings' board list is now the locker's Boards tab. The free three and the keeper's boards say "Not tradeable". The
-Christmas Board is a Mythic crate item framed in Christmas lights.
-
-**Claus Crate odds:** Santa's Sleigh 10, Christmas Board 5, a Mythic 20, a Legendary 65. The board comes only from the Claus Crate.
-Eric: "The board is going to be very rare. There would be very few of them. That's the idea."
+**Built.** The board list is the locker's Boards tab. Santa's Board is a Mythic, tradable crate board, the Claus Crate's 5%. The keeper
+sells Peppermint, Snow and Cranberry, in the same lights, once you've beaten Santa.
 
 **Calls made.**
-- The shop's `board` row can name a crate board's copy, so one board is on at a time and no look others see carries it.
-- Eric picks from four color pairs (`CHRISTMAS_BOARD.palette`, "A" until then).
-- A few bulbs dim now and then (Eric: "how Christmas tree lights flicker randomly"): opacity only, off under reduced motion, measured free.
-- The Claus Crate stays locked except the board (`TRADES.lockedCratesExcept`); its row and page say "Only the Christmas Board can be traded".
-- A farm of accounts could pool these boards. The trade holds limit it: each account needs an email, a three-day-old sign-in and a week
-  since a new way in, and a traded board waits a week to trade again.
+- Peppermint is our name for the softer pair. The three keep the colors and lights Eric saw and come last in the keeper's list.
+- They cost a basic board's price and never trade, like every keeper's board.
+- Beating Santa means the account's Claus Crate was granted (`clausCrateWon`), so no new table. A held win unlocks them once released; an
+  admin's test win never does. The profile sends one boolean, `beatSanta`.
+- The line names the dungeon: "Complete the Holiday Dungeon to unlock". Those rows are set tighter to keep every row's height.
+- Santa's Board keeps its item id `christmas-board`.
+- Trade holds limit a farm of accounts pooling Santa's Boards.

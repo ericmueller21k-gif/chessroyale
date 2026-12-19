@@ -177,11 +177,14 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   await expect(row("gold-board").locator(".bk-line")).toHaveText("Reach Gold to buy");
   await expect(row("gold-board").locator(".bk-act")).toBeDisabled();
   await expect(row("walnut").locator(".bk-act")).toHaveText(String(SHOP.boards.basic));
-  // The winter boards (Dec 19), Santa not beaten: greyed with how to unlock them, their price shown but not tappable.
+  // The winter boards (Dec 19), Santa not beaten: greyed with how to unlock them, their price shown but not tappable, each row as tall
+  // as every other (its line takes two lines), so nothing moves when they unlock.
+  const tall = async (id: string) => Math.round((await row(id).boundingBox())!.height);
   for (const id of ["peppermint", "snow", "cranberry"]) {
     await expect(row(id)).toHaveAttribute("data-state", "dungeon");
     await expect(row(id).locator(".bk-line")).toHaveText("Complete the Holiday Dungeon to unlock");
     await expect(row(id).locator(".bk-act")).toBeDisabled();
+    expect(await tall(id)).toBe(await tall("walnut"));
   }
   // The card keeps its size whatever shows in it.
   const size = async () => (await keeper.boundingBox())!;

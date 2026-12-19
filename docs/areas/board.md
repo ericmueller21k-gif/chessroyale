@@ -69,12 +69,13 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): Classic (the board as it always
   was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device (`brc.boardColors`; `boardColors()` in `prefs.ts`, never
   sent anywhere, other players see their own). A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
-  crate board (Dec 19: the Christmas Board, core `CRATE_BOARDS`), is saved on your account and wins over it (`setAccountBoard`, from
-  `account.ts accountBoardColors`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A crate board's frame is its own picture
-  (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the Christmas Board's lights), and it may
+  crate board (Dec 19: Santa's Board, core `CRATE_BOARDS`), is saved on your account and wins over it (`setAccountBoard`, from
+  `account.ts accountBoardColors`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
+  and the keeper's three winter boards since Dec 19: core `WINTER_BOARDS`, Peppermint, Snow and Cranberry, unlocked by beating Santa: shop.md)
+  draws that picture (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the lights), and it may
   be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; its top and bottom
   keep the usual room, since a line of text sits just above the board: e2e `board-colors.spec.ts` checks the frame stays below it). The
-  Christmas Board's twinkle lies over its frame in `.hb-container::after` and `.hb::after` (`--sq-twinkle`, `--sq-twinkle-a`, `-b`; none on
+  lights' twinkle lies over their frame in `.hb-container::after` and `.hb::after` (`--sq-twinkle`, `--sq-twinkle-a`, `-b`; none on
   every other board; shop.md). The edge widths (`--edge-w`, `--edge-side`) are set on `.hb` so the frame and the twinkle share them. Every board sets all its frame's variables, so
   none takes another's from the page around it. `<html data-board-colors>` carries it (set at start-up, `main.tsx`, and by
   every pick), and `styles.css`, "Board colors", turns it into `--sq-*` variables: the squares (`--sq-dark` is the

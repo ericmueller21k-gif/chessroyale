@@ -99,6 +99,15 @@
 .bk-line.bk-dungeon {
   color: #e8c36a;
 }
+/* (A winter board's line, "Complete the Holiday Dungeon to unlock", takes two lines in the list: set a little tighter, its name too, so its
+   row keeps every other row's height, locked or not. Dec 19.) */
+.bk-dungeon .bk-text {
+  gap: 0;
+}
+.bk-dungeon .bk-text strong,
+.bk-dungeon .bk-text .bk-line {
+  line-height: 1.1;
+}
 .bk-worn .bk-line,
 .bk-line.bk-worn {
   color: #8fd19e;
