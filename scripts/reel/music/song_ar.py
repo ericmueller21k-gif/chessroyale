@@ -14,31 +14,31 @@ So this plan is his to give (SOUNDS.md: his own played material, and his own pla
     the plan's chords under them (C, A minor, E minor, A minor, F, D minor, all with their sevenths and ninths, two
     bars each; D minor and E minor to turn round), its pad voicings, its bass notes, its five sections of 48 bars at
     136, A natural minor.
-  - The lead is a horsehead fiddle (the plan's matouqin; morin khuur), bowed: computed here, not sampled (the plan
-    allows either; Eric wants the instruments our own: Dec 3). The first one was a violin's overtones at the plan's
-    octave and he threw it out ("the fiddle is shit. It was supposed to be ... MATOUQUIN"). This one (khuur_stroke)
-    is built to a real one's measurements: its box's humps and how dark it is, three strands to a string, slides,
-    wide vibrato, the bow turning, the hair's rasp; and by default it plays his tune an octave under the plan's
-    notes, where the instrument sings (`voice`; his to pick, from clips). In the hook, two of them an octave apart.
+  - The lead is the music box (Santa's song's): Eric's pick, Dec 18. The plan's lead was a horsehead fiddle (matouqin,
+    morin khuur). The first computed one was a violin's overtones at the plan's octave and he threw it out ("the
+    fiddle is shit"); a second was built to a real one's measurements (khuur_stroke; `voice` "low", "written" or
+    "drone": still here, never judged). Then he asked for the first version with "a toy piano box instrument" in the
+    fiddle's place "wherever it's all playing", heard a toy piano and a music box, and said "music box". It plays at
+    the plan's octave; in the hook, two an octave apart, as the fiddles were. Every other voice is the first version's.
   - The backing is Santa's song's cold (song_aq.py: the glass pad, the bass whose filter snaps shut, the breakbeat
     with its snare in a hall, sonar bells, the breakdown's clangs, wind and low pulses), turned down to walk to: a
     softer kit, no fills to speak of, no crash, no fast arpeggio (the plan: "DO NOT spam fast climbing arpeggios").
 What is mine ("add your own flavor"): the 48 bars are played twice, since a walk through the dungeon is long and his
 themes run about 2:45; the second time the silver bells of Santa's song (his "silver bells in a bit") have his first
-phrase alone over the pad before the fiddle comes back, answer the fiddle where it rests, ring on the hook's notes
+phrase alone over the pad before the music box comes back, answer it where it rests, ring on the hook's notes
 and take the plan's four-note answer; a cello holds long notes under the tune; sleigh bells are the shaker, quietly.
 
   0:00  the pad, a low cello, a soft beat, two sonar bells; the pulsing bass from 0:07
-  0:14  his tune on the fiddle: three phrases; the bell answers with four notes (0:35)
-  0:42  his hook, two fiddles an octave apart; then his first phrase the same way
-  0:56  the cavern: low pulses, clangs in echo, wind, the fiddle and a cello holding A and E; a soft fill
+  0:14  his tune on the music box: three phrases; the bell answers with four notes (0:35)
+  0:42  his hook, two music boxes an octave apart; then his first phrase the same way
+  0:56  the cavern: low pulses, clangs in echo, wind, two cellos holding A and E; a soft fill
   1:10  his third phrase and the hook again, bells over them; it turns on E minor
   1:25  the second time round: silver bells with his first phrase, alone over the pad
   1:39  the tune again, silver bells answering in its rests, a cello under it
   2:07  the hook, silver bells ringing on its notes
   2:21  the cavern
   2:35  the last phrases; E minor, and round to the top
-  python3 song_ar.py <out.wav>
+  python3 song_ar.py <out.wav> [box | toy | low | written | drone]
 """
 import sys
 
@@ -170,12 +170,11 @@ def khuur_stroke(x, run, seed=0, drone=None):
     return (w + RASP * hair * (1 + 2.5 * scratch)) * amp * ends * (1 + wander(2.5, 0.05))
 
 
-def render(voice: str = "low") -> np.ndarray:
-    """The song (stereo, at the mix's own level). `voice`: who has the tune. The horsehead fiddle: "low", an octave
-    under where the plan writes it, which is where the instrument sings; "written", the plan's octave; "drone", low,
-    with its open A string sounding under the tune. Or, at the plan's octave, a struck voice in the fiddle's place
-    wherever it plays (Eric, Dec 18: "swap that with a toy piano box instrument"): "toy", Santa's song's toy piano;
-    "box", the music box."""
+def render(voice: str = "box") -> np.ndarray:
+    """The song (stereo, at the mix's own level). `voice`: who has the tune. "box": the music box (Eric's pick), at
+    the plan's octave, in the fiddle's place wherever it played; "toy": Santa's song's toy piano, the same way. Or the
+    horsehead fiddle: "low", an octave under where the plan writes it, which is where the instrument sings;
+    "written", the plan's octave; "drone", low, with its open A string sounding under the tune."""
     x = Mix(SECS, BEATS, os=2, seed=1219)
     down = -12 if voice in ("low", "drone") else 0
     open_a = 57 if voice == "drone" else None
@@ -475,7 +474,7 @@ def render(voice: str = "low") -> np.ndarray:
     return x.mixdown(levels, lowpass=9500, room=0.2, room_s=2.2)
 
 
-def main(out: str, voice: str = "low") -> None:
+def main(out: str, voice: str = "box") -> None:
     write_wav(out, render(voice))
 
 

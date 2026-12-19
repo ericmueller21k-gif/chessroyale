@@ -1170,7 +1170,7 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     Duet, so it passed the files there to go into Santa's own PR (128 kbps, the `santa` entry in themes.json), and
     will check they are in when that PR comes up. The dungeon's walking music is to be handed over the same way.
 
-## The Holiday Dungeon's walking music (Dec 18): two versions sent, no verdict yet
+## The Holiday Dungeon's walking music (Dec 18): version A with a music box lead picked (Dec 19); not yet approved for the game
 
 - **The brief.** Eric played a tune on a piano, sent the recordings to another assistant and sent its write-up:
   "CRITICAL INSTRUCTION: This track is built directly on the user's ORIGINAL composition transcribed from their live
@@ -1237,6 +1237,10 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     86 dB under the music. (The first try did not: the lead's hall drew a different amount from the shared dice, so
     every later hall changed and the cello's held notes dropped 1.3 dB. The lead's hall has its own dice now. Rule:
     when one voice is swapped, check a passage without it against the old file before sending.)
-  - The file's default is still the rebuilt fiddle, an octave down, until he picks; the three fiddle clips are unanswered.
+  - **Picked (Dec 19): "music box."** It is `song_ar.py`'s default now (the render is the file the sample was cut
+    from, sample for sample); the full 2:49 sent. -16.0 LUFS, peak -1.5 dBFS, loop point clean (0.019 across the joint
+    against 0.074 beside it). The fiddle voices stay in the file as options; the three fiddle clips were never judged.
+    Liked: a struck voice of Santa's theme for his tune rather than a bowed one. Still his to say: whether this is
+    the dungeon's walking music (version B, the bells, is unjudged too), and then the handover.
 - **Not done until he picks:** the handover. The director asked for the dungeon's music "the same way" as Santa's; the
   id for it is the director's to give.
