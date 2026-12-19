@@ -38,3 +38,12 @@ How it was made: the sleigh, the reindeer and Santa's seated pose are code in th
 painter; the sheet is put together with Pillow, with the game's own pieces. The reins and the traces are lines drawn on the sheet;
 the built ride draws them once into the rig's own picture. The landing squares on the sheet are picked by hand; in the game the
 engine picks them, inside the plan's band.
+
+## 11. The last stretch and the workshop (Santa's arrival, step 1; Dec 19)
+
+`11-santa-last-stretch.png`: the maze's north end as the map has it, and Santa's workshop as the maze paints it. The 17 rows above the
+blue line are the last stretch: the screen builds them only once Holly is beaten. From Holly the path runs straight north for 20 tiles
+to the goal at the workshop's door.
+
+How it was made: the map is drawn from `maze.ts`'s own rows, a square a tile. The workshop is painted by the game's own painter
+(`dungeon-tokens/art.ts` `workshop`), enlarged eight times. It is not a screenshot: there is no browser on this machine.
