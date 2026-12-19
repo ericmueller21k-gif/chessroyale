@@ -32,7 +32,7 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
 `hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. Today App.tsx is the host:
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
-result's "Back to the dungeon" (also Leave and "again") hands `result` back. Back from a fight (a `result` for the fight waiting), the maze
+result's "Back to the dungeon" (its only button: no Play again, Eric, Dec 19; also Leave) hands `result` back. Back from a fight (a `result` for the fight waiting), the maze
 opens under black (`.dt-cover`), which fades off over `DUNGEON_TOKENS.coverOutMs` once the world has drawn its first frame
 (`data-drawn="1"` on `.dt-root`). A fight waiting as the maze opens with no result for it (the page loaded again) starts again once drawn.
 Chess Town's west gate is the second way in (its card's Enter, `docs/areas/dungeon-gate.md`): from there `onLeave` puts you back in the
@@ -169,7 +169,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   under it takes a tap. One canvas, drawn as it opens and again only if the run or the window's size changes.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
   framed on you, stopping at the maze's edges (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
-  within 4 of every tile you walk are revealed. It paints only after a move, and only the tiles that changed; never in the frame loop.
+  within 1 of every tile you walk are revealed (`DUNGEON_TOKENS.reveal`; 4 until Dec 19, which showed side paths never reached). It paints only after a move, and only the tiles that changed; never in the frame loop.
 - **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`; Dec 18: it drops a sprite past the fog and draws a `solid` one with no alpha test) with the maze as a world (the forest's shaded floor,
   path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
   marks. The minions are the town's sizes. Nothing is made a frame.

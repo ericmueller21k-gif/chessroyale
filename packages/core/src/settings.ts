@@ -9119,8 +9119,11 @@ export const DUNGEON_TOKENS = {
    * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)
    */
   woods: 2,
-  /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
-  reveal: 4,
+  /**
+   * Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). 1 since Dec 19 (Eric:
+   * "the mini map is also showing me where I haven't been yet"): 4 showed side paths and pickups you never reached.
+   */
+  reveal: 1,
   /**
    * The roll (Eric, Dec 19: "after each move. You are randomly given only one special piece to choose from ... the math is random from the
    * other pieces, not based on how many you have total"): after every move one of these is lit, by weight, whatever tokens you hold;
