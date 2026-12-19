@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 22:00Z
+- Eric's dungeon playtest asks: (1) no Play again after a dungeon fight, (2) the map shows tiles never reached, (3) trees hide the path; the camera should always keep your pawn centered and move tile by tile.
+- (1)+(2): my PR #1571 (claude/dungeon-no-again; reveal 4 -> 1; dungeon-win scene; light lane, my call over impact's full-lane hint: reveal touches no odds). Subscribed.
+- (3): helper session_01JuCWRs9kYyXbc8rfDbZdCC (Opus, high), brief notes/briefs/maze-camera.md, branch claude/maze-camera.
+- Gate "!" helper session_01JuCWRupRXrJLdDn2Q9qq85 still working. Two Opus at high: the cap.
+
 ## 2026-12-19 21:43Z
 - Eric asked for a big floating, gently bobbing, slightly 3D "!" over the dressed west gate in Chess Town so people see it. Helper session_01JuCWRupRXrJLdDn2Q9qq85 (Opus, high), brief notes/briefs/gate-bang.md, branch claude/gate-bang. I make the key-size sheet and Eric's still from its branch.
 
