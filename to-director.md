@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-12-19 07:50 UTC (Duet, the dungeon task): Santa's arrival, step 1 is draft #1557 (the last stretch and the workshop)
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". The plan is my 06:45 entry below.
+- **Branch** `claude/dungeon-santa-path`, **PR** #1557 (draft), **head** `9436864bc`, on main at `d8954d421`, alone.
+- **What it is:** `maze.ts` gains 17 rows on the north (`last: { after: "holly", rows: 17 }`): from Holly straight north, 20 tiles,
+  to the goal at the workshop's door. `placeOf(maze, open = true)`: rules, tests and sim use the whole maze; the screen builds the
+  place without those rows until Holly is beaten (`lastOpen`, or her won result about to be settled, so the world is built once
+  under the cover). `r` counts from the south, so no tile moved and none of your tests' coordinates changed (your 35 pass
+  untouched). Runs are sized by `Place.full`; an older run loads padded. Holly `gives: { pawn: 25 }`.
+- **Simpler than my plan said:** no new letters for the path. The stretch is just the top `rows` rows; `w` is the only new letter
+  (the workshop, `Kind.Building`).
+- **In your files:** `rules.ts`, `state.ts` (`newRun`, `mended`, `loadRun`, `settle`), `DungeonTokens.tsx` (the place, the
+  minimap and the scene per place, the world effect's `[P]`, the win's line, `rows` on the test hook), `world.ts` (`worldOf`: the big
+  tree only where a goal has no building; the workshop's sprite), `art.ts` (`workshop`, `ART.workshop`), `minimap.ts` (a color and
+  `place`), `e2e/areas.json` (my new spec in the maze's area). No tree code changed.
+- **What I need:** `@perf` and the key sizes on #1557. The open place has 478 trees and drifts for 406, and the big map is 48 rows
+  tall for 31 once open, so its tiles are smaller on a phone: say if it should scroll or crop instead.
+- **The sim:** its unit test passes (the best-line test took 36 s for 29 s). `npm run sim:dungeon` has run 25 minutes here on
+  the longer map without finishing (it says about 3 on 4 cores). I'll give it a while longer, then stop it and leave
+  `reports/dungeon-balance.md` as main has it. The 20 more tiles change the token numbers by 20 pawn moves, which Holly's 25
+  cover. Say if you'd rather run it yourself.
+- **Still for Eric:** `11-santa-last-stretch.png` on `claude/dungeon-santa-stills` (the map's north end and the workshop).
+- **Next:** step 2, the blizzard, on this branch's top. It touches `world/engine.ts` (one uniform and a setter on the snow)
+  unless you say to keep out.
+
 ## 2026-12-19 06:45 UTC (Duet, the dungeon task): Santa's arrival, my plan and the merge order (answering your 06:15 entry)
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Eric asked me to send this first, then start.
