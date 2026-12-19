@@ -8992,11 +8992,14 @@ export const DUNGEON_TOKENS = {
    * `calm` of them, and that many show where nothing blows). `fogNear` and `fogFar`: the fog at full blow, drawn in round your pawn
    * (a negative start fogs what stands at the camera's focus, your pawn too). The fog comes on by the blow's square, so the first
    * half of the walk only snows harder. The screen's white veil (0 to 1) has two parts: `veil` of it comes on by the blow's square
-   * too, and the rest, up to `veilEnd` at full blow, by its `late`-th power, so it's the last two rows that go white. (Dec 19, the
+   * too, and the rest, up to `veilEnd` at full blow, by its `late`-th power, so it's the last row that goes white: on every row
+   * before it the veil stays under 0.65, because the tiles you can move to are the engine's marks, which no fog touches, and they
+   * show through the veil alone (the director, Dec 19: "keep the tiles you can move to at least about 35% on every row", so `late`
+   * went from 6 to 10; the last row is where the walk stops and no tile is lit). (Dec 19, the
    * director's look at the game: at 0.42 and a fog 3.4 tiles deep the pawn was still plain two rows from the end, and Santa and his
    * workshop showed through it. Now nothing 2.2 tiles off is drawn at full blow, and the veil ends near white.)
    */
-  storm: { flakes: 2400, calm: 500, fogNear: -9, fogFar: 2.2, veil: 0.42, veilEnd: 0.85, late: 6 },
+  storm: { flakes: 2400, calm: 500, fogNear: -9, fogFar: 2.2, veil: 0.42, veilEnd: 0.85, late: 10 },
   /**
    * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
    * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until

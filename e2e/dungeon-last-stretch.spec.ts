@@ -55,7 +55,7 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
   expect((await state(page)).flakes).toBe(690);
   const veil = page.locator(".dt-storm");
   await expect(veil).toHaveCount(1);
-  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42 * 0.1 ** 2 + 0.43 * 0.1 ** 6, 5);
+  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42 * 0.1 ** 2 + 0.43 * 0.1 ** 10, 5);
 
   // North up the stretch, three tiles a move, to the goal at the workshop's door.
   for (const r of [30, 33, 36]) {
