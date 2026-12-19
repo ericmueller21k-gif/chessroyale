@@ -10,9 +10,9 @@ import { Kind, kindAt, isGoal, same, type Place, type Tile } from "./rules.ts";
 import { keyOf, type Run } from "./state.ts";
 
 /** Unseen tiles: dark. Seen ones: light paths on dark woods, so the way reads at a glance; you a bright dot. */
-const FOG = "#1b2230";
-const YOU = "#22e0ff";
-const COLOR: Record<Kind, string> = { [Kind.Wall]: "#2c5236", [Kind.Path]: "#f3e6cc", [Kind.Snowbank]: "#ffffff", [Kind.Fence]: "#a5743f", [Kind.Ice]: "#a9dcf7" };
+export const FOG = "#1b2230";
+export const YOU = "#22e0ff";
+export const COLOR: Record<Kind, string> = { [Kind.Wall]: "#2c5236", [Kind.Path]: "#f3e6cc", [Kind.Snowbank]: "#ffffff", [Kind.Fence]: "#a5743f", [Kind.Ice]: "#a9dcf7" };
 
 /** Tiles across the minimap's window, centered on you. */
 export const MAP_SPAN = 9;

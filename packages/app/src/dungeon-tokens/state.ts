@@ -4,7 +4,7 @@
  */
 import { hasKingAttack } from "@chessroyale/chess";
 import { DUNGEON_TOKENS, bossDef, isMinion } from "@chessroyale/core";
-import { isGoal, same, type MinionDef, type Piece, type Place, type Tile } from "./rules.ts";
+import { DIRS, isGoal, same, type Dir, type MinionDef, type Piece, type Place, type Tile } from "./rules.ts";
 
 /**
  * The boss a minion's fight is played against: its kind's roster id (`MinionDef.sheet`), once that kind is a minion on the roster
@@ -26,6 +26,8 @@ export interface Fight {
   from: Tile;
   at: Tile;
   piece: Piece;
+  /** The way the move's last step went: your last move's way once the fight is won (the pawn's two-step, `Run.last`). */
+  dir?: Dir | null;
 }
 export interface Run {
   at: Tile;
@@ -42,6 +44,10 @@ export interface Run {
   seen: string;
   /** You reached the goal. */
   done: boolean;
+  /** The tiles you've walked, one character a tile as `seen` ("1" walked): your trail on the big map (BigMap.tsx). */
+  trail: string;
+  /** The way your last move's last step went (rules.ts `lastDirOf`): the pawn can't go two tiles that way. Null: no move yet. */
+  last: Dir | null;
 }
 
 /** What a present held. */
@@ -50,7 +56,23 @@ export type Prize = { kind: "tokens"; piece: Token; n: number } | { kind: "coal"
 export const keyOf = (t: Tile) => `${t.c},${t.r}`;
 
 export function newRun(p: Place): Run {
-  return reveal({ at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.d), done: false }, p, p.start);
+  const fresh: Run = { at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.d), done: false, trail: "0".repeat(p.w * p.d), last: null };
+  return tread(reveal(fresh, p, p.start), p, [p.start]);
+}
+/**
+ * A kept run's newer fields made safe: a run kept before the trail and the last move's way (Dec 19) starts its trail where you stand and
+ * has no last way.
+ */
+function mended(r: Run, p: Place): Run {
+  const trail = typeof r.trail === "string" && r.trail.length === p.w * p.d && /^[01]*$/.test(r.trail) ? r.trail : "0".repeat(p.w * p.d);
+  const last = DIRS.includes(r.last as Dir) ? r.last : null;
+  return tread({ ...r, trail, last }, p, [r.at]);
+}
+/** The run with the tiles in `tiles` marked walked on its trail. */
+export function tread(r: Run, p: Place, tiles: readonly Tile[]): Run {
+  let trail: string[] | null = null;
+  for (const t of tiles) if (t.c >= 0 && t.r >= 0 && t.c < p.w && t.r < p.d && r.trail[t.r * p.w + t.c] !== "1") (trail ??= r.trail.split(""))[t.r * p.w + t.c] = "1";
+  return trail ? { ...r, trail: trail.join("") } : r;
 }
 
 const storeKey = (p: Place) => `hunchess.tokenMaze.${p.maze.id}.v1`;
@@ -60,7 +82,7 @@ export function loadRun(p: Place): Run {
     if (raw) {
       const r = JSON.parse(raw) as Run;
       // (The tiles round where you stand are always seen.)
-      if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal({ ...newRun(p), ...r }, p, r.at);
+      if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal(mended({ ...newRun(p), ...r }, p), p, r.at);
     }
   } catch {
     /* No storage, or a damaged entry: a new run. */
@@ -101,14 +123,15 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
 }
 
 /**
- * A fight's result. A win leaves you where the move stopped, the minion beaten. A loss (or a draw, or leaving) costs a life: you're back
- * where the move started, the token given back. With no life left the run starts over (Eric: "If you lose, you lose the whole challenge.
- * Actually let's add one extra life"). `over`: it did.
+ * A fight's result. A win leaves you where the move stopped, the minion beaten, and the move's way your last (`Fight.dir`). A loss (or a
+ * draw, or leaving) costs a life: you're back where the move started, the token given back, and your last way as it was before the move.
+ * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life"). `over`: it
+ * did.
  */
 export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolean } {
   const f = r.fight;
   if (!f) return { run: r, over: false };
-  if (won) return { run: { ...r, at: { ...f.at }, beaten: r.beaten.includes(f.minion) ? r.beaten : [...r.beaten, f.minion], fight: null }, over: false };
+  if (won) return { run: { ...r, at: { ...f.at }, beaten: r.beaten.includes(f.minion) ? r.beaten : [...r.beaten, f.minion], fight: null, last: f.dir ?? r.last }, over: false };
   if (r.lives <= 0) return { run: newRun(p), over: true };
   return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), lives: r.lives - 1, fight: null }, over: false };
 }

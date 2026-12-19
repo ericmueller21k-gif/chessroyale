@@ -17,6 +17,19 @@ export interface Tile {
 }
 export type Dir = "N" | "E" | "S" | "W";
 const STEP: Record<Dir, readonly [number, number]> = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
+export const DIRS: readonly Dir[] = ["N", "E", "S", "W"];
+/** The way one four-way step from `a` to `b` goes (null: no step, or not one of the four ways). */
+export function dirOf(a: Tile, b: Tile): Dir | null {
+  return DIRS.find((d) => b.c - a.c === STEP[d][0] && b.r - a.r === STEP[d][1]) ?? null;
+}
+/**
+ * A move's direction for the pawn's two-step (Eric, Dec 19): the way its last step went, from `from` along `walk` (the tiles walked,
+ * `walkOf`'s). A diagonal or a knight counts its last step's way. Null: nothing was walked.
+ */
+export function lastDirOf(from: Tile, walk: readonly Tile[]): Dir | null {
+  if (!walk.length) return null;
+  return dirOf(walk.length > 1 ? walk[walk.length - 2]! : from, walk[walk.length - 1]!);
+}
 
 /**
  * A maze's tile kinds. Walls are the woods round the paths; a snowbank and a fence stand on the path and block it like a wall (Eric:
@@ -156,11 +169,13 @@ function knightWalk(p: Place, b: Board, from: Tile, dc: number, dr: number): Til
 
 /**
  * The tiles `piece` can move to from `from`, the nearest first along each way. A pawn steps one tile up the screen (north) or sideways,
- * never down (back, as a chess pawn never goes back); a king one tile any way, and it's never used up; a knight to the end of an L it
- * can walk; a rook, bishop or queen slides until a wall, an obstacle or a minion stops it. A diagonal step needs one of its two corners
- * open, as your pawn walks it as a staircase.
+ * never down (back, as a chess pawn never goes back), or two in a straight line in any of those ways but `last`, the way your last move
+ * went (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just move in"; null, no move yet: two every way); both
+ * tiles must be open, so it never jumps anything. A king one tile any way, and it's never used up; a knight to the end of an L it can
+ * walk; a rook, bishop or queen slides until a wall, an obstacle or a minion stops it. A diagonal step needs one of its two corners open,
+ * as your pawn walks it as a staircase.
  */
-export function reachable(piece: Piece, from: Tile, p: Place, b: Board): Tile[] {
+export function reachable(piece: Piece, from: Tile, p: Place, b: Board, last: Dir | null = null): Tile[] {
   const out: Tile[] = [];
   const sl = slides(piece);
   if (sl) {
@@ -179,8 +194,16 @@ export function reachable(piece: Piece, from: Tile, p: Place, b: Board): Tile[] 
     for (const [dc, dr] of KNIGHT) if (knightWalk(p, b, from, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
     return out;
   }
-  const ways = piece === "king" ? KING : ORTHO.filter(([, dr]) => dr >= 0);
-  for (const [dc, dr] of ways) if (stepWalk(p, b, from.c, from.r, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
+  if (piece === "pawn") {
+    for (const d of ["N", "E", "W"] as const) {
+      const [dc, dr] = STEP[d];
+      if (!open(p, b, from.c + dc, from.r + dr)) continue;
+      out.push({ c: from.c + dc, r: from.r + dr });
+      if (d !== last && open(p, b, from.c + 2 * dc, from.r + 2 * dr)) out.push({ c: from.c + 2 * dc, r: from.r + 2 * dr });
+    }
+    return out;
+  }
+  for (const [dc, dr] of KING) if (stepWalk(p, b, from.c, from.r, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
   return out;
 }
 

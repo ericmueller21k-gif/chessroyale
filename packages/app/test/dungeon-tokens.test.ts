@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
-import { placeOf, reachable, sightOf, stopOf, walkOf, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
-import { canSpend, newRun, openPresent, settle, spend } from "../src/dungeon-tokens/state.ts";
+import { lastDirOf, placeOf, reachable, sightOf, stopOf, walkOf, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
+import { canSpend, loadRun, newRun, openPresent, settle, spend, tread } from "../src/dungeon-tokens/state.ts";
 
 /**
  * A small maze, north first (r 6 at the top):
@@ -32,8 +32,45 @@ describe("the token maze's moves (reachable)", () => {
     expect(walkable(P, 3, 3)).toBe(true);
   });
   it("a pawn steps up or sideways, never down", () => {
+    expect(key(reachable("pawn", { c: 2, r: 2 }, P, none, "N"))).toEqual(["1,2"]);
+    expect(key(reachable("pawn", { c: 4, r: 2 }, P, none, "N"))).toEqual(["4,3", "5,2"]);
+  });
+  it("a pawn goes two tiles in a line any way but the way you last moved (Eric, Dec 19); with no move yet, two every way", () => {
+    // From (4, 1): north (4, 2), (4, 3); east (5, 1) and then woods; west (3, 1), (2, 1).
+    expect(key(reachable("pawn", { c: 4, r: 1 }, P, none))).toEqual(["2,1", "3,1", "4,2", "4,3", "5,1"]);
+    expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, null))).toEqual(["2,1", "3,1", "4,2", "4,3", "5,1"]);
+    // The way you just moved: one tile only that way, two the others.
+    expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "W"))).toEqual(["3,1", "4,2", "4,3", "5,1"]);
+    expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "N"))).toEqual(["2,1", "3,1", "4,2", "5,1"]);
+    // A last move south (a pawn never goes south) or east (woods two east anyway) takes nothing away.
+    expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "S"))).toEqual(["2,1", "3,1", "4,2", "4,3", "5,1"]);
+    expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "E"))).toEqual(["2,1", "3,1", "4,2", "4,3", "5,1"]);
+  });
+  it("a pawn's two-step never jumps woods, a fence or a minion", () => {
+    // From (2, 1) north: (2, 2), then woods at (2, 3).
+    expect(key(reachable("pawn", { c: 2, r: 1 }, P, none))).toEqual(["1,1", "2,2", "3,1", "4,1"]);
+    // From (2, 2) east: the fence at (3, 2) stops it, so (4, 2) behind it can't be reached.
     expect(key(reachable("pawn", { c: 2, r: 2 }, P, none))).toEqual(["1,2"]);
-    expect(key(reachable("pawn", { c: 4, r: 2 }, P, none))).toEqual(["4,3", "5,2"]);
+    // From (3, 3) north: (3, 4), then the minion on (3, 5). Beaten, it no longer stands in the way.
+    expect(reachable("pawn", { c: 3, r: 3 }, P, none).map((t) => `${t.c},${t.r}`)).toContain("3,4");
+    expect(key(reachable("pawn", { c: 3, r: 3 }, P, none))).not.toContain("3,5");
+    expect(key(reachable("pawn", { c: 3, r: 3 }, P, { beaten: new Set(["m"]) }))).toContain("3,5");
+  });
+  it("a pawn's two-step walks both tiles: a minion's line stops it on the first tile seen, and ice doesn't slide it", () => {
+    // From (5, 4) two west: (4, 4), then (3, 4), which M sees.
+    expect(stopOf("pawn", { c: 5, r: 4 }, { c: 3, r: 4 }, P, none)).toMatchObject({ at: { c: 3, r: 4 }, minion: { id: "m" } });
+    expect(path(walkOf("pawn", { c: 5, r: 4 }, { c: 3, r: 4 }, P, none))).toEqual(["4,4", "3,4"]);
+    // From (5, 3) two west ends on the ice at (3, 3): a pawn stops there.
+    expect(path(walkOf("pawn", { c: 5, r: 3 }, { c: 3, r: 3 }, P, none))).toEqual(["4,3", "3,3"]);
+  });
+  it("a move's way is its last step's: a straight move's, a staircase's, a knight's L's", () => {
+    expect(lastDirOf({ c: 4, r: 1 }, walkOf("pawn", { c: 4, r: 1 }, { c: 4, r: 3 }, P, none))).toBe("N");
+    expect(lastDirOf({ c: 4, r: 1 }, walkOf("rook", { c: 4, r: 1 }, { c: 2, r: 1 }, P, none))).toBe("W");
+    // The bishop's (4, 1) to (5, 2) walks up first, then across: east.
+    expect(lastDirOf({ c: 4, r: 1 }, walkOf("bishop", { c: 4, r: 1 }, { c: 5, r: 2 }, P, none))).toBe("E");
+    // The knight's (4, 1) to (5, 3): the long side up, then the short side east.
+    expect(lastDirOf({ c: 4, r: 1 }, walkOf("knight", { c: 4, r: 1 }, { c: 5, r: 3 }, P, none))).toBe("E");
+    expect(lastDirOf({ c: 4, r: 1 }, [])).toBeNull();
   });
   it("a rook slides until woods, an obstacle or a minion", () => {
     // From (3, 4): north stops before the minion at (3, 5); south onto the ice, then the fence stops it.
@@ -170,5 +207,41 @@ describe("tokens, lives and presents", () => {
     const gold = openPresent({ ...newRun(H), at: H.golden! }, H, back);
     expect(gold.prize).toEqual({ kind: "golden" });
     expect(gold.run.golden).toBe(true);
+  });
+});
+
+describe("the trail and the last move's way, kept with the run (Dec 19)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const count = (t: string) => [...t].filter((x) => x === "1").length;
+  it("a new run has walked only the start and has no last way", () => {
+    const r = newRun(P);
+    expect(r.last).toBeNull();
+    expect(count(r.trail)).toBe(1);
+    expect(r.trail[P.start.r * P.w + P.start.c]).toBe("1");
+    const t = tread(r, P, [{ c: 3, r: 1 }, { c: 4, r: 1 }]);
+    expect(count(t.trail)).toBe(3);
+    expect(tread(t, P, [{ c: 4, r: 1 }])).toBe(t);
+  });
+  it("a won fight makes the move's way your last; a lost one leaves your last way as it was", () => {
+    const fighting = { ...newRun(P), last: "W" as const, fight: { minion: "m", from: { c: 1, r: 4 }, at: { c: 3, r: 4 }, piece: "rook" as const, dir: "E" as const } };
+    expect(settle(fighting, P, true).run.last).toBe("E");
+    expect(settle(fighting, P, false).run.last).toBe("W");
+    // (A fight kept before Dec 19 has no way: the last one stays.)
+    expect(settle({ ...fighting, fight: { ...fighting.fight, dir: undefined } }, P, true).run.last).toBe("W");
+  });
+  it("a run kept before the trail loads with a trail where you stand and no last way", () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+    const { trail: _t, last: _l, ...old } = { ...newRun(P), at: { c: 4, r: 4 } };
+    m.set("hunchess.tokenMaze.small.v1", JSON.stringify(old));
+    const r = loadRun(P);
+    expect(r.at).toEqual({ c: 4, r: 4 });
+    expect(r.last).toBeNull();
+    expect(r.trail.length).toBe(P.w * P.d);
+    expect(r.trail[4 * P.w + 4]).toBe("1");
+    // A damaged trail or way is mended the same way.
+    m.set("hunchess.tokenMaze.small.v1", JSON.stringify({ ...old, trail: "x", last: "up" }));
+    expect(loadRun(P)).toMatchObject({ last: null });
+    expect(loadRun(P).trail.length).toBe(P.w * P.d);
   });
 });

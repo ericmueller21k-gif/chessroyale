@@ -212,18 +212,20 @@
   opacity: 0.6;
 }
 /* The minimap: one canvas pixel a tile, shown bigger with each pixel kept square (its fog of war is plain squares), in a window framed
-   on you (the canvas moved inside it after a move). */
+   on you (the canvas moved inside it after a move). A button: a tap opens the big map (Dec 19). */
 .dt-map {
   --dt-map-px: 10px;
   position: absolute;
   right: 8px;
   top: calc(112px + env(safe-area-inset-top, 0px));
   overflow: hidden;
+  padding: 0;
   border: 2px solid rgba(255, 255, 255, 0.85);
   border-radius: 6px;
   background: #1b2230;
   box-shadow: var(--shadow);
-  pointer-events: none;
+  cursor: pointer;
+  box-sizing: content-box;
 }
 .dt-map canvas {
   display: block;
@@ -234,4 +236,90 @@
   .dt-map {
     --dt-map-px: 13px;
   }
+}
+
+/* The big map (Dec 19, BigMap.tsx): the whole maze you've seen over everything, a tap anywhere closes it. The head, the map fitted to the
+   room left, and its key. */
+.dt-bigmap {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  background: rgba(12, 16, 24, 0.94);
+  color: #fff;
+  cursor: pointer;
+}
+.dt-bigmap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+.dt-bigmap-title {
+  font-weight: 800;
+  font-size: 18px;
+}
+.dt-bigmap-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dt-bigmap-area canvas {
+  display: block;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.dt-bigmap-key {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 600 13px/20px system-ui, sans-serif;
+}
+.dt-bigmap-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dt-k {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+}
+.dt-k-you {
+  border-radius: 50%;
+  background: #22e0ff;
+  border: 2px solid #fff;
+}
+.dt-k-trail {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f7fe8;
+  box-shadow: 0 0 0 3px #f3e6cc;
+  margin: 0 2px;
+}
+.dt-k-minion {
+  border-radius: 50%;
+  background: #b03030;
+}
+.dt-k-beaten {
+  border-radius: 50%;
+  background: #7d828c;
+}
+.dt-k-present {
+  background: #e0483c;
+}
+.dt-k-opened {
+  border: 2px solid #e0483c;
 }
