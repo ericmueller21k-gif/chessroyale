@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 17:47Z
+MERGED #1560 fight from the maze (6ada7a20; own run 1521/0/0). DEPLOYED 17:45Z. Santa stack complete on main. Told Eric: play at /dungeon-tokens. Main full run on 6ada7a20 to watch. Next: #1567 nits follow-up; stills; boards helper running.
+
 ## 2026-12-19 17:37Z
 ERIC: boards. A = "Santa's Board" (Claus Crate 5%, tradable). B "Peppermint" (my name), C "Snow", D "Cranberry": board keeper, basic price, untradable, greyed "Complete the Holiday Dungeon to unlock" until the account's Claus Crate grant exists. Helper session_01JuCWRvpCucqQwn4yRrGSm4 (Opus xhigh alone; brief boards-santa-three.md; on claude/boards-locker). Old boards helper archived. Eric asked when he can play the whole dungeon: after #1560 merges + deploys, at /dungeon-tokens.
 
