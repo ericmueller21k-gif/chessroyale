@@ -918,7 +918,7 @@ describe("purity looks (Eric, Dec 5)", () => {
 describe("the Claus Crate, Santa's prize (Eric, Dec 17)", () => {
   const pct = (c: CrateDef, id: string) => itemChance(c, id) * 100;
 
-  it("every opening is a Transcendent spin: Santa's Sleigh 10, the Christmas Board 5 (Dec 19), a Mythic 20, a Legendary 65; nothing below Legendary", () => {
+  it("every opening is a Transcendent spin: Santa's Sleigh 10, Santa's Board 5 (Dec 19), a Mythic 20, a Legendary 65; nothing below Legendary", () => {
     expect(CLAUS_CRATE_ODDS).toEqual({ sleigh: 10, board: 5, mythic: 20, legendary: 65 });
     expect(crateDef("claus-1")).toBe(CLAUS_CRATE);
     expect(CLAUS_CRATE.name).toBe("Claus Crate");
