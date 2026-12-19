@@ -14,9 +14,12 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 
 - `maze: MazeData` (`rules.ts`): a maze as data, one file each (`maze.ts` `HOLIDAY_MAZE`). Rows of characters, north first, and the
   minions by letter.
-- `onFight(ask: FightAsk)`: a minion stopped you and you tapped Fight. `ask.minion` is the minion (`id`, `name`, `maia`, `sheet`, `side`);
+- `onFight(ask: FightAsk): void | Promise<void>`: a minion stopped you and walked up beside you (there's no card). `ask.minion` is the minion (`id`, `name`, `maia`, `sheet`, `side`);
   `ask.bossId` the roster boss to fight (the minion's own kind, see below) and `ask.maia` the Maia rating to play at (a side boss is raised to `DUNGEON_TOKENS.sideMaiaMin`);
-  `ask.matchChallenges` is left for claude/match-challenges. Start the match; the maze's screen can leave the page meanwhile.
+  `ask.matchChallenges` is left for claude/match-challenges; `ask.theme` the music (see Music). The maze calls it under the bosses'
+  default wipe, once the wipe covers the screen, and takes the wipe off when the returned promise settles. So the host keeps the maze
+  shown until the battle is set, and resolves once the battle has drawn (App.tsx: `await startSolo(...)`, then `setDungeonTokens(false)`,
+  then two frames). Nothing else (home) is ever drawn between them.
 - `result: FightResult | null`: the match's result handed back in, `{ won, n }`, with a new `n` for each result. The maze settles it
   as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs the extra life and puts
   you back where the move started, token returned; a loss with no life left starts the run over.
@@ -25,7 +28,9 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, a fight waiting) is kept on the device under
 `hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. Today App.tsx is the host:
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
-result's "Back to the dungeon" (also Leave and "again") hands `result` back.
+result's "Back to the dungeon" (also Leave and "again") hands `result` back. Back from a fight (a `result` for the fight waiting), the maze
+opens under black (`.dt-cover`), which fades off over `DUNGEON_TOKENS.coverOutMs` once the world has drawn its first frame
+(`data-drawn="1"` on `.dt-root`). A fight waiting as the maze opens with no result for it (the page loaded again) starts again once drawn.
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
 `abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).
@@ -60,7 +65,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   within `MUSIC.carryWaitMs` fades out as a room left does. Santa names `santa`, so his fight plays his theme and the maze's starts
   again from its top after.
 - **The stop rule.** `stopOf` ends the walk on the first walked tile a minion not yet beaten sees, for every piece. The minion shows a
-  "!", walks up beside you, and the card offers **Fight**.
+  "!", walks up beside you, and its fight starts (Eric, Dec 19: "no popup with an ok, they spot you and run up then the match loads"):
+  the bosses' default transition (town/shops/intro.ts `startWipe`, the flash and the black bands; `data-boss="dungeon-minion"`, no sound
+  cue) covers the screen and the match loads under it. The line says who spotted you and what a loss costs.
 - **Presents** (`state.ts` `openPresent`) open when a move ends on them: tokens of a piece, or coal, a lost token, or a candy-cane trap
   (back two tiles along the way you came), by the weights in settings. The golden present shows "Inside is a boss crate." and grants
   nothing yet (the decision note says how it will).
@@ -114,7 +121,10 @@ minion's Maia and sight are in the maze.
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back. Since Dec 19 it also
   checks that a lit tile's middle and a point near its corner both turn gold, that your plain pawn hops mid-step at the town's size, that
   the maze's theme is carried through Jingle's fight and back with no restart (the music log), and, on `?ride=riding-chirp`, that the
-  ride's move frames cycle as you walk up the path, seen from behind.
+  ride's move frames cycle as you walk up the path, seen from behind. Jingle's fight starts with no card under the wipe, and every frame
+  into the fight and back into the maze is sampled (`watchFrames`, `noFlash`): each must show the drawn maze, the battle's board, its
+  result or the cover over them, never home or an empty page. With the old order (the maze closed before the battle was set) it fails
+  on home frames.
 - `e2e/dungeon-tokens.spec.ts` also holds the forest's overdraw at the start, the queen picked and the first room: under 2.8 screens,
   under 1.25 of it alpha-tested (main before Dec 18's fill work: 5.6, all alpha-tested).
 - `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on; and the GPU's
@@ -128,6 +138,9 @@ minion's Maia and sight are in the maze.
   forest (a test switch).
 
 ## Lessons
+
+- A screen that hands over to another through async work (the maze into a battle, Dec 19) must stay until the next is set, or the app
+  draws whatever is under it for a moment (Eric saw home). Cover the change and check every frame through it, both ways.
 
 - A frame's time (`requestAnimationFrame`'s) can come a hair before a tap's `performance.now()`: an animation's progress is clamped at 0.
 - With the camera locked close, a phone shows about four tiles to each side: a room's far tiles glow off screen. The camera now eases to
