@@ -51,3 +51,17 @@ have total, this will make it more fun I think"
    - Unit tests in rules/state; one focused e2e check (only the pawn and the rolled token are lit; after a move the roll changes from a
      fixed seed).
 Allow about 45 more minutes.
+
+## Added (Eric, Dec 19, 02:40Z): piece pickups
+"maybe add pieces little rotating 3d pieces like flat with a little 3d of pieces so you might see a little knight rotating on a square,
+if you grab it, it adds a knight and makes your next move automatically highlight knight"
+5. **A spinning piece on a tile.** A small chess piece (the tray's own piece pictures, pixel style, no new art) stands on a tile,
+   turning slowly: a flat sprite squashed by cos(angle) with a thin darker edge when side-on, so it reads as a little 3D piece. Cheap:
+   one sprite each in the maze's existing figure batch, nothing per frame on the CPU beyond its angle; the @perf and overdraw guards pass.
+   - **Grab it** by walking over it (any step of a move, the director's call; a present still needs the move to end on it): +1 token of
+     that piece, a small pop, and the next roll is that piece (it lights up after this move, in place of a random one).
+   - Placed in maze.ts with a new letter per piece (or one letter plus a piece field); start with about six, mostly on side paths and
+     near dead ends, a mix of knight, bishop, rook and queen. The balance sim (queued) tunes how many and where. Kept with the run once
+     grabbed (gone from the map and the minimap).
+   - Unit tests (grabbing mid-walk, the forced roll); one focused e2e check (walk over one, its token count goes up and it's lit next).
+Allow about 45 more minutes. If world.ts conflicts with claude/maze-playtest-1, keep your world.ts change small and merge main after it lands.

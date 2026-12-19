@@ -52,3 +52,7 @@ After every move one random special piece (knight, bishop, rook, queen or king, 
 (maze-playtest-2, point 4). The bots play with it, the best-line search treats the roll as chance (report the best line's expected token
 cost and its spread, not a single path), and the sweeps include the roll's weights (`DUNGEON_TOKENS`) and how often a run needs the free
 reroll when stuck.
+
+## Added (Eric, Dec 19, 02:40Z): piece pickups
+Spinning pieces on tiles (maze-playtest-2, point 5): walking over one gives +1 of that piece and forces the next roll to it. Count them as
+a token source in the report, and include their number, kinds and places in the sweeps and the recommendation.
