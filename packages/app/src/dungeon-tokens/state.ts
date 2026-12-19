@@ -3,7 +3,7 @@
  * tokens and lives, the presents opened, the tiles you've seen (the minimap's fog of war), and the fight waiting for its result.
  */
 import { hasKingAttack } from "@chessroyale/chess";
-import { DUNGEON_TOKENS, bossDef, isMinion, mulberry32 } from "@chessroyale/core";
+import { DUNGEON_TOKENS, bossDef, dungeonOnly, mulberry32 } from "@chessroyale/core";
 import { DIRS, isGoal, lastDirOf, reachable, same, stopOf, type Dir, type MazeData, type Minion, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
 
 /**
@@ -15,7 +15,8 @@ import { DIRS, isGoal, lastDirOf, reachable, same, stopOf, type Dir, type MazeDa
  */
 export function bossOf(m: Pick<MinionDef, "sheet">): string {
   const b = bossDef(m.sheet);
-  return isMinion(b) && hasKingAttack(b.id) ? b.id : DUNGEON_TOKENS.standIn;
+  // (A dungeon's minion or its own boss, Santa: `dungeonOnly`.)
+  return dungeonOnly(b) && hasKingAttack(b.id) ? b.id : DUNGEON_TOKENS.standIn;
 }
 
 /**

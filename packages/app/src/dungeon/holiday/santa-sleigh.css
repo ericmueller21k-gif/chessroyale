@@ -1,0 +1,123 @@
+/* Santa's Ultimate Sleigh Ride (SantaSleigh.tsx). The rig (the sleigh, its two reindeer, the reins, Santa and his seated riders)
+   is two boxes in one place, its far half and its near half, each moved by the same animation a leg; a rider in the air is one
+   piece with its own. Everything that moves here moves by
+   `translate` and `transform`, so the page lays nothing out and paints nothing again while it plays. */
+
+/* The ride's layer: the board's own box (styles.css `.bb-layer`), cut at the board's edges, so the sleigh comes in from behind
+   the edge and leaves behind the other. */
+.ss-layer {
+  overflow: hidden;
+}
+
+/* The rig: its left edge at the layer's, pushed along by --x0 and --x1 (in % of its own width). It holds each leg's end until the
+   next leg starts. */
+.ss-rig {
+  left: 0;
+  z-index: 1;
+  translate: var(--x1) 0;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+  will-change: translate;
+}
+/* Its near half (the sleigh's near side, the snow, the traces, the team, the reins): over a rider that's dropping off. */
+.ss-rig.ss-near {
+  z-index: 3;
+}
+/* (One name a leg, so a new leg starts a new animation on the same box.) */
+@keyframes ss-in {
+  from {
+    translate: var(--x0) 0;
+  }
+  to {
+    translate: var(--x1) 0;
+  }
+}
+@keyframes ss-off {
+  from {
+    translate: var(--x0) 0;
+  }
+  to {
+    translate: var(--x1) 0;
+  }
+}
+@keyframes ss-back {
+  from {
+    translate: var(--x0) 0;
+  }
+  to {
+    translate: var(--x1) 0;
+  }
+}
+@keyframes ss-glide {
+  from {
+    translate: var(--x0) 0;
+  }
+  to {
+    translate: var(--x1) 0;
+  }
+}
+@keyframes ss-out {
+  from {
+    translate: var(--x0) 0;
+  }
+  to {
+    translate: var(--x1) 0;
+  }
+}
+
+/* Its drawings, each in its own box inside it (set by SantaSleigh.tsx from the drawings' own pixels), in the order they're listed:
+   the sleigh's far side, the riders, Santa, its near side, the snow, the traces, the team, the reins. */
+.ss-rig > .ss-part,
+.hb-pieces .ss-rig > piece.ss-seat {
+  position: absolute;
+  z-index: auto;
+}
+/* (A seat is a square's size: its box is set in % of the rig, never the layer's eighth.) */
+.hb-pieces .ss-rig > piece.ss-seat {
+  will-change: auto;
+}
+/* He settles into his seat from a little above it. His pose at the reins has no legs (the near side hides where they'd be), so he
+   starts low enough that his round bottom never clears the rim, and he slows into the seat without passing it. (He came down from
+   well above with a spring, and showed legless over the rim for a moment: the director's browser check, Dec 19.) */
+.ss-rig > .ss-santa {
+  animation: ss-board 260ms cubic-bezier(0.2, 0.7, 0.3, 1) 1 both;
+}
+@keyframes ss-board {
+  from {
+    transform: translateY(-7%);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* A rider in the air: from its square up into its seat, or from its seat down onto its new square. It goes --dx, --dy (in % of
+   its own size, a square) at an even pace, and rises and comes down on the way. Hopping on, over the whole rig. */
+.hb-pieces piece.ss-flyer {
+  z-index: 4;
+  animation-name: ss-fly, ss-arc;
+  animation-timing-function: linear, ease-in-out;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+  filter: drop-shadow(0 0.6cqw 0 rgba(0, 0, 0, 0.35));
+}
+@keyframes ss-fly {
+  to {
+    translate: var(--dx) var(--dy);
+  }
+}
+@keyframes ss-arc {
+  50% {
+    transform: translateY(-55%) scale(1.12);
+  }
+}
+/* Dropping off, between the rig's two halves: behind the sleigh's near side as it leaves its seat, in view again below the runners.
+   (Over the whole rig it was drawn across the hull for half its drop: the director's second browser check, Dec 19.) */
+.hb-pieces piece.ss-flyer.ss-drop {
+  z-index: 2;
+}
