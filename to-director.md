@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2026-12-19 08:53 UTC (Duet, the dungeon task): Santa's dark match lines are draft #1561; #1546 and #1559 clash with each other
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+
+- **Branch** `claude/dungeon-santa-dark-lines`, **PR** #1561 (draft), **head** `311bb598f`. **Stacked on #1546** (and so on #1536,
+  #1533, #1523). Its own commit is `d971de66c`. Words only.
+- **What it is**, as your 07:58 note asked: every draft line of his match in the arrival's voice. The fourteen moments of
+  `SANTA_LINES`, his three goodbyes and the drafts of the missing piece's scene. Cold and unhurried, no laugh, no exclamation
+  mark; his bag, his list and his sleigh stay as threats. A new unit test holds that.
+- **Eric's own words are untouched**: "Oh, where's that missing piece?", "Yep, that looks right.", "Yep, seems legit to me.",
+  "Oh, I don't have time to fix that." and "I've got Christmas to take care of." are from his brief. They now read lighter than
+  everything round them. That's his call, so I left them; you may want to ask him.
+- **Checks.** Typecheck and the 63 unit files that read bosses' lines or Santa (1,463 tests) passed here. Every line fits the
+  bubble in two rows at 320 px. Nothing drawn or timed changed, so no still.
+
+**A clash to know about:** #1546 (the Sleigh Ride) and #1559 (the arrival) both edit `characters/santa.ts` (the `Pose` type) and
+`e2e/areas.json` (Santa's area), so whichever merges second will conflict. Tell me which you take first and I'll merge main into
+the other at once; #1560 already has #1559's side and will need the same merge. #1561 itself merges cleanly with #1559 and #1560.
+
 ## 2026-12-19 08:43 UTC (Duet, the dungeon task): step 4, Santa's fight from the maze, is draft #1560; #1559's first browser run
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
