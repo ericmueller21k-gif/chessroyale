@@ -595,6 +595,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Babur's pump in the taller bar after a toss** (Nov 17, [story](../docs/history/lessons.md#baburs-pump-in-the-taller-bar-after-a-toss-nov-17-2026)):
   - A layout is measured from settled state (a figure at rest in its place, `figureRestBox`), never from what's drawn this moment: a
     turn, a hop or a mid-animation frame changes the box for a moment, and a measure taken then can stick for the whole match.
+  - A test reads a layout after a resize only once two frames have run (Dec 19, `2026-12-19-flakes-friends-and-resize.md`): what
+    re-fits in a ResizeObserver changes only in a frame, so a read straight after the resize sees the new size with the old contents,
+    a state no frame paints. "Holds still" watches every box the test measures, not one of them.
+  - A screen's "settled" mark for tests covers every late part it draws (the account, then the friends list), and says when one failed
+    to load: a page missing a section is never compared.
 
 - **The FAQ follows the rules** (Oct 11): a PR that changes a rule, a number's meaning or a boss updates its words in `packages/app/src/faq/content.ts` in the same PR; numbers there come from the settings objects, never typed in.
 
