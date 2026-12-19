@@ -331,7 +331,8 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // last move isn't news.)
   // (The Stranger's Gravity Well, Dec 10, his Cyclone, Dec 13, and his Soul Blade, Dec 14: the same. Boingo's tower's verdict too, Dec 14:
   // the piece it takes isn't a blunder of his, nor a move of his for the God King to call.)
-  const bounce = moments.find((m) => m.kind === "bounce" || m.kind === "hop" || m.kind === "pawnBounce" || m.kind === "gravity" || m.kind === "cyclone" || m.kind === "soulblade" || m.kind === "stackResult") ?? null;
+  // (Santa's Ultimate Sleigh Ride, Dec 18: the same, before his move.)
+  const bounce = moments.find((m) => m.kind === "bounce" || m.kind === "hop" || m.kind === "pawnBounce" || m.kind === "gravity" || m.kind === "cyclone" || m.kind === "soulblade" || m.kind === "stackResult" || m.kind === "sleigh") ?? null;
   // Boingo's funhouse and its later steps: the board as it was until its spin, the spin, then the new angle. In the
   // funhouse's own screen, the crowd's move he plays for it lands at its beat (FUNHOUSE.moveAt).
   const fun = funhouseView(moments, now, own("clown").powers, bossKit(own("clown").name));
@@ -473,7 +474,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // The dock's words change with the match and with these, read from the clock (a new word read from the clock goes in
   // this list): it's drawn again when one of them changes, not every frame (Lights out's prompt, every frame).
   const snacking = !!snack && t >= tl.claimAt + SNACK.grabAt && t < tl.bannerAt;
-  const momentLine = moment ? dockLine(moment) : null;
+  // (With the moment's own clock: a line that's only true from one of its beats on, Santa's ride. A string, so the dock below is drawn
+  // again only when it changes.)
+  const momentLine = moment ? dockLine(moment, now - moment.at) : null;
   // (The Dice Block (Dec 6): "Rolling the Dice Block…" while its roll is weighed and tumbles, then what came of it: DiceBlock.tsx.)
   const diceLine = diceDockLine(boss, moment);
   // (A turn of his with no move to show: Alfil's fusion was his move.)

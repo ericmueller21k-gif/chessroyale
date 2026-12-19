@@ -46,7 +46,8 @@ describe("Santa on the roster", () => {
 
 describe("Santa's figure", () => {
   it("has every animation a boss battle plays, each made on first use, the loops looping and the rest playing once", () => {
-    const loops = ["idle", "thinking", "smug", "rattled", "victory"];
+    // (`drive`: his pose at the reins of his sleigh, for his Ultimate Sleigh Ride: santa-sleigh.test.ts.)
+    const loops = ["idle", "thinking", "smug", "rattled", "victory", "drive"];
     // (His missing piece's two, one for the knight and one for the bishop he pulls from his bag: below.)
     const once = ["entrance", "move", "capture", "hurt", "check", "defeat", "missingKnight", "missingBishop"];
     expect(Object.keys(SANTA.anims).sort()).toEqual([...loops, ...once].sort());
@@ -89,6 +90,108 @@ describe("Santa's figure", () => {
       });
   });
 
+  it("shows he's losing at a glance: hurt and rattled change his whole outline, never a pixel or two (the director's browser check, Dec 19)", () => {
+    // (Before: his hurt and rattled frames were his standing one with his head a pixel or two to one side, and at the dock's size
+    // nobody could tell he was losing. Now his hat is askew, his bag slips and he leans back from the board. The measure is his
+    // outline: the pixels drawn in one frame and empty in the other. His breathing moves 145 of them and his slow nod 268.)
+    const stand = frameKeys(SANTA, SANTA.anims.idle!.frames[0]!);
+    const outline = (f: Frame) => {
+      let moved = 0;
+      frameKeys(SANTA, f).forEach((row, y) => row.forEach((c, x) => void ((c !== null) !== (stand[y]![x] !== null) && moved++)));
+      return moved;
+    };
+    for (const n of ["hurt", "rattled"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(outline(f), `${n} ${i + 1}`).toBeGreaterThan(500));
+    // (His other standing poses stay near it: the change is his weakening's own.)
+    for (const n of ["idle", "smug", "thinking", "capture"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(outline(f), `${n} ${i + 1}`).toBeLessThan(300));
+    // (Sweat on every frame he is rattled, and on the last of his hurt, where he straightens and stares: cold, never comic.
+    // A drop's pale foot is four pixels: two drops off his temple, three knocked off his head as he's hurt.)
+    const beads = (f: Frame) => frameKeys(SANTA, f).flat().filter((k) => k === "q").length;
+    SANTA.anims.rattled!.frames.forEach((f, i) => expect(beads(f), `rattled ${i + 1}`).toBe(8));
+    expect(SANTA.anims.hurt!.frames.map(beads)).toEqual([12, 12, 8]);
+    expect(beads(SANTA.anims.idle!.frames[0]!)).toBe(0);
+    // (Their lengths are as they were: the battle's timing of a hurt didn't move.)
+    expect(SANTA.anims.hurt!.frames.map((f) => f.ms)).toEqual([120, 220, 260]);
+    expect(SANTA.anims.rattled!.frames.map((f) => f.ms)).toEqual([120, 120, 120, 120]);
+  });
+
+  it("reads in the phone's bar, about 90 px tall: he leans back from the board, wipes his brow, and his sweat is white drops 3 px by 5", () => {
+    // (The director's second browser check, Dec 19: in the bar he "looks nearly like his standing self", his sweat "1-2 px pale dots",
+    // and rattled showed only knit brows. What's measured: where his eyes are, where his mittens are, and what he reaches.)
+    const seen = (f: Frame) => {
+      const at = { left: Infinity, right: -1, top: Infinity, eyeX: 0, eyes: 0, eyeTop: Infinity, mitten: Infinity };
+      frameKeys(SANTA, f).forEach((row, y) =>
+        row.forEach((c, x) => {
+          if (c === null) return;
+          at.left = Math.min(at.left, x);
+          at.right = Math.max(at.right, x);
+          at.top = Math.min(at.top, y);
+          if (c === "x") {
+            at.eyeX += x;
+            at.eyes++;
+            at.eyeTop = Math.min(at.eyeTop, y);
+          }
+          if (c === "M" || c === "m" || c === "u") at.mitten = Math.min(at.mitten, y);
+        }),
+      );
+      return { ...at, eyeX: at.eyeX / at.eyes };
+    };
+    const stand = seen(SANTA.anims.idle!.frames[0]!);
+    const hurt = SANTA.anims.hurt!.frames.map(seen);
+    const rattled = SANTA.anims.rattled!.frames.map(seen);
+    // His lean: his eyes 4 px or more to our left of where they are as he stands, knocked back, and still 3 as he straightens.
+    for (const f of [...hurt.slice(0, 2), ...rattled]) expect(stand.eyeX - f.eyeX).toBeGreaterThanOrEqual(4);
+    expect(stand.eyeX - hurt[2]!.eyeX).toBeGreaterThanOrEqual(3);
+    // Rattled, a mitten is above his eyes, at his brow; standing, both are below them.
+    for (const f of rattled) expect(f.mitten).toBeLessThan(f.eyeTop);
+    expect(stand.mitten).toBeGreaterThan(stand.eyeTop);
+    // He reaches no farther than he does standing, wherever he rests (every rattled frame and the last of his hurt), so his size and
+    // his place in the bar and beside the board are his standing ones (boss-bar-same.test.ts, battle-desktop.test.ts).
+    for (const f of [...rattled, hurt[2]!]) {
+      expect(f.left).toBeGreaterThanOrEqual(stand.left);
+      expect(f.right).toBeLessThanOrEqual(stand.right);
+      expect(f.top).toBeGreaterThanOrEqual(stand.top);
+    }
+    // A drop: white over a pale foot, 3 px wide and 5 tall, with the figure's dark outline round it.
+    const keys = frameKeys(SANTA, SANTA.anims.hurt!.frames[0]!);
+    const foot = keys.flatMap((row, y) => row.flatMap((c, x) => (c === "q" && row[x - 1] === "q" && row[x + 1] === "q" ? [[x, y] as const] : [])));
+    expect(foot).toHaveLength(3);
+    for (const [x, y] of foot) {
+      expect([keys[y - 3]![x], keys[y - 2]![x - 1], keys[y - 2]![x], keys[y - 2]![x + 1], keys[y - 1]![x], keys[y + 1]![x]]).toEqual(["i", "i", "i", "i", "i", "q"]);
+      expect([keys[y - 4]![x], keys[y + 2]![x], keys[y - 1]![x - 2], keys[y - 1]![x + 2]]).toEqual(["k", "k", "k", "k"]);
+    }
+    // The crown on his buckle keeps its shape under the lean (the buckle's rows move as one): the buckle test above reads every frame.
+  });
+
+  it("never laughs or grins in his match: his mouth stays shut, or a small o when he's hurt or rattled (Eric, Dec 19: dark)", () => {
+    // (His mouth is the one thing drawn in its color. Shut, or his thin smile: five pixels; a small o: nine; an open laugh: twenty
+    // or more. Only the missing piece's scene, which keeps Eric's own light words, opens it.)
+    const mouth = (ch: typeof SANTA, f: (typeof SANTA.anims)[string]["frames"][number]) => frameKeys(ch, f).flat().filter((k) => k === "j").length;
+    for (const [name, a] of Object.entries(SANTA.anims)) {
+      if (name.startsWith("missing")) continue;
+      a.frames.forEach((f, i) => expect(mouth(SANTA, f), `${name} ${i + 1}`).toBeLessThanOrEqual(9));
+    }
+    for (const n of ["entrance", "smug", "capture", "check", "victory", "drive", "idle", "thinking", "move"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(mouth(SANTA, f), `${n} ${i + 1}`).toBeLessThanOrEqual(5));
+    SANTA_ATTACK.anims.kingAttack!.frames.forEach((f, i) => expect(mouth(SANTA_ATTACK, f), `attack ${i + 1}`).toBeLessThanOrEqual(5));
+    // (His thin smile shows where he grinned, as he wins and at the reins: his mouth's five pixels on two rows, its middle the lower.
+    // Shut, as he stands: one row.)
+    const rows = (f: (typeof SANTA.anims)[string]["frames"][number]) => frameKeys(SANTA, f).filter((r) => r.includes("j")).length;
+    expect([mouth(SANTA, SANTA.anims.victory!.frames[0]!), rows(SANTA.anims.victory!.frames[0]!)]).toEqual([5, 2]);
+    expect([mouth(SANTA, SANTA.anims.drive!.frames[0]!), rows(SANTA.anims.drive!.frames[0]!)]).toEqual([5, 2]);
+    expect([mouth(SANTA, SANTA.anims.idle!.frames[0]!), rows(SANTA.anims.idle!.frames[0]!)]).toEqual([5, 1]);
+    // (The scene before START! still opens it.)
+    expect(Math.max(...SANTA.anims.missingKnight!.frames.map((f) => mouth(SANTA, f)))).toBeGreaterThan(15);
+  });
+
+  it("his darker poses keep each animation's frame count and timing, so nothing else moves", () => {
+    const ms = (n: string) => SANTA.anims[n]!.frames.map((f) => f.ms);
+    expect(ms("entrance")).toEqual([140, 120, 120, 220, 180, 220, 200]);
+    expect(ms("smug")).toEqual([320, 240, 240, 240]);
+    expect(ms("capture")).toEqual([110, 150, 120, 260]);
+    expect(ms("check")).toEqual([120, 160, 300]);
+    expect(ms("victory")).toEqual([200, 160, 200, 160]);
+    expect(ms("drive")).toEqual([200, 200]);
+  });
+
   it("his defeat ends slumped and holds, and his portrait shows his face", () => {
     const last = SANTA.anims.defeat!.frames.at(-1)!;
     expect(last.ms).toBeGreaterThanOrEqual(600);
@@ -105,7 +208,7 @@ describe("Santa's figure", () => {
 
 describe("Santa's lines", () => {
   it("has at least three for every moment of a battle, none said twice, none another boss's", () => {
-    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack"] as const;
+    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack", "ultimateWarn", "ultimate"] as const;
     for (const b of beats satisfies readonly Beat[]) {
       // (The battle's own picker finds one of his.)
       expect(SANTA_LINES[b]).toContain(pickLine({ lines: kit.lines, chance: { [b]: 1 } }, b, "a match"));
@@ -116,11 +219,24 @@ describe("Santa's lines", () => {
       for (const [other, k] of Object.entries(BOSS_KITS)) if (other !== "Santa") for (const l of lines) expect(k.lines[b] ?? [], `${other} ${b}`).not.toContain(l);
     }
     expect(kit.lines).toBe(SANTA_LINES);
-    // (No power yet, so no power or ultimate lines: each comes with its power.)
+    // (His Ultimate Sleigh Ride's two came with it; his missing piece and his hats have no moment of their own, so no line.)
     expect(Object.keys(SANTA_LINES).sort()).toEqual([...beats].sort());
     expect(SANTA_CHANCE.entrance).toBe(1);
     expect(SANTA_CHANCE.defeat).toBe(1);
     expect(SANTA_CHANCE.kingAttack).toBe(1);
+  });
+
+  it("is dark and serious: no laugh, no greeting of the season, never a raised voice (Eric, Dec 19)", () => {
+    const { ask, verdict, then } = SANTA_MISSING_LINES;
+    // (His match's lines and his goodbyes, and the drafts of his missing piece's scene. Eric's own words there stay as he gave them.)
+    const drafts = [...Object.values(SANTA_LINES).flat(), ...SANTA_GOODBYES.santa!, ...ask.slice(1), ...verdict.slice(3)];
+    for (const l of drafts) {
+      expect(l, l).not.toMatch(/ho, ho|merry|jolly|!/i);
+      expect(l, l).toMatch(/^[A-Z].*\.$/);
+      // (docs/rules/writing.md: no dashes.)
+      expect(l, l).not.toMatch(/[\u2014\u2013;]/);
+    }
+    for (const l of [ask[0]!, ...verdict.slice(0, 3), ...Object.values(then)]) expect(l, l).not.toMatch(/ho, ho|merry/i);
   });
 
   it("says goodbye in under 60 characters", () => {

@@ -173,11 +173,10 @@ describe("the boss kit: its checks catch the past bugs' own positions", () => {
 });
 
 /**
- * Bosses whose powers so far put no event in the queue: Santa (Dec 18), whose naughty and nice is a standing rule on two pawns
- * (santa-hats.test.ts plays whole battles against it) and whose ultimate, the Sleigh Ride, is still to come (`noUlt` until then). His id
- * leaves this list with the Sleigh Ride.
+ * Bosses whose powers so far put no event in the queue (a standing rule alone): none now. Santa was the one (Dec 18), until his
+ * Sleigh Ride gave him its `sleigh` event.
  */
-const QUIET: readonly string[] = ["santa"];
+const QUIET: readonly string[] = [];
 
 describe("the boss kit: every boss, every step", () => {
   for (const def of kitBosses()) {

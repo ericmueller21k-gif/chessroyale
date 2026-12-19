@@ -325,8 +325,8 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // (PR #1504), so in a match it shows its icon until it has a battle kit.
   { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: null, offset: 0, powers: null, minion: true, the: true },
   // The holiday dungeon's boss (Eric's brief, Dec 17): met only where the dungeon starts his match by id (`dungeon`). His passive is
-  // naughty and nice (two of his pawns in hats; bosses/santa.ts); his ultimate, the Sleigh Ride, is named here and comes in its own
-  // change: until then his battles start with no ultimate (his opening's `noUlt`: the meter shows empty and dimmed).
+  // naughty and nice (two of his pawns in hats; bosses/santa.ts); his ultimate is the Ultimate Sleigh Ride (at the start of his turn,
+  // from the rage meter: his sleigh carries two of his pawns and one other piece into your half; the same file).
   { id: "santa", name: "Santa", icon: "🎅", kit: "Santa", offset: 0, powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },
@@ -820,6 +820,8 @@ export interface BossPowerState {
   missing?: { pawn: string; piece: "n" | "b"; square: string };
   /** Santa's naughty and nice: his two hatted pawns (their squares now), from his opening on. */
   santa?: SantaHats | null;
+  /** Santa's Ultimate Sleigh Ride (his ultimate, at the start of his turn, after the crowd's move): what it did, once it has. */
+  ride?: RideResult | null;
   /**
    * Big Boy's tower of toy blocks (Nov 18): its square (empty; nothing slides through it, and nothing moves onto it but a crowd
    * piece once it's BOSS_POWERS.towerEnter tall, which topples it, or rarely one of his: hisToppleOpen), its height in blocks (1
@@ -1583,6 +1585,20 @@ export interface BounceResult {
 }
 
 /**
+ * Santa's Ultimate Sleigh Ride, once it has happened (chess bosses/santa.ts): after which crowd move (crowdMoves), the position before
+ * it (the crowd's move just played, him to move), his pieces that rode, in the order they hopped on (each from its square to an empty
+ * one in the crowd's half; none: nobody rode, the sleigh still crossed the board), and the edge the engine put on it for him (in
+ * centipawns; null when nobody rode, when the riders only hopped a rank forward with no engine to ask, or not known here: online the
+ * host's engine picked it).
+ */
+export interface RideResult {
+  at: number;
+  before: string;
+  moves: { from: string; to: string; piece: string }[];
+  gain: number | null;
+}
+
+/**
  * Sawyer's split pawn: after his first move (crowd turn `turn` begins with it), the pawn sawn in two (`pawn`: the one
  * he moved, or another of his when it had no square to split into; null: his first move wasn't a pawn's, a check
  * leaving him no pawn move), or later (`waiting`), the new half on `square` beside it (null: no split yet). The
@@ -2053,6 +2069,8 @@ export type PowerEventKind =
   | "stack"
   | "topple"
   | "bounce"
+  // Santa's Ultimate Sleigh Ride (Dec 18): at the start of his turn, before his move (what it moved: `ride`).
+  | "sleigh"
   | "split"
   | "cut"
   | "boardsaw"

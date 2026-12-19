@@ -118,9 +118,10 @@ export interface MomentUi {
   /**
    * What it means for you, in the dock, only where no banner says it (a moment without a banner, or whose banner has no
    * line under its name). Left out: the dock keeps the turn's own line (the boss's move). Never the power's name: the
-   * banner names it, and the boss's bubble is his character (DECISIONS.md, "Nothing said twice").
+   * banner names it, and the boss's bubble is his character (DECISIONS.md, "Nothing said twice"). `t`: ms into the moment, for a
+   * line that's only true from one of its beats on (Santa's ride: nothing moved until a rider has landed); null until then.
    */
-  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count" | "empty" | "pick">) => string | null;
+  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count" | "empty" | "pick">, t?: number) => string | null;
   /** When what it puts on a square appears there (ms, wall clock); undefined: it puts nothing on that square. */
   appearAt?: (m: Moment, square: string, orientation: "white" | "black") => number | undefined;
   /** It plays on a screen of its own (the funhouse, his extra move, the Big Bounce) when this says so. */
