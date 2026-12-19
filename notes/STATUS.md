@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 17:06Z
+MERGED #1559 arrival (0644549e; own run 208/0/0). Main GREEN on 3e3831e1 (#1566's fix). Main e2e on d120f1d4 running. #1567 e2e running on fcb7647a9. #1560 green on 298bd4d58 (1521/0/0) but conflicts: merge main into it after #1567.
+
 ## 2026-12-19 16:50Z
 #1567 delta review (session_01JuCWRw6SyUdMLhVgjJQGQ3, archived): no blocker, no should-fix; merge on green. FOLLOW-UP PR after #1560 (nits): 1 when looked(0) missing use a candidate's look only to drop it (gain vs b0 over band top / edge over cap); 2 test l0 != glance so `looked(0) ?? b0` is covered; 3 tests: rr- withinMs in [1000, rideServerMs] decreasing, rideAsk no candidates -> RIDE_STAY, rideEnd non-candidate guard; 4 rideSearched past the deadline -> rideEnd before rideSend; 5 log line adds looked count.
 
