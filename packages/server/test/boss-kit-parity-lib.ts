@@ -90,7 +90,7 @@ export async function hostBoss(engine: EngineLike, s: Settings, m: Extract<Msg, 
   const kind = m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo";
   const ahead = m.land?.length ? slamAhead(m.land) : null;
   const look = m.race ? { race: m.race, looks: BOSS_POWERS.carrotLooks, nodes: BOSS_POWERS.carrotNodes } : null;
-  const ordinary = () => bossMoveFrom(engine, m.fen, m.elo, m.nodes, kind, Math.random, s.kingStrikeLoss, bossGuardFrom(s), m.allowed ?? null, undefined, ahead, look, false, m.lock ?? null);
+  const ordinary = () => bossMoveFrom(engine, m.fen, m.elo, m.nodes, kind, Math.random, s.kingStrikeLoss, bossGuardFrom(s), m.allowed ?? null, undefined, ahead, look, false, m.lock ?? null, null, m.hats ?? null);
   if (m.seed !== undefined) {
     // (Wrangler's turn, Chub & Chirp's Long legs too: the seed's object as net.ts sends it, legs and all.)
     const answer = await pigTurn(engines, m.fen, { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) }, ordinary);

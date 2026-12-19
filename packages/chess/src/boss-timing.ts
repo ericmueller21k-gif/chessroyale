@@ -5,6 +5,7 @@ import { BOINGO_FX } from "./bosses/boingo.ts";
 import { FIRE_BURN_MS, GREX_FX } from "./bosses/grex.ts";
 import { CLAIM_MS, HOLLOW_FX, HOLLOW_FX_EXTRA } from "./bosses/hollow.ts";
 import { BIGBOY_FX, SNACK_MS } from "./bosses/bigboy.ts";
+import { SANTA_MISSING } from "./bosses/santa.ts";
 import { SAW_SWAP, SAWYER_FX } from "./bosses/sawyer.ts";
 import { PIG_FX } from "./bosses/pig.ts";
 import { RECLUSE_FX } from "./bosses/recluse.ts";
@@ -50,15 +51,18 @@ export const BOSS_INTRO = {
 /**
  * When each part of the intro happens (ms after it starts), for a game `plies` half-moves in. `claimed`: Hollow claims
  * the dark side after the card (`claimAt`), before "START!". `snack`: Big Boy eats the crowd's pawn then instead
- * (from `claimAt`, SNACK_MS).
+ * (from `claimAt`, SNACK_MS). `sceneMs`: any other boss's own scene then, by its length (Santa's missing piece: openingSceneMs).
  */
-export function bossIntroTimeline(plies: number, claimed = false, snack = false) {
+export function bossIntroTimeline(plies: number, claimed = false, snack = false, sceneMs = 0) {
   const step = plies > 0 ? Math.max(BOSS_INTRO.minStepMs, Math.min(BOSS_INTRO.maxStepMs, BOSS_INTRO.replayMs / plies)) : 0;
   const replayAt = BOSS_INTRO.cardMs;
   const claimAt = replayAt + plies * step;
-  const bannerAt = claimAt + (claimed ? CLAIM_MS : 0) + (snack ? SNACK_MS : 0) + BOSS_INTRO.bannerGapMs;
+  const bannerAt = claimAt + (claimed ? CLAIM_MS : 0) + (snack ? SNACK_MS : 0) + sceneMs + BOSS_INTRO.bannerGapMs;
   return { step, replayAt, claimAt, bannerAt, total: bannerAt + BOSS_INTRO.bannerMs };
 }
+
+/** A boss's own scene in the intro after his card, by what his opening left in his state (Santa's missing piece), in ms; 0: none. */
+export const openingSceneMs = (powers: { missing?: unknown } | null | undefined): number => (powers?.missing ? SANTA_MISSING.ms : 0);
 
 /**
  * How long the boss's move stays on screen: longer when it takes your queen (QUEEN DOWN! and his roar; the banner's
@@ -634,8 +638,9 @@ export const lastStandAttackHits = (): number[] => kingAttackHits().map((t) => L
  * jabs (Oct 17); Boingo's pies, Sawyer's saw and Wrangler's lasso (Eric, Oct 18); Ginger's cane, Grex's Roman
  * candle and Big Boy's lollipop (Eric, Oct 18); Chub & Chirp's carrots (Oct 18); Smudgy's paint (Oct 19); Moo & Moon's moonbeams (Oct 20); Puddles' hose (Oct 23); Babur's balloons (Oct 24); Folio's ink (Oct 27); Timber's hammer and plank (Nov 2); Dash's claws (Nov 6); Don Dough's bread rifle (Nov 11): every playable boss but the Hidden Boss.
  * Last, the holiday dungeon's minions (Dec 18): the gingerbread man's tags, the little snowman's snowballs, the little reindeer's charge.
+ * And the dungeon's boss (Dec 18): Santa's presents from his bag.
  */
-export const KING_ATTACKERS: readonly string[] = ["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "gingerbread-man", "little-snowman", "little-reindeer"];
+export const KING_ATTACKERS: readonly string[] = ["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "gingerbread-man", "little-snowman", "little-reindeer", "santa"];
 export const hasKingAttack = (bossId: string | null | undefined): boolean => !!bossId && KING_ATTACKERS.includes(bossId);
 
 /** The crowd is checkmated on this board (the boss's move mated it). */

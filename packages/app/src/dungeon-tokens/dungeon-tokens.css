@@ -15,6 +15,98 @@
   height: 100%;
   display: block;
 }
+/* The blizzard's veil on the last stretch: a white layer over the world and under everything you tap, whitened a step at a time as
+   you walk north (DungeonTokens.tsx `blow`). Only its opacity ever changes, so the compositor fades it. */
+.dt-storm {
+  position: absolute;
+  inset: 0;
+  background: #eef3f8;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s linear;
+  will-change: opacity;
+}
+/* The boss's "!" as you reach him (DungeonTokens.tsx `placeBang`): the minions' gold round with its dark mark (art.ts `paintBang`),
+   here an element over the veil above so the blizzard's white doesn't wash it out. Its foot stands on the point the script gives
+   it by `transform`; the round inside bobs by `translate` alone. */
+.dt-bang {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.dt-bang[hidden] {
+  display: none;
+}
+.dt-bang span {
+  position: absolute;
+  left: -15px;
+  top: -30px;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 2px solid #3a2a10;
+  border-radius: 50%;
+  background: #ffd84a;
+  color: #3a2a10;
+  font: 900 20px/26px system-ui, sans-serif;
+  text-align: center;
+  animation: dt-bang-bob 0.28s ease-in-out infinite alternate;
+}
+@keyframes dt-bang-bob {
+  to {
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-bang span {
+    animation: none;
+  }
+}
+/* The boss's line as he speaks before his fight (DungeonTokens.tsx, stage "intro"): a bubble over his head, its tail down to him. A new
+   line is a new bubble (keyed), fading in by its opacity alone. A tap on it moves on. */
+.dt-say {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  transform: translate(-50%, calc(-100% - 12px));
+  width: max-content;
+  max-width: min(290px, calc(100% - 24px));
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: #fdfdfb;
+  color: #1c1f29;
+  font: 600 15px/20px system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 6px 18px rgba(12, 16, 24, 0.35);
+  cursor: pointer;
+  animation: dt-say-in 0.22s ease-out both;
+}
+.dt-say::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 0 0 4px 0;
+}
+@keyframes dt-say-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-say {
+    animation: none;
+  }
+}
 .dt-refused {
   padding: 24px;
   text-align: center;
@@ -181,6 +273,16 @@
   font-size: 14px;
   color: var(--muted);
   line-height: 1.35;
+}
+/* The end card's line about the prize: every line it can say stacked in one cell, only the answer seen, so the card never grows. */
+.dt-card .dt-prize {
+  display: grid;
+}
+.dt-prize > * {
+  grid-area: 1 / 1;
+}
+.dt-prize-room {
+  visibility: hidden;
 }
 .dt-go {
   min-height: 44px;

@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { LEAVES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
+import { LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -14,6 +14,7 @@ import { appFile, secured } from "./security-headers.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
+import { pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
 import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type User } from "./accounts.ts";
@@ -178,6 +179,8 @@ export default {
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
         // Friend trades: open ones nobody changed in TRADES.openHours end, records past TRADES.keepDays go (trades.ts).
         await pruneTrades(sql, Date.now()).catch(failed("trades"));
+        // Santa's matches past the day their limit counts them (santa-match.ts).
+        await pruneSantaMatches(sql, Date.now()).catch(failed("santa"));
         // Scoresheets: games listed past TRACKERS.voidDays folded into their etchings' counts (scoresheets-store.ts).
         await foldEtchings(sql, Date.now()).catch(failed("etchings"));
         // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
@@ -280,7 +283,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
     {
       ip: request.headers.get("cf-connecting-ip"),
       session: readCookie(request, SESSION_COOKIE),
-      play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party"),
+      play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party" || url.pathname === "/api/dungeon/santa"),
       friends: request.method === "POST" && url.pathname.startsWith("/api/friends/"),
       search: request.method === "GET" && url.pathname === "/api/friends/search",
       trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
@@ -477,6 +480,21 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       } catch {
         return json({ message: "Couldn't find a match. Try again." }, 500);
       }
+    }
+    // Santa's match, refereed here (Dec 18; santa-match.ts): POST → { lobby, pass, seat } (a one-seat lobby only this account can sit
+    // in), GET → { prize } (where the account's Claus Crate is). Resting with boss battles or with Santa himself.
+    if (url.pathname === "/api/dungeon/santa" && (request.method === "POST" || request.method === "GET")) {
+      if (request.method === "GET") {
+        const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+        return santaPrizeResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
+      }
+      if (isPaused(rawEnv, "raid")) return pausedResponse("raid");
+      if (isPaused(rawEnv, `boss:${SANTA_MATCH.boss}`)) return pausedResponse(`boss:${SANTA_MATCH.boss}`);
+      const may = await mayPlay(request, env, waitUntil);
+      if (may instanceof Response) return may;
+      // (An account's two limits, SANTA_MATCH.atOnce and perDay: counted in the database, a lobby asked whether its match is still on.)
+      const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
+      return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits);
     }
     // POST /api/lobby → { code }: the creator's choices, and the test switches for those allowed them (lobby-options.ts).
     if (url.pathname === "/api/lobby" && request.method === "POST") {

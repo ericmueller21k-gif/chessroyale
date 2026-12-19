@@ -40,6 +40,8 @@ const ART_FACING: Readonly<Record<string, ArtFacing>> = {
   "gingerbread-man": "front",
   "little-snowman": "right",
   "little-reindeer": "right",
+  // (Santa, Dec 18: three-quarters, toward our right. characters/santa.ts.)
+  santa: "right",
 };
 
 /**

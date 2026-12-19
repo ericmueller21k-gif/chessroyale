@@ -7,14 +7,14 @@
  *
  * Admins reach it at /dungeon-tokens (`DungeonTokensScreen`, App.tsx) until the dungeon opens.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, placeOf, reachable, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
+import { PIECES, bossIn, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { bossOf, callOff, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -34,6 +34,12 @@ export interface FightAsk {
 export interface FightResult {
   won: boolean;
   n: number;
+  /** The match ended with no result (the boss's refereed match, when the server couldn't referee a turn): nothing is won or lost. */
+  none?: boolean;
+  /** With `none`: the fight never reached its battle (a refused join, a lost connection, backing out of its lobby or loading screen). */
+  unmet?: boolean;
+  /** With `none`: the fight was never made, and this is the host's line for why (the maze's note, as given). */
+  say?: string;
 }
 export interface TokenMazeProps {
   maze: MazeData;
@@ -41,24 +47,39 @@ export interface TokenMazeProps {
   result: FightResult | null;
   /** A minion stopped you and you tapped Fight: start its match, then hand its result back in `result`. */
   onFight: (a: FightAsk) => void | Promise<void>;
+  /**
+   * The boss has seen you (his "!"): the host may ask for his match already, so that an answer of "not now" comes before his lines and
+   * not after them (the director's second browser check, Dec 19: a refusal came only after the whole arrival, about 17 s). Answers
+   * the line to say when there will be no fight, or null to go on. `onFight` still starts the fight.
+   */
+  onMeet?: (a: FightAsk) => Promise<string | null>;
   /** Back out of the maze. */
   onLeave: () => void;
+  /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
+  prize?: () => Promise<string | null>;
+  /** Every line `prize` can answer: the end card keeps room for the longest from its first frame, so the line's arrival moves nothing. */
+  prizeLines?: readonly string[];
 }
 
 /** The bosses' default transition (town/shops/intro.ts `startWipe`), fetched as the maze opens so a fight's wipe starts at once. */
 let wipeMod: Promise<typeof import("../town/shops/intro.ts")> | null = null;
 const wipeModule = () => (wipeMod ??= import("../town/shops/intro.ts"));
-/** A minion has no intro of its own: the wipe with no sound cue (`data-boss` "dungeon-minion", for tests). */
+/** A minion has no intro of its own: the wipe with no sound cue (`data-boss` "dungeon-minion", for tests). The dungeon's boss: "dungeon-boss". */
 const WIPE = { home: "dungeon-minion", def: { cues: {} } };
+const BOSS_WIPE = { home: "dungeon-boss", def: { cues: {} } };
 
 const NAMES: Record<Piece, string> = { pawn: "Pawn", knight: "Knight", bishop: "Bishop", rook: "Rook", queen: "Queen", king: "King" };
 const PLURAL: Record<Token, string> = { pawn: "pawn", knight: "knight", bishop: "bishop", rook: "rook", queen: "queen" };
+const TOKENS: readonly Token[] = ["pawn", "knight", "bishop", "rook", "queen"];
+/** "25 pawn tokens", "1 rook token". */
+const countOf = (k: Token, n: number) => `${n} ${PLURAL[k]} ${n === 1 ? "token" : "tokens"}`;
 
-type Stage = "idle" | "picked" | "moving" | "spotted" | "fight" | "golden" | "done";
-/** What's moving now: your pawn along a walk, or a minion walking up to you. */
+type Stage = "idle" | "picked" | "moving" | "spotted" | "intro" | "fight" | "golden" | "done";
+/** What's moving now: your pawn along a walk, a minion walking up to you, or the boss's arrival where he stands. */
 type Anim =
   | { kind: "move"; piece: Piece; from: Tile; tiles: Tile[]; t0: number; minion: Minion | null }
   | { kind: "spot"; minion: Minion; t0: number }
+  | { kind: "boss"; minion: Minion; t0: number }
   | { kind: "walk"; minion: Minion; tiles: Tile[]; t0: number };
 
 /** How near a glowing tile's middle a tap that missed every glowing tile still takes it (CSS px). */
@@ -121,14 +142,27 @@ const testSeed = (): number | undefined => {
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
   if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
-  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onLeave={props.onLeave} />;
+  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onMeet={props.onMeet} onLeave={props.onLeave} prize={props.prize} prizeLines={props.prizeLines} />;
 }
 
-export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
-  const place = useRef<Place>(null as unknown as Place);
-  if (!place.current || place.current.maze !== maze) place.current = placeOf(maze);
-  const P = place.current;
-  const [run, setRunState] = useState<Run>(() => loadRun(P, testSeed()));
+export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines }: TokenMazeProps) {
+  // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
+  const whole = useMemo(() => placeOf(maze), [maze]);
+  const [run, setRunState] = useState<Run>(() => loadRun(whole, testSeed()));
+  /** The result already settled (its `n`): a new number is a new result (the effect below). */
+  const seenResult = useRef<number | null>(null);
+  /**
+   * The maze's last stretch (`MazeData.last`: the path to Santa's workshop) is part of the place only once its minion is beaten (Eric,
+   * Dec 19: "it loads in a part of the map that otherwise doesn't normally load yet"). That's known as the maze mounts again after that
+   * fight: also when its won result is still to be settled (the effect below does it before the first paint), so the world is built
+   * once, with the stretch, under the cover. Until then nothing of the stretch is made or drawn.
+   */
+  const winning = !!maze.last && !!result?.won && seenResult.current !== result.n && run.fight?.minion === maze.last.after;
+  // (Once open it stays open while this screen is up: Start over, or a run that starts over, never builds the world a second time.)
+  const opened = useRef(false);
+  const open = opened.current || lastOpen(maze, run.beaten) || winning;
+  opened.current = open;
+  const P = useMemo(() => (open ? whole : placeOf(maze, false)), [whole, open]);
   const [told, setTold] = useState(rollTold);
   const runRef = useRef(run);
   const setRun = (r: Run) => {
@@ -148,6 +182,17 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     pickedRef.current = p;
     setPickedState(p);
   };
+  /**
+   * The dungeon's boss (`MinionDef.boss`: Santa, in the place once its last stretch is open), and his intro: which of his lines shows
+   * (stage "intro"), and where its bubble sits on the screen (over his head; worked out once as he starts to speak).
+   */
+  const boss = useMemo(() => bossIn(P), [P]);
+  const bossAt = useMemo(() => P.minions.findIndex((m) => m.boss), [P]);
+  const [said, setSaid] = useState(0);
+  /** What beating the boss won (the host's `prize`, asked once as the run ends on his defeat): a line on the end card. */
+  const [won, setWon] = useState<string | null>(null);
+  const asked = useRef(false);
+  const [sayAt, setSayAt] = useState<{ x: number; y: number } | null>(null);
   /** The big map is open (BigMap.tsx): it covers the screen, so nothing under it takes a tap. */
   const [mapOpen, setMapOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -204,12 +249,14 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   useLayoutEffect(() => {
     const cv = mapRef.current;
     if (!cv) return;
-    const m = (minimap.current ??= new Minimap(cv, P));
+    // (One minimap a place: the place grows when the last stretch opens.)
+    if (minimap.current?.place !== P) minimap.current = new Minimap(cv, P);
+    const m = minimap.current;
     m.paint(run);
     // (Framed on you: the canvas moved in its window, nothing painted for it.)
     const px = parseFloat(getComputedStyle(cv.parentElement!).getPropertyValue("--dt-map-px")) || 10;
     cv.style.transform = m.frame(run.fight?.at ?? run.at, px);
-  }, [run]);
+  }, [run, P]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
   const landed = (r: Run, back: Tile, got: readonly PickupPiece[] = []) => {
@@ -242,16 +289,32 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   };
 
   // A fight's result, as you come back from it (state.ts `settle`).
-  const seenResult = useRef<number | null>(null);
+  /** A meeting called off with no fight: you're back where the move started with your token, nothing is lost, and the line says why. */
+  const calledOff = (say: string) => {
+    const back = callOff(runRef.current);
+    cam.current = { x: back.at.c, y: back.at.r };
+    setRun(back);
+    setStage("idle");
+    // (Still in the maze when the fight was never made: not on the way to one any more, for the music as the maze is left.)
+    toFight.current = false;
+    setNote(say);
+  };
   useLayoutEffect(() => {
     if (!result || seenResult.current === result.n || !runRef.current.fight) return;
     seenResult.current = result.n;
     const f = runRef.current.fight;
     const name = P.minions.find((m) => m.id === f.minion)?.name ?? "The minion";
+    // (No result: the meeting is called off. Two rows of the maze's line at a phone's width, never three: the director's second
+    // browser check, Dec 19. "…, so nothing was lost. Walk up again when you're ready." made the line's box taller, over the minimap.)
+    if (result.none) return calledOff(result.say ?? `Your match with ${name} ${result.unmet ? "couldn't start" : "had no result"}. Nothing was lost.`);
+    const had = runRef.current.tokens;
     const { run: next, over } = settle(runRef.current, P, result.won);
     cam.current = { x: next.at.c, y: next.at.r };
     if (result.won) {
-      setNote(`You beat ${name}. Keep going!`);
+      // (The tokens its win gave, if any are counted: `MinionDef.gives`.)
+      const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
+      // (The boss beaten ends the run: its card says so, `land`.)
+      setNote(f.minion === boss?.id ? null : won.length ? `You beat ${name} and won ${won.join(" and ")}. Keep going!` : `You beat ${name}. Keep going!`);
       landed(next, f.from);
       return;
     }
@@ -268,6 +331,11 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const fighting = useRef(false);
   const onFightRef = useRef(onFight);
   onFightRef.current = onFight;
+  const onMeetRef = useRef(onMeet);
+  onMeetRef.current = onMeet;
+  /** The boss's meeting now (a count): an answer to an earlier one's `onMeet` is dropped. Leaving the maze ends it too. */
+  const meeting = useRef(0);
+  useEffect(() => () => void meeting.current++, []);
   useEffect(() => {
     roomMusic(P.maze.music);
     return () => (toFight.current ? roomMusicHold() : roomMusic(null));
@@ -285,6 +353,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       if (!world) return;
       const t0 = performance.now();
       world.draw(now, sceneAt(now));
+      placeBang();
       ours[frames++ % FRAMES] = performance.now() - t0;
       if (!drawnRef.current) {
         drawnRef.current = true;
@@ -299,6 +368,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       .then((w) => {
         if (!alive) return w.dispose();
         world = worldRef.current = w;
+        // (A new world starts calm: the blizzard is set again on its first frame.)
+        blown.current = -1;
         fit();
         setReady(true);
         raf = requestAnimationFrame(frame);
@@ -314,16 +385,67 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       world?.dispose();
       worldRef.current = null;
     };
-  }, []);
+  }, [P]);
 
   /**
    * Where everything stands at `now`, moving the story on as each step ends. Nothing is made a frame (Eric's town rule, Oct 27): the scene
    * and its slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a waiting
    * minion's spot only when a fight starts.
    */
-  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0, step: false, t: 0, dc: 0, dr: 1 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })), pickups: P.pickups.map(() => ({ show: true })) });
+  const sceneOf = (p: Place): Scene => ({ you: { x: 0, y: 0, z: 0, step: false, t: 0, dc: 0, dr: 1 }, cam: cam.current, glow: [], sight: [], minions: p.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false, act: "" })), swirl: { a: 0, k: 1 }, presents: [...p.presents, ...(p.golden ? [p.golden] : [])].map(() => ({ show: true })), pickups: p.pickups.map(() => ({ show: true })) });
+  const scene = useRef<Scene>(null as unknown as Scene);
   const sightKey = useRef<string | null>(null);
+  // (The scene's slots are the place's: made again only if the place changes, when the last stretch opens.)
+  const sceneFor = useRef<Place | null>(null);
+  if (sceneFor.current !== P) {
+    sceneFor.current = P;
+    scene.current = sceneOf(P);
+    sightKey.current = null;
+  }
   const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
+  /**
+   * The blizzard on the last stretch (Eric, Dec 19: "more snow, more flurry as you go ... until like your pawn is basically invisible";
+   * rules.ts `stormAt`): how hard it blows goes by the row your pawn is on. Each frame only compares it with the blow last set; when
+   * it differs (you stepped onto a new row), the world's snow and fog (`TokenWorld.storm`) and the veil's whiteness are written, once.
+   */
+  const storm = useMemo(() => stormSpan(P), [P]);
+  const blown = useRef(-1);
+  const veilRef = useRef<HTMLDivElement>(null);
+  const blow = (a: number) => {
+    const w = worldRef.current;
+    if (!w || a === blown.current) return;
+    blown.current = a;
+    w.storm(a);
+    if (veilRef.current) veilRef.current.style.opacity = String(veilAt(a, DUNGEON_TOKENS.storm));
+  };
+  /**
+   * The boss's "!" (Eric, Dec 19): an element of the page over the blizzard's veil, so it's as bright as a minion's (drawn in the world
+   * it was under the veil's white, near invisible: the director's second browser check, Dec 19). While it shows, about a second, a
+   * frame works out where his head is on the page and writes the element's `transform` when that changed by a pixel (the camera
+   * may still be settling); its bob is the stylesheet's. Any other frame this is one comparison.
+   */
+  const bangRef = useRef<HTMLDivElement>(null);
+  const bangAt = useRef<{ x: number; y: number } | null>(null);
+  const placeBang = () => {
+    const el = bangRef.current;
+    const w = worldRef.current;
+    if (!el || !w || !boss) return;
+    const p = scene.current.minions[bossAt]!.bang ? w.screenOf(boss.c, boss.r, w.bossBangZ) : null;
+    if (!p) {
+      if (bangAt.current) {
+        bangAt.current = null;
+        el.hidden = true;
+      }
+      return;
+    }
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const at = bangAt.current;
+    if (at && at.x === x && at.y === y) return;
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    if (!at) el.hidden = false;
+    bangAt.current = { x, y };
+  };
   const sceneAt = (now: number): Scene => {
     const r = runRef.current;
     const sc = scene.current;
@@ -400,10 +522,11 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     if (sightKey.current !== key) {
       sightKey.current = key;
       const b = boardOf(r);
-      sc.sight = P.minions.filter((m) => !b.beaten.has(m.id)).flatMap((m) => sightOf(m, P));
+      // (The boss's sight isn't marked: he's hidden in the blizzard until he shows himself.)
+      sc.sight = P.minions.filter((m) => !b.beaten.has(m.id) && !m.boss).flatMap((m) => sightOf(m, P));
     }
     const fightKey = r.fight ? `${r.fight.minion}@${r.fight.at.c},${r.fight.at.r}` : "";
-    if (r.fight && waitSpot.current?.key !== fightKey) {
+    if (r.fight && r.fight.minion !== boss?.id && waitSpot.current?.key !== fightKey) {
       const m = P.minions.find((x) => x.id === r.fight!.minion)!;
       const w = walkUp(P, m, r.fight.at);
       waitSpot.current = { key: fightKey, at: w[w.length - 1] ?? m };
@@ -424,7 +547,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         slot.bang = true;
         slot.spot = wspot;
         if (wleft !== null) slot.left = wleft;
-      } else if (r.fight?.minion === m.id && !a && waitSpot.current) {
+      } else if (r.fight?.minion === m.id && !a && !m.boss && waitSpot.current) {
         slot.x = waitSpot.current.at.c;
         slot.y = waitSpot.current.at.r;
         slot.bang = true;
@@ -445,6 +568,46 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       if (a?.kind === "move") for (let j = 0; j < walked && j < a.tiles.length && q.show; j++) if (same(a.tiles[j]!, k)) q.show = false;
     });
     sc.glow = glowRef.current;
+    // (The blizzard on the last stretch, by the row your pawn is on.)
+    let lvl = storm ? stormOf(storm, Math.round(you.y)) : 0;
+    // The boss's arrival (Eric, Dec 19), where he stands: the "!" over him in the blizzard; then his arms out and the snow drawn in
+    // two streams into his hands, the blizzard easing off in sixteen steps so he and his workshop show; a breath; and he speaks
+    // (stage "intro"). Once he has shown himself the blizzard stays down until his fight. A few sums a frame, nothing made.
+    if (boss) {
+      const slot = sc.minions[bossAt]!;
+      const v = f.arrival;
+      slot.act = "";
+      sc.swirl.a = 0;
+      if (a?.kind === "boss") {
+        const t = now - a.t0;
+        const u = (t - v.bangMs) / v.drawMs;
+        slot.bang = t < v.bangMs + v.bangHoldMs;
+        // (Out of sight until the snow starts into his hands: his "!" hangs in the white first, and the snow clearing is what shows him.)
+        slot.show = slot.show && u >= 0;
+        if (u >= 0 && u < 1) {
+          const ease = u * u * (3 - 2 * u);
+          slot.act = "draw";
+          sc.swirl.a = Math.min(1, u * 5) * Math.min(1, (1 - u) * 4);
+          sc.swirl.k = v.from + (v.to - v.from) * ease;
+          lvl += (v.calm - lvl) * (Math.round(ease * 16) / 16);
+        } else if (u >= 1) lvl = Math.min(lvl, v.calm);
+        if (t >= v.bangMs + v.drawMs + v.holdMs) {
+          anim.current = null;
+          setSaid(0);
+          setStage(a.minion.intro?.length ? "intro" : "fight");
+          if (!a.minion.intro?.length) fight();
+        }
+      } else if (r.fight?.minion === boss.id) {
+        lvl = Math.min(lvl, v.calm);
+        if (stageRef.current === "intro") slot.act = "speak";
+      } else {
+        // (Nobody has met him: he isn't drawn at all, however near you stand. He showed faintly through the blizzard two rows off:
+        // the director's look at the game, Dec 19.)
+        slot.show = false;
+        if (r.done && r.beaten.includes(boss.id)) lvl = Math.min(lvl, v.calm);
+      }
+    }
+    if (storm) blow(lvl);
     return sc;
   };
 
@@ -455,12 +618,44 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     if (a.minion) {
       setPicked(null);
       setRun(r);
-      anim.current = { kind: "spot", minion: a.minion, t0: now };
+      // (The boss never walks up: his arrival plays where he stands, `sceneAt`.)
+      anim.current = { kind: a.minion.boss ? "boss" : "spot", minion: a.minion, t0: now };
       setStage("spotted");
+      if (a.minion.boss) meet(a.minion);
       return;
     }
     anim.current = null;
     landed(r, back!, got);
+  };
+
+  /**
+   * The boss has seen you: the host is told at his "!" (`onMeet`), and a line back from it calls the meeting off once the "!" has had
+   * its beat, while his arrival still plays, so "not now" is said before his lines. Once his fight has started (its wipe is up) the host calls it off
+   * itself, as before. One call a meeting; nothing here runs in a frame.
+   */
+  const meet = (m: Minion) => {
+    const told = onMeetRef.current;
+    if (!told) return;
+    const n = ++meeting.current;
+    void told(askOf(m)).then(
+      (say) => {
+        if (!say) return;
+        const off = () => {
+          const on = stageRef.current === "spotted" || stageRef.current === "intro";
+          if (n !== meeting.current || !on || fighting.current || runRef.current.fight?.minion !== m.id) return;
+          anim.current = null;
+          setSaid(0);
+          calledOff(say);
+        };
+        // (Never before his "!" has had its beat: an answer that comes at once would snap you back as your walk stops, with no sign
+        // of who stopped it.)
+        const a = anim.current;
+        const wait = a?.kind === "boss" ? a.t0 + DUNGEON_TOKENS.arrival.bangMs - performance.now() : 0;
+        if (wait > 0) setTimeout(off, wait);
+        else off();
+      },
+      () => undefined,
+    );
   };
 
   const pick = (p: Piece) => {
@@ -490,6 +685,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const onTap = (e: PointerEvent) => {
     const w = worldRef.current;
     const cv = canvasRef.current;
+    // (While the boss speaks, a tap moves on to his next line.)
+    if (stageRef.current === "intro") return sayNext();
     if (!w || !cv || stageRef.current !== "picked") return;
     const box = cv.getBoundingClientRect();
     const sx = e.clientX - box.left;
@@ -519,17 +716,17 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
    * the match loads under it (`onFight`: the host keeps the maze until the battle is set and drawn), and it slides off the board. Read
    * from refs only: the frame loop calls it.
    */
+  // (Its own kind's boss, once that kind has its battle kit: state.ts `bossOf`.)
+  const askOf = (m: Minion): FightAsk => ({ minion: m, bossId: bossOf(m), maia: m.side ? Math.max(m.maia, DUNGEON_TOKENS.sideMaiaMin) : m.maia, theme: themeOf(m, P.maze) });
   const fight = () => {
     const f = runRef.current.fight;
     const m = f && P.minions.find((x) => x.id === f.minion);
     if (!m || fighting.current) return;
     fighting.current = true;
-    const maia = m.side ? Math.max(m.maia, DUNGEON_TOKENS.sideMaiaMin) : m.maia;
-    // (Its own kind's boss, once that kind has its battle kit: state.ts `bossOf`.)
-    const ask: FightAsk = { minion: m, bossId: bossOf(m), maia, theme: themeOf(m, P.maze) };
+    const ask = askOf(m);
     toFight.current = true;
     void (async () => {
-      const cover = (await wipeModule().catch(() => null))?.startWipe(WIPE) ?? null;
+      const cover = (await wipeModule().catch(() => null))?.startWipe(m.boss ? BOSS_WIPE : WIPE) ?? null;
       try {
         await cover?.covered;
         await onFightRef.current(ask);
@@ -539,7 +736,37 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       }
     })();
   };
+  /**
+   * The boss's intro (stage "intro"): his lines one at a time in a bubble over his head, each for `arrival.lineMs` or until a tap, then
+   * his fight starts as any minion's does. The bubble's place is worked out once, as he starts to speak (the camera is still).
+   */
+  const sayNext = () => {
+    if (stageRef.current !== "intro") return;
+    if (said + 1 < (boss?.intro?.length ?? 0)) return setSaid(said + 1);
+    setStage("fight");
+    fight();
+  };
+  useEffect(() => {
+    if (stage !== "intro") return;
+    const t = setTimeout(sayNext, DUNGEON_TOKENS.arrival.lineMs);
+    return () => clearTimeout(t);
+  }, [stage, said]);
+  useLayoutEffect(() => {
+    const w = worldRef.current;
+    if (stage !== "intro" || !w || !boss) return setSayAt(null);
+    setSayAt(w.screenOf(boss.c, boss.r, w.bossTall));
+  }, [stage]);
+  useEffect(() => {
+    if (stage !== "done" || !boss || !run.beaten.includes(boss.id) || !prize || asked.current) return;
+    asked.current = true;
+    let alive = true;
+    void prize().then((line) => alive && setWon(line), () => undefined);
+    return () => void (alive = false);
+  }, [stage]);
   const restart = () => {
+    meeting.current++;
+    asked.current = false;
+    setWon(null);
     anim.current = null;
     clearRun(P);
     const r = newRun(P, testSeed());
@@ -555,7 +782,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
+      return { ready, rows: P.d, said: stageRef.current === "intro" ? said + 1 : 0, swirl: scene.current.swirl.a, act: bossAt >= 0 ? scene.current.minions[bossAt]!.act : "", bang: bossAt >= 0 && scene.current.minions[bossAt]!.bang, bossShown: bossAt >= 0 && scene.current.minions[bossAt]!.show, streams: !!worldRef.current?.hasStreams, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -581,7 +808,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       delete w.__dungeonFrames;
       delete w.__dungeonFill;
     };
-  }, [ready]);
+  }, [ready, P, said]);
 
   const busy = stage !== "idle" && stage !== "picked";
   /** A test switch: `?allpieces`, every piece usable whatever the roll (the tests' walks through the maze with any piece). */
@@ -594,8 +821,11 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         : "Tap a glowing tile to move there, or tap the token again to put it back."
       : stage === "moving"
         ? " "
-        : stage === "spotted" || stage === "fight"
-          ? `${fightMinion?.name ?? "A minion"} spotted you! ${run.lives > 0 ? "If you lose, you use your extra life." : "If you lose, your run starts over."}`
+        : fightMinion?.boss && (stage === "spotted" || stage === "intro")
+          ? // (The maze's own words while he arrives, so the box is never an empty bar: who it is isn't said before he has shown himself.)
+            ((stage === "intro" ? fightMinion.notes?.speaks : fightMinion.notes?.seen) ?? " ")
+          : stage === "spotted" || stage === "fight"
+          ? `${fightMinion?.name ?? "A minion"} ${fightMinion?.boss ? "is ready for you." : "spotted you!"} ${run.lives > 0 ? "If you lose, you use your extra life." : "If you lose, your run starts over."}`
           : stage === "done"
             ? "You made it through the dungeon!"
             : told
@@ -605,6 +835,12 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   return (
     <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
       <canvas ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
+      {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
+      {boss && (
+        <div ref={bangRef} class="dt-bang" data-testid="dt-bang" aria-hidden="true" hidden>
+          <span>!</span>
+        </div>
+      )}
       <header class="dt-top">
         <button type="button" class="dt-btn" onClick={onLeave}>
           Back
@@ -648,6 +884,11 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
           </svg>
         </span>
       </div>
+      {stage === "intro" && boss?.intro && sayAt && (
+        <p key={said} class="dt-say" role="status" data-testid="dt-say" data-line={said + 1} style={{ left: `${sayAt.x}px`, top: `${sayAt.y}px` }} onPointerUp={sayNext}>
+          {boss.intro[said]}
+        </p>
+      )}
       {cover && <div class="dt-cover" data-phase={cover} style={{ transitionDuration: `${DUNGEON_TOKENS.coverOutMs}ms` }} aria-hidden="true" />}
       {stage === "golden" && (
         <div class="dt-card" role="dialog" aria-label="The golden present">
@@ -660,8 +901,20 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       )}
       {stage === "done" && (
         <div class="dt-card" role="dialog" aria-label="The end of the dungeon">
-          <h2>You made it!</h2>
-          <p>You reached the end of the dungeon.</p>
+          <h2>{boss && run.beaten.includes(boss.id) ? `You beat ${boss.name}!` : "You made it!"}</h2>
+          <p>{boss && run.beaten.includes(boss.id) ? "You made it through the Holiday Dungeon." : "You reached the end of the dungeon."}</p>
+          {/* (Room for the longest line from the card's first frame: every line it can say lies under the one shown, unseen, so the
+              card is as tall before the server answers as after. Eric: "nothing shifts"; the review of #1560, S5.) */}
+          {boss && run.beaten.includes(boss.id) && prize && (
+            <p class="dt-prize">
+              {(prizeLines ?? []).map((l) => (
+                <span class="dt-prize-room" aria-hidden="true">
+                  {l}
+                </span>
+              ))}
+              <span data-testid="dt-prize">{won}</span>
+            </p>
+          )}
           <button type="button" class="dt-go" onClick={restart}>
             Start over
           </button>
