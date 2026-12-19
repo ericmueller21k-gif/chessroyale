@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { SUPER_FREEZE_BEATS as SF } from "@chessroyale/chess";
-import { engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { engineTop, test, watchFor, watchFrames, bossAloneFromHome } from "./helpers.ts";
 import { phase, playBest, powers } from "./boss-battle.ts";
 
 /**
@@ -39,6 +39,32 @@ async function watchMoment(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __sf: { block?: number; play?: number; box?: { x: number; y: number; w: number; h: number } } }).__sf);
 }
 
+/**
+ * Every ice bolt's flight (`.pw-flight`, PowerParts' Flight), read once a frame while it's drawn: how many were seen, and any whose
+ * animation delay ever changed from its first drawing's. The moment's layer is drawn again every frame, and a delay worked out again at
+ * a later drawing retimes the running flight (Dec 19, docs/decisions/2026-12-19-start-delay-hook.md).
+ */
+async function watchFlightDelays(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __fd: { seen: number; changed: string[] } };
+    const first = new WeakMap<Element, string>();
+    w.__fd = { seen: 0, changed: [] };
+    const look = () => {
+      for (const el of document.querySelectorAll<HTMLElement>(".pw-flight")) {
+        const d = el.style.animationDelay;
+        const was = first.get(el);
+        if (was === undefined) {
+          first.set(el, d);
+          w.__fd.seen++;
+        } else if (was !== d) w.__fd.changed.push(`${was} -> ${d}`);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  return () => page.evaluate(() => (window as unknown as { __fd: { seen: number; changed: string[] } }).__fd);
+}
+
 test("Ginger's Super Freeze (?power=superfreeze): the meter, the moment while he thinks, frozen pieces can't move, the thaw, twice, then spent", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   await page.goto("/?debug&clock=40&bossMoves=12&boss=gingerbread&power=superfreeze");
@@ -60,6 +86,8 @@ test("Ginger's Super Freeze (?power=superfreeze): the meter, the moment while he
   expect(row.overlap).toBeGreaterThan(0);
 
   // Your move lands: SUPER FREEZE! while he thinks, his cast, the block of ice over the 3 x 3; his move waits for all of it.
+  const flights = await watchFlightDelays(page);
+  const frames = await watchFrames(page);
   const seen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SUPER FREEZE!.*Your (pawn|knight|bishop|rook|queen)( and the pieces around it)? (is|are) iced/ }, block: { selector: ".pw-superice" } });
   const times = await watchMoment(page);
   await playBest(page, BEST);
@@ -136,6 +164,11 @@ test("Ginger's Super Freeze (?power=superfreeze): the meter, the moment while he
   await expect.poll(async () => (await second.seen()).banner, { timeout: 15_000 }).toBe(true);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   expect((await powers(page)).superFreeze.used).toBe(2);
+  // Each ice bolt keeps the animation delay of its first drawing all the way to its square, however often the moment is drawn again.
+  // (A flight lasts SF.flyMs and keeps to the clock: a page that drew nothing for that long skips it, as every screen would.)
+  const fd = await flights();
+  expect(fd.changed).toEqual([]);
+  expect(fd.seen > 0 || (await frames.stalls(SF.flyMs)).length > 0, "no flight drawn, and no stall to skip it").toBe(true);
   // Both have come: the meter stays on the bar, empty, greyed and dashed (nothing hidden, nothing shifts).
   await expect(meter).toHaveClass(/spent/);
   await expect(meter).toBeVisible();
