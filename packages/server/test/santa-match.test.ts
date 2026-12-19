@@ -318,7 +318,7 @@ describe("a refereed match: the server plays Santa's moves and scores the player
     expect(m.core.record.unvouched).toBeUndefined();
   });
 
-  it("the ride's search waits for its deadline, santa.rideServerMs, and no longer", () => {
+  it("the ride's search waits for its deadline, santa.rideServerMs, and no longer; a device's answer for it isn't heard", () => {
     const m = match({ auto: true, ride: () => undefined });
     for (let i = 0; i < 4000 && !m.core.record.refRide; i++) {
       if (m.core.record.phase === "play" && m.core.record.round && !m.core.record.round.picks["p1"]) m.pick();
@@ -327,6 +327,13 @@ describe("a refereed match: the server plays Santa's moves and scores the player
     const a = m.core.record.refRide!;
     expect(a).toBeDefined();
     expect(m.core.record.phase).toBe("boss");
+    // A device's own answer for the step isn't heard while the search is out, were it the host's and a real candidate.
+    const key = m.core.record.bossKey!;
+    const candidate = (m.core.record.step!.ask as { candidates: string[] }).candidates[0]!;
+    expect(m.core.record.hostId).toBe("p1");
+    m.core.message("p1", { t: "bossMove", key, move: candidate });
+    expect(m.core.record.bossKey).toBe(key);
+    expect(m.core.record.refRide).toBe(a);
     m.advance(a.since + S.rideServerMs - m.now - 300);
     expect(m.core.record.refRide).toBeDefined();
     m.advance(600);

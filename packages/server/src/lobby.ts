@@ -2282,6 +2282,8 @@ export class LobbyCore {
         const extras: BossExtras = { ...(typeof msg.drag === "string" ? { drag: msg.drag } : {}), ...(typeof msg.showdown === "string" ? { showdown: msg.showdown } : {}), ...(msg.outside === true ? { outside: true } : {}), ...(Array.isArray(msg.beam) ? { beam: msg.beam.filter((x): x is string => typeof x === "string").slice(0, 32) } : {}), ...(typeof msg.balloon === "string" ? { balloon: msg.balloon.slice(0, 2) } : {}), ...(typeof msg.hoops === "string" ? { hoops: msg.hoops.slice(0, 32) } : {}), ...(typeof msg.crease === "string" ? { crease: msg.crease.slice(0, 8) } : {}), ...(typeof msg.storm === "string" ? { storm: msg.storm.slice(0, 48) } : {}) };
         // (The Hidden Boss's move out to the engine server, no device having answered in time: the server's alone now.)
         if (this.r.recluse1?.key === msg.key) return;
+        // (A refereed match's Sleigh Ride out to the engine server: the server's alone, so a device's answer for it isn't heard.)
+        if (this.r.refRide?.key === msg.key) return;
         // (His own move and the funhouse's: the host's and a second device's, compared. His powers' picks: the host's, checked by their rules.)
         // ("Maia played it" is heard only where Maia could have: a Maia move, not the share, the strike or a power's: D1.)
         if (this.r.bossCheck) return this.bossAnswer(playerId, msg.move, extras, msg.by === "maia" && this.r.bossCheck.maia);
