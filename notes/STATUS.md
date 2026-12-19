@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 17:15Z
+MERGED #1567 engine-picked ride (29dbc760; own run 1513/0/0). #1560 fight: merged main (santa-match.md Open list: HEAD's bullets minus the "engine pick" one + main's ride bullets); typecheck + 15 santa test files 286 passed; pushed. Last of the Santa stack. Then: the #1567 nits follow-up, stills for Eric.
+
 ## 2026-12-19 17:06Z
 MERGED #1559 arrival (0644549e; own run 208/0/0). Main GREEN on 3e3831e1 (#1566's fix). Main e2e on d120f1d4 running. #1567 e2e running on fcb7647a9. #1560 green on 298bd4d58 (1521/0/0) but conflicts: merge main into it after #1567.
 
