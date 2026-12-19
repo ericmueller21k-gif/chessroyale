@@ -8932,10 +8932,12 @@ export const MATCH_CHALLENGES = {
 export const DUNGEON_TOKENS = {
   /**
    * Tokens you start with, by piece (null: unlimited). Unlimited for now (Eric: "for now just make it unlimited"); the limits come later
-   * with the match challenges. To switch them on, use the line below instead. The king is always free and never counted.
+   * with the match challenges. To switch them on, use the line below instead, with `stuck: "held"` and `outOfTokens: "over"` (below), once
+   * the maze pays the match challenges' rewards: the balance sim's numbers (Dec 19, reports/dungeon-balance.md; with Holly at Maia 900 the
+   * careful 1200 player reaches Santa 87% of the time, the typical one 68%). The king is always free and never counted.
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  // start: { pawn: 8, knight: 2, bishop: 2, rook: 3, queen: 1 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
   lives: 1,
   /**
@@ -8999,4 +9001,15 @@ export const DUNGEON_TOKENS = {
   roll: { knight: 1, bishop: 1, rook: 1, queen: 1, king: 1 } as Record<"knight" | "bishop" | "rook" | "queen" | "king", number>,
   /** A stuck roll (neither the pawn nor the lit piece can move) is rolled again for free, at most this many times; then the king, who always can. */
   rerollsMax: 40,
+  /**
+   * A stuck roll (neither the pawn nor the lit piece can be used). "any" rolls again from every piece (above), so with limited tokens a run
+   * with no pawn token left walks the free king whenever it likes and tokens stop mattering (the balance sim, Dec 19); "held" lights one of
+   * the pieces you hold a token for that can move, by the roll's weights, else the king. "held" goes with the limited `start`.
+   */
+  stuck: "any" as "any" | "held",
+  /**
+   * With no tokens left at all: "play" carries on (the stuck roll ends on the free king, so a run can never run out); "over" starts the run
+   * over, as a second lost fight does. "over" goes with the limited `start`.
+   */
+  outOfTokens: "play" as "play" | "over",
 } as const;

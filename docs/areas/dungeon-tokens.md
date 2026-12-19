@@ -60,7 +60,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   `DUNGEON_TOKENS.roll`'s weights (equal now) from `Run.seed` (mulberry32), whatever tokens you hold, or the piece you just picked up.
   Only the pawn and the lit piece can be used (`usable`); the others show greyed in place, and the lit one has a white ring and pops as
   it's lit. A won fight's move counts as a move; a lost one doesn't. If neither can move, it's rolled again for free (the line says so),
-  at most `rerollsMax` times, then the king. The line explains the roll until your first move on the device (`hunchess.tokenMaze.rollTold`).
+  at most `rerollsMax` times, then the king. With `stuck: "held"` (off for now; it goes on with the limited start), a piece you hold a token for
+  that can move is lit instead, else the king, so an empty pawn count no longer means free king moves. The line explains the roll until
+  your first move on the device (`hunchess.tokenMaze.rollTold`).
 - **Pieces to pick up** (Eric, Dec 19; `maze.ts` `n` `x` `r` `q`, `Place.pickups`): a little piece on a tile, turning slowly (`world.ts`:
   the tray's own pictures on one small page, a figure squashed by its cosine, a darker copy edge-on). Walked over at any step of a move
   (`state.ts` `grab`): +1 token, and the next roll is that piece. Picked-up pieces are kept with the run (`Run.grabbed`) and leave the
@@ -83,6 +85,10 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   "!", walks up beside you, and its fight starts (Eric, Dec 19: "no popup with an ok, they spot you and run up then the match loads"):
   the bosses' default transition (town/shops/intro.ts `startWipe`, the flash and the black bands; `data-boss="dungeon-minion"`, no sound
   cue) covers the screen and the match loads under it. The line says who spotted you and what a loss costs.
+- **A move's steps** (`state.ts`, shared by the screen and the balance sim): `startMove` spends the token and works out the walk up to a
+  minion's sight, `endWalk` picks up the pieces walked over and either leaves a fight waiting or stands you on the last tile, and `land`
+  opens the present there and lights the next piece. With `outOfTokens: "over"`, `land` starts the run over when no token is left (`broke`),
+  and the line says so.
 - **Presents** (`state.ts` `openPresent`) open when a move ends on them: tokens of a piece, or coal, a lost token, or a candy-cane trap
   (back two tiles along the way you came), by the weights in settings. The golden present shows "Inside is a boss crate." and grants
   nothing yet (the decision note says how it will).
@@ -125,13 +131,24 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 ## Settings
 
 `DUNGEON_TOKENS` in `packages/core/src/settings.ts`: starting tokens (null is unlimited, every piece's default for now; the limited
-counts are the commented line beside it, one change to switch on), lives, the presents' weights, the side boss's
+counts are the commented line beside it, the balance sim's 22/6/6/7/3, switched on together with `stuck: "held"` and
+`outOfTokens: "over"` once the maze pays the match challenges' rewards), lives, the presents' weights, the side boss's
 lowest Maia, the walk's and the minion's timings, the stand-in boss, the camera (a phone's and a computer's), the fog, how deep the forest goes and the minimap's reveal. Each
 minion's Maia and sight are in the maze.
 
+## Balance
+
+`npm run sim:dungeon` (`packages/sim/src/dungeon/`, about 6 minutes on 4 cores) writes `reports/dungeon-balance.md`: the best line (an exact
+search with the roll as chance: about 23 tokens), then 1,000 runs per bot (careful, typical, careless, under the fog), rating and setting,
+through the game's own `startMove`, `endWalk`, `land`, `settle` and `rollAfter`. Only a fight's result (Elo against the minion's Maia) and the
+match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maze-balance.md](../decisions/2026-12-19-maze-balance.md).
+
 ## Tests
 
-- `packages/app/test/dungeon-tokens.test.ts`: every piece's tiles, the pawn's two-step (every way at the start, one tile the way you
+- `packages/sim/test/dungeon.test.ts`: the best line's search on a corridor worked by hand (1.376 tokens), the Holiday maze's minions in
+  order, and the sim's runs going through the real rules (an empty tray, presents by the swept odds, a seed replays).
+- `packages/app/test/dungeon-tokens.test.ts`: a move's steps (`startMove`, `endWalk`, `land`; with `outOfTokens: "over"` an empty tray
+  starts over), `stuck: "held"`, every piece's tiles, the pawn's two-step (every way at the start, one tile the way you
   last moved, never over woods, a fence or a minion, the stop rule and ice on the walk), a move's way, the trail and the last way kept
   with the run (a won fight sets it, a lost one doesn't; an old save loads), the roll (a seed replays it, equal odds, only the pawn and the
   lit piece usable, the free reroll and its cap), pieces picked up (mid-walk, once, +1, the next roll lit), the four-way walk (staircase, L, ice), the stop rule for every piece,
