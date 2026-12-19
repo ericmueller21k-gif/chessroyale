@@ -68,6 +68,11 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   match and grants the Claus Crate). Until then an admin's test link meets him: `?boss=santa` on Boss alone (`chosenBoss`).
 - **His look** (Eric's still, Dec 18): huge and round in his red suit, a wide black belt whose gold buckle bears a plain black
   crown (only the crown's top, short and wide), green mittens, his bag over his shoulder, three-quarters toward our right.
+- **His voice** (Eric, Dec 19: "the theme for him is kind of dark ... prepares you for more of like a serious fight"): cold,
+  unhurried and sure of himself, in his match as in his arrival. He never laughs or wishes anyone a merry Christmas, and no line
+  of his ends in an exclamation mark; his bag, his list and his sleigh are spoken of as threats (`santa-lines.ts`, held by
+  `dungeon-santa.test.ts`). The missing piece's scene keeps Eric's own words from the brief, which are lighter.
+  Decision: `docs/decisions/2026-12-19-dungeon-santa-dark-lines.md`.
 - **His attack on a king**: he drops in beside the king with his bag swung round to his front and throws a present from it on each
   of the ten beats (`KING_ATTACK`). Each bursts on the king's square (`giftHit`). He stands a square and a half off, and only the
   presents reach the king. His id is on `KING_ATTACKERS`, so the server waits for the attack at his mate.

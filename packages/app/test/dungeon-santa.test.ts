@@ -124,6 +124,19 @@ describe("Santa's lines", () => {
     expect(SANTA_CHANCE.kingAttack).toBe(1);
   });
 
+  it("is dark and serious: no laugh, no greeting of the season, never a raised voice (Eric, Dec 19)", () => {
+    const { ask, verdict, then } = SANTA_MISSING_LINES;
+    // (His match's lines and his goodbyes, and the drafts of his missing piece's scene. Eric's own words there stay as he gave them.)
+    const drafts = [...Object.values(SANTA_LINES).flat(), ...SANTA_GOODBYES.santa!, ...ask.slice(1), ...verdict.slice(3)];
+    for (const l of drafts) {
+      expect(l, l).not.toMatch(/ho, ho|merry|jolly|!/i);
+      expect(l, l).toMatch(/^[A-Z].*\.$/);
+      // (docs/rules/writing.md: no dashes.)
+      expect(l, l).not.toMatch(/[\u2014\u2013;]/);
+    }
+    for (const l of [ask[0]!, ...verdict.slice(0, 3), ...Object.values(then)]) expect(l, l).not.toMatch(/ho, ho|merry/i);
+  });
+
   it("says goodbye in under 60 characters", () => {
     expect(SANTA_GOODBYES.santa!.length).toBeGreaterThanOrEqual(3);
     for (const l of SANTA_GOODBYES.santa!) expect(l.length).toBeLessThan(60);
