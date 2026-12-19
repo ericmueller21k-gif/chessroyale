@@ -197,6 +197,25 @@ describe("a refereed match: the server plays Santa's moves and scores the player
     for (const r of results) expect(r.noResult).toBe(true);
   });
 
+  it("his Ultimate Sleigh Ride lands on the server by its own fallback, and the match stays refereed", () => {
+    // (Before: the ride's step asked the host's device for its pick, which took the match off the server's word, so a refereed win
+    // that saw a ride could never reach the Claus Crate. Found when the Sleigh Ride and this match met on main, Dec 19. No device is
+    // asked now: nothing searched, so each rider hops one rank, the ride's own answer for no engine. A ride picked by the engine
+    // server is the next step.)
+    const m = match({ auto: true, score: (_m, i) => (i === 1 ? 0.6 : i === 0 ? 0.55 : 0.4) });
+    const fair = m.play(20);
+    const powers = m.runner().state.boss!.powers as unknown as { ults: number; ride: { at: number; moves: { from: string; to: string; piece: string }[]; gain: number | null } };
+    // He rode once in those twenty turns, with riders aboard, and nothing was searched for it (no gain worked out).
+    expect(powers.ults).toBe(1);
+    expect(powers.ride.moves.length).toBeGreaterThan(0);
+    expect(powers.ride.gain).toBeNull();
+    // Each rider hopped one rank toward you, on its own file.
+    for (const r of powers.ride.moves) expect([r.to[0], Number(r.to[1])], `${r.from}-${r.to}`).toEqual([r.from[0], Number(r.from[1]) - 1]);
+    // The match is still the server's alone, and every one of the player's turns was judged by it.
+    expect(m.core.record.unvouched).toBeUndefined();
+    expect(fair).toHaveLength(20);
+  });
+
   it("with no engine server it plays on the device as a battle of one, unvouched: no prize rests on it", () => {
     const m = match({ engine: false });
     m.toTurn();
