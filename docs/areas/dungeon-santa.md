@@ -89,11 +89,16 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   comes in, when he's smug, on a capture, on a check, in his attack on a king), a thin closed smile where one would grin (as he
   wins, at the reins). **His weakening reads by his outline** (Dec 19, the director's browser check: his `hurt` and `rattled`
   differed from `idle` by a pixel or two, and at the dock's size nobody could tell he was losing). Hurt: knocked back and down,
-  his eyes shut, his hat knocked askew, sweat off his brow, his bag slipping from his shoulder; its last frame straightens most of
-  the way and stares. Rattled: slumped and leaning back from the board, his hat still askew, his bag low, his brows knit, a bead
-  of sweat running down his cheek as he breathes fast. No wide eyes and no flailing: cold, never comic (poses `askew`, `sag`,
-  `brows: "knit"`, `sweat`). `dungeon-santa.test.ts` holds each frame of both at more than 500 pixels of his outline moved
-  from his standing frame (his breathing moves 145, his slow nod 268). Each animation keeps its frame count and timing. The missing piece's scene keeps Eric's own words from
+  his eyes shut, his hat knocked askew, three drops of sweat off his brow, his bag slipping from his shoulder; its last frame
+  straightens most of the way and stares. Rattled: slumped and leaned back from the board, his hat still askew, his bag low, his
+  brows knit, the back of his near mitten to his brow, and two drops of sweat off his temple as he breathes fast. No wide eyes
+  and no flailing: cold, never comic (poses `askew`, `sag`, `brows: "knit"`, `tilt`, `arm: "brow"`, `sweat`, `spray`). The lean,
+  the mitten and the drops came with the second browser check (Dec 19), for the phone's bar, where he is about 90 px tall and the
+  first set still read as his standing self: `tilt` leans all of him above his legs (his buckle's rows as one, so its crown
+  keeps its shape; his legs and the bag behind him stay, so he reaches no farther than he does standing), and a drop is white,
+  3 px by 5 and outlined. `dungeon-santa.test.ts` holds each frame of both at more than 500 pixels of his outline moved
+  from his standing frame (his breathing moves 145, his slow nod 268; rattled now moves about 1,000), his eyes 4 px back from
+  where they are standing, a mitten above his eyes when rattled, and his reach at rest inside his standing one. Each animation keeps its frame count and timing. The missing piece's scene keeps Eric's own words from
   the brief, which are lighter, and his open-mouthed look with them.
   Decision: `docs/decisions/2026-12-19-dungeon-santa-dark-lines.md`.
 - **His attack on a king**: he drops in beside the king with his bag swung round to his front and throws a present from it on each

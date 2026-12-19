@@ -90,7 +90,7 @@ interface Pose {
    * His near arm: at his side (default), down in the bag, up in the air (with a present from the bag: `holds`), flung out (a throw, or
    * pointing at the board), or its mitten in his beard.
    */
-  arm?: "in" | "up" | "throw" | "beard";
+  arm?: "in" | "up" | "throw" | "beard" | "brow";
   /** In his raised hand (with `arm: "up"`): a present, or the chess piece he pulls out of his bag for his missing pawn. */
   holds?: "gift" | "knight" | "bishop";
   /** The hat's tail swings (px up). */
@@ -102,12 +102,22 @@ interface Pose {
   /**
    * His weakening (hurt, rattled), told by his outline as much as his face, so it reads at the dock's size (the director's browser
    * check, Dec 19: "nobody can tell he's losing"). `askew`: his hat knocked to our left (px), its brim tilted. `sag`: the bag slipping
-   * off his shoulder (px down). `brows`: `knit`, their inner ends pulled up. `sweat`: a bead at his temple, 1 to 4 on its way down.
+   * off his shoulder (px down). `brows`: `knit`, their inner ends pulled up.
+   *
+   * And bigger, for the phone's bar, where he is about 90 px tall (the director's second browser check, Dec 19: the bar's Santa "looks
+   * nearly like his standing self", his sweat "1-2 px pale dots"). `tilt`: all of him above his legs leaned back from the board, by
+   * that many px at his hat's top and less the lower it is (his legs and the bag behind him stay, so his reach to our left is his
+   * standing one). `arm: "brow"`: the back of his near mitten to his brow. `sweat`: two white drops off his temple into the air on
+   * the board's side, 1 to 4 on their way out and down. `spray`: three drops knocked off his head as he's hurt (1, 2: out toward the
+   * board and falling), where his head was before the blow. A drop is white, 3 px by 5, and outlined, so it reads on the bar's dark
+   * panel and beside the board alike.
    */
   askew?: number;
   sag?: number;
   brows?: "knit";
+  tilt?: number;
   sweat?: number;
+  spray?: number;
 }
 
 /** A canvas of a frame, back to front: outlined unless it says not, and named when a test needs to find it. */
@@ -179,6 +189,32 @@ function sack(c: Cv, cx: number, cy: number, rx: number, ry: number): void {
   for (const [dx, dy] of [[-6, -1], [-6, 2], [2, 0], [2, 3], [-3, 5], [0, 5], [-3, -3], [0, -3]] as const) K.put(c, cx + dx, cy + dy, "o");
 }
 
+/** A drop of sweat, its point up at (x, y): white, pale blue at its foot. */
+function drop(c: Cv, x: number, y: number): void {
+  K.put(c, x, y, "i");
+  K.box(c, x - 1, y + 1, x + 1, y + 3, "i");
+  K.box(c, x - 1, y + 3, x + 1, y + 3, "q");
+  K.put(c, x, y + 4, "q");
+}
+
+/** (His lean: the row his legs start at, which stays, and his hat's top, which goes the whole way.) */
+const TILT_FOOT = FY - 17;
+const TILT_TOP = FY - 82;
+/**
+ * A layer leaned to our left: each row above his legs moved over, `px` at his hat's top and less the lower it is. The rows `rigid`
+ * (his buckle's) move as one, by their middle row's step, so the crown on it keeps its shape.
+ */
+function tilted(c: Cv, px: number, rigid: readonly [number, number]): Cv {
+  const out = K.cv();
+  const step = (y: number) => (y >= TILT_FOOT ? 0 : Math.round((px * (TILT_FOOT - y)) / (TILT_FOOT - TILT_TOP)));
+  const mid = step(Math.round((rigid[0] + rigid[1]) / 2));
+  for (let y = 0; y < H; y++) {
+    const d = y >= rigid[0] && y <= rigid[1] ? mid : step(y);
+    for (let x = d; x < W; x++) if (c[y]![x] !== ".") out[y]![x - d] = c[y]![x]!;
+  }
+  return out;
+}
+
 function draw(p: Pose): Piece[] {
   const sq = p.squash ?? 0;
   const bob = (p.bob ?? 0) + sq;
@@ -187,6 +223,8 @@ function draw(p: Pose): Piece[] {
   const rx = 22 + sq * 0.6;
   const ry = 21 - sq * 0.5;
   const out: Piece[] = [];
+  // (What a lean leaves where it is: the bag behind him, his legs, and drops already in the air.)
+  const stay = new Set<Cv>();
 
   // The bag over his shoulder, behind him: it hangs down his back, its neck over his shoulder to his far hand.
   if (!front) {
@@ -198,6 +236,7 @@ function draw(p: Pose): Piece[] {
     limb(bag, FX - 23, cy - 27 + sag, FX - 12, cy - 21, 3, burlap);
     K.line(bag, FX - 22, cy - 23 + sag, FX - 18, cy - 29 + sag, "o");
     K.line(bag, FX - 21, cy - 23 + sag, FX - 17, cy - 29 + sag, "o");
+    stay.add(bag);
     out.push(bag);
   }
 
@@ -212,6 +251,7 @@ function draw(p: Pose): Piece[] {
     K.box(legs, lx - 6, FY - 9, lx + 6, FY - 9, "s");
     K.put(legs, lx - 6, FY - 12, "W");
   }
+  stay.add(legs);
   if (!p.drive) out.push(legs);
 
   if (p.drive) {
@@ -324,15 +364,15 @@ function draw(p: Pose): Piece[] {
     ovalAt(hat, hx, ty - 11, 13.5, 3.4, (u, v) => (v > 0.4 ? "s" : u < -0.3 ? "W" : "w"));
   }
   out.push(hat);
-  // A bead of sweat at his temple on the board's side, running down his cheek (never outlined: a bead, not a stone).
-  if (p.sweat) {
-    const bead = K.cv();
-    const [bx, bY] = [hx + 10, hy - 9 + p.sweat * 3];
-    K.put(bead, bx, bY - 1, "q");
-    K.box(bead, bx - 1, bY, bx + 1, bY + 2, "q");
-    K.box(bead, bx - 1, bY + 2, bx + 1, bY + 2, "Q");
-    K.put(bead, bx - 1, bY, "W");
-    out.push({ cv: bead, outline: false });
+  // Knocked off his head as he's hurt: three drops where his head was, out toward the board and falling. (They don't lean with him.)
+  if (p.spray) {
+    const n = p.spray - 1;
+    for (const [x, y] of [[FX + 15 + n * 4, FY - 77 + n * 4], [FX + 22 + n * 4, FY - 68 + n * 5], [FX + 8 + n * 3, FY - 86 + n * 3]] as const) {
+      const one = K.cv();
+      drop(one, x, y);
+      stay.add(one);
+      out.push(one);
+    }
   }
 
   // The bag at his front, set down, its mouth open.
@@ -373,6 +413,12 @@ function draw(p: Pose): Piece[] {
       held(g, p.holds, mx - 4, my - 15);
       out.push({ cv: g, outline: false });
     }
+  } else if (p.arm === "brow") {
+    // Bent up beside his face, the back of its mitten on his brow, under the brim of a hat knocked askew.
+    limb(near, sx, sy, sx + 3, sy - 9, 5, sleeve);
+    limb(near, sx + 3, sy - 9, hx + 15, hy - 2, 4.4, sleeve);
+    K.box(near, hx + 12, hy - 5, hx + 14, hy + 1, "w");
+    K.oval(near, hx + 9, hy - 7, 4.8, 4.4, lit("M", "m", "u"));
   } else if (p.arm === "beard") {
     // Bent up across his chest, its mitten in his beard under his chin.
     // (Its elbow out to our right, so his buckle and its crown stay in view.)
@@ -387,7 +433,22 @@ function draw(p: Pose): Piece[] {
     K.oval(near, sx + 3, sy + 24, 4.8, 4.6, lit("M", "m", "u"));
   }
   out.push(near);
-  return out;
+  // Sweat off his temple, into the air on the board's side over his raised arm: one drop ahead of the other, on their way out and down.
+  if (p.sweat) {
+    const n = p.sweat - 1;
+    for (const [dx, dy] of [[17 + n, -20 + n * 2], [23 + n, -15 + ((n + 2) % 4) * 2]] as const) {
+      const one = K.cv();
+      drop(one, hx + dx, hy + dy);
+      out.push(one);
+    }
+  }
+  const tilt = p.tilt ?? 0;
+  if (!tilt) return out;
+  return out.map((pc): Piece => {
+    const c = Array.isArray(pc) ? pc : pc.cv;
+    if (stay.has(c)) return pc;
+    return Array.isArray(pc) ? tilted(c, tilt, [cy, cy + 11]) : { ...pc, cv: tilted(c, tilt, [cy, cy + 11]) };
+  });
 }
 
 const f = (p: Pose, ms: number, extra: Partial<Frame> = {}) => K.frame(draw(p), ms, extra);
@@ -402,14 +463,6 @@ const puff = (n: number, ox = FX, oy = FY): Speck[] =>
     return [ox + 2 + side * d, oy - 2 - ((i * 7 + n * 5) % 9) - n * 2, i % 3 ? "W" : "s"];
   });
 
-/** Beads of sweat knocked off his head as he's hurt (step 0, 1: out toward the board and falling), about his temple. */
-const beads = (n: number): Speck[] => [
-  [FX + 12 + n * 4, FY - 74 + n * 3, "q"],
-  [FX + 13 + n * 4, FY - 74 + n * 3, "q"],
-  [FX + 17 + n * 5, FY - 67 + n * 5, "q"],
-  [FX + 17 + n * 5, FY - 66 + n * 5, "Q"],
-  [FX + 9 + n * 3, FY - 79 + n * 2, "q"],
-];
 
 const idle = loop(() => [f({}, 520), f({ bob: 1, tail: 1 }, 420), f({ bob: 1 }, 320), f({ eyes: "blink" }, 140), f({}, 520), f({ bob: 1, tail: 1 }, 420)]);
 // His landing: down out of the tree, squashed, snow thrown up; then he stands, looks you over and nods once, slowly.
@@ -426,27 +479,27 @@ const entrance = once(() => [
 const thinking = loop(() => [f({ arm: "beard" }, 560), f({ arm: "beard", bob: 1 }, 520), f({ arm: "beard", bob: 1, eyes: "blink" }, 140), f({ arm: "beard" }, 560), f({ arm: "beard", bob: 1, tail: 1 }, 520)]);
 // Smug: a cold stare, a thin smile and a slow nod that keeps coming.
 const smug = loop(() => [f({ eyes: "cold" }, 320), f({ eyes: "cold", mouth: "thin", bob: 1 }, 240), f({ eyes: "cold", mouth: "thin", bob: 2, tail: 1 }, 240), f({ eyes: "cold", mouth: "thin", bob: 1 }, 240)]);
-// Rattled: slumped and leaning back from the board, his hat askew, his bag slipping, his brows knit, a bead of sweat running down
-// his cheek as he breathes fast. No flailing and no wide eyes: he is losing and knows it (cold, never comic).
+// Rattled: slumped and leaned back from the board, his hat askew, his bag slipping, his brows knit, the back of his mitten to his
+// brow and sweat coming off him as he breathes fast. No flailing and no wide eyes: he is losing and knows it (cold, never comic).
 const rattled = loop(() => {
-  const weak: Pose = { askew: 4, sag: 6, brows: "knit" };
+  const weak: Pose = { askew: 4, sag: 6, brows: "knit", arm: "brow" };
   return [
-    f({ ...weak, squash: 2, lean: -2, sweat: 1, tail: 1 }, 120),
-    f({ ...weak, squash: 3, lean: -3, mouth: "o", sweat: 2, tail: 2 }, 120),
-    f({ ...weak, squash: 2, lean: -2, sweat: 3, tail: 1 }, 120),
-    f({ ...weak, squash: 3, lean: -3, eyes: "blink", mouth: "o", sweat: 4, tail: 2 }, 120),
+    f({ ...weak, squash: 2, tilt: 6, sweat: 1, tail: 1 }, 120),
+    f({ ...weak, squash: 3, tilt: 7, mouth: "o", sweat: 2, tail: 2 }, 120),
+    f({ ...weak, squash: 2, tilt: 6, sweat: 3, tail: 1 }, 120),
+    f({ ...weak, squash: 3, tilt: 7, eyes: "blink", mouth: "o", sweat: 4, tail: 2 }, 120),
   ];
 });
 // His move: a mitten out at the board.
 const move = once(() => [f({ arm: "throw", bob: 1 }, 110), f({ arm: "throw", tail: 1 }, 170), f({}, 120)]);
 // A capture: his eyes on the piece, and one slow nod.
 const capture = once(() => [f({ eyes: "cold", bob: 1, tail: 1 }, 110), f({ eyes: "cold", bob: 2, tail: 1 }, 150), f({ eyes: "cold", bob: 1 }, 120), f({ eyes: "cold", mouth: "thin" }, 260)]);
-// Hurt: knocked back and down, his eyes shut, his hat knocked askew and sweat off his brow, his bag slipping; then he straightens
-// most of the way and stares, his hat still crooked.
+// Hurt: knocked back from the board and down, his eyes shut, his hat knocked askew and sweat off his brow, his
+// bag slipping; then he straightens most of the way and stares, his hat still crooked.
 const hurt = once(() => [
-  f({ lean: -5, squash: 4, eyes: "blink", brows: "knit", mouth: "o", tail: 5, askew: 5, sag: 4 }, 120, { specks: beads(0) }),
-  f({ lean: -4, squash: 3, eyes: "blink", brows: "knit", mouth: "o", tail: 2, askew: 5, sag: 6 }, 220, { specks: beads(1) }),
-  f({ lean: -2, squash: 1, eyes: "cold", askew: 4, sag: 5, sweat: 2 }, 260),
+  f({ tilt: 10, squash: 4, eyes: "blink", brows: "knit", mouth: "o", tail: 5, askew: 5, sag: 4, spray: 1 }, 120),
+  f({ tilt: 8, squash: 3, eyes: "blink", brows: "knit", mouth: "o", tail: 2, askew: 5, sag: 6, spray: 2 }, 220),
+  f({ tilt: 4, squash: 1, eyes: "cold", askew: 4, sag: 5, sweat: 2 }, 260),
 ]);
 // Check: his mitten up in the air.
 const check = once(() => [f({ arm: "up" }, 120), f({ arm: "up", eyes: "cold", bob: 1, tail: 2 }, 160), f({ arm: "up", eyes: "cold" }, 300)]);

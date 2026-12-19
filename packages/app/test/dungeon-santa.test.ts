@@ -92,7 +92,7 @@ describe("Santa's figure", () => {
 
   it("shows he's losing at a glance: hurt and rattled change his whole outline, never a pixel or two (the director's browser check, Dec 19)", () => {
     // (Before: his hurt and rattled frames were his standing one with his head a pixel or two to one side, and at the dock's size
-    // nobody could tell he was losing. Now his hat is askew, his bag slips and he slumps back from the board. The measure is his
+    // nobody could tell he was losing. Now his hat is askew, his bag slips and he leans back from the board. The measure is his
     // outline: the pixels drawn in one frame and empty in the other. His breathing moves 145 of them and his slow nod 268.)
     const stand = frameKeys(SANTA, SANTA.anims.idle!.frames[0]!);
     const outline = (f: Frame) => {
@@ -103,15 +103,63 @@ describe("Santa's figure", () => {
     for (const n of ["hurt", "rattled"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(outline(f), `${n} ${i + 1}`).toBeGreaterThan(500));
     // (His other standing poses stay near it: the change is his weakening's own.)
     for (const n of ["idle", "smug", "thinking", "capture"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(outline(f), `${n} ${i + 1}`).toBeLessThan(300));
-    // (A bead of sweat on every frame he is rattled, and on the last of his hurt, where he straightens and stares: cold, never comic.
-    // No frame of either opens his eyes wide.)
+    // (Sweat on every frame he is rattled, and on the last of his hurt, where he straightens and stares: cold, never comic.
+    // A drop's pale foot is four pixels: two drops off his temple, three knocked off his head as he's hurt.)
     const beads = (f: Frame) => frameKeys(SANTA, f).flat().filter((k) => k === "q").length;
-    SANTA.anims.rattled!.frames.forEach((f, i) => expect(beads(f), `rattled ${i + 1}`).toBeGreaterThan(5));
-    expect(beads(SANTA.anims.hurt!.frames.at(-1)!)).toBeGreaterThan(5);
+    SANTA.anims.rattled!.frames.forEach((f, i) => expect(beads(f), `rattled ${i + 1}`).toBe(8));
+    expect(SANTA.anims.hurt!.frames.map(beads)).toEqual([12, 12, 8]);
     expect(beads(SANTA.anims.idle!.frames[0]!)).toBe(0);
     // (Their lengths are as they were: the battle's timing of a hurt didn't move.)
     expect(SANTA.anims.hurt!.frames.map((f) => f.ms)).toEqual([120, 220, 260]);
     expect(SANTA.anims.rattled!.frames.map((f) => f.ms)).toEqual([120, 120, 120, 120]);
+  });
+
+  it("reads in the phone's bar, about 90 px tall: he leans back from the board, wipes his brow, and his sweat is white drops 3 px by 5", () => {
+    // (The director's second browser check, Dec 19: in the bar he "looks nearly like his standing self", his sweat "1-2 px pale dots",
+    // and rattled showed only knit brows. What's measured: where his eyes are, where his mittens are, and what he reaches.)
+    const seen = (f: Frame) => {
+      const at = { left: Infinity, right: -1, top: Infinity, eyeX: 0, eyes: 0, eyeTop: Infinity, mitten: Infinity };
+      frameKeys(SANTA, f).forEach((row, y) =>
+        row.forEach((c, x) => {
+          if (c === null) return;
+          at.left = Math.min(at.left, x);
+          at.right = Math.max(at.right, x);
+          at.top = Math.min(at.top, y);
+          if (c === "x") {
+            at.eyeX += x;
+            at.eyes++;
+            at.eyeTop = Math.min(at.eyeTop, y);
+          }
+          if (c === "M" || c === "m" || c === "u") at.mitten = Math.min(at.mitten, y);
+        }),
+      );
+      return { ...at, eyeX: at.eyeX / at.eyes };
+    };
+    const stand = seen(SANTA.anims.idle!.frames[0]!);
+    const hurt = SANTA.anims.hurt!.frames.map(seen);
+    const rattled = SANTA.anims.rattled!.frames.map(seen);
+    // His lean: his eyes 4 px or more to our left of where they are as he stands, knocked back, and still 3 as he straightens.
+    for (const f of [...hurt.slice(0, 2), ...rattled]) expect(stand.eyeX - f.eyeX).toBeGreaterThanOrEqual(4);
+    expect(stand.eyeX - hurt[2]!.eyeX).toBeGreaterThanOrEqual(3);
+    // Rattled, a mitten is above his eyes, at his brow; standing, both are below them.
+    for (const f of rattled) expect(f.mitten).toBeLessThan(f.eyeTop);
+    expect(stand.mitten).toBeGreaterThan(stand.eyeTop);
+    // He reaches no farther than he does standing, wherever he rests (every rattled frame and the last of his hurt), so his size and
+    // his place in the bar and beside the board are his standing ones (boss-bar-same.test.ts, battle-desktop.test.ts).
+    for (const f of [...rattled, hurt[2]!]) {
+      expect(f.left).toBeGreaterThanOrEqual(stand.left);
+      expect(f.right).toBeLessThanOrEqual(stand.right);
+      expect(f.top).toBeGreaterThanOrEqual(stand.top);
+    }
+    // A drop: white over a pale foot, 3 px wide and 5 tall, with the figure's dark outline round it.
+    const keys = frameKeys(SANTA, SANTA.anims.hurt!.frames[0]!);
+    const foot = keys.flatMap((row, y) => row.flatMap((c, x) => (c === "q" && row[x - 1] === "q" && row[x + 1] === "q" ? [[x, y] as const] : [])));
+    expect(foot).toHaveLength(3);
+    for (const [x, y] of foot) {
+      expect([keys[y - 3]![x], keys[y - 2]![x - 1], keys[y - 2]![x], keys[y - 2]![x + 1], keys[y - 1]![x], keys[y + 1]![x]]).toEqual(["i", "i", "i", "i", "i", "q"]);
+      expect([keys[y - 4]![x], keys[y + 2]![x], keys[y - 1]![x - 2], keys[y - 1]![x + 2]]).toEqual(["k", "k", "k", "k"]);
+    }
+    // The crown on his buckle keeps its shape under the lean (the buckle's rows move as one): the buckle test above reads every frame.
   });
 
   it("never laughs or grins in his match: his mouth stays shut, or a small o when he's hurt or rattled (Eric, Dec 19: dark)", () => {
