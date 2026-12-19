@@ -128,6 +128,8 @@ function treeOf(ahead: number, h: number): (typeof ART)[keyof typeof ART] {
   return TALL[Math.floor(h * TALL.length) % TALL.length]!;
 }
 
+/** How wide Santa's workshop stands, in tiles (its picture is three tiles of pixels). */
+const WORKSHOP_W = 3.6;
 const sprite = (x: number, y: number, pic: (typeof ART)[keyof typeof ART], cut: boolean): Sprite => ({ x, y, w: pic.w / ART_PX, h: pic.h / ART_PX, ax: 0.5, ay: 1 - 0.5 / pic.h, pic, cut });
 
 /**
@@ -141,9 +143,11 @@ export function worldOf(p: Place, trees = true): WorldData {
   const d = p.d + 2 * OY;
   const kind = new Uint8Array(w * d);
   const sprites: Sprite[] = [];
-  // (Where the big tree past the goal stands.)
+  // (Where the big tree past the goal stands. A goal at a building's door has the building in its place (Santa's workshop), and a place
+  // with no goal, the maze before its last stretch opens, has neither.)
+  const bigTree = p.goal.length > 0 && !p.workshop;
   const gx = p.goal.reduce((s, t) => s + t.c, 0) / Math.max(1, p.goal.length);
-  const gy = Math.max(...p.goal.map((t) => t.r));
+  const gy = bigTree ? Math.max(...p.goal.map((t) => t.r)) : -9;
   for (let r = -OY; r < p.d + OY; r++)
     for (let c = -OX; c < p.w + OX; c++) {
       const i = (r + OY) * w + (c + OX);
@@ -173,7 +177,9 @@ export function worldOf(p: Place, trees = true): WorldData {
       const jy = y + (h - 0.5) * (near ? 0.1 : 0.35);
       sprites.push(sprite(jx, jy, treeOf(ahead, h), true));
     }
-  sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
+  if (bigTree) sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
+  // (Santa's workshop: one picture standing on its tiles' middle, a little bigger than its pixels so it reads past the fog's start.)
+  if (p.workshop) sprites.push({ ...sprite(p.workshop.c + OX, p.workshop.r + OY + 0.3, ART.workshop, false), w: WORKSHOP_W, h: (WORKSHOP_W * ART.workshop.h) / ART.workshop.w });
   // (Nearest the camera first: it always looks north, so a tree behind a nearer one fails the depth test before it's shaded.)
   sprites.sort((a, b) => a.y - b.y);
   return {

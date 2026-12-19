@@ -12,7 +12,7 @@ import { keyOf, type Run } from "./state.ts";
 /** Unseen tiles: dark. Seen ones: light paths on dark woods, so the way reads at a glance; you a bright dot. */
 export const FOG = "#1b2230";
 export const YOU = "#22e0ff";
-export const COLOR: Record<Kind, string> = { [Kind.Wall]: "#2c5236", [Kind.Path]: "#f3e6cc", [Kind.Snowbank]: "#ffffff", [Kind.Fence]: "#a5743f", [Kind.Ice]: "#a9dcf7" };
+export const COLOR: Record<Kind, string> = { [Kind.Wall]: "#2c5236", [Kind.Path]: "#f3e6cc", [Kind.Snowbank]: "#ffffff", [Kind.Fence]: "#a5743f", [Kind.Ice]: "#a9dcf7", [Kind.Building]: "#a33a2e" };
 
 /** Tiles across the minimap's window, centered on you. */
 export const MAP_SPAN = 9;
@@ -27,12 +27,15 @@ export class Minimap {
   /** (Tests) How many times it painted, and how many tiles in all. */
   paints = 0;
   tiles = 0;
+  /** The place it was made for (the screen makes a new one when the place changes). */
+  readonly place: Place;
   private readonly g: CanvasRenderingContext2D;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
     private readonly p: Place,
   ) {
+    this.place = p;
     canvas.width = p.w;
     canvas.height = p.d;
     this.g = canvas.getContext("2d")!;

@@ -7,13 +7,13 @@
  *
  * Admins reach it at /dungeon-tokens (`DungeonTokensScreen`, App.tsx) until the dungeon opens.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, placeOf, reachable, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { PIECES, lastOpen, placeOf, reachable, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
 import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
@@ -53,6 +53,9 @@ const WIPE = { home: "dungeon-minion", def: { cues: {} } };
 
 const NAMES: Record<Piece, string> = { pawn: "Pawn", knight: "Knight", bishop: "Bishop", rook: "Rook", queen: "Queen", king: "King" };
 const PLURAL: Record<Token, string> = { pawn: "pawn", knight: "knight", bishop: "bishop", rook: "rook", queen: "queen" };
+const TOKENS: readonly Token[] = ["pawn", "knight", "bishop", "rook", "queen"];
+/** "25 pawn tokens", "1 rook token". */
+const countOf = (k: Token, n: number) => `${n} ${PLURAL[k]} ${n === 1 ? "token" : "tokens"}`;
 
 type Stage = "idle" | "picked" | "moving" | "spotted" | "fight" | "golden" | "done";
 /** What's moving now: your pawn along a walk, or a minion walking up to you. */
@@ -125,10 +128,23 @@ export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMaze
 }
 
 export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
-  const place = useRef<Place>(null as unknown as Place);
-  if (!place.current || place.current.maze !== maze) place.current = placeOf(maze);
-  const P = place.current;
-  const [run, setRunState] = useState<Run>(() => loadRun(P, testSeed()));
+  // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
+  const whole = useMemo(() => placeOf(maze), [maze]);
+  const [run, setRunState] = useState<Run>(() => loadRun(whole, testSeed()));
+  /** The result already settled (its `n`): a new number is a new result (the effect below). */
+  const seenResult = useRef<number | null>(null);
+  /**
+   * The maze's last stretch (`MazeData.last`: the path to Santa's workshop) is part of the place only once its minion is beaten (Eric,
+   * Dec 19: "it loads in a part of the map that otherwise doesn't normally load yet"). That's known as the maze mounts again after that
+   * fight: also when its won result is still to be settled (the effect below does it before the first paint), so the world is built
+   * once, with the stretch, under the cover. Until then nothing of the stretch is made or drawn.
+   */
+  const winning = !!maze.last && !!result?.won && seenResult.current !== result.n && run.fight?.minion === maze.last.after;
+  // (Once open it stays open while this screen is up: Start over, or a run that starts over, never builds the world a second time.)
+  const opened = useRef(false);
+  const open = opened.current || lastOpen(maze, run.beaten) || winning;
+  opened.current = open;
+  const P = useMemo(() => (open ? whole : placeOf(maze, false)), [whole, open]);
   const [told, setTold] = useState(rollTold);
   const runRef = useRef(run);
   const setRun = (r: Run) => {
@@ -204,12 +220,14 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   useLayoutEffect(() => {
     const cv = mapRef.current;
     if (!cv) return;
-    const m = (minimap.current ??= new Minimap(cv, P));
+    // (One minimap a place: the place grows when the last stretch opens.)
+    if (minimap.current?.place !== P) minimap.current = new Minimap(cv, P);
+    const m = minimap.current;
     m.paint(run);
     // (Framed on you: the canvas moved in its window, nothing painted for it.)
     const px = parseFloat(getComputedStyle(cv.parentElement!).getPropertyValue("--dt-map-px")) || 10;
     cv.style.transform = m.frame(run.fight?.at ?? run.at, px);
-  }, [run]);
+  }, [run, P]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
   const landed = (r: Run, back: Tile, got: readonly PickupPiece[] = []) => {
@@ -242,16 +260,18 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   };
 
   // A fight's result, as you come back from it (state.ts `settle`).
-  const seenResult = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (!result || seenResult.current === result.n || !runRef.current.fight) return;
     seenResult.current = result.n;
     const f = runRef.current.fight;
     const name = P.minions.find((m) => m.id === f.minion)?.name ?? "The minion";
+    const had = runRef.current.tokens;
     const { run: next, over } = settle(runRef.current, P, result.won);
     cam.current = { x: next.at.c, y: next.at.r };
     if (result.won) {
-      setNote(`You beat ${name}. Keep going!`);
+      // (The tokens its win gave, if any are counted: `MinionDef.gives`.)
+      const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
+      setNote(won.length ? `You beat ${name} and won ${won.join(" and ")}. Keep going!` : `You beat ${name}. Keep going!`);
       landed(next, f.from);
       return;
     }
@@ -314,15 +334,23 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       world?.dispose();
       worldRef.current = null;
     };
-  }, []);
+  }, [P]);
 
   /**
    * Where everything stands at `now`, moving the story on as each step ends. Nothing is made a frame (Eric's town rule, Oct 27): the scene
    * and its slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a waiting
    * minion's spot only when a fight starts.
    */
-  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0, step: false, t: 0, dc: 0, dr: 1 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })), pickups: P.pickups.map(() => ({ show: true })) });
+  const sceneOf = (p: Place): Scene => ({ you: { x: 0, y: 0, z: 0, step: false, t: 0, dc: 0, dr: 1 }, cam: cam.current, glow: [], sight: [], minions: p.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...p.presents, ...(p.golden ? [p.golden] : [])].map(() => ({ show: true })), pickups: p.pickups.map(() => ({ show: true })) });
+  const scene = useRef<Scene>(null as unknown as Scene);
   const sightKey = useRef<string | null>(null);
+  // (The scene's slots are the place's: made again only if the place changes, when the last stretch opens.)
+  const sceneFor = useRef<Place | null>(null);
+  if (sceneFor.current !== P) {
+    sceneFor.current = P;
+    scene.current = sceneOf(P);
+    sightKey.current = null;
+  }
   const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
   const sceneAt = (now: number): Scene => {
     const r = runRef.current;
@@ -555,7 +583,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
+      return { ready, rows: P.d, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -581,7 +609,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       delete w.__dungeonFrames;
       delete w.__dungeonFill;
     };
-  }, [ready]);
+  }, [ready, P]);
 
   const busy = stage !== "idle" && stage !== "picked";
   /** A test switch: `?allpieces`, every piece usable whatever the roll (the tests' walks through the maze with any piece). */
