@@ -1,5 +1,6 @@
 /* Santa's Ultimate Sleigh Ride (SantaSleigh.tsx). The rig (the sleigh, its two reindeer, the reins, Santa and his seated riders)
-   is one box moved by one animation a leg; a rider in the air is one piece with its own. Everything that moves here moves by
+   is two boxes in one place, its far half and its near half, each moved by the same animation a leg; a rider in the air is one
+   piece with its own. Everything that moves here moves by
    `translate` and `transform`, so the page lays nothing out and paints nothing again while it plays. */
 
 /* The ride's layer: the board's own box (styles.css `.bb-layer`), cut at the board's edges, so the sleigh comes in from behind
@@ -12,10 +13,15 @@
    next leg starts. */
 .ss-rig {
   left: 0;
+  z-index: 1;
   translate: var(--x1) 0;
   animation-fill-mode: both;
   animation-iteration-count: 1;
   will-change: translate;
+}
+/* Its near half (the sleigh's near side, the snow, the traces, the team, the reins): over a rider that's dropping off. */
+.ss-rig.ss-near {
+  z-index: 3;
 }
 /* (One name a leg, so a new leg starts a new animation on the same box.) */
 @keyframes ss-in {
@@ -91,9 +97,9 @@
 }
 
 /* A rider in the air: from its square up into its seat, or from its seat down onto its new square. It goes --dx, --dy (in % of
-   its own size, a square) at an even pace, and rises and comes down on the way. Over the rig. */
+   its own size, a square) at an even pace, and rises and comes down on the way. Hopping on, over the whole rig. */
 .hb-pieces piece.ss-flyer {
-  z-index: 3;
+  z-index: 4;
   animation-name: ss-fly, ss-arc;
   animation-timing-function: linear, ease-in-out;
   animation-fill-mode: both;
@@ -109,4 +115,9 @@
   50% {
     transform: translateY(-55%) scale(1.12);
   }
+}
+/* Dropping off, between the rig's two halves: behind the sleigh's near side as it leaves its seat, in view again below the runners.
+   (Over the whole rig it was drawn across the hull for half its drop: the director's second browser check, Dec 19.) */
+.hb-pieces piece.ss-flyer.ss-drop {
+  z-index: 2;
 }

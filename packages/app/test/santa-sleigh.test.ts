@@ -324,7 +324,16 @@ describe("his kit for the ride", () => {
     // browser run. Their width in the real dock: e2e/santa.spec.ts.)
     const lines = [SANTA_UI.moments.sleigh.dock({ kind: "sleigh" }), SANTA_UI.moments.sleigh.dock({ kind: "sleigh", empty: true })];
     expect(lines).toEqual(["They moved.", "Nobody rode."]);
-    for (const line of lines) expect(line.length).toBeLessThanOrEqual(12);
+    for (const line of lines) expect(line!.length).toBeLessThanOrEqual(12);
+    // (Only once it's true: before the first rider has landed the dock keeps the turn's own line, and with nobody aboard until the
+    // sleigh has gone. Before: "They moved." showed as he dropped into the seat. The director's second browser check, Dec 19.)
+    const dock = SANTA_UI.moments.sleigh.dock;
+    const landed = SLEIGH_RIDE.dropAt[0] + SLEIGH_RIDE.dropMs;
+    expect([SLEIGH_RIDE.boardAt, SLEIGH_RIDE.hopAt[2], landed - 1].map((t) => dock({ kind: "sleigh" }, t))).toEqual([null, null, null]);
+    expect([landed, SLEIGH_RIDE.homeAt].map((t) => dock({ kind: "sleigh" }, t))).toEqual(["They moved.", "They moved."]);
+    expect([SLEIGH_RIDE.boardAt, SLEIGH_RIDE.goneAt - 1, SLEIGH_RIDE.goneAt].map((t) => dock({ kind: "sleigh", empty: true }, t))).toEqual([null, null, "Nobody rode."]);
+    // (It's up for a second and a half or more before his move.)
+    expect(SLEIGH_RIDE.total - landed).toBeGreaterThanOrEqual(1500);
     expect(SANTA_UI.ultimate).toEqual({ name: "the Ultimate Sleigh Ride", when: "After your move" });
   });
 });
@@ -393,6 +402,25 @@ describe("the sleigh's near side hides what sits behind it (the director's brows
     expect(src).toMatch(/how="hop" at=\{moment\.at \+ r\.hopAt\} ms=\{R\.hopMs\} from=\{onSquare\(r\.from\)\} to=\{seatInAir\(r\.seat, stop\.x1, 0\)\}/);
     expect(src).toMatch(/how="drop" at=\{moment\.at \+ r\.dropAt\} ms=\{R\.dropMs\} from=\{seatInAir\(r\.seat, rigX\(glide, r\.dropAt\), 1\)\} to=\{onSquare\(r\.to\)\}/);
     // (Nothing new is animated for it: the flyer's own two animations, as before.)
-    expect(css).toMatch(/\.hb-pieces piece\.ss-flyer \{\s*z-index: 3;\s*animation-name: ss-fly, ss-arc;/);
+    expect(css).toMatch(/\.hb-pieces piece\.ss-flyer \{\s*z-index: 4;\s*animation-name: ss-fly, ss-arc;/);
+  });
+
+  it("a rider dropping off goes behind the sleigh's near side: the rig is its far half and its near half, the dropping rider between them", () => {
+    // (Before: one rig box under every rider in the air, so a rider whose square is below the sleigh was drawn across the hull for half
+    // its drop. The director's second browser check, Dec 19. A rider hopping on stays over the whole rig, as it was.)
+    const z = (rule: RegExp) => Number(css.match(rule)?.[1]);
+    const far = z(/\n\.ss-rig \{[^}]*?z-index: (\d+);/);
+    const near = z(/\n\.ss-rig\.ss-near \{\s*z-index: (\d+);/);
+    const hop = z(/\.hb-pieces piece\.ss-flyer \{\s*z-index: (\d+);/);
+    const drop = z(/\.hb-pieces piece\.ss-flyer\.ss-drop \{\s*z-index: (\d+);/);
+    expect(far).toBeLessThan(drop);
+    expect(drop).toBeLessThan(near);
+    expect(near).toBeLessThan(hop);
+    // (The two halves are one box twice: the same style object, so one place and one animation, started together. Santa and the seats
+    // in the far half, behind the near side; the near side, the snow, the traces, the team and the reins in the near half.)
+    expect(src).toMatch(/<div key="rig" class="ss-rig" data-leg=\{leg\.id\} style=\{rigStyle\}>\s*<SpriteAnim key="back"[^\n]*\n[^\n]*ss-seat[^\n]*\n[^\n]*key="santa"[^\n]*\n\s*<\/div>/);
+    expect(src).toMatch(/<div key="near" class="ss-rig ss-near" style=\{rigStyle\}>\s*<SpriteAnim key="front"/);
+    // (Nothing new is animated: the stylesheet's keyframes are as they were.)
+    expect([...css.matchAll(/@keyframes (ss-[\w-]+)/g)].map((m) => m[1]).sort()).toEqual(["ss-arc", "ss-back", "ss-board", "ss-fly", "ss-glide", "ss-in", "ss-off", "ss-out"]);
   });
 });

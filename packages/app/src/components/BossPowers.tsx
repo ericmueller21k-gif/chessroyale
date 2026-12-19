@@ -342,8 +342,8 @@ export function powerLine(kit: BossKit | null, m: Pick<Moment, "kind" | "key" | 
  * What a power's moment means for you, for the dock, where no banner says it; null otherwise (the dock keeps the turn's
  * own line). The banner names the power; the boss's bubble is his character.
  */
-export function dockLine(m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count" | "empty" | "pick">): string | null {
-  return MOMENT_UI()[m.kind].dock?.(m) ?? null;
+export function dockLine(m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count" | "empty" | "pick">, t?: number): string | null {
+  return MOMENT_UI()[m.kind].dock?.(m, t) ?? null;
 }
 
 /** When the boss says a moment's line (ms into it). */
