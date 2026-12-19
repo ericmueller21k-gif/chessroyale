@@ -311,6 +311,12 @@ export const TOWN_FEEL = {
   /** A home's floating name: how far over its roof it floats (px), and the step it drops by to keep off the buildings behind. */
   nameOverRoof: 6,
   nameDropStep: 3,
+  /**
+   * The "!" over the west gate while the Holiday Dungeon is open (gate-bang.ts; Eric, Dec 19): its height in squares at the gate (held
+   * between `min` and `max` px, so it reads from across the plaza and never swamps the gate up close), how far over the gate's top its
+   * foot floats (px), how high it bobs (a share of its height) and one bob, up and back down (ms).
+   */
+  gateBang: { squares: 1.2, min: 40, max: 72, over: 6, bob: 0.12, bobMs: 1800 },
   /** Zoomed out: the camera's height x (1 + this). */
   zoomOutHeight: 0.75,
   /** Zoomed out: how far back x (1 + this). */

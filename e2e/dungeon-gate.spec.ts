@@ -75,7 +75,19 @@ async function wallPoint(page: Page, card: "dungeon" | null, waitMs: number): Pr
   return null;
 }
 
-test("the dungeon open: a tap on the west gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\" and Enter); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
+/**
+ * The "!" over the gate (engine3d.ts `gateBang`) as the last frame drew it, on the page (its foot's middle, CSS px), its height and
+ * how strongly it showed; null: not drawn.
+ */
+const gateBang = (p: Page) =>
+  p.evaluate(() => {
+    type L = { kind: string; x: number; y: number; h: number; alpha: number };
+    const l = (window as unknown as { __town3d?: () => { labels: L[] } | null }).__town3d?.()?.labels.find((o) => o.kind === "gate-bang");
+    const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!.getBoundingClientRect();
+    return l ? { x: cv.left + l.x, y: cv.top + l.y, h: l.h, alpha: l.alpha } : null;
+  });
+
+test("the dungeon open: a \"!\" floats over the west gate; a tap on the gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\" and Enter); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
@@ -83,8 +95,16 @@ test("the dungeon open: a tap on the west gate walks you to the square in front 
 
   // The wall's squares, looked at from the plaza, are the gate's: a tap on one would open its card (the points the shut test taps).
   await glide(page, [door.c, door.r]);
-  expect(await wallPoint(page, "dungeon", 20_000), "a square of the wall's row is drawn on the gate: a tap there would open its card").not.toBeNull();
+  const wp = await wallPoint(page, "dungeon", 20_000);
+  expect(wp, "a square of the wall's row is drawn on the gate: a tap there would open its card").not.toBeNull();
+  // The "!" over the gate (Eric, Dec 19), in the frame the wall's point was read from: whole, over the gate and above the wall.
+  const bang = await gateBang(page);
   await townLetGo(page);
+  expect(bang, "the \"!\" over the gate").not.toBeNull();
+  expect(bang!.alpha, "the \"!\" whole").toBe(1);
+  expect(Math.abs(bang!.x - wp!.x), "the \"!\" over the gate, near its arch's middle").toBeLessThan(150);
+  expect(bang!.y, "the \"!\"'s foot above the wall's row").toBeLessThan(wp!.y);
+  expect(bang!.h, "the \"!\" big enough to see at a glance").toBeGreaterThanOrEqual(30);
 
   const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
   await tapInTown(page, GATE, 0, card, { glide: [door.c, door.r] });
@@ -178,7 +198,7 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });
 
-test("the dungeon shut: the west gate is a wall as before (a tap on it opens no card) and the large map has no wreath", async ({ page }) => {
+test("the dungeon shut: the west gate is a wall as before (no \"!\" over it, a tap on it opens no card) and the large map has no wreath", async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day&dungeon=0");
@@ -197,6 +217,7 @@ test("the dungeon shut: the west gate is a wall as before (a tap on it opens no 
   try {
     const at = await wallPoint(page, null, 20_000);
     expect(at, "a square of the wall's row drawn, clear and still, a tap on which opens no card").not.toBeNull();
+    expect(await gateBang(page), "no \"!\" over the shut gate").toBeNull();
     const ev = (type: "mousePressed" | "mouseReleased", buttons: number) =>
       cdp.send("Input.dispatchMouseEvent", { type, x: Math.round(at!.x), y: Math.round(at!.y), button: "left", buttons, clickCount: 1, pointerType: "mouse" });
     await Promise.all([ev("mousePressed", 1), ev("mouseReleased", 0)]);

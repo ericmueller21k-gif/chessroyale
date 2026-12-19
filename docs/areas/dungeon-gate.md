@@ -24,6 +24,11 @@ Colosseum. This page covers the gate only. The maze behind it is `dungeon-tokens
 - **The gate dressed for the holidays**: a wreath where the crown roundel was, candy-cane pilasters and a string of lights round the arch
   that blinks in two turns (`town/wall.ts`, `WallSpec.dress`; two frames, 640 ms each). Only the west gate's outer face wears it: its
   sides, back, roof and every other wall are the plain ones.
+- **A "!" over the gate** (Eric, Dec 19: "a big exclamation above this ... so people see that it's there"): a pixel-art "!" in the maze's
+  "!" colors (gold, a dark brown edge), a little solid with a darker side and a light edge on its face, floating over the middle of the
+  gate's top and bobbing slowly up and down (1.8 s a bob, about an eighth of its height). It's sized by the gate on the screen, about
+  1.2 squares tall, from 40 px (so it reads from across the plaza) to 72 px up close (`TOWN_FEEL.gateBang`). It shows whole up to the
+  fog's end and fades over the squares the gate melts away over. With the world engine only: `?engine=old` draws no "!".
 - **Its card**: a tap on the gate (or on the wall's own squares) walks you to the square in front of the arch (15, 43) and opens a card
   with the dungeon's name, a clock with the days left ("42 days left", "1 day left", "Last day"; no line with no last day set) and
   **Enter**. You never walk through the gate.
@@ -49,6 +54,12 @@ per frame.
   3014 names, 1.69 MB either way.
 - The town picks the dress as it builds its picture list (`makeTownArt(homes, figures, dress)`), in both renderers. The blink is the
   engine's existing idle animation (as a lit window's): one comparison a frame, a UV swap when the frame turns.
+- The "!" (`town/gate-bang.ts`, drawn by `engine3d.ts gateBang`): one 8 × 20 picture made once and put on the engine's label pages
+  under the loading card (`Town3D.warmUp`); a frame places it as one crisp label (as the "zzz" is), at a whole number of device pixels
+  a pixel of its art, over the gate's drawn top (`manifest.tops`, as a home's name). A shut gate costs one comparison a frame. Measured
+  on the town's `@perf` specs (phone, CPU slowed 4x) against main: no difference beyond the runs' own spread (the busy town's "our parts"
+  3.0 to 5.4 ms a frame on the branch, 5.4 to 5.8 on main in the same hour). Why a label in the world and not a page element: the
+  decision, `docs/decisions/2026-12-19-gate-bang.md`.
 - Not built: engine lights or halos on the bulbs and the beam of light from the plan's still. Nobody could measure them without a
   browser, so they wait.
 
@@ -56,8 +67,9 @@ per frame.
 
 - `__townAt("dungeon")`: where to tap the gate (test switches on).
 - `packages/app/test/dungeon-gate.test.ts`: the dates, the days-left lines, the dress being the west gate's alone, the bake's three new
-  names, the card and the map mark.
-- `e2e/dungeon-gate.spec.ts`: open, the tap, the card and the map's wreath; Enter into the maze and its Back to the gate; shut, no
+  names, the card and the map mark; the "!"'s picture (its colors, one clear row between the bar and the dot) and its bob.
+- `e2e/dungeon-gate.spec.ts`: open, the "!" over the gate (whole, above the wall, at least 30 px tall), the tap, the card and the map's
+  wreath; shut, no "!"; Enter into the maze and its Back to the gate; shut, no
   card and no wreath.
 
 ## Still to do

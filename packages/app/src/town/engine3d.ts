@@ -27,6 +27,7 @@ import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts"
 import type { GateDress } from "./dungeon-gate.ts";
 import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type ItemLoop, type YouArt } from "./render.ts";
 import { ZZZ_ZS, zAt, zzzGlyph, type ZAt } from "./zzz.ts";
+import { BANG_COLS, BANG_ROWS, bangGlyph, bangLift } from "./gate-bang.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { ShopPenguin, newPenguinPose, PENGUIN_BODY_PX } from "./shop-penguin.ts";
@@ -1017,14 +1018,16 @@ export class Town3D {
    * shader's `gone`, measured the same way: from the focus, across by the fog's sideways stretch, and ahead).
    */
   private pastFog(x: number, y: number): boolean {
+    return this.fogDist(x, y) >= (this.view.rim || 16);
+  }
+  /** (`pastFog`) How far (x, y) stands from the focus as the fog counts it (squares; the fog's end is the view's `rim`). */
+  private fogDist(x: number, y: number): number {
     const l = this.engine.lens;
-    const v = this.view;
     const ex = wrapFX(x - this.camX);
     const ey = y - this.camY;
     const ahead = ex * l.ahead[0]! + ey * l.ahead[1]!;
-    const across = (ex * l.right[0]! + ey * l.right[1]!) / (v.rimX || 1);
-    const rim = v.rim || 16;
-    return across * across + ahead * ahead >= rim * rim;
+    const across = (ex * l.right[0]! + ey * l.right[1]!) / (this.view.rimX || 1);
+    return Math.sqrt(across * across + ahead * ahead);
   }
   /** (`draw`) The figure's picture: one of the atlas's. */
   private figPage(pic: Pic): void {
@@ -1245,6 +1248,7 @@ export class Town3D {
       if (this.pt.x - half < 2 || this.pt.x + half > this.W - 2) continue;
       this.put(h.name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
     }
+    this.gateBang(now);
     // A boss's line, in a bubble over its head; and each boss on screen with a line coming is told its bubble is ready (world.ts).
     for (let i = 0; i < town.bosses.length; i++) {
       const b = town.bosses[i]!;
@@ -1277,6 +1281,59 @@ export class Town3D {
       this.put("", "tail", tail, d.wx, d.wy, d.hz, 1, 0, -2, 1);
     }
     this.labelsWaiting = this.waiting;
+  }
+
+  /** (`gateBang`) The west gate's box, found once (undefined: not looked for yet; null: no gate in this plan). */
+  private gateBox: TownWorld["art"]["boxes"][number] | null | undefined;
+  /**
+   * The "!" over the west gate while the Holiday Dungeon is open (gate-bang.ts; Eric, Dec 19): one crisp label over the middle of the
+   * gate's top, bobbing slowly. Sized by the gate's own size on the screen (`TOWN_FEEL.gateBang`), drawn at a whole number of device
+   * pixels a pixel of its art so it stays sharp. Not while the gate is left out on the near side or past the fog's end, and fading out
+   * over the last squares before it. A shut gate costs one comparison a frame.
+   */
+  private gateBang(now: number): void {
+    if (!this.tw.art.dress) return;
+    if (this.gateBox === undefined) this.gateBox = this.tw.art.boxes.find((o) => DUNGEON_PLACE && o.lot === DUNGEON_PLACE.lot) ?? null;
+    const b = this.gateBox;
+    if (!b) return;
+    const bb = this.boxBounds[b.i]!;
+    if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut, NEAR_WAY)) return;
+    // (Whole up to the fog's end, so it reads from across the plaza; then gone over the squares the gate melts away over, `BLOCK_PAST`.)
+    const a = clamp(((this.view.rim || 16) + BLOCK_PAST - this.fogDist(b.fx, b.fy)) / BLOCK_PAST, 0, 1);
+    if (a <= 0.02) return;
+    // (Over the gate's drawn top, as a home's name over its roof.)
+    const top = (this.pics.manifest.tops[b.box.id] ?? Math.max(geomOf(b.box).top, b.box.front.h * 0.8)) / pxOf(b.box);
+    if (!this.engine.project(b.fx, b.fy, top, this.pt)) return;
+    const f = TOWN_FEEL.gateBang;
+    // (Its height: a whole number of device pixels a pixel of its art.)
+    const d = this.DPR;
+    const n = Math.max(1, Math.round((clamp(f.squares * this.pt.k, f.min, f.max) * d) / BANG_ROWS));
+    const h = (BANG_ROWS * n) / d;
+    const l = this.lab;
+    l.img = bangGlyph();
+    l.crisp = true;
+    l.x = b.fx;
+    l.y = b.fy;
+    l.z = top;
+    l.w = (BANG_COLS * n) / d;
+    l.h = h;
+    l.ax = 0.5;
+    l.ay = 1;
+    l.dx = 0;
+    l.dy = -f.over - bangLift(now, f.bob * h);
+    l.alpha = a;
+    this.engine.label(l);
+    l.crisp = false;
+    const r = (this.labelsDrawn[this.nLabels++] ??= { text: "", kind: "", x: 0, y: 0, alpha: 0, w: 0, h: 0, size: 0, who: -1 });
+    r.who = -1;
+    r.text = "!";
+    r.kind = "gate-bang";
+    r.x = this.pt.x;
+    r.y = this.pt.y + l.dy;
+    r.alpha = a;
+    r.w = l.w;
+    r.h = h;
+    r.size = n / d;
   }
 
   /**
@@ -1923,6 +1980,8 @@ export class Town3D {
   async warmUp(frame: () => void, step?: LoadStep): Promise<void> {
     await this.engine.warmUp(aFrame, step, TOWN_FEEL.loadSliceMs);
     if (this.disposed) return;
+    // (The gate's "!", on its page before the frame that first shows it, wherever you stand as the town opens.)
+    if (this.tw.art.dress) this.engine.warm(bangGlyph());
     step?.("frame", 0);
     // (Then one frame drawn, never shown, with every label it needs made in it: everyone here now has their tag before the town shows,
     // not a couple a frame after.)
