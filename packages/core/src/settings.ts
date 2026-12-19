@@ -8995,6 +8995,17 @@ export const DUNGEON_TOKENS = {
    */
   storm: { flakes: 2400, calm: 500, fogNear: -9, fogFar: 3.4, veil: 0.42 },
   /**
+   * Santa's arrival at the end of the last stretch (Eric, Dec 19: "all of a sudden like a little exclamation point ... it starts to
+   * spin more ... two different kind of streams of snow getting sucked in ... into both ... of his hands", then "something sort of like
+   * dark after he like clears the snow from the screen"). Your walk stops where he sees you, the blizzard at its full blow there. Then:
+   * the "!" for `bangMs` (and `bangHoldMs` more, into the next part); the snow drawn into his two hands for `drawMs`, the blizzard
+   * easing down to `calm` (0 to 1, the blow left over) while two streams of snow wind into his mittens; he stands there for `holdMs`;
+   * and he says his lines, each for `lineMs` (a tap moves on to the next), before his fight starts. `swirl`: a stream's size as a share
+   * of the screen's shorter side, and how much bigger (`from`) and smaller (`to`) it is as the drawing in starts and ends. `tall`: how
+   * many times a minion's height he stands.
+   */
+  arrival: { bangMs: 900, bangHoldMs: 350, drawMs: 2600, holdMs: 600, lineMs: 3600, calm: 0.08, swirl: 0.95, from: 1.5, to: 0.4, tall: 2.2 },
+  /**
    * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
    * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until
    * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)

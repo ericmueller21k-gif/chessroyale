@@ -50,3 +50,15 @@ export const SANTA_CHANCE: Partial<Record<Beat, number>> = {
 export const SANTA_GOODBYES: Readonly<Record<string, readonly string[]>> = {
   santa: ["Merry Christmas to all!", "Come back next Christmas!", "Mind the chimney on your way out."],
 };
+
+/**
+ * What he says in the token maze once he has drawn the blizzard into his hands and stands in front of you, before his fight starts
+ * (Eric, Dec 19: "something sort of like dark after he like clears the snow from the screen, and then something about chess ... he's
+ * seen how chess is played everywhere in the world ... then maybe like a dark line after that, because like the theme for him is kind
+ * of dark ... prepares you for more of like a serious fight"). A line a bubble, in this order. Drafts for Eric to change.
+ */
+export const SANTA_ARRIVAL: readonly string[] = [
+  "The storm turns most people back. I let it, because I don't care for visitors.",
+  "I have watched chess played in every home in the world, for longer than anyone has kept count.",
+  "Nobody has ever walked back down this path with a win. Come closer and find out why.",
+];

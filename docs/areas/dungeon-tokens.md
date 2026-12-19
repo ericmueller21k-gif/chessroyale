@@ -65,15 +65,29 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   Santa himself, the blizzard and his fight come in the next steps (`docs/decisions/2026-12-19-dungeon-last-stretch.md`).
 - **The blizzard** on the last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your pawn
   is basically invisible and you can barely see what's happening"). How hard it blows goes by the row your pawn is on (`rules.ts`
-  `stormAt`): 0 up to Holly, then a twentieth more a row, to 1 at the workshop's door. Three things follow it, each reused and each
+  `stormAt`): 0 up to Holly, then a seventeenth more a row, to 1 on the tile where Santa's sight stops your walk. Three things follow it, each reused and each
   written only when your row changes (`DungeonTokens.tsx` `blow`; a frame only compares the blow with the last one set):
   the engine's own snowfall, made once with the world at the storm's 2,400 flakes, of which the calm's 500 show until it blows
   (`Engine.snowShow`, one uniform; `TokenWorld.storm`); the engine's fog, drawn in round your pawn by the blow's square
   (`setFog`: from 5 to 10 tiles out to -9 to 3.4, so at the end only the tiles next to you show and your pawn stands in mist); and a
   white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone, up to 0.42). Nothing is made, built or
   measured for it while the maze is up, and trees past the nearer fog aren't drawn, so the storm draws less forest, not more. The
-  place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's "!" and the
-  snow drawn into his hands end it in the next step.
+  place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's arrival ends it.
+- **Santa's arrival** (Eric, Dec 19: "all of a sudden like a little exclamation point ... two different kind of streams of snow
+  getting sucked in ... into both ... of his hands", then "something sort of like dark ... something about chess ... a dark line after
+  that"). Santa (`C` in `maze.ts`) is the maze's boss (`MinionDef.boss`): he stands in front of the workshop's door, at Maia 1800, and
+  sees two tiles down the path, so the stop rule ends your walk two tiles from him, where the blizzard is full. He never walks up.
+  His arrival plays where he stands (`DungeonTokens.tsx`, the `boss` animation in `sceneAt`): the maze's own "!" over him in the
+  whiteout; then his arms go out and two streams of snow wind into his mittens while the blizzard eases off in sixteen steps, so he
+  and the workshop behind him show; a pause; then he says his three lines (stage `intro`, a bubble over his head, each line for
+  `lineMs` or until a tap; `dungeon/holiday/santa-lines.ts` `SANTA_ARRIVAL`, drafts for Eric); and his fight starts through `onFight`
+  as any minion's does, under the bosses' wipe (`data-boss` "dungeon-boss"), against Santa himself to his own music. Beating him
+  ends the run where you stand (`land`: done on the goal or with the boss beaten); a loss costs what a minion's does. Neither map
+  shows him and his sight isn't marked until he's beaten. The goal tile behind him is the door: nobody reaches it while he stands.
+  What it costs: two small baked pictures, loaded once with the stretch (`scripts/bake-dungeon-santa.ts`: `santa-maze.png`, his
+  figure's rows idle, draw and speak; `santa-swirl.png`, eight frames of one stream, drawn once a hand as two of the engine's labels,
+  the second mirrored). A frame of it is a few sums; no particle system, nothing made. Numbers: `DUNGEON_TOKENS.arrival`.
+  Decision: `docs/decisions/2026-12-19-dungeon-santa-arrival.md`.
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
   extra life (a heart, greyed once used). Tap
   a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
@@ -160,7 +174,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 `DUNGEON_TOKENS` in `packages/core/src/settings.ts`: starting tokens (null is unlimited, every piece's default for now; the limited
 counts are the commented line beside it, the balance sim's 22/6/6/7/3, switched on together with `stuck: "held"` and
 `outOfTokens: "over"` once the maze pays the match challenges' rewards), lives, the presents' weights, the side boss's
-lowest Maia, the walk's and the minion's timings, the stand-in boss, the camera (a phone's and a computer's), the fog, how deep the forest goes and the minimap's reveal. Each
+lowest Maia, the walk's and the minion's timings, the blizzard (`storm`), Santa's arrival (`arrival`), the stand-in boss, the camera (a phone's and a computer's), the fog, how deep the forest goes and the minimap's reveal. Each
 minion's Maia and sight are in the maze.
 
 ## Balance
@@ -201,6 +215,13 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
   part: the frame rate at 2x pixels against the same maze with no trees (`?notrees`), over 0.4 (main: 0.23; since: 0.55).
 - `packages/app/test/music.test.ts`, "the token maze": the room's theme held, carried by a battle that names it, handed back and taken up
   with no restart; a fight with its own theme takes over; a theme nobody takes fades out after `carryWaitMs`.
+- `packages/app/test/dungeon-santa-arrival.test.ts`: Santa in the maze (the one boss, in front of the door; his sight stops a walk two
+  tiles off, 17 past Holly, where the blizzard is full; nothing walks round him), his fight's result (a win ends the run, a loss costs
+  a life), his two baked pictures against the sprite and the bake, his hands on his mittens, how the world and the screen draw him
+  (made once; a frame makes nothing), the arrival's timing and his three lines.
+- `e2e/dungeon-santa-arrival.spec.ts` (phone and computer): the walk stops at (17, 42) with every flake showing, the "!", his arms out
+  and the streams, the blizzard down as he speaks, his three lines in a bubble on screen (a tap and the clock both move on), the
+  boss's wipe into the match against Santa, and a resigned fight putting you back with the extra life spent.
 - `packages/app/test/dungeon-minion-sheets.test.ts`: each baked sheet is its minion's drawing today (a changed sprite fails until
   the bake is run again), every kind in the maze but the side boss has its own sheet, the frame clock, and which boss each minion fights.
 - Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, `cam`, `trail`, the tiles walked, and `last`), the big map's

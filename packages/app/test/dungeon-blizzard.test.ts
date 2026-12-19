@@ -15,26 +15,36 @@ import { placeOf, stormAt, stormOf, stormSpan, type MazeData } from "../src/dung
 const WHOLE = placeOf(HOLIDAY_MAZE);
 const SHUT = placeOf(HOLIDAY_MAZE, false);
 const HOLLY = WHOLE.minions.find((m) => m.id === "holly")!;
+const SANTA = WHOLE.minions.find((m) => m.boss)!;
 const S = DUNGEON_TOKENS.storm;
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "../src");
 const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 
 describe("how hard it blows, by your row", () => {
-  it("nothing up to Holly, then harder with every row north, full at the workshop's door", () => {
-    expect(stormSpan(WHOLE)).toEqual([HOLLY.r, WHOLE.goal[0]!.r]);
+  it("nothing up to Holly, then harder with every row north, full where Santa's sight stops your walk", () => {
+    // (Santa looks two tiles down the path from in front of the door: your walk north stops on the further one.)
+    const stop = SANTA.r - SANTA.sight;
+    expect(stormSpan(WHOLE)).toEqual([HOLLY.r, stop]);
+    expect(stop - HOLLY.r).toBe(17);
     for (let r = 0; r <= HOLLY.r; r++) expect(stormAt(WHOLE, r), `row ${r}`).toBe(0);
     let last = 0;
-    for (let r = HOLLY.r + 1; r <= WHOLE.goal[0]!.r; r++) {
+    for (let r = HOLLY.r + 1; r <= stop; r++) {
       const a = stormAt(WHOLE, r);
       expect(a, `row ${r}`).toBeGreaterThan(last);
       last = a;
     }
     expect(last).toBe(1);
-    expect(stormAt(WHOLE, HOLLY.r + 10)).toBeCloseTo(0.5, 6);
+    expect(stormAt(WHOLE, HOLLY.r + 10)).toBeCloseTo(10 / 17, 6);
     expect(stormAt(WHOLE, WHOLE.d + 5)).toBe(1);
     // (The frame loop's form of it gives the same numbers.)
     const span = stormSpan(WHOLE)!;
     for (let r = 0; r < WHOLE.d; r++) expect(stormOf(span, r)).toBe(stormAt(WHOLE, r));
+  });
+
+  it("with no boss on the stretch it's full at the goal's row", () => {
+    const { C: _c, ...rest } = HOLIDAY_MAZE.minions;
+    const plain = placeOf({ ...HOLIDAY_MAZE, rows: HOLIDAY_MAZE.rows.map((row) => row.replace("C", ".")), minions: rest });
+    expect(stormSpan(plain)).toEqual([HOLLY.r, plain.goal[0]!.r]);
   });
 
   it("never blows in the place without its stretch, or in a maze that has none", () => {
@@ -94,7 +104,9 @@ describe("it reuses the engine's snowfall and fog, written when your row changes
     expect(blow).toMatch(/if \(!w \|\| a === blown\.current\) return;/);
     expect(blow).toMatch(/w\.storm\(a\);/);
     expect(blow).toMatch(/veilRef\.current\.style\.opacity = String\(DUNGEON_TOKENS\.storm\.veil \* a \* a\);/);
-    expect(screen).toMatch(/if \(storm\) blow\(stormOf\(storm, Math\.round\(you\.y\)\)\);/);
+    // (By your row; the boss's arrival eases it down from there: dungeon-santa-arrival.test.ts.)
+    expect(screen).toMatch(/let lvl = storm \? stormOf\(storm, Math\.round\(you\.y\)\) : 0;/);
+    expect(screen).toMatch(/if \(storm\) blow\(lvl\);/);
     expect(screen).toMatch(/const storm = useMemo\(\(\) => stormSpan\(P\), \[P\]\);/);
     // The veil is there only where a blizzard can blow, and only its opacity ever changes.
     expect(screen).toMatch(/\{storm && <div ref=\{veilRef\} class="dt-storm" aria-hidden="true" \/>\}/);

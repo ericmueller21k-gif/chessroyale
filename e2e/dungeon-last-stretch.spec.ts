@@ -6,7 +6,7 @@ import { test } from "./helpers.ts";
  * Santa's workshop is part of the maze only once Holly is beaten. A new run's maze is built without it; a run with her beaten has it,
  * and you walk it to the goal at the workshop's door. The forest's overdraw is held on the stretch as it is everywhere else in the maze
  * (dungeon-tokens.spec.ts `fillWithin`'s numbers). On the stretch the blizzard builds a row at a time: more of the snowfall's flakes
- * show and the veil whitens, from the calm's 500 flakes to all 2,400 at the door.
+ * show and the veil whitens, from the calm's 500 flakes to all 2,400 where Santa's sight stops your walk.
  */
 const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens());
 
@@ -28,7 +28,7 @@ async function fillWithin(page: Page, view: string) {
   console.log(`The last stretch's overdraw (${test.info().project.name}), ${view}: ${(f.tested + f.solid).toFixed(2)} screens, ${f.tested.toFixed(2)} of them alpha-tested`);
 }
 
-test("the maze's last stretch: not built until Holly is beaten, then walked north to the workshop's door", async ({ page }) => {
+test("the maze's last stretch: not built until Holly is beaten, then walked north to a tile short of where Santa sees you", async ({ page }) => {
   test.setTimeout(120_000);
   // A new run: the maze as it was, 31 rows, with nothing of the stretch in it.
   await page.goto("/dungeon-tokens?allpieces");
@@ -50,23 +50,25 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
   expect(s.you).toEqual({ c: 17, r: 27 });
   await expect(page.locator(".dt-root")).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
   await fillWithin(page, "the stretch's foot");
-  // Two rows north of Holly the blizzard has only begun: a tenth of the way, 190 more flakes, the veil barely there.
-  await expect.poll(async () => (await state(page)).storm).toBeCloseTo(0.1, 5);
-  expect((await state(page)).flakes).toBe(690);
+  // Two rows north of Holly the blizzard has only begun: two of the 17 rows to where Santa's sight stops you, 224 more flakes, the
+  // veil barely there.
+  await expect.poll(async () => (await state(page)).storm).toBeCloseTo(2 / 17, 5);
+  expect((await state(page)).flakes).toBe(724);
   const veil = page.locator(".dt-storm");
   await expect(veil).toHaveCount(1);
-  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42 * 0.1 * 0.1, 5);
+  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42 * (2 / 17) ** 2, 5);
 
-  // North up the stretch, three tiles a move, to the goal at the workshop's door.
+  // North up the stretch, three tiles a move, to the last tile Santa can't see (he stands in front of the workshop's door: his arrival
+  // is dungeon-santa-arrival.spec.ts).
   for (const r of [30, 33, 36]) {
     await move(page, "rook", 17, r);
     expect((await state(page)).you).toEqual({ c: 17, r });
   }
   await fillWithin(page, "the middle of the stretch");
-  // Eleven rows up it blows over half: 1,545 flakes.
-  await expect.poll(async () => (await state(page)).storm).toBeCloseTo(0.55, 5);
-  expect((await state(page)).flakes).toBe(1545);
-  for (const r of [39, 42]) {
+  // Eleven rows up it blows well over half: 1,729 flakes.
+  await expect.poll(async () => (await state(page)).storm).toBeCloseTo(11 / 17, 5);
+  expect((await state(page)).flakes).toBe(1729);
+  for (const r of [39, 41]) {
     await move(page, "rook", 17, r);
     expect((await state(page)).you).toEqual({ c: 17, r });
   }
@@ -82,7 +84,7 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
   });
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
-  expect((await state(page)).you).toEqual({ c: 17, r: 42 });
+  expect((await state(page)).you).toEqual({ c: 17, r: 41 });
   await page.getByRole("button", { name: "Open the map" }).click();
   const big = page.getByTestId("dt-bigmap");
   await expect(big).toBeVisible();
@@ -99,11 +101,11 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
   expect(box.height / (cut[3]! - cut[1]! + 1)).toBeGreaterThan(16);
   await page.getByRole("dialog", { name: "Map of the maze" }).getByRole("button", { name: "Close" }).click();
   await expect(big).toBeHidden();
-  await move(page, "rook", 17, 45);
-  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "done");
-  // At the door it blows full: every flake shows, and the veil is at its whitest (still under half, so the screen reads).
-  await expect.poll(async () => (await state(page)).storm).toBe(1);
-  expect((await state(page)).flakes).toBe(2400);
-  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42, 5);
-  await expect(page.getByRole("dialog", { name: "The end of the dungeon" })).toBeVisible();
+  // A tile short of Santa's sight it blows all but full: 16 of the 17 rows, 2,288 of the 2,400 flakes, the veil near its whitest (still
+  // under half, so the screen reads). Nobody has met him yet.
+  await expect.poll(async () => (await state(page)).storm).toBeCloseTo(16 / 17, 5);
+  expect((await state(page)).flakes).toBe(2288);
+  expect(Number(await page.locator(".dt-storm").evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42 * (16 / 17) ** 2, 5);
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  expect((await state(page)).fight).toBeNull();
 });

@@ -35,7 +35,8 @@ describe("the best line", () => {
   it("takes the Holiday maze's minions in order and never the side boss", () => {
     const p = placeOf(HOLIDAY_MAZE);
     const b = solve(p, new Moves(p));
-    expect(b.order).toEqual(["jingle", "tinsel", "sprout", "holly"]);
+    // (Santa, the boss at the end of the last stretch, is the last of them: beating him ends the run.)
+    expect(b.order).toEqual(["jingle", "tinsel", "sprout", "holly", "santa"]);
     expect(b.start).toBeGreaterThan(10);
     const runs = Array.from({ length: 20 }, (_, i) => playRun(p, new Moves(p), deadEnds(p), { bot: "careful", rating: 1200, seed: i + 1, policy: b, alwaysWin: true }));
     expect(runs.every((r) => r.reached && r.side === 0)).toBe(true);

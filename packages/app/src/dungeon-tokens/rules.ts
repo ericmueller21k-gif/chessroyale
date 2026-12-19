@@ -70,6 +70,15 @@ export interface MinionDef {
    * enough tokens" for the walk to him). An unlimited count stays unlimited.
    */
   gives?: Readonly<Partial<Record<Exclude<Piece, "king">, number>>>;
+  /**
+   * The dungeon's boss (Santa, at the end of the last stretch): he stops your walk where he sees you as any minion does, but he never
+   * walks up. His arrival plays where he stands (the "!", the snow drawn into his hands), he says his `intro`, and his fight starts.
+   * Beating him ends the run (state.ts `land`). The blizzard is full where his sight stops you (`stormSpan`), and neither map shows
+   * him until he's beaten.
+   */
+  boss?: boolean;
+  /** What a boss says before his fight starts, a line at a time (docs/rules/writing.md; his own voice). */
+  intro?: readonly string[];
 }
 export interface Minion extends MinionDef, Tile {}
 
@@ -117,18 +126,26 @@ export interface Place {
 /**
  * How hard the blizzard blows on row `r` (0 to 1; Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like
  * your pawn is basically invisible"): nothing up to the minion that opens the last stretch, then harder with every row north of it, to
- * full at the stretch's end (its goal's row). 0 everywhere in a place with no last stretch in it.
+ * full at the stretch's end (where the boss's sight stops you, or with no boss its goal's row). 0 everywhere in a place with no last
+ * stretch in it.
  */
 export function stormAt(p: Place, r: number): number {
   const span = stormSpan(p);
   return span ? stormOf(span, r) : 0;
 }
-/** The rows the blizzard builds over: where it starts (the minion that opens the last stretch) and where it's full (the goal). Null: no blizzard here. */
+/** The place's boss (`MinionDef.boss`), or null. */
+export const bossIn = (p: Place): Minion | null => p.minions.find((m) => m.boss) ?? null;
+/**
+ * The rows the blizzard builds over: where it starts (the minion that opens the last stretch) and where it's full: the row where the
+ * boss's sight stops your walk north to him, or with no boss the goal's. Null: no blizzard here.
+ */
 export function stormSpan(p: Place): readonly [from: number, to: number] | null {
   const last = p.maze.last;
-  if (!last || p.d < p.full || !p.goal.length) return null;
+  const boss = bossIn(p);
+  if (!last || p.d < p.full || (!boss && !p.goal.length)) return null;
   const from = p.minions.find((m) => m.id === last.after)?.r ?? p.full - last.rows;
-  const to = p.goal[0]!.r;
+  // (A boss looking south down the path sees `sight` tiles: your walk stops on the furthest of them.)
+  const to = boss ? Math.min(...sightOf(boss, p).map((t) => t.r), boss.r - 1) : p.goal[0]!.r;
   return to > from ? [from, to] : null;
 }
 /** `stormAt` from a place's span, for the frame loop (a few sums, nothing made). */
