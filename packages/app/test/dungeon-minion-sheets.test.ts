@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hasKingAttack } from "@chessroyale/chess";
-import { DUNGEON_TOKENS, bossDef } from "@chessroyale/core";
+import { DUNGEON_TOKENS, bossDef, isMinion } from "@chessroyale/core";
 import { MINION_SHEET_ANIMS, MINION_SPRITES, minionSheet, minionSheetHash } from "../../../scripts/bake-dungeon-minions.ts";
 import { frameKeys, type Character } from "../src/characters/sprite.ts";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
@@ -88,7 +88,8 @@ describe("the minions in the token maze", () => {
     expect(["jingle", "tinsel", "sprout", "holly"].map(by)).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "gingerbread-man"]);
     // The Abominable Snowman joins the day his kit does (the director, Dec 18: nothing wires a dungeon boss in before his kit).
     const snowman = bossDef("abominable-snowman")!;
-    expect(by("abominable-snowman")).toBe(snowman.kit && hasKingAttack(snowman.id) ? snowman.id : DUNGEON_TOKENS.standIn);
+    // (bossOf's own condition: a minion on the roster with an attack of its own on a king, the sign of a kit.)
+    expect(by("abominable-snowman")).toBe(isMinion(snowman) && hasKingAttack(snowman.id) ? snowman.id : DUNGEON_TOKENS.standIn);
     // A name the roster doesn't know, no name, and a boss who isn't a minion: the stand-in.
     expect([bossOf({ sheet: "nobody" }), bossOf({}), bossOf({ sheet: "clown" })]).toEqual([DUNGEON_TOKENS.standIn, DUNGEON_TOKENS.standIn, DUNGEON_TOKENS.standIn]);
     // (Every minion's fight is against a boss the roster has.)
