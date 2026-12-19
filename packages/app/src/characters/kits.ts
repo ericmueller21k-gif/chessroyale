@@ -58,6 +58,7 @@ import type { BossView } from "../game.ts";
 import { mapFrames, type Character } from "./sprite.ts";
 import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, RECLUSE_ATTACK, STRANGER_ATTACK } from "./king-strikes.ts";
 import { HOLIDAY_MINION_KITS } from "../dungeon/holiday/kits.ts";
+import { HOLIDAY_SANTA_KIT } from "../dungeon/holiday/santa-kit.ts";
 import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
@@ -1427,6 +1428,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // The holiday dungeon's minions (dungeon/holiday/kits.ts): a figure, lines, a portrait and its own small attack on a king each, no powers.
   ...HOLIDAY_MINION_KITS,
+  // (The holiday dungeon's boss, Dec 18: dungeon/holiday/santa-kit.ts.)
+  ...HOLIDAY_SANTA_KIT,
 };
 
 /**

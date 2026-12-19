@@ -15,10 +15,12 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
+import { santaMatchId, settleSantaWin, type SantaFair } from "./santa-match.ts";
+import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin } from "./admin.ts";
 import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
@@ -464,7 +466,7 @@ export class Lobby extends DurableObject<Env> {
         req.fen,
         // (His phase 2 move at his strength's nodes (RECLUSE_ONLINE.strength); the rest at groupNodes.)
         req.nodes ?? RECLUSE_ONLINE.groupNodes,
-        req.fair ? { instance: "fairplay-1", withinMs: PHASE2_FAIR_MS } : { pool: req.boss ? "recluse" : "match", withinMs: RECLUSE_ONLINE.searchMs, uncounted: !!req.again, background: (p) => this.ctx.waitUntil(p) },
+        req.fair ? { instance: "fairplay-1", withinMs: PHASE2_FAIR_MS } : { pool: req.boss ? "recluse" : req.referee ? "referee" : "match", withinMs: RECLUSE_ONLINE.searchMs, uncounted: !!req.again, background: (p) => this.ctx.waitUntil(p) },
       ).catch(() => null);
       if (req.boss) console.log(`engine server for the Hidden Boss: ${req.id}${req.board !== undefined ? ` board ${req.board}` : ""} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
       if (!this.record) return;
@@ -658,6 +660,16 @@ export class Lobby extends DurableObject<Env> {
     if (!this.record || (await this.closeIfDue())) return true;
     const pl = this.record.party;
     return !pl || pl.partyCode !== code || pl.startId !== start || this.record.phase === "results";
+  }
+
+  /**
+   * Whether this room holds a refereed match of this account's that isn't over (santa-match.ts: an account's matches at once). False
+   * once it has closed or reached its results, and for another lobby that has taken the code since.
+   */
+  async refereeing(userId: string): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    const pl = this.record.party;
+    return !!pl?.referee && this.record.phase !== "results" && Object.values(pl.admits).some((a) => a.userId === userId);
   }
 
   /** Whether the lobby is open, and where its match is (null: no such lobby, or it has closed). */
@@ -1216,7 +1228,8 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
     });
   // (A match that rested on one device's word (unvouched) builds no fair-play case: its numbers are that device's alone.)
   const moves = rec.unvouched ? [] : (rec.fair?.[p.playerId] ?? []);
-  if (moves.length) await soft("fairPlay", recordFairPlay(c.sql, p.userId, { lobby: rec.code, mode: c.mode, moves, since }, p.at, c.mail), null);
+  // (Its record is kept for Santa's prize, below: "failed" when the check couldn't run, so a crate is never granted on trust.)
+  const fair: SantaFair = moves.length ? ((await soft("fairPlay", recordFairPlay(c.sql, p.userId, { lobby: rec.code, mode: c.mode, moves, since }, p.at, c.mail), null)) ?? "failed") : "none";
   // Their strikes as a judge (a failed audit, an answer alone far off the engine server's, …) on their fair-play record: a watch case
   // (the outside review of Dec 3, issue 3). Once per match.
   // (And, as a host passed over for scores that didn't hold together, those rounds: LobbyRecord.hostFaults, JUDGES.hostFaultRounds.)
@@ -1266,6 +1279,21 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
     const op = opKeys.onlineDrop(rec.code, rec.startedAt ?? rec.createdAt);
     await soft("bossToken", countBossBattle(c.sql, p.userId, p.at, { battle: rec.code, op, off: c.off, signedInOnly: c.signedInOnly }), undefined);
   }
+  // Santa's prize (Dec 18; santa-match.ts): a won match the server refereed to its end (never one that fell back to the device's word:
+  // unvouched) grants the Claus Crate, once per account ever, or holds it for a person when fair play found something.
+  // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
+  // (How many of their turns went unjudged for his powers: the prize's own check, santa-match.ts TOO_MANY_UNCOUNTED.)
+  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });
+}
+
+/**
+ * Whether this result is a win of a refereed match against Santa that the server vouches for: played to its end, never left; Santa asked
+ * for and Santa played (the result's own boss: the review of #1542, B1); and never one an admin's test trigger touched (`tested`).
+ */
+export function santaWin(rec: LobbyRecord, p: PendingResult): boolean {
+  if (!rec.party?.referee || rec.unvouched || rec.overrides?.tested) return false;
+  if (p.result.teamWon !== true || p.result.abandoned) return false;
+  return rec.overrides?.bossId === SANTA_MATCH.boss && p.result.bossId === SANTA_MATCH.boss;
 }
 
 /**

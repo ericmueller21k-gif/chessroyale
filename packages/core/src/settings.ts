@@ -1524,6 +1524,24 @@ export function hiddenRoomSettings(): Partial<Settings> {
 }
 
 /**
+ * Santa's match at the end of the Holiday Dungeon, refereed on the server (Eric, Dec 18: "make sure that those matches should probably
+ * get run on our server ... just so we can verify no cheating"; docs/areas/santa-match.md). All of it is here so Eric can tune it:
+ * `boss` is who you meet; `maia` is the Maia rating his strength is set from (the engine server has no Maia, so he plays at that
+ * rating's Stockfish stand-in, core's levelForMaia); `joinWaitSec` is how long the match waits for you to come in before it closes.
+ * `atOnce` is how many of an account's matches may be on at a time, and `perDay` how many it may start in any 24 hours (each turn
+ * costs the engine server two full searches, which the Hidden Boss shares: the review of #1542, S1; the director's numbers).
+ */
+export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+
+/**
+ * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's
+ * calls), always against Santa at his own strength, never a difficulty's. The server's alone: a player can't ask for other settings.
+ */
+export function santaMatchSettings(): Partial<Settings> {
+  return { ...bossPartySettings("normal"), lobbySize: 1, groupSize: 1, bossId: SANTA_MATCH.boss, bossHidden: false, bossDifficulty: 0, bossAloneMaia: SANTA_MATCH.maia };
+}
+
+/**
  * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
  * curve is flat past them and can't tell such moves apart. Shared, so whatever reads that flatness (the Hidden Boss's window online,
  * bosses/recluse-pick.ts hisChoices) can't drift from the clamp. Dec 7, the review of #1322, M1.
@@ -1538,6 +1556,11 @@ export const EXPECTED_DECIDED = { lost: 0.0006, won: 0.9994 } as const;
 export function cpFromExpected(expected: number): number {
   const e = Math.min(EXPECTED_DECIDED.won, Math.max(EXPECTED_DECIDED.lost, expected));
   return Math.log(e / (1 - e)) / 0.00368208;
+}
+
+/** The other way: the expected score (0-1) of an evaluation in centipawns, on the same curve (Santa's Sleigh Ride adds its gain to his). */
+export function expectedFromCp(cp: number): number {
+  return 1 / (1 + Math.exp(-0.00368208 * cp));
 }
 
 /**
@@ -2881,6 +2904,46 @@ export const BOSS_POWERS = {
   doughLeadMax: 2,
   /** A queen's lump (rare: doughOdds) comes whatever the lead (Eric: "on occasion, he may throw out a queen"). */
   doughQueenFree: true,
+  /**
+   * Santa's naughty and nice (bosses/santa.ts; Eric's brief, Dec 17: "he actively defends his naughty pawn and plays his nice pawn
+   * aggressively"). His brain's pick is steered while both hatted pawns are on the board, among his engine's top `lines` moves
+   * (pawns as log-odds: bouncePawnLogit): a move that leaves his naughty pawn safe (not attacked, or defended) within `guardMargin`
+   * pawns of his best when his pick would leave it hanging; else a move of his nice pawn within `pushMargin`. The guard is the wider
+   * one: losing the naughty pawn ends the rule, a push is only for show.
+   */
+  santa: {
+    lines: 5,
+    guardMargin: 1,
+    pushMargin: 0.4,
+    /**
+     * His Ultimate Sleigh Ride (his ultimate, at the start of his turn, from the rage meter; Eric's brief, Dec 17: "the new position
+     * should give Santa a small edge, never a crushing one"). `ridePawns` of his pawns and `ridePieces` of his other pieces (never his
+     * king, never his naughty or his nice pawn) ride to empty squares in your half: each on a quiet square (it isn't simply taken there, and
+     * attacks nothing it would simply take), a pawn on his fifth rank, or his sixth with the chance `ridePawnDeep`. Of
+     * `rideCandidates` such positions (from the seed), each is
+     * glanced at by the engine (`rideScreenNodes`), and the `rideConfirm` nearest the target are looked at properly (`rideNodes`, as is
+     * the position before). The pick is the one whose gain for him, in centipawns (cpFromExpected), is nearest `rideTarget` inside
+     * `rideBand`; none inside: the nearest below it, down to a ride that costs him `rideWorst`. **The band is the number to tune**
+     * (Eric's brief). His edge after the ride never passes `rideCap`, or, when he was already ahead, his edge before plus the band's
+     * low end. `rideTimeMs` is the whole search's deadline on the device that searches, the proper look included (the search
+     * measured about 1.7 s on one engine thread; the lobby gives the host this long on top of its usual wait): past it nothing new is
+     * asked and nothing running is waited for, and the pick is made from the glance. The
+     * search looked and no ride is small enough: nobody rides, and the sleigh crosses empty. Nothing searched (no engine, no
+     * answer): the riders each hop one rank forward (bosses/santa.ts rideHop).
+     */
+    ridePawns: 2,
+    ridePieces: 1,
+    ridePawnDeep: 0.25,
+    rideCandidates: 48,
+    rideScreenNodes: 8_000,
+    rideConfirm: 4,
+    rideNodes: 100_000,
+    rideBand: [60, 150] as readonly [number, number],
+    rideTarget: 100,
+    rideWorst: 60,
+    rideCap: 250,
+    rideTimeMs: 4_000,
+  },
   /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).
    * - **The locks** (L1-L6): none before his first capture; on that move and his next capture (`teachCaptures` 2; Eric, Nov 18) the

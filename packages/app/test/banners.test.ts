@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_BANNER, BOSS_ROSTER, BANNER_PLUS_MS, DEFAULT_SETTINGS, SQUADS, bannerPlusMs, bossBannerMs, setBannerPlusSource, voteResultMs, type PowerEventKind } from "@chessroyale/core";
-import { CHANDY_FIRE_AT, ALFIL_BEATS, ITEM_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
+import { CHANDY_FIRE_AT, ALFIL_BEATS, ITEM_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SLEIGH_RIDE, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
 import { WARN, PowerBanner, PowerMoment, momentAt, momentsOf } from "../src/components/BossPowers.tsx";
 import { BANNER_FONT, NAME_FONT, fitBanner } from "../src/components/PowerParts.tsx";
 import { HOPPER_UI } from "../src/components/Hopper.tsx";
@@ -17,6 +17,7 @@ import { CHANDY_UI } from "../src/components/Chandy.tsx";
 import { BIRDIE_UI } from "../src/components/Birdie.tsx";
 import { STRANGER_UI } from "../src/components/Stranger.tsx";
 import { BIGBOY_UI } from "../src/components/BigBoy.tsx";
+import { SANTA_UI } from "../src/dungeon/holiday/SantaSleigh.tsx";
 import { BOINGO_UI, FUNHOUSE, PIE, SPIN, funhouseFlipAt, pieLine } from "../src/components/Boingo.tsx";
 import { BLIZZARD, FREEZE, GINGER_UI, THAW } from "../src/components/Ginger.tsx";
 import { CANDLE, GREX_UI, SPARK } from "../src/components/Grex.tsx";
@@ -46,7 +47,7 @@ const roughEms = (text: string, _weight: string, spacing: number) => [...text].r
 
 /** Every power moment's view, by kind (the rage warning and each boss's). */
 const VIEWS: Partial<Record<PowerEventKind, { ui: MomentUi; boss: string; name: string }>> = {};
-for (const [ui, name] of [[GINGER_UI, "Ginger"], [BOINGO_UI, "Boingo"], [GREX_UI, "Grex"], [HOLLOW_UI, "Hollow"], [BIGBOY_UI, "Big Boy"], [SAWYER_UI, "Sawyer"], [PIG_UI, "Wrangler"], [RECLUSE_UI, "Hidden Boss"], [ALFIL_UI, "Alfil"], [HOPPER_UI, "Chub & Chirp"], [SMUDGY_UI, "Smudgy"], [MOO_UI, "Moo & Moon"], [GARDENER_UI, "Puddles"], [TIGER_UI, "Babur"], [FOLIO_UI, "Folio"], [TIMBER_UI, "Timber"], [DASH_UI, "Dash"], [ZEBRA_UI, "Don Dough"], [CHANDY_UI, "Chandy"], [BIRDIE_UI, "Birdie"], [STRANGER_UI, "The Stranger"]] as const) {
+for (const [ui, name] of [[GINGER_UI, "Ginger"], [BOINGO_UI, "Boingo"], [GREX_UI, "Grex"], [HOLLOW_UI, "Hollow"], [BIGBOY_UI, "Big Boy"], [SAWYER_UI, "Sawyer"], [PIG_UI, "Wrangler"], [RECLUSE_UI, "Hidden Boss"], [ALFIL_UI, "Alfil"], [HOPPER_UI, "Chub & Chirp"], [SMUDGY_UI, "Smudgy"], [MOO_UI, "Moo & Moon"], [GARDENER_UI, "Puddles"], [TIGER_UI, "Babur"], [FOLIO_UI, "Folio"], [TIMBER_UI, "Timber"], [DASH_UI, "Dash"], [ZEBRA_UI, "Don Dough"], [CHANDY_UI, "Chandy"], [BIRDIE_UI, "Birdie"], [STRANGER_UI, "The Stranger"], [SANTA_UI, "Santa"]] as const) {
   for (const [kind, m] of Object.entries(ui.moments)) VIEWS[kind as PowerEventKind] = { ui: m as MomentUi, boss: ui.id, name };
 }
 VIEWS.warn = { ui: WARN, boss: "bigboy", name: "Big Boy" };
@@ -113,6 +114,8 @@ const POWER_AT: Partial<Record<PowerEventKind, number>> = {
   shields: CHANDY_FIRE_AT,
   rapidFire: CHANDY_FIRE_AT,
   queenAim: CHANDY_FIRE_AT,
+  // (Santa's Ultimate Sleigh Ride: his sleigh comes in.)
+  sleigh: SLEIGH_RIDE.inAt,
 };
 
 /** Each power's banner on screen on Oct 15, ms (its window, at most the 2.5 s it slid off by then). */

@@ -41,6 +41,8 @@ export const REFUSED: Record<StopReason | "frozen" | "folded" | "stunned" | "diz
   dizzy: "That piece is dizzy.",
   // (Never said: the Roadblock item only stops his pieces.)
   roadblock: "A roadblock is on that square.",
+  // (Santa's nice pawn, while his naughty pawn is on the board.)
+  nice: "Take the naughty pawn first.",
 };
 
 /** Refused for a reason none of the above names (Wrangler's duels: the dock already says to take one). */
@@ -66,6 +68,8 @@ export const THROUGH: Record<StopReason, string> = {
   scatter: "His only move: onto the sparks.",
   shield: "His only move: past the shield.",
   roadblock: "His only move: past the roadblock.",
+  // (Never said: his nice pawn's hat only ever stops a capture of yours.)
+  nice: "His nice pawn is safe.",
 };
 
 /** The boss as the screens see it, as far as these words need (on a floor of several, each boss's own part: `side`). */
