@@ -331,7 +331,7 @@ export const SANTA_UI = {
       kit: "ultimate",
       lineAt: R.boardAt,
       // (Short enough for the dock's one line beside his name on a phone: "His riders get off on new squares." was cut at 390 px.)
-      dock: (m) => (m.empty ? "Nobody rode." : "His riders moved."),
+      dock: (m) => (m.empty ? "Nobody rode." : "They moved."),
       own: (boss) => !!boss.powers?.ride && boss.powers.ride.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "sleigh"),
       view: sleighMoment,
     },
