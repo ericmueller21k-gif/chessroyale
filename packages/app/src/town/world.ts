@@ -14,6 +14,7 @@ import { ADMIN_TOWN } from "./admin-town.ts";
 import { PLAN_HOMES, STREET_BUILDINGS, STREET_COLISEUM, STREET_LOTS, STREET_FOUNTAIN, STREET_GROUND, STREET_HOMES, STREET_PARK, STREET_PROPS, STREET_START, STREET_TABLES, STREET_WRAP, type SqBox } from "./street.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { ROW_OVERLAP_PX, ROW_PX } from "./rows.ts";
+import { DUNGEON_GATE } from "./dungeon-gate.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 
 export interface Sq {
@@ -218,6 +219,26 @@ export function onShop(c: number, r: number): boolean {
   const rr = rowI(r);
   if (cc < 0 || rr < 0 || (rr !== s.door.r && (rr < s.r0 || rr > s.r1))) return false;
   return Math.abs(wrapFX(cc - s.x)) <= s.half;
+}
+/**
+ * The Holiday Dungeon's way in (Dec 18; dungeon-gate.ts): the west gate's lot, its front's prop, its middle, half its width (squares),
+ * and the square before it you walk to (the plaza's, under its arch). Null: a plan with no such gate. Whether it's the dungeon's way in
+ * now is the town's to say as it loads (`gateDress`): this is only where.
+ */
+export const DUNGEON_PLACE: { prop: number; lot: number; x: number; half: number; door: Sq; r0: number; r1: number } | null = (() => {
+  const b = STREET_BUILDINGS.findIndex((l) => l.name === DUNGEON_GATE && !l.copy);
+  if (b < 0) return null;
+  const l = STREET_BUILDINGS[b]!;
+  const x = l.at?.x ?? l.c0 + (l.w - 1) / 2;
+  return { prop: props.findIndex((p) => p.kind === "front" && p.lot === b), lot: STREET_LOTS.indexOf(l), x, half: l.w / 2, door: { c: wrapI(Math.round(x)), r: l.r0 - 1 }, r0: l.r0, r1: l.r0 + l.d - 1 };
+})();
+/** Whether square (c, r) is the dungeon's gate: a square of its lot (the wall's own squares, which nobody walks). */
+export function onDungeonGate(c: number, r: number): boolean {
+  const s = DUNGEON_PLACE;
+  if (!s) return false;
+  const cc = colI(c);
+  const rr = rowI(r);
+  return cc >= 0 && rr >= s.r0 && rr <= s.r1 && Math.abs(wrapFX(cc - s.x)) <= s.half;
 }
 /** The table whose stool (c, r) is, or null. */
 export const stoolAt = (c: number, r: number): Table | null => {

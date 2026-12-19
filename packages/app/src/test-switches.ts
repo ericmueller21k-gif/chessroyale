@@ -165,11 +165,13 @@ export const TOWN_ASKED = (() => {
     // still asks for the default.)
     // (`look`, Dec 7: `?look=`, anyone's, with the world engine: which of its look pass's switches are on, in place of the
     // settings' own (feel.ts `look3d`): `?look=none`, or the names to keep on, `?look=pools+glow`. Null: the settings'.)
+    // (`dungeon`, Dec 18: `?dungeon=1|0`, a test switch read through `dungeonAsked` below: the west gate's holiday dress and card on or
+    // off, whatever the date: town/dungeon-gate.ts.)
     // (`crowdRides`, Dec 9: the crowd's first N on random rides, as the preview's (its PREVIEW_TOWN.riders): a test's busy town.)
     const preview = previewHost(globalThis.location?.hostname ?? "");
-    return { crowd: q.has("crowd") ? Number(q.get("crowd")) : preview ? PREVIEW_TOWN.crowd : 0, crowdRides: q.has("crowdRides") ? Number(q.get("crowdRides")) : preview ? PREVIEW_TOWN.riders : 0, fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") !== "old", look: q.get("look") };
+    return { crowd: q.has("crowd") ? Number(q.get("crowd")) : preview ? PREVIEW_TOWN.crowd : 0, crowdRides: q.has("crowdRides") ? Number(q.get("crowdRides")) : preview ? PREVIEW_TOWN.riders : 0, fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), dungeon: q.get("dungeon"), draw: drawAsked(q), engine3d: q.get("engine") !== "old", look: q.get("look") };
   } catch {
-    return { crowd: 0, crowdRides: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: true, look: null as string | null };
+    return { crowd: 0, crowdRides: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, dungeon: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: true, look: null as string | null };
   }
 })();
 /** Whether this page is the preview (settings.ts `PREVIEW_TOWN`): its host starts with the preview's worker name and ends in workers.dev. */
@@ -237,6 +239,14 @@ const RIDE_SCALE_ASKED = (() => {
 /** The ride size this page's `?rideScale=` asks for, if it counts now (allowed); else null: each ride's own. */
 export const rideScaleFor = (asked: number | null, allowed: () => boolean): number | null => (asked !== null && allowed() ? asked : null);
 export const rideScaleAsked = (): number | null => rideScaleFor(RIDE_SCALE_ASKED, testSwitchesAllowed);
+
+/** `?dungeon=` as asked, if it counts now (allowed); else null: the Holiday Dungeon's dates decide. */
+export const dungeonAskedFor = (asked: string | null, allowed: () => boolean): string | null => (asked !== null && allowed() ? asked : null);
+/**
+ * `?dungeon=1|0` (a test switch; the director, Dec 18: never anyone's, so an address can't open the Holiday Dungeon before its dates):
+ * the west gate's holiday dress and card held on or off, whatever the date. Read as the town opens, as `?townat=` is.
+ */
+export const dungeonAsked = (): string | null => dungeonAskedFor(TOWN_ASKED.dungeon, testSwitchesAllowed);
 
 /** `?ride=` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
 const TOWN_RIDE_ASKED = (() => {

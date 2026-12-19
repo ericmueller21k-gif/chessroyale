@@ -236,6 +236,9 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the shader's `u_snow` whitens what's drawn with `Ctx.snow`: roof faces and hedge tops all over, a prop's, a town wall's or the Colosseum's tops
   (a texel with clear above, `capTexels` deep). Up to 220 flakes, one per 2,000 px² (`flakeArea`; heavier Nov 30, Eric), solid squares under the tint; none with reduced motion. Never in
   a room. Hook: `__townPaint().snow`. Tests: `town-sky.test.ts` (the switch), `e2e/town-street-render.spec.ts` ("snow").
+- **The Holiday Dungeon's gate** (Dec 18; [dungeon-gate.md](dungeon-gate.md)): while `HOLIDAY_DUNGEON` in settings.ts holds today (or
+  with the test switch `/town?dungeon=1`) the west gate wears a holiday dress, a tap on it opens its card and the large map marks it. Decided once as the
+  town opens; its pictures are in the bake.
 - **The clouds** are pixel art like the homes (`cloudPixel`): puffs on flat-ish bottoms, each puff shaded as a ball lit
   from the top left, a few sizes and some wisps, spread across the sky with gaps, never on the horizon. Each cloud is
   drawn once per look into a small canvas; a frame only places them (a slow drift and a little parallax).

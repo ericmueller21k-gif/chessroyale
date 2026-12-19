@@ -467,6 +467,18 @@
   font: 500 13px/1.35 Archivo, sans-serif;
   color: #d6d8df;
 }
+/* The Holiday Dungeon's card (Dec 18, town/dungeon-gate.ts): its name, then a clock and the days it has left on one centered line, then
+   Enter. Its title sits as close over that line as a door's over "Go in". */
+.town-card.town-dungeon h2 {
+  margin-bottom: 4px;
+}
+.town-dungeon-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #f3d58a;
+}
 .town-btn {
   display: block;
   width: 100%;
