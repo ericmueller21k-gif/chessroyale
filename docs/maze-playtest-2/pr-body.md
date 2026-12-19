@@ -28,18 +28,22 @@ next move automatically highlight knight".
   world, the minimap and the big map.
 - Saves: `trail`, `last`, `roll`, `seed`, `next` and `grabbed` are new fields with safe defaults, so an old save loads (tested).
 - Test switches: `?seed=<n>` (a new run's rolls) and `?allpieces` (any piece usable, for the tests' walks).
-- Decision note `docs/decisions/2026-12-19-maze-playtest-2.md`; area page `docs/areas/dungeon-tokens.md`.
+- Decision note `docs/decisions/2026-12-19-maze-playtest-2.md` (the calls only); area page `docs/areas/dungeon-tokens.md`.
+- Merged main after part 1 (#1549): the roll, the pickups, staying picked and the two-step work with the no-card fight under the wipe,
+  the filled tiles, your figure and the frame-sampled no-flash check. The pickups draw before your figure (`drawYou`).
 
 ### Lane
 Targeted (rules and a screen). Local checks:
 - typecheck passes.
-- `packages/app/test/dungeon-tokens.test.ts`: 32 passed. `dungeon-minion-sheets.test.ts`: 10 passed.
-- `e2e/dungeon-tokens.spec.ts`, phone and desktop: 2 passed. Its overdraw guards still pass.
-- The maze's `@perf`: passed. Our part is 1.65 ms a frame (p95 3.00), and the GPU ratio is 0.56.
+- `dungeon-tokens`, `dungeon-minion-sheets` and `music` unit tests: 132 passed.
+- `e2e/dungeon-tokens.spec.ts` after the merge, phone and desktop: 4 passed (both tests, with part 1's no-flash and music checks and the
+  overdraw guards).
+- The maze's `@perf` after the merge: passed. Our part is 2.15 ms a frame (p95 4.10), and the GPU ratio is 0.56.
 
 ### Stills
-Branch `claude/maze-playtest-2-stills`, `docs/maze-playtest-2/`: the big map, the roll with a piece to pick up, the pawn's two-step and
-the pawn staying picked, on phone and computer, and key-sizes sheets with the big map open and with the roll.
+Branch `claude/maze-playtest-2-stills`, `docs/maze-playtest-2/`: the big map, the roll with a piece to pick up, the lit bishop picked,
+the pawn's two-step and the pawn staying picked. The phone stills were retaken after the merge (filled tiles); the computer stills and
+the key-sizes sheets (the big map, the roll) are from before it.
 
 ### Checks changed (old → new)
 - Unit, "a pawn steps up or sideways, never down": it was called with no last way; it is now called with last way `"N"` and expects
@@ -55,6 +59,7 @@ the pawn staying picked, on phone and computer, and key-sizes sheets with the bi
     (17, 7) instead of (17, 6).
   - Added: the big map checks (on screen, Close 44 px, drawn once, a tap closes it and picks nothing, the minimap unmoved, the trail's
     count).
+  - Part 1's ride test now opens with `?ride=riding-chirp&allpieces`, so its rook can be used whatever the roll.
   - Nothing removed.
 - e2e `perf.spec.ts` (the maze, `@perf`):
   - It opens with `?allpieces`.
