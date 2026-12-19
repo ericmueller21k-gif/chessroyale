@@ -13,10 +13,11 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 - **The token maze starts it** (Dec 19; [dungeon-tokens.md](dungeon-tokens.md), "Santa's arrival"). After his third line the
   maze's host (`App.tsx`, the dungeon's `onFight`) asks the route (`dungeon/holiday/santa-match-net.ts` `askSantaMatch`) and joins
   the lobby it answers as a party battle of one (`santaFight`, `joinLobby` with `santaMatchSettings()`), under the bosses' wipe.
-  No answer for any reason (a guest with no account, the server away, Santa or boss battles resting): the fight is a boss battle
+  No answer for any reason (the server away, Santa or boss battles resting): the fight is a boss battle
   on the device, as a minion's, which wins no crate. A win ends the run, a loss costs what a minion's does, and a match the server
   ends with no result calls the meeting off (`state.ts` `callOff`): you're back where your move started with nothing spent. The
-  dungeon's end card asks where the crate is (`GET`, `santaPrizeLine`) and says so in one line (`SANTA_PRIZE_LINES`).
+  dungeon's end card asks where the crate is (`GET`, `santaPrizeLine`) and says so in one line (`SANTA_PRIZE_LINES`). There is
+  no guest case: guests never reach the dungeon (Eric, Dec 14; `docs/decisions/2026-12-14-no-guest-carryover.md`).
 - **`POST /api/dungeon/santa`** starts one: a party lobby of one seat that only the asking account can take
   (`santa-match.ts` `startSantaMatch`, `santaParty`; `PartyLobby.referee`), with `santaMatchSettings()` (core `settings.ts`: a boss
   battle of one against `SANTA_MATCH.boss` at `SANTA_MATCH.maia`). It answers `{ lobby, pass, seat }`, which the party socket takes
@@ -93,8 +94,13 @@ search and loads no Maia network for his moves or the scores.
 ## Open
 
 - His own no-result words on the match's results screen (the Hidden Boss's show until then; the maze has its own note).
-- A page reload in the middle of his refereed match comes back to the match, but its result no longer goes back into the maze,
-  which counts the meeting as left. A win that way still settles the crate on the server.
+- A known gap (the director, Dec 19: acceptable for now): a page reload in the middle of his refereed match comes back to the
+  match, but its result no longer goes back into the maze, which counts the meeting as left. A win that way still settles the
+  crate on the server, which is what matters.
+- Before he's a playable boss outside the dungeon (the director's list, Dec 19; after the dungeon): his sounds (his victory and
+  defeat are silent), `SAY_AT`, his select lines and `SELECT_SOUND`, a passive event for `PASSIVE_EVENTS` with boss-smoke
+  coverage, his roster row in bosses.md and `BOSS_BLOCKS` in faq-content.ts, and a town intro if he's challenged outside the
+  dungeon.
 - The end card's line when the crate wasn't won says to beat him again, which today means a new run of the maze.
 - The Ultimate Sleigh Ride's step on the server. A power step only a device can answer unvouches the match today.
 - The God King's turns aren't in the fair record, as in every boss battle.

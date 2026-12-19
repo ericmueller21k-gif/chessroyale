@@ -14,7 +14,7 @@ export interface SantaSeat {
 }
 
 /**
- * Asks the server for his match (POST /api/dungeon/santa). Null: it can't be had now (a guest, no answer, Santa or boss battles
+ * Asks the server for his match (POST /api/dungeon/santa). Null: it can't be had now (no answer, Santa or boss battles
  * resting, a refusal of any kind): the caller plays him on the device instead, which wins no crate.
  */
 export async function askSantaMatch(): Promise<SantaSeat | null> {

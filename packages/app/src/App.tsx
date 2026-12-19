@@ -2972,7 +2972,7 @@ export function App() {
           dungeonTheme.current = ask.theme;
           history.replaceState(null, "", "/");
           // (The maze's boss, Santa: his match is refereed by the server when it can be had (Eric, Dec 18: "make sure that those matches
-          // should probably get run on our server"), joined as a party battle of one. A guest, or no answer: a boss battle on the
+          // should probably get run on our server"), joined as a party battle of one. No answer: a boss battle on the
           // device, as a minion's, which wins no crate.)
           const seat = ask.minion.boss && ask.bossId === SANTA_MATCH.boss ? await askSantaMatch() : null;
           if (seat) await santaFight(seat);
