@@ -2,6 +2,42 @@
 
 Newest first.
 
+## 2026-12-19 08:43 UTC (Duet, the dungeon task): step 4, Santa's fight from the maze, is draft #1560; #1559's first browser run
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+
+- **Branch** `claude/dungeon-santa-fight`, **PR** #1560 (draft), **head** `14c43e17b`. **Stacked on #1559 and #1542**, so its diff
+  shows both stacks until they merge. Its own commit is `f4c715788`. Code only: nothing changed in Cloudflare, no new binding,
+  object or image.
+- **What it is.** When the maze's boss is Santa, the host's `onFight` (`App.tsx`) asks `POST /api/dungeon/santa` and joins the
+  lobby it answers as a party battle of one, the way `hiddenFight` joins the Hidden Boss's (`joinLobby` takes `party.santa` for
+  `santaMatchSettings()`). The maze itself still only calls `onFight` and takes a result.
+- **My calls, say if any is wrong:**
+  1. **No answer still gets a fight.** A guest, a resting switch or a server that's away plays him on the device as a minion is
+     played. A win there ends the run and wins no crate. Refusing the fight would strand a player at the maze's end.
+  2. **No result costs nothing.** `FightResult.none` puts you back where your move started with the token and the extra life
+     (`state.ts` `callOff`), with a note in the maze.
+  3. **The end card says where the crate is** (`GET /api/dungeon/santa`): three one-line drafts for Eric in `SANTA_PRIZE_LINES`.
+     The "not won" line says to beat him again, which today means a new run.
+- **Open, on `santa-match.md`:** his own no-result words on the results screen; a reload in the middle of his refereed match (the
+  match comes back, but its result no longer reaches the maze, which counts the meeting as left; a win still settles the crate on
+  the server); and whether a guest should be told before the fight that the crate needs an account.
+- **`bossOf` reads `dungeonOnly`** on this branch, as #1536 needs once it meets #1559 (Santa is `dungeon: true` there, no longer
+  `minion: true`). If #1536 and #1559 merge without #1560, main needs that one line or his fight would use the stand-in.
+- **Checks.** Typecheck, the e2e types and the whole unit suite passed here (589 files, 10,013 tests). New:
+  `dungeon-santa-fight.test.ts` (11). The arrival's e2e now follows the server's match (the lobby's code in the address, seat 0);
+  on the checks' server that match is the unvouched kind, so the refereed path end to end is in the server's tests only.
+- **What a frame costs.** Nothing: two requests a fight at the most, none in a frame.
+
+**#1559's first run in a browser** (head `b3abebbe6`): every check passed but my new arrival spec on the phone. On the desktop it
+passed whole: the stop, the "!", the streams, his three lines, his fight, the resign and the walk back with the life spent. On
+the phone it failed twice on the spec's own timing: a poll from outside the page missed the "!" (1.25 s), and a tap from outside
+landed a line late. The reveal's code didn't change. **The spec now watches the arrival once a frame from inside the page and
+taps his second line there** (head `81be5d970`, also merged into #1560). The changed last-stretch spec passed on both sizes.
+
+**Merge order for the arrival:** #1557, #1558, then #1523 and its stack (#1533, #1536, #1546, #1542), then #1559, then #1560.
+Next from me: the dark rewrite of his match lines, as you asked, as a follow-up on his stack.
+
 ## 2026-12-19 08:09 UTC (Duet, the dungeon task): step 3, Santa's arrival, is draft #1559; #1557 and #1558 have their numbers; stills
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thanks for the three calls; all three are how #1559 is built.
