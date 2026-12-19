@@ -29,14 +29,21 @@ export const tierInfo = (id: ItemTier) => TIERS.find((t) => t.id === id)!;
 /**
  * Where an item goes on your pawn. A skin replaces the pawn itself (votes and the cut screen, not the board). A ride (Oct 31)
  * is something your pawn sits on (a grasshopper, a moon): drawn under it in the town square, the locker and the profile. An
- * outfit (Nov 10: the Banana Suit) is worn over everything: while it's on, only it (and eyewear: `shownLook`) is drawn.
+ * outfit (Nov 10: the Banana Suit) is worn over everything: while it's on, only it (and eyewear: `shownLook`) is drawn. A board (Dec 19:
+ * the Christmas Board) isn't worn at all: it colors your boards, picked in the locker's Boards tab (boards.ts `CRATE_BOARDS`), and only
+ * you see it.
  */
-export type ItemSlot = "head" | "face" | "skin" | "weapon" | "ride" | "outfit";
+export type ItemSlot = "head" | "face" | "skin" | "weapon" | "ride" | "outfit" | "board";
+/** The slots worn on your pawn: every slot but "board" (a crate board goes on your boards instead: the shop's board, accounts.ts). */
+export type WornSlot = Exclude<ItemSlot, "board">;
 
-/** Every slot, in the locker's order: one item worn in each at most (the server checks a slot is one of these). */
-export const ITEM_SLOTS: readonly ItemSlot[] = ["head", "face", "skin", "weapon", "ride", "outfit"];
+/**
+ * Every slot worn on your pawn, in the locker's order: one item worn in each at most (the server checks a slot is one of these). Never
+ * "board": a crate board is put on your boards (POST /api/shop/equip), so no look anyone else sees can carry one.
+ */
+export const ITEM_SLOTS: readonly WornSlot[] = ["head", "face", "skin", "weapon", "ride", "outfit"];
 
-export const SLOT_NAMES: Record<ItemSlot, string> = { head: "Head", face: "Face", skin: "Skin", weapon: "Weapon", ride: "Ride", outfit: "Outfit" };
+export const SLOT_NAMES: Record<ItemSlot, string> = { head: "Head", face: "Face", skin: "Skin", weapon: "Weapon", ride: "Ride", outfit: "Outfit", board: "Board" };
 
 /**
  * Colors, commonest first: `weight` is the chance out of 100. `hex` paints the item; Opal, Oceanic and Pearl
@@ -78,8 +85,14 @@ export const CARROT_COLORS: readonly { id: string; name: string; hex: string; we
   { id: "carrot-purple", name: "Purple", hex: "#8b5cc7", weight: SPRING_CRATE.carrot.purple },
 ];
 
-/** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword. */
-const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; hex: string; weight: number }[]>> = { "carrot-sword": CARROT_COLORS };
+/**
+ * The Christmas Board's one color (Dec 19): its squares are always red and green and its lights always lit, so it rolls no color; every
+ * copy says "Red & Green". One entry, so no odds to disclose (ownColorsLine leaves it out).
+ */
+export const CHRISTMAS_BOARD_COLORS: readonly { id: string; name: string; hex: string; weight: number }[] = [{ id: "holly", name: "Red & Green", hex: "#c8362f", weight: 100 }];
+
+/** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword, and the Christmas Board's one. */
+const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; hex: string; weight: number }[]>> = { "carrot-sword": CARROT_COLORS, "christmas-board": CHRISTMAS_BOARD_COLORS };
 /** An item's own color list (the Carrot sword's), or undefined: it rolls the usual colors. */
 export const ownColors = (def: string): readonly { id: string; name: string; hex: string; weight: number }[] | undefined =>
   Object.hasOwn(OWN_COLORS, def) ? OWN_COLORS[def] : undefined;
@@ -91,7 +104,8 @@ export const ownColors = (def: string): readonly { id: string; name: string; hex
 export function ownColorsLine(crate: { items: readonly string[] }): string | null {
   const lines = crate.items.flatMap((id) => {
     const own = ownColors(id);
-    if (!own) return [];
+    // (One color is no roll: the Christmas Board's.)
+    if (!own || own.length < 2) return [];
     const total = own.reduce((s, c) => s + c.weight, 0);
     const odds = own.map((c) => `${c.name} ${Math.round((c.weight / total) * 1000) / 10}%`);
     return [`The ${itemDef(id)?.name ?? id} comes in its own colors: ${odds.slice(0, -1).join(", ")} or ${odds.at(-1)}.`];
@@ -100,9 +114,9 @@ export function ownColorsLine(crate: { items: readonly string[] }): string | nul
 }
 
 export const itemColor = (id: string): { id: string; name: string; hex: string; hex2?: string; stops?: readonly string[]; stars?: true } =>
-  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? CARROT_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
+  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? CARROT_COLORS.find((c) => c.id === id) ?? CHRISTMAS_BOARD_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
 /** A stored color's name for an admin's page ("Sage", "Rainbow", the carrot's "Orange"); an id nothing knows stays as it is. */
-export const itemColorName = (id: string): string => [...ITEM_COLORS, ...EXCLUSIVE_COLORS, ...CARROT_COLORS].find((c) => c.id === id)?.name ?? id;
+export const itemColorName = (id: string): string => [...ITEM_COLORS, ...EXCLUSIVE_COLORS, ...CARROT_COLORS, ...CHRISTMAS_BOARD_COLORS].find((c) => c.id === id)?.name ?? id;
 
 /**
  * Items whose second color isn't stored but drawn from the item's own seed: the Gift-Wrap Tube's second stripe color
@@ -302,6 +316,10 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: "magician-staff", name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2, description: "A black staff with tips in one color and a twirl of light in another. The light is real magic; the rest is misdirection." },
   { id: "puddles-hose", name: "Puddles' Watering Hose", tier: "mythic", slot: "weapon", colors: 2, description: "Borrowed from Puddles' shed, nozzle in one color and hose in another. It only leaks a little." },
   ...RIDE_ITEM_DEFS,
+  // A crate board (Dec 19, Eric: "there's a small chance from the same crate that you can actually open up the chessboard as one of the
+  // items"): red and green squares in a frame of tiny Christmas lights (boards.ts CRATE_BOARDS). Only from the Claus Crate (`only`), and it
+  // trades although the crate's other items don't (TRADES.lockedCratesExcept). docs/decisions/2026-12-19-boards-in-the-locker.md.
+  { id: "christmas-board", name: "Christmas Board", tier: "mythic", slot: "board", only: "claus-1", description: "Red and green squares in a string of tiny lights. One bulb is always out, and nobody knows which." },
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.
   { id: "banana-suit", name: "Banana Suit", tier: "mythic", slot: "outfit", description: "Fully committed to the bit. Opponents keep slipping up." },
@@ -374,10 +392,11 @@ export interface CrateDef {
   /** Fischer Random's odds out of 100, by tier; a tier's items share its weight evenly. */
   fischer: readonly { tier: FischerTier; weight: number }[];
   /**
-   * A secret prize (the Mythic Crate's Banana Suit, Nov 27): one of its Legendary or Mythic items, with this weight out of Fischer
-   * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. (And the Claus Crate's Santa's Sleigh, Dec 17.)
+   * Its secret prizes (the Mythic Crate's Banana Suit, Nov 27): each one of its Legendary or Mythic items, with this weight out of Fischer
+   * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. (And the Claus Crate's Santa's Sleigh, Dec 17,
+   * and its Christmas Board, Dec 19.)
    */
-  prize?: { item: string; weight: number };
+  prizes?: readonly { item: string; weight: number }[];
   /** The rides its rider tile (RIDER on the strip) gives, one evenly (a boss crate's: CRATE_RIDES). Not in `items`. */
   riders?: readonly string[];
   /** Opens with no crate key (Dec 17: the Claus Crate, Santa's prize, which is won and never bought). */
@@ -529,22 +548,31 @@ export const tierItems = (crate: CrateDef, tier: string) => crate.items.filter((
 export const presentItems = (crate: CrateDef, tier: string) => (tier === FISCHER || tier === RIDER ? [] : tierItems(crate, tier));
 
 /**
- * Fischer Random's odds per item (out of 100): each tier's weight shared evenly by its items; empty tiers left out. A crate's prize
- * (the Mythic Crate's) has its own weight, taken from its tier's; the tier's other items share what's left.
+ * Fischer Random's odds per item (out of 100): each tier's weight shared evenly by its items; empty tiers left out. A crate's prizes
+ * (the Mythic Crate's, the Claus Crate's) each have their own weight, taken from its tier's; the tier's other items share what's left.
  */
 export function fischerOdds(crate: CrateDef): { item: string; weight: number }[] {
   const live = crate.fischer.filter((f) => tierItems(crate, f.tier).length > 0);
   const total = live.reduce((s, f) => s + f.weight, 0);
-  const prize = crate.prize && crate.items.includes(crate.prize.item) ? crate.prize : undefined;
+  const prizes = (crate.prizes ?? []).filter((p) => crate.items.includes(p.item));
   return live.flatMap((f) => {
     const share = (100 * f.weight) / total;
     const list = tierItems(crate, f.tier);
-    const others = prize ? list.filter((item) => item !== prize.item) : list;
-    if (others.length === list.length || !others.length) return list.map((item) => ({ item, weight: share / list.length }));
-    const won = Math.min(prize!.weight, share);
-    return [...others.map((item) => ({ item, weight: (share - won) / others.length })), { item: prize!.item, weight: won }];
+    const won = prizes.filter((p) => list.includes(p.item));
+    const others = list.filter((item) => !won.some((p) => p.item === item));
+    if (!won.length || !others.length) return list.map((item) => ({ item, weight: share / list.length }));
+    let left = share;
+    const given = won.map((p) => {
+      const w = Math.min(p.weight, left);
+      left -= w;
+      return { item: p.item, weight: w };
+    });
+    return [...others.map((item) => ({ item, weight: left / others.length })), ...given];
   });
 }
+
+/** Whether an item is one of a crate's secret prizes (its own odds: CrateDef.prizes). */
+export const isPrize = (crate: Pick<CrateDef, "prizes">, def: string): boolean => !!crate.prizes?.some((p) => p.item === def);
 
 /**
  * The strip as it rolls: a tier whose box holds nothing (or Fischer Random with nothing behind it) is left out, so a
@@ -578,16 +606,17 @@ export const MYTHIC_CRATE: CrateDef = {
     { tier: "legendary", weight: 80 },
     { tier: "mythic", weight: 20 },
   ],
-  prize: { item: "banana-suit", weight: MYTHIC_CRATE_ODDS.bananaSuit },
+  prizes: [{ item: "banana-suit", weight: MYTHIC_CRATE_ODDS.bananaSuit }],
 };
 
 /**
  * The Claus Crate (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account ... it won't show up in like your unowned crates";
  * docs/decisions/2026-12-17-claus-crate.md): beating Santa in the Holiday Dungeon gives it, one per account ever (the server's
- * grantClausCrate). Every opening is a Transcendent spin (CLAUS_CRATE_ODDS): Santa's Sleigh 10, a Mythic item 20, a Legendary item 70, each
- * tier's items sharing its part evenly. Its items: the Winter Crate's Legendary and Mythic ones (Eric: "keep ... whatever's in our current
- * ... winter one"), the other Christmas Legendary and Mythic item in the game (the Candy Cane Sled, Ginger's ride, in its ordinary colors:
- * rollCrate gives a boss ride an exclusive color only from its own boss crate), and the sleigh, its prize. Held in `series_crates` as the
+ * grantClausCrate). Every opening is a Transcendent spin (CLAUS_CRATE_ODDS): Santa's Sleigh 10, the Christmas Board 5 (Dec 19), a Mythic
+ * item 20, a Legendary item 65, each tier's items sharing its part evenly. Its items: the Winter Crate's Legendary and Mythic ones (Eric:
+ * "keep ... whatever's in our current ... winter one"), the other Christmas Legendary and Mythic item in the game (the Candy Cane Sled,
+ * Ginger's ride, in its ordinary colors: rollCrate gives a boss ride an exclusive color only from its own boss crate), and its two prizes,
+ * the sleigh and the Christmas Board (a Mythic board: boards.ts CRATE_BOARDS). Held in `series_crates` as the
  * Mythic Crate is and opened by the same open, but with no key (`keyless`), and in no list a player sees unowned: not in CRATES (so no
  * daily reward, level crate, bonus crate or Shop card gives it), never sold.
  */
@@ -595,6 +624,7 @@ export const CLAUS_CRATE_ITEMS: readonly string[] = [
   ...CRATES.find((c) => c.id === "winter-1")!.items.filter((id) => ["legendary", "mythic"].includes(itemDef(id)!.tier)),
   "ginger-sled",
   "santas-sleigh",
+  "christmas-board",
 ];
 export const CLAUS_CRATE: CrateDef = {
   id: "claus-1",
@@ -605,9 +635,12 @@ export const CLAUS_CRATE: CrateDef = {
   items: CLAUS_CRATE_ITEMS,
   fischer: [
     { tier: "legendary", weight: CLAUS_CRATE_ODDS.legendary },
-    { tier: "mythic", weight: CLAUS_CRATE_ODDS.mythic + CLAUS_CRATE_ODDS.sleigh },
+    { tier: "mythic", weight: CLAUS_CRATE_ODDS.mythic + CLAUS_CRATE_ODDS.sleigh + CLAUS_CRATE_ODDS.board },
   ],
-  prize: { item: "santas-sleigh", weight: CLAUS_CRATE_ODDS.sleigh },
+  prizes: [
+    { item: "santas-sleigh", weight: CLAUS_CRATE_ODDS.sleigh },
+    { item: "christmas-board", weight: CLAUS_CRATE_ODDS.board },
+  ],
   keyless: true,
 };
 
@@ -874,8 +907,8 @@ export function itemChance(crate: CrateDef, def: string): number {
   return (presentChance(crate, FISCHER) * (fischerOdds(crate).find((x) => x.item === def)?.weight ?? 0)) / 100;
 }
 
-/** What a player wears (votes and the cut screen): an item instance per slot, as sent to others online. */
-export type ItemLook = Partial<Record<ItemSlot, { def: string; color: string; color2?: string; blemish: number; seed: number }>>;
+/** What a player wears (votes and the cut screen): an item instance per slot, as sent to others online. Never a board (WornSlot). */
+export type ItemLook = Partial<Record<WornSlot, { def: string; color: string; color2?: string; blemish: number; seed: number }>>;
 
 /**
  * What a look shows (Eric, Nov 10: "if you're wearing an outfit, then you can't do anything else but have the outfit on"): with
@@ -891,7 +924,8 @@ export function shownLook<L extends ItemLook | null | undefined>(look: L): L {
 /** Whether an outfit worn in `look` hides an item (`def`) of another slot (the locker greys it: "Hidden by your outfit"). */
 export function hiddenByOutfit(look: ItemLook | null | undefined, def: string): boolean {
   const d = itemDef(def);
-  if (!look?.outfit || !d || d.slot === "outfit") return false;
+  // (A board isn't worn: an outfit never hides it.)
+  if (!look?.outfit || !d || d.slot === "outfit" || d.slot === "board") return false;
   return !(d.slot === "face" && OUTFIT.eyewear && d.eyewear);
 }
 

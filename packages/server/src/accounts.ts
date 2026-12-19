@@ -19,6 +19,9 @@ import {
   SHOP_FREE,
   SHOP_ITEMS,
   adminShopCopies,
+  adminCopyDef,
+  crateBoardOf,
+  isAdminCopy,
   chatPack,
   chatPicks,
   chatPicksAfterGetting,
@@ -1946,7 +1949,11 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   // (Its four reads at once: every D1 read is a round trip, and /api/me waits on this.)
   const [inventory, rows, wallet, picks] = await Promise.all([
     sql.all<{ item_id: string }>("SELECT item_id FROM inventory WHERE user_id = ?", userId),
-    sql.all<{ slot: string; item_id: string }>("SELECT slot, item_id FROM equipped WHERE user_id = ?", userId),
+    // (A crate board's row names one of your locker's copies, Dec 19: its item read with it, in the same read.)
+    sql.all<{ slot: string; item_id: string; def: string | null }>(
+      "SELECT e.slot, e.item_id, i.def FROM equipped e LEFT JOIN items i ON i.id = e.item_id AND i.user_id = e.user_id WHERE e.user_id = ?",
+      userId,
+    ),
     sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", userId),
     storedChatPicks(sql, userId),
   ]);
@@ -1956,11 +1963,13 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   const copies = admin ? adminShopCopies(all) : [];
   const owned = [...all, ...copies];
   const equipped = Object.fromEntries(SHOP_CATEGORIES.filter((c) => !c.ownOnly).map((c) => [c.slot, starterItem(c.slot).id])) as Record<EquipSlot, string>;
-  // (The board keeper's board on your boards, Dec 12: its `equipped` row, slot "board", while you own it; none: the free colors.)
+  // (The board on your boards: its `equipped` row, slot "board": a board keeper's while you own it (Dec 12), or a crate board's copy while
+  // it's in your locker (Dec 19; an admin's admin copy too); none: the free colors.)
   let board: string | null = null;
   for (const r of rows) {
     const item = shopItem(r.item_id);
     if (item?.slot === "board" && r.slot === "board" && owned.includes(item.id)) board = item.id;
+    else if (!item && r.slot === "board" && crateBoardOf(r.def ?? (admin ? adminCopyDef(r.item_id)?.id : null))) board = r.item_id;
     else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
   }
   return { coins: wallet?.coins ?? 0, owned, equipped, chat: chatPicks(picks, all), board, ...(copies.length ? { admin: copies } : {}) };
@@ -2163,16 +2172,28 @@ export async function buyShopCrates(
 }
 
 /**
- * Takes the board keeper's board off your boards (Dec 12): back to the free colors your device picked in Settings. You keep the board.
+ * Takes the board on your boards off (the board keeper's, Dec 12; a crate board, Dec 19): back to the free colors your device picked. You
+ * keep the board.
  */
 export async function takeOffBoard(sql: Sql, userId: string, admin = false): Promise<ShopState> {
   await sql.run("DELETE FROM equipped WHERE user_id = ? AND slot = 'board'", userId);
   return shopState(sql, userId, admin);
 }
 
-/** Equips an item you own in its slot (a board: puts it on your boards). `admin`: as shopState's, so an admin may wear any God King effect. */
+/**
+ * Equips an item you own in its slot (a board: puts it on your boards). `admin`: as shopState's, so an admin may wear any God King effect.
+ * A crate board (Dec 19, the locker's Boards tab): one of your locker's copies whose item is a board (core crateBoardOf) goes on your boards
+ * in the same row as a board keeper's, so one board is on at a time and nobody else's look can carry it.
+ */
 export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
+  if (!item && typeof itemId === "string") {
+    const def = isAdminCopy(itemId) ? (admin ? adminCopyDef(itemId)?.id : undefined) : (await sql.first<{ def: string }>("SELECT def FROM items WHERE id = ? AND user_id = ?", itemId, userId))?.def;
+    if (crateBoardOf(def)) {
+      await sql.run("INSERT INTO equipped (user_id, slot, item_id) VALUES (?, 'board', ?) ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id", userId, itemId);
+      return { ok: true, shop: await shopState(sql, userId, admin) };
+    }
+  }
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId, admin);
   if (!state.owned.includes(item.id)) return { ok: false, message: "Get it first." };

@@ -289,7 +289,7 @@ export function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: (
 // ---------------- (2) Pick the item; what it replaces ----------------
 
 /** A greyed tile's short reason (the window says which items can be forged; a Welcome item and the Cup's prize say why they can't). */
-const TILE_BLOCK: Record<ForgeBlock, string> = { tier: "Can't be forged", admin: "Can't be forged", resident: "Can't be forged", welcome: FORGE_LINES.block.welcome, cup: FORGE_LINES.block.cup };
+const TILE_BLOCK: Record<ForgeBlock, string> = { tier: "Can't be forged", admin: "Can't be forged", resident: "Can't be forged", welcome: FORGE_LINES.block.welcome, cup: FORGE_LINES.block.cup, board: "Can't be forged" };
 
 function PickGrid({ copies, chosen, onPick }: { copies: readonly ForgeCopy[]; chosen: string | null; onPick: (c: ForgeCopy) => void }) {
   return (

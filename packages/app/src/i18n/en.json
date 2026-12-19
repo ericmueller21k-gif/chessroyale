@@ -97,8 +97,6 @@
   "settings.revealSoundInfo": "The sound while the crowd's move is being chosen.",
   "settings.playSound": "Play {name}",
   "settings.board": "BOARD",
-  "settings.boardColors": "Board colors",
-  "settings.boardColorsInfo": "The colors of every board you play on. Only you see your choice.",
   "settings.boardClassic": "Classic",
   "settings.boardGreen": "Green",
   "settings.boardGold": "Classic Gold",

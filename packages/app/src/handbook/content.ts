@@ -43,6 +43,7 @@ import {
   offerPrice,
   bonusOddsLine,
   fischerOdds,
+  isPrize,
   itemDef,
   itemColor,
   BOSS_CRATES,
@@ -479,10 +480,10 @@ function crates(src: HandbookSources): HandbookSection {
   const my = src.mythicCrate;
   const myOdds = fischerOdds(my);
   const myTier = (t: string) => {
-    const items = myOdds.filter((x) => x.item !== my.prize?.item && itemDef(x.item)?.tier === t);
+    const items = myOdds.filter((x) => !isPrize(my, x.item) && itemDef(x.item)?.tier === t);
     return items.length ? `${n(items.length, `${name(t)} item`)}, ${pct(items[0]!.weight / 100, 1)} each` : "";
   };
-  const prize = my.prize ? (myOdds.find((x) => x.item === my.prize!.item)?.weight ?? 0) / 100 : 0;
+  const prize = (myOdds.find((x) => isPrize(my, x.item))?.weight ?? 0) / 100;
   const mythic = [myTier("legendary"), myTier("mythic"), prize ? `its own Mythic prize, ${pct(prize, 1)}` : ""].filter(Boolean).join("; ");
   return {
     id: "crates",

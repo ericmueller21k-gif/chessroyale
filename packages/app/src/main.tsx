@@ -26,9 +26,9 @@ import { sceneOf, scenePath, type Scene } from "./scenes.ts";
 import { chosenLang, loadLang, matchLang } from "./i18n/index.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
-import { boardOfItem, mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
+import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
-import { account, boardOn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
+import { account, accountBoardColors, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
@@ -83,11 +83,12 @@ try {
 // Light or dark: the page already shows the right one (index.html's script); from here on it follows the device
 // while nothing is picked.
 watchTheme();
-// The board colors picked on this device (Settings → Board): on the page before any board is drawn.
+// The board colors picked on this device (the locker's Boards tab): on the page before any board is drawn.
 applyBoardColors();
-// The board keeper's board on your account (the town shop, Dec 12): on every board while it's on, as the account loads and changes.
+// The board on your account (the town shop's board keeper's, Dec 12; a crate board, Dec 19): on every board while it's on, as the account
+// loads and changes.
 {
-  const followBoard = () => setAccountBoard(boardOfItem(boardOn() ?? "")?.id ?? null);
+  const followBoard = () => setAccountBoard(accountBoardColors());
   onAccountChange(followBoard);
   followBoard();
 }

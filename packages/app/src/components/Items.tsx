@@ -1,6 +1,6 @@
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, isShiny, ownColors, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot } from "@chessroyale/core";
+import { PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, isShiny, ownColors, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import { LINE, Region, Sparkle, darken, isLight, lighten, lw, mirror, usePaint as paintIn, type Finish, type Paint } from "./item-paint.tsx";
 
 import { HIDE_ALL, type RiderDraft } from "./rides/kit.ts";
@@ -2225,7 +2225,7 @@ function RidingAvatar({ id, c, mount, side, rider, live }: { id: string; c: Ride
 export function Avatar({ look: equipped, side = "w", ride = false, outlined = false, live = false }: { look?: ItemLook; side?: "w" | "b"; ride?: boolean; outlined?: boolean; live?: boolean }) {
   // (An outfit, Nov 10: only it and any eyewear show; it's drawn round the pawn everywhere, with or without `ride`: core's shownLook.)
   const look = shownLook(equipped);
-  const at = (slot: ItemSlot) => look?.[slot];
+  const at = (slot: WornSlot) => look?.[slot];
   const skin = at("skin");
   // Worn items in drawing order (face, head, then a weapon; a face item tagged "above" goes over a hat: goggles, shades;
   // crates.ts's `faceLayer`), split by layer: behind the piece or in front of it.

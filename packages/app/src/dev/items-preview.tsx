@@ -118,7 +118,7 @@ render(
         const look: ItemLook = {};
         o.forEach((id, k) => {
           const d = itemDef(id);
-          if (d) look[d.slot] = { def: id, color: palette[(n * 3 + k) % palette.length]!, color2: palette[(n * 3 + k + 4) % palette.length]!, blemish: sheetBlemish, seed: 9 + k };
+          if (d && d.slot !== "board") look[d.slot] = { def: id, color: palette[(n * 3 + k) % palette.length]!, color2: palette[(n * 3 + k + 4) % palette.length]!, blemish: sheetBlemish, seed: 9 + k };
         });
         return (
           <div style="width:300px;background:#3a3f48;border-radius:10px;padding:8px;color:#fff;font:12px sans-serif">
@@ -143,8 +143,8 @@ render(
         {(["w", "b"] as const).flatMap((side) =>
           (d.slot === "skin" ? [undefined] : skins).map((skin) => {
             const look: ItemLook = {};
-            for (const a of also) look[a.slot] = finish(a.id);
-            look[d.slot] = finish(d.id);
+            for (const a of also) if (a.slot !== "board") look[a.slot] = finish(a.id);
+            if (d.slot !== "board") look[d.slot] = finish(d.id);
             if (skin) look.skin = finish(skin);
             return <Cell look={look} side={side} label={`${d.id}${skin ? ` on ${skin}` : ""} (${side})`} />;
           }),

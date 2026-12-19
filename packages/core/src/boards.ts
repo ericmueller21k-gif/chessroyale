@@ -37,6 +37,64 @@ export const BOARD_SKINS: readonly BoardSkin[] = [
   { id: "graphite", name: "Graphite", rank: null, light: "#dcdcdc", dark: "#8f949c", last: "rgba(255, 205, 60, 0.5)", ink: "22, 24, 29" },
 ];
 
+/**
+ * A crate board (Dec 19): a board that comes from a crate as a locker copy (its item `def`, slot "board", crates.ts), not from the board keeper.
+ * Its colors as a board keeper's board's, and its own frame (`edge`): a picture drawn round the squares in the frame's place (styles.css
+ * .hb-board::after's border-image), cut `slice` from each side, its sides repeated whole ("round"). Picked in the locker's Boards tab; it
+ * trades as its copy does (core trades.ts).
+ */
+export interface CrateBoard extends Omit<BoardSkin, "rank"> {
+  /** Its item in ITEM_DEFS ("christmas-board"). */
+  def: string;
+  edge: { image: string; slice: number };
+}
+
+/**
+ * The Christmas Board's frame (Eric, Dec 19: "red and green, with possibly even tiny lights, like your typical tiny Christmas tree lights,
+ * sort of like around it as like an edged border"): a string of tiny bulbs, red, yellow, blue and green in turn, on a dark evergreen band, as
+ * an SVG cut into corners and sides (`slice` 20 of its 160): a side holds four bulbs and repeats round the board, a corner one bulb turned
+ * outward. Still lights: a twinkle would be an animated layer on every board on the screen, and Eric's rule was only if it costs nothing.
+ */
+function christmasLights(): CrateBoard["edge"] {
+  const band = 20;
+  const side = 120;
+  const size = band * 2 + side;
+  const mid = band / 2;
+  const colors = ["#ff4a3d", "#ffd43b", "#3fa9ff", "#4fdc6c"];
+  // (A bulb pointing up from its socket, turned to point out of the board: its glow, its glass, a glint and the socket on the wire.)
+  const bulb = (x: number, y: number, turn: number, c: string) =>
+    `<g transform='translate(${x} ${y}) rotate(${turn})'><circle cy='-1.5' r='6.4' fill='${c}' opacity='.3'/><ellipse cy='-1.6' rx='3.3' ry='4.9' fill='${c}'/>` +
+    `<ellipse cx='-1.1' cy='-3' rx='.9' ry='1.6' fill='#fff' opacity='.65'/><rect x='-2.1' y='2.4' width='4.2' height='3.2' rx='.8' fill='#0b2414'/></g>`;
+  const spots = Array.from({ length: 4 }, (_, i) => band + side / 8 + (i * side) / 4);
+  const bulbs = [
+    ...spots.map((x, i) => bulb(x, mid, 0, colors[i]!)),
+    ...spots.map((y, i) => bulb(size - mid, y, 90, colors[(i + 1) % 4]!)),
+    ...spots.map((x, i) => bulb(x, size - mid, 180, colors[(i + 2) % 4]!)),
+    ...spots.map((y, i) => bulb(mid, y, -90, colors[(i + 3) % 4]!)),
+    bulb(mid, mid, -45, colors[3]!),
+    bulb(size - mid, mid, 45, colors[0]!),
+    bulb(size - mid, size - mid, 135, colors[1]!),
+    bulb(mid, size - mid, -135, colors[2]!),
+  ];
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 ${size} ${size}'>` +
+    `<path fill='#0f3b22' fill-rule='evenodd' d='M0 0H${size}V${size}H0Z M${band} ${band}V${size - band}H${size - band}V${band}Z'/>` +
+    `<rect x='${mid}' y='${mid}' width='${size - band}' height='${size - band}' rx='4' fill='none' stroke='#2f6b3a' stroke-width='1.4'/>` +
+    bulbs.join("") +
+    `</svg>`;
+  return { image: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, slice: band };
+}
+
+/**
+ * The crate boards (Dec 19): the Christmas Board, the Claus Crate's (CLAUS_CRATE_ODDS.board). Never sold by the board keeper (not in
+ * BOARD_SKINS). Its squares: a soft candy red and holly green, checked for contrast as the keeper's are (the pieces read on both).
+ */
+export const CRATE_BOARDS: readonly CrateBoard[] = [
+  { id: "christmas", def: "christmas-board", name: "Christmas Board", light: "#f2b6ae", dark: "#3f8f58", last: "rgba(255, 214, 70, 0.55)", ink: "10, 40, 22", edge: christmasLights() },
+];
+/** The crate board an item is ("christmas-board" → the Christmas Board), or undefined. */
+export const crateBoardOf = (def: string | null | undefined): CrateBoard | undefined => (def ? CRATE_BOARDS.find((b) => b.def === def) : undefined);
+
 /** A board's shop item id ("board-walnut"). */
 export const boardItemId = (id: string): string => `board-${id}`;
 /** The board a shop item id is ("board-walnut" → Walnut), or undefined. */
@@ -81,16 +139,18 @@ function mix(a: string, b: string, t: number): string {
  * mix of 70% light, 30% dark at the middle of each side. Drawn just outside the squares (styles.css .hb-board::after) and round the
  * keeper's list's swatches.
  */
-export const boardFrame = (b: BoardSkin): string => {
+export const boardFrame = (b: Pick<BoardSkin, "light" | "dark">): string => {
   const m = mix(b.light, b.dark, 0.3);
   return `conic-gradient(from 45deg, ${b.dark}, ${m}, ${b.dark}, ${m}, ${b.dark})`;
 };
 
 /**
  * The stylesheet's variables for a board (styles.css "Board colors": what every board colors itself from). The coordinates on a dark
- * square are white where white reads on it (2:1 or more), its ink where it doesn't (a pale dark square: Gold, Pearlescent, Blossom).
+ * square are white where white reads on it (2:1 or more), its ink where it doesn't (a pale dark square: Gold, Pearlescent, Blossom). Its
+ * frame: a crate board's own picture (`edge`), else the blend of its two colors (boardFrame); set with its cut and repeat every time, so a
+ * board's frame never takes another's from the page around it.
  */
-export function boardVars(b: BoardSkin): Readonly<Record<string, string>> {
+export function boardVars(b: Omit<BoardSkin, "rank"> & { edge?: CrateBoard["edge"] }): Readonly<Record<string, string>> {
   const white = (1.05 / (luminance(b.dark) + 0.05)) >= 2;
   return {
     "--sq-light": b.light,
@@ -102,6 +162,8 @@ export function boardVars(b: BoardSkin): Readonly<Record<string, string>> {
     "--sq-hover": `rgba(${b.ink}, 0.3)`,
     "--sq-coord-on-dark": white ? "rgba(255, 255, 255, 0.92)" : `rgba(${b.ink}, 0.9)`,
     "--sq-coord-on-light": `rgba(${b.ink}, 0.8)`,
-    "--sq-edge": boardFrame(b),
+    "--sq-edge": b.edge ? b.edge.image : boardFrame(b),
+    "--sq-edge-slice": String(b.edge ? b.edge.slice : 1),
+    "--sq-edge-repeat": b.edge ? "round" : "stretch",
   };
 }

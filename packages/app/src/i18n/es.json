@@ -101,8 +101,6 @@
   "settings.revealSoundInfo": "Suena mientras la multitud elige su jugada.",
   "settings.playSound": "Oír {name}",
   "settings.board": "TABLERO",
-  "settings.boardColors": "Colores",
-  "settings.boardColorsInfo": "Los colores de todos tus tableros. Solo tú ves tu elección.",
   "settings.boardClassic": "Clásico",
   "settings.boardGreen": "Verde",
   "settings.boardGold": "Classic Gold",

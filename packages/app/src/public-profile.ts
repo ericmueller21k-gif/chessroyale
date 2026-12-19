@@ -1,5 +1,5 @@
 import { DEFAULT_ICON } from "./glyph-art.ts";
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type ItemSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type WornSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
 import type { PublicProfile } from "./account.ts";
 
 /**
@@ -259,13 +259,13 @@ export function recentRows(ranked: RankedRecentGame[], recent: PublicProfile["re
  * The order worn items are listed in (FrontDoor's WORN_ORDER: this file stays free of components). Not a ride (Oct 31): the
  * card's one row holds four tiles at most; its "View all" lists the ride.
  */
-const WORN: readonly ItemSlot[] = ["outfit", "skin", "head", "face", "weapon"];
+const WORN: readonly WornSlot[] = ["outfit", "skin", "head", "face", "weapon"];
 
 export interface WornTile {
-  slot: ItemSlot;
+  slot: WornSlot;
   def: string;
   /** The item as it looks on them (colors, blotches), for ItemArt. */
-  finish: NonNullable<ItemLook[ItemSlot]>;
+  finish: NonNullable<ItemLook[WornSlot]>;
   name: string;
   /** "Skin · Opal & Opal", "Head · Opal": the slot, then the color's name (a second color too, if the item has one). */
   line: string;

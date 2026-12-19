@@ -51,8 +51,6 @@
   "settings.revealSoundInfo": "O som enquanto o lance da equipe é escolhido.",
   "settings.playSound": "Toca {name}",
   "settings.board": "JOGO",
-  "settings.boardColors": "Cores",
-  "settings.boardColorsInfo": "As cores dos tabuleiros em que você joga. Só você vê a escolha.",
   "settings.boardClassic": "Padrão",
   "settings.boardGreen": "Verde",
   "settings.boardGold": "Classic Gold",

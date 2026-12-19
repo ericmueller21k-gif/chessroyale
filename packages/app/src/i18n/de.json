@@ -101,8 +101,6 @@
   "settings.revealSoundInfo": "Der Ton, während der Zug der Menge gewählt wird.",
   "settings.playSound": "Hör {name}",
   "settings.board": "BRETT",
-  "settings.boardColors": "Brettfarben",
-  "settings.boardColorsInfo": "Die Farben jedes Bretts, auf dem du spielst. Nur du siehst sie.",
   "settings.boardClassic": "Klassik",
   "settings.boardGreen": "Grün",
   "settings.boardGold": "Classic Gold",

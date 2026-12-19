@@ -97,8 +97,6 @@
   "settings.revealSoundInfo": "Звук, пока толпа выбирает ход.",
   "settings.playSound": "Слушать {name}",
   "settings.board": "ДОСКА",
-  "settings.boardColors": "Цвета доски",
-  "settings.boardColorsInfo": "Цвета всех твоих досок. Твой выбор видишь только ты.",
   "settings.boardClassic": "Песок",
   "settings.boardGreen": "Трава",
   "settings.boardGold": "Classic Gold",
