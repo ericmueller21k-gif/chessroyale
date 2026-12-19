@@ -254,6 +254,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
       // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
       ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
+      // (`limit`: which of an account's limits refused it, where a route has more than one behind a status: Santa's match, whose 429
+      // the play rate limit also answers. dungeon/holiday/santa-match-net.ts.)
+      ...(typeof (body as { limit?: unknown }).limit === "string" ? { limit: (body as { limit: string }).limit } : {}),
     });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a

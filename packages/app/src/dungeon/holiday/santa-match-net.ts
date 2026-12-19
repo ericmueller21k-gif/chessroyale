@@ -25,8 +25,8 @@ export const SANTA_REFUSED_LINES: Readonly<Record<SantaRefusal["limit"], string>
 };
 
 /**
- * Asks the server for his match (POST /api/dungeon/santa). A refusal by one of the account's two limits (the server's 409 and 429,
- * SANTA_MATCH.atOnce and perDay): the caller calls the fight off and says why. Null: it can't be had now (no answer, Santa or boss
+ * Asks the server for his match (POST /api/dungeon/santa). A refusal by one of the account's two limits (the answer's `limit`, "on" or
+ * "day": SANTA_MATCH.atOnce and perDay): the caller calls the fight off and says why. Null: it can't be had now (no answer, Santa or boss
  * battles resting, any other refusal): the caller plays him on the device instead, which wins no crate.
  */
 export async function askSantaMatch(): Promise<SantaSeat | SantaRefusal | null> {
@@ -34,8 +34,10 @@ export async function askSantaMatch(): Promise<SantaSeat | SantaRefusal | null> 
     const r = await api<Partial<SantaSeat>>("/api/dungeon/santa", { method: "POST" });
     return typeof r.lobby === "string" && !!r.lobby && typeof r.pass === "string" && typeof r.seat === "number" ? { lobby: r.lobby, pass: r.pass, seat: r.seat } : null;
   } catch (e) {
-    const status = (e as { status?: number } | null)?.status;
-    return status === 409 ? { limit: "on" } : status === 429 ? { limit: "day" } : null;
+    // (By the answer's own `limit`, never its status alone: the play rate limit answers 429 too, and "Come back tomorrow." would be
+    // wrong for it. The delta review of #1560, Dec 19.)
+    const limit = (e as { limit?: unknown } | null)?.limit;
+    return limit === "on" || limit === "day" ? { limit } : null;
   }
 }
 

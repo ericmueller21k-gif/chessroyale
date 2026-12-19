@@ -44,6 +44,12 @@ describe("asking the server for his match", () => {
     expect(await askSantaMatch()).toEqual({ limit: "on" });
     vi.stubGlobal("fetch", async () => answer(429, { message: "You can face Santa 20 times a day. Come back tomorrow.", limit: "day" }));
     expect(await askSantaMatch()).toEqual({ limit: "day" });
+    // (By the answer's own `limit`, never the status alone: the play rate limit's 429 and any other 409 are no limit of his match, so
+    // he's played on the device as for any other refusal. The delta review of #1560, Dec 19: "Come back tomorrow." showed for it.)
+    vi.stubGlobal("fetch", async () => answer(429, { message: "Slow down a little." }));
+    expect(await askSantaMatch()).toBeNull();
+    vi.stubGlobal("fetch", async () => answer(409, { message: "Something else." }));
+    expect(await askSantaMatch()).toBeNull();
     for (const line of Object.values(SANTA_REFUSED_LINES)) {
       expect(line).toMatch(/^[A-Z].*\.$/);
       expect(line).not.toMatch(/[—–;:!]/);
