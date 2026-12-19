@@ -9,6 +9,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
+import { roomMusic } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
@@ -230,6 +231,13 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       removeEventListener("pagehide", leave);
       leave();
     };
+  }, []);
+
+  // The dungeon's walking music (Eric, Dec 19; themes.json's `dungeon-holiday`): it loops while the maze is up, as a room's theme does,
+  // and fades out as you leave or a minion's fight takes over (that battle plays its own).
+  useEffect(() => {
+    roomMusic("dungeon-holiday");
+    return () => roomMusic(null);
   }, []);
 
   // The world: started once, drawn every frame while the screen is up.
