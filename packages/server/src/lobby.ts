@@ -3461,6 +3461,8 @@ export class LobbyCore {
     const a = this.r.refRide;
     if (!a || this.r.phase !== "boss" || a.key !== this.r.bossKey) return;
     if (rideHeard(a, this.rideList(), id, scores)) return this.rideEnd();
+    // (Past the deadline, the alarm not yet run: the pick now, never more searches for nobody. The delta review of #1567, nit 4.)
+    if (this.io.now() >= a.since + BOSS_POWERS.santa.rideServerMs) return this.rideEnd();
     this.rideSend();
   }
 
@@ -3476,7 +3478,7 @@ export class LobbyCore {
     // the unsearched hop, so nobody rides instead. The review of #1567, N2.)
     const now = (this.runner!.stepAsk() as { candidates?: unknown } | null)?.candidates;
     if (pick.answer !== RIDE_STAY && !(Array.isArray(now) && now.includes(pick.answer))) Object.assign(pick, { answer: RIDE_STAY, gain: null });
-    console.log(`lobby ${this.r.code}: the Sleigh Ride from the engine server after ${this.io.now() - a.since} ms (${Object.keys(a.seen).length} glanced at, from the ${pick.from === "none" ? "position before alone" : pick.from}): ${pick.gain === null ? "nobody rides" : `a gain of ${pick.gain}`}`);
+    console.log(`lobby ${this.r.code}: the Sleigh Ride from the engine server after ${this.io.now() - a.since} ms (${Object.keys(a.seen).length} glanced at, ${Object.keys(a.looked ?? {}).length} looked at, from the ${pick.from === "none" ? "position before alone" : pick.from}): ${pick.gain === null ? "nobody rides" : `a gain of ${pick.gain}`}`);
     this.playBoss(pick.answer);
   }
 

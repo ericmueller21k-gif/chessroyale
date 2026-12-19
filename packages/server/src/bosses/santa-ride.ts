@@ -24,7 +24,7 @@
  * This file is the search's bookkeeping alone, kept in the lobby's record (RefRide) so it survives the lobby's object going to
  * sleep: it asks nothing itself and plays nothing.
  */
-import { BOSS_POWERS, EXPECTED_DECIDED } from "@chessroyale/core";
+import { BOSS_POWERS, EXPECTED_DECIDED, cpFromExpected } from "@chessroyale/core";
 import { RIDE_STAY, legalMoves, pickRide, rideGain, rideSound, type MoveScore, type RideScore } from "@chessroyale/chess";
 import type { Phase2SearchRequest } from "./recluse.ts";
 
@@ -157,10 +157,19 @@ export function rideAnswer(a: RefRide, candidates: readonly string[], s: RideSet
   const looked = (i: number): number | undefined => (typeof a.looked?.[i] === "number" ? a.looked[i]! : undefined);
   const before = whole ? a.looked![0]! : (looked(0) ?? b0);
   if (decided(before)) return stay(from);
+  // (A candidate's look in while the position before's isn't: the two numbers are of different depths, and the glance's
+  // before can read high, shrinking the gain. So the look only rules the candidate out, too big against the glance's before
+  // or past the cap, and its gain is the glance's. The delta review of #1567, nit 1.)
+  const [lo, hi] = s.santa.rideBand;
+  const cap = Math.max(s.santa.rideCap, cpFromExpected(before) + lo);
+  const tooBig = (his: number) => decided(his) || rideGain(before, his) > hi + 1e-9 || cpFromExpected(his) > cap + 1e-9;
   let left: RideScore[] = whole
     ? a.near!.slice(1).map((i) => scoreOf(candidates[i - 1]!, a.looked![i]!))
     : candidates.flatMap((fen, k) => {
-        const his = looked(k + 1) ?? a.seen[k + 1];
+        const look = looked(k + 1);
+        const glance = a.seen[k + 1];
+        if (look !== undefined && looked(0) === undefined && tooBig(look)) return [];
+        const his = looked(0) === undefined ? glance : (look ?? glance);
         return typeof his === "number" ? [scoreOf(fen, his)] : [];
       });
   for (;;) {
