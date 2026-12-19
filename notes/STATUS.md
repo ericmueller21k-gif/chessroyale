@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 22:50Z
+- #1571 merged cf305b59 (365/0/0). Main red on it: moo.spec:270 passed on retry (beam gap 203 vs 200, sampled frames). Fix PR #1573 (claude/moo-flurry-fall: data-fall on beams; test checks 120 ms gaps from it). Main red: only #1573 merges until green.
+- Gate "!" PR #1572 opened (helper archived); I checked the key-size sheet and a phone still, sent Eric the still. Holds until main is green.
+- Camera helper session_01JuCWRs9kYyXbc8rfDbZdCC still working (plus Eric's add: the camera broke after a minion fight and survived Start over).
+
 ## 2026-12-19 22:00Z
 - Eric's dungeon playtest asks: (1) no Play again after a dungeon fight, (2) the map shows tiles never reached, (3) trees hide the path; the camera should always keep your pawn centered and move tile by tile.
 - (1)+(2): my PR #1571 (claude/dungeon-no-again; reveal 4 -> 1; dungeon-win scene; light lane, my call over impact's full-lane hint: reveal touches no odds). Subscribed.
