@@ -323,7 +323,7 @@ export class TokenWorld {
   /** The way you face across the screen (1 right, -1 left), kept while you walk up or down it, as in the town (engine3d.ts `faceOf`). */
   private facing: 1 | -1 = 1;
   /** (Tests, `__dungeonTokens`) Your figure as the last frame drew it. */
-  readonly youShown = { pic: "pawn" as "pawn" | "dressed" | "ride", anim: "idle" as "idle" | "move", frame: 0, view: 1, flip: false, h: 0, z: 0 };
+  readonly youShown = { pic: "pawn" as "pawn" | "dressed" | "ride", anim: "idle" as "idle" | "move", frame: 0, view: 1, flip: false, h: 0, z: 0, t: 0, ends: [] as readonly number[] };
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly gp = { x: 0, y: 0 };
   private last = 0;
@@ -653,7 +653,7 @@ export class TokenWorld {
         f.flip = rv.facing === "side" && this.facing < 0;
         this.shade(rd.shadow, f.w, f.z, false);
         e.figure(f);
-        Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z });
+        Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: rv.moveEnds });
         f.flip = false;
         return;
       }
