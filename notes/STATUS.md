@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 12:15Z
+- MAIN RED on ffeb4d3c (#1564): two retry-pass flakes: crowd-play.spec:187 (status slot top 14 px at 360x740, guard) and languages.spec:133 (ru /settings desktop section 10 elements; failed profile load counts as settled?). Helper session_01JuCWRtRQAWgCjaWqxJ8A7i (Opus high) → claude/flakes-dec19b. Only fixes merge while red.
+- Duet did 09:25 + 09:50 lists (heads: #1542 de400faf5, #1560 8f0915c31, #1536 811875c1a, #1546 31697f73f, #1561 7cdcd909c, #1558 9972c3107, #1559 e0cf285e0). New D1 table santa_matches (S1). Next: fresh delta re-reviewer (xhigh, alone) after the flake helper; then browser pass + phone stills for Eric with all draft lines (line box, dock, prize/refusal).
+- My call: blizzard lit tiles ≥ ~35% on every row.
+- Later: Sawyer perf.spec:383 powers.cut null (Duet saw it on @perf runs).
+
 ## 2026-12-19 11:15Z
 - Main 6fd700e1 (#1563) e2e green.
 - #1564 (useStartDelay / <Timed>: every timestamp-timed animation-delay; boss flights ran at double speed then held) merged → ffeb4d3c. PR e2e 636/0/0 (I added Timed.tsx to areas.json `full`, ci-select's own test). Helper archived. Watch main.
