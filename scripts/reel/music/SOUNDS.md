@@ -1257,5 +1257,7 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   - The director's answer (Dec 19): wired in PR #1548 (branch `claude/dungeon-music`), the key `dungeon-holiday`
     kept, re-encoded to 128 kbps, played in the token maze and faded out on leaving or at a minion's fight; it merges
     when its tests pass. Santa's goes in with `claude/dungeon-santa-music`.
+  - In the game (Dec 19): PR #1548 merged; `dungeon-holiday-loop.mp3` and its entry are on main. Santa's was not on
+    main yet at that point.
   - Version B (`song_as.py`, the bells) and the rebuilt fiddle (`voice` "low", "written", "drone") were never judged;
     they stay in the code, unused.
