@@ -859,6 +859,9 @@ export function lobbyClosing(r: LobbyRecord, connected: boolean, life = LOBBY_LI
   if (r.phase === "results") return { at: (r.endedAt ?? 0) + (r.keepMs ?? life.lobbyResultsKeepMinutes * min), reason: "ended" };
   // (A private lobby whose last person pressed Leave: empty, so it closes now and its code stops working.)
   if (r.phase === "lobby" && !r.auto && r.emptiedAt !== undefined && !r.humans.length) return { at: r.emptiedAt, reason: "idle" };
+  // (A refereed match nobody came to (santa-match.ts: a lost answer, an app closed before the join, a join that failed): it closes at
+  // its `startBy`, so its account isn't held "in a match" for the idle rule's hour. The delta review of #1542, Dec 19.)
+  if (r.phase === "lobby" && r.party?.referee && !r.humans.length) return { at: r.party.startBy, reason: "idle" };
   if (r.phase === "lobby" && !r.auto?.filledAt) return { at: (r.activeAt ?? r.createdAt) + life.lobbyIdleMinutes * min, reason: "idle" };
   if (connected) return null;
   return { at: (r.activeAt ?? r.startedAt ?? r.createdAt) + life.lobbyAbandonedMinutes * min, reason: "abandoned" };
@@ -1504,7 +1507,8 @@ export class LobbyCore {
     // (A new player's first games, hello's `firstGames`: Dec 3, the first-hour review.)
     firstGames = false,
   ) {
-    this.r.activeAt = this.io.now();
+    // (`activeAt` moves only for someone who gets in, below: a connect that's refused never keeps a lobby nobody starts open. The delta
+    // review of #1542, Dec 19: anyone with a party's code could push its closing back.)
     const byToken = token ? this.r.humans.find((h) => h.token === token) : undefined;
     // A seat keeps the account it was taken on: its rating set the raid's boss, and its result goes to that account.
     // Back on another one (or on one when it had none), they're refused (docs/decisions/2026-10-16-server-side-rating.md).
@@ -1515,6 +1519,7 @@ export class LobbyCore {
     // (Bots off: seats of people long gone are freed first, so the count and "full" are real. Not the arriving one's.)
     this.freeGoneSeats(existing?.id);
     if (existing) {
+      this.r.activeAt = this.io.now();
       // (A board player of the Hidden Boss's phase 2 back: logged with how long their connection was closed, so a stall on their screen
       // can be told from a slow move of his (Dec 7, Eric's 20 s). Not when the socket closing went unseen: then the gap is unknown.)
       if (this.r.phase === "phase2" && recluseLobby.onBoard(this.r, existing.id)) console.log(`lobby ${this.r.code}: ${existing.id} is back in phase 2${existing.goneAt !== undefined ? ` after ${this.io.now() - existing.goneAt} ms away` : ", with no close seen"}`);
@@ -1582,6 +1587,7 @@ export class LobbyCore {
     const admit = pl && typeof party.pass === "string" && Object.hasOwn(pl.admits, party.pass) ? pl.admits[party.pass]! : null;
     const seat = admit?.seat ?? -1;
     if (pl && (!admit || admit.revoked || Object.values(pl.seats).includes(seat) || (admit.userId !== undefined && admit.userId !== userId))) return { ok: false as const, message: PARTY_ONLY };
+    this.r.activeAt = this.io.now();
     // (A name the filter refuses becomes "Player N", like an empty one: text-filter.ts.)
     // ("HunChess" in a name is staff's only, Nov 27: a non-admin's seat gets "Player N" for it.)
     const clean = seatName(name, `Player ${this.r.humans.length + 1}`, admin);

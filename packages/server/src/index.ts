@@ -14,7 +14,7 @@ import { appFile, secured } from "./security-headers.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
-import { santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
+import { pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
 import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type User } from "./accounts.ts";
@@ -179,6 +179,8 @@ export default {
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
         // Friend trades: open ones nobody changed in TRADES.openHours end, records past TRADES.keepDays go (trades.ts).
         await pruneTrades(sql, Date.now()).catch(failed("trades"));
+        // Santa's matches past the day their limit counts them (santa-match.ts).
+        await pruneSantaMatches(sql, Date.now()).catch(failed("santa"));
         // Scoresheets: games listed past TRACKERS.voidDays folded into their etchings' counts (scoresheets-store.ts).
         await foldEtchings(sql, Date.now()).catch(failed("etchings"));
         // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a

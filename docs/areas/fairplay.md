@@ -254,7 +254,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   page's Undo does). Disqualify on `/admin/events` strikes the player; after the sign-off the prizes stay as paid, and taking back a
   banned player's paid prize is a follow-up.
 - **Santa's prize hold** (Dec 18; [santa-match.md](santa-match.md); `santa-match.ts`): a server-refereed win against Santa grants
-  the Claus Crate only when that match's own check is clean, at least `FAIRPLAY.score.minCounted` of the player's own moves counted,
+  the Claus Crate only when that match's own check is clean, at least `FAIRPLAY.score.minCounted` of the player's own moves counted, no more turns left out for his powers than counted,
   and the account's case isn't open (a watch that only an earlier held crate opened aside). Otherwise the crate is held
   (`claus_crate_holds`, one row per account) and a watch case is raised by "santa" (an automatic source: never for a resident, never
   lowering a case). A person grants it or closes the hold on the case page ("Santa's prize", `claus:grant`, `claus:void`), each

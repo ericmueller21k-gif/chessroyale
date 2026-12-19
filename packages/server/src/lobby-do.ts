@@ -20,6 +20,7 @@ import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
 import { santaMatchId, settleSantaWin, type SantaFair } from "./santa-match.ts";
+import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin } from "./admin.ts";
 import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
@@ -1281,7 +1282,8 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // Santa's prize (Dec 18; santa-match.ts): a won match the server refereed to its end (never one that fell back to the device's word:
   // unvouched) grants the Claus Crate, once per account ever, or holds it for a person when fair play found something.
   // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
-  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair });
+  // (How many of their turns went unjudged for his powers: the prize's own check, santa-match.ts TOO_MANY_UNCOUNTED.)
+  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });
 }
 
 /**
