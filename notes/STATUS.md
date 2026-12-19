@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:23Z Dec 19
+- #1550 merged (ee2671c7, PR checks 44/0/0). Playtest-2 helper archived.
+- Main e2e on fb2398d56 (#1549) passed.
+- Balance sim helper started: session_01JuCWRstS5hjY2WxFH3koRD (Opus xhigh, alone), branch claude/maze-balance, brief briefs/maze-balance.md.
+- Follow-ups: the big map could zoom to what's walked; claude/dungeon-save (#1522) needs trail/last/roll/seed/next/grabbed in its server whitelist plus a one-line loadRun conflict.
+
 ## 04:02Z Dec 19
 - #1550 (maze playtest 2, helper session_01JuCWRuJkqcJsGWK57wFHzM, head 8258f4e9e) opened, targeted lane, subscribed. Key-size sheets OK (big map: the explored part is small inside the fog; a possible follow-up is zooming to what's walked). Next: merge on green with 0 flaky, archive the helper, then start the balance sim (briefs/maze-balance.md, Opus xhigh, alone).
 - Main e2e on fb2398d56 (#1549) is running.
