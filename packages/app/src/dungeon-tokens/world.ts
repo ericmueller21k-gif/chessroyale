@@ -280,7 +280,7 @@ async function paintPickups(): Promise<HTMLCanvasElement> {
   return cv;
 }
 /** A piece to pick up: its size (tiles) and how long a whole turn takes (ms). */
-const PICK_SIZE = 0.55;
+const PICK_SIZE = 0.7;
 const PICK_TURN_MS = 2400;
 
 /** Trees more than this many tiles behind the camera's focus are left out (`draw`): the two rows beside you stay. */
