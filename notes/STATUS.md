@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 17:37Z
+ERIC: boards. A = "Santa's Board" (Claus Crate 5%, tradable). B "Peppermint" (my name), C "Snow", D "Cranberry": board keeper, basic price, untradable, greyed "Complete the Holiday Dungeon to unlock" until the account's Claus Crate grant exists. Helper session_01JuCWRvpCucqQwn4yRrGSm4 (Opus xhigh alone; brief boards-santa-three.md; on claude/boards-locker). Old boards helper archived. Eric asked when he can play the whole dungeon: after #1560 merges + deploys, at /dungeon-tokens.
+
 ## 2026-12-19 17:15Z
 MERGED #1567 engine-picked ride (29dbc760; own run 1513/0/0). #1560 fight: merged main (santa-match.md Open list: HEAD's bullets minus the "engine pick" one + main's ride bullets); typecheck + 15 santa test files 286 passed; pushed. Last of the Santa stack. Then: the #1567 nits follow-up, stills for Eric.
 
