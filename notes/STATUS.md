@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 20:32Z
+Flakes helper done (archived): PR #1570 (claude/flakes-dec19c): Stripe test waits for the card's slide-in; tapInTown looks for the card once you've stopped walking. Helper committed its PR body file (I removed it in a new commit). Subscribed. Main run on c84fe967 to check.
+
 ## 2026-12-19 19:58Z
 MERGED #1534 dungeon gate (c84fe967; own run 1526/0 with 1 flaky outside its diff: profile.spec.ts:787 phone, Stripe coins pop-up at /shop?paid=). DEPLOYED 19:56Z. Told Eric: gate live for admins. QUEUE: fix profile.spec:787 flake at cause; town-street.spec:122 flake; Duet's leftovers #1522 (save, full lane) and #1517 (snowman kit); boards nits 3/4; launch note (players' dungeonAllowed).
 
