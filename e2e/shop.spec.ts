@@ -1575,7 +1575,10 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   await open.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".reveal-card .not-tradeable")).toHaveText("Not tradeable");
+  // ("Not tradeable" on every item's reveal but the Christmas Board's, which trades: Dec 19, 5% of openings.)
+  await expect(page.locator(".reveal-card .reveal-name")).not.toBeEmpty();
+  if ((await page.locator(".reveal-card .reveal-name").textContent()) === "Christmas Board") await expect(page.locator(".reveal-card .not-tradeable")).toHaveCount(0);
+  else await expect(page.locator(".reveal-card .not-tradeable")).toHaveText("Not tradeable");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-reveal-${test.info().project.name}.png` });
   const locker = (await (await page.request.get("/api/locker")).json()) as { items: { id: string; def: string }[]; seriesCrates: Record<string, number>; keys: number };
   expect(locker.items.map((i) => i.def).filter((d) => CLAUS_CRATE.items.includes(d))).toHaveLength(1);
