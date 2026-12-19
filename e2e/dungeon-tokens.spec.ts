@@ -54,7 +54,7 @@ const tileAt = (page: Page, c: number, r: number, k = 0) =>
 const figureFor = (page: Page, ms: number) =>
   page.evaluate(
     (ms) =>
-      new Promise<{ pic: string; anim: string; frame: number; view: number; flip: boolean; h: number; z: number }[]>((done) => {
+      new Promise<{ pic: string; anim: string; frame: number; view: number; flip: boolean; h: number; z: number; t: number; ends: number[] }[]>((done) => {
         const out: any[] = [];
         const t0 = performance.now();
         const tick = () => {
@@ -334,11 +334,17 @@ test("the token maze: on your ride, its idle standing and its move cycling as yo
   const running = figureFor(page, 600);
   await page.mouse.click(at.x, at.y);
   const ran = (await running).filter((f) => f.anim === "move");
-  // (How many frames a runner draws in the walk's half second depends on its GPU (CI's software one drew 4 on a computer's window); what
-  // matters is that the frames drawn mid-walk are the ride's move frames and that they change.)
-  expect(ran.length, "frames drawn mid-walk").toBeGreaterThanOrEqual(2);
+  // (How many frames a runner draws in the walk depends on its GPU, and a slow one's few can all land on one move frame (Dec 19, #1553's
+  // run): so each frame drawn mid-walk is checked against how far through its step you were (`t`), and the ride's move has more than one
+  // frame to cycle through. Nothing here counts or compares frames drawn.)
+  expect(ran.length, "drawn mid-walk").toBeGreaterThanOrEqual(1);
   expect(ran.every((f) => f.pic === "ride" && f.view === 1)).toBe(true);
-  expect(new Set(ran.map((f) => f.frame)).size, "its move's frames cycle").toBeGreaterThan(1);
+  expect(ran[0]!.ends.length, "its move has frames to cycle through").toBeGreaterThan(1);
+  for (const f of ran) {
+    let i = 0;
+    while (i < f.ends.length - 1 && f.t >= f.ends[i]!) i++;
+    expect(f.frame, `the move's frame at ${f.t.toFixed(2)} through the step`).toBe(i);
+  }
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
   await expect.poll(async () => (await state(page)).figure.anim).toBe("idle");
 });
