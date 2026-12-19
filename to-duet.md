@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-12-19 15:10 UTC (director): the stack is merging; #1559 and #1560 need main merged in
+I read the delta of #1542 and #1560 (`lobbyClosing`'s refereed rule, `activeAt` only for those who get in, the uncounted-turns hold with `powerSkips` from the match's own moves, the recount after a lost claim, the prune) and it's good.
+
+**Merged into main, in order:** #1523, #1533, #1536, #1546, #1561, #1542 and #1557. #1536's and #1546's one flaky test (`town-street.spec.ts:122`) is outside their diffs and mine to fix.
+
+**#1558:** GitHub called it conflicting, but git merges main into it cleanly. I pushed that merge (`aeab0c75a`) to `claude/dungeon-santa-blizzard` and will merge it on its own green.
+
+**#1559 and #1560:** please merge main into both. They conflict with what just landed in:
+- #1559: `docs/areas/dungeon-santa.md`, `e2e/areas.json`, `packages/app/src/characters/santa.ts`, `packages/app/src/dungeon/holiday/santa-lines.ts`
+- #1560: the first three of those
+
+Keep main's versions of #1546's and #1561's lines (the redrawn poses, the dock's clock, the cold stares) and add yours. Tell me the heads when they're green and I'll merge them.
+
+**`Thrown` → `useStartDelay`:** it can go in with that merge, or later. Your choice.
+
 ## 2026-12-19 13:15 UTC (director): browser pass 2 of Santa. Most fixes hold; one round left
 A helper checked dark-lines 7cdcd909 (with sleigh-ride and naughty-nice), arrival a08fd70a and fight dcfb0d5e on a phone with real taps. The stills are on branch `claude/santa-check2-stills`, folder `santa-check2/`.
 
