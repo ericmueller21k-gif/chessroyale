@@ -62,3 +62,10 @@ export const SANTA_ARRIVAL: readonly string[] = [
   "I have watched chess played in every home in the world, for longer than anyone has kept count.",
   "Nobody has ever walked back down this path with a win. Come closer and find out why.",
 ];
+
+/**
+ * The maze's own line at the top while he arrives (the maze's words, not his, in his arrival's dark tone): `seen` from his "!" until
+ * the snow is in his hands, before anyone can tell who it is, and `speaks` while he says his lines. (The box was an empty dark bar
+ * for those 13 seconds: the director's browser check, Dec 19.) Drafts for Eric to change.
+ */
+export const SANTA_ARRIVAL_NOTES = { seen: "Someone is standing in the snow ahead.", speaks: "Santa Claus has been waiting at the end of this path." } as const;

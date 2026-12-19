@@ -516,6 +516,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         const t = now - a.t0;
         const u = (t - v.bangMs) / v.drawMs;
         slot.bang = t < v.bangMs + v.bangHoldMs;
+        // (Out of sight until the snow starts into his hands: his "!" hangs in the white first, and the snow clearing is what shows him.)
+        slot.show = slot.show && u >= 0;
         if (u >= 0 && u < 1) {
           const ease = u * u * (3 - 2 * u);
           slot.act = "draw";
@@ -532,7 +534,12 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       } else if (r.fight?.minion === boss.id) {
         lvl = Math.min(lvl, v.calm);
         if (stageRef.current === "intro") slot.act = "speak";
-      } else if (r.done && r.beaten.includes(boss.id)) lvl = Math.min(lvl, v.calm);
+      } else {
+        // (Nobody has met him: he isn't drawn at all, however near you stand. He showed faintly through the blizzard two rows off:
+        // the director's look at the game, Dec 19.)
+        slot.show = false;
+        if (r.done && r.beaten.includes(boss.id)) lvl = Math.min(lvl, v.calm);
+      }
     }
     if (storm) blow(lvl);
     return sc;
@@ -668,7 +675,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, rows: P.d, said: stageRef.current === "intro" ? said + 1 : 0, swirl: scene.current.swirl.a, act: bossAt >= 0 ? scene.current.minions[bossAt]!.act : "", bang: bossAt >= 0 && scene.current.minions[bossAt]!.bang, streams: !!worldRef.current?.hasStreams, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
+      return { ready, rows: P.d, said: stageRef.current === "intro" ? said + 1 : 0, swirl: scene.current.swirl.a, act: bossAt >= 0 ? scene.current.minions[bossAt]!.act : "", bang: bossAt >= 0 && scene.current.minions[bossAt]!.bang, bossShown: bossAt >= 0 && scene.current.minions[bossAt]!.show, streams: !!worldRef.current?.hasStreams, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -708,7 +715,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       : stage === "moving"
         ? " "
         : fightMinion?.boss && (stage === "spotted" || stage === "intro")
-          ? " "
+          ? // (The maze's own words while he arrives, so the box is never an empty bar: who it is isn't said before he has shown himself.)
+            ((stage === "intro" ? fightMinion.notes?.speaks : fightMinion.notes?.seen) ?? " ")
           : stage === "spotted" || stage === "fight"
           ? `${fightMinion?.name ?? "A minion"} ${fightMinion?.boss ? "is ready for you." : "spotted you!"} ${run.lives > 0 ? "If you lose, you use your extra life." : "If you lose, your run starts over."}`
           : stage === "done"

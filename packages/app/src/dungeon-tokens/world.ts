@@ -601,7 +601,8 @@ export class TokenWorld {
     // that spotted you.
     const f = this.fig;
     sc.minions.forEach((m, i) => {
-      if (!m.show) return;
+      // (One not shown is beaten, or the boss before he shows himself: of him only his "!" is drawn.)
+      if (!m.show && !m.bang) return;
       const { s, img } = this.sheets[i]!;
       const walk = m.walking;
       // (Its row and frame: walking, the moment it sees you (a sheet of its own), or idle.)
@@ -627,8 +628,10 @@ export class TokenWorld {
       f.v0 = (row * s.h) / sh;
       f.v1 = ((row + 1) * s.h) / sh;
       const big = s.tall ?? 1;
-      e.shadow(f.x, f.y, big > 1 ? 0.3 * big : 0.32, big > 1 ? 0.1 * big : 0.12, 0.25);
-      e.figure(f);
+      if (m.show) {
+        e.shadow(f.x, f.y, big > 1 ? 0.3 * big : 0.32, big > 1 ? 0.1 * big : 0.12, 0.25);
+        e.figure(f);
+      }
       if (m.bang) {
         const l = this.bangLabel;
         l.x = f.x;

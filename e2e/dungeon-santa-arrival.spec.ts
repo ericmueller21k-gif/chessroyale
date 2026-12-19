@@ -7,7 +7,7 @@ import { test } from "./helpers.ts";
  * hands while the blizzard eases off, and he says his three lines in a bubble over his head (a tap moves on). Then the bosses' wipe
  * starts his fight: Santa himself. Resigned, it costs your extra life and you're back where the move started, as with any minion.
  */
-type State = { stage: string; you: { c: number; r: number }; storm: number; flakes: number; said: number; swirl: number; act: string; bang: boolean; streams: boolean; fight: { minion: string } | null; lives: number; beaten: string[] };
+type State = { bossShown: boolean; stage: string; you: { c: number; r: number }; storm: number; flakes: number; said: number; swirl: number; act: string; bang: boolean; streams: boolean; fight: { minion: string } | null; lives: number; beaten: string[] };
 const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens() as State);
 const LINES = [
   "The storm turns most people back. I let it, because I don't care for visitors.",
@@ -28,7 +28,7 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
   const s0 = await state(page);
-  expect(s0).toMatchObject({ stage: "idle", you: { c: 17, r: 40 }, said: 0, swirl: 0, act: "", bang: false });
+  expect(s0).toMatchObject({ stage: "idle", you: { c: 17, r: 40 }, said: 0, swirl: 0, act: "", bang: false, bossShown: false });
   // (The picture of the snow's streams loaded with the stretch.)
   expect(s0.streams).toBe(true);
   await expect(page.getByTestId("dt-say")).toHaveCount(0);
@@ -45,6 +45,12 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
       lines: [] as { n: number; text: string; at: number }[],
       tap: null as null | { at: number; hit: boolean },
       wipe: false,
+      // (Whether he was drawn in any frame before the snow started into his hands, and in the first frame it did.)
+      early: false,
+      shownAtDraw: null as null | boolean,
+      // (The maze's line at the top, under his "!" and as he speaks.)
+      noteAtBang: "",
+      noteAtSpeak: "",
     };
     w.__arrival = seen;
     const t0 = performance.now();
@@ -55,6 +61,11 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
         // The "!" before his arms go out: the blizzard at its thickest while it shows.
         if (s.bang && s.act === "") seen.bang = { storm: Math.max(s.storm, seen.bang?.storm ?? 0), flakes: Math.max(s.flakes, seen.bang?.flakes ?? 0), you: s.you, fight: s.fight?.minion };
         if (s.act === "draw") seen.draw = true;
+        if (s.act === "draw" && seen.shownAtDraw === null) seen.shownAtDraw = s.bossShown;
+        if (!seen.draw && s.bossShown) seen.early = true;
+        const note = document.querySelector('[data-testid="dt-line"]')?.textContent ?? "";
+        if (s.bang && s.act === "") seen.noteAtBang = note;
+        if (s.act === "speak") seen.noteAtSpeak = note;
         seen.swirl = Math.max(seen.swirl, s.swirl);
         if (el && !seen.spoke && s.act === "speak") {
           const b = el.getBoundingClientRect();
@@ -90,6 +101,12 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   expect(seen.bang).toEqual({ storm: 1, flakes: 2400, you: { c: 17, r: 42 }, fight: "santa" });
   // His arms went out and the two streams of snow showed while the blizzard eased off.
   expect(seen.draw).toBe(true);
+  // He wasn't drawn in any frame before the snow started into his hands (he showed faintly through the blizzard: the director's look
+  // at the game, Dec 19), and he was from the first frame it did. The maze's line at the top had words all the while.
+  expect(seen.early).toBe(false);
+  expect(seen.shownAtDraw).toBe(true);
+  expect(seen.noteAtBang).toBe("Someone is standing in the snow ahead.");
+  expect(seen.noteAtSpeak).toBe("Santa Claus has been waiting at the end of this path.");
   expect(seen.swirl).toBeGreaterThan(0.5);
   // Then he spoke: the blizzard down to almost nothing, the streams gone, his first line in a bubble inside the screen, clear of your pawn.
   expect(seen.spoke).toMatchObject({ said: 1, swirl: 0, act: "speak", bang: false });

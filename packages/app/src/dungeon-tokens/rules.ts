@@ -79,6 +79,8 @@ export interface MinionDef {
   boss?: boolean;
   /** What a boss says before his fight starts, a line at a time (docs/rules/writing.md; his own voice). */
   intro?: readonly string[];
+  /** The maze's line at the top while a boss arrives: `seen` from his "!" until he has shown himself, `speaks` while he says his intro. */
+  notes?: { readonly seen: string; readonly speaks: string };
 }
 export interface Minion extends MinionDef, Tile {}
 

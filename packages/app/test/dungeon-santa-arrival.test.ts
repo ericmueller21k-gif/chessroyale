@@ -11,7 +11,7 @@ import { bossIn, placeOf, reachable, sightOf, stopOf, stormAt, walkable, type Ti
 import { bossOf, endWalk, land, newRun, settle, startMove, themeOf, type Run } from "../src/dungeon-tokens/state.ts";
 import { BOSS_SHEETS, MINION_SHEETS, heightOf } from "../src/dungeon-tokens/world.ts";
 import { SANTA_MAZE_SHEET, SANTA_SWIRL_SHEET } from "../src/dungeon/holiday/santa-maze-sheet.ts";
-import { SANTA_ARRIVAL, SANTA_LINES } from "../src/dungeon/holiday/santa-lines.ts";
+import { SANTA_ARRIVAL, SANTA_ARRIVAL_NOTES, SANTA_LINES } from "../src/dungeon/holiday/santa-lines.ts";
 
 /**
  * Santa's arrival at the end of the maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "Santa's arrival"): he stands in
@@ -224,6 +224,35 @@ describe("how the maze draws him", () => {
     expect(screen).toMatch(/filter\(\(m\) => !b\.beaten\.has\(m\.id\) && !m\.boss\)\.flatMap\(\(m\) => sightOf\(m, P\)\)/);
     expect(read("dungeon-tokens/minimap.ts")).toMatch(/if \(m && !run\.beaten\.includes\(m\.id\) && !m\.boss\)/);
     expect(read("dungeon-tokens/BigMap.tsx")).toMatch(/if \(seen\(m\.c, m\.r\) && \(!m\.boss \|\| run\.beaten\.includes\(m\.id\)\)\)/);
+  });
+
+  it("he isn't drawn until the snow starts into his hands: before that only his \"!\" is, so the snow clearing is what shows him", () => {
+    // (Before: he was drawn like any minion and showed faintly through the blizzard two rows off: the director's look, Dec 19.)
+    const part = screen.slice(screen.indexOf("    if (boss) {\n      const slot = sc.minions[bossAt]!;"), screen.indexOf("    if (storm) blow(lvl);"));
+    // During his arrival: from the moment the drawing in starts (u at 0), never during the "!" before it.
+    expect(part).toMatch(/slot\.bang = t < v\.bangMs \+ v\.bangHoldMs;\n[^\n]*\n\s+slot\.show = slot\.show && u >= 0;/);
+    // With his fight waiting he stays shown, and with nobody having met him he's never drawn.
+    expect(part).toMatch(/\} else \{\n[^\n]*\n[^\n]*\n\s+slot\.show = false;/);
+    // The world draws the "!" of one that isn't shown, and neither his figure nor his shadow.
+    const world = read("dungeon-tokens/world.ts");
+    expect(world).toMatch(/if \(!m\.show && !m\.bang\) return;/);
+    expect(world).toMatch(/if \(m\.show\) \{\n\s+e\.shadow\([^\n]*\n\s+e\.figure\(f\);\n\s+\}\n\s+if \(m\.bang\) \{/);
+    // And at full blow the fog ends nearer than he stands from where your walk stops, so his workshop behind him isn't drawn either.
+    const stop = { c: SANTA.c, r: SANTA.r - (SANTA.sight ?? 0) };
+    expect(SANTA.r - stop.r).toBeGreaterThanOrEqual(DUNGEON_TOKENS.storm.fogFar - 0.5);
+  });
+
+  it("the maze's line at the top has words while he arrives: who it is isn't said before he has shown himself", () => {
+    // (Before: an empty bar from his \"!\" to his fight, about 13 seconds: the director's browser check, Dec 19.)
+    expect(SANTA.notes).toBe(SANTA_ARRIVAL_NOTES);
+    expect(SANTA_ARRIVAL_NOTES.seen).not.toMatch(/Santa|Claus/);
+    expect(SANTA_ARRIVAL_NOTES.speaks).toMatch(/^Santa Claus /);
+    for (const line of Object.values(SANTA_ARRIVAL_NOTES)) {
+      expect(line).toMatch(/^[A-Z].*\.$/);
+      expect(line).not.toMatch(/[—–;:!]|jolly|merry|ho ho/i);
+      expect(line.length).toBeLessThanOrEqual(60);
+    }
+    expect(screen).toMatch(/\(\(stage === "intro" \? fightMinion\.notes\?\.speaks : fightMinion\.notes\?\.seen\) \?\? " "\)/);
   });
 });
 
