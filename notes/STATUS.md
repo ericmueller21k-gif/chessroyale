@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:02Z Dec 19
+- #1550 (maze playtest 2, helper session_01JuCWRuJkqcJsGWK57wFHzM, head 8258f4e9e) opened, targeted lane, subscribed. Key-size sheets OK (big map: the explored part is small inside the fog; a possible follow-up is zooming to what's walked). Next: merge on green with 0 flaky, archive the helper, then start the balance sim (briefs/maze-balance.md, Opus xhigh, alone).
+- Main e2e on fb2398d56 (#1549) is running.
+
 ## 2026-12-19 Eric's maze playtest 1
 - Eric (phone): minion fight shows Ginger (placeholder: Duet's #1538 fixes, green 194/0/0); keep dungeon music through minion fights (not Santa); glowing tiles must fill the square; your own town figure running (rider too). Helpers: review #1538 session_01JuCWRvRtEJRDuX5LtudG4X (Opus medium); playtest fixes session_01JuCWRrzVva2qUbQqfLgdPY (Opus high, claude/maze-playtest-1, on top of #1538 + #1548). Merge #1538 after the review. Eric asked for rotate-view buttons, then dropped them ("don't do directions"). #1548 merged 02:01Z. #1538 merged ~02:20Z (perf ran locally: CPU 2.27/3.6 ms, GPU ratio 0.56; key sizes OK; mirrored-minion facing check handed to playtest-1). Playtest-1 also got: no Fight card (minion runs up, standard wipe), no flash between maze and fight. Playtest-2 helper session_01JuCWRuJkqcJsGWK57wFHzM (claude/maze-playtest-2): big map on minimap tap, pawn stays picked, pawn two-step unless same direction as last move.
 - 02:55Z: playtest-1 done -> PR #1549 (decision note trimmed by me), helper archived. Playtest-2 done (roll, pickups, big map, two-step, pawn stays picked) at 76f0767; waits for #1549, then merges main and trims its note; then PR.
