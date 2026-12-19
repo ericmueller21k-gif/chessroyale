@@ -6,7 +6,7 @@
  * (DungeonTokens.tsx) hands it what stands where.
  */
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { newView, setHeading, setView, type CamPair, type View } from "../town/camera.ts";
+import { newPt, newView, proj, setHeading, setView, type CamPair, type Pt, type View } from "../town/camera.ts";
 import { TOWN_FEEL } from "../town/feel.ts";
 import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
@@ -16,7 +16,7 @@ import type { YouFigure } from "../town/you-figure.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
 import { SANTA_MAZE_SHEET, SANTA_SWIRL_SHEET } from "../dungeon/holiday/santa-maze-sheet.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
-import { Kind, bossIn, isGoal, kindAt, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import { Kind, bossIn, isGoal, kindAt, walkable, type PickupPiece, type Place, type Tile } from "./rules.ts";
 import wn from "../board/pieces/hunchess/wn.svg?url";
 import wb from "../board/pieces/hunchess/wb.svg?url";
 import wr from "../board/pieces/hunchess/wr.svg?url";
@@ -169,6 +169,84 @@ function treeOf(ahead: number, h: number): (typeof ART)[keyof typeof ART] {
 const WORKSHOP_W = 3.6;
 const sprite = (x: number, y: number, pic: (typeof ART)[keyof typeof ART], cut: boolean): Sprite => ({ x, y, w: pic.w / ART_PX, h: pic.h / ART_PX, ax: 0.5, ay: 1 - 0.5 / pic.h, pic, cut });
 
+/** A tree, drift or cane of the forest standing on world tile (x, y), its picture's foot at (jx, jy): a drift lies at its tile's far edge. */
+type Pic = (typeof ART)[keyof typeof ART];
+const treeAt = (x: number, y: number, jx: number, jy: number, pic: Pic): Sprite & { tile: { x: number; y: number } } =>
+  pic === ART.snowbank ? { ...sprite(x, y + 0.2, pic, true), w: 1.1, h: 0.4, tile: { x, y } } : { ...sprite(pic === ART.cane ? x : jx, pic === ART.cane ? y : jy, pic, true), tile: { x, y } };
+/**
+ * Each tree's picture a size down (`clearNear`): tall to middling, to low, to a small pine, to a drift. A drift and a candy cane stay
+ * (knee-high, they lie on the ground in front of a path by design: `treeOf`).
+ */
+export const LOWER = new Map<Pic, Pic>([
+  [ART.spruceA, ART.spruceMid],
+  [ART.spruceB, ART.spruceMid],
+  [ART.spruceC, ART.spruceMid],
+  [ART.spruceMid, ART.spruceLow],
+  [ART.spruceLow, ART.smallPine],
+  [ART.smallPine, ART.snowbank],
+]);
+/** How near a tile of the path is kept clear of the trees, round any tile you can stand on (tiles; Eric, Dec 19: "I can barely see where I'm going now"). */
+export const CLEAR_NEAR = 3;
+/**
+ * Boxes whose cameras `clearNear` looks through: a phone's (the camera numbers' `tall`), a computer's (`wide`) and one between, as
+ * `setView` blends them by the box's shape (town/feel.ts `aspectTall` 0.6 to `aspectWide` 1.4).
+ */
+const CLEAR_BOXES = [
+  [600, 1000],
+  [1000, 1000],
+  [1400, 1000],
+] as const;
+
+/**
+ * Does tree `s` (world coordinates, as `worldOf` makes it) cover tile `at`, with the camera `v` on `you`: the tile's middle, or a quarter
+ * of a tile either side of it across, inside the tree's picture (drawn upright at its foot's size, lens.ts `upright`, its crown narrowing
+ * to its tip as art.ts `spruce`'s outline does at its widest), the tree nearer the camera than the tile and not left out (`CUT_BACK`).
+ * `t` and `f`: points to work in.
+ */
+export function covers(v: View, s: Sprite, you: Tile, at: Tile, t: Pt, f: Pt): boolean {
+  const sy = s.y - OY - you.r;
+  if (sy < -CUT_BACK || !proj(v, at.c - you.c, at.r - you.r, 0, t) || !proj(v, s.x - OX - you.c, sy, 0, f) || f.depth >= t.depth) return false;
+  const up = (f.y - t.y) / (f.k * s.h);
+  if (up < 0 || up > 1) return false;
+  const half = (s.w / 2) * (0.1 + 0.9 * Math.pow(1 - up, 0.85)) * f.k;
+  return Math.abs(t.x - f.x) < half + t.k / 4;
+}
+
+/**
+ * The forest kept off the path near you (Eric, Dec 19, his pawn at the bend onto the ice: "How am I supposed to see what's going on
+ * here?"): from every tile you can stand on, with the camera on it (`viewOf`) in each of `CLEAR_BOXES`, a tree that covers a tile of the
+ * path within `CLEAR_NEAR` of you (`covers`) is made a size lower (`LOWER`) until it covers none. Most of the forest stays tall: the
+ * ones lowered stand beside a corridor or a room's corner, where you look past them. Once, as the world is made; `woods` in place.
+ */
+function clearNear(p: Place, woods: (Sprite | undefined)[], w: number): void {
+  const t = newPt();
+  const f = newPt();
+  const cams: CamPair = { tall: { ...DUNGEON_TOKENS.cam.tall }, wide: { ...DUNGEON_TOKENS.cam.wide } };
+  const open: Tile[] = [];
+  for (let r = 0; r < p.d; r++) for (let c = 0; c < p.w; c++) if (walkable(p, c, r)) open.push({ c, r });
+  const n = CLEAR_NEAR;
+  for (const [W, H] of CLEAR_BOXES) {
+    const v = newView();
+    viewOf(v, W, H, cams);
+    for (const you of open)
+      for (const at of open) {
+        const dc = at.c - you.c;
+        const dr = at.r - you.r;
+        if (dc * dc + dr * dr > n * n || (dc === 0 && dr === 0)) continue;
+        // (A tree that can cover it stands between the camera's cut and the tile, and no further across than a tree's width past them.)
+        for (let r = Math.ceil(you.r - CUT_BACK) - 1; r < at.r + 1; r++)
+          for (let c = Math.min(you.c, at.c) - 2; c <= Math.max(you.c, at.c) + 2; c++) {
+            const i = (r + OY) * w + c + OX;
+            let s = woods[i];
+            for (let pic = s && LOWER.get(s.pic as Pic); s && pic && covers(v, s, you, at, t, f); pic = LOWER.get(s.pic as Pic)) {
+              const { x, y } = (s as ReturnType<typeof treeAt>).tile;
+              s = woods[i] = treeAt(x, y, s.x, s.y, pic);
+            }
+          }
+      }
+  }
+}
+
 /**
  * The maze as a world: the ground's kinds (0 the forest's floor, 1 the path, 2 the goal, 3 ice), the snowbanks and fences standing on the
  * path, and a tree on every woods tile within `DUNGEON_TOKENS.woods` of a path (deeper ones would be hidden by nearer trees and the fog,
@@ -180,6 +258,8 @@ export function worldOf(p: Place, trees = true): WorldData {
   const d = p.d + 2 * OY;
   const kind = new Uint8Array(w * d);
   const sprites: Sprite[] = [];
+  /** The forest's tree (or drift, or cane) on each of the world's tiles, by the world's row and column. */
+  const woods: (Sprite | undefined)[] = new Array(w * d);
   // (Where the big tree past the goal stands. A goal at a building's door has the building in its place (Santa's workshop), and a place
   // with no goal, the maze before its last stretch opens, has neither.)
   const bigTree = p.goal.length > 0 && !p.workshop;
@@ -205,15 +285,17 @@ export function worldOf(p: Place, trees = true): WorldData {
       const ahead = pathAhead(p, c, r, 4);
       // (A snow drift, or now and then a candy cane, right in front of a path.)
       if (ahead === 1) {
-        sprites.push(h > 0.85 ? sprite(x, y, ART.cane, true) : { ...sprite(x, y + 0.2, ART.snowbank, true), w: 1.1, h: 0.4 });
+        woods[i] = treeAt(x, y, x, y, h > 0.85 ? ART.cane : ART.snowbank);
         continue;
       }
       // (A tree beside a path keeps to its tile, so it never leans over the path; deeper in, the rows are staggered.)
       const near = ahead <= 4 || pathNear(p, c, r, 1) === 1;
       const jx = x + (hash(r, c) - 0.5) * (near ? 0.1 : 0.4);
       const jy = y + (h - 0.5) * (near ? 0.1 : 0.35);
-      sprites.push(sprite(jx, jy, treeOf(ahead, h), true));
+      woods[i] = treeAt(x, y, jx, jy, treeOf(ahead, h));
     }
+  if (trees) clearNear(p, woods, w);
+  for (const t of woods) if (t) sprites.push(t);
   if (bigTree) sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
   // (Santa's workshop: one picture standing on its tiles' middle, a little bigger than its pixels so it reads past the fog's start.)
   if (p.workshop) sprites.push({ ...sprite(p.workshop.c + OX, p.workshop.r + OY + 0.3, ART.workshop, false), w: WORKSHOP_W, h: (WORKSHOP_W * ART.workshop.h) / ART.workshop.w });
