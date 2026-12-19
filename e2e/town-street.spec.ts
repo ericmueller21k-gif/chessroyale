@@ -123,7 +123,10 @@ test("walking down Fountain Street to Ginger Igloo's door: a tap on it walks you
   const errors = watchErrors(page);
   await openStreet(page);
   await page.waitForTimeout(600);
-  // Where you walk: every square the canvas says you're on, noted in the page as it changes (a slow frame can't skip one between reads).
+  // Where you walk: every square the canvas says you're on, noted in the page as it changes. (data-you is written as a frame is drawn: at
+  // the walk's 90 ms a step, a runner drawing a frame every 300 ms can step over the street's few squares between two frames, so the walk
+  // goes at 450 ms a step, `__townPace`, Dec 19.)
+  await page.evaluate(() => (window as unknown as { __townPace: (ms: number | null) => void }).__townPace(450));
   await canvas(page).evaluate((cv) => {
     const w = window as unknown as { __seen: string[] };
     w.__seen = [cv.dataset.you!];

@@ -421,8 +421,11 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
   const [greyed] = useState(() => vibrationGreyed(hapticWay()));
   const canVibrate = greyed === null;
   const u = profile?.user;
+  // (Tests: `data-settled` once the account's answers are in (its profile, or why it failed; none to wait for with accounts off), so the
+  // sections that wait on them are drawn: e2e/languages.spec.ts measures the page then, Dec 19.)
+  const settled = !!config && (!config.accounts || !!profile || !!failed);
   return (
-    <div class="fd-page fd-settings">
+    <div class="fd-page fd-settings" data-settled={settled ? "1" : undefined}>
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
         <h1>{t("settings.title")}</h1>
