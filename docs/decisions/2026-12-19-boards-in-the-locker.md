@@ -13,6 +13,6 @@ sells Peppermint, Snow and Cranberry, in the same lights, once you've beaten San
 - They cost a basic board's price and never trade, like every keeper's board.
 - Beating Santa means the account's Claus Crate was granted (`clausCrateWon`), so no new table. A held win unlocks them once released; an
   admin's test win never does. The profile sends one boolean, `beatSanta`.
-- The line names the dungeon: "Complete the Holiday Dungeon to unlock". Those rows are set tighter to keep every row's height.
-- The Claus Crate's odds: Sleigh 10, Santa's Board 5, Mythic 20, Legendary 65. The board's 5 comes out of the Legendary share (was 70).
+- The line names the dungeon: "Complete the Holiday Dungeon to unlock".
+- The Claus Crate's odds: the board's 5% comes out of the Legendary share (70 → 65).
 - Trade holds limit a farm of accounts pooling Santa's Boards.
