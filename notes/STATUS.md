@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:02Z Dec 19
+- Balance sim done (helper session_01JuCWRstS5hjY2WxFH3koRD): PR #1552 opened, targeted lane, subscribed. Findings: tokens can't run out today (the stuck roll ends on the free king), so two new settings, both off (stuck held, outOfTokens over); Holly at Maia 1200 caps a 1200 player near 60% (at 900, 88%); recommended start 22/6/6/7/3 on the switch-on line, to flip together with the match rewards. Asked Eric: Holly to 900, and the careless target.
+
 ## 04:23Z Dec 19
 - #1550 merged (ee2671c7, PR checks 44/0/0). Playtest-2 helper archived.
 - Main e2e on fb2398d56 (#1549) passed.
