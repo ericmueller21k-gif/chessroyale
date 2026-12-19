@@ -253,7 +253,9 @@ test("the token maze: on your ride, its idle standing and its move cycling as yo
   const running = figureFor(page, 600);
   await page.mouse.click(at.x, at.y);
   const ran = (await running).filter((f) => f.anim === "move");
-  expect(ran.length, "frames drawn mid-walk").toBeGreaterThan(5);
+  // (How many frames a runner draws in the walk's half second depends on its GPU (CI's software one drew 4 on a computer's window); what
+  // matters is that the frames drawn mid-walk are the ride's move frames and that they change.)
+  expect(ran.length, "frames drawn mid-walk").toBeGreaterThanOrEqual(2);
   expect(ran.every((f) => f.pic === "ride" && f.view === 1)).toBe(true);
   expect(new Set(ran.map((f) => f.frame)).size, "its move's frames cycle").toBeGreaterThan(1);
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
