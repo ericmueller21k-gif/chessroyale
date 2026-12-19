@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 12:47Z
+- #1565 (main's red fix) merged → b073f98c. PR e2e 150/0/0. Helper archived. Watch main's run on b073f98c (should be green, 0 flaky).
+
 ## 2026-12-19 12:36Z
 - #1565 (main's red fix: Settings data-settled waits for friends list; crowd-play settle waits after the frame) opened, subscribed. Merge on green 0 flaky. Helper session_01JuCWRtRQAWgCjaWqxJ8A7i idle for fixes.
 - Delta re-reviewer session_01JuCWRuWgw6S1SKkvqU8yKg (Opus xhigh) on #1542 de400faf5 / #1560 8f0915c31.
