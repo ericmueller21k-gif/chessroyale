@@ -26,6 +26,7 @@ import { Hud } from "./Hud.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots } from "../components/BossDock.tsx";
+import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
 import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats } from "../components/BossCharacter.tsx";
@@ -37,6 +38,7 @@ import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { Timed } from "../components/Timed.tsx";
 
 /** The Crowd's boss final as it starts: how many face the boss (crowdFinalists: the top 4), as a word. */
 const NUMBER_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -186,13 +188,13 @@ export function BossLevel({ boss }: { boss: BossView }) {
   const since = levelSince(`${boss.name}:${boss.startMove}`, mark);
   return (
     // (Its own element for each direction, and each new level up: a lift or a slash plays as it begins, then stays as a color.)
-    <span key={mark} class={`boss-level${dir ? ` lv-${dir}` : ""}${dir === "up" && boss.powers?.fullMoon ? " lv-aura" : ""}`} data-level={lv ?? "unknown"} style={dir ? { animationDelay: `${since - Date.now()}ms` } : undefined}>
+    <Timed key={mark} class={`boss-level${dir ? ` lv-${dir}` : ""}${dir === "up" && boss.powers?.fullMoon ? " lv-aura" : ""}`} data-level={lv === null ? "unknown" : String(lv)} at={dir ? since : null}>
       <span class="lv-text" aria-hidden="true">
         LVL {lv ?? "???"}
       </span>
       {dir && <i class="lv-mark" aria-hidden="true" />}
       <span class="lv-sr">{lv === null ? "Level unknown" : `Level ${lv}`}</span>
-    </span>
+    </Timed>
   );
 }
 
@@ -283,6 +285,10 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
     return pawnBack ? withPiece(f, snack!, { color: boss.crowdSide, type: "p" }) : f;
   }, [intro, plies, boss.board.fen, pawnBack, inAir]);
   const introLast = intro ? (plies > 0 ? history[plies - 1]! : null) : boss.board.lastMove;
+  // (Santa's two hats are on their pawns through his whole intro, each following its pawn through the replay: they were first drawn
+  // as play began, and popped onto bare pawns. dungeon/holiday/SantaHats.tsx. Built again only when a hatted pawn moves.)
+  const hatter = intro ? partOf(boss, "santa") : null;
+  const introHats = useMemo(() => santaIntroDecor(hatter, history, plies), [!!hatter, plies, hatter?.powers?.santa?.naughty, hatter?.powers?.santa?.nice]);
   const showCard = intro && !loading && t < tl.replayAt;
   // The Hidden Boss: the God King's own opening line for this fight (Eric's "I sense a tremendous power within this
   // foe.") as "START!" comes, while nothing else is being said, so it's always heard; it's his intro, so the first move
@@ -596,7 +602,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         <div class={`board-row${fun.spin === "half" ? " pw-flipping" : fun.spin ? ` pw-turning-${fun.spin}` : ""}`}>
           {bossSide}
           <EvalBar fen={evalFen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
-          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? undefined : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!stack || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
+          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? introHats : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!stack || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
             {/* (A floor of several: every boss's marks, each from his own part of the view with his own moments: audit 2, finding 1.) */}
             {!intro && partsOf(boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} moments={sideOf(boss) ? moments.filter((m) => !m.boss || m.boss === b.id) : moments} now={now} fen={boardFen} />)}
             {!intro && <ItemBoard boss={boss} orientation={orientation} moments={moments} now={now} />}

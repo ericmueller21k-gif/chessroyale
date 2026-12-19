@@ -10,6 +10,7 @@ import { squareXY } from "./GodKing.tsx";
 import { Cast, Flight, PIECE_WORD, onSquare, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { CRITICAL } from "../speech.tsx";
 import type { PieceDecor } from "../board/types.ts";
+import { Timed, useStartDelay } from "./Timed.tsx";
 
 /**
  * Grex's fire on screen (the characters' sprites): the tiles in their stages on one canvas, each with a small
@@ -226,6 +227,7 @@ export function prewarmGrex(name: string): void {
 
 function CandleShot({ i, since }: { i: number; since: number }) {
   const { left, top, deg, reach } = candleShotPath(i);
+  const delay = useStartDelay(since);
   const a = (deg * Math.PI) / 180;
   // (Its box is two squares; its rocket's head is near the top middle, 30% down.)
   const style: Record<string, string> = {
@@ -235,7 +237,7 @@ function CandleShot({ i, since }: { i: number; since: number }) {
     "--sx": `${Math.sin(a) * reach}%`,
     "--sy": `${-Math.cos(a) * reach}%`,
     animationDuration: `${CANDLE.shotMs}ms`,
-    animationDelay: `${since - Date.now()}ms`,
+    animationDelay: `${delay}ms`,
   };
   return (
     <span class="pw-shot" style={style}>
@@ -247,12 +249,13 @@ function CandleShot({ i, since }: { i: number; since: number }) {
 /** A fireball (`fireballFall`) falling from above the board onto its square, moved with a transform. */
 function Fireball({ square, orientation, since }: { square: string; orientation: "white" | "black"; since: number }) {
   const { x, y } = squareXY(square, orientation);
+  const delay = useStartDelay(since);
   const style: Record<string, string> = {
     left: `${(x - 50) / 8}%`,
     top: `${(y - 50) / 8}%`,
     "--fy": `${-(y + 120)}%`,
     animationDuration: `${FIREBALL.fallMs}ms`,
-    animationDelay: `${since - Date.now()}ms`,
+    animationDelay: `${delay}ms`,
   };
   return (
     <span class="pw-fireball" style={style}>
@@ -339,7 +342,7 @@ function fireproofMoment({ boss, moment, now, t, orientation }: MomentProps) {
   return (
     <div class="power-moment pm-fireproof">
       <Cast boss={boss.name} anim="smug" since={moment.at} now={now} runKey={`${moment.key}:smug`} />
-      {moment.square && t < 1800 && <span class="pw-fireproof" style={{ ...onSquare(moment.square, orientation), animationDelay: `${-t}ms` }} data-square={moment.square} />}
+      {moment.square && t < 1800 && <Timed class="pw-fireproof" at={moment.at} style={onSquare(moment.square, orientation)} data-square={moment.square} />}
     </div>
   );
 }

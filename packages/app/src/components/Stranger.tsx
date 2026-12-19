@@ -22,6 +22,7 @@ import { Flight, PIECE_WORD, SoundAt, hash, onComputer, onSquare, type BossUi, t
 import { STORM_SHORT } from "../refused.ts";
 import { CRITICAL } from "../speech.tsx";
 import { notTwice } from "../characters/said.ts";
+import { Timed } from "./Timed.tsx";
 
 /**
  * The Stranger's powers on screen (his rules: packages/chess/src/bosses/stranger.ts). Reused, not new (Eric, Oct 14: simple beats
@@ -41,7 +42,7 @@ function strikeMoment({ boss, moment, t, orientation, banner, cast }: MomentProp
       {banner("FROSTFIRE!", piece ? `Your ${PIECE_WORD[piece.type]} is frozen, then its square burns` : undefined, "cold", FREEZE.boltAt)}
       {cast("frostfire", FREEZE.boltAt)}
       {moment.square && t >= FREEZE.boltAt && t < FREEZE.iceAt && <Flight name="iceBolt" square={moment.square} orientation={orientation} since={moment.at + FREEZE.boltAt} ms={FREEZE.iceAt - FREEZE.boltAt} aim />}
-      {moment.square && t >= FREEZE.iceAt - 60 && t < FREEZE.iceAt + 900 && <span class="pw-frost" style={{ ...onSquare(moment.square, orientation), animationDelay: `${FREEZE.iceAt - 60 - t}ms` }} />}
+      {moment.square && t >= FREEZE.iceAt - 60 && t < FREEZE.iceAt + 900 && <Timed class="pw-frost" at={moment.at + FREEZE.iceAt - 60} style={onSquare(moment.square, orientation)} />}
     </div>
   );
 }
@@ -974,7 +975,7 @@ function stormIceMoment({ moment, t, orientation }: MomentProps) {
     <div class="power-moment pm-stay pm-storm-ice">
       {(moment.squares ?? []).map((sq, i) => {
         const at = 200 + i * ICE_STEP;
-        return t >= at - 60 && t < at + 900 ? <span key={sq} class="pw-frost" style={{ ...onSquare(sq, orientation), animationDelay: `${at - 60 - t}ms` }} /> : null;
+        return t >= at - 60 && t < at + 900 ? <Timed key={sq} class="pw-frost" at={moment.at + at - 60} style={onSquare(sq, orientation)} /> : null;
       })}
     </div>
   );

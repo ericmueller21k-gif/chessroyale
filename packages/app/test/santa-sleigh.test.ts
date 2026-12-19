@@ -4,10 +4,11 @@ import { BOSS_BANNER } from "@chessroyale/core";
 import { POWER_FX, SLEIGH_RIDE, START_FEN, withPiece, withoutPiece } from "@chessroyale/chess";
 import { bossKit } from "../src/characters/kits.ts";
 import { SANTA } from "../src/characters/santa.ts";
+import { renderFrame } from "../src/characters/sprite.ts";
 import { bossMomentKinds, bossUi, momentLineAt, ownKind } from "../src/components/BossPowers.tsx";
 import type { Moment } from "../src/components/PowerParts.tsx";
 import { santaDecor } from "../src/dungeon/holiday/SantaHats.tsx";
-import { RIDE_LEGS, RIG_W, SANTA_UI, hatsDuringRide, hatsShown, legAt, rideBoard, riderAt, ridersOf, rigX, seatOnBoard, stageOf } from "../src/dungeon/holiday/SantaSleigh.tsx";
+import { RIDE_LEGS, RIG_W, SANTA_UI, hatsDuringRide, hatsShown, legAt, rideBoard, riderAt, ridersOf, rigX, seatInAir, seatOnBoard, stageOf } from "../src/dungeon/holiday/SantaSleigh.tsx";
 import { TEAM } from "../src/dungeon/holiday/santa-reindeer.ts";
 import { REINS, RIG, SLEIGH } from "../src/dungeon/holiday/santa-sleigh-art.ts";
 import type { BossView } from "../src/game.ts";
@@ -317,9 +318,80 @@ describe("his kit for the ride", () => {
     expect(SANTA_UI.moments.sleigh.lineAt).toBe(R.boardAt);
   });
 
-  it("the dock says what happened, in a whole sentence: his riders moved, or nobody rode", () => {
-    expect(SANTA_UI.moments.sleigh.dock({ kind: "sleigh" })).toBe("His riders get off on new squares.");
-    expect(SANTA_UI.moments.sleigh.dock({ kind: "sleigh", empty: true })).toBe("Nobody rode his sleigh this time.");
+  it("the dock says what happened, in a whole sentence short enough for its one line on a phone: his riders moved, or nobody rode", () => {
+    // (Before: "His riders get off on new squares." and "Nobody rode his sleigh this time.", cut off beside his name at 390 px: the
+    // director's browser check, Dec 19. Their width in the real dock: e2e/santa.spec.ts.)
+    const lines = [SANTA_UI.moments.sleigh.dock({ kind: "sleigh" }), SANTA_UI.moments.sleigh.dock({ kind: "sleigh", empty: true })];
+    expect(lines).toEqual(["His riders moved.", "Nobody rode."]);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(17);
     expect(SANTA_UI.ultimate).toEqual({ name: "the Ultimate Sleigh Ride", when: "After your move" });
+  });
+});
+
+describe("the sleigh's near side hides what sits behind it (the director's browser check, Dec 19)", () => {
+  const alpha = (r: { w: number; h: number; data: Uint8ClampedArray }, x: number, y: number) => (x < 0 || y < 0 || x >= r.w || y >= r.h ? 0 : r.data[(y * r.w + x) * 4 + 3]!);
+  const front = renderFrame(SLEIGH, SLEIGH.anims.front!.frames[0]!);
+  /** The near side's top edge at a column of the rig (a row of the rig), or -1 where it has none. */
+  const rimAt = (x: number) => {
+    for (let y = 0; y < front.h; y++) if (alpha(front, x - RIG.sleigh[0], y) > 0) return y + RIG.sleigh[1];
+    return -1;
+  };
+
+  it("Santa settles into his seat from so little above it that his round bottom never clears the rim, and never past it", () => {
+    // (Before: from 38% of his height above, with a spring. His pose at the reins has no legs, and showed so over the rim.)
+    const board = css.match(/@keyframes ss-board \{\s*from \{\s*transform: translateY\(-([\d.]+)%\);/);
+    expect(board).not.toBeNull();
+    const ease = css.match(/\.ss-rig > \.ss-santa \{\s*animation: ss-board (\d+)ms cubic-bezier\(([\d., -]+)\) 1 both;/);
+    expect(ease).not.toBeNull();
+    // (No spring: the curve stays between its start and its end.)
+    const [, y1, , y2] = ease![2]!.split(",").map(Number) as [number, number, number, number];
+    expect(y1).toBeGreaterThanOrEqual(0);
+    expect(y1).toBeLessThanOrEqual(1);
+    expect(y2).toBeGreaterThanOrEqual(0);
+    expect(y2).toBeLessThanOrEqual(1);
+    for (const f of SANTA.anims.drive!.frames) {
+      const pose = renderFrame(SANTA, f);
+      const rise = (Number(board![1]) / 100) * pose.h;
+      const x0 = RIG.santa[0] - SANTA.foot[0];
+      const y0 = RIG.santa[1] - SANTA.foot[1];
+      const lows: { x: number; low: number }[] = [];
+      for (let x = 0; x < pose.w; x++) for (let y = pose.h - 1; y >= 0; y--) if (alpha(pose, x, y) > 0 && (lows.push({ x: x0 + x, low: y0 + y }), true)) break;
+      // His round bottom: the columns whose lowest drawn row is within a few rows of his lowest of all.
+      const lowest = Math.max(...lows.map((l) => l.low));
+      const bottom = lows.filter((l) => l.low >= lowest - 4);
+      expect(bottom.length).toBeGreaterThan(20);
+      // Seated, it's well behind the near side. At the top of his settle it still is, in every column of it.
+      for (const b of bottom) {
+        expect(rimAt(b.x), `column ${b.x}`).toBeGreaterThan(0);
+        expect(b.low - rise, `column ${b.x}`).toBeGreaterThan(rimAt(b.x) + 4);
+      }
+      // (From 38% above, as it was, it would have cleared the rim by a long way.)
+      expect(lowest - 0.38 * pose.h).toBeLessThan(RIG.rim);
+    }
+  });
+
+  it("a rider's hop meets its seat standing on the rim, so the foot the near side hides is never drawn over it", () => {
+    // (Before: a drop started at the seat itself, and its first frame drew the whole piece over the near side.)
+    for (const i of [0, 1, 2]) {
+      const [sx, sy] = RIG.seat(i);
+      // The rim over this seat where it runs level (its curl at the back rises above that) is RIG.rim, to a pixel.
+      const rims = Array.from({ length: RIG.perSquare }, (_, c) => rimAt(sx + c)).filter((r) => r >= 0);
+      expect(rims.length).toBe(RIG.perSquare);
+      expect(Math.abs(Math.max(...rims) - RIG.rim), `seat ${i}`).toBeLessThanOrEqual(1);
+      expect(RIG.sunk(i)).toBe(sy + RIG.perSquare - RIG.rim);
+      expect(RIG.sunk(i)).toBeGreaterThan(0);
+      expect(RIG.sunk(i)).toBeLessThan(RIG.perSquare / 4);
+      for (const row of [0, 1] as const) {
+        const seat = seatOnBoard(i, 10, row);
+        const air = seatInAir(i, 10, row);
+        expect(air.x).toBe(seat.x);
+        // (A square is an eighth of the board, RIG.perSquare of the rig's pixels.)
+        expect(seat.y - air.y).toBeCloseTo((RIG.sunk(i) * 12.5) / RIG.perSquare, 6);
+      }
+    }
+    expect(src).toMatch(/how="hop" at=\{moment\.at \+ r\.hopAt\} ms=\{R\.hopMs\} from=\{onSquare\(r\.from\)\} to=\{seatInAir\(r\.seat, stop\.x1, 0\)\}/);
+    expect(src).toMatch(/how="drop" at=\{moment\.at \+ r\.dropAt\} ms=\{R\.dropMs\} from=\{seatInAir\(r\.seat, rigX\(glide, r\.dropAt\), 1\)\} to=\{onSquare\(r\.to\)\}/);
+    // (Nothing new is animated for it: the flyer's own two animations, as before.)
+    expect(css).toMatch(/\.hb-pieces piece\.ss-flyer \{\s*z-index: 3;\s*animation-name: ss-fly, ss-arc;/);
   });
 });

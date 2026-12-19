@@ -99,6 +99,16 @@ export function seatOnBoard(i: number, x: number, row: 0 | 1): { x: number; y: n
   return { x: x + sx * P, y: GROUND_Y[row] - RIG.ground * P + sy * P };
 }
 
+/**
+ * Where a rider's hop meets its seat: the seat's box lifted until its foot stands on the near side's rim (RIG.sunk). A rider in the air
+ * is drawn over the whole rig, and a seated one behind its near side, which hides its foot. Met at the seat itself, a drop's first
+ * frame drew that foot over the near side (the director's browser check, Dec 19). Nothing new is animated for it.
+ */
+export function seatInAir(i: number, x: number, row: 0 | 1): { x: number; y: number } {
+  const at = seatOnBoard(i, x, row);
+  return { x: at.x, y: at.y - RIG.sunk(i) * P };
+}
+
 // ---------------- Who rides, and when ----------------
 
 /** A rider's beats (ms into the moment): it leaves its square at `hopAt`, sits from `seatAt`, leaves its seat at `dropAt`, stands on its new square from `landAt`. */
@@ -274,8 +284,8 @@ export function SleighRide({ boss, moment, now, orientation }: { boss: BossView;
         )}
         {riders.map((r) => {
           const at = riderAt(r, t);
-          if (at === "hop") return <Flyer key={`hop-${r.seat}`} how="hop" at={moment.at + r.hopAt} ms={R.hopMs} from={onSquare(r.from)} to={seatOnBoard(r.seat, stop.x1, 0)} cls={cls(r)}>{hat(r)}</Flyer>;
-          if (at === "drop") return <Flyer key={`drop-${r.seat}`} how="drop" at={moment.at + r.dropAt} ms={R.dropMs} from={seatOnBoard(r.seat, rigX(glide, r.dropAt), 1)} to={onSquare(r.to)} cls={cls(r)}>{hat(r)}</Flyer>;
+          if (at === "hop") return <Flyer key={`hop-${r.seat}`} how="hop" at={moment.at + r.hopAt} ms={R.hopMs} from={onSquare(r.from)} to={seatInAir(r.seat, stop.x1, 0)} cls={cls(r)}>{hat(r)}</Flyer>;
+          if (at === "drop") return <Flyer key={`drop-${r.seat}`} how="drop" at={moment.at + r.dropAt} ms={R.dropMs} from={seatInAir(r.seat, rigX(glide, r.dropAt), 1)} to={onSquare(r.to)} cls={cls(r)}>{hat(r)}</Flyer>;
           return null;
         })}
       </div>
@@ -320,7 +330,8 @@ export const SANTA_UI = {
       order: 3,
       kit: "ultimate",
       lineAt: R.boardAt,
-      dock: (m) => (m.empty ? "Nobody rode his sleigh this time." : "His riders get off on new squares."),
+      // (Short enough for the dock's one line beside his name on a phone: "His riders get off on new squares." was cut at 390 px.)
+      dock: (m) => (m.empty ? "Nobody rode." : "His riders moved."),
       own: (boss) => !!boss.powers?.ride && boss.powers.ride.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "sleigh"),
       view: sleighMoment,
     },
