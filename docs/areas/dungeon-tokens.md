@@ -48,6 +48,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
   present, a capital letter a minion. Dead ends hold a present, nothing, or a trap. The way to the goal passes all four minions and the
   golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
+  Holly stays at Maia 1200 (Eric, Dec 19). The Snowman's planned side quest (a wall he rattles, broken with one of each token; a
+  3-minute match with his own powers and fair-play checks) is in `docs/decisions/2026-12-19-holly-and-the-snowman.md`.
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
   extra life (a heart, greyed once used). Tap
   a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
