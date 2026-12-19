@@ -27,6 +27,46 @@ async function move(page: Page, piece: string, c: number, r: number) {
  * pays by the pixel, layer on layer; an alpha-tested pixel is shaded however deep it lies. Main before the fix: 5.6 screens, all
  * alpha-tested, at the start on the phone (6.8 on the computer); since: about 2, under 1 of it alpha-tested.
  */
+/** The color at (x, y) on the page (CSS px), read from a screenshot of that pixel. */
+async function pixel(page: Page, x: number, y: number): Promise<[number, number, number]> {
+  const png = (await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } })).toString("base64");
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, 1, 1).data;
+    return [d[0]!, d[1]!, d[2]!] as [number, number, number];
+  }, png);
+}
+/** Tile (c, r)'s middle on the page, and a point `k` of the way from it to its corner toward (c + 1, r + 1). */
+const tileAt = (page: Page, c: number, r: number, k = 0) =>
+  page.evaluate(
+    ([c, r, k]) => {
+      const a = (window as any).__dungeonTile(c, r);
+      const b = (window as any).__dungeonTile(c + 1, r + 1);
+      return { x: a.x + ((b.x - a.x) / 2) * k, y: a.y + ((b.y - a.y) / 2) * k };
+    },
+    [c, r, k] as const,
+  );
+/** Your figure as each frame drew it for `ms` (the maze's `figure`: pawn, dressed or ride; idle or move; its frame, view and lift). */
+const figureFor = (page: Page, ms: number) =>
+  page.evaluate(
+    (ms) =>
+      new Promise<{ pic: string; anim: string; frame: number; view: number; flip: boolean; h: number; z: number }[]>((done) => {
+        const out: any[] = [];
+        const t0 = performance.now();
+        const tick = () => {
+          out.push((window as any).__dungeonTokens().figure);
+          if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+          else done(out);
+        };
+        requestAnimationFrame(tick);
+      }),
+    ms,
+  );
+
 async function fillWithin(page: Page, view: string) {
   const f = await page.evaluate(() => (window as any).__dungeonFill() as { tested: number; solid: number });
   expect(f.tested + f.solid, `${view}: the forest's overdraw (screens)`).toBeLessThan(2.8);
@@ -35,6 +75,8 @@ async function fillWithin(page: Page, view: string) {
 
 test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
   test.setTimeout(120_000);
+  // (The music's log: the maze's theme carried through Jingle's fight and back, Eric Dec 19.)
+  await page.addInitScript(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
   await page.goto("/dungeon-tokens");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
@@ -55,9 +97,21 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   await page.locator('[data-piece="rook"]').click();
   await expect(page.locator('[data-piece="rook"]')).toHaveAttribute("aria-pressed", "true");
   expect(key((await state(page)).glow)).toEqual(key([2, 3, 4, 5, 6, 7].map((r) => ({ c: 10, r }))));
+  // (A glowing tile reads as the whole square lit, Eric Dec 19: "they need to look like they occupy the square": its middle and a point
+  // most of the way to its corner both turn gold over the path's tan, its blue well down, against the same spots unlit.)
+  await page.waitForTimeout(600);
+  const spots = [await tileAt(page, 10, 3), await tileAt(page, 10, 3, 0.7)];
+  const lit = await Promise.all(spots.map((p) => pixel(page, p.x, p.y)));
   // Tapped again, the token goes back and nothing glows.
   await page.locator('[data-piece="rook"]').click();
   expect((await state(page)).glow).toEqual([]);
+  await page.waitForTimeout(800);
+  const spots2 = [await tileAt(page, 10, 3), await tileAt(page, 10, 3, 0.7)];
+  const unlit = await Promise.all(spots2.map((p) => pixel(page, p.x, p.y)));
+  lit.forEach((c, i) => {
+    expect(c[2], `the lit tile's blue at spot ${i} (lit ${c}, unlit ${unlit[i]})`).toBeLessThan(unlit[i]![2] - 30);
+    expect(c[0], `the lit tile's red at spot ${i}`).toBeGreaterThan(c[2] + 100);
+  });
   // (The camera looks down the path, Dec 18: the queen's tiles up the corridor are all on screen, above the tray, and a thumb's height
   // apart at the far end, so each can be tapped.)
   await page.locator('[data-piece="queen"]').click();
@@ -76,7 +130,18 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
 
   const map = () => page.evaluate(() => (window as any).__dungeonMap() as { paints: number; tiles: number });
   const before = await map();
-  await move(page, "rook", 10, 6);
+  // (Your figure runs as in the town, Eric Dec 19: a guest's plain pawn at the town's size, hopping a tile's hobble as it walks, still once
+  // it stands.)
+  await page.locator('[data-piece="rook"]').click();
+  await page.waitForTimeout(300);
+  const to = await page.evaluate(() => (window as any).__dungeonTile(10, 6));
+  const running = figureFor(page, 600);
+  await page.mouse.click(to.x, to.y);
+  const ran = await running;
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  expect(ran.some((f) => f.anim === "move" && f.z > 0.05), "a hop mid-step").toBe(true);
+  expect(ran.every((f) => f.pic === "pawn" && Math.abs(f.h - 1.45) < 0.01)).toBe(true);
+  expect((await state(page)).figure).toMatchObject({ anim: "idle", z: 0 });
   expect((await state(page)).you).toEqual({ c: 10, r: 6 });
   await fillWithin(page, "the first room");
   // (Unlimited for now: the token shows ∞ and stays.)
@@ -103,6 +168,8 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   await expect(card).toBeVisible();
 
   // The fight: a solo boss battle. Resigned, it's a loss: the extra life is spent, and you're back where the move started, token back.
+  const music = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(room|roomEnd|hold|carry|back|start|end)\b/.test(l)));
+  await expect.poll(music, { timeout: 15_000 }).toEqual(["music:room:dungeon-holiday"]);
   await card.getByRole("button", { name: "Fight" }).click();
   // (Jingle is a gingerbread man, so the match is against the Gingerbread Man himself, at Jingle's strength.)
   await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
@@ -115,9 +182,35 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   if (await back.isVisible()) await back.click();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  // (The maze's theme played on into the fight, through it and back, never ended or started again: Eric, Dec 19, "keep the music running
+  // for the dungeon".)
+  await expect.poll(music, { timeout: 5000 }).toEqual(["music:room:dungeon-holiday", "music:hold:dungeon-holiday", "music:carry:room:dungeon-holiday", "music:back:room:dungeon-holiday"]);
+  await page.waitForTimeout(500);
+  expect(await music()).toHaveLength(4);
   const after2 = await state(page);
   expect(after2).toMatchObject({ you: { c: 17, r: 6 }, fight: null, beaten: [], lives: 0 });
   expect(after2.tokens.queen).toBeNull();
   await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time");
   await expect(page.getByRole("img", { name: "Extra life used" })).toBeVisible();
+});
+
+test("the token maze: on your ride, its idle standing and its move cycling as you walk, seen from behind going up the path", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/dungeon-tokens?ride=riding-chirp");
+  await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect.poll(async () => (await state(page)).figure?.pic, { timeout: 20_000 }).toBe("ride");
+  expect((await state(page)).figure).toMatchObject({ anim: "idle", view: 1 });
+  await page.locator('[data-piece="rook"]').click();
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(10, 5));
+  const running = figureFor(page, 600);
+  await page.mouse.click(at.x, at.y);
+  const ran = (await running).filter((f) => f.anim === "move");
+  expect(ran.length, "frames drawn mid-walk").toBeGreaterThan(5);
+  expect(ran.every((f) => f.pic === "ride" && f.view === 1)).toBe(true);
+  expect(new Set(ran.map((f) => f.frame)).size, "its move's frames cycle").toBeGreaterThan(1);
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  await expect.poll(async () => (await state(page)).figure.anim).toBe("idle");
 });

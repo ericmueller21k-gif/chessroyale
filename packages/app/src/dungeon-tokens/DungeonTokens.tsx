@@ -214,6 +214,9 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       world.draw(now, sceneAt(now));
       ours[frames++ % FRAMES] = performance.now() - t0;
     };
+    // (Your figure as the town draws you, made meanwhile: the plain pawn stands in until it's ready. Its share of your rider given back
+    // as the maze goes.)
+    const figure = import("../town/you-figure.ts").then((m) => m.yourFigure());
     void import("./world.ts")
       .then((m) => m.TokenWorld.start(cv, P, !testParams().has("notrees")))
       .then((w) => {
@@ -222,6 +225,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         fit();
         setReady(true);
         raf = requestAnimationFrame(frame);
+        void figure.then((y) => y.ready).then((y) => alive && w.dress(y), () => undefined);
       })
       .catch(() => alive && setFailed(true));
     addEventListener("resize", fit);
@@ -229,6 +233,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       alive = false;
       cancelAnimationFrame(raf);
       removeEventListener("resize", fit);
+      void figure.then((y) => y.done(), () => undefined);
       world?.dispose();
       worldRef.current = null;
     };
@@ -239,7 +244,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
    * and its slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a waiting
    * minion's spot only when a fight starts.
    */
-  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })) });
+  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0, step: false, t: 0, dc: 0, dr: 1 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })) });
   const sightKey = useRef<string | null>(null);
   const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
   const sceneAt = (now: number): Scene => {
@@ -251,6 +256,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     you.x = here.c;
     you.y = here.r;
     you.z = 0;
+    you.step = false;
+    you.t = 0;
     const a = anim.current;
     const f = DUNGEON_TOKENS;
     let wid: string | null = null;
@@ -269,6 +276,11 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       const u = Math.min(1, pos - i);
       you.x = prev.c + (to.c - prev.c) * u;
       you.y = prev.r + (to.r - prev.r) * u;
+      // (Your figure's step through this tile, and the way it walks: the town's run, one cycle a tile.)
+      you.step = pos < a.tiles.length;
+      you.t = u;
+      you.dc = to.c - prev.c;
+      you.dr = to.r - prev.r;
       if (pos >= a.tiles.length) arrive(a, now);
     } else if (a?.kind === "spot") {
       wid = a.minion.id;
@@ -432,12 +444,12 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     setStage("idle");
   };
 
-  // (Tests: the run, the glowing tiles, where a tile is on the page, the minimap's paints, the forest's overdraw and the draws, and our part of the last frames.)
+  // (Tests: the run, your figure as last drawn (`figure`: pawn, dressed or ride; idle or move; its frame and view), the glowing tiles, where a tile is on the page, the minimap's paints, the forest's overdraw and the draws, and our part of the last frames.)
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length };
+      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);

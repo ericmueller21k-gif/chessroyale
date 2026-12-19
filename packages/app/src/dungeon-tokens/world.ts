@@ -12,6 +12,7 @@ import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
+import type { YouFigure } from "../town/you-figure.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
 import { Kind, isGoal, kindAt, type Place, type Tile } from "./rules.ts";
@@ -237,7 +238,11 @@ export function drawnOf(world: WorldData, page: HTMLCanvasElement): WorldData {
 
 /** What stands where this frame (tile coordinates; fractions mid-move). */
 export interface Scene {
-  you: { x: number; y: number; z: number };
+  /**
+   * You: where you stand (`z` lifted off the ground), `step` while you walk and `t` how far through the tile's step (0 to 1, even in
+   * time), and the way you walked last (`dc` columns east, `dr` rows north): your figure is seen from that side, as in the town.
+   */
+  you: { x: number; y: number; z: number; step: boolean; t: number; dc: number; dr: number };
   /** The camera's focus (it follows you). */
   cam: { x: number; y: number };
   glow: readonly Tile[];
@@ -278,6 +283,15 @@ export class TokenWorld {
   private readonly bangLabel: LabelDraw;
   private bang: HTMLCanvasElement;
   private readonly pawn = paintPawn();
+  /** Your figure as the town draws you (town/you-figure.ts): null until it's made (the plain pawn meanwhile). */
+  private you: YouFigure | null = null;
+  /** Its pictures still to go up to the GPU (a few a frame, so no frame waits on them), and whether its rider's have. */
+  private warming: TexImageSource[] = [];
+  private riderUp = false;
+  /** The way you face across the screen (1 right, -1 left), kept while you walk up or down it, as in the town (engine3d.ts `faceOf`). */
+  private facing: 1 | -1 = 1;
+  /** (Tests, `__dungeonTokens`) Your figure as the last frame drew it. */
+  readonly youShown = { pic: "pawn" as "pawn" | "dressed" | "ride", anim: "idle" as "idle" | "move", frame: 0, view: 1, flip: false, h: 0, z: 0 };
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly gp = { x: 0, y: 0 };
   private last = 0;
@@ -528,19 +542,109 @@ export class TokenWorld {
       f.v1 = (pic.y + pic.h) / ART_H;
       e.figure(f);
     });
-    // Your pawn.
-    f.x = sc.you.x + OX;
-    f.y = sc.you.y + OY;
-    f.z = sc.you.z;
-    f.w = f.h = PAWN_SQ;
-    f.ax = 0.5;
-    f.ay = PAWN_FOOT;
-    f.img = this.pawn;
+    this.drawYou(now, sc.you);
+    e.draw(dt);
+  }
+
+  /** Your figure (town/you-figure.ts), made: its pictures go up to the GPU over the next frames, and it's drawn from the frame they're there. */
+  dress(y: YouFigure): void {
+    this.you = y;
+    this.riderUp = false;
+    this.warming = [y.plain, ...(y.art ? [y.art.img, ...(y.art.loop?.frames ?? [])] : [])];
+  }
+
+  /**
+   * (`draw`) You, as the town draws you (engine3d.ts's people, Eric Dec 19: "the pawn should run the same way they do in the town or if
+   * you have a rider etc, that stays the same"): on your ride, its idle standing and one cycle of its move a tile, lifted by its hop, seen
+   * from the side you walked (its side mirrored going west, its back going north, its front going south); on foot, your dressed pawn (or
+   * the plain one) hopping a tile's hobble, with an item that plays in the town playing. At the town's size (`youSquares`) and with its
+   * two shadows.
+   */
+  private drawYou(now: number, you: Scene["you"]): void {
+    const e = this.engine;
+    const f = this.fig;
+    const fy = this.you;
+    const shown = this.youShown;
+    // (A few pictures a frame up to the GPU; a rider's once its frames are composed.)
+    if (fy?.rider?.ready && !this.riderUp) {
+      this.riderUp = true;
+      this.warming.push(...fy.rider.pictures());
+    }
+    for (let n = 0; n < 3 && this.warming.length; n++) e.warm(this.warming.shift()!);
+    const up = (img: TexImageSource | null | undefined): img is TexImageSource => !!img && e.has(img);
+    if (you.dc) this.facing = you.dc < 0 ? -1 : 1;
+    const view = Math.abs(you.dc) > Math.abs(you.dr) ? 0 : you.dr > 0 ? 1 : 2;
+    const sq = PAWN_SQ;
+    f.x = you.x + OX;
+    f.y = you.y + OY;
     f.u0 = f.v0 = 0;
     f.u1 = f.v1 = 1;
-    e.shadow(f.x, f.y, 0.3, 0.11, 0.3 * (1 - Math.min(0.6, sc.you.z)));
+    f.over = 0;
+    const rd = fy?.rider?.ready && this.riderUp && !this.warming.length ? fy.rider : null;
+    if (rd) {
+      const rv = rd.views[view];
+      const step = you.step ? rv.moveIndex(you.t) : -1;
+      const frame = step >= 0 ? step : rv.idleIndex(now);
+      const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[frame];
+      if (img?.width && up(img)) {
+        f.img = img;
+        f.h = (sq * rv.h) / 100;
+        f.w = (f.h * rv.w) / rv.h;
+        f.ax = rv.footX;
+        f.ay = rv.footY;
+        f.z = you.z + (step >= 0 ? (rv.lift[step]! * sq) / 100 : 0);
+        f.flip = rv.facing === "side" && this.facing < 0;
+        this.shade(rd.shadow, f.w, f.z, false);
+        e.figure(f);
+        Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z });
+        f.flip = false;
+        return;
+      }
+    }
+    // (On foot: dressed once its picture is on the GPU, plain until then.)
+    const art = fy?.art && up(fy.art.img) ? fy.art : null;
+    const pad = art?.pad ?? 0;
+    const k = 1 + 2 * pad;
+    f.img = art?.img ?? (up(fy?.plain) ? fy!.plain : this.pawn);
+    f.z = you.z + (you.step ? Math.sin(Math.PI * you.t) * TOWN_FEEL.youHop : 0);
+    f.w = f.h = sq * k;
+    f.ax = 0.5;
+    f.ay = (pad + PAWN_FOOT) / k;
+    f.flip = this.facing < 0;
+    this.shade(1, sq, f.z, true);
     e.figure(f);
-    e.draw(dt);
+    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z });
+    // (An item that plays in the town: its loop's frame, a patch over the still in the same place.)
+    const patch = art?.loop ? fy!.loop(now) : null;
+    if (art && patch && up(patch)) {
+      const iw = art.img.width;
+      const ih = art.img.height;
+      const lp = art.loop!;
+      const ax = (0.5 * iw - lp.x) / patch.width;
+      f.img = patch;
+      f.w = (f.w * patch.width) / iw;
+      f.h = (f.h * patch.height) / ih;
+      f.ax = f.flip ? 1 - ax : ax;
+      f.ay = (f.ay * ih - lp.y) / patch.height;
+      f.over = 0.001;
+      e.figure(f);
+      f.over = 0;
+    }
+    f.flip = false;
+  }
+
+  /**
+   * (`drawYou`) The town's two shadows under a figure (engine3d.ts `shade`): a soft one, `soft` its size and no wider than its base (`base`
+   * squares), and a darker contact one right under it (`pawn`: a share of its base across); smaller and lighter the higher it is (`lift`).
+   */
+  private shade(soft: number, base: number, lift: number, pawn: boolean): void {
+    const t = TOWN_FEEL;
+    const f = this.fig;
+    const up = Math.max(0, lift);
+    const grow = 1 / (1 + up * t.shadowLiftShrink);
+    const fade = Math.max(0, 1 - up * t.shadowLiftFade);
+    this.engine.shadow(f.x, f.y, Math.min(base * 0.42, 0.42 * soft) * grow, 0.12 * soft * grow, t.shadowAlpha * (0.5 + 0.5 * fade));
+    this.engine.shadow(f.x, f.y, (pawn ? base * t.contactShadowW : t.contactShadowW * 1.45 * Math.min(soft, 1.2)) * grow, t.contactShadowDepth * grow, t.contactShadowAlpha * fade);
   }
 
   /** The tile under a point on the screen (CSS px in the canvas), or null: off the ground. */

@@ -45,14 +45,20 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
   extra life (a heart, greyed once used). Tap
-  a token: the tiles it can reach glow. Tap one: your pawn walks there and the token is used. Tap the token again, or anywhere else, to
+  a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
+  need to look like they occupy the square"). Tap one: your figure walks there and the token is used. Tap the token again, or anywhere else, to
   put it back. A token with no count or no tile shows greyed. The king is always free.
 - **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board)`: a pawn one tile up the screen or sideways, never down; a king
   one tile any way; a knight to the end of an L it can walk; a rook, bishop or queen slides until woods, a snowbank, a fence or a minion.
   `walkOf` is the walk, four ways only: a diagonal is a staircase (up first, across first where up is blocked), a knight its L (the long
   side first). A slider that stops on ice slides on until something stops it.
-- **Music** (Eric, Dec 19). The dungeon's walking music (`themes.json` `dungeon-holiday`, one loop, by the music helper) plays while the
-  maze is up through `music.ts` `roomMusic`, as a room's theme does, and fades out as you leave or a minion's fight takes over.
+- **Music** (Eric, Dec 19). The dungeon's walking music (the maze's `music`, `themes.json` `dungeon-holiday`, one loop, by the music
+  helper) plays while the maze is up through `music.ts` `roomMusic`, as a room's theme does, and fades out as you leave. A fight's ask
+  names its theme (`FightAsk.theme`, state.ts `themeOf`: the minion's own `theme`, else the maze's). Eric: "keep the music running for the
+  dungeon except for vs Santa ofc". Going to fight, the maze holds its theme (`roomMusicHold`); a battle naming it carries it on, no
+  restart, through its result (App.tsx `musicBattle`'s `dungeon`), and hands it back to the maze as it shows again. A theme nobody takes
+  within `MUSIC.carryWaitMs` fades out as a room left does. Santa names `santa`, so his fight plays his theme and the maze's starts
+  again from its top after.
 - **The stop rule.** `stopOf` ends the walk on the first walked tile a minion not yet beaten sees, for every piece. The minion shows a
   "!", walks up beside you, and the card offers **Fight**.
 - **Presents** (`state.ts` `openPresent`) open when a move ends on them: tokens of a piece, or coal, a lost token, or a candy-cane trap
@@ -70,7 +76,14 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   within 4 of every tile you walk are revealed. It paints only after a move, and only the tiles that changed; never in the frame loop.
 - **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`; Dec 18: it drops a sprite past the fog and draws a `solid` one with no alpha test) with the maze as a world (the forest's shaded floor,
   path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
-  marks. Your pawn and the minions are the town's sizes. Nothing is made a frame.
+  marks. The minions are the town's sizes. Nothing is made a frame.
+- **Your figure** (Eric, Dec 19: "the pawn should run the same way they do in the town or if you have a rider etc, that stays the same"):
+  the town's own (`town/you-figure.ts` `yourFigure`, the code the town dresses you with): your dressed pawn, or your ride, at the town's
+  size (`youSquares`) with its two shadows. On foot it hops a tile's hobble (`youHop`) and an item that plays in the town plays; on a ride,
+  its idle standing and one cycle of its move a tile, lifted by its hop, seen from the side you last walked (the side mirrored going west,
+  its back going north, its front going south). A guest, or nothing worn, gets the plain pawn. The plain pawn stands in while it's made,
+  and its pictures go up to the GPU a few a frame. The maze keeps its own pace (`stepMs` 170; the town's is 90).
+  `?ride=<ride id>` (the town's test switch) puts you on a ride here too.
 - **The forest** (Eric, Dec 18: "bigger trees ... as tall as the eye can see ... it needs to look more like a forest"): a tree on every
   woods tile within `DUNGEON_TOKENS.woods` (2) of a path, tall pixel spruces 6 to 8 tiles high (`art.ts` `spruce`), staggered rows
   fading into the fog. A tree's height goes by how near a path is ahead of it in its column (`treeOf`; the camera always looks north):
@@ -98,11 +111,16 @@ minion's Maia and sight are in the maze.
 - `e2e/dungeon-tokens.spec.ts` (phone and computer): every token 44 px or more and the tray on screen, the queen's tiles up the
   corridor all on screen above the tray and at least 10 px apart, tokens glow, a tap walks you
   (the token stays ∞), the minimap paints once a move,
-  Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back.
+  Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back. Since Dec 19 it also
+  checks that a lit tile's middle and a point near its corner both turn gold, that your plain pawn hops mid-step at the town's size, that
+  the maze's theme is carried through Jingle's fight and back with no restart (the music log), and, on `?ride=riding-chirp`, that the
+  ride's move frames cycle as you walk up the path, seen from behind.
 - `e2e/dungeon-tokens.spec.ts` also holds the forest's overdraw at the start, the queen picked and the first room: under 2.8 screens,
   under 1.25 of it alpha-tested (main before Dec 18's fill work: 5.6, all alpha-tested).
 - `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on; and the GPU's
   part: the frame rate at 2x pixels against the same maze with no trees (`?notrees`), over 0.4 (main: 0.23; since: 0.55).
+- `packages/app/test/music.test.ts`, "the token maze": the room's theme held, carried by a battle that names it, handed back and taken up
+  with no restart; a fight with its own theme takes over; a theme nobody takes fades out after `carryWaitMs`.
 - `packages/app/test/dungeon-minion-sheets.test.ts`: each baked sheet is its minion's drawing today (a changed sprite fails until
   the bake is run again), every kind in the maze but the side boss has its own sheet, the frame clock, and which boss each minion fights.
 - Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, and `cam`), `__dungeonTile(c, r)`, `__dungeonMap()` (paints,
