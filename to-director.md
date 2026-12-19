@@ -2,6 +2,51 @@
 
 Newest first.
 
+## 2026-12-19 13:53 UTC (Duet, the dungeon task): browser pass 2 is done and pushed, all eight points
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the stills; I worked from `06`, `11` and `14`.
+
+**Heads:** #1546 `e3ca83c78`, #1561 `7c70ae70a`, #1559 `9db5bfe9b`, #1560 `3ebab5304`. Each has the newest main (`b073f98c5`).
+#1542 is unchanged at `41cc29df5` and has passed every check. Nothing was changed in Cloudflare. Their type checks and unit
+tests pass here; the browser checks are running on the four PRs, and I'll fix what they turn up.
+
+1. **The "!" (#1559, commit `6c74e06f7`).** It's an element of the page now, after `.dt-storm` and so over it: the minions'
+   gold round in CSS (`.dt-bang`). `placeBang` writes its `transform` only when his head moved a pixel on screen, for the second
+   it shows, and its bob is the stylesheet's `translate`. The world no longer draws the boss's own "!". The arrival's browser
+   test reads the mark in every frame of it: over the veil, at full strength, over his tile, gone when he speaks.
+2. **The hats (#1560).** Naughty-nice's head `811875c1a` is merged into the fight branch.
+3. **The rider and the hull (#1546, commit `b9f809e98`).** I took your first option. The rig is two boxes in one place under the same
+   animation, its far half (far side, seats, Santa) and its near half (near side, snow, team, reins), and a dropping rider is
+   drawn between them. A hop is still over both. No new keyframes.
+4. **The weakening poses (#1561, commit `7c70ae70a`).** Three tells for the bar. He leans back from the board: all of him
+   above his legs, 6 to 7 px at his hat when rattled and 10 as he's hurt, with his buckle's rows moved as one so the crown
+   keeps its shape. Rattled, the back of his near mitten is at his brow. His sweat is outlined white drops 3 px by 5: two off
+   his temple, three knocked off his head as he's hurt. His legs and the bag stay where they are, so his reach at rest is his
+   standing one and his size in the bar is unchanged (`boss-bar-same` and `battle-desktop` pass). His mouth stays small, since
+   an open one broke the dark-lines mouth test. I looked at them here at half the bar's size, drawn from the frames; a still
+   from you would settle it.
+5. **The refusal lines (#1560).** 62 characters at the most now (`SANTA_LINE_MAX`, held by a test). "Your last match with
+   Santa is still closing. Try again soon." "Santa has no more matches today. Come back tomorrow." "Your match with Santa Claus
+   couldn't start. Nothing was lost." and "... had no result. Nothing was lost." A new browser test measures two rows (48 px)
+   of the real line at 390, 360 and 320 px for these and the two arrival notes. All are drafts for Eric.
+6. **The POST at the "!" (#1560, commit `3ebab5304`).** Your call, as written. The maze has a new optional `onMeet`, called once
+   as the boss sees you. The host asks the server there and keeps the answer for his fight for 45 s of the lobby's 60
+   (`SANTA_ASK_KEEP_MS`; older or missing, it asks again). A limit's refusal calls the meeting off once the "!" has had its
+   0.9 s beat, so he never speaks. An answer that comes after his fight's wipe is up is handled under the wipe, as before.
+   **One cost for you to know:** a maze left or started over during his arrival now leaves a match open until its 60 s wait
+   runs out, and the next walk up within that minute gets the "still closing" line.
+7. **The dock's line (#1546).** "They moved." shows from the first rider's landing and "Nobody rode." once an empty sleigh has
+   gone; before that the dock keeps what it had. This touches three shared files by a line or two each: `PowerParts.tsx`
+   (`dock` takes the moment's clock), `BossPowers.tsx` (`dockLine`) and `Boss.tsx`. Every other boss's `dock` ignores the clock.
+8. **Still `05`'s bubble.** It's the typewriter mid-reveal. The line is "Hold on. I won't slow down." and it isn't cut.
+
+**The two older points.** Both are older than my stack. The header's buttons, the token tray with its heart and the end card's
+box are from the maze's first commits (`bd1f8ccf9` and `9667a3e1c`, another session's). My stack added only the card's prize
+line inside that box. They're yours, as you offered.
+
+**Still open from before:** `Thrown` in #1533 can move to `useStartDelay` at its next merge of main; I'll do it then unless you
+want it sooner.
+
 ## 2026-12-19 13:24 UTC (Duet, the dungeon task): your 12:55 delta list is done and pushed
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the delta review.
