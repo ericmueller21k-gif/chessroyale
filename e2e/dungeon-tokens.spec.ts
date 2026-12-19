@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { settled, test } from "./helpers.ts";
 
 /**
  * The token maze (Eric, Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md): tap a token and the tiles that piece can
@@ -11,14 +11,27 @@ type Tile = { c: number; r: number };
 const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens());
 const key = (ts: Tile[]) => ts.map((t) => `${t.c},${t.r}`).sort();
 
-/** Picks `piece`'s token, waits for the camera to frame its tiles, taps tile (c, r) and waits for the move (and any minion) to finish. */
+/**
+ * Picks `piece`'s token, taps tile (c, r) and waits for the move (and any minion) to finish. The camera stays on you (Dec 19), so the tile
+ * must be on the screen from where you stand.
+ */
 async function move(page: Page, piece: string, c: number, r: number) {
   await page.locator(`[data-piece="${piece}"]`).click();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
   await page.waitForTimeout(300);
   const at = await page.evaluate(([c, r]) => (window as any).__dungeonTile(c, r), [c, r] as const);
+  const vw = page.viewportSize()!;
+  expect(at && at.x > 0 && at.x < vw.width && at.y > 0 && at.y < vw.height, `(${c}, ${r}) on the screen: ${JSON.stringify(at)}`).toBe(true);
   await page.mouse.click(at.x, at.y);
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight|done)$/, { timeout: 15_000 });
+}
+
+/**
+ * Where your pawn is drawn on the screen (page px, rounded), once it has held still: the camera keeps it at one spot (Dec 19, world.ts
+ * `viewOf`). Read from the drawn view (`__dungeonTile`), not the camera's state, so a camera that stopped following shows.
+ */
+async function pawnSpot(page: Page): Promise<{ x: number; y: number }> {
+  return settled(page, () => page.evaluate(() => { const w = window as any; const s = w.__dungeonTokens(); const p = w.__dungeonTile(s.you.c, s.you.r); return { x: Math.round(p.x), y: Math.round(p.y) }; }));
 }
 
 /**
@@ -230,7 +243,8 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.waitForTimeout(800);
   expect(await map()).toEqual(after);
 
-  // (The camera is locked close: a phone sees about four tiles to each side, so the room is crossed in two slides.)
+  // (The camera stays on you, Dec 19: a phone sees about four tiles to each side, so the room is crossed in short slides.)
+  await move(page, "rook", 12, 6);
   await move(page, "rook", 14, 6);
   // The pawn's two-step (Eric, Dec 19): the rook just moved east, so the pawn goes one tile east, (16, 6) out of reach, and two west.
   // ((14, 8) is woods.)
@@ -293,6 +307,9 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   const music = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(room|roomEnd|hold|carry|back|start|end)\b/.test(l)));
   await expect.poll(music, { timeout: 15_000 }).toEqual(["music:room:dungeon-holiday:loop"]);
   // (Every frame from here into the fight is sampled: Eric, Dec 19, "never have random shit flashing between screens".)
+  // (Your pawn's spot on the screen before the fight: the camera keeps it there after the fight and after Start over too. Eric, Dec 19: "after
+  // playing the minion, it broke the camera". The camera kept drawing the object it had before the fight's result replaced it.)
+  const spot = await pawnSpot(page);
   await watchFrames(page);
   await move(page, "queen", 17, 10);
   const s = await state(page);
@@ -331,6 +348,21 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   expect(after2.tokens.queen).toBeNull();
   await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time");
   await expect(page.getByRole("img", { name: "Extra life used" })).toBeVisible();
+  // The camera follows you after the fight: your pawn at its spot, here and after a step, and after Start over.
+  const near = (p: { x: number; y: number }, what: string) => {
+    expect(Math.abs(p.x - spot.x), `${what}: across (px)`).toBeLessThan(3);
+    expect(Math.abs(p.y - spot.y), `${what}: down (px)`).toBeLessThan(3);
+  };
+  near(await pawnSpot(page), "back from the fight");
+  // (A step north with the pawn: back from the fight the address has no `?allpieces`, and the pawn stays picked after its move.)
+  await page.locator('[data-piece="pawn"]').click();
+  const north = await page.evaluate(() => (window as any).__dungeonTile(17, 8));
+  await page.mouse.click(north.x, north.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 17, r: 8 });
+  near(await pawnSpot(page), "a step after the fight");
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 10, r: 1 });
+  near(await pawnSpot(page), "after Start over");
 });
 
 test("the token maze: on your ride, its idle standing and its move cycling as you walk, seen from behind going up the path", async ({ page }) => {

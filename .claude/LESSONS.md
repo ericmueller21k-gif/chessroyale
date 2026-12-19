@@ -739,3 +739,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   never close one screen and then start async work for the next, or the app draws whatever lies under both (home) for a moment. Keep the
   first until the second is set, under a cover, and lift the cover once the second has drawn. Check it by sampling every frame through
   the change (the token maze's `watchFrames`/`noFlash`), both ways; a test that only waits for the next screen can't see a flash.
+- **A camera that stopped following after a fight** (Dec 19, [story](../docs/history/lessons.md#the-token-mazes-camera-stopped-following-you-after-a-minions-fight-dec-19-2026)):
+  what the frame loop draws is written in one place, the drawn scene, each frame. Never keep a ref beside it to the same object and then
+  give the ref a new object (`ref.current = {...}`): the loop and the drawing part ways for good. A test of a camera or anything drawn
+  reads where the thing is drawn on the screen, not the state that's meant to drive it.

@@ -9079,6 +9079,12 @@ export const DUNGEON_TOKENS = {
     tall: { h: 7, th: 46, back: 3.6, R: 60, kx: 0.3, fW: 1, cy: 0.6, rim: 12, rimX: 1.2 },
     wide: { h: 5.0, th: 36, back: 5.6, R: 60, kx: 0.3, fW: 0.5, cy: 0.62, rim: 12, rimX: 2 },
   },
+  /**
+   * Where your pawn stands on the screen, as a share of the box's height from the top (Eric, Dec 19: "you're always like centered ... your
+   * focal point always stays the same where your guy moves"): the camera follows it tile by tile, and it stays at this spot, in the
+   * middle across, in every box (world.ts `viewOf`). Low, so most of the screen is the way ahead, and clear of the token tray.
+   */
+  youAt: 0.72,
   fogNear: 5,
   fogFar: 10,
   /**

@@ -222,27 +222,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const worldRef = useRef<TokenWorld | null>(null);
   const anim = useRef<Anim | null>(null);
   const glowRef = useRef<Tile[]>([]);
-  const lastNow = useRef(0);
-  const cam = useRef({ x: (run.fight?.at ?? run.at).c, y: (run.fight?.at ?? run.at).r });
 
   const board = boardOf(run);
   const glow = picked && (stage === "idle" || stage === "picked") ? reachable(picked, run.at, P, board, run.last) : [];
   glowRef.current = glow;
-  /** Where the camera looks while a token is picked: framed so its glowing tiles show with you (TokenWorld `frame`); null, on you. */
-  const aimAt = useRef<{ x: number; y: number } | null>(null);
-  const trayRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<HTMLParagraphElement>(null);
-  const glowKey = glow.map((t) => `${t.c},${t.r}`).join(" ");
-  useLayoutEffect(() => {
-    const w = worldRef.current;
-    const box = canvasRef.current?.getBoundingClientRect();
-    const tray = trayRef.current?.getBoundingClientRect();
-    const head = lineRef.current?.getBoundingClientRect();
-    // (A tile stays clear of the line at the head and the tray at the foot, with a little room.)
-    const bottom = tray && box ? Math.max(0, box.bottom - tray.top) + 8 : 100;
-    const top = head && box ? Math.max(0, head.bottom - box.top) + 8 : 120;
-    aimAt.current = w && glow.length ? w.frame(run.at, glow, top, bottom) : null;
-  }, [glowKey, ready]);
   const fightMinion = run.fight ? P.minions.find((m) => m.id === run.fight!.minion) ?? null : null;
 
   // The minimap: painted as the run changes (after a move), only what changed (minimap.ts); never in the frame loop.
@@ -265,7 +248,6 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     setRun(next);
     if (broke) {
       // (No tokens left, with `DUNGEON_TOKENS.outOfTokens` "over": the run starts over.)
-      cam.current = { x: next.at.c, y: next.at.r };
       setPicked(null);
       setStage("idle");
       return setNote("You ran out of tokens, so your run starts over from the beginning.");
@@ -292,7 +274,6 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   /** A meeting called off with no fight: you're back where the move started with your token, nothing is lost, and the line says why. */
   const calledOff = (say: string) => {
     const back = callOff(runRef.current);
-    cam.current = { x: back.at.c, y: back.at.r };
     setRun(back);
     setStage("idle");
     // (Still in the maze when the fight was never made: not on the way to one any more, for the music as the maze is left.)
@@ -309,7 +290,6 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     if (result.none) return calledOff(result.say ?? `Your match with ${name} ${result.unmet ? "couldn't start" : "had no result"}. Nothing was lost.`);
     const had = runRef.current.tokens;
     const { run: next, over } = settle(runRef.current, P, result.won);
-    cam.current = { x: next.at.c, y: next.at.r };
     if (result.won) {
       // (The tokens its win gave, if any are counted: `MinionDef.gives`.)
       const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
@@ -392,7 +372,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
    * and its slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a waiting
    * minion's spot only when a fight starts.
    */
-  const sceneOf = (p: Place): Scene => ({ you: { x: 0, y: 0, z: 0, step: false, t: 0, dc: 0, dr: 1 }, cam: cam.current, glow: [], sight: [], minions: p.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false, act: "" })), swirl: { a: 0, k: 1 }, presents: [...p.presents, ...(p.golden ? [p.golden] : [])].map(() => ({ show: true })), pickups: p.pickups.map(() => ({ show: true })) });
+  const sceneOf = (p: Place): Scene => ({ you: { x: 0, y: 0, z: 0, step: false, t: 0, dc: 0, dr: 1 }, cam: { x: 0, y: 0 }, glow: [], sight: [], minions: p.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false, act: "" })), swirl: { a: 0, k: 1 }, presents: [...p.presents, ...(p.golden ? [p.golden] : [])].map(() => ({ show: true })), pickups: p.pickups.map(() => ({ show: true })) });
   const scene = useRef<Scene>(null as unknown as Scene);
   const sightKey = useRef<string | null>(null);
   // (The scene's slots are the place's: made again only if the place changes, when the last stretch opens.)
@@ -511,13 +491,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
         fight();
       }
     }
-    // (The camera is locked on you, easing after you as you walk, or to frame a picked token's tiles: never a zoom, Eric: "can't cheat
-    // by zoom out".)
-    const k = 1 - Math.exp(-Math.min(0.1, (now - (lastNow.current || now)) / 1000) * 9);
-    lastNow.current = now;
-    const to = (stageRef.current === "picked" && aimAt.current) || you;
-    cam.current.x += (to.x - cam.current.x) * k;
-    cam.current.y += (to.y - cam.current.y) * k;
+    // (The camera is on you, always: it moves with every step of a walk, so your pawn keeps its spot on the screen (Eric, Dec 19: "even
+    // when you move one tile, the screen moves one tile"). Never a zoom (Eric: "can't cheat by zoom out"). A token's lit tiles off the
+    // screen are seen by moving.)
+    sc.cam.x = you.x;
+    sc.cam.y = you.y;
     const key = r.beaten.join(",");
     if (sightKey.current !== key) {
       sightKey.current = key;
@@ -771,7 +749,6 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     clearRun(P);
     const r = newRun(P, testSeed());
     setRun(r);
-    cam.current = { x: r.at.c, y: r.at.r };
     setPicked(null);
     setNote(null);
     setStage("idle");
@@ -782,7 +759,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, rows: P.d, said: stageRef.current === "intro" ? said + 1 : 0, swirl: scene.current.swirl.a, act: bossAt >= 0 ? scene.current.minions[bossAt]!.act : "", bang: bossAt >= 0 && scene.current.minions[bossAt]!.bang, bossShown: bossAt >= 0 && scene.current.minions[bossAt]!.show, streams: !!worldRef.current?.hasStreams, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
+      return { ready, rows: P.d, said: stageRef.current === "intro" ? said + 1 : 0, swirl: scene.current.swirl.a, act: bossAt >= 0 ? scene.current.minions[bossAt]!.act : "", bang: bossAt >= 0 && scene.current.minions[bossAt]!.bang, bossShown: bossAt >= 0 && scene.current.minions[bossAt]!.show, streams: !!worldRef.current?.hasStreams, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, cam: { ...scene.current.cam }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -850,13 +827,13 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           Start over
         </button>
       </header>
-      <p ref={lineRef} class="dt-line" data-testid="dt-line">
+      <p class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
       <button type="button" class="dt-map" style={{ width: `calc(var(--dt-map-px) * ${MAP_SPAN})`, height: `calc(var(--dt-map-px) * ${MAP_SPAN})` }} aria-label="Open the map" onClick={() => setMapOpen(true)}>
         <canvas ref={mapRef} style={{ width: `calc(var(--dt-map-px) * ${P.w})`, height: `calc(var(--dt-map-px) * ${P.d})` }} />
       </button>
-      <div ref={trayRef} class="dt-tray" role="group" aria-label="Your tokens">
+      <div class="dt-tray" role="group" aria-label="Your tokens">
         {PIECES.map((p) => {
           const count = p === "king" ? null : run.tokens[p];
           // (Only the pawn and the lit piece can be used; the rest show greyed in place. `?allpieces`, a test switch: every piece.)

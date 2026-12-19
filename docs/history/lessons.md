@@ -1746,3 +1746,14 @@ the two: the e2e only waited for the battle to show. The maze now stays until th
 wipe, and the way back opens the maze under black until it has drawn. `e2e/dungeon-tokens.spec.ts` samples every frame both ways and
 fails on any frame that shows home or nothing. Run against the old order, it fails on home frames
 (`docs/decisions/2026-12-19-maze-playtest-1.md`).
+
+## The token maze's camera stopped following you after a minion's fight (Dec 19, 2026)
+
+Eric: "It started after I played the minion. So it looks like after playing the minion, it broke the camera", and Start over didn't fix
+it. The maze's scene held the camera's focus as an object, made once with the screen, and the frame loop eased a ref, `cam.current`, that
+pointed at the same object. As a fight's result came back (the maze is mounted again on the way back), `settle` set `cam.current` to a new
+object: the loop eased that one while the scene went on drawing the old one, frozen where the fight began. Start over set yet another
+new object, so the camera stayed frozen there too. The tests read `cam.current` through the hook, which looked right. The camera now has
+no ref of its own: the scene's focus is written from your pawn every frame. `e2e/dungeon-tokens.spec.ts` measures where your pawn is
+*drawn* before the fight, back from it, after a step and after Start over. Against main it fails 118 px off on the way back
+(`docs/decisions/2026-12-19-maze-camera.md`).

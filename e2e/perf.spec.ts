@@ -1229,8 +1229,10 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   await page.waitForTimeout(1000);
   await page.evaluate(() => (window as unknown as W).__dungeonFrames(true));
   // (Up the corridor a tile at a time with the pawn, then slides, a staircase and a knight's L: each with its token's tiles glowing first.)
-  // (The pawn stays picked after its move, Dec 19: its token is tapped only when it isn't picked already.)
-  for (const [piece, c, r] of [["pawn", 10, 2], ["pawn", 10, 3], ["rook", 10, 6], ["bishop", 11, 7], ["rook", 11, 6], ["rook", 15, 6], ["knight", 17, 7]] as const) {
+  // (The pawn stays picked after its move, Dec 19: its token is tapped only when it isn't picked already. The camera stays on you, Dec 19:
+  // a phone sees about four tiles to each side, so the room is crossed in two slides.)
+  const route = [["pawn", 10, 2], ["pawn", 10, 3], ["rook", 10, 6], ["bishop", 11, 7], ["rook", 11, 6], ["rook", 13, 6], ["rook", 15, 6], ["knight", 17, 7]] as const;
+  for (const [piece, c, r] of route) {
     const token = page.locator(`[data-piece="${piece}"]`);
     if ((await token.getAttribute("aria-pressed")) !== "true") await token.click();
     await page.waitForTimeout(600);
@@ -1249,7 +1251,7 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   expect(s.mean, "our part a frame, mean (ms)").toBeLessThan(7);
   expect(s.p95, "our part a frame, 95th percentile (ms)").toBeLessThan(12);
   // (The minimap: once as it opened and once a move, never a frame.)
-  expect(m.paints, "the minimap's paints").toBeLessThanOrEqual(8);
+  expect(m.paints, "the minimap's paints").toBeLessThanOrEqual(route.length + 1);
 
   // The GPU's part (Dec 18, docs/decisions/2026-12-18-maze-fill.md): the frame rate at a phone's 2x pixels, the forest against the same
   // maze with no trees (`?notrees`), unslowed. A ratio, so the runner's speed cancels out; the CPU part above never saw the forest's fill.
