@@ -1708,10 +1708,10 @@ function ChristmasBoard() {
     const c = L.bulbs[i % L.bulbs.length]!;
     return (
       <g key={`${x},${y}`} transform={`translate(${x} ${y}) rotate(${turn})`}>
-        <circle cy={-0.6} r={3.3} fill={c} opacity={0.32} />
-        <ellipse cy={-0.6} rx={1.7} ry={2.5} fill={c} />
-        <ellipse cx={-0.5} cy={-1.4} rx={0.45} ry={0.8} fill="#fff" opacity={0.7} />
-        <rect x={-1.1} y={1.5} width={2.2} height={1.5} rx={0.4} fill={L.socket} />
+        <circle cy={-0.6} r={3.2} fill={c} opacity={0.25} />
+        <ellipse cy={-0.6} rx={1.9} ry={2.6} fill={c} stroke="#000" stroke-opacity={0.35} stroke-width={0.3} />
+        <ellipse cx={-0.6} cy={-1.4} rx={0.5} ry={0.9} fill="#fff" opacity={0.7} />
+        <rect x={-1.1} y={1.6} width={2.2} height={1.5} rx={0.4} fill={L.socket} />
       </g>
     );
   };

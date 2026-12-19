@@ -110,8 +110,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `equipped_items`): its colors and frame in core `boards.ts` `CRATE_BOARDS`, its tile art in `Items.tsx`. Putting one on writes the same shop
   `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
   deleted is simply off). Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
-  "board"), never hidden by an outfit. The one so far: the **Christmas Board** (Mythic, `only: "claus-1"`, one color "Red & Green"): candy red
-  and holly green squares in a frame of tiny still lights (an SVG cut 20 from each side, `--sq-edge-slice`, its sides repeated `round`).
+  "board"), never hidden by an outfit. The one so far: the **Christmas Board** (Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
+  red light squares (#e0483f) over holly green (#1f5f36), 1.9:1 apart for color-blind players, warm white dots and coordinates, in a frame of
+  still bulbs, red, green, yellow, blue and warm white, on a thin wire (an SVG cut 20 from each side, `--sq-edge-slice`, its sides repeated
+  `round`; 1.4 times the usual width on a small board, `--sq-edge-scale`, never past 10 px).
   Tests: core `crates.test.ts` ("the Christmas Board"), server `board-buy.test.ts` ("a crate board"), e2e `board-colors.spec.ts`.
   Each bought board has a frame just outside the squares, under everything (core `boardFrame` as `--sq-edge`, styles.css `.hb-board::after`
   at z-index -2 in the board row's layer, under the timer and eval bars; the board keeps its size; the list's `.bk-swatch` too). The free three have none. The Gold and Paragon Boards take main's
@@ -271,7 +273,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   with **no key** (`CrateDef.keyless`; its row says "No key needed", and "Open another" needs no key); it rolls the bonus crate as any opening.
   **Listed only while held** (under Ready to open, no padlock), never under "Show unowned" (Eric's rule, `docs/rules/eric.md`), on no Shop
   card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`) but the Christmas Board (`TRADES.lockedCratesExcept`,
-  Eric, Dec 19), and its row, page and reveal say **"Not tradeable"** (the board's reveal doesn't)
+  Eric, Dec 19): its row and page say **"Only the Christmas Board can be traded"** (core `crateTradeLine`; "Not tradeable" for a locked crate
+  with no exception), and every other item's reveal says "Not tradeable"
   (core `neverTrades(crate)`: NEVER_CRATES or `lockedCrates`, which the trade rules ask too; Dec 18).
   **In the locker** (Dec 18): `lockerState` marks each copy that never trades `noTrade` (core `neverTradeable`, the trade rules' own answer:
   a locked crate's, one stored `no_trade` such as the Forge Crate's, a HunChess ride, the Weekly Cup chest's), and its tile keeps its color and

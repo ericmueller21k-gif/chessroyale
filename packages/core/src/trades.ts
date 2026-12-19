@@ -1,7 +1,7 @@
 import { TRACKERS, TRADES } from "./settings.ts";
-import { WELCOME_CRATE_ID, tradeable } from "./welcome.ts";
+import { WELCOME_CRATE_ID, WELCOME_TEXT, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
-import type { ItemInstance } from "./crates.ts";
+import { itemDef, type ItemInstance } from "./crates.ts";
 
 /**
  * Friend trades' rules, pure (Dec 16; docs/decisions/2026-12-16-friend-trades.md): which copies may move and when, who may trade, an
@@ -23,6 +23,17 @@ export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID];
  */
 export const neverTrades = (crate: string, def?: string): boolean =>
   NEVER_CRATES.includes(crate) || (TRADES.lockedCrates.includes(crate) && !(def !== undefined && TRADES.lockedCratesExcept.includes(def)));
+
+/**
+ * The line on the row and page of a crate whose items never trade (neverTrades; the app's "Not tradeable" tag): "Not tradeable", or, where
+ * some of its items trade all the same (TRADES.lockedCratesExcept), which ones (Dec 19: "Only the Christmas Board can be traded"), so the
+ * line stays true of the whole crate.
+ */
+export function crateTradeLine(crate: { id: string; items: readonly string[] }): string {
+  const trade = crate.items.filter((def) => !neverTrades(crate.id, def)).map((def) => `the ${itemDef(def)?.name ?? def}`);
+  if (!trade.length) return WELCOME_TEXT.notTradeable;
+  return `Only ${trade.length < 2 ? trade[0] : `${trade.slice(0, -1).join(", ")} and ${trade.at(-1)}`} can be traded`;
+}
 
 /**
  * Whether a board on the locker's Boards tab never trades (Dec 19; Eric: "your default 3 that are like non-tradable, and then again any that

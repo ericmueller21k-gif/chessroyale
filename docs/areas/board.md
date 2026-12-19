@@ -71,8 +71,9 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   sent anywhere, other players see their own). A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
   crate board (Dec 19: the Christmas Board, core `CRATE_BOARDS`), is saved on your account and wins over it (`setAccountBoard`, from
   `account.ts accountBoardColors`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A crate board's frame is its own picture
-  (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the Christmas Board's tiny lights); every
-  board sets all three, so none takes another's from the page around it. `<html data-board-colors>` carries it (set at start-up, `main.tsx`, and by
+  (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the Christmas Board's lights), and it may
+  be wider on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px); every board sets all four, so
+  none takes another's from the page around it. `<html data-board-colors>` carries it (set at start-up, `main.tsx`, and by
   every pick), and `styles.css`, "Board colors", turns it into `--sq-*` variables: the squares (`--sq-dark` is the
   `.hb-board`'s ground, `--sq-light` its `::before` layer, masked to the 32 light squares: both plain CSS colors, so a
   pick shows at once on every board with nothing redrawn), the last move, the picked square, the move dots and capture

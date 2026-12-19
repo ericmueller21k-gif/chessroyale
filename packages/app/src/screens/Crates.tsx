@@ -9,6 +9,7 @@ import {
   MYTHIC_CRATE,
   CLAUS_CRATE,
   neverTrades,
+  crateTradeLine,
   FISCHER,
   CARROT_COLORS,
   EXCLUSIVE_COLORS,
@@ -150,8 +151,8 @@ const HUNCHESS_FINISH_NAME = "HunChess gold & black";
  * "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show; on the Forge Crate's copy; and on any crate whose
  * items never trade (core neverTrades: the Claus Crate's, Dec 18), on its row, its page and its reveal.
  */
-export function NotTradeable() {
-  return <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>;
+export function NotTradeable({ line = WELCOME_TEXT.notTradeable }: { line?: string }) {
+  return <span class="not-tradeable">{line}</span>;
 }
 
 // ---------------- Crates ----------------
@@ -417,9 +418,10 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
         <span class="crate-row-blurb">{c.blurb}</span>
         <span class="crate-row-held">{/* (How many are bonus ones, "You have 2 (1 bonus)", here since Dec 2: the crate's page no longer says how many you have.) */}
           {`${n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""}` : "You have none"} · ${c.keyless ? "No key needed" : `${c.items.length} items`}`}</span>
+        {/* (Its line says which items trade all the same, if any: the Claus Crate's Christmas Board, Dec 19. core crateTradeLine.) */}
         {neverTrades(c.id) && (
           <span>
-            <NotTradeable />
+            <NotTradeable line={crateTradeLine(c)} />
           </span>
         )}
       </span>
@@ -914,7 +916,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
         <CrateName name={crate.name} />
       </h2>
       {/* (A crate whose items never trade, under its name as on the Welcome Crate's page: the Claus Crate's, Dec 18.) */}
-      {neverTrades(crate.id) && <NotTradeable />}
+      {neverTrades(crate.id) && <NotTradeable line={crateTradeLine(crate)} />}
       {/* (Greyed with its reason when it can't open: shown, not hidden. Its name is its label; the reason describes it.) */}
       <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} aria-label={label} aria-describedby={why ? "crate-open-why" : undefined} onClick={startOpen}>
         <span class="crate-open-label">{label}</span>

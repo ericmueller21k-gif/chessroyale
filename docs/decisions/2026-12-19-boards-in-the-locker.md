@@ -12,7 +12,7 @@ Eric: "The board is going to be very rare. There would be very few of them. That
 **Calls made.**
 - The board you use stays in the shop's `board` row, which can now name your crate board's copy, so one board is on at a time and no
   look others see carries it.
-- One color, "Red & Green"; purity is still rolled. The lights stay still, as a twinkle would cost frames.
-- The Claus Crate stays locked except the board (`TRADES.lockedCratesExcept`).
+- One color, "Red & Green"; purity is still rolled. The lights don't twinkle.
+- The Claus Crate stays locked except the board (`TRADES.lockedCratesExcept`); its row and page say "Only the Christmas Board can be traded".
 - A farm of accounts could pool these boards in one account. The trade holds limit it: each account needs an email, a three-day-old
   sign-in and a week since a new way in, and a traded board waits a week to trade again.

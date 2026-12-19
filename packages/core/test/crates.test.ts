@@ -84,6 +84,7 @@ import {
   CHRISTMAS_LIGHTS,
   boardNeverTrades,
   neverTradeable,
+  crateTradeLine,
 } from "../src/index.ts";
 
 /** Items in no crate yet (Oct 31: the rides; admins have them, and their crate comes later). One by one, never a whole slot. */
@@ -1032,11 +1033,11 @@ describe("the Christmas Board, a crate board (Eric, Dec 19)", () => {
   it("its colors and its frame of lights reach the stylesheet: the frame its own picture, cut and repeated round; a keeper's board keeps its blend", () => {
     const xmas = boardVars(crateBoardOf("christmas-board")!);
     expect(xmas["--sq-edge"]).toMatch(/^url\("data:image\/svg\+xml,/);
-    expect([xmas["--sq-edge-slice"], xmas["--sq-edge-repeat"]]).toEqual(["20", "round"]);
+    expect([xmas["--sq-edge-slice"], xmas["--sq-edge-repeat"], xmas["--sq-edge-scale"]]).toEqual(["20", "round", "1.4"]);
     const svg = decodeURIComponent(xmas["--sq-edge"]!.slice('url("data:image/svg+xml,'.length, -2));
     for (const c of CHRISTMAS_LIGHTS.bulbs) expect(svg).toContain(c);
     const walnut = boardVars(BOARD_SKINS.find((b) => b.id === "walnut")!);
-    expect([walnut["--sq-edge"]!.startsWith("conic-gradient("), walnut["--sq-edge-slice"], walnut["--sq-edge-repeat"]]).toEqual([true, "1", "stretch"]);
+    expect([walnut["--sq-edge"]!.startsWith("conic-gradient("), walnut["--sq-edge-slice"], walnut["--sq-edge-repeat"], walnut["--sq-edge-scale"]]).toEqual([true, "1", "stretch", "1"]);
   });
 
   it("on the Boards tab: the free three and the keeper's never trade; a crate board trades as its copy does", () => {
@@ -1045,5 +1046,8 @@ describe("the Christmas Board, a crate board (Eric, Dec 19)", () => {
     expect(boardNeverTrades({ copy: { noTrade: true } })).toBe(true);
     expect(neverTradeable({ def: "christmas-board", crate: "claus-1" })).toBe(false);
     expect(neverTradeable({ def: "christmas-board", crate: "claus-1", noTrade: true })).toBe(true);
+    // (The Claus Crate's row and page say which of its items trade; a locked crate with none, "Not tradeable".)
+    expect(crateTradeLine(CLAUS_CRATE)).toBe("Only the Christmas Board can be traded");
+    expect(crateTradeLine(WELCOME_CRATE)).toBe("Not tradeable");
   });
 });
