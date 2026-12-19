@@ -35,3 +35,19 @@ and after (a minion's fight start with music state logged, the rook picked, your
 report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) with send_message: what changed, the stills' branch, a PR body (checks
 changed old -> new). Commit messages end only with the `Claude-Session:` line. Never force-push. Never print env vars or read auth
 files. Aim for about 90 minutes.
+
+## Added (Eric, Dec 19, after the brief): turn the view
+"need a way to rotate map out an icon next to the others which is a circle with a circle arrow style in it that rotates the screen 90
+clockwise and another that rotates 90 counterclockwise"
+4. **Two turn buttons in the tray, after the tokens and the heart:** round like the tokens (44 px or more), each a circle holding a
+   circular arrow, one turning the view 90 degrees clockwise, one counterclockwise. The camera turns (eased, short) around your figure;
+   the minimap turns with it, or marks north, your call. Nothing else moves or resizes (Eric's rule: nothing shifts).
+   - The director's call on the rules: turning is a view only. A pawn's forward stays the map's north whatever the view (rules.ts
+     unchanged), so turning never opens new pawn moves; the glowing tiles show where it can go. Say "north" where docs say "up the screen".
+   - Everything that assumes the camera looks north must hold in all four views: the trees graded low in front of path tiles (`treeOf`
+     "ahead"), the trees cut behind the focus, the fog cull, the framing of a picked token's tiles, the tap reach, and the overdraw guard
+     (`__dungeonFill` budgets checked in every view; the @perf ratio too). Simplest way that's cheap: e.g. build the four gradings once,
+     or grade by view when it turns; measure it.
+   - The view is kept with the run (a reload keeps it). One focused e2e check: turn once each way, the tiles still glow on screen and
+     a tap still moves you. Stills of all four views on the phone.
+Allow about 60 more minutes for this part.
