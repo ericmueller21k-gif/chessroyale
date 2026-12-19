@@ -16,5 +16,7 @@ What we chose:
 - **Measured** on 54 open positions: a ride in 46, 27 in the band, about 1.7 s on one engine thread. The whole search is capped
   at 4 s (`rideTimeMs`; Dec 19, the review: the proper look had no cap), and the lobby waits that much longer for the host. Four times deeper, 11
   of the 46 cost him, 3 passed 250, one was crushing.
-- **On screen** the rig is one box moved by one animation a leg, built once per beat.
+- **On screen** the rig is one box moved by one animation a leg, built once per beat. He settles into his seat from just above
+  it and riders meet their seats on the rim (Dec 19, the director's browser check: he dropped in from well above and showed
+  legless over the near side, and a drop's first frame drew over it). No new animated property came with either.
 - **No red nose**: the reindeer have dark noses (the legal-calls note, Nov 30).

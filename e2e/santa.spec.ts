@@ -194,5 +194,41 @@ test("Santa's Ultimate Sleigh Ride (the admins' trigger): his two reindeer pull 
   // The meter spent, and the trigger ready again for the next.
   expect((await powers(page)).ults).toBe(1);
   await expect(btn).toHaveAccessibleName("Trigger ultimate (testing)");
+  // The ride's two dock lines are whole in the dock's one line beside his name (the dock cuts what doesn't fit with "…"), at this size
+  // and on narrower phones. Measured in the real dock, font and box: a stand-in for the line as Boss.tsx draws it, his name's tag
+  // with its face's room, then the line; the dock's own put back after. ("His riders get off on new squares." was cut at 390 px:
+  // the director's browser check, Dec 19.)
+  const cut = () =>
+    page.evaluate((lines) => {
+      const dk = document.querySelector(".boss-dock .dk-text")!;
+      const kids = [...dk.childNodes];
+      const tag = document.createElement("span");
+      tag.className = "boss-tag";
+      const face = document.createElement("span");
+      face.className = "boss-tag-face";
+      face.style.height = "1.3em";
+      tag.append(face, "Santa");
+      const line = document.createElement("strong");
+      dk.replaceChildren(tag, ": ", line);
+      const out = lines
+        .map((l) => {
+          line.textContent = l;
+          return { line: l, needs: line.scrollWidth, has: line.clientWidth, dock: (dk as HTMLElement).clientWidth };
+        })
+        .filter((m) => m.needs > m.has + 0.5);
+      dk.replaceChildren(...kids);
+      return out;
+    }, ["His riders moved.", "Nobody rode."]);
+  await expect(page.locator(".boss-dock .dk-text")).toBeVisible();
+  expect(await cut()).toEqual([]);
+  if (test.info().project.name === "phone") {
+    const size = page.viewportSize()!;
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: size.height });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect(await cut(), `${width} px`).toEqual([]);
+    }
+    await page.setViewportSize(size);
+  }
   expect(errors).toEqual([]);
 });

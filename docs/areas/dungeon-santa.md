@@ -42,12 +42,15 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   rides and the sleigh crosses empty. With no engine answer at all, the riders each hop one rank forward. The ride is not a
   move, and nothing is scored for it. Online, the host's pick is applied as Big Boy's bounce is (`sleigh` in the protocol).
 - **The ride on screen** (`dungeon/holiday/SantaSleigh.tsx`, on `SLEIGH_RIDE`'s clock, 6.7 s). After its banner his two
-  reindeer pull the empty sleigh in from the left along his side of the board and stop. He drops into it and takes the reins,
-  and says his line. His riders hop on one after another. The team gallops off the right edge and comes back in from the left a
+  reindeer pull the empty sleigh in from the left along his side of the board and stop. He settles into his seat from just
+  above it and takes the reins, and says his line. His pose there has no legs, so he starts low enough that his bottom stays
+  behind the sleigh's near side (`ss-board`). His riders hop on one after another. A hop meets its seat with the rider
+  standing on the rim (`seatInAir`, `RIG.sunk`), because a rider in the air is drawn over the near side that hides a seated
+  rider's foot. The team gallops off the right edge and comes back in from the left a
   row lower, and the riders drop off onto their new squares as the sleigh glides by, the leftmost square first. Then he is back
   in his spot and plays his move. The board under it shows the position before the ride, less each rider from the beat it hops,
-  plus each on its new square once it lands (`rideBoard`). The dock says "His riders get off on new squares." or "Nobody rode
-  his sleigh this time."
+  plus each on its new square once it lands (`rideBoard`). The dock says "His riders moved." or "Nobody rode.", short enough for the
+  dock's one line beside his name on a phone.
 - **This sleigh is not the town's ride.** `components/rides/santas-sleigh.tsx` is the town's Santa's Sleigh, another drawing
   for another place. The dungeon's sleigh, its two dark-nosed reindeer and the reins are their own drawings here.
 - **The God King's Last Stand** sits out a turn on which his hats take a move of yours away, as for every boss that limits a
@@ -139,7 +142,8 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
   waits the ride's search time on top of its usual wait before his fallback, for the first host and the next.
 - `packages/app/test/santa-sleigh.test.ts`: the sleigh's legs on the rules' clock, every seat over the board when its rider
   gets on or off, the riders' order for both sides, the board under the ride, the hats during it, the picture's key changing
-  only at a beat, and his kit's pose and lines for it.
+  only at a beat, his kit's pose and lines for it, and what the near side hides (from the drawings' own pixels: his bottom
+  stays behind the rim through his whole settle, and a hop meets its seat on the rim).
 - `e2e/santa.spec.ts`: the scene on a phone and a computer, in order, the position after it, and the two hats on their pawns;
   the ride by the admins' trigger (the sleigh and team, Santa aboard, riders in the air and seated, both passes, the new
   position). `e2e/perf.spec.ts`: the ride on a slowed phone (`@perf`).

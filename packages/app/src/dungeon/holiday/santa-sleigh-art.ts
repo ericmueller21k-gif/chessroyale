@@ -181,6 +181,9 @@ export const SLEIGH: Character = {
 const HEAD = 40;
 const TEAM_X = 172;
 const TEAM_W = 96;
+const PER_SQUARE = 41;
+const RIM = HEAD + 37;
+const seatY = (i: number): number => HEAD + 3 - (i % 2) * 2;
 export const RIG = {
   w: TEAM_X + TEAM_W,
   h: HEAD + H,
@@ -193,9 +196,16 @@ export const RIG = {
   /** Where Santa's feet go. */
   santa: [114, HEAD + 68],
   /** A rider's box's top left in the back seat (the i-th aboard), and its side: a square's, at RIG.perSquare. */
-  seat: (i: number): readonly [number, number] => [11 + i * 19, HEAD + 3 - (i % 2) * 2],
+  seat: (i: number): readonly [number, number] => [11 + i * 19, seatY(i)],
   /** Sprite pixels to a square of the board: the still's size (a 41 px square on a small phone, the drawings one to one). */
-  perSquare: 41,
+  perSquare: PER_SQUARE,
+  /** The near side's rim over the seats, from the box's top (its curl at the back aside): what's below it in a seat is hidden. */
+  rim: RIM,
+  /**
+   * How much of a seated rider's box the near side hides (its foot, below the rim), in the rig's pixels. A rider in the air is drawn
+   * over the rig, so its hop meets the seat that much higher, standing on the rim (SantaSleigh.tsx seatInAir).
+   */
+  sunk: (i: number): number => seatY(i) + PER_SQUARE - RIM,
 } as const;
 
 // ---- The reins and the traces, the rig's size, over everything (the traces under the team): from Santa's mittens to each reindeer's
