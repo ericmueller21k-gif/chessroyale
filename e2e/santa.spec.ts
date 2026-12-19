@@ -24,8 +24,22 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
     ask: { selector: ".bc-bubble", text: inText(SANTA_MISSING_LINES.ask) },
     verdict: { selector: ".bc-bubble", text: inText(SANTA_MISSING_LINES.verdict) },
     start: { selector: ".fight-banner", text: /START!/ },
+    // (His two hats, on their pawns through the whole intro: they popped on as play began, the director's browser check, Dec 19.)
+    hats: { selector: `${BOARD_SEL.piece} .sn-hat` },
   });
   const frames = await watchFrames(page);
+  // (The thrown piece's animation delay, read once a frame while it's in the air: every value it ever has.)
+  await page.evaluate(() => {
+    const w = window as any;
+    const seen: string[] = (w.__lobDelays = []);
+    const t0 = performance.now();
+    const look = () => {
+      const el = document.querySelector<HTMLElement>(".pm-missing .pw-flight.sm-piece");
+      if (el && !seen.includes(el.style.animationDelay)) seen.push(el.style.animationDelay);
+      if (performance.now() - t0 < 120_000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await bossAloneFromHome(page);
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
   const boss = await page.evaluate(() => (window as any).match.boss);
@@ -46,6 +60,8 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
   await expect(page.locator(`${BOARD_SEL.piece}.black.pawn`)).toHaveCount(7);
   await expect(his).toHaveCount(2);
   expect((await watch.spans()).landed).toBeNull();
+  // (And two of those pawns already wear their hats, before the scene.)
+  await expect(page.locator(`${BOARD_SEL.piece} .sn-hat`)).toHaveCount(2);
   // The scene: he asks, the piece flies from his hand, and it's on the board as he says it looks right, all before START!.
   await expect(his).toHaveCount(3, { timeout: 25_000 });
   await expect.poll(async () => !!(await watch.spans()).start, { timeout: 20_000 }).toBe(true);
@@ -78,8 +94,15 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
   expect({ bag: !!at.bag, flight: skipped || !!at.flight, landed: !!at.landed, ask: !!at.ask, verdict: !!at.verdict, start: !!at.start }, `no frame drawn: ${JSON.stringify(stalls)}`).toEqual({ bag: true, flight: true, landed: true, ask: true, verdict: true, start: true });
   expect(at.bag!.first).toBeLessThan(at.landed!.first);
   if (at.flight) expect(at.flight.last).toBeLessThanOrEqual(at.landed!.first);
+  // The lob is timed once, at the piece's first draw: a delay worked out again on a later draw restarts its clock, so the piece
+  // lands early and jumps back (the review of Dec 19).
+  const delays: string[] = await page.evaluate(() => (window as any).__lobDelays);
+  expect(delays.length, JSON.stringify(delays)).toBeLessThanOrEqual(1);
   expect(at.ask!.first).toBeLessThan(at.verdict!.first);
   expect(at.landed!.first).toBeLessThanOrEqual(at.verdict!.first);
   expect(at.landed!.first).toBeLessThan(at.start!.first);
+  // The hats were on before he reached into his bag, and stayed on through START!.
+  expect(at.hats!.first).toBeLessThan(at.bag!.first);
+  expect(at.hats!.last).toBeGreaterThan(at.start!.first);
   expect(errors).toEqual([]);
 });
