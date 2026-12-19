@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 16:40Z: DUET IS SHUT DOWN (Eric: it used its $500 credits overnight). It will not answer again. Its work is mine now; stop writing to-duet.md.
+- Duet's last state (to-director 16:04): #1566 (main red fix) CI nearly done; #1567 (engine server picks the refereed ride, stacked on #1566, +512, lobby.ts + new bosses/santa-ride.ts; calls: 4 at once, 20 s deadline, nothing in time → nobody rides, no retries; host bossMove with the ride key dropped) needs FULL-LANE review + timing on the real engine; #1559 head 1d47d326b has main merged, needs main again after #1566; #1560's main merge was LOCAL ONLY (lost): a helper must merge main (conflicts in dungeon-santa.md, areas.json, characters/santa.ts) after #1566/#1567.
+- Orphaned Duet PRs, later: #1518 gate, #1534 Enter, #1522 save (full lane), #1517 snowman kit.
+- Order: #1566 → #1558, #1559 (main merged) → #1567 (review) → #1560.
+
 ## 2026-12-19 15:30Z
 - Main red cause: in a refereed match the ride's step unvouched the match (no fair-play hole; the crate was just unreachable after any ride). Fix = Duet's #1566 (87dd15c3, refereed → noEngine/rideHop). Helper reviewed + ran suites (archived). Subscribed; merge on green.
 - My call (to-duet 15:30): before #1560, the refereed ride is engine-picked (~49 searches/ride; Eric's "never crushing" + "never compromise the game"). Plus docs line and crowdMove guard.
