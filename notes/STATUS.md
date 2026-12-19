@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 23:50Z
+- Main green on 59695658 (#1573 Moo test fix + #1572 gate "!"), deployed. #1574 (maze camera) merged 40c0a1b6 on its own green (54/0/0); watching main's run on it. No helpers running.
+
 ## 2026-12-19 23:17Z
 - #1573 (Moo flurry test, main's red) merged f9df6cf7; #1572 (gate "!") merged 59695658 on its own green (324/0/0). Watching main's run on 59695658.
 - Camera: PR #1574 (claude/maze-camera): camera on the pawn every frame (youAt 0.72), clearNear lowers trees over near path, the post-fight cause (cam.current ref given a new object). Helper archived. I checked the key-size sheet and phone stills (bend, ice), sent Eric the stills. Trimmed its decision note to 196 words. Subscribed.
