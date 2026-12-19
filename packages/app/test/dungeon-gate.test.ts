@@ -4,6 +4,8 @@ import { HOLIDAY_DUNGEON } from "@chessroyale/core";
 import { renderFrame } from "../src/characters/sprite.ts";
 import { bakeList } from "../src/town/bake.ts";
 import { lotArt, streetBoxes } from "../src/town/boxes.ts";
+import { BANG_COLS, BANG_ROWS, bangLift, bangRows } from "../src/town/gate-bang.ts";
+import { TOWN_FEEL } from "../src/town/feel.ts";
 import { DUNGEON_GATE, daysLeftLine, dungeonDaysLeft, dungeonOpen, gateDress } from "../src/town/dungeon-gate.ts";
 import { dungeonAskedFor } from "../src/test-switches.ts";
 import { MAP_DUNGEON, MAP_H, MAP_W, colosseumPoint, dungeonPoint } from "../src/town/minimap.ts";
@@ -233,5 +235,35 @@ describe("the gate's card (Town.tsx; town.css)", () => {
     expect(back).toMatch(/setDungeonResult\(null\);/);
     expect(back).toMatch(/const back = dungeonFromTown\.current;\s*dungeonFromTown\.current = null;\s*if \(back\) \{\s*setTownStand\(back\.c >= 0 \? back : null\);/);
     expect(back).toMatch(/history\.replaceState\(null, "", "\/town"\);/);
+  });
+});
+
+describe("the \"!\" over the gate while it is open (gate-bang.ts; Eric, Dec 19)", () => {
+  it("is pixel art in the maze's \"!\" colors: a gold face lit on its top and left, a darker side, a dark edge round it all, and one clear row between the bar and the dot", () => {
+    const rows = bangRows();
+    expect(rows).toHaveLength(BANG_ROWS);
+    for (const r of rows) expect(r).toHaveLength(BANG_COLS);
+    const all = rows.join("");
+    for (const c of ["o", "l", "s", "e"]) expect(all, c).toContain(c);
+    // (Every row with any paint is the bar's or the dot's, but for one wholly clear row between them.)
+    const clear = rows.map((r, y) => (/^\.+$/.test(r) ? y : -1)).filter((y) => y >= 0);
+    expect(clear).toHaveLength(1);
+    expect(clear[0]).toBeGreaterThan(rows.length / 2);
+    expect(rows.slice(clear[0]! + 1).join("")).toContain("o");
+    // (The side is to the right of the face and below it, never on its top or left.)
+    for (const r of rows) expect(r.indexOf("s") === -1 || r.indexOf("s") > r.search(/[ol]/)).toBe(true);
+  });
+  it("bobs slowly and gently: from its rest up to its height and back once every 1.5 to 2 s, never below its rest", () => {
+    const ms = TOWN_FEEL.gateBang.bobMs;
+    expect(ms).toBeGreaterThanOrEqual(1500);
+    expect(ms).toBeLessThanOrEqual(2000);
+    expect(bangLift(0, 6)).toBeCloseTo(0, 6);
+    expect(bangLift(ms / 2, 6)).toBeCloseTo(6, 6);
+    expect(bangLift(ms, 6)).toBeCloseTo(0, 6);
+    for (let t = 0; t < ms; t += 37) {
+      const v = bangLift(t, 6);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(6);
+    }
   });
 });
