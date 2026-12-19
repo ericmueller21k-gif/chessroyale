@@ -1,12 +1,12 @@
 /**
  * The big map (Eric, Dec 19: "Need to be able to tap mini map to see where you've already been otherwise could get lost"). Tapping the
  * minimap opens the whole maze over the screen: only the tiles you've seen (the minimap's fog), you, your trail (the tiles you've walked,
- * `Run.trail`), the minions (a beaten one greyed) and the presents (an opened one an outline). A tap anywhere or Close shuts it, and
+ * `Run.trail`), the minions (a beaten one greyed), the presents (an opened one an outline) and the pieces to pick up. A tap anywhere or Close shuts it, and
  * nothing under it takes a tap meanwhile. One canvas, drawn as it opens and again only if the run or the window's size changes; never in
  * a frame loop.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { COLOR, FOG, YOU } from "./minimap.ts";
+import { COLOR, FOG, PICKUP, YOU } from "./minimap.ts";
 import { isGoal, kindAt, type Place, type Tile } from "./rules.ts";
 import { keyOf, type Run } from "./state.ts";
 
@@ -66,6 +66,21 @@ export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: numb
   // Presents, minions, then you on top.
   for (const t of p.presents) if (seen(t.c, t.r)) box(t, PRESENT, run.opened.includes(keyOf(t)));
   if (p.golden && seen(p.golden.c, p.golden.r)) box(p.golden, GOLDEN, run.opened.includes(keyOf(p.golden)));
+  for (const k of p.pickups)
+    if (seen(k.c, k.r) && !run.grabbed.includes(keyOf(k))) {
+      // (A piece to pick up: a diamond.)
+      const cx = x0(k.c) + T / 2;
+      const cy = y0(k.r) + T / 2;
+      const h = T * 0.34;
+      g.beginPath();
+      g.moveTo(cx, cy - h);
+      g.lineTo(cx + h, cy);
+      g.lineTo(cx, cy + h);
+      g.lineTo(cx - h, cy);
+      g.closePath();
+      g.fillStyle = PICKUP;
+      g.fill();
+    }
   for (const m of p.minions) if (seen(m.c, m.r)) dot(m, 0.36, run.beaten.includes(m.id) ? BEATEN : m.side ? SIDE : MINION);
   const at = run.fight?.at ?? run.at;
   dot(at, 0.38, YOU, "#ffffff");
@@ -80,6 +95,7 @@ const LEGEND: readonly { label: string; cls: string }[] = [
   { label: "Beaten", cls: "dt-k-beaten" },
   { label: "Present", cls: "dt-k-present" },
   { label: "Opened", cls: "dt-k-opened" },
+  { label: "Piece to pick up", cls: "dt-k-pickup" },
 ];
 
 /** (Tests) How many times the big map was drawn since the page loaded. */

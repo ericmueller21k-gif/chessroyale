@@ -13,8 +13,8 @@ import { roomMusic } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, isGoal, lastDirOf, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
-import { bossOf, canSpend, clearRun, loadRun, newRun, openPresent, reveal, saveRun, settle, spend, tread, type Prize, type Run, type Token } from "./state.ts";
+import { PIECES, isGoal, lastDirOf, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { bossOf, canSpend, clearRun, grab, loadRun, newRun, openPresent, reveal, rollAfter, saveRun, settle, spend, tread, usable, type Prize, type Run, type Token } from "./state.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -93,6 +93,23 @@ function prizeLine(p: Prize): string {
   return "You found the golden present!";
 }
 
+/** The line when you pick up a piece on a tile (Dec 19). */
+const gotLine = (p: PickupPiece) => `You picked up a ${PLURAL[p]} token, and the ${PLURAL[p]} is lit for your next move.`;
+/** The roll's explanation, shown in the line until your first move on this device (Dec 19). */
+const ROLL_TOLD = "hunchess.tokenMaze.rollTold";
+const rollTold = () => {
+  try {
+    return localStorage.getItem(ROLL_TOLD) === "1";
+  } catch {
+    return false;
+  }
+};
+/** A test switch: `?seed=<n>`, the rolls of a new run drawn from seed n (tests replay them). */
+const testSeed = (): number | undefined => {
+  const s = testParams().get("seed");
+  return s !== null && /^\d+$/.test(s) ? Number(s) : undefined;
+};
+
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
   if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
@@ -103,7 +120,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const place = useRef<Place>(null as unknown as Place);
   if (!place.current || place.current.maze !== maze) place.current = placeOf(maze);
   const P = place.current;
-  const [run, setRunState] = useState<Run>(() => loadRun(P));
+  const [run, setRunState] = useState<Run>(() => loadRun(P, testSeed()));
+  const [told, setTold] = useState(rollTold);
   const runRef = useRef(run);
   const setRun = (r: Run) => {
     runRef.current = r;
@@ -168,16 +186,29 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   }, [run]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
-  const landed = (r: Run, back: Tile) => {
+  const landed = (r: Run, back: Tile, got: readonly PickupPiece[] = []) => {
     const opened = openPresent(r, P, back);
     let next = opened.run;
     const done = isGoal(P, next.at);
+    // (The move is done: a new piece is lit, or the one you picked up; stuck, it's rolled again for free: state.ts `rollAfter`.)
+    let rerolls = 0;
     if (done) next = { ...next, done: true };
+    else ({ run: next, rerolls } = rollAfter(next, P));
     setRun(next);
-    if (opened.prize) setNote(prizeLine(opened.prize));
+    if (!rollTold()) {
+      setTold(true);
+      try {
+        localStorage.setItem(ROLL_TOLD, "1");
+      } catch {
+        /* No storage: told again next visit. */
+      }
+    }
+    if (rerolls) setNote("Neither lit piece could move from here, so you got a new piece for free.");
+    else if (opened.prize) setNote(prizeLine(opened.prize));
+    else if (got.length) setNote(gotLine(got[got.length - 1]!));
     // (The pawn stays picked after its move, its new tiles glowing at once, while it has somewhere to go: Eric, Dec 19, "some may wanna
     // exhaust pawns and not keep tapping the token".)
-    const keep = pickedRef.current === "pawn" && !done && opened.prize?.kind !== "golden" && canSpend(next.tokens, "pawn") && reachable("pawn", next.at, P, boardOf(next), next.last).length > 0;
+    const keep = pickedRef.current === "pawn" && !done && opened.prize?.kind !== "golden" && usable(next, P, "pawn");
     if (!keep) setPicked(null);
     setStage(opened.prize?.kind === "golden" ? "golden" : done ? "done" : keep ? "picked" : "idle");
   };
@@ -247,7 +278,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
    * and its slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a waiting
    * minion's spot only when a fight starts.
    */
-  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })) });
+  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })), pickups: P.pickups.map(() => ({ show: true })) });
   const sightKey = useRef<string | null>(null);
   const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
   const sceneAt = (now: number): Scene => {
@@ -352,13 +383,22 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       const t = i < pr.length ? pr[i]! : P.golden!;
       q.show = !r.opened.includes(`${t.c},${t.r}`);
     });
+    // (A piece to pick up goes as your pawn reaches its tile mid-walk.)
+    const walked = a?.kind === "move" ? Math.floor(Math.max(0, (now - a.t0) / f.stepMs)) : 0;
+    sc.pickups.forEach((q, i) => {
+      const k = P.pickups[i]!;
+      q.show = !r.grabbed.includes(`${k.c},${k.r}`);
+      if (a?.kind === "move") for (let j = 0; j < walked && j < a.tiles.length && q.show; j++) if (same(a.tiles[j]!, k)) q.show = false;
+    });
     sc.glow = glowRef.current;
     return sc;
   };
 
   /** A walk has ended: a minion stopped it (its "!" and walk up, then the fight), or you stand there (a present, the goal). */
   const arrive = (a: Extract<Anim, { kind: "move" }>, now: number) => {
-    let r = tread(runRef.current, P, a.tiles);
+    // (A piece standing on any tile walked is picked up: state.ts `grab`.)
+    const g = grab(tread(runRef.current, P, a.tiles), P, a.tiles);
+    let r = g.run;
     for (const t of a.tiles) r = reveal(r, P, t);
     const at = a.tiles[a.tiles.length - 1]!;
     // (The way the move's last step went: the pawn can't go two tiles that way next.)
@@ -373,7 +413,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     anim.current = null;
     // (Two tiles back along the way you came, for a candy-cane trap.)
     const way = [a.from, ...a.tiles];
-    landed({ ...r, at, last: dir }, way[Math.max(0, way.length - 3)]!);
+    landed({ ...r, at, last: dir }, way[Math.max(0, way.length - 3)]!, g.got);
   };
 
   const pick = (p: Piece) => {
@@ -434,7 +474,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const restart = () => {
     anim.current = null;
     clearRun(P);
-    const r = newRun(P);
+    const r = newRun(P, testSeed());
     setRun(r);
     cam.current = { x: r.at.c, y: r.at.r };
     setPicked(null);
@@ -447,7 +487,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last };
+      return { ready, stage: stageRef.current, you: r.fight?.at ?? r.at, aim: aimAt.current, cam: { ...cam.current }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);
@@ -476,6 +516,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   }, [ready]);
 
   const busy = stage !== "idle" && stage !== "picked";
+  /** A test switch: `?allpieces`, every piece usable whatever the roll (the tests' walks through the maze with any piece). */
+  const allPieces = testParams().has("allpieces");
   const line =
     note ??
     (stage === "picked"
@@ -488,7 +530,9 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
           ? `${fightMinion?.name ?? "A minion"} spotted you!`
           : stage === "done"
             ? "You made it through the dungeon!"
-            : "Tap a token to see where that piece can go.");
+            : told
+              ? "Tap a token to see where that piece can go."
+              : "Use your pawn or the lit piece. A new piece lights up after each move.");
 
   return (
     <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-stage={stage}>
@@ -511,19 +555,21 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       <div ref={trayRef} class="dt-tray" role="group" aria-label="Your tokens">
         {PIECES.map((p) => {
           const count = p === "king" ? null : run.tokens[p];
-          const can = canSpend(run.tokens, p) && reachable(p, run.at, P, board, run.last).length > 0;
+          // (Only the pawn and the lit piece can be used; the rest show greyed in place. `?allpieces`, a test switch: every piece.)
+          const can = allPieces ? canSpend(run.tokens, p) && reachable(p, run.at, P, board, run.last).length > 0 : usable(run, P, p);
           return (
             <button
               key={p}
               type="button"
-              class={`dt-token${picked === p ? " dt-on" : ""}`}
+              class={`dt-token${picked === p ? " dt-on" : ""}${p === run.roll ? " dt-rolled" : ""}`}
               data-piece={p}
               disabled={busy || !can}
               aria-pressed={picked === p}
               aria-label={`${NAMES[p]} token, ${count === null ? (p === "king" ? "always free" : "unlimited") : count}`}
               onClick={() => pick(p)}
             >
-              <span class={`dt-piece dt-${p}`} />
+              {/* (Keyed by the roll's seed, so the lit piece pops each time it's lit.) */}
+              <span key={p === run.roll ? run.seed : p} class={`dt-piece dt-${p}`} />
               <span class="dt-count">{count === null ? "∞" : `×${count}`}</span>
             </button>
           );

@@ -10,6 +10,10 @@
 export type Piece = "pawn" | "knight" | "bishop" | "rook" | "queen" | "king";
 /** The tray's order (Eric: "a pawn token X3, bishop x2 etc."). */
 export const PIECES: readonly Piece[] = ["pawn", "knight", "bishop", "rook", "queen", "king"];
+/** A piece that can stand on a tile to be picked up (Eric, Dec 19: "a little knight rotating on a square"). */
+export type PickupPiece = "knight" | "bishop" | "rook" | "queen";
+/** The maze's letter for each piece standing on a tile to pick up (`MazeData.rows`). */
+export const PICKUP_LETTER: Readonly<Record<string, PickupPiece>> = { n: "knight", x: "bishop", r: "rook", q: "queen" };
 
 export interface Tile {
   c: number;
@@ -62,8 +66,9 @@ export interface Minion extends MinionDef, Tile {}
 
 /**
  * A maze as data (Eric: "it's a maze, the wrong direction can fuck you over"): `rows` north first, one character a tile:
- * `#` woods, `.` path, `S` the start, `G` the goal, `b` a snowbank, `f` a fence, `i` ice, `p` a present, `g` the golden present, and a
- * capital letter a minion standing on the path, described in `minions` under that letter.
+ * `#` woods, `.` path, `S` the start, `G` the goal, `b` a snowbank, `f` a fence, `i` ice, `p` a present, `g` the golden present, a piece
+ * to pick up on the path (`n` a knight, `x` a bishop, `r` a rook, `q` a queen: `PICKUP_LETTER`), and a capital letter a minion standing on
+ * the path, described in `minions` under that letter.
  */
 export interface MazeData {
   id: string;
@@ -82,6 +87,8 @@ export interface Place {
   presents: readonly Tile[];
   golden: Tile | null;
   minions: readonly Minion[];
+  /** The pieces standing on tiles to pick up (Dec 19). */
+  pickups: readonly (Tile & { piece: PickupPiece })[];
 }
 
 export function placeOf(maze: MazeData): Place {
@@ -93,6 +100,7 @@ export function placeOf(maze: MazeData): Place {
   const presents: Tile[] = [];
   let golden: Tile | null = null;
   const minions: Minion[] = [];
+  const pickups: (Tile & { piece: PickupPiece })[] = [];
   maze.rows.forEach((row, i) => {
     const r = d - 1 - i;
     for (let c = 0; c < row.length; c++) {
@@ -103,6 +111,7 @@ export function placeOf(maze: MazeData): Place {
       else if (ch === "G") goal.push({ c, r });
       else if (ch === "p") presents.push({ c, r });
       else if (ch === "g") golden = { c, r };
+      else if (PICKUP_LETTER[ch]) pickups.push({ c, r, piece: PICKUP_LETTER[ch]! });
       else if (/[A-Z]/.test(ch)) {
         const def = maze.minions[ch];
         if (!def) throw new Error(`maze ${maze.id}: no minion for "${ch}"`);
@@ -110,7 +119,7 @@ export function placeOf(maze: MazeData): Place {
       }
     }
   });
-  return { maze, w, d, kind, start, goal, presents, golden, minions };
+  return { maze, w, d, kind, start, goal, presents, golden, minions, pickups };
 }
 
 export const kindAt = (p: Place, c: number, r: number): Kind => (c >= 0 && r >= 0 && c < p.w && r < p.d ? (p.kind[r * p.w + c] as Kind) : Kind.Wall);

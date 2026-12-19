@@ -22,7 +22,7 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
   you back where the move started, token returned; a loss with no life left starts the run over.
 - `onLeave()`: the Back button.
 
-The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, a fight waiting) is kept on the device under
+The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
 `hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. Today App.tsx is the host:
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
 result's "Back to the dungeon" (also Leave and "again") hands `result` back.
@@ -49,6 +49,16 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   put it back. A token with no count or no tile shows greyed. The king is always free. The pawn's token stays picked after its move
   (Eric, Dec 19), its new tiles glowing at once, while it has a tile to go to; a move a minion stops puts it back. Other tokens go back
   after their move.
+- **The roll** (Eric, Dec 19: "You are randomly given only one special piece to choose from, pawns remain highlited"; `state.ts`
+  `rollAfter`): after every move, and at a run's start, one of knight, bishop, rook, queen or king is lit (`Run.roll`), drawn by
+  `DUNGEON_TOKENS.roll`'s weights (equal now) from `Run.seed` (mulberry32), whatever tokens you hold, or the piece you just picked up.
+  Only the pawn and the lit piece can be used (`usable`); the others show greyed in place, and the lit one has a white ring and pops as
+  it's lit. A won fight's move counts as a move; a lost one doesn't. If neither can move, it's rolled again for free (the line says so),
+  at most `rerollsMax` times, then the king. The line explains the roll until your first move on the device (`hunchess.tokenMaze.rollTold`).
+- **Pieces to pick up** (Eric, Dec 19; `maze.ts` `n` `x` `r` `q`, `Place.pickups`): a little piece on a tile, turning slowly (`world.ts`:
+  the tray's own pictures on one small page, a figure squashed by its cosine, a darker copy edge-on). Walked over at any step of a move
+  (`state.ts` `grab`): +1 token, and the next roll is that piece. Picked-up pieces are kept with the run (`Run.grabbed`) and leave the
+  world, the minimap and the big map.
 - **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board, last)`: a pawn one tile up the screen or sideways, never down,
   or two in a straight line any of those ways but `last` (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just
   move in"), both tiles open, so it jumps nothing; `last` is `Run.last`, the way your last move's last step went (`lastDirOf`: a diagonal's
@@ -103,13 +113,16 @@ minion's Maia and sight are in the maze.
 
 - `packages/app/test/dungeon-tokens.test.ts`: every piece's tiles, the pawn's two-step (every way at the start, one tile the way you
   last moved, never over woods, a fence or a minion, the stop rule and ice on the walk), a move's way, the trail and the last way kept
-  with the run (a won fight sets it, a lost one doesn't; an old save loads), the four-way walk (staircase, L, ice), the stop rule for every piece,
+  with the run (a won fight sets it, a lost one doesn't; an old save loads), the roll (a seed replays it, equal odds, only the pawn and the
+  lit piece usable, the free reroll and its cap), pieces picked up (mid-walk, once, +1, the next roll lit), the four-way walk (staircase, L, ice), the stop rule for every piece,
   the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens (unlimited by default;
   switched on, they count down), lives, presents.
-- `e2e/dungeon-tokens.spec.ts` (phone and computer): every token 44 px or more and the tray on screen, the queen's tiles up the
+- `e2e/dungeon-tokens.spec.ts` (phone and computer): the roll from `?seed=6` (the rook lit, then the knight after a move; only the pawn
+  and the lit piece enabled), then the walk with `?allpieces`: every token 44 px or more and the tray on screen, the queen's tiles up the
   corridor all on screen above the tray and at least 10 px apart, tokens glow, a tap walks you
   (the token stays ∞), the minimap paints once a move,
-  the pawn's two-step (two from the start; one east after the rook moved east), the pawn staying picked through two moves, the big
+  the pawn's two-step (two from the start; one east after the rook moved east), the little knight at (14, 7) picked up (lit next), the
+  pawn staying picked through two moves, the big
   map (on screen, Close 44 px, drawn once, a tap closes it and picks nothing, the minimap unmoved, the trail's count),
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back.
 - `e2e/dungeon-tokens.spec.ts` also holds the forest's overdraw at the start, the queen picked and the first room: under 2.8 screens,
@@ -121,7 +134,7 @@ minion's Maia and sight are in the maze.
 - Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, `cam`, `trail`, the tiles walked, and `last`), the big map's
   canvas `data-draws`, `__dungeonTile(c, r)`, `__dungeonMap()` (paints,
   tiles), `__dungeonFrames()`, `__dungeonFill()` (the forest's overdraw, the draw calls and triangles). `?notrees`: the maze with no
-  forest (a test switch).
+  forest; `?seed=<n>`: a new run's rolls from seed n; `?allpieces`: every piece usable whatever the roll (test switches).
 
 ## Lessons
 

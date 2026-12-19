@@ -323,3 +323,17 @@
 .dt-k-opened {
   border: 2px solid #e0483c;
 }
+.dt-k-pickup {
+  width: 10px;
+  height: 10px;
+  margin: 0 1px;
+  background: #b56cff;
+  transform: rotate(45deg);
+}
+/* The lit piece (the roll, Dec 19): a pale ring, and its picture pops each time it's lit (count-pop, styles.css: the votes' bump). */
+.dt-token.dt-rolled:not(:disabled) {
+  border-color: #fff;
+}
+.dt-token.dt-rolled .dt-piece {
+  animation: count-pop 240ms ease-out;
+}

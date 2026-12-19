@@ -13,3 +13,11 @@ can move 2 spaces if it's in a direction you didn't just move in."
 - Calls made here: the trail marks every tile walked (not only where moves ended), so the way you came reads as a line; a candy-cane trap
   doesn't change your last way. Old saves load with a trail where you stand and no last way. The server save (claude/dungeon-save) keeps
   only the fields it knows, so it should add `trail` and `last` when it lands.
+- **The roll** (Eric, 02:30Z: "after each move. You are randomly given only one special piece to choose from, pawns remain highlited"):
+  after every move one of knight, bishop, rook, queen or king is lit by `DUNGEON_TOKENS.roll`'s weights (equal), drawn from a seed kept
+  with the run (`Run.seed`). Only the pawn and the lit piece can be used; the rest show greyed. Calls: a won fight's move is a move (a roll
+  after it); a lost one isn't (you go back, the roll stays). Stuck, it's rolled again for free (at most `rerollsMax`, then the king). The
+  line explains it until your first move on the device. Test switches: `?seed=<n>` and `?allpieces` (any piece, for the tests' walks).
+- **Pieces to pick up** (Eric, 02:40Z: "a little knight rotating on a square"): six in maze.ts (`n` `x` `r` `q`), on side paths and a nook.
+  Walked over at any step: +1 token, and the next roll is that piece. The tray's own pictures, turning (a sprite squashed by its cosine,
+  its darker copy edge-on). Shown on the minimap and the big map until taken.

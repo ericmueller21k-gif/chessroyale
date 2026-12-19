@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { lastDirOf, placeOf, reachable, sightOf, stopOf, walkOf, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
-import { canSpend, loadRun, newRun, openPresent, settle, spend, tread } from "../src/dungeon-tokens/state.ts";
+import { SPECIALS, canSpend, grab, loadRun, newRun, openPresent, rollAfter, settle, spend, tread, usable } from "../src/dungeon-tokens/state.ts";
 
 /**
  * A small maze, north first (r 6 at the top):
@@ -229,19 +229,93 @@ describe("the trail and the last move's way, kept with the run (Dec 19)", () => 
     // (A fight kept before Dec 19 has no way: the last one stays.)
     expect(settle({ ...fighting, fight: { ...fighting.fight, dir: undefined } }, P, true).run.last).toBe("W");
   });
-  it("a run kept before the trail loads with a trail where you stand and no last way", () => {
+  it("a run kept before the trail loads with a trail where you stand, no last way, and a roll", () => {
     const m = new Map<string, string>();
     vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
-    const { trail: _t, last: _l, ...old } = { ...newRun(P), at: { c: 4, r: 4 } };
+    const { trail: _t, last: _l, roll: _r, seed: _s, next: _n, grabbed: _g, ...old } = { ...newRun(P), at: { c: 4, r: 4 } };
     m.set("hunchess.tokenMaze.small.v1", JSON.stringify(old));
     const r = loadRun(P);
     expect(r.at).toEqual({ c: 4, r: 4 });
     expect(r.last).toBeNull();
     expect(r.trail.length).toBe(P.w * P.d);
     expect(r.trail[4 * P.w + 4]).toBe("1");
+    expect(SPECIALS).toContain(r.roll);
+    expect(r.grabbed).toEqual([]);
     // A damaged trail or way is mended the same way.
     m.set("hunchess.tokenMaze.small.v1", JSON.stringify({ ...old, trail: "x", last: "up" }));
     expect(loadRun(P)).toMatchObject({ last: null });
     expect(loadRun(P).trail.length).toBe(P.w * P.d);
+  });
+});
+
+describe("the roll: one special piece lit after each move (Eric, Dec 19)", () => {
+  it("is drawn from the run's seed, so a seed replays the same rolls", () => {
+    const a = newRun(P, 7);
+    const b = newRun(P, 7);
+    expect(a.roll).toBe(b.roll);
+    let x = a;
+    let y = b;
+    for (let i = 0; i < 20; i++) {
+      x = rollAfter(x, P).run;
+      y = rollAfter(y, P).run;
+      expect(x.roll).toBe(y.roll);
+    }
+    expect(SPECIALS).toContain(a.roll);
+  });
+  it("draws every special piece, the king included, at about equal odds whatever tokens you hold", () => {
+    const n: Record<string, number> = {};
+    let r = { ...newRun(P, 1), tokens: { pawn: null, knight: 9, bishop: 0, rook: null, queen: 1 } };
+    for (let i = 0; i < 5000; i++) {
+      r = rollAfter(r, P).run;
+      n[r.roll] = (n[r.roll] ?? 0) + 1;
+    }
+    for (const k of SPECIALS) expect(n[k]! / 5000, k).toBeGreaterThan(0.17);
+    for (const k of SPECIALS) expect(n[k]! / 5000, k).toBeLessThan(0.23);
+  });
+  it("only the pawn and the lit piece can be used", () => {
+    const r = { ...newRun(P, 3), at: { c: 4, r: 1 }, roll: "rook" as const };
+    expect(usable(r, P, "pawn")).toBe(true);
+    expect(usable(r, P, "rook")).toBe(true);
+    for (const k of ["knight", "bishop", "queen", "king"] as const) expect(usable(r, P, k), k).toBe(false);
+    // (A lit piece with no tokens is greyed too: that turn it's pawns only.)
+    expect(usable({ ...r, tokens: { ...r.tokens, rook: 0 } }, P, "rook")).toBe(false);
+  });
+  it("stuck (neither the pawn nor the lit piece can move), it's rolled again for free; never past the cap", () => {
+    // (No tokens but the king's, who is always free: the free rolls go on until the king is lit.)
+    const none0 = { pawn: 0, knight: 0, bishop: 0, rook: 0, queen: 0 };
+    for (let seed = 0; seed < 20; seed++) expect(rollAfter({ ...newRun(P, seed), tokens: none0 }, P).run.roll).toBe("king");
+    // (Walled in, nothing can move: the cap, then the king.)
+    const shut = placeOf({ id: "shut", rows: ["###", "#S#", "###"], minions: {} });
+    const out = rollAfter(newRun(shut, 5), shut);
+    expect(out.rerolls).toBe(DUNGEON_TOKENS.rerollsMax + 1);
+    expect(out.run.roll).toBe("king");
+  });
+});
+
+describe("pieces to pick up (Eric, Dec 19)", () => {
+  /** r3 "#...#", r2 "#.n.#" (a knight to pick up at (2, 2)), r1 "#.S.#". */
+  const PK = placeOf({ id: "pick", rows: ["#####", "#...#", "#.n.#", "#.S.#", "#####"], minions: {} });
+  it("the maze reads them, and the Holiday maze has six on paths", () => {
+    expect(PK.pickups).toEqual([{ c: 2, r: 2, piece: "knight" }]);
+    expect(walkable(PK, 2, 2)).toBe(true);
+    const H = placeOf(HOLIDAY_MAZE);
+    expect(H.pickups.length).toBe(6);
+    expect(new Set(H.pickups.map((k) => k.piece))).toEqual(new Set(["knight", "bishop", "rook", "queen"]));
+  });
+  it("walking over one mid-move picks it up: a token of it, and the next roll lights it", () => {
+    const r = { ...newRun(PK, 9), tokens: { pawn: null, knight: 1, bishop: null, rook: null, queen: null } };
+    const walk = walkOf("rook", PK.start, { c: 2, r: 3 }, PK, none);
+    expect(path(walk)).toEqual(["2,2", "2,3"]);
+    const g = grab(r, PK, walk);
+    expect(g.got).toEqual(["knight"]);
+    expect(g.run).toMatchObject({ grabbed: ["2,2"], next: "knight" });
+    expect(g.run.tokens.knight).toBe(2);
+    // (Picked up once: walking there again takes nothing.)
+    expect(grab(g.run, PK, walk).got).toEqual([]);
+    for (let seed = 0; seed < 10; seed++) {
+      const after = rollAfter({ ...g.run, at: { c: 2, r: 3 }, seed }, PK).run;
+      expect(after.roll).toBe("knight");
+      expect(after.next).toBeNull();
+    }
   });
 });

@@ -1176,7 +1176,8 @@ test("the 1 v 1's scoresheet pops on a slow phone (Dec 17): a move read and both
 test("the token maze on a slow phone: moves, glowing tiles, the minions' lines and the minimap stay within budget (Dec 18)", { tag: "@perf" }, async ({ page, browser }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
-  await page.goto("/dungeon-tokens");
+  // (Any piece, whatever the roll: `?allpieces`, a test switch.)
+  await page.goto("/dungeon-tokens?allpieces");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
