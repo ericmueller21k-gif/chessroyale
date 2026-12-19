@@ -14,7 +14,7 @@ import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, bossIn, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
+import { bossOf, callOff, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -34,6 +34,8 @@ export interface FightAsk {
 export interface FightResult {
   won: boolean;
   n: number;
+  /** The match ended with no result (the boss's refereed match, when the server couldn't referee a turn): nothing is won or lost. */
+  none?: boolean;
 }
 export interface TokenMazeProps {
   maze: MazeData;
@@ -43,6 +45,8 @@ export interface TokenMazeProps {
   onFight: (a: FightAsk) => void | Promise<void>;
   /** Back out of the maze. */
   onLeave: () => void;
+  /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
+  prize?: () => Promise<string | null>;
 }
 
 /** The bosses' default transition (town/shops/intro.ts `startWipe`), fetched as the maze opens so a fight's wipe starts at once. */
@@ -126,10 +130,10 @@ const testSeed = (): number | undefined => {
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
   if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
-  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onLeave={props.onLeave} />;
+  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onLeave={props.onLeave} prize={props.prize} />;
 }
 
-export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
+export function TokenMaze({ maze, result, onFight, onLeave, prize }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
   const whole = useMemo(() => placeOf(maze), [maze]);
   const [run, setRunState] = useState<Run>(() => loadRun(whole, testSeed()));
@@ -173,6 +177,9 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const boss = useMemo(() => bossIn(P), [P]);
   const bossAt = useMemo(() => P.minions.findIndex((m) => m.boss), [P]);
   const [said, setSaid] = useState(0);
+  /** What beating the boss won (the host's `prize`, asked once as the run ends on his defeat): a line on the end card. */
+  const [won, setWon] = useState<string | null>(null);
+  const asked = useRef(false);
   const [sayAt, setSayAt] = useState<{ x: number; y: number } | null>(null);
   /** The big map is open (BigMap.tsx): it covers the screen, so nothing under it takes a tap. */
   const [mapOpen, setMapOpen] = useState(false);
@@ -275,6 +282,14 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     seenResult.current = result.n;
     const f = runRef.current.fight;
     const name = P.minions.find((m) => m.id === f.minion)?.name ?? "The minion";
+    if (result.none) {
+      // (No result: the meeting is called off. You're back where the move started with your token, and nothing is lost.)
+      const back = callOff(runRef.current);
+      cam.current = { x: back.at.c, y: back.at.r };
+      setRun(back);
+      setStage("idle");
+      return setNote(`Your match with ${name} ended with no result, so nothing was lost. Walk up again when you're ready.`);
+    }
     const had = runRef.current.tokens;
     const { run: next, over } = settle(runRef.current, P, result.won);
     cam.current = { x: next.at.c, y: next.at.r };
@@ -652,7 +667,16 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     if (stage !== "intro" || !w || !boss) return setSayAt(null);
     setSayAt(w.screenOf(boss.c, boss.r, w.bossTall));
   }, [stage]);
+  useEffect(() => {
+    if (stage !== "done" || !boss || !run.beaten.includes(boss.id) || !prize || asked.current) return;
+    asked.current = true;
+    let alive = true;
+    void prize().then((line) => alive && setWon(line), () => undefined);
+    return () => void (alive = false);
+  }, [stage]);
   const restart = () => {
+    asked.current = false;
+    setWon(null);
     anim.current = null;
     clearRun(P);
     const r = newRun(P, testSeed());
@@ -783,6 +807,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         <div class="dt-card" role="dialog" aria-label="The end of the dungeon">
           <h2>{boss && run.beaten.includes(boss.id) ? `You beat ${boss.name}!` : "You made it!"}</h2>
           <p>{boss && run.beaten.includes(boss.id) ? "You made it through the Holiday Dungeon." : "You reached the end of the dungeon."}</p>
+          {won && <p data-testid="dt-prize">{won}</p>}
           <button type="button" class="dt-go" onClick={restart}>
             Start over
           </button>

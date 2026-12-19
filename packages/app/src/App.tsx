@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -77,6 +77,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { askSantaMatch, santaPrizeLine } from "./dungeon/holiday/santa-match-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
@@ -127,6 +128,8 @@ const pageLoading = (
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen", pageLoading);
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen", pageLoading);
+/** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
+const SANTA_JOIN_WAIT_MS = 12_000;
 /** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
 const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx")).screen("DungeonTokensScreen", pageLoading);
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
@@ -848,7 +851,7 @@ export function App() {
   // (an invite) ask first: a match that's over, or a lobby that's gone, is a note on the home screen, not a join form.
   useEffect(() => {
     if (!linkCode) return;
-    if (hasSeat(linkCode)) return joinLobby(linkCode);
+    if (hasSeat(linkCode)) return void joinLobby(linkCode);
     void lobbyStatus(linkCode).then((s) => {
       if (s && (!s.open || s.phase === "over")) {
         setInvite(null);
@@ -1324,6 +1327,15 @@ export function App() {
     setRaidOpen(false);
     history.replaceState(null, "", `/${location.search}`);
     joinLobby(lobby, { party: { pass, seat, boss: HIDDEN_ROOM.boss, difficulty: "normal", hidden: true } });
+  };
+  /**
+   * Santa's refereed match from the token maze (Dec 19; dungeon/holiday/santa-match-net.ts): into the one-seat lobby the server made,
+   * with your pass, as a party battle. Waits until the battle is up (or `SANTA_JOIN_WAIT_MS`), so the maze's wipe lifts on the board.
+   */
+  const santaFight = async (seat: { lobby: string; pass: string; seat: number }) => {
+    const m = joinLobby(seat.lobby, { party: { pass: seat.pass, seat: seat.seat, boss: SANTA_MATCH.boss, difficulty: "normal", santa: true } });
+    const t0 = Date.now();
+    while (m.phase.kind !== "boss" && m.phase.kind !== "results" && Date.now() - t0 < SANTA_JOIN_WAIT_MS) await new Promise<void>((ok) => setTimeout(ok, 100));
   };
   /** Out of the game, back to the town at its table (its result's "Back to town", or the back button: `popped`). */
   const backToTown = (popped = false) => {
@@ -2113,7 +2125,7 @@ export function App() {
    * Into a lobby by code. A queue lobby (PLAY) brings the queue's own settings (the server's, remembered with the
    * code for a reload); a lobby you made, the mode you made it in.
    */
-  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; hidden?: boolean }; crowdPass?: string } = {}) => {
+  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; hidden?: boolean; /** Santa's refereed match (the token maze's boss): the server's own settings for it. */ santa?: boolean }; crowdPass?: string } = {}): NetMatch => {
     const key = `brc.queue.${code.toUpperCase()}`;
     let queue = opts.queue;
     try {
@@ -2136,6 +2148,8 @@ export function App() {
       ? { ...DEFAULT_SETTINGS, ...towerPartySettings({ towerFloor: floor.floor, bossId: floor.bosses[0] ?? "", bossIds: floor.bosses, bossAvoid: "" }) }
       : opts.party?.hidden
       ? { ...DEFAULT_SETTINGS, ...hiddenRoomSettings() }
+      : opts.party?.santa
+      ? { ...DEFAULT_SETTINGS, ...santaMatchSettings() }
       : opts.party
       ? { ...DEFAULT_SETTINGS, ...bossPartySettings(opts.party.difficulty), ...(opts.party.boss ? { bossId: opts.party.boss } : {}) }
       : queue
@@ -2170,13 +2184,14 @@ export function App() {
       setCurrentMatch(m.code);
       setAwayMatch(m);
       m.connect();
-      return;
+      return m;
     }
     use(m);
     // Seated here: opening the app from scratch comes back to it (until you leave on purpose or it ends).
     setCurrentMatch(m.code);
     history.replaceState(null, "", `/lobby/${m.code}${location.search}`);
     m.connect();
+    return m;
   };
 
   const createLobby = async (modeId?: ModeChoiceId) => {
@@ -2407,7 +2422,9 @@ export function App() {
     if (dungeonReturn.current) {
       dungeonReturn.current = false;
       const won = match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won";
-      setDungeonResult((old) => ({ won, n: (old?.n ?? 0) + 1 }));
+      // (Santa's refereed match can end with no result, when the server couldn't referee a turn: nothing is won or lost in the maze.)
+      const none = match?.phase.kind === "results" && !!match.phase.noResult;
+      setDungeonResult((old) => ({ won: won && !none, n: (old?.n ?? 0) + 1, ...(none ? { none: true } : {}) }));
       setDungeonTokens(true);
       history.replaceState(null, "", "/dungeon-tokens");
       return;
@@ -2954,7 +2971,12 @@ export function App() {
           dungeonReturn.current = true;
           dungeonTheme.current = ask.theme;
           history.replaceState(null, "", "/");
-          await startSolo("raid", { dungeon: ask });
+          // (The maze's boss, Santa: his match is refereed by the server when it can be had (Eric, Dec 18: "make sure that those matches
+          // should probably get run on our server"), joined as a party battle of one. A guest, or no answer: a boss battle on the
+          // device, as a minion's, which wins no crate.)
+          const seat = ask.minion.boss && ask.bossId === SANTA_MATCH.boss ? await askSantaMatch() : null;
+          if (seat) await santaFight(seat);
+          else await startSolo("raid", { dungeon: ask });
           setDungeonTokens(false);
           await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
         }}
@@ -2962,6 +2984,7 @@ export function App() {
           setDungeonTokens(false);
           history.replaceState(null, "", "/");
         }}
+        prize={santaPrizeLine}
       />
     );
   if (!match && showTown) {

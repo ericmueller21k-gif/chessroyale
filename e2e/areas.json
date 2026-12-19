@@ -1142,6 +1142,7 @@
         "packages/app/src/dungeon/holiday/santa-hats.css",
         "packages/chess/src/bosses/santa.ts",
         "packages/app/src/dungeon/holiday/santa-maze-sheet.ts",
+        "packages/app/src/dungeon/holiday/santa-match-net.ts",
         "packages/app/src/dungeon/holiday/santa-maze.png",
         "packages/app/src/dungeon/holiday/santa-swirl.png",
         "scripts/bake-dungeon-santa.ts"

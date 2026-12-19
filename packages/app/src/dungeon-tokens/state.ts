@@ -241,6 +241,15 @@ export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolea
 }
 
 /**
+ * A fight called off with no result (the boss's refereed match, when the server couldn't referee a turn): you're back where the move
+ * started with its token, as after a loss, but no life is spent and nobody is beaten.
+ */
+export function callOff(r: Run): Run {
+  const f = r.fight;
+  return f ? { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), fight: null } : r;
+}
+
+/**
  * Opens the present on your tile, if there's one not yet opened (a present opens when a move ends on it). `back`: the tile two back
  * along the way you came, for a candy-cane trap. `rng`: 0 to 1 (Math.random; a test's own).
  */

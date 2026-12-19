@@ -45,8 +45,9 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   it flies to its square and the board shows it from then; he says it looks right to him. A match joined with no intro shows the
   position as it is.
 - **The token maze starts his match** (Dec 19): he stands at the end of its last stretch as its boss, his arrival plays and he says
-  three lines of his own before the fight (`docs/areas/dungeon-tokens.md`, "Santa's arrival"). For now that fight is a plain boss
-  battle; the server's refereed match with the Claus Crate replaces it in its own change. An admin's test link also meets him:
+  three lines of his own before the fight (`docs/areas/dungeon-tokens.md`, "Santa's arrival"). That fight is the server's refereed
+  match, with the Claus Crate as its prize, whenever the server answers with one ([santa-match.md](santa-match.md)); otherwise it
+  is a boss battle on the device, which wins no crate. An admin's test link also meets him:
   `?boss=santa` on Boss alone (`chosenBoss`).
 - **His look** (Eric's still, Dec 18): huge and round in his red suit, a wide black belt whose gold buckle bears a plain black
   crown (only the crown's top, short and wide), green mittens, his bag over his shoulder, three-quarters toward our right.
@@ -110,6 +111,5 @@ reads the lines his search already scored and asks the engine for nothing more.
 
 - The Ultimate Sleigh Ride, its own change (it takes `noUlt` off and gives him his moments on screen).
 - A line of his for the refused capture and one for the naughty pawn falling: drafts go to Eric; the dock's line is the hint today.
-- His sounds, his entrance in the maze (the thuds, the trees, the snow), and the screen for his server-refereed match
-  ([santa-match.md](santa-match.md), "Open").
+- His sounds, and what's left of his server-refereed match ([santa-match.md](santa-match.md), "Open").
 - His lines are drafts for Eric, the scene's fourth question and fourth verdict among them.

@@ -81,8 +81,12 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   whiteout; then his arms go out and two streams of snow wind into his mittens while the blizzard eases off in sixteen steps, so he
   and the workshop behind him show; a pause; then he says his three lines (stage `intro`, a bubble over his head, each line for
   `lineMs` or until a tap; `dungeon/holiday/santa-lines.ts` `SANTA_ARRIVAL`, drafts for Eric); and his fight starts through `onFight`
-  as any minion's does, under the bosses' wipe (`data-boss` "dungeon-boss"), against Santa himself to his own music. Beating him
-  ends the run where you stand (`land`: done on the goal or with the boss beaten); a loss costs what a minion's does. Neither map
+  as any minion's does, under the bosses' wipe (`data-boss` "dungeon-boss"), against Santa himself to his own music. The host
+  makes that fight the server's refereed match when the server answers with one, and a boss battle on the device otherwise
+  ([santa-match.md](santa-match.md), "The token maze starts it"). Beating him
+  ends the run where you stand (`land`: done on the goal or with the boss beaten); a loss costs what a minion's does; a match the
+  server ends with no result (`FightResult.none`) calls the meeting off with nothing spent (`callOff`). The end card then says
+  where the Claus Crate is (`TokenMazeProps.prize`, asked once; `data-testid` "dt-prize"). Neither map
   shows him and his sight isn't marked until he's beaten. The goal tile behind him is the door: nobody reaches it while he stands.
   What it costs: two small baked pictures, loaded once with the stretch (`scripts/bake-dungeon-santa.ts`: `santa-maze.png`, his
   figure's rows idle, draw and speak; `santa-swirl.png`, eight frames of one stream, drawn once a hand as two of the engine's labels,
@@ -221,7 +225,9 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
   (made once; a frame makes nothing), the arrival's timing and his three lines.
 - `e2e/dungeon-santa-arrival.spec.ts` (phone and computer): the walk stops at (17, 42) with every flake showing, the "!", his arms out
   and the streams, the blizzard down as he speaks, his three lines in a bubble on screen (a tap and the clock both move on), the
-  boss's wipe into the match against Santa, and a resigned fight putting you back with the extra life spent.
+  boss's wipe into the match against Santa in the lobby the server made for it, and a resigned fight putting you back with the
+  extra life spent.
+- `packages/app/test/dungeon-santa-fight.test.ts`: his fight from the maze (see [santa-match.md](santa-match.md), "Tests").
 - Stills of the stretch, the blizzard and the arrival as a player sees them: `node scripts/stills-dungeon-arrival.mjs` against a
   local build (it needs a browser; eight whole screens on a phone, and a computer with `sizes=phone,computer`).
 - `packages/app/test/dungeon-minion-sheets.test.ts`: each baked sheet is its minion's drawing today (a changed sprite fails until

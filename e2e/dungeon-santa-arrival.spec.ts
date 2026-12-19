@@ -5,7 +5,9 @@ import { test } from "./helpers.ts";
  * Santa's arrival at the end of the maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "Santa's arrival"). Your walk north
  * stops where he sees you, two tiles from him, with the blizzard at its thickest. An "!" shows over him, the snow winds into his two
  * hands while the blizzard eases off, and he says his three lines in a bubble over his head (a tap moves on). Then the bosses' wipe
- * starts his fight: Santa himself. Resigned, it costs your extra life and you're back where the move started, as with any minion.
+ * starts his fight: Santa himself, in the match the server makes for it (a one-seat lobby; the checks' server has no engine server, so
+ * the match plays on the device and wins no crate). Left or resigned, it costs your extra life and you're back where the move
+ * started, as with any minion.
  */
 type State = { stage: string; you: { c: number; r: number }; storm: number; flakes: number; said: number; swirl: number; act: string; bang: boolean; streams: boolean; fight: { minion: string } | null; lives: number; beaten: string[] };
 const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens() as State);
@@ -68,15 +70,20 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   await expect(say).toHaveText(LINES[1]!);
   await expect(say).toHaveAttribute("data-line", "2");
   await expect(say).toHaveText(LINES[2]!, { timeout: 8000 });
+  const asked = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/santa") && r.request().method() === "POST", { timeout: 30_000 });
   await say.click();
 
-  // His fight: the bosses' wipe, then the match against Santa himself.
+  // His fight: the bosses' wipe, then the match against Santa himself, in the lobby the server made for it.
   await expect(page.locator('.boss-wipe[data-boss="dungeon-boss"]')).toBeAttached({ timeout: 10_000 });
+  const seat = (await (await asked).json()) as { lobby?: string; seat?: number };
+  expect(seat.lobby).toMatch(/^[A-Z0-9]+$/);
+  expect(seat.seat).toBe(0);
+  await expect(page).toHaveURL(new RegExp(`/lobby/${seat.lobby}`), { timeout: 20_000 });
   await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
   await page.getByRole("button", { name: "Match options" }).click();
-  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
   const back = page.getByRole("button", { name: "Back to the dungeon" });
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
   if (await back.isVisible()) await back.click();
