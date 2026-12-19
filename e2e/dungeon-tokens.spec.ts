@@ -91,15 +91,20 @@ const watchFrames = (page: Page) =>
     };
     requestAnimationFrame(tick);
   });
-/** Every frame since `watchFrames` showed the drawn maze, the battle's board or its result, or the cover over them: never home or an empty page. */
-async function noFlash(page: Page, way: string) {
+/**
+ * Every frame since `watchFrames` showed the drawn maze, the battle's board or its result, or the cover over them: never home or an empty
+ * page. The frames must reach `to` (the screen the change ends on), so the sampling spans the whole change; how many frames that is
+ * depends on the runner's GPU (CI's computer window drew 10 on the way back), so it isn't counted.
+ */
+async function noFlash(page: Page, way: string, to: "board" | "maze") {
   const frames = await page.evaluate(() => {
     const w = window as any;
     const f = w.__frames as { covered: boolean; maze: boolean; board: boolean; result: boolean; home: boolean }[];
     w.__frames = null;
     return f;
   });
-  expect(frames.length, `${way}: frames sampled`).toBeGreaterThan(10);
+  expect(frames.length, `${way}: frames sampled`).toBeGreaterThan(1);
+  expect(frames.at(-1)?.[to], `${way}: the frames reach the ${to}`).toBe(true);
   const bad = frames.map((f, i) => ({ ...f, i })).filter((f) => f.home || !(f.covered || f.maze || f.board || f.result));
   expect(bad, `${way}: frames showing home or nothing (of ${frames.length})`).toEqual([]);
 }
@@ -214,7 +219,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   // (Jingle is a gingerbread man, so the match is against the Gingerbread Man himself, at Jingle's strength.)
   await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
-  await noFlash(page, "into the fight");
+  await noFlash(page, "into the fight", "board");
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
@@ -225,7 +230,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   if (await back.isVisible()) await back.click();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
-  await noFlash(page, "back into the maze");
+  await noFlash(page, "back into the maze", "maze");
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   // (The maze's theme played on into the fight, through it and back, never ended or started again: Eric, Dec 19, "keep the music running
   // for the dungeon".)
