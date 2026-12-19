@@ -8,6 +8,7 @@
  * - `idle`, `thinking`, `smug`, `rattled`, `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check`, `defeat` play once (his
  *   defeat holds its last frame: he folds his legs and lies down, his head hung low).
  * - `spot` (once): he sees you in the dungeon: his head comes up and he hops.
+ * - `walk` (loops): he trots up to you in the dungeon (on the spot: the maze moves him).
  * - His attack on a king (`LITTLE_REINDEER_ATTACK`, at the end): a little charge, from these same poses.
  */
 import type { Anim, Character } from "../../../characters/sprite.ts";
@@ -152,6 +153,8 @@ const loop = (frames: () => ReturnType<typeof f>[]): Anim => lazyAnim(() => ({ l
 
 const idle = loop(() => [f({}, 440), f({ bob: 1 }, 380), f({ wag: true }, 200), f({ eyes: "blink" }, 140), f({ flick: true, wag: true }, 200), f({ bob: 1 }, 380)]);
 const spot = once(() => [f({ lift: 1, mouth: "o" }, 90), f({ lift: 2, hop: 3, mouth: "o", wag: true }, 160), f({ lift: 2, hop: 1, mouth: "o" }, 110), f({ lift: 2, mouth: "o", wag: true }, 400)]);
+// Walking up to you in the dungeon: a trot on the spot, his tail up on every other step (the maze moves him).
+const walk = loop(() => [f({ hop: 2, lift: 1, wag: true }, 110), f({ bob: 1 }, 100), f({ hop: 2, lift: 1 }, 110), f({ bob: 1, wag: true }, 100)]);
 // He trots in: three hops, then a shake of his bell and a wag.
 const entrance = once(() => [
   f({ hop: 5, lift: 1, wag: true, mouth: "grin" }, 110),
@@ -194,7 +197,7 @@ export const MINION_LITTLE_REINDEER: Character = {
   parts: K.parts,
   // (Drawn in a match as a boss is: the page draws no ground shadow under it. sprite.ts `boss`.)
   boss: true,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, spot },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, spot, walk },
 };
 
 /** The part of him a portrait shows (his antlers, head and collar), in frame pixels. */

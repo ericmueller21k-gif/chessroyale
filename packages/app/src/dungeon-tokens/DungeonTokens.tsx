@@ -14,7 +14,7 @@ import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, isGoal, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
-import { canSpend, clearRun, loadRun, newRun, openPresent, reveal, runFrom, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
+import { bossOf, canSpend, clearRun, loadRun, newRun, openPresent, reveal, runFrom, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
 import { deviceStamp, dungeonSave, hasDeviceRun, stampDevice, takeServer } from "./server-save.ts";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -22,7 +22,7 @@ import "./dungeon-tokens.css";
 /** The fight a minion starts: the screen asks its host for it (`onFight`). */
 export interface FightAsk {
   minion: Minion;
-  /** The roster boss that stands in for the minion until it's built, and the Maia rating its moves are picked at. */
+  /** The boss the fight is played against: the minion's kind, or the stand-in while that kind has no battle kit (state.ts `bossOf`). And the Maia rating its moves are picked at. */
   bossId: string;
   maia: number;
   /** The match's challenges (claude/match-challenges' `matchChallenges` option): none until that lands. */
@@ -279,7 +279,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
    * and its slots are made once and written again; the sight lines are worked out again only when a minion is beaten, and a waiting
    * minion's spot only when a fight starts.
    */
-  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })) });
+  const scene = useRef<Scene>({ you: { x: 0, y: 0, z: 0 }, cam: cam.current, glow: [], sight: [], minions: P.minions.map(() => ({ x: 0, y: 0, walking: false, bang: false, show: false, spot: -1, left: false })), presents: [...P.presents, ...(P.golden ? [P.golden] : [])].map(() => ({ show: true })) });
   const sightKey = useRef<string | null>(null);
   const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
   const sceneAt = (now: number): Scene => {
@@ -297,6 +297,9 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     let wx = 0;
     let wy = 0;
     let walking = false;
+    // (The moment it sees you: ms since, while it still stands there. And the way it walks: west, east, or as it stands.)
+    let wspot = -1;
+    let wleft: boolean | null = null;
     if (a?.kind === "move") {
       // (A frame's time can be a hair before the tap's: never before the start.)
       const pos = Math.min(a.tiles.length, Math.max(0, (now - a.t0) / f.stepMs));
@@ -311,6 +314,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       wid = a.minion.id;
       wx = a.minion.c;
       wy = a.minion.r;
+      wspot = Math.max(0, now - a.t0);
       if (now - a.t0 >= f.spotMs) {
         const tiles = walkUp(P, a.minion, r.fight?.at ?? r.at);
         anim.current = tiles.length ? { kind: "walk", minion: a.minion, tiles, t0: now } : null;
@@ -326,6 +330,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       wx = prev.c + (to.c - prev.c) * u;
       wy = prev.r + (to.r - prev.r) * u;
       walking = pos < a.tiles.length;
+      if (to.c !== prev.c) wleft = to.c < prev.c;
       if (pos >= a.tiles.length) {
         anim.current = null;
         setStage("fight");
@@ -355,6 +360,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
       slot.show = !r.beaten.includes(m.id);
       slot.walking = false;
       slot.bang = false;
+      slot.spot = -1;
+      slot.left = m.facing === "W";
       slot.x = m.c;
       slot.y = m.r;
       if (wid === m.id) {
@@ -362,10 +369,14 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
         slot.y = wy;
         slot.walking = walking;
         slot.bang = true;
+        slot.spot = wspot;
+        if (wleft !== null) slot.left = wleft;
       } else if (r.fight?.minion === m.id && !a && waitSpot.current) {
         slot.x = waitSpot.current.at.c;
         slot.y = waitSpot.current.at.r;
         slot.bang = true;
+        // (Waiting beside you, it looks your way.)
+        if (here.c !== slot.x) slot.left = here.c < slot.x;
       }
     });
     const pr = P.presents;
@@ -445,8 +456,8 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const fight = () => {
     if (!fightMinion) return;
     const maia = fightMinion.side ? Math.max(fightMinion.maia, DUNGEON_TOKENS.sideMaiaMin) : fightMinion.maia;
-    // TODO(#1513): once Duet's minions are on main, `bossId: fightMinion.sheet ?? DUNGEON_TOKENS.standIn` (the minion's roster id).
-    onFight({ minion: fightMinion, bossId: DUNGEON_TOKENS.standIn, maia });
+    // (Its own kind's boss, once that kind has its battle kit: state.ts `bossOf`.)
+    onFight({ minion: fightMinion, bossId: bossOf(fightMinion), maia });
   };
   const restart = () => {
     anim.current = null;

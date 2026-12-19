@@ -8,6 +8,7 @@
  * - `idle`, `thinking`, `smug`, `rattled`, `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check`, `defeat` play once (his
  *   defeat holds its last frame: he sits down in a heap of crumbs).
  * - `spot` (once): he sees you in the dungeon, a hop with his arms up (the "!" is the dungeon's, not his).
+ * - `walk` (loops): he walks up to you in the dungeon, from foot to foot with a little hop (on the spot: the maze moves him).
  * - His attack on a king (`GINGERBREAD_MAN_ATTACK`, at the end): a game of tag, from these same poses.
  */
 import type { Anim, Character } from "../../../characters/sprite.ts";
@@ -157,6 +158,8 @@ const loop = (frames: () => ReturnType<typeof f>[]): Anim => lazyAnim(() => ({ l
 
 const idle = loop(() => [f({}, 420), f({ bob: 1 }, 380), f({ lean: 1 }, 420), f({ lean: 1, eyes: "blink" }, 140), f({ bob: 1 }, 380), f({ lean: -1 }, 420)]);
 const spot = once(() => [f({ arms: 2, mouth: "o" }, 90), f({ arms: 4, hop: 3, mouth: "o" }, 160), f({ arms: 4, hop: 1, mouth: "o" }, 110), f({ arms: 3, mouth: "o" }, 400)]);
+// Walking up to you in the dungeon: from foot to foot, a little hop on each (the maze moves him; he steps on the spot).
+const walk = loop(() => [f({ hop: 2, lean: 1, arms: 1 }, 120), f({ lean: 1, bob: 1 }, 100), f({ hop: 2, lean: -1, arms: 1 }, 120), f({ lean: -1, bob: 1 }, 100)]);
 // He runs in: three hops, then a wave of both arms.
 const entrance = once(() => [
   f({ hop: 6, arms: 3, lean: 2, mouth: "grin" }, 110),
@@ -200,7 +203,7 @@ export const MINION_GINGERBREAD_MAN: Character = {
   parts: K.parts,
   // (Drawn in a match as a boss is: the page draws no ground shadow under it. sprite.ts `boss`.)
   boss: true,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, spot },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, spot, walk },
 };
 
 /** The part of him a portrait shows (his head, holly and bow tie), in frame pixels. */
