@@ -481,7 +481,9 @@ pixels (`litOf`, the tests' `lightAt`) are worked out when first asked for. The 
 **Baked by the build, loaded as files (Nov 28, phase 1; decisions: [the bake](../decisions/2026-11-28-town-bake.md), [the load](../decisions/2026-11-28-town-load-baked.md), [no painting on the device](../decisions/2026-11-28-town-no-device-painting.md)):**
 the pictures' list is its own module, `town/pictures.ts` (`townWants`), and `npm run build` paints it in Node (`scripts/bake-town.ts`, `town/bake.ts`, `town/paint-jobs.ts`; by
 hand `npx tsx scripts/bake-town.ts`, which prints each file's cost) into `/town-pictures/`: a PNG a district's page (phase 4, below; until Nov 29 a page a home, a street's row, the park…) and a
-sidekick's frames (`.player` / `.admin` what one town alone draws), `manifest.<hash>.json` (`town/manifest.ts`), `order.json`. The
+sidekick's frames (`.player` / `.admin` what one town alone draws), `manifest.<hash>.json` (`town/manifest.ts`), `order.json`. (Dec 18: the bake also
+holds the west gate's holiday dress, a second pass over the dressed town's list that keeps only the names the plain one lacks, out of the loading
+order; [dungeon-gate.md](dungeon-gate.md).) The
 pages are packed as the atlas packs (`paint.ts` `ATLAS`: 2048 px, 2 px padding, a picture over 1024 px alone; `keep-pictures.ts` `packPictures`). The
 sidekicks' frames (phase 1c) are cut from their sheets (`town/sidekicks/<name>.png`, `scripts/bake-sidekicks.ts`), each a padded picture of its own,
 `sidekick:<sheet>:<animation>#<frame>`, by the sheet's name in `SIDEKICK_SHEETS` (so Rivet, whose art's id is another, shows in an admin's town).

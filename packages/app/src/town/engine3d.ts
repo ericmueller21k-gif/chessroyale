@@ -24,6 +24,7 @@ import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
+import type { GateDress } from "./dungeon-gate.ts";
 import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type ItemLoop, type YouArt } from "./render.ts";
 import { ZZZ_ZS, zAt, zzzGlyph, type ZAt } from "./zzz.ts";
 import { SkyPainter } from "./sky-draw.ts";
@@ -32,7 +33,7 @@ import { ShopPenguin, newPenguinPose, PENGUIN_BODY_PX } from "./shop-penguin.ts"
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
 import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
-import { HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
+import { DUNGEON_PLACE, HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { GlPen } from "../world/pen.ts";
@@ -1465,14 +1466,14 @@ export class Town3D {
    * it, the middle first, each one this frame's `pick` confirms (nothing nearer in front). `i`: a boss's or a person's index, a table's,
    * a home's in HOMES (HOMES.length: the Colosseum), a statue's in STATUES. False: not drawn, or covered everywhere tried.
    */
-  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop" | "dungeon", i: number, out: { x: number; y: number }): boolean {
     const town = this.town;
     const is = (h: Hit | null): boolean => {
       if (!h) return false;
       if (kind === "boss") return h.kind === "boss" && h.boss === town.bosses[i];
       if (kind === "person") return h.kind === "person" && h.person === town.people[i];
       if (kind === "table") return h.kind === "table" && h.table === TABLES[i];
-      if (kind === "shop") return h.kind === "shop";
+      if (kind === "shop" || kind === "dungeon") return h.kind === kind;
       if (kind === "home") return i === HOMES.length ? h.kind === "coliseum" : h.kind === "house" && h.home === HOMES[i];
       if (kind === "statue") return h.kind === "statue" && h.statue === STATUES[i];
       return false;
@@ -1514,6 +1515,8 @@ export class Town3D {
     const which =
       kind === "shop"
         ? boxes.flatMap((b, bi) => (SHOP_PLACE && !b.home && b.lot === SHOP_PLACE.lot ? [bi] : []))
+        : kind === "dungeon"
+          ? boxes.flatMap((b, bi) => (DUNGEON_PLACE && b.lot === DUNGEON_PLACE.lot ? [bi] : []))
         : i === HOMES.length
           ? boxes.flatMap((b, bi) => (b.kind === "portal" ? [bi] : [])).concat(boxes.flatMap((b, bi) => (b.kind === "ring" ? [bi] : [])))
           : boxes.flatMap((b, bi) => (b.home === HOMES[i]?.id ? [bi] : []));
@@ -1836,6 +1839,8 @@ export class Town3D {
       const home = b.home ? HOMES.find((o) => o.id === b.home) : null;
       if (home) return { kind: "house", home };
       if (SHOP_PLACE && b.lot === SHOP_PLACE.lot) return { kind: "shop" };
+      // (The west gate while the Holiday Dungeon is open, Dec 18: its card. Any other day it's a wall: the ground under the tap.)
+      if (this.tw.art.dress && DUNGEON_PLACE && b.lot === DUNGEON_PLACE.lot) return { kind: "dungeon" };
     }
     if (!onGround) return null;
     // A chess table (its stools too): the tap within a square of its middle.
@@ -1849,7 +1854,7 @@ export class Town3D {
   }
 
   /** Where a card's tail points (render.ts `anchor`): over a boss's head, a home's roof, a table, someone's head, the shop. */
-  anchor(kind: "boss" | "home" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+  anchor(kind: "boss" | "home" | "table" | "person" | "shop" | "dungeon", i: number, out: { x: number; y: number }): boolean {
     const inside = () => out.y > 0 && out.y < this.H && out.x > 0 && out.x < this.W;
     if (kind === "person" || kind === "boss") {
       const d = kind === "boss" ? this.bossDrawn[i] : this.personDrawn[i];
@@ -1862,7 +1867,7 @@ export class Town3D {
       const pr = PROPS.find((p) => p.table === i);
       return !!pr && this.project(pr.x, pr.y, 0.9, out) && inside();
     }
-    const b = kind === "shop" ? this.tw.art.boxes.find((o) => SHOP_PLACE && !o.home && o.lot === SHOP_PLACE.lot) : this.tw.art.homeBox[i];
+    const b = kind === "shop" ? this.tw.art.boxes.find((o) => SHOP_PLACE && !o.home && o.lot === SHOP_PLACE.lot) : kind === "dungeon" ? this.tw.art.boxes.find((o) => DUNGEON_PLACE && o.lot === DUNGEON_PLACE.lot) : this.tw.art.homeBox[i];
     if (!b) return false;
     const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / pxOf(b.box);
     if (!this.project(b.fx, b.fy, top, out)) return false;
@@ -2026,7 +2031,7 @@ export const engineModule = (): Promise<typeof import("../world/engine.ts")> =>
  * loading card): the town's art, its world, the engine and its pages on the GPU, its static world (`Engine.load`, a step at a time too),
  * the signs, the tables.
  */
-export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame, bare: Engine | null = null): Promise<Town3D> {
+export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame, bare: Engine | null = null, dress: GateDress = null): Promise<Town3D> {
   step("engine", 0);
   // (`?towndouble`, a test switch: the test plan's town, from its own bake, as the old renderer loads it: test-plan.ts.)
   const [manifest, mod] = await Promise.all([TOWN_DOUBLED ? bakedManifest({}, TEST_MANIFEST) : bakedManifest(), engineModule()]);
@@ -2041,7 +2046,8 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
   const look = townLook();
   try {
     step("world", 0);
-    const art = makeTownArt();
+    // (Dec 18: the west gate's dress, the holidays' while the Holiday Dungeon is open, decided once as the town page starts: dungeon-gate.ts.)
+    const art = makeTownArt(undefined, undefined, dress);
     await pause();
     step("world", 0.5);
     tw = townWorld(pics, art, pictureTones(pics, pages, art));

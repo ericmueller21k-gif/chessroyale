@@ -8196,6 +8196,16 @@ export const TOWN_MUSIC: {
 export const SNOW: { readonly from: string; readonly until: string } = { from: "2026-11-30", until: "2027-02-27" };
 
 /**
+ * The Holiday Dungeon's days (Eric's brief, Dec 17: "open for 60 days from launch, then closes and the gateway goes back to normal";
+ * docs/decisions/2026-12-17-holiday-dungeon-plan.md, "The entrance in Chess Town"; town/dungeon-gate.ts). The west gate in Chess Town
+ * wears its holiday dress and opens its card from `from` to `until`, both days included, by the date in Central time ("YYYY-MM-DD"
+ * each, as `SNOW`'s); either empty: the gate is plain for everyone. `/town?dungeon=1` or `?dungeon=0` forces it either way (for Eric
+ * and the tests). `from` stays empty until launch, so each part of the dungeon can merge as it is ready. At launch set both, `until`
+ * 59 days after `from` (60 days, both included). `name`: what its card calls it.
+ */
+export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string } = { name: "Holiday Dungeon", from: "", until: "" };
+
+/**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
  * theme for each point of his fight, by its key in themes.json, switched mid-fight (music.ts, `switchPlan`).
  * - `child`: his room and the fight with the child. Not played yet (the child form isn't built): App.tsx's `recluseTheme` is the hook.

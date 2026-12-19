@@ -598,6 +598,11 @@ export function App() {
   /** The minion's fight's theme (its ask's `theme`: the maze's own, carried on from the maze; Santa's his), kept through its result. */
   const dungeonTheme = useRef<string | null>(null);
   const [dungeonResult, setDungeonResult] = useState<FightResult | null>(null);
+  /**
+   * Into the dungeon from Chess Town's west gate (its card's Enter, Dec 18: docs/areas/dungeon-gate.md): where you stood there, for the
+   * maze's Back (null: the maze was opened by its address, and Back goes home). A minion's fight in between doesn't clear it.
+   */
+  const dungeonFromTown = useRef<Stand | null>(null);
   /** How the maze's boss was last fought (the server's refereed match or the device; whether the account had his crate before): the end card's line. */
   const santaFought = useRef<SantaFought>({ refereed: false, had: null });
   /**
@@ -1340,6 +1345,19 @@ export function App() {
     await startSolo("raid", { town: id });
     // (Two frames: the battle's screen is drawn under the transition before it slides off.)
     await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+  };
+  /**
+   * The Holiday Dungeon's gate, its card's Enter (Dec 18; docs/areas/dungeon-gate.md): out of the town into the token maze, whose Back
+   * puts you back where you stood at the gate (`dungeonFromTown`). No result goes in with you: one is handed in only as a fight ends.
+   */
+  const enterDungeon = (stand: Stand | null) => {
+    dungeonFromTown.current = stand ?? { c: -1, r: -1, facing: 1, view: 0 };
+    setDungeonResult(null);
+    setShowTown(false);
+    setTownSeat(null);
+    setTownStand(null);
+    setDungeonTokens(true);
+    history.replaceState(null, "", "/dungeon-tokens");
   };
   /**
    * The Hidden Boss's room's four go in (Nov 13; town/hidden-net.ts): the summoning has played to black in the room; you join his fight,
@@ -3001,10 +3019,12 @@ export function App() {
   };
   // Watching a ranked game from the town (its table's Spectate, Nov 27): the town is left meanwhile; Back to town puts you where you stood.
   if (!match && watching) return <DuelWatch session={watching.session} onBack={backFromWatch} />;
+  // The dungeon is for admins and the test switches for now (docs/areas/dungeon-tokens.md): its page, and the town gate's Enter with it.
+  const dungeonAllowed = testSwitchesAllowed();
   if (!match && dungeonTokens)
     return (
       <DungeonTokensScreen
-        allowed={testSwitchesAllowed()}
+        allowed={dungeonAllowed}
         result={dungeonResult}
         onFight={async (ask) => {
           // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
@@ -3043,6 +3063,18 @@ export function App() {
         }}
         onLeave={() => {
           setDungeonTokens(false);
+          // (The last fight's result goes with the screen: come back in, it must not settle a fight it wasn't for.)
+          setDungeonResult(null);
+          // In by the town's gate: back to the town, where you stood at it. By its address: home, as before.
+          const back = dungeonFromTown.current;
+          dungeonFromTown.current = null;
+          if (back) {
+            setTownStand(back.c >= 0 ? back : null);
+            setTownSeat(null);
+            setShowTown(true);
+            history.replaceState(null, "", "/town");
+            return;
+          }
           history.replaceState(null, "", "/");
         }}
         prize={() => santaPrizeLine(santaFought.current)}
@@ -3083,6 +3115,8 @@ export function App() {
             setShowColosseum(true);
             history.replaceState(null, "", "/colosseum");
           }}
+          // The Holiday Dungeon's Enter (the west gate's card): only where the dungeon's page is allowed; elsewhere it stays greyed.
+          onDungeon={dungeonAllowed ? enterDungeon : undefined}
           onBack={() => {
             setShowTown(false);
             setTownSeat(null);

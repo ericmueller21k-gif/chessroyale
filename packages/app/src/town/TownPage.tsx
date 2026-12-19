@@ -49,6 +49,8 @@ type Props = {
   /** The search from a table is up over the town (it holds the away clock and the keys). */
   searching: boolean;
   onColosseum: () => void;
+  /** The Holiday Dungeon's Enter (the west gate's card, Dec 18): into the dungeon, with where you stand. None: Enter is greyed. */
+  onDungeon?: (stand: Stand | null) => void;
   seat: string | null;
   /** Back from a boss's challenge: where you stood as you challenged it. */
   stand: Stand | null;
