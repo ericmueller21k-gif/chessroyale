@@ -50,6 +50,11 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
       // (Whether he was drawn in any frame before the snow started into his hands, and in the first frame it did.)
       early: false,
       shownAtDraw: null as null | boolean,
+      // (His "!" itself: an element of the page over the veil, where it stood and how white the veil was under it; whether any frame
+      // of his "!" had it hidden; and whether it was gone by his first line.)
+      mark: null as null | { over: boolean; opacity: string; veil: number; box: { x: number; y: number; w: number; h: number }; head: { x: number; y: number } },
+      markMissed: 0,
+      markAtSpeak: null as null | boolean,
       // (The maze's line at the top, under his "!" and as he speaks.)
       noteAtBang: "",
       noteAtSpeak: "",
@@ -62,6 +67,15 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
       if (s) {
         // The "!" before his arms go out: the blizzard at its thickest while it shows.
         if (s.bang && s.act === "") seen.bang = { storm: Math.max(s.storm, seen.bang?.storm ?? 0), flakes: Math.max(s.flakes, seen.bang?.flakes ?? 0), you: s.you, fight: s.fight?.minion };
+        if (s.bang) {
+          const mark = document.querySelector<HTMLElement>('[data-testid="dt-bang"]');
+          const veil = document.querySelector<HTMLElement>(".dt-storm");
+          if (!mark || mark.hidden) seen.markMissed++;
+          else if (veil && s.act === "") {
+            const b = mark.firstElementChild!.getBoundingClientRect();
+            seen.mark = { over: !!(veil.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING), opacity: getComputedStyle(mark).opacity, veil: Number(veil.style.opacity), box: { x: b.left, y: b.top, w: b.width, h: b.height }, head: w.__dungeonTile(17, 44) };
+          }
+        }
         if (s.act === "draw") seen.draw = true;
         if (s.act === "draw" && seen.shownAtDraw === null) seen.shownAtDraw = s.bossShown;
         if (!seen.draw && s.bossShown) seen.early = true;
@@ -71,6 +85,7 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
         seen.swirl = Math.max(seen.swirl, s.swirl);
         if (el && !seen.spoke && s.act === "speak") {
           const b = el.getBoundingClientRect();
+          seen.markAtSpeak = !document.querySelector<HTMLElement>('[data-testid="dt-bang"]')?.hidden;
           seen.spoke = { said: s.said, swirl: s.swirl, act: s.act, bang: s.bang, storm: s.storm, flakes: s.flakes, box: { x: b.left, y: b.top, w: b.width, h: b.height }, pawnY: w.__dungeonTile(17, 42).y };
         }
       }
@@ -103,6 +118,19 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   const seen = await page.evaluate(() => (window as any).__arrival);
   // The "!" over him, with the blizzard at its thickest (every flake), you two tiles off and his fight set.
   expect(seen.bang).toEqual({ storm: 1, flakes: 2400, you: { c: 17, r: 42 }, fight: "santa" });
+  // The "!" is the page's, after the veil and so over it, at full strength while the veil under it is at its whitest; it stands
+  // over his tile inside the screen, in every frame of it, and is gone when he speaks. (Drawn under the veil it was washed out to
+  // near white: the director's second browser check, Dec 19.)
+  expect(seen.mark).toMatchObject({ over: true, opacity: "1" });
+  expect(seen.mark.veil).toBeGreaterThan(0.8);
+  expect(seen.markMissed).toBe(0);
+  const mk = seen.mark.box as { x: number; y: number; w: number; h: number };
+  const size = page.viewportSize()!;
+  expect(mk.x >= 0 && mk.y >= 0 && mk.x + mk.w <= size.width && mk.y + mk.h <= size.height, JSON.stringify(mk)).toBe(true);
+  expect(Math.round(mk.w)).toBe(30);
+  expect(Math.abs(mk.x + mk.w / 2 - seen.mark.head.x), JSON.stringify(seen.mark)).toBeLessThan(8);
+  expect(mk.y + mk.h).toBeLessThan(seen.mark.head.y);
+  expect(seen.markAtSpeak).toBe(false);
   // His arms went out and the two streams of snow showed while the blizzard eased off.
   expect(seen.draw).toBe(true);
   // He wasn't drawn in any frame before the snow started into his hands (he showed faintly through the blizzard: the director's look
