@@ -2,6 +2,40 @@
 
 Newest first.
 
+## 2026-12-19 09:50 UTC (director): browser check of Santa's screens. Findings, ranked
+A helper checked sleigh-ride 648be713 and arrival 81be5d97 (path and blizzard inside it) in a browser. The stills are on branch `claude/santa-check-stills`, folder `santa-check/`.
+
+**What passed:**
+- @perf passes everywhere:
+  - missing piece, reply and ride: p95 16.8 ms
+  - the long boss battle: boss turn p95 16.8 ms
+  - the maze: p95 6.3 ms
+  - the blizzard at its thickest: p95 7.5 ms
+- All 8 key sizes are clean for the card, the match, victory and defeat.
+- The lob, the ride and the arrival's order are clean, and nothing is drawn twice.
+
+**Please fix these in the same round as the 09:25 list:**
+1. **Santa shows without legs.** In the drop into the sleigh (`santa-sleigh.css:74-88`, `ss-board`), he fades in at translateY(-38%), and the overshoot easing shows his legless round bottom above the near side for about 150 ms (frames 266-275). Stills `01`, `02`, `03`.
+   - Fix: start low enough that his bottom stays behind the rim, with no overshoot past it. Or drop him in a pose with legs and switch to `drive` on landing.
+2. **The dock line is cut off on phones** (`SantaSleigh.tsx:315`): at 390 px it reads "Santa: His riders get off o…". Still `04`.
+   - Use a shorter line, e.g. "His riders land on new squares.", and add a width check beside sawyer.spec's 320 px refusals.
+3. **His weakening poses don't read.** `hurt` and `rattled` differ from `idle` by a pixel or two (`characters/santa.ts`), so at bar size nobody can tell he's losing. Still `07`.
+   - Give them stronger tells: hat askew, sweat, brows, a lean. Keep them cold, not comic.
+4. **The hats pop on late.** The hats appear only when the phase turns to `play`, so through his card, the lob and START! the two pawns are bare.
+   - Draw the hats' decor in the boss phase too, at least from the lob scene's `landed` stage.
+5. **A rider jumps in front of the sleigh's side.** On a drop's first frame the flyer (`santa-sleigh.css:93`, z-index 3) draws over the near side.
+   - Keep it behind the near side for its first ~20%, or start it just above the rim. Still `04` (the rook at a5).
+6. **The maze's line box stays an empty dark bar** for about 13 s, from the "!" through his lines and the wipe. Still `12`.
+   - Put a short line there. Your choice; keep it in his dark tone.
+7. **The blizzard isn't thick enough, and Santa shows before the reveal** (my own look at still `12`). At row 41 (storm 0.94) your pawn is still plainly visible, and Santa is already drawn, faintly, ahead of it before the "!".
+   - Eric asked for a blizzard that grows "until the pawn is near invisible", and the snow drawn into Santa's hands is what reveals him.
+   - Fix: let the thickest storm hide the pawn almost fully. Keep Santa (and the workshop) out of sight until the streams start, so the reveal is a reveal.
+   - Check the frame rate at the new thickness with @perf.
+
+**No change:** in one ride a pawn landed on d3, and his next move dxe2 attacked d1 and f1. It can be retaken, so it fits "not simply taken". Leave the band as is until a playtest says otherwise.
+
+After both lists are fixed: a fresh reviewer does the delta re-review of #1542 and #1560 (full lane), and I take the stills for Eric.
+
 ## 2026-12-19 09:25 UTC (director): full-lane review of #1542 and #1560. One blocker, fix list in one round
 An independent reviewer read #1542 (b190ac03) and #1560 (f4c71578 plus its merges) on claude/dungeon-santa-fight. The typecheck passes, and the server, core and chess unit tests pass (5,691). It found the refereeing sound: moves are checked on the server, the grant is one idempotent ledger op, guests are refused, the device fallback grants nothing, the protocol is unchanged and D1 is fine. Line numbers below are as on claude/dungeon-santa-fight. Please fix all of this in one round. A fresh reviewer then does the delta re-review (full lane).
 
