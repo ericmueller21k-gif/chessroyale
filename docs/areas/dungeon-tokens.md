@@ -62,7 +62,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board, last)`: a pawn one tile up the screen or sideways, never down,
   or two in a straight line any of those ways but `last` (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just
   move in"), both tiles open, so it jumps nothing; `last` is `Run.last`, the way your last move's last step went (`lastDirOf`: a diagonal's
-  or a knight's last step), set as a move lands or its fight is won, unchanged by a lost fight; null at a run's start, two every way. A king
+  or a knight's last step), set as a move lands or its fight is won, unchanged by a lost fight or a candy-cane trap; null at a run's start, two every way. A king
   one tile any way; a knight to the end of an L it can walk; a rook, bishop or queen slides until woods, a snowbank, a fence or a minion.
   `walkOf` is the walk, four ways only: a diagonal is a staircase (up first, across first where up is blocked), a knight its L (the long
   side first). A slider that stops on ice slides on until something stops it.
