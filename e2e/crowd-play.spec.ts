@@ -218,16 +218,31 @@ test("the match screen's rows never move (Nov 8, Eric: nothing on the match scre
     const name = `${vp.width}×${vp.height}`;
     // (The screens re-fit a moment after a resize (their resize listeners): wait until the power-up row holds still for 300 ms, so the
     // first phase isn't snapped mid re-fit. Nov 13: a desktop run's first snapshot at 390×844 was taken before it settled.)
+    // (Dec 19, main ffeb4d3c: all three measured rows, each read two frames on. The vote box's rows re-fit in a ResizeObserver, which runs
+    // only in a frame, before its paint; a read straight after the resize lays out the new size with the old rows, the status slot 14 px
+    // low with the power-up row already in place, a state no frame paints. CI's slow frames held it past the power-up row's 300 ms. The slot is away
+    // through a reveal, about 3 s, hence 20 s.)
     let held = "";
     let since = Date.now();
     await expect
       .poll(
         async () => {
-          const t = await page.evaluate(() => String(document.querySelector(".screen.game .history-nav")?.getBoundingClientRect().top ?? ""));
+          const t = await page.evaluate(
+            () =>
+              new Promise<string>((done) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => {
+                    const top = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top;
+                    const tops = [top(".screen.game .history-nav"), top(".screen.game .play-slot"), top(".screen.game .mini-tower, .screen.game .under-board")];
+                    done(tops.includes(undefined) ? "" : tops.join(" "));
+                  }),
+                ),
+              ),
+          );
           if (t !== held) ((held = t), (since = Date.now()));
           return t !== "" && Date.now() - since >= 300;
         },
-        { message: `the layout settles at ${name}`, intervals: [50], timeout: 10_000 },
+        { message: `the layout settles at ${name}`, intervals: [50], timeout: 20_000 },
       )
       .toBe(true);
     const seen = new Map<string, Awaited<ReturnType<typeof snap>>>();
