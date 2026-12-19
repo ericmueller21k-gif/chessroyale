@@ -44,8 +44,9 @@ let tableReady = false;
  * are, and they can't starve those (the review of #1194, M1). Squads' checks of one party's word ("squads": a lone party's samples and
  * spot checks, squads-do.ts squadsPool) have their own slice too, on their own row ("<day>:squads", squadsCap), never the audits' and
  * never the day's: a day of lone Squads lobbies can't starve 50 v 50's audits, nor the audits these (the outside review of Dec 17).
- * A refereed match's ("referee": Santa's at the end of the Holiday Dungeon, lobby.ts; docs/areas/santa-match.md) are his moves and
- * the scores of the player's turns, the whole match on the server: never refused either, since a refusal mid-match would end it with
+ * A refereed match's ("referee": Santa's at the end of the Holiday Dungeon, lobby.ts; docs/areas/santa-match.md) are his moves,
+ * the scores of the player's turns and his Sleigh Ride's pick (about 54 positions a ride: bosses/santa-ride.ts), the whole match on
+ * the server: never refused either, since a refusal mid-match would end it with
  * no result, and never the day's budget (Eric, Dec 18: "we can worry about the costs later"); each position is counted on its own row
  * ("<day>:referee"), so the cost can be read and a cap put here when Eric wants one.
  */

@@ -4,6 +4,7 @@ import { boingoLobby } from "./bosses/boingo.ts";
 import { chandyLobby } from "./bosses/chandy.ts";
 import { SERVER_LOST_MS, lost, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
 import type { BossLobby } from "./bosses/base.ts";
+import { rideAnswer, rideAsks, rideHeard, rideStart, type RefRide } from "./bosses/santa-ride.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
@@ -618,6 +619,11 @@ export interface LobbyRecord {
    */
   refScore?: { fen: string; at: number; tries: number; ask: string; retryAt?: number; scores?: MoveScore[]; lockedAt?: number };
   /**
+   * A refereed match's Sleigh Ride out to the engine server for its pick (requestStep, rideAsk; bosses/santa-ride.ts): the step it
+   * is for, the position before, and each position's score as it comes in. Gone once the ride has landed.
+   */
+  refRide?: RefRide;
+  /**
    * Matchmade by the engine pool's queue (fair play's pooled accounts: docs/decisions/2026-11-10-engine-pool.md): it seats only pooled
    * accounts, and a lobby without it none, whoever has the code (lobby-do.ts). The #618 review, m4.
    */
@@ -1216,6 +1222,8 @@ export class LobbyCore {
     if (id.startsWith("p1-")) return this.hisSearched(id, scores);
     // (A refereed match's turn's scores: "rs-…", refereeAsk.)
     if (id.startsWith("rs-")) return this.refereeScored(id, scores);
+    // (A refereed match's Sleigh Ride: "rr-…", rideAsk.)
+    if (id.startsWith("rr-")) return this.rideSearched(id, scores);
     recluseLobby.searched(this.phase2Lobby, id, scores);
   }
 
@@ -3157,11 +3165,17 @@ export class LobbyCore {
     if (!due.step.crowdMove) this.broadcast(this.bossMessage(0, { thinking: true }));
     if (this.r.step.ask === null) return this.playBoss("");
     // (A refereed match asks no device: a device's answer would be that device's word, and the match would no longer be the
-    // server's alone. The step lands as it does with no engine anywhere, by its own fallback, so the match stays refereed. Santa's
-    // Ultimate Sleigh Ride is the one such step today: each rider hops a rank (chess/src/bosses/santa.ts `rideHop`). Before, the
-    // ride took the match off the server's word, so no refereed win that saw a ride could reach the Claus Crate. A ride picked by
-    // the engine server is the next step: docs/areas/santa-match.md, "Open".)
-    if (this.refereedNow()) return this.noEngine();
+    // server's alone. Before Dec 19 such a step took the match off the server's word, so no refereed win that saw a Sleigh Ride
+    // could reach the Claus Crate.)
+    if (this.refereedNow()) {
+      // (Santa's Ultimate Sleigh Ride, the one such step today: the engine server's pick among the step's candidates (rideAsk).)
+      if (due.kind === "sleigh" && this.rideAsk()) return;
+      // (Any other step that isn't the crowd's move lands by its own fallback, as with no engine anywhere, and the match stays
+      // refereed. None is in a refereed match today: a boss that brings one needs its own search here first, as the ride has.)
+      if (!due.step.crowdMove) return this.noEngine();
+      // (A step that is the crowd's move would be played at random for the player by that fallback: it is a device's after all.)
+      this.unvouch("a step that is the player's move, which only a device can answer, in a refereed match");
+    }
     // (The host, or, when it's a tab left open across a deploy, another that answers steps: hostNow's canAnswer.)
     const host = this.hostNow();
     // (Nobody here answers steps, only tabs left open across a deploy: its fallback now, as with no engine anywhere.)
@@ -3226,6 +3240,8 @@ export class LobbyCore {
 
   private bossTimeout() {
     if (this.r.phase !== "boss" || !this.r.bossKey) return;
+    // (A refereed match's Sleigh Ride still out to the engine server at its deadline: the pick from what is in.)
+    if (this.r.refRide?.key === this.r.bossKey) return this.rideEnd();
     // (The Hidden Boss's move out to the engine server, no device having answered it: in yet, tried again, or no result.)
     if (this.r.recluse1?.key === this.r.bossKey) return this.hisStep();
     const c = this.r.bossCheck;
@@ -3400,6 +3416,56 @@ export class LobbyCore {
     runner.state = finishBoss(runner.state, () => this.rng(), "draw", this.settings);
     console.log(`lobby ${this.r.code}: a refereed turn's scores never came from the engine server: no result`);
     this.finishMatch();
+  }
+
+  // ---------------- A refereed match's Sleigh Ride from the engine server (Dec 19) ----------------
+  // (bosses/santa-ride.ts has the search's bookkeeping and why it is shaped as it is; docs/areas/santa-match.md.)
+
+  /** The candidates of the Sleigh Ride step that is asked now (his sheet's ask, worked out once: stepRequest). */
+  private rideList(): string[] {
+    const ask = this.r.step?.kind === "sleigh" ? (this.r.step.ask as { candidates?: unknown } | null) : null;
+    return Array.isArray(ask?.candidates) ? ask.candidates.filter((c): c is string => typeof c === "string") : [];
+  }
+
+  /**
+   * His Sleigh Ride to the engine server: the position before and every candidate, a few at a time (rideSend), with the whole
+   * search's deadline on the turn's timer (santa.rideServerMs: bossTimeout, rideEnd). Nobody's clock runs meanwhile, and every
+   * screen says he is thinking, as for any step. False: he has nobody to ride (no candidates), so there is nothing to search.
+   */
+  private rideAsk(): boolean {
+    if (!this.rideList().length) return false;
+    const now = this.io.now();
+    this.r.refRide = rideStart(this.r.bossKey!, this.bossFen(), now);
+    this.setTimer("bossTimeout", now + BOSS_POWERS.santa.rideServerMs);
+    this.rideSend();
+    return true;
+  }
+
+  /** The ride's next searches (rideAsks: at most santa.rideServerAtOnce out at once), on the refereed matches' own row of the day. No engine server any more (a deploy without it): the pick from what is in. */
+  private rideSend() {
+    const search = this.phase2Search;
+    if (!search) return this.rideEnd();
+    for (const req of rideAsks(this.r.refRide!, this.rideList())) search(req);
+  }
+
+  /** The engine server's answer to one of the ride's searches: kept; then the next searches, or, with the last one in, the ride. */
+  private rideSearched(id: string, scores: MoveScore[] | null) {
+    const a = this.r.refRide;
+    if (!a || this.r.phase !== "boss" || a.key !== this.r.bossKey) return;
+    if (rideHeard(a, this.rideList(), id, scores)) return this.rideEnd();
+    this.rideSend();
+  }
+
+  /**
+   * The ride lands: the search's pick from what is in (rideAnswer), or nobody rides (no ride small enough, or the engine server
+   * said nothing in time). Never an unsearched hop, and never a device's word, so the match is still the server's alone.
+   */
+  private rideEnd() {
+    const a = this.r.refRide!;
+    this.r.refRide = undefined;
+    const pick = rideAnswer(a, this.rideList());
+    console.log(`lobby ${this.r.code}: the Sleigh Ride from the engine server after ${this.io.now() - a.since} ms (${Object.keys(a.seen).length} glanced at, from the ${pick.from === "none" ? "position before alone" : pick.from}): ${pick.gain === null ? "nobody rides" : `a gain of ${pick.gain}`}`);
+    this.playBoss(pick.answer);
   }
 
   // ---------------- The Hidden Boss's phase 1 move from the engine server ----------------

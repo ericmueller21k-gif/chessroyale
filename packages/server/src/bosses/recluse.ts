@@ -89,7 +89,7 @@ export interface Phase2SearchRequest {
   referee?: true;
   again?: true;
   fair?: true;
-  /** His phase 2 move: the engine server's nodes per group at his strength (hisStrength). Missing: RECLUSE_ONLINE.groupNodes. */
+  /** His phase 2 move: the engine server's nodes per group at his strength (hisStrength). A refereed Sleigh Ride's two looks: santa.rideScreenNodes and santa.rideNodes (santa-ride.ts). Missing: RECLUSE_ONLINE.groupNodes. */
   nodes?: number;
   /** His phase 2 move: its board (for the log line of each search's time). */
   board?: number;
