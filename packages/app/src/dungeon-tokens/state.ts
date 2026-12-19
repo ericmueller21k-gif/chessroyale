@@ -97,13 +97,23 @@ function draw(r: Run): Run {
  * The roll after a move (Eric, Dec 19: "after each move. You are randomly given only one special piece to choose from"), and at a run's
  * start: the piece picked up this move (`next`) if any, else one drawn by weight, whatever tokens you hold. If neither the pawn nor the lit
  * piece can move, it's rolled again for free (the director's call, so a run never dead-ends on luck), at most `rerollsMax` times, then
- * the king, who always can. `rerolls`: how many free rolls it took (the balance sim counts them).
+ * the king, who always can; or, with `DUNGEON_TOKENS.stuck` "held", one of the pieces you hold a token for that can move is lit, else the
+ * king. `rerolls`: how many free rolls it took (the balance sim counts them).
  */
 export function rollAfter(r: Run, p: Place): { run: Run; rerolls: number } {
   let run = draw(r);
   if (r.next) run = { ...run, roll: r.next };
   run = { ...run, next: null };
   let rerolls = 0;
+  if (DUNGEON_TOKENS.stuck === "held" && !usable(run, p, "pawn") && !usable(run, p, run.roll)) {
+    // (Stuck: one of the pieces you hold a token for that can move is lit, by the roll's weights; none, the king.)
+    const can = SPECIALS.filter((k) => k !== "king" && usable({ ...run, roll: k }, p, k));
+    if (!can.length) return { run: { ...run, roll: "king" }, rerolls: 1 };
+    const w = DUNGEON_TOKENS.roll;
+    let left = mulberry32(run.seed)() * can.reduce((t, k) => t + w[k], 0);
+    const roll = can.find((k) => (left -= w[k]) < 0) ?? can[can.length - 1]!;
+    return { run: { ...run, roll, seed: (run.seed + 0x6d2b79f5) >>> 0 }, rerolls: 1 };
+  }
   while (!usable(run, p, "pawn") && !usable(run, p, run.roll)) {
     if (++rerolls > DUNGEON_TOKENS.rerollsMax) return { run: { ...run, roll: "king" }, rerolls };
     run = draw(run);
@@ -275,14 +285,20 @@ export function endWalk(r: Run, p: Place, a: Walk): { run: Run; got: PickupPiece
 /**
  * You stand on a tile after a move or a won fight: the present there opens, and the goal ends the run; else the next piece is lit, or the
  * one you picked up, rolled again for free if stuck (`rollAfter`). `back`: where a candy-cane trap sends you (`endWalk`'s, or after a won
- * fight the move's start). `rng`: the present's draw (Math.random; a test's or the sim's own).
+ * fight the move's start). `rng`: the present's draw (Math.random; a test's or the sim's own). `broke`: no tokens were left, and with
+ * `DUNGEON_TOKENS.outOfTokens` "over" the run started over (`run` is the new one).
  */
-export function land(r: Run, p: Place, back: Tile, rng: () => number = Math.random): { run: Run; prize: Prize | null; done: boolean; rerolls: number } {
+export function land(r: Run, p: Place, back: Tile, rng: () => number = Math.random): { run: Run; prize: Prize | null; done: boolean; rerolls: number; broke: boolean } {
   const opened = openPresent(r, p, back, rng);
   let run = opened.run;
   const done = isGoal(p, run.at);
   let rerolls = 0;
+  // (No tokens left at all, with `outOfTokens` "over": the run starts over, as a second lost fight does.)
+  if (!done && DUNGEON_TOKENS.outOfTokens === "over" && outOfTokens(run.tokens)) return { run: newRun(p), prize: opened.prize, done, rerolls, broke: true };
   if (done) run = { ...run, done: true };
   else ({ run, rerolls } = rollAfter(run, p));
-  return { run, prize: opened.prize, done, rerolls };
+  return { run, prize: opened.prize, done, rerolls, broke: false };
 }
+
+/** Every counted token is used up (an unlimited count never is). */
+export const outOfTokens = (t: Tokens): boolean => (["pawn", "knight", "bishop", "rook", "queen"] as const).every((k) => t[k] === 0);

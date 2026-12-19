@@ -214,8 +214,15 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
   const landed = (r: Run, back: Tile, got: readonly PickupPiece[] = []) => {
     // (The present opens; the move is done: a new piece is lit, or the one you picked up; stuck, it's rolled again for free: state.ts `land`.)
-    const { run: next, prize, done, rerolls } = land(r, P, back);
+    const { run: next, prize, done, rerolls, broke } = land(r, P, back);
     setRun(next);
+    if (broke) {
+      // (No tokens left, with `DUNGEON_TOKENS.outOfTokens` "over": the run starts over.)
+      cam.current = { x: next.at.c, y: next.at.r };
+      setPicked(null);
+      setStage("idle");
+      return setNote("You ran out of tokens, so your run starts over from the beginning.");
+    }
     if (!rollTold()) {
       setTold(true);
       try {

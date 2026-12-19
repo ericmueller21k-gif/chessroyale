@@ -8999,4 +8999,12 @@ export const DUNGEON_TOKENS = {
   roll: { knight: 1, bishop: 1, rook: 1, queen: 1, king: 1 } as Record<"knight" | "bishop" | "rook" | "queen" | "king", number>,
   /** A stuck roll (neither the pawn nor the lit piece can move) is rolled again for free, at most this many times; then the king, who always can. */
   rerollsMax: 40,
+  /**
+   * A stuck roll (neither the pawn nor the lit piece can be used), the balance sim's finding (Dec 19, reports/dungeon-balance.md): "any" rolls
+   * again from every piece (above), so a run with no pawn token left walks the free king whenever it likes and tokens stop mattering;
+   * "held" lights one of the pieces you hold a token for that can move, by the roll's weights, else the king.
+   */
+  stuck: "any" as "any" | "held",
+  /** With no tokens left at all: "play" carries on (the stuck roll ends on the free king); "over" ends the run, as a second lost fight does. */
+  outOfTokens: "play" as "play" | "over",
 } as const;

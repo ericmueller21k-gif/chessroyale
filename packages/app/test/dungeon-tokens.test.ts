@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { lastDirOf, placeOf, reachable, sightOf, stopOf, walkOf, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
-import { SPECIALS, canSpend, grab, loadRun, newRun, openPresent, rollAfter, settle, spend, themeOf, tread, usable } from "../src/dungeon-tokens/state.ts";
+import { SPECIALS, canSpend, endWalk, grab, land, loadRun, newRun, openPresent, rollAfter, settle, spend, startMove, themeOf, tread, usable } from "../src/dungeon-tokens/state.ts";
 
 /**
  * A small maze, north first (r 6 at the top):
@@ -298,6 +298,48 @@ describe("the roll: one special piece lit after each move (Eric, Dec 19)", () =>
     const out = rollAfter(newRun(shut, 5), shut);
     expect(out.rerolls).toBe(DUNGEON_TOKENS.rerollsMax + 1);
     expect(out.run.roll).toBe("king");
+  });
+  /** The settings a test switches, put back after. */
+  const switched = <T,>(k: Partial<Record<"stuck" | "outOfTokens", string>>, fn: () => T): T => {
+    const s = DUNGEON_TOKENS as unknown as Record<string, unknown>;
+    const old = { stuck: s.stuck, outOfTokens: s.outOfTokens };
+    Object.assign(s, k);
+    try {
+      return fn();
+    } finally {
+      Object.assign(s, old);
+    }
+  };
+  it("with stuck \"held\" (the balance sim, Dec 19), a stuck roll lights a piece you hold that can move, else the king", () => {
+    const rooks = { pawn: 0, knight: 0, bishop: 0, rook: 2, queen: 0 };
+    const rolls = switched({ stuck: "held" }, () => Array.from({ length: 30 }, (_, seed) => rollAfter({ ...newRun(P, seed), tokens: rooks }, P)));
+    // (Drawn the king, it stays: he's free. Anything else you can't use lights the rook, the one piece you hold.)
+    expect(new Set(rolls.map((x) => x.run.roll))).toEqual(new Set(["rook", "king"]));
+    expect(rolls.every((x) => x.rerolls <= 1)).toBe(true);
+    expect(rolls.some((x) => x.rerolls === 1 && x.run.roll === "rook")).toBe(true);
+    const empty = switched({ stuck: "held" }, () => rollAfter({ ...newRun(P, 4), roll: "queen", tokens: { ...rooks, rook: 0 } }, P));
+    expect(empty.run.roll).toBe("king");
+  });
+  it("a move's steps (startMove, endWalk, land): the token spent, the walk, a fight waiting, and with outOfTokens \"over\" an empty tray starts over", () => {
+    const r = { ...newRun(P, 2), tokens: { pawn: 1, knight: 0, bishop: 0, rook: 0, queen: 0 } };
+    const m = startMove(r, P, "pawn", { c: 2, r: 2 })!;
+    expect(m.run.tokens.pawn).toBe(0);
+    expect(path(m.walk.tiles)).toEqual(["2,2"]);
+    const e = endWalk(m.run, P, m.walk);
+    expect(e.run).toMatchObject({ at: { c: 2, r: 2 }, last: "N", fight: null });
+    expect(e.back).toEqual({ c: 2, r: 1 });
+    // (Today an empty tray plays on: the stuck roll ends on the king.)
+    expect(land(e.run, P, e.back!).broke).toBe(false);
+    const over = switched({ outOfTokens: "over" }, () => land(e.run, P, e.back!));
+    expect(over.broke).toBe(true);
+    expect(over.run.at).toEqual(P.start);
+    // (A walk into a minion's line: its fight waits, nothing lands.)
+    const seen = startMove({ ...newRun(P, 2), at: { c: 1, r: 3 }, roll: "rook" }, P, "rook", { c: 1, r: 4 })!;
+    const up = startMove({ ...seen.run, at: { c: 1, r: 4 } }, P, "rook", { c: 5, r: 4 })!;
+    expect(up.walk.minion?.id).toBe("m");
+    const w = endWalk(up.run, P, up.walk);
+    expect(w.back).toBeNull();
+    expect(w.run.fight).toMatchObject({ minion: "m", from: { c: 1, r: 4 }, at: { c: 3, r: 4 }, piece: "rook" });
   });
 });
 
