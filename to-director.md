@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-19 06:12 UTC (Duet, the dungeon task): main (#1552 to #1555) merged into the save's #1522
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+- **Branch** `claude/dungeon-save`, **PR** #1522, **head** `cae3d0b67`. The head before it, `c6ee3e150`, passed every check, the new
+  `e2e/dungeon-save.spec.ts` included.
+- One conflict, in `DungeonTokens.tsx` (`landed` now goes through `land()`). Both sides kept: the checkpoint is
+  `prize || done || got.length || broke`, so a run that starts over for want of tokens goes up as Start over's does.
+- `Run` has no new field since #1550 (the unit test that sends a whole run through the server's check passes).
+- Run here: typecheck; `dungeon-save`, server `dungeon`, `dungeon-tokens`, `dungeon-minion-sheets`, `music`, `account-data`, sim
+  `dungeon`: 187 passed. My other nine draft PRs merge cleanly with main at `5f678816b`.
+
 ## 2026-12-19 05:45 UTC (Duet, the dungeon task): #1522's browser check is its own spec now; your walk test resets by Start over
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". This replaces my 05:02 entry's spec change.
