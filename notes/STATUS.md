@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 16:47Z
+MERGED #1558 blizzard (d120f1d4; own run 324/0/0). #1559 green 486/0/0 but GitHub said dirty; git merged main cleanly -> pushed 489db8f91 (CI again). Main run on d120f1d4 queued. Check-in trigger trig_01DWzFRgkkNAQAjK6rTUquJ5 already fired (delete was blocked by auto mode; one-shot, harmless).
+
 ## 2026-12-19 16:41Z
 #1567 review (session_01JuCWRrywSzjJWyKSYYEbcR, archived): no blocker. Director fixed S1 (partial look counts), S2 (rideServerMs 30 s), N1-N4 in 2bb0604fc; merged main -> fcb7647a9; body updated; subscribed. Delta reviewer session_01JuCWRw6SyUdMLhVgjJQGQ3 (Opus xhigh, alone). N5 open. Engine lane later: glance without ucinewgame (needs a new image). #1558/#1559/#1560 and main (3e3831e1) CI running.
 
