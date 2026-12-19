@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 13:40Z
+- Main b073f98c (#1565) e2e GREEN: main is green again. Check-in trig_012r7raGY4n2iZ2yEFrTZm6F at 14:42Z (Duet's last Santa round).
+
 ## 2026-12-19 13:15Z
 - Browser pass 2 done (archived). Fixed: legs, dock lines, line box, blizzard + 35% tiles, Santa unseen, end card, refused fights. To Duet (to-duet 13:15): "!" washed out under the veil, hats missing in #1560 (merge naughty-nice), rider through hull, hurt/rattled don't read at bar size, refusal lines wrap, POST at the "!" (my call), dock line too early, check "Hold on. I won" bubble. Then I read the delta and merge the stack in order.
 - Sent Eric the 6-still contact sheet (claude/santa-check2-stills santa-check2/00-contact-sheet.png).
