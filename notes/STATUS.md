@@ -1876,6 +1876,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 06:58Z Dec 19
+- Main GREEN at d8954d42 (everything through #1556). 6da63728 was red on a retry-pass flake: chat.spec.ts:81 (desktop), which timed out
+  at 540 s waiting on the 'Send brilliant' button at line 258. QUEUE: fix at its cause (Opus medium, after the boards helper).
+- Merged Duet's #1551 (minion test mirror) and #1547 (Santa's music).
+- Duet started Santa's arrival: #1557 draft (the last stretch of 20 tiles plus the workshop; Holly gives 25 pawns). Answers in to-duet 06:55:
+  the big map crops to what you've seen; engine.ts uniform OK with @perf; stop the sim (rerun later on batch); reviews of the Santa stack
+  after the boards helper.
+- Flake queue: chat.spec:81, scoresheets.spec:33, languages.spec:125 Settings race (Duet's diagnosis).
+
 ## 06:18Z Dec 19
 - Eric's Santa arrival: Holly's win triggers loading a ~20-tile last stretch to Santa's workshop. A blizzard thickens until your pawn is
   near invisible, a "!" appears, and the snow is sucked in two streams into Santa's hands. Then a dark intro (chess everywhere, for ages).
