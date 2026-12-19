@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 16:50Z
+#1567 delta review (session_01JuCWRw6SyUdMLhVgjJQGQ3, archived): no blocker, no should-fix; merge on green. FOLLOW-UP PR after #1560 (nits): 1 when looked(0) missing use a candidate's look only to drop it (gain vs b0 over band top / edge over cap); 2 test l0 != glance so `looked(0) ?? b0` is covered; 3 tests: rr- withinMs in [1000, rideServerMs] decreasing, rideAsk no candidates -> RIDE_STAY, rideEnd non-candidate guard; 4 rideSearched past the deadline -> rideEnd before rideSend; 5 log line adds looked count.
+
 ## 2026-12-19 16:47Z
 MERGED #1558 blizzard (d120f1d4; own run 324/0/0). #1559 green 486/0/0 but GitHub said dirty; git merged main cleanly -> pushed 489db8f91 (CI again). Main run on d120f1d4 queued. Check-in trigger trig_01DWzFRgkkNAQAjK6rTUquJ5 already fired (delete was blocked by auto mode; one-shot, harmless).
 
