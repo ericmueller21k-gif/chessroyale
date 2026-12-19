@@ -251,6 +251,12 @@ export interface Scene {
   presents: readonly { show: boolean }[];
 }
 
+/**
+ * A glowing tile (`draw`): its half size (tiles), its face's gold and how opaque it is (plus a slow pulse), and its edge (its width, a
+ * share of the half size), color and opacity.
+ */
+export const GLOW = { half: 0.46, fill: 0xffb81c, fillA: 0.5, pulseA: 0.12, edgeW: 0.16, edge: 0xfff3b0, edgeA: 0.95 } as const;
+
 /** Trees more than this many tiles behind the camera's focus are left out (`draw`): the two rows beside you stay. */
 const CUT_BACK = 2.4;
 /** How far the camera eases from you to frame a token's glowing tiles (tiles): sideways, and back down the path. */
@@ -456,7 +462,13 @@ export class TokenWorld {
     e.begin();
     const pulse = 0.5 + 0.5 * Math.sin(now / 260);
     for (const t of sc.sight) e.mark("press", t.c + OX, t.r + OY, 0.47, 0.08, 0xe0483c, 0.3);
-    for (const t of sc.glow) e.mark("press", t.c + OX, t.r + OY, 0.45, 0.16, 0xffc93a, 0.6 + 0.3 * pulse);
+    // (A tile you can reach: the whole square lit, a translucent gold over the path's tan, ice or snow, inside a clear edge (Eric, Dec 19:
+    // "the blocks on the board are not clear they need to look like they occupy the square"). Two of the engine's marks: its face
+    // ("edge" with a border all the way in), then its edge.)
+    for (const t of sc.glow) {
+      e.mark("edge", t.c + OX, t.r + OY, GLOW.half, 0.99, GLOW.fill, GLOW.fillA + GLOW.pulseA * pulse);
+      e.mark("edge", t.c + OX, t.r + OY, GLOW.half, GLOW.edgeW, GLOW.edge, GLOW.edgeA);
+    }
     // The minions (each its own sheet's frames: idle, seeing you, or walking up to you), each with its shadow, and the "!" over one
     // that spotted you.
     const f = this.fig;

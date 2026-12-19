@@ -9,12 +9,12 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { roomMusic } from "../music.ts";
+import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, isGoal, placeOf, reachable, same, sightOf, stopOf, walkable, type MazeData, type Minion, type Piece, type Place, type Tile } from "./rules.ts";
-import { bossOf, canSpend, clearRun, loadRun, newRun, openPresent, reveal, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
+import { bossOf, themeOf, canSpend, clearRun, loadRun, newRun, openPresent, reveal, saveRun, settle, spend, type Prize, type Run, type Token } from "./state.ts";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
 
@@ -24,6 +24,8 @@ export interface FightAsk {
   /** The boss the fight is played against: the minion's kind, or the stand-in while that kind has no battle kit (state.ts `bossOf`). And the Maia rating its moves are picked at. */
   bossId: string;
   maia: number;
+  /** The music it plays (a key in themes.json, state.ts `themeOf`): the maze's own carries on from the maze, through the fight and back. */
+  theme: string;
   /** The match's challenges (claude/match-challenges' `matchChallenges` option): none until that lands. */
   matchChallenges?: unknown;
 }
@@ -189,11 +191,13 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     setNote(over ? `${name} won again, so your run starts over from the beginning.` : `${name} won this time. That cost your extra life. You're back where your move started, with your token back.`);
   }, [result?.n]);
 
-  // The dungeon's walking music (Eric, Dec 19; themes.json's `dungeon-holiday`): it loops while the maze is up, as a room's theme does,
-  // and fades out as you leave or a minion's fight takes over (that battle plays its own).
+  // The dungeon's walking music (Eric, Dec 19; the maze's `music`, themes.json's `dungeon-holiday`): it loops while the maze is up, as a
+  // room's theme does, and fades out as you leave. Into a minion's fight that names it (Eric: "keep the music running for the dungeon
+  // except for vs Santa"), it plays on: the battle carries it and hands it back as the maze shows again (music.ts `roomMusicHold`).
+  const toFight = useRef(false);
   useEffect(() => {
-    roomMusic("dungeon-holiday");
-    return () => roomMusic(null);
+    roomMusic(P.maze.music);
+    return () => (toFight.current ? roomMusicHold() : roomMusic(null));
   }, []);
 
   // The world: started once, drawn every frame while the screen is up.
@@ -413,7 +417,9 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     if (!fightMinion) return;
     const maia = fightMinion.side ? Math.max(fightMinion.maia, DUNGEON_TOKENS.sideMaiaMin) : fightMinion.maia;
     // (Its own kind's boss, once that kind has its battle kit: state.ts `bossOf`.)
-    onFight({ minion: fightMinion, bossId: bossOf(fightMinion), maia });
+    const theme = themeOf(fightMinion, P.maze);
+    toFight.current = true;
+    onFight({ minion: fightMinion, bossId: bossOf(fightMinion), maia, theme });
   };
   const restart = () => {
     anim.current = null;

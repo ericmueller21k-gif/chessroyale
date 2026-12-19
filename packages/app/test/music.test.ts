@@ -135,7 +135,7 @@ vi.stubGlobal("fetch", (url: string) => {
   return Promise.resolve({ ok: true, json: () => Promise.resolve(THEMES) });
 });
 
-const { bossMusic, loopPlace, musicFiles, musicLevel, musicNow, musicPlan, musicTheme, musicWanted, preloadMusic, recluseMusic, roomMusic, roomMusicLoad, roomMusicNow, setMusicOn, splashDone, splashMusic, switchPlan, heardNow, townFiles, townDecodedNow, townEntry, townFirstRun, townMusic, townMusicNow, townSoloAt, townSoloOf } = await import(
+const { bossMusic, loopPlace, musicFiles, musicLevel, musicNow, musicPlan, musicTheme, musicWanted, preloadMusic, recluseMusic, roomMusic, roomMusicHold, roomMusicLoad, roomMusicNow, setMusicOn, splashDone, splashMusic, switchPlan, heardNow, townFiles, townDecodedNow, townEntry, townFirstRun, townMusic, townMusicNow, townSoloAt, townSoloOf } = await import(
   "../src/music.ts"
 );
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -532,6 +532,63 @@ describe("a boss's room", () => {
     splashDone();
     for (const s of ctx.sources) expect(s.stoppedAt).toBe(120 + MUSIC.endFadeMs / 1000);
     expect(musicNow()).toBeNull();
+  });
+
+  it("the token maze (Eric, Dec 19): its theme plays on into a minion's fight that names it, through it and back into the maze, never restarted", async () => {
+    vi.useFakeTimers();
+    try {
+      roomMusic("zebra");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.sources).toHaveLength(2);
+      // (Fight: the maze goes, holding its theme; the battle, its boss another, names the maze's theme and carries it on.)
+      roomMusicHold();
+      await vi.advanceTimersByTimeAsync(500);
+      bossMusic({ key: "minion", boss: "grex", theme: "zebra", live: false });
+      bossMusic({ key: "minion", boss: "grex", theme: "zebra", live: true });
+      await vi.advanceTimersByTimeAsync(MUSIC.carryWaitMs + MUSIC.endFadeMs + 300);
+      expect(musicTheme()).toBe("zebra");
+      expect(roomMusicNow()).toBeNull();
+      // (Back to the maze: the battle hands it back and the maze takes it up.)
+      bossMusic(null);
+      await vi.advanceTimersByTimeAsync(100);
+      roomMusic("zebra");
+      await vi.advanceTimersByTimeAsync(MUSIC.carryWaitMs + MUSIC.endFadeMs + 300);
+      expect(roomMusicNow()?.boss).toBe("zebra");
+      expect(ctx.sources).toHaveLength(2);
+      expect(ctx.sources.every((s) => s.stoppedAt === null)).toBe(true);
+      expect(forgot).toEqual([]);
+      // (A fight with a theme of its own, Santa's: the maze's fades out and the fight's plays.)
+      roomMusicHold();
+      ctx.currentTime = 200;
+      bossMusic({ key: "santa", boss: "grex", theme: "grex", live: true });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.sources.slice(0, 2).every((s) => s.stoppedAt === 200 + MUSIC.endFadeMs / 1000)).toBe(true);
+      expect(musicTheme()).toBe("grex");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the maze's theme held for a fight that never comes, or handed back to a maze that never shows: it fades out after carryWaitMs", async () => {
+    vi.useFakeTimers();
+    try {
+      roomMusic("zebra");
+      await vi.advanceTimersByTimeAsync(0);
+      roomMusicHold();
+      await vi.advanceTimersByTimeAsync(MUSIC.carryWaitMs + 10);
+      expect(roomMusicNow()).toBeNull();
+      expect(ctx.sources.every((s) => s.stoppedAt !== null)).toBe(true);
+      roomMusic("zebra");
+      await vi.advanceTimersByTimeAsync(0);
+      roomMusicHold();
+      bossMusic({ key: "m2", boss: "grex", theme: "zebra", live: true });
+      bossMusic(null);
+      expect(roomMusicNow()?.boss).toBe("zebra");
+      await vi.advanceTimersByTimeAsync(MUSIC.carryWaitMs + 10);
+      expect(roomMusicNow()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the battle from the menu (no splash): started after its intro, as before", async () => {

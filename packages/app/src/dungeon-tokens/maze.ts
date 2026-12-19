@@ -11,6 +11,7 @@ import type { MazeData } from "./rules.ts";
 
 export const HOLIDAY_MAZE: MazeData = {
   id: "holiday",
+  music: "dungeon-holiday",
   rows: [
     "#####################",
     "#########GG##p#######",
