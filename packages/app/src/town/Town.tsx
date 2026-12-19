@@ -41,8 +41,8 @@ import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { openProfile } from "../profile-nav.ts";
-import { account, askForfeitFirst, myPawnColor, onAccountChange, playerName } from "../account.ts";
-import { PREVIEW, TOWN_ASKED, dungeonAsked, testParams, testSwitchesAllowed, townRideAsked } from "../test-switches.ts";
+import { account, askForfeitFirst, onAccountChange, playerName } from "../account.ts";
+import { TOWN_ASKED, dungeonAsked, testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
 import { snowOn } from "./snow.ts";
 import { daysLeftLine, dungeonDaysLeft, gateDress, type GateDress } from "./dungeon-gate.ts";
@@ -74,11 +74,11 @@ import { MAP_DOTS, mapFrame } from "./minimap.ts";
 import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
-import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
-import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, watchRiderDrops, type Rider, type RiderPawn } from "./rides.ts";
+import { Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
+import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, type Town3D } from "./engine3d.ts";
@@ -114,7 +114,8 @@ import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts"
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
 import { tooYoung } from "../account.ts";
-import { dressedPawn, lookKey, loopOf, offFace, offRide } from "./you-look.ts";
+import { lookKey, loopOf, offRide } from "./you-look.ts";
+import { dressed, ride, yourLook } from "./you-figure.ts";
 import type { ItemLook } from "@chessroyale/core";
 import type { BotGameAsk } from "./TownPage.tsx";
 import "./town.css";
@@ -1812,38 +1813,6 @@ function padPress(e: PointerEvent, d: Dir, down: boolean): void {
 /** One step the way a quarter faces (north, east, south, west): columns east, rows north. */
 const AHEAD: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-/** Your look as the town dresses you (dress(), readyYou): what's drawn (an outfit, Nov 10: only it and any eyewear, the outfit by the
- * rides' machinery: core's shownLook, mountOf), your ride, your pawn's color and the key your pictures are made for. */
-function yourLook() {
-  const worn = shownLook(account().profile?.locker?.look);
-  // (`?ride=<ride id>`, a test switch: on that ride, in the first item color, over whatever you wear; no outfit, which would hide it.)
-  // (The preview, Eric Dec 7: your pawn on PREVIEW_TOWN's ride unless `?ride=` asks for another; the preview has no sign-in.)
-  const asked = townRideAsked() ?? (PREVIEW ? PREVIEW_TOWN.ride : null);
-  const look: ItemLook | null | undefined = asked && itemDef(asked)?.slot === "ride" ? { ...worn, outfit: undefined, ride: { def: asked, color: ITEM_COLORS[0]!.id, blemish: 0, seed: 0 } } : worn;
-  const color = myPawnColor();
-  const side: "light" | "dark" = color === "black" ? "dark" : "light";
-  return { on: mountOf(look), color, side, key: `${side}|${lookKey(look)}`, wear: offRide(look) };
-}
-/**
- * A pawn's dressed picture, and (`riding`: its ride has a back view) the same seen from behind, its face items left off (Nov 1,
- * rides v2, the director's call: from behind a face item doesn't show, a hat does).
- */
-const dressed = (wear: ItemLook | null, plain: HTMLCanvasElement, riding: boolean, side: "w" | "b" = "w", play = !riding): Promise<[YouArt | null, YouArt | null]> => {
-  // (`play`, Nov 27: an item that plays in the town painted as its loop's frames too. Not on a ride: the rider's frames carry the still.)
-  const front = dressedPawn(wear, plain, PAWN_PX, side, play && !riding);
-  if (!riding || !wear?.face) return front.then((a) => [a, a]);
-  return Promise.all([front, dressedPawn(offFace(wear), plain, PAWN_PX, side)]);
-};
-/**
- * A rider (rides.ts) for a pawn wearing `ride`: its dressed picture (or the plain pawn) on it, and from behind (`back`), shared
- * with anyone whose pawn looks the same (`pawnKey`: its side, tint and items); `done` once it's ready. Null if it isn't a ride.
- */
-const ride = (on: NonNullable<ItemLook["ride"]>, art: YouArt | null, back: YouArt | null, plain: HTMLCanvasElement, side: "w" | "b", pawnKey: string, done: (rd: Rider) => void): Rider | null => {
-  const ra = rideArt(on.def);
-  const bare: RiderPawn = { img: plain, pad: 0, top: PAWN_HEAD - 0.75 / 45 };
-  const colors = { color: on.color, color2: secondColor(on) ?? on.color, side };
-  return ra ? shareRider(ra, colors, pawnKey, art ?? bare, back ?? art ?? bare, done) : null;
-};
 /** Your pawn made ready before the town shows (readyYou): its dressed pictures and its rider (a share of it held), for its look's key. */
 let prepared: { key: string; art: YouArt | null; back: YouArt | null; rider: Rider | null } | null = null;
 

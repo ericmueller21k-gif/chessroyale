@@ -2,8 +2,30 @@
  * Your run through a token maze, kept on this device only (a prototype: Dec 18). Where you stand, the minions you've beaten, your
  * tokens and lives, the presents opened, the tiles you've seen (the minimap's fog of war), and the fight waiting for its result.
  */
-import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { isGoal, same, type Piece, type Place, type Tile } from "./rules.ts";
+import { hasKingAttack } from "@chessroyale/chess";
+import { DUNGEON_TOKENS, bossDef, isMinion } from "@chessroyale/core";
+import { isGoal, same, type MazeData, type MinionDef, type Piece, type Place, type Tile } from "./rules.ts";
+
+/**
+ * The boss a minion's fight is played against: its kind's roster id (`MinionDef.sheet`), once that kind is a minion on the roster
+ * with its battle kit on main. An attack of its own on a king is the sign of a kit (KING_ATTACKERS: every boss with a kit has one, and
+ * the tests hold a new kit to it). Until then it's the stand-in, because a boss with no kit shows an icon and the default slashes
+ * (the director, Dec 18: nothing wires a dungeon boss into the maze before his kit). So the Abominable Snowman joins by himself the
+ * day his kit lands.
+ */
+export function bossOf(m: Pick<MinionDef, "sheet">): string {
+  const b = bossDef(m.sheet);
+  return isMinion(b) && hasKingAttack(b.id) ? b.id : DUNGEON_TOKENS.standIn;
+}
+
+/**
+ * The music a minion's fight plays (a key in themes.json): its own (`MinionDef.theme`: Santa's `santa`), or the maze's (`MazeData.music`),
+ * which then carries on from the maze, through the fight and back (Eric, Dec 19: "keep the music running for the dungeon except for vs
+ * Santa ofc"; music.ts `roomMusicHold`).
+ */
+export function themeOf(m: Pick<MinionDef, "theme">, maze: Pick<MazeData, "music">): string {
+  return m.theme ?? maze.music;
+}
 
 export type Token = Exclude<Piece, "king">;
 export type Tokens = Record<Token, number | null>;

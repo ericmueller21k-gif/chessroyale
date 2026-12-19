@@ -34,11 +34,14 @@
 .dt-top > * {
   pointer-events: auto;
 }
+/* The line's backing, so the title reads over the forest at every size. */
 .dt-title {
   font-weight: 800;
   font-size: 18px;
-  color: #1d2a3a;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(22, 24, 29, 0.72);
+  color: #fff;
 }
 .dt-btn {
   min-height: 44px;
@@ -231,4 +234,22 @@
   .dt-map {
     --dt-map-px: 13px;
   }
+}
+
+/* Back from a minion's fight: black over the maze until its first frame is drawn, then it fades off (Eric, Dec 19: nothing flashes
+   between screens). Over everything, taking every tap while it shows. */
+.dt-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: #000;
+  opacity: 1;
+  transition-property: opacity;
+  transition-timing-function: ease-out;
+  pointer-events: auto;
+  touch-action: none;
+}
+.dt-cover[data-phase="out"] {
+  opacity: 0;
+  pointer-events: none;
 }

@@ -70,7 +70,7 @@ import { BotDuel, DuelQueue, NetDuel, savedDuelQueue, setRanked1v1Starter, start
 import { confirmLeaveSearch, keepInQueue, saveAwayLobby, savedAwayLobby, searchFoundAlert, searchSlots, setAwaySearch, type AwaySearch } from "./search.ts";
 import { chosenBotLevel } from "./components/BotLevelBox.tsx";
 import { clockShown } from "./clock-text.ts";
-import { measureSound } from "./sound.ts";
+import { measureSound, play } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
@@ -590,6 +590,8 @@ export function App() {
    */
   const [dungeonTokens, setDungeonTokens] = useState(() => location.pathname === "/dungeon-tokens");
   const dungeonReturn = useRef(false);
+  /** The minion's fight's theme (its ask's `theme`: the maze's own, carried on from the maze; Santa's his), kept through its result. */
+  const dungeonTheme = useRef<string | null>(null);
   const [dungeonResult, setDungeonResult] = useState<FightResult | null>(null);
   /**
    * Into the dungeon from Chess Town's west gate (its card's Enter, Dec 18: docs/areas/dungeon-gate.md): where you stood there, for the
@@ -1604,7 +1606,8 @@ export function App() {
   useLayoutEffect(() => setAwaySearch(awaySearchNow));
   // The boss's music (music.ts): its theme fetched as the battle is picked (its loading step and intro), started as the battle
   // starts (the intro's end), faded out at the result or on leaving. Solo, raids and online alike: it goes by the match shown.
-  useLayoutEffect(() => bossMusic(musicBattle(match)));
+  // (A token dungeon fight plays the theme its ask names, through its result: the maze's own carries on from the maze and back.)
+  useLayoutEffect(() => bossMusic(musicBattle(match, dungeonReturn.current ? dungeonTheme.current : null)));
 
   // ?debug (a test switch): the match, the Squads clients and the 1 v 1 game on `window`, for tests and the console. (Each render, so
   // they're there once your account says you may, and a match joined before that, from a link, is too.)
@@ -2069,6 +2072,8 @@ export function App() {
         return soloBoard(m);
       },
       () => maia.close(),
+      // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
+      { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
     );
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
@@ -2085,7 +2090,9 @@ export function App() {
     twoBoardsTest.current = true;
     const bank = Number(q.get("tbclock"));
     const inc = q.has("tbinc") ? Number(q.get("tbinc")) : TWO_BOARDS.clock.incrementSeconds;
-    startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}) });
+    // (`?challenges=`, as on a boss battle: the match's three, counted over both boards.)
+    const asked = challengesSwitch();
+    startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}), ...(asked ? { matchChallenges: asked } : {}) });
   }, [config]);
   /**
    * Leaving a two-board match's result: its caller's way out (onLeave), else home. `page`: a computer's side menu took you to a page of
@@ -2961,11 +2968,15 @@ export function App() {
       <DungeonTokensScreen
         allowed={dungeonAllowed}
         result={dungeonResult}
-        onFight={(ask) => {
+        onFight={async (ask) => {
+          // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
+          // set, so nothing (home) is ever drawn between them; then two frames, the battle drawn under the cover before it slides off.)
           dungeonReturn.current = true;
-          setDungeonTokens(false);
+          dungeonTheme.current = ask.theme;
           history.replaceState(null, "", "/");
-          void startSolo("raid", { dungeon: ask });
+          await startSolo("raid", { dungeon: ask });
+          setDungeonTokens(false);
+          await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
         }}
         onLeave={() => {
           setDungeonTokens(false);
@@ -3556,8 +3567,14 @@ export function App() {
  * the fade play out before the result screen) or at its result; live once its intro ("START!") is over and the first move is
  * being played (a battle joined in the middle: at once).
  */
-function musicBattle(match: AnyMatch | null): MusicBattle | null {
+function musicBattle(match: AnyMatch | null, dungeon: string | null = null): MusicBattle | null {
   const p = match?.phase;
+  // (A token dungeon fight (`dungeon`: the theme its ask names): that theme, from its start through its result, until you're back in
+  // the maze (Eric, Dec 19: "keep the music running for the dungeon except for vs Santa").)
+  if (match && p && dungeon) {
+    const boss = p.kind === "boss" ? p.boss : match.boss;
+    return { key: match, boss: boss?.id ?? dungeon, theme: dungeon, live: !(p.kind === "boss" && (p.intro || p.loading)) };
+  }
   if (!match || !p || p.kind === "results") return null;
   const boss = p.kind === "boss" ? p.boss : match.boss;
   if (!boss?.id) return null;

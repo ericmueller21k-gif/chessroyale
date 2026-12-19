@@ -43,7 +43,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,
   "START!" done) until it's decided (`boss.result`; then a 1.5 s fade, `MUSIC.endFadeMs`, and nothing on the result screen); solo,
-  raids, online and the Crowd's boss final alike, one check in `App.tsx` (`musicBattle` → `bossMusic`). The intro once at t0, the
+  raids, online and the Crowd's boss final alike, one check in `App.tsx` (`musicBattle` → `bossMusic`). A token dungeon fight is the
+  exception (Dec 19): it plays the theme its ask names, through its result, and the maze's own theme is carried on from the maze and
+  handed back to it with no restart (`roomMusicHold`; `docs/areas/dungeon-tokens.md`). The intro once at t0, the
   loop from t0 + `introSeconds`, from `pad`, looping between `pad` and `pad + loopSeconds` (`musicPlan`), Web Audio only, on its own
   gain at `MUSIC.volume` (0.4, Nov 14: about 3 dB under a move's or the clock's tick, 5 under a capture, measured at the speakers;
   [decision](../decisions/2026-11-14-music-level.md)), **straight to the speakers** (`musicBus`: at the master's level,

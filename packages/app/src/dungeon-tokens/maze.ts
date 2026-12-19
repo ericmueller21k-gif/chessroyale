@@ -5,12 +5,13 @@
  *
  * The way to the goal passes all four minions (J, T, P, H): nothing walks around them (test: dungeon-tokens.test.ts). The golden present
  * sits in the west pocket behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this boss always run 1800 or higher"). Each
- * minion's `sheet` is its kind's roster id (Duet's minions, PR #1513): its art, and its boss once that lands.
+ * minion's `sheet` is its kind's roster id: its art in the maze and the boss its fight is played against (state.ts `bossOf`).
  */
 import type { MazeData } from "./rules.ts";
 
 export const HOLIDAY_MAZE: MazeData = {
   id: "holiday",
+  music: "dungeon-holiday",
   rows: [
     "#####################",
     "#########GG##p#######",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHALLENGE_IDS, MATCH_CHALLENGES, challengeById, challengeProgress, challengeResult, matchChallengeList, pickChallenges, type ChallengeId, type ChallengeMove } from "../src/index.ts";
+import { CHALLENGE_IDS, MATCH_CHALLENGES, challengeById, challengeProgress, challengeProgressOn, challengeResult, challengeResultOn, matchChallengeList, pickChallenges, type ChallengeId, type ChallengeMove } from "../src/index.ts";
 
 type P = ChallengeMove["piece"];
 /** A move: side, piece, from-to, and its extras. */
@@ -100,5 +100,43 @@ describe("match challenges (Eric, Dec 18)", () => {
     // (A win without the mandatory one: not cleared, nothing paid.)
     const noCastle = challengeResult(list, moves.slice(1), "w", true);
     expect(noCastle).toMatchObject({ cleared: false, rewards: [] });
+  });
+});
+
+describe("over two boards (the two-board match, Dec 18)", () => {
+  const on = (id: ChallengeId, boards: ChallengeMove[][], won = false) => challengeProgressOn(challengeById(id), boards.map((moves) => ({ moves, you: "w" as const })), won);
+
+  it("a count adds up both boards' moves: 3 pawns on each is 6", () => {
+    const three = ["a", "b", "c"].flatMap((f) => [W("q", `${f}1${f}7`, { captured: "p" }), B("k", "e8d8")]);
+    expect(on("capture-pawns", [three, []])).toMatchObject({ count: 3, done: false });
+    expect(on("capture-pawns", [three, three])).toMatchObject({ count: 6, done: true });
+    // (One check on the top board and two on the bottom: three.)
+    expect(on("checks", [[W("q", "d1h5", { check: true })], [W("q", "d1h5", { check: true }), B("k", "e8e7"), W("q", "h5e5", { check: true })]]).done).toBe(true);
+  });
+
+  it("a run in a row is one board's: a move on each board never joins one", () => {
+    // (Each board: the knight once, then another piece; the bottom board's first move starts where the top's knight ended.)
+    const top = [W("n", "g1f3"), B("p", "e7e5"), W("p", "a2a3")];
+    const bottom = [W("n", "f3g5"), B("p", "e7e5"), W("p", "a2a3")];
+    expect(on("same-piece-2", [top, bottom])).toMatchObject({ count: 1, done: false });
+    expect(on("same-piece-2", [top, CASES["same-piece-2"].meets]).done).toBe(true);
+  });
+
+  it("a win-only one: the queen kept on both boards, the moves of both under the limit", () => {
+    const goal = MATCH_CHALLENGES.optional["quick-win"].goal;
+    expect(on("queen-stays", [[W("p", "e2e4")], [W("p", "d2d4")]], true).done).toBe(true);
+    expect(on("queen-stays", [[W("p", "e2e4")], [W("q", "d1h5")]], true)).toMatchObject({ done: false, failed: true });
+    const half = quiet(Math.floor(goal / 2));
+    expect(on("quick-win", [half, half], true).done).toBe(true);
+    expect(on("quick-win", [half, quiet(goal - Math.floor(goal / 2) + 1)], true)).toMatchObject({ done: false, failed: true });
+  });
+
+  it("the result: one board's moves as challengeResult's, and both boards' together", () => {
+    const list = matchChallengeList({ ids: ["castle", "capture-pawns", "promote"] });
+    const castle = [W("k", "e1g1", { flags: "k" })];
+    expect(challengeResultOn(list, [{ moves: castle, you: "w" }], true)).toEqual(challengeResult(list, castle, "w", true));
+    const r = challengeResultOn(list, [{ moves: castle, you: "w" }, { moves: CASES.promote.meets, you: "w" }], true);
+    expect(r.challenges.map((c) => c.done)).toEqual([true, false, true]);
+    expect(r.cleared).toBe(true);
   });
 });

@@ -8041,6 +8041,9 @@ export const CRATES_TAB: { readonly background: "purple" | "blue" } = { backgrou
  *   the music over seamlessly (Eric, Nov 14: "it froze, stopped for a second... restarted at a different part"): it starts on the new
  *   one at the place the old one is heard at, once the new one's clock runs (waiting at most `handoffWaitMs`), and the old one fades
  *   out over `handoffMs` from there.
+ * - `carryWaitMs`: a room's theme handed across (Eric, Dec 19: "when you get into minion matches keep the music running for the dungeon"):
+ *   the token maze's theme carried into a minion's fight that names it, and back into the maze after, plays on meanwhile; one whose
+ *   taker hasn't come within this long (the fight never started, the maze not shown again) fades out as a room left does.
  * - `switchAheadMs`: a theme due at a moment known ahead (the Hidden Boss's transformation, its drop on the split: MusicBattle.then)
  *   is scheduled on the audio clock this long before its intro starts, so a busy moment then never starts it late (Dec 11: it was
  *   scheduled about 180 ms ahead, as the phase change showed). Nothing heard moves: the theme playing fades from the intro's start.
@@ -8063,7 +8066,7 @@ export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
  * many floors before it on this device (Eric, Nov 19: "it doesn't reuse the same one for, 5 or 6 rounds"; app tower.ts pickFloorTheme).
  */
-export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000 } as const;
+export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000, carryWaitMs: 4000 } as const;
 
 /**
  * Chess Town's own music (Eric, Nov 14-15: "a song where people literally are like, I want to turn this song on while I'm in the chess
@@ -8967,18 +8970,35 @@ export const DUNGEON_TOKENS = {
   spotMs: 650,
   minionStepMs: 260,
   /**
+   * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
+   * fades off over this (ms) once its first frame is drawn.
+   */
+  coverOutMs: 400,
+  /**
    * The fight: a solo boss battle against a stand-in boss from the roster until the minions are built (docs/decisions/
    * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the maze gives it).
    */
   standIn: "gingerbread",
   /**
-   * The camera, locked close (Eric: "Your view is locked closer in this mode, so can't cheat by zoom out"): the town's street zoom step
-   * (town/feel.ts `streetZoomSteps`: 3 looks down enough to read the maze), and the fog that ends the view (tiles from you: clear to
-   * `fogNear`, gone at `fogFar`), so a phone or a computer sees only a few tiles each way.
+   * The camera, locked (Eric: "Your view is locked closer in this mode, so can't cheat by zoom out"), low and close behind your pawn,
+   * looking down the path through the forest (Eric, Dec 18: "it feels like you're actually running through"). The town's camera numbers
+   * (town/feel.ts `CamSet`: height, pitch, distance back, focal length as a share of the width, the lens center as a share of the height,
+   * the ground's curve and rim): `tall` a phone's (your pawn low on the screen, the path ahead filling it), `wide` a computer's (a wider
+   * view), blended by the box's shape as the town's are. The fog ends the view (tiles from the camera's focus: clear to `fogNear`, gone at
+   * `fogFar`), so the woods fade into mist and nothing past them shows.
    */
-  zoom: 3,
-  fogNear: 3.5,
-  fogFar: 6,
+  cam: {
+    tall: { h: 7, th: 46, back: 3.6, R: 60, kx: 0.3, fW: 1, cy: 0.6, rim: 12, rimX: 1.2 },
+    wide: { h: 5.0, th: 36, back: 5.6, R: 60, kx: 0.3, fW: 0.5, cy: 0.62, rim: 12, rimX: 2 },
+  },
+  fogNear: 5,
+  fogFar: 10,
+  /**
+   * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
+   * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until
+   * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)
+   */
+  woods: 2,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
 } as const;

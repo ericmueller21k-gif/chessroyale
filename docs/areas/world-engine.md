@@ -111,6 +111,11 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   indices, 16,383 at most) and upload only what the frame wrote; a moving front's frame uploads its four corners; the tables write
   only the pieces that move. The sprites and the lights are culled by chunk, the signs and tables by their box; a light past the
   fog's end is moved off the screen whole and its clear pixels aren't blended. A zoom moves the fog alone (`setFog`).
+- **Sprites past the fog and solid sprites** (Dec 18, the token maze's forest: [decision](../decisions/2026-12-18-maze-fill.md)). A sprite
+  or figure whose foot is past the fog's end is moved off the screen whole in `SPRITE_VS` (every pixel of it was discarded anyway; the
+  maze's software-GPU frame rate went from 8 to about 15 fps with that line alone). A sprite marked `solid` (types.ts; the middle of a
+  maze tree's crown) is drawn with no alpha test (`NO_TEST`, its own `solid` chunks, before the others): a shader that may discard
+  loses the GPU's early depth test, so only a solid sprite's hidden pixels are skipped before they're shaded.
 - **Neon's second audit, fixed** (Dec 8; [decision](../decisions/2026-12-08-world-engine-audit-2.md); measured before and after there):
   - *Nothing piles up off the screen:* a static mesh is written only while it's drawn. The moving pictures (`Anims`) skip a chunk off the
     screen and catch up the frame it's back; the game's sprite sets (`OwnSet`, the park's tables) send what was written as one part
