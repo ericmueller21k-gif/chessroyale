@@ -1552,7 +1552,9 @@ noted wherever a slice changed one.
   `__townAt` and click ([2026-11-14-flaky-round4.md](../decisions/2026-11-14-flaky-round4.md)). Since Nov 16 its first try at a target
   with a glide to fall back on gives up after 6 drawn frames without a tap point (it was 3 s, mostly spent on homes off the screen), and
   a signed-in spec signs in before the town first opens, not after a guest's load
-  ([2026-11-16-town-tap-speed.md](../decisions/2026-11-16-town-tap-speed.md)). On the tests' software WebGL a town load takes 5 to 9 s
+  ([2026-11-16-town-tap-speed.md](../decisions/2026-11-16-town-tap-speed.md)). Since Dec 19 it looks for the card only once you've
+  stopped walking: a card is hidden while its home is off the screen on your walk, and a look right after the tap failed on a busy
+  runner ([2026-12-19-flakes-stripe-igloo.md](../decisions/2026-12-19-flakes-stripe-igloo.md)). On the tests' software WebGL a town load takes 5 to 9 s
   and every round trip to a page with a town waits on its frames: open a town only where the test needs it.
 - `e2e/shop.spec.ts` (Nov 2, inside a shop; phone and computer): Babur's card's "Go in", inside zoomed out (+ and − switch to Close and back), a tap
   on the Shopkeeper walks you up and its card's Talk opens "Babur's Boss Crate" (the price line, Balloon Pup, what you have, both buys
