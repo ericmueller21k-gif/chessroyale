@@ -13,6 +13,7 @@ import { useFrameNow } from "./Countdown.tsx";
 import { freezeLine } from "./dice-lines.ts";
 import { kingVoice } from "../godKing.ts";
 import { CRITICAL, bossVoice } from "../speech.tsx";
+import { Timed } from "./Timed.tsx";
 
 /**
  * A boss move the Dice Block cast for you, played on the board as its boss plays it (Eric, Dec 9: "it rolled a boss move, the cow ray,
@@ -101,7 +102,7 @@ export function CastPlay({ roll, fen, t, at, now, orientation, side, id }: { rol
         {t < CAST.boltMs && <Flight name="iceBolt" square={aim} orientation={orientation} since={at} ms={CAST.boltMs} aim />}
         {t >= CAST.boltMs - 60 &&
           t < CAST.boltMs + 900 &&
-          d.squares.map((sq) => <span key={sq} class="pw-frost" style={{ ...onSquare(sq, orientation), animationDelay: `${CAST.boltMs - 60 - t}ms` }} />)}
+          d.squares.map((sq) => <Timed key={sq} class="pw-frost" at={at + CAST.boltMs - 60} style={onSquare(sq, orientation)} />)}
       </>
     );
   }
@@ -154,8 +155,8 @@ export function CastPlay({ roll, fen, t, at, now, orientation, side, id }: { rol
     const col = (x - 50) / 100;
     const row = (y - 50) / 100;
     // (Timber's teeth: from the board's edge on his side (the top, as you see it) down the pawn's file to it; his splinters as it goes.)
-    if (t < g.eatAt) return <span class="tb-teeth" data-square={d.square} style={{ "--x0": String(col / 8), "--y0": String(-1 / 8), "--x1": String(col / 8), "--y1": String(row / 8), animationDuration: `${g.eatAt}ms`, animationDelay: `${-t}ms` }} />;
-    if (t < g.eatAt + g.splinterMs) return <span class="tb-splinters" data-square={d.square} style={{ ...onSquare(d.square, orientation), animationDelay: `${g.eatAt - t}ms` }} />;
+    if (t < g.eatAt) return <Timed class="tb-teeth" at={at} data-square={d.square} style={{ "--x0": String(col / 8), "--y0": String(-1 / 8), "--x1": String(col / 8), "--y1": String(row / 8), animationDuration: `${g.eatAt}ms` }} />;
+    if (t < g.eatAt + g.splinterMs) return <Timed class="tb-splinters" at={at + g.eatAt} data-square={d.square} style={onSquare(d.square, orientation)} />;
   }
   return null;
 }
@@ -258,7 +259,7 @@ export function DiceHolds({ boss, moments, now: given, orientation }: { boss: Bo
           <>
             <SoundAt id={`freeze-item:${bolt.key}:bolt`} at={bolt.at} now={now} sound="gingerCrackle" />
             {now < bolt.at + CAST.boltMs && <Flight name="iceBolt" square={bolt.square} orientation={orientation} since={bolt.at} ms={CAST.boltMs} aim />}
-            {now >= bolt.at + CAST.boltMs - 60 && now < bolt.at + CAST.boltMs + 900 && <span class="pw-frost" style={{ ...onSquare(bolt.square, orientation), animationDelay: `${bolt.at + CAST.boltMs - 60 - now}ms` }} />}
+            {now >= bolt.at + CAST.boltMs - 60 && now < bolt.at + CAST.boltMs + 900 && <Timed class="pw-frost" at={bolt.at + CAST.boltMs - 60} style={onSquare(bolt.square, orientation)} />}
           </>
         )}
         {ice.map((h, i) => {
