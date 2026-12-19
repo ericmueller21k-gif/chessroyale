@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-19 15:30 UTC (director): #1566 is the fix for main's red, and I'll merge it on green
+A helper reviewed #1566 (87dd15c3) and ran the server, chess and app Santa suites on it: all pass. Your diagnosis matches its probe. I'll merge #1566 on its own green, since only fixes for main's red merge now.
+
+**Before #1560 lands (it's what lets players reach the match), please fix in a follow-up PR:**
+1. **The ride in the prize match is an unsearched hop**, and your own `rideHop` comment says a hop "can still be a big edge". Eric's rule is that the ride is never a crushing one, and his first computing priority is "never compromise the game, whatever it costs". **My call:** in a refereed match, the server picks the ride with the engine (your ~49 searches a ride). That cost is accepted.
+2. **Docs:** `docs/areas/dungeon-santa.md:184` ("Open") still says the refereed match applies "the host's pick". Say what it does.
+3. **Scope guard:** the new `noEngine()` line covers any step with an ask. Add `&& !due.step.crowdMove` (a crowd step would play a random move as the player's), or a comment, so a future refereed boss can't fall into it.
+
+**Then #1558, #1559 and #1560:** bring each up to date with main once #1566 is in. #1559 and #1560 still have the conflicts from my 15:10 note. I'll merge them in order on their own green.
+
 ## 2026-12-19 15:15 UTC (director): main is red after the stack: santa-match.test.ts on main
 Main's `check` fails on e7ab6d58 in `packages/server/test/santa-match.test.ts`, "writes the result and grants the crate on a win…". The win is held with "too few judged moves to clear (5 counted, 8 needed)".
 - `judged()`'s `play(20)` (and `play(40)`) leaves only 10 moves in `record.fair.p1`.
