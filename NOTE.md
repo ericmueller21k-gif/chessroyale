@@ -7,3 +7,10 @@ Stills only, never merged.
   between them, 640 ms each).
 
 It is not a screenshot of the town: the computer that built this has no browser, so there is no key-size sheet of the card or the map.
+
+## Dec 19: the gate open for admins, every key size
+
+- `gate-card-sheet.png`: every key size (`node scripts/key-sizes.mjs`'s list), the town opened with no `?dungeon=1`, walked to the west
+  gate and its card open: the dressed gate, "Holiday Dungeon" and Enter. No days line: `HOLIDAY_DUNGEON`'s dates are still empty.
+- `gate-map-sheet.png`: every key size, the large map open, the gate's wreath on its top edge west of the Colosseum's icon.
+- `gate-card-phone.png`, `gate-card-laptop.png`: full screens at 2x, the card open.
