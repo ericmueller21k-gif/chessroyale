@@ -69,21 +69,22 @@ async function figuresOnScreen(page: Page, what: string) {
 }
 /** The boxes drawn past the back line (y 43.5): none but the Colosseum's ring and the back wall standing on it (the north edge round). */
 const beyond = (boxes: Box[]) => boxes.filter((b) => b.y > 43.5 + 1e-6 && b.kind !== "ring").map((b) => `${b.kind} ${b.id} ${b.x.toFixed(1)},${b.y.toFixed(1)}`);
-/** Records the camera's heading every frame from now (read with `headings`). */
+/** Records the camera's heading every frame from now, and your square that frame (read with `headings`). */
 const watchHeadings = (page: Page) =>
   page.evaluate(() => {
-    const w = window as unknown as { __headings: number[]; __townCam: () => Cam; __stop?: boolean };
+    const w = window as unknown as { __headings: [number, string][]; __townCam: () => Cam; __stop?: boolean };
+    const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
     w.__headings = [];
     w.__stop = false;
     const look = () => {
-      w.__headings.push(w.__townCam().heading);
+      w.__headings.push([w.__townCam().heading, cv.dataset.you!]);
       if (!w.__stop) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });
 const headings = (page: Page) =>
   page.evaluate(() => {
-    const w = window as unknown as { __headings: number[]; __stop?: boolean };
+    const w = window as unknown as { __headings: [number, string][]; __stop?: boolean };
     w.__stop = true;
     return w.__headings;
   });
@@ -130,16 +131,19 @@ test(`one fixed view: the arrows walk all four ways and the camera never turns; 
   await walkTo(page, [8, 28]);
   expect((await cam(page)).heading).toBe(0);
   await watchHeadings(page);
+  const start = await you(page);
+  let end = start;
   // Right, up, left, down: each its screen direction (east, north, west, south). (A held key may take a second step before it's let
   // go: in this order you stay on the street's board, rows 27 to 30, clear of the sidewalks' lamps.)
   for (const [key, w] of [["ArrowRight", [1, 0]], ["ArrowUp", [0, 1]], ["ArrowLeft", [-1, 0]], ["ArrowDown", [0, -1]]] as const) {
     const from = await you(page);
-    const to = await arrowStep(page, key);
+    const to = (end = await arrowStep(page, key));
     expect(way(from, to), key).toEqual(w);
   }
   const seen = await headings(page);
-  expect(seen.length).toBeGreaterThan(10);
-  expect([...new Set(seen)], "the camera never turned").toEqual([0]);
+  // (The frames span the four steps: from the square they began on to the one they ended on. How many a runner draws isn't counted, Dec 19.)
+  expect([seen[0]?.[1], seen.at(-1)?.[1]], "the frames span the steps").toEqual([start.join(","), end.join(",")]);
+  expect([...new Set(seen.map(([h]) => h))], "the camera never turned").toEqual([0]);
   await figuresOnScreen(page, "after the arrows");
   // A tap on Timber's Lumber Lodge's front strip (a square of it beside its door): you walk there and the camera faces the home's
   // front (it faces south: north, head on); the arrow toward it (up) opens its card; down steps you off the strip.

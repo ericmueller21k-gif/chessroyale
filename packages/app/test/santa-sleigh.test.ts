@@ -266,6 +266,28 @@ describe("nothing is rebuilt between beats (Eric, Dec 18: no redraws of what has
   });
 });
 
+describe("what a frame of the ride costs", () => {
+  it("the board and the hats it shows are the same objects from one frame to the next, until what they say changes", () => {
+    const ride = { before: "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 b - - 0 1", moves: [{ from: "a7", to: "a4" }], gain: null } as never;
+    const boss = { id: "santa", crowdSide: "w", board: { fen: "4k3/1ppppppp/8/8/p7/8/PPPPPPPP/4K3 b - - 0 1" }, powers: { ride, santa: { naughty: "b7", nice: "c7" } } } as never;
+    const at = 50_000;
+    const moments = [{ kind: "sleigh", at, key: "k" }] as never;
+    const args = (now: number) => ({ boss, moments, now, fen: "x", orientation: "white" }) as never;
+    // (Two frames early in the ride, a frame apart: nothing has changed on the board.)
+    const a = SANTA_UI.shownBoard!(args(at + 100));
+    const b = SANTA_UI.shownBoard!(args(at + 116));
+    expect(a).not.toBeNull();
+    expect(b).toBe(a);
+    const h1 = hatsShown(boss, moments, at + 100);
+    expect(hatsShown(boss, moments, at + 116)).toBe(h1);
+    expect(h1).toEqual({ naughty: "b7", nice: "c7" });
+    // (Once the rider has landed the board says something else: a new answer, and then that one again.)
+    const end = SANTA_UI.shownBoard!(args(at + R.homeAt - 1));
+    expect(end).not.toBe(a);
+    expect(SANTA_UI.shownBoard!(args(at + R.homeAt - 1))).toBe(end);
+  });
+});
+
 describe("his kit for the ride", () => {
   it("he warns with his own figure and takes the reins in his pose for it, which his character has", () => {
     const kit = bossKit("Santa")!;

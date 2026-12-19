@@ -20,8 +20,8 @@
  *
  * **His ultimate, the Ultimate Sleigh Ride** (Eric's brief, Dec 17; the reindeer and the reins are his, Dec 18). From the rage meter,
  * with its warning a turn ahead, at the start of his turn (after the crowd's move, before his own): his sleigh crosses the board, he
- * jumps on, two of his pawns and one other piece of his hop on (by the seed: never his king, and never his naughty pawn, which would
- * leave the hats' rule riding on where the sleigh drops it), and he drops them on empty squares in the crowd's half. Then he plays his
+ * jumps on, two of his pawns and one other piece of his hop on (by the seed: never his king, and never his naughty or his nice pawn,
+ * which would leave the hats' rule riding on where the sleigh drops them), and he drops them on empty squares in the crowd's half. Then he plays his
  * move as usual. The squares are the engine's pick among a seeded sample of rides (`rideCandidates`, the same list on every device):
  * the one whose gain for him is nearest BOSS_POWERS.santa's `rideTarget` inside `rideBand`; with none inside, the nearest below it,
  * down to a ride that costs him `rideWorst`; never past the cap, never with a forced mate either way (`pickRide`, `rideFrom`). Each
@@ -233,14 +233,25 @@ type RideSettings = Pick<BossPowerSettings, "santa">;
 
 const rideRnd = (seed: number, at: number, a: number) => mulberry32(Math.floor(powerRoll(seed, "sleigh", at, a) * 2 ** 32));
 
-/** His pieces that may ride, on a grid, each list in the squares' order: his pawns (never his naughty pawn) and his other pieces (never his king). */
+/**
+ * The squares of his pawns that never ride: his naughty pawn and his nice one (the director's review, Dec 19: the engine scores
+ * plain chess, so a shielded nice pawn set down deep in your half is an edge the search can't see). One square (his naughty pawn's,
+ * as before the nice pawn stayed off) or a list; null, or a null in the list: none there.
+ */
+export type RideStay = string | readonly (string | null | undefined)[] | null;
+const stayOf = (stay: RideStay): readonly (string | null | undefined)[] => (stay == null ? [] : typeof stay === "string" ? [stay] : stay);
+/** His hats' two squares, as the ride's list of pawns that stay off. */
+export const rideStay = (hats: { naughty?: string | null; nice?: string | null } | null | undefined): RideStay => [hats?.naughty, hats?.nice];
+
+/** His pieces that may ride, on a grid, each list in the squares' order: his pawns (never his naughty or his nice pawn: `stay`) and his other pieces (never his king). */
 interface RidePool {
   pawns: readonly string[];
   pieces: readonly string[];
 }
-function ridePool(g: Grid, his: Side, naughty: string | null): RidePool {
+function ridePool(g: Grid, his: Side, stay: RideStay): RidePool {
+  const off = stayOf(stay);
   const mine = [...g].filter(([, c]) => sideOf(c) === his).map(([sq, c]) => [sq, c.toLowerCase()] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  return { pawns: mine.filter(([sq, t]) => t === "p" && sq !== naughty).map(([sq]) => sq), pieces: mine.filter(([, t]) => t !== "p" && t !== "k").map(([sq]) => sq) };
+  return { pawns: mine.filter(([sq, t]) => t === "p" && !off.includes(sq)).map(([sq]) => sq), pieces: mine.filter(([, t]) => t !== "p" && t !== "k").map(([sq]) => sq) };
 }
 
 /** Who rides, in the order they hop on: ridePawns of his pawns, then ridePieces of his other pieces, each drawn from the pool by a seeded random source; fewer when he has fewer. */
@@ -438,15 +449,15 @@ function rideTry(fen: string, base: Grid, pool: RidePool, quiet: (sq: string) =>
 
 /**
  * The Sleigh Ride's candidates, from the seed: up to santa.rideCandidates positions with him to move (`fen`: him to move; `at`: the
- * crowd's moves so far; `naughty`: his naughty pawn's square, which never rides), each a ride that holds together (rideTry,
+ * crowd's moves so far; `stay`: his naughty and nice pawns' squares, which never ride), each a ride that holds together (rideTry,
  * rideHolds), from at most eight tries for each one wanted; then the hop (rideHop), when it isn't one of them already, so the search
  * looks at it like any other. Pure: the server, the host and solo work out the same list.
  */
-export function rideCandidates(fen: string, his: Side, seed: number, at: number, naughty: string | null = null, s: RideSettings = BOSS_POWERS): RideCandidate[] {
+export function rideCandidates(fen: string, his: Side, seed: number, at: number, stay: RideStay = null, s: RideSettings = BOSS_POWERS): RideCandidate[] {
   const out: RideCandidate[] = [];
   const seen = new Set<string>();
   const base = gridOf(fen);
-  const pool = ridePool(base, his, naughty);
+  const pool = ridePool(base, his, stay);
   const guard = rideGuard(fen, base, his);
   const quiet = quietLandings(base, his);
   const want = Math.max(0, s.santa.rideCandidates);
@@ -458,7 +469,7 @@ export function rideCandidates(fen: string, his: Side, seed: number, at: number,
     seen.add(key);
     if (rideHolds(c.fen, c.grid, his, guard)) out.push({ fen: c.fen, moves: c.moves });
   }
-  const hop = rideHop(fen, his, seed, at, naughty, s);
+  const hop = rideHop(fen, his, seed, at, stay, s);
   if (hop && !seen.has(hop.fen.split(" ")[0]!)) out.push(hop);
   return out;
 }
@@ -470,12 +481,12 @@ export function rideCandidates(fen: string, his: Side, seed: number, at: number,
  * can still be a big edge, so it is also the last of the candidates the search looks at, and it is played unsearched only when
  * there was no search at all.
  */
-export function rideHop(fen: string, his: Side, seed: number, at: number, naughty: string | null = null, s: RideSettings = BOSS_POWERS): RideCandidate | null {
+export function rideHop(fen: string, his: Side, seed: number, at: number, stay: RideStay = null, s: RideSettings = BOSS_POWERS): RideCandidate | null {
   const g = gridOf(fen);
   const guard = rideGuard(fen, g, his);
   const moves: RideCandidate["moves"] = [];
   let now = fen;
-  for (const sq of ridersOf(ridePool(g, his, naughty), rideRnd(seed, at, 0), s)) {
+  for (const sq of ridersOf(ridePool(g, his, stay), rideRnd(seed, at, 0), s)) {
     const c = g.get(sq)!;
     const type = c.toLowerCase();
     const r = Number(sq[1]) + (his === "w" ? 1 : -1);
@@ -536,14 +547,21 @@ export interface RidePick {
   gain: number | null;
 }
 
+/** `work`, or `late` once `ms` have passed (a real timer: the work goes on unheard, and nothing waits for it). */
+function within<T>(work: Promise<T>, ms: number, late: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([work, new Promise<T>((done) => (timer = setTimeout(() => done(late), Math.max(0, ms))))]).finally(() => clearTimeout(timer));
+}
+
 /**
  * His Sleigh Ride from this device's engines: the candidates (positions with him to move) scored by the path his moves use (each
- * position's top move), shared out over the engines. A glance at every candidate (santa.rideScreenNodes), the position before first,
- * until santa.rideTimeMs has passed (its own clock, `now`: the candidates left are dropped, so the ride never stalls the match); then
- * a proper look (santa.rideNodes) at the position before and the santa.rideConfirm nearest the target; then pickRide on those. With
- * the time already gone after the glance, the pick is made from the glance. A forced mate in the position before, either way: no
- * ride (the match is decided, and a ride could only undo that). Null: nothing was searched (no engine, no candidates, or no score
- * for the position before).
+ * position's top move), shared out over the engines. A glance at every candidate (santa.rideScreenNodes), the position before
+ * first; then a proper look (santa.rideNodes) at the position before and the santa.rideConfirm nearest the target; then pickRide on
+ * those. **The whole search has one deadline, santa.rideTimeMs from its start** (its own clock, `now`; the director's review, Dec
+ * 19: the proper look had none), so the ride never stalls the match: a candidate not yet glanced at by then is dropped, a position
+ * not yet looked at properly is left, and a look still running at the deadline is not waited for. With any of the proper look
+ * missing, the pick is made from the glance. A forced mate in the position before, either way: no ride (the match is decided, and
+ * a ride could only undo that). Null: nothing was searched (no engine, no candidates, or no score for the position before).
  */
 export async function rideFrom(engines: readonly EngineLike[], fen: string, candidates: readonly string[], s: RideSettings = BOSS_POWERS, now: () => number = () => Date.now()): Promise<RidePick | null> {
   if (!candidates.length || !engines.length) return null;
@@ -559,7 +577,8 @@ export async function rideFrom(engines: readonly EngineLike[], fen: string, cand
     const m = glance[i + 1];
     return m ? [scoreOf(c, m)] : [];
   });
-  if (now() >= end) return pickRide(b0.expected, seen, s) ?? none;
+  const fromGlance = () => pickRide(b0.expected, seen, s) ?? none;
+  if (now() >= end) return fromGlance();
   const d = (c: RideScore) => Math.abs(rideGain(b0.expected, c.his) - s.santa.rideTarget);
   const near = seen
     .filter((c) => !c.mate)
@@ -567,17 +586,19 @@ export async function rideFrom(engines: readonly EngineLike[], fen: string, cand
     .slice(0, Math.max(1, s.santa.rideConfirm))
     .map((c) => c.fen);
   if (!near.length) return none;
-  const look = await eachOn(engines, [fen, ...near], (e, f) => top(e, f, s.santa.rideNodes));
-  const before = look[0];
-  if (!before) return pickRide(b0.expected, seen, s) ?? none;
+  // (The proper look, inside what's left of the time: nothing new is started past the deadline, and nothing running is waited for.)
+  const look = await within(
+    eachOn(engines, [fen, ...near], async (e, f) => (now() >= end ? undefined : top(e, f, s.santa.rideNodes))),
+    end - now(),
+    null,
+  );
+  const before = look?.[0];
+  if (!look || !before || near.some((_, i) => !look[i + 1])) return fromGlance();
   if (before.mate !== undefined) return none;
   return (
     pickRide(
       before.expected,
-      near.flatMap((c, i) => {
-        const m = look[i + 1];
-        return m ? [scoreOf(c, m)] : [];
-      }),
+      near.map((c, i) => scoreOf(c, look[i + 1]!)),
       s,
     ) ?? none
   );
@@ -595,11 +616,11 @@ const boardOf = (b: Battle) => b.boards.get(b.state.boards[0]!)!;
 function rideList(b: Battle): RideCandidate[] {
   const boss = b.state.boss!;
   const fen = boardOf(b).fen;
-  const naughty = boss.powers!.santa?.naughty ?? null;
-  const key = `${fen}|${boss.crowdMoves}|${boss.powers!.seed}|${naughty ?? ""}`;
+  const hats = boss.powers!.santa;
+  const key = `${fen}|${boss.crowdMoves}|${boss.powers!.seed}|${hats?.naughty ?? ""}|${hats?.nice ?? ""}`;
   const memo = b.memo.get("ride") as { key: string; list: RideCandidate[] } | undefined;
   if (memo?.key === key) return memo.list;
-  const list = rideCandidates(fen, other(boss.crowdSide), boss.powers!.seed, boss.crowdMoves, naughty);
+  const list = rideCandidates(fen, other(boss.crowdSide), boss.powers!.seed, boss.crowdMoves, rideStay(hats));
   b.memo.set("ride", { key, list });
   return list;
 }
@@ -638,7 +659,7 @@ export const santaBattle = {
     const his = other(boss.crowdSide);
     const stay = pick === RIDE_STAY;
     const picked = (!stay && pick && rideList(b).find((c) => c.fen === pick && rideSound(c.fen))) || null;
-    const rode = stay ? null : (picked ?? rideHop(board.fen, his, p.seed, boss.crowdMoves, p.santa?.naughty ?? null));
+    const rode = stay ? null : (picked ?? rideHop(board.fen, his, p.seed, boss.crowdMoves, rideStay(p.santa)));
     const known = picked ? gain : null;
     const result: RideResult = { at: boss.crowdMoves, before: board.fen, moves: rode?.moves ?? [], gain: known };
     let santa = p.santa;

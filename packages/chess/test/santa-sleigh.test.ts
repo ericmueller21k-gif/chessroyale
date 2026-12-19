@@ -19,6 +19,7 @@ import {
   rideFrom,
   rideGain,
   rideHop,
+  rideStay,
   sideToMove,
   stockfishRefuses,
   type EngineLike,
@@ -262,6 +263,30 @@ describe("Santa's Sleigh Ride: the hop, when nothing was searched", () => {
       expect(hop?.moves.some((m) => m.from === "a7") ?? false).toBe(false);
     }
   });
+
+  it("his nice pawn stays off the sleigh too: it never hops and is in no candidate (the review of Dec 19)", () => {
+    const fen = BLACK[1]!;
+    const pawns = [..."abcdefgh"].map((f) => `${f}7`).filter((sq) => pieceAt(fen, sq)?.type === "p");
+    expect(pawns.length).toBeGreaterThanOrEqual(4);
+    const [naughty, nice] = [pawns[0]!, pawns[1]!];
+    let rides = 0;
+    for (const seed of SEEDS) {
+      const stay = rideStay({ naughty, nice });
+      const hop = rideHop(fen, "b", seed, 3, stay);
+      expect(hop?.moves.some((m) => m.from === naughty || m.from === nice) ?? false).toBe(false);
+      for (const c of rideCandidates(fen, "b", seed, 3, stay)) {
+        rides++;
+        expect(c.moves.some((m) => m.from === naughty || m.from === nice), c.fen).toBe(false);
+      }
+    }
+    expect(rides).toBeGreaterThan(100);
+    // (Without the list his nice pawn does ride in some of them: the rule is what keeps it off.)
+    const loose = SEEDS.flatMap((seed) => rideCandidates(fen, "b", seed, 3, naughty));
+    expect(loose.some((c) => c.moves.some((m) => m.from === nice))).toBe(true);
+    // (No hats, or a hat gone: nothing stays off for it.)
+    expect(rideCandidates(fen, "b", SEEDS[0]!, 3, rideStay(null))).toEqual(rideCandidates(fen, "b", SEEDS[0]!, 3));
+    expect(rideCandidates(fen, "b", SEEDS[0]!, 3, rideStay({ naughty, nice: null }))).toEqual(rideCandidates(fen, "b", SEEDS[0]!, 3, naughty));
+  });
 });
 
 describe("Santa's Sleigh Ride: the pick", () => {
@@ -347,6 +372,29 @@ describe("Santa's Sleigh Ride: the search", () => {
     expect(pick).toEqual({ fen: cands[2], gain: 75 });
   });
 
+  it("the proper look is inside the same time: nothing new is asked past it, and the pick is made from the glance", async () => {
+    const asked: [string, number][] = [];
+    // (A clock that jumps past the deadline once the glance is done and two positions have been looked at properly.)
+    const now = () => (asked.filter(([, n]) => n === S.rideNodes).length >= 2 ? S.rideTimeMs + 1 : 0);
+    const pick = await rideFrom([engineFor(asked)], fen, cands, BOSS_POWERS, now);
+    expect(asked.filter(([, n]) => n === S.rideScreenNodes)).toHaveLength(1 + cands.length);
+    expect(asked.filter(([, n]) => n === S.rideNodes)).toHaveLength(2);
+    // (The glance's own pick: gains 25, 50, 75, 100 ...; the 4th is the target.)
+    expect(pick).toEqual({ fen: cands[3], gain: 100 });
+  });
+
+  it("a proper look still running at the deadline is not waited for: the glance's pick, on time", async () => {
+    const asked: [string, number][] = [];
+    const fast = engineFor(asked);
+    // (An engine whose proper looks never come back.)
+    const stuck: EngineLike = { ...fast, topMovesAt: (f, n, nodes) => (nodes === S.rideNodes ? new Promise(() => undefined) : fast.topMovesAt!(f, n, nodes)) };
+    const short = { santa: { ...S, rideTimeMs: 60 } } as unknown as Pick<typeof BOSS_POWERS, "santa">;
+    const t0 = Date.now();
+    const pick = await rideFrom([stuck], fen, cands, short);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(pick).toEqual({ fen: cands[3], gain: 100 });
+  });
+
   it("nothing searched (no engine, no candidate, no score for the position before): null, which lands as the hop", async () => {
     const asked: [string, number][] = [];
     expect(await rideFrom([], fen, cands)).toBeNull();
@@ -391,7 +439,7 @@ describe("Santa's Sleigh Ride in a battle", () => {
     expect(dueKind(r)).toBe("sleigh");
     return r;
   }
-  const listOf = (r: MatchRunner) => rideCandidates(fenOf(r), r.boss!.crowdSide === "w" ? "b" : "w", r.boss!.powers!.seed, r.boss!.crowdMoves, r.boss!.powers!.santa?.naughty ?? null);
+  const listOf = (r: MatchRunner) => rideCandidates(fenOf(r), r.boss!.crowdSide === "w" ? "b" : "w", r.boss!.powers!.seed, r.boss!.crowdMoves, rideStay(r.boss!.powers!.santa));
 
   it("his battles have the meter: no `noUlt` from his opening", () => {
     const r = start(3);
@@ -446,36 +494,37 @@ describe("Santa's Sleigh Ride in a battle", () => {
     expect(r.boss!.powers!.warnAt).toBeUndefined();
   });
 
-  it("online: the host's pick lands when it is one of the candidates, his hats ride with their pawns", async () => {
-    let rodeHat = 0;
+  it("online: the host's pick lands when it is one of the candidates, and neither hatted pawn rides", async () => {
+    let landed = 0;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const r = await atRide(seed);
       const hats = r.boss!.powers!.santa!;
       const list = listOf(r);
       if (!list.length) continue;
-      const pick = list.find((c) => c.moves.some((m) => m.from === hats.nice)) ?? list[0]!;
+      // (No candidate takes a hatted pawn along: his naughty pawn and his nice one stay off the sleigh.)
+      for (const c of list) expect(c.moves.some((m) => m.from === hats.nice || m.from === hats.naughty), c.fen).toBe(false);
+      const pick = list[0]!;
       if (!sound(pick.fen)) continue;
       const res = landDue(r, "sleigh", pick.fen) as RideResult;
       expect(fenOf(r)).toBe(pick.fen);
       expect(res.moves).toEqual(pick.moves);
       expect(res.gain).toBeNull();
+      // (So the hats are where they were, each still on its pawn.)
       const now = r.boss!.powers!.santa!;
-      const nice = pick.moves.find((m) => m.from === hats.nice);
-      expect(now.naughty).toBe(hats.naughty);
-      expect(now.nice).toBe(nice ? nice.to : hats.nice);
-      if (nice) rodeHat++;
+      expect(now).toEqual(hats);
       if (now.nice) expect(pieceAt(fenOf(r), now.nice)).toEqual({ color: "b", type: "p" });
       expect(pieceAt(fenOf(r), now.naughty!)).toEqual({ color: "b", type: "p" });
+      landed++;
       await r.playBoss();
     }
-    expect(rodeHat).toBeGreaterThan(0);
+    expect(landed).toBeGreaterThan(0);
   });
 
   it("online: no answer, or one that isn't a candidate, and the riders hop a rank (or nobody rides); the sleigh still crosses", async () => {
     for (const answer of [null, "", "8/8/8/8/8/8/8/8 b - - 0 1"]) {
       const r = await atRide(4);
       const before = fenOf(r);
-      const hop = rideHop(before, "b", r.boss!.powers!.seed, r.boss!.crowdMoves, r.boss!.powers!.santa?.naughty ?? null);
+      const hop = rideHop(before, "b", r.boss!.powers!.seed, r.boss!.crowdMoves, rideStay(r.boss!.powers!.santa));
       const res = landDue(r, "sleigh", answer) as RideResult;
       expect(res.moves).toEqual(hop?.moves ?? []);
       expect(res.gain).toBeNull();
@@ -506,7 +555,7 @@ describe("Santa's Sleigh Ride in a battle", () => {
     const r = await atRide(4);
     const before = fenOf(r);
     const list = listOf(r);
-    const hop = rideHop(before, "b", r.boss!.powers!.seed, r.boss!.crowdMoves, r.boss!.powers!.santa?.naughty ?? null);
+    const hop = rideHop(before, "b", r.boss!.powers!.seed, r.boss!.crowdMoves, rideStay(r.boss!.powers!.santa));
     for (const c of list) expect(sound(c.fen) || c.fen !== hop?.fen).toBe(true);
     const res = landDue(r, "sleigh", list.find((c) => !sound(c.fen))?.fen ?? "") as RideResult;
     expect(fenOf(r)).toBe(hop?.fen ?? before);
@@ -515,7 +564,7 @@ describe("Santa's Sleigh Ride in a battle", () => {
 
   it("when you play Black, his riders land on ranks 5 to 8", async () => {
     const r = await atRide(6, "b");
-    const hop = rideHop(fenOf(r), "w", r.boss!.powers!.seed, r.boss!.crowdMoves, r.boss!.powers!.santa?.naughty ?? null);
+    const hop = rideHop(fenOf(r), "w", r.boss!.powers!.seed, r.boss!.crowdMoves, rideStay(r.boss!.powers!.santa));
     const list = listOf(r).filter((c) => c.fen !== hop?.fen);
     expect(list.length).toBeGreaterThan(0);
     for (const c of list) for (const m of c.moves) expect(Number(m.to[1])).toBeGreaterThanOrEqual(5);

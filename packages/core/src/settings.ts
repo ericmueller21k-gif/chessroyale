@@ -2900,14 +2900,16 @@ export const BOSS_POWERS = {
     /**
      * His Ultimate Sleigh Ride (his ultimate, at the start of his turn, from the rage meter; Eric's brief, Dec 17: "the new position
      * should give Santa a small edge, never a crushing one"). `ridePawns` of his pawns and `ridePieces` of his other pieces (never his
-     * king, never his naughty pawn) ride to empty squares in your half: each on a quiet square (it isn't simply taken there, and
+     * king, never his naughty or his nice pawn) ride to empty squares in your half: each on a quiet square (it isn't simply taken there, and
      * attacks nothing it would simply take), a pawn on his fifth rank, or his sixth with the chance `ridePawnDeep`. Of
      * `rideCandidates` such positions (from the seed), each is
      * glanced at by the engine (`rideScreenNodes`), and the `rideConfirm` nearest the target are looked at properly (`rideNodes`, as is
      * the position before). The pick is the one whose gain for him, in centipawns (cpFromExpected), is nearest `rideTarget` inside
      * `rideBand`; none inside: the nearest below it, down to a ride that costs him `rideWorst`. **The band is the number to tune**
      * (Eric's brief). His edge after the ride never passes `rideCap`, or, when he was already ahead, his edge before plus the band's
-     * low end. The glance stops once `rideTimeMs` has passed on the device that searches, and the pick is made from what it has. The
+     * low end. `rideTimeMs` is the whole search's deadline on the device that searches, the proper look included (the search
+     * measured about 1.7 s on one engine thread; the lobby gives the host this long on top of its usual wait): past it nothing new is
+     * asked and nothing running is waited for, and the pick is made from the glance. The
      * search looked and no ride is small enough: nobody rides, and the sleigh crosses empty. Nothing searched (no engine, no
      * answer): the riders each hop one rank forward (bosses/santa.ts rideHop).
      */
@@ -2922,7 +2924,7 @@ export const BOSS_POWERS = {
     rideTarget: 100,
     rideWorst: 60,
     rideCap: 250,
-    rideTimeMs: 8_000,
+    rideTimeMs: 4_000,
   },
   /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).

@@ -50,21 +50,26 @@ const tileAt = (page: Page, c: number, r: number, k = 0) =>
     },
     [c, r, k] as const,
   );
-/** Your figure as each frame drew it for `ms` (the maze's `figure`: pawn, dressed or ride; idle or move; its frame, view and lift). */
-const figureFor = (page: Page, ms: number) =>
+/**
+ * Your figure as each frame drew it (the maze's `figure`: pawn, dressed or ride; idle or move; its frame, view and lift, and `t`, how far
+ * through its step), from now (the token picked) through the walk a tap starts, to the first frame after it. It spans the whole walk
+ * however few frames a runner draws: never a fixed time, which a slow runner's walk outlasts (Dec 19, main a68d8658).
+ */
+const figureThrough = (page: Page) =>
   page.evaluate(
-    (ms) =>
-      new Promise<{ pic: string; anim: string; frame: number; view: number; flip: boolean; h: number; z: number; t: number; ends: number[] }[]>((done) => {
+    () =>
+      new Promise<{ stage: string; pic: string; anim: string; frame: number; view: number; flip: boolean; h: number; z: number; t: number; ends: number[] }[]>((done) => {
         const out: any[] = [];
         const t0 = performance.now();
         const tick = () => {
-          out.push((window as any).__dungeonTokens().figure);
-          if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+          const s = (window as any).__dungeonTokens();
+          out.push({ stage: s.stage, ...s.figure });
+          // (Picked, then moving: anything else is the walk's end. 15 s is only a backstop, for a tap that never lands.)
+          if ((s.stage === "picked" || s.stage === "moving") && performance.now() - t0 < 15_000) requestAnimationFrame(tick);
           else done(out);
         };
         requestAnimationFrame(tick);
       }),
-    ms,
   );
 
 /**
@@ -201,12 +206,18 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.locator('[data-piece="rook"]').click();
   await page.waitForTimeout(300);
   const to = await page.evaluate(() => (window as any).__dungeonTile(10, 6));
-  const running = figureFor(page, 600);
+  const running = figureThrough(page);
   await page.mouse.click(to.x, to.y);
   const ran = await running;
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
-  expect(ran.some((f) => f.anim === "move" && f.z > 0.05), "a hop mid-step").toBe(true);
+  // (Each frame drawn mid-walk hops by the town's hobble at how far through its step it was drawn (`t`): `youHop` (town/feel.ts, 0.12) at
+  // the top, sin(πt) of it on the way. How many frames a runner draws in the walk, and where in their steps they land, depends on its
+  // GPU (Dec 19, main a68d8658: a phone's three all fell near a tile's edge, under 0.05), so nothing here counts frames or needs one high.)
+  const hops = ran.filter((f) => f.anim === "move");
+  expect(hops.length, "drawn mid-walk").toBeGreaterThanOrEqual(1);
+  for (const f of hops) expect(f.z, `the hop at ${f.t.toFixed(2)} through the step`).toBeCloseTo(Math.sin(Math.PI * f.t) * 0.12, 4);
   expect(ran.every((f) => f.pic === "pawn" && Math.abs(f.h - 1.45) < 0.01)).toBe(true);
+  expect(ran.at(-1)!.stage, "the frames reach the walk's end").toBe("idle");
   expect((await state(page)).figure).toMatchObject({ anim: "idle", z: 0 });
   expect((await state(page)).you).toEqual({ c: 10, r: 6 });
   await fillWithin(page, "the first room");
@@ -333,7 +344,7 @@ test("the token maze: on your ride, its idle standing and its move cycling as yo
   await page.locator('[data-piece="rook"]').click();
   await page.waitForTimeout(300);
   const at = await page.evaluate(() => (window as any).__dungeonTile(10, 5));
-  const running = figureFor(page, 600);
+  const running = figureThrough(page);
   await page.mouse.click(at.x, at.y);
   const ran = (await running).filter((f) => f.anim === "move");
   // (How many frames a runner draws in the walk depends on its GPU, and a slow one's few can all land on one move frame (Dec 19, #1553's
