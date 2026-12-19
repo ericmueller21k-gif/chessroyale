@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 13:15Z
+- Browser pass 2 done (archived). Fixed: legs, dock lines, line box, blizzard + 35% tiles, Santa unseen, end card, refused fights. To Duet (to-duet 13:15): "!" washed out under the veil, hats missing in #1560 (merge naughty-nice), rider through hull, hurt/rattled don't read at bar size, refusal lines wrap, POST at the "!" (my call), dock line too early, check "Hold on. I won" bubble. Then I read the delta and merge the stack in order.
+- Sent Eric the 6-still contact sheet (claude/santa-check2-stills santa-check2/00-contact-sheet.png).
+
 ## 2026-12-19 12:55Z
 - Delta re-review done (archived): #1542/#1560 B1,S1,S4,S5,N1-N4 fixed, no new grant path. New to Duet (to-duet 12:55): (1) never-joined refereed lobby keeps account "on" 60 min → close at startBy + refereeing unit test; (2) S3 rest: hold a win whose bossPower skips outnumber counted (my call); nits: 429 body limit, race 429/409, prune santa_matches in cron. I read the next delta myself.
 - Fairplay lane later: count hat-rule-only turns among allowed moves in refereed matches.
