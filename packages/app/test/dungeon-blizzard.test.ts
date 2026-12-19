@@ -79,7 +79,16 @@ describe("its settings", () => {
     for (let i = 1; i < steps.length; i++) expect(steps[i]!).toBeGreaterThan(steps[i - 1]!);
     expect(veilAt(0.5, S)).toBeLessThan(0.15);
     expect(veilAt(0.82, S)).toBeLessThan(0.5);
-    expect(veilAt(0.94, S)).toBeGreaterThan(0.6);
+    expect(veilAt(0.94, S)).toBeGreaterThan(0.55);
+  });
+  it("the tiles you can move to show at 35% or more on every row but the last, where the walk stops (the director, Dec 19)", () => {
+    // (A lit tile is one of the engine's marks, which no fog touches (engine.ts FLAT_FS), so the veil alone hides it. The storm's
+    // spans are 17 rows with Santa at the door and 20 without him; on the last row your walk has stopped and no tile is lit.)
+    for (const rows of [17, 20]) for (let r = 0; r < rows; r++) expect(1 - veilAt(r / rows, S), `${r} of ${rows}`).toBeGreaterThanOrEqual(0.35);
+    // (Before, with the sixth power: 33% on the last row but one of 17.)
+    expect(1 - veilAt(16 / 17, { ...S, late: 6 })).toBeLessThan(0.35);
+    // (Your pawn is another matter: the fog round it does most of its fading, and the last row's veil the rest.)
+    expect(1 - veilAt(1, S)).toBeLessThan(0.2);
   });
 });
 
