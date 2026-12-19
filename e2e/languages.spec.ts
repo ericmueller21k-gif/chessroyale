@@ -26,10 +26,11 @@ const EN = JSON.parse(readFileSync(`${I18N}en.json`, "utf8")) as Record<string, 
 
 /**
  * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the
- * Handbook. `settled`: what shows once its late parts are in, where it has any (Settings' account and email sections wait on the server).
+ * Handbook. `settled`: what shows once its late parts are in, where it has any (Settings' account, email and friends sections wait on the
+ * server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
  */
 const SCREENS: { path: string; ready: string; settled?: string }[] = [
-  { path: "/settings", ready: ".fd-settings h1", settled: '.fd-settings[data-settled="1"]' },
+  { path: "/settings", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]" },
   { path: "/handbook", ready: ".fd-faq .faq-toc" },
 ];
 
@@ -110,7 +111,12 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     // capture taken before them failed "the same elements as English" now and then). Where the screen marks them in (`settled`, Dec 19),
     // that mark: a quiet count could settle before a slow answer came (main ee2671c7). Then, as before, the same element count three reads
     // in a row.
-    if (settled) await expect(page.locator(settled)).toBeAttached({ timeout: 15_000 });
+    // (Dec 19, main ffeb4d3c: the friends section came after the account's mark, so the mark waits for the friends list too. A page whose
+    // account or friends list failed to load is missing sections, so it's never compared: that fails here, naming why.)
+    if (settled) {
+      await expect(page.locator(settled)).toBeAttached({ timeout: 15_000 });
+      await expect(page.locator(settled), `${lang} ${path} ${size.name}: the account and friends list loaded`).toHaveAttribute("data-settled", "1");
+    }
     let last = -1;
     let same = 0;
     await expect
