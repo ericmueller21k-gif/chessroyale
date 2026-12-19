@@ -1,0 +1,52 @@
+/**
+ * What Santa says in his match (Eric's brief, Dec 17: the holiday dungeon's boss): a few short lines for each of a boss battle's
+ * moments (boss-beats.ts), and how often a moment gets one. Drafts for Eric to change.
+ *
+ * His voice: big, jolly and sure of himself, with his bag, his list and his reindeer never far from his mind. He is kind when he
+ * loses.
+ *
+ * Every line fits the boss bar's bubble in two rows on a small phone (packages/app/test/boss-bar-lines.test.ts), and every moment has
+ * at least three (docs/rules/eric.md, "Every boss moment has several lines"). He has no powers yet, so no power or ultimate lines:
+ * those come with each power's own change. `kingAttack` is what he says as he lands by the king for his attack
+ * (components/KingAttack.tsx), every time.
+ */
+import type { Beat } from "../../characters/boss-beats.ts";
+
+export const SANTA_LINES: Partial<Record<Beat, readonly string[]>> = {
+  entrance: ["Ho, ho, ho! A visitor!", "Look who made it this far!", "Merry Christmas! Shall we play?"],
+  move: ["Here comes a little gift.", "There, wrapped and ready.", "Down the chimney it goes."],
+  capture: ["That one goes in my bag!", "Into the sack with you!", "Ho, ho! Thank you kindly!"],
+  check: ["Check! Ho, ho, ho!", "Check! Were you watching?", "Check! Mind your king!"],
+  hurt: ["Oof! Right in the belly!", "That one stung, I admit.", "Careful! I liked that piece!"],
+  thinking: ["Let me check my list.", "Now, who has been naughty?", "I'm checking it twice."],
+  smug: ["You're on the naughty list!", "Ho, ho, ho! Too easy!", "I do this every year!"],
+  rattled: ["Oh dear, my sleigh is late!", "Someone has been practicing!", "Where are my reindeer?"],
+  defeat: ["Well played. You earned it.", "Ho, ho. You beat Santa!", "You're on the nice list now."],
+  victory: ["Merry Christmas to me!", "Ho, ho, ho! Try again!", "Better luck next year!"],
+  strike: ["A present for your king!", "Special delivery!", "Ho, ho! That one landed!"],
+  kingAttack: ["Presents for the king!", "One for you, and one more!", "I brought plenty for you!"],
+};
+
+/**
+ * How often a moment gets a line (0 to 1): always as he comes in and as the match ends, often on a capture or a check, rarely on a
+ * quiet move or while he thinks, so he never talks over the game.
+ */
+export const SANTA_CHANCE: Partial<Record<Beat, number>> = {
+  entrance: 1,
+  move: 0.12,
+  capture: 0.55,
+  check: 0.75,
+  hurt: 0.5,
+  thinking: 0.08,
+  smug: 0.7,
+  rattled: 0.7,
+  defeat: 1,
+  victory: 1,
+  strike: 0.8,
+  kingAttack: 1,
+};
+
+/** What he says as you walk on after his match, by his roster id (boss-select.ts GOODBYE_LINES keeps the same rule: under 60 characters). */
+export const SANTA_GOODBYES: Readonly<Record<string, readonly string[]>> = {
+  santa: ["Merry Christmas to all!", "Come back next Christmas!", "Mind the chimney on your way out."],
+};

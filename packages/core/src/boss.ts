@@ -318,6 +318,10 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): its figure is drawn for the dungeon's map alone so far
   // (PR #1504), so in a match it shows its icon until it has a battle kit.
   { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: null, offset: 0, powers: null, minion: true, the: true },
+  // The holiday dungeon's boss (Eric's brief, Dec 17: "build him as a plain boss for now"): met only where the dungeon starts his match
+  // by id, with no powers until each of his is built, which is what `minion` means to every list here. When his first power lands he
+  // gets `powers` and a flag of his own in place of it.
+  { id: "santa", name: "Santa", icon: "🎅", kit: "Santa", offset: 0, powers: null, minion: true },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },
   { id: "knight", name: "The Black Knight", icon: "🐴", kit: null, offset: 0, powers: null },
