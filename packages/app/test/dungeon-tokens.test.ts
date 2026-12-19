@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf, reachable, sightOf, stopOf, walkOf, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
-import { canSpend, newRun, openPresent, settle, spend } from "../src/dungeon-tokens/state.ts";
+import { canSpend, newRun, openPresent, settle, spend, themeOf } from "../src/dungeon-tokens/state.ts";
 
 /**
  * A small maze, north first (r 6 at the top):
@@ -16,6 +16,7 @@ import { canSpend, newRun, openPresent, settle, spend } from "../src/dungeon-tok
  */
 const SMALL: MazeData = {
   id: "small",
+  music: "dungeon-holiday",
   rows: ["#######", "#..M..#", "#.....#", "#.#i..#", "#..f..#", "#.S...#", "#######"],
   minions: { M: { id: "m", name: "M", facing: "S", sight: 2, across: [0], maia: 600 } },
 };
@@ -125,6 +126,14 @@ describe("the Holiday Dungeon's maze", () => {
     expect(a.id).toBe("abominable-snowman");
     expect(Math.max(a.maia, DUNGEON_TOKENS.sideMaiaMin)).toBeGreaterThanOrEqual(1800);
     expect(H.golden).not.toBeNull();
+  });
+});
+
+describe("a minion's fight's music (Eric, Dec 19: \"keep the music running for the dungeon except for vs Santa\")", () => {
+  it("every Holiday minion's fight names the maze's music; one with a theme of its own (Santa's) names that", () => {
+    expect(HOLIDAY_MAZE.music).toBe("dungeon-holiday");
+    for (const m of Object.values(HOLIDAY_MAZE.minions)) expect(themeOf(m, HOLIDAY_MAZE)).toBe("dungeon-holiday");
+    expect(themeOf({ theme: "santa" }, HOLIDAY_MAZE)).toBe("santa");
   });
 });
 

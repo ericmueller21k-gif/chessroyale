@@ -455,7 +455,8 @@ export function themeKnown(): ((id: string) => boolean) | null {
   return (id) => !!t.themes[id];
 }
 let battle: MusicBattle | null = null;
-let playing: (Playing & { key: unknown; boss: string; theme: string }) | null = null;
+/** `room`: carried from the room playing its theme (the token maze's, into a minion's fight): handed back to it at the battle's end. */
+let playing: (Playing & { key: unknown; boss: string; theme: string; room?: boolean }) | null = null;
 /** What a switch left playing until its fade is done (stopped at once by the result, Music off or the page hiding). */
 let leaving: Playing[] = [];
 /** The theme a battle said is due next, decoded as it said so (`next`). */
@@ -533,6 +534,12 @@ export function bossMusic(b: MusicBattle | null) {
       playing = { ...carried, key: b.key, theme: carried.boss };
       carried = null;
       log(`music:carry:${b.boss}`);
+    } else if (roomPlaying?.boss === themeOf(b)) {
+      // (A room playing the theme the battle names (the token maze's, Eric Dec 19: "keep the music running for the dungeon"): the battle
+      // carries it on, no restart, and hands it back to the room at its end.)
+      playing = { ...roomPlaying, key: b.key, boss: b.boss, theme: roomPlaying.boss, room: true };
+      roomPlaying = null;
+      log(`music:carry:room:${playing.theme}`);
     }
     // (Any room's music ends: a battle picked from the menu. Not forgotten: forgetTheme keeps a theme whose battle has begun.)
     endRoom();
@@ -667,6 +674,14 @@ function endBattle() {
   if (was) setTimeout(() => forgetTheme(was), MUSIC.endFadeMs + 250);
   if (p && p.theme !== was) setTimeout(() => forgetTheme(p.theme), MUSIC.endFadeMs + 250);
   if (!p) return;
+  // (Carried from a room, still its theme: handed back to the room, playing on, for it to take up again as it shows (roomMusic).)
+  if (p.room && !room && !roomPlaying && wanted()) {
+    room = p.theme;
+    roomPlaying = { ...p, boss: p.theme };
+    log(`music:back:room:${p.theme}`);
+    holdRoom();
+    return;
+  }
   log(`music:end:${p.boss}`);
   endPlaying(p, p.theme);
 }
@@ -719,7 +734,11 @@ export function roomMusicLoad(boss: string) {
  * null: you left (a fade over MUSIC.endFadeMs, then it stops and its theme is let go). A battle on: nothing (the battle's own plays).
  */
 export function roomMusic(boss: string | null) {
-  if (boss && boss === room) return maybeStartRoom();
+  if (boss && boss === room) {
+    // (Its theme handed back by a battle: taken up again, playing on.)
+    clearHold();
+    return maybeStartRoom();
+  }
   endRoom();
   room = boss;
   maybeStartRoom();
@@ -748,7 +767,33 @@ function maybeStartRoom() {
   });
 }
 
+/** A room's theme held for a battle to carry on, or handed back by one for its room to take up (`roomMusicHold`, `endBattle`). */
+let held: ReturnType<typeof setTimeout> | null = null;
+function clearHold() {
+  if (held) clearTimeout(held);
+  held = null;
+}
+/** The room's theme plays on for MUSIC.carryWaitMs: a battle naming it carries it on, the room shown again takes it up; else it ends. */
+function holdRoom() {
+  clearHold();
+  held = setTimeout(() => {
+    held = null;
+    if (!battle) roomMusic(null);
+  }, MUSIC.carryWaitMs);
+}
+/**
+ * The room is going for a battle that names its theme (the token maze into a minion's fight: its ask's `theme`): its theme plays on
+ * for the battle to carry (`bossMusic`), and fades out as a room left does if no battle has within MUSIC.carryWaitMs. Nothing playing
+ * (Music off, or still loading): the room ends now.
+ */
+export function roomMusicHold() {
+  if (!roomPlaying) return roomMusic(null);
+  log(`music:hold:${roomPlaying.boss}`);
+  holdRoom();
+}
+
 function endRoom() {
+  clearHold();
   const was = room ?? loadedFor;
   loadedFor = null;
   room = null;
