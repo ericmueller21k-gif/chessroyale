@@ -103,7 +103,7 @@ export function Beams({ squares, moment, fadeAt, orientation, now, boss }: { squ
         const [anim, since] = phase === "fade" ? ["fade", fadeAt] : phase === "fall" ? ["fall", fallAt] : phase === "hit" ? ["hit", hitAt] : ["hold", holdAt];
         // (The flurry's five are quiet: the moon's own `beam1` to `beam5` are their sound. A single beam's shimmer is as it hits.)
         return (
-          <span key={square} class="mo-beam" data-square={square} data-phase={phase} style={onSquare(square, orientation)}>
+          <span key={square} class="mo-beam" data-square={square} data-phase={phase} data-fall={Math.round(fallAt)} style={onSquare(square, orientation)}>
             <SpriteAnim ch={fx.ch} anim={anim!} since={since!} sounds={flurry ? {} : { hit: fx.sounds.hit! }} id={`${boss.id}:${boss.startMove}:${square}`} />
           </span>
         );
