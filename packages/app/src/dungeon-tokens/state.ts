@@ -4,7 +4,7 @@
  */
 import { hasKingAttack } from "@chessroyale/chess";
 import { DUNGEON_TOKENS, bossDef, isMinion, mulberry32 } from "@chessroyale/core";
-import { DIRS, isGoal, reachable, same, type Dir, type MazeData, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import { DIRS, isGoal, lastDirOf, reachable, same, stopOf, type Dir, type MazeData, type Minion, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
 
 /**
  * The boss a minion's fight is played against: its kind's roster id (`MinionDef.sheet`), once that kind is a minion on the roster
@@ -235,3 +235,54 @@ export function openPresent(r: Run, p: Place, back: Tile, rng: () => number = Ma
 
 /** You're on the goal. */
 export const atGoal = (r: Run, p: Place): boolean => isGoal(p, r.at);
+
+/** A move on its way: the piece, where it started, the tiles walked (`stopOf`'s walk) and the minion that stopped it. */
+export interface Walk {
+  piece: Piece;
+  from: Tile;
+  tiles: Tile[];
+  minion: Minion | null;
+}
+
+/**
+ * A move begins (the screen's tap on a glowing tile, the balance sim's step): the token is spent and the walk worked out, up to the first
+ * tile a minion sees (`stopOf`). Null: the token can't be spent, or there's nothing to walk.
+ */
+export function startMove(r: Run, p: Place, piece: Piece, to: Tile): { run: Run; walk: Walk } | null {
+  if (!canSpend(r.tokens, piece)) return null;
+  const stop = stopOf(piece, r.at, to, p, { beaten: new Set(r.beaten) });
+  if (!stop.walk.length) return null;
+  return { run: { ...r, tokens: spend(r.tokens, piece) }, walk: { piece, from: { ...r.at }, tiles: stop.walk, minion: stop.minion } };
+}
+
+/**
+ * A move's walk has ended: the pieces on the tiles walked are picked up (`grab`), the tiles walked and those round them are marked, and
+ * either the minion that stopped it waits to fight (`Run.fight`), or you stand on the walk's last tile with its way as your last. `back`:
+ * the tile two back along the way you came, for a candy-cane trap (null while a fight waits). `got`: the pieces picked up.
+ */
+export function endWalk(r: Run, p: Place, a: Walk): { run: Run; got: PickupPiece[]; back: Tile | null } {
+  const g = grab(tread(r, p, a.tiles), p, a.tiles);
+  let run = g.run;
+  for (const t of a.tiles) run = reveal(run, p, t);
+  const at = a.tiles[a.tiles.length - 1]!;
+  // (The way the move's last step went: the pawn can't go two tiles that way next.)
+  const dir = lastDirOf(a.from, a.tiles);
+  if (a.minion) return { run: { ...run, fight: { minion: a.minion.id, from: a.from, at, piece: a.piece, dir } }, got: g.got, back: null };
+  const way = [a.from, ...a.tiles];
+  return { run: { ...run, at, last: dir }, got: g.got, back: way[Math.max(0, way.length - 3)]! };
+}
+
+/**
+ * You stand on a tile after a move or a won fight: the present there opens, and the goal ends the run; else the next piece is lit, or the
+ * one you picked up, rolled again for free if stuck (`rollAfter`). `back`: where a candy-cane trap sends you (`endWalk`'s, or after a won
+ * fight the move's start). `rng`: the present's draw (Math.random; a test's or the sim's own).
+ */
+export function land(r: Run, p: Place, back: Tile, rng: () => number = Math.random): { run: Run; prize: Prize | null; done: boolean; rerolls: number } {
+  const opened = openPresent(r, p, back, rng);
+  let run = opened.run;
+  const done = isGoal(p, run.at);
+  let rerolls = 0;
+  if (done) run = { ...run, done: true };
+  else ({ run, rerolls } = rollAfter(run, p));
+  return { run, prize: opened.prize, done, rerolls };
+}
