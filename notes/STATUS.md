@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 dungeon walking music
+- Music helper (session_01JuCWRs7vACHciUbhC3eY8V) handed over the dungeon's walking music (Eric: "Santa and the dungeon music are both good send to director"). PR #1548 (claude/dungeon-music): dungeon-holiday-loop.mp3 at 128k, themes.json `dungeon-holiday`, roomMusic in DungeonTokens. Merge on green, tell Eric + the music helper. Santa's theme rides Duet's claude/dungeon-santa-music (themes.json conflict: second to merge keeps both).
+
 ## 2026-12-18 maze fill
 - Eric worried the forest renders trees as separate things. Measured: 5 reused pictures, 8 draw calls, ~9k triangles (was 6 / 8.3k); the cost is overdraw: 19 fps -> 6.7 fps at DPR 2 in SwiftShader, 20 fps at DPR 1. Helper session_01JuCWRtA2CNav6kgXupvtyA (Opus high), brief notes/briefs/maze-fill.md, branch claude/maze-fill: DONE, PR #1545 (fog cull in SPRITE_VS, solid crown bands without discard, woods 4->2; overdraw guard in dungeon-tokens.spec + fps ratio in @perf). 8 -> 18-19 fps (pre-forest 23). Helper archived. MERGED 22:38Z (96b40065), deployed, Eric told; main full run green.
 
