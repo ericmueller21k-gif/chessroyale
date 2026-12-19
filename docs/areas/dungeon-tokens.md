@@ -126,8 +126,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   4 tiles sideways or 5 back, the one that shows the most glowing tiles inside the screen's safe box (clear of the line and the tray)
   and not behind a tree, you always seen, the nearest on a tie. A tap within 26 px of a glowing tile's middle takes it (`TAP_SLACK`).
 - **The big map** (`BigMap.tsx`, Eric, Dec 19: "tap mini map to see where you've already been"): the minimap is a button; a tap opens
-  the whole maze over the screen, fitted to it, with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
-  as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. A tap anywhere or Close (44 px) shuts it; nothing
+  the maze over the screen with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
+  as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
+  the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
   under it takes a tap. One canvas, drawn as it opens and again only if the run or the window's size changes.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
   framed on you, stopping at the maze's edges (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
