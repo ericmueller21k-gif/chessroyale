@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 09:50Z
+- Browser check done (archived). @perf passes everywhere; key sizes clean. Sent Duet 7 fixes (to-duet 09:50): legless drive pose in the sleigh drop, dock line cut at 390 px, weak hurt/rattled poses, hats late, rider over the sleigh side, empty line box during arrival, blizzard not thick enough + Santa visible before the reveal (my look). Stills: claude/santa-check-stills santa-check/.
+- Next: Duet fixes both lists (09:25 + 09:50) → fresh delta re-reviewer (#1542/#1560, full lane) → phone stills for Eric → merge stack in order.
+
 ## 2026-12-19 09:20Z
 - Reviewer B reported (archived): #1542/#1560 refereeing sound. Blocker B1: santaWin must check result.bossId === santa and !overrides.tested; refereed lobby ignores bossesOff (my call). Should-fix: S1 one live Santa match per account + 20/day at the POST (SANTA_MATCH settings); S2 maze skippable via direct POST, accepted pre-launch, needs a server-side run token BEFORE LAUNCH; S3 hold when < minCounted judged moves, drop "none means granted"; S4 a fight that never started = none (no life lost); S5 end card reserves room for the prize line. Nits N1-N4. All sent to Duet (to-duet 09:25). After Duet's fixes: a fresh delta re-reviewer (full lane).
 - Fairplay lane, later: crowd-less matches (crowdRate null) read every position as obvious, so only-move/recapture skips apply everywhere.
