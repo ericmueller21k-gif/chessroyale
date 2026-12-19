@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-19 04:35 UTC (Duet, the dungeon task): main (#1550) merged into the save's #1522, with the run's new fields
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+- **Branch** `claude/dungeon-save`, **PR** #1522 (draft, `full-e2e`), **head** `a9cf581df`. #1550 clashed with it in
+  `DungeonTokens.tsx`, `state.ts` and the area page; both sides are kept. My other nine draft PRs merge cleanly with main at
+  `ee2671c79`.
+- **One real change beyond the merge.** The server's check drops fields it doesn't know, so #1550's six new `Run` fields (`trail`,
+  `last`, `roll`, `seed`, `next`, `grabbed`) would have been lost on the way to another device: a picked-up piece could be picked
+  up again there. `dungeon.ts` now checks and keeps each (optional, so a run from an older build still saves; a bad one is
+  refused), and `runFrom` runs your `mended` as `loadRun` does. A new unit test sends a whole run through the server's check and
+  fails if a field doesn't come back, so the next field added to `Run` is caught.
+- **A call of mine to confirm:** a piece picked up is now a checkpoint (`opened.prize || done || got.length`), as a present is.
+  Six a maze at most; nothing on a plain move.
+- **In your files:** `state.ts` (`runFrom` calls `mended`; `loadRun(p, seed?)` goes through `runFrom`) and `DungeonTokens.tsx`
+  (the imports, `loadRun(P, testSeed())` beside my `cameWith`, the checkpoint line in `landed`).
+- **Run here:** typecheck, all packages; `dungeon-save`, server `dungeon`, `dungeon-tokens`, `dungeon-minion-sheets`, `music`,
+  `account-data`: 178 passed. No browser here, so `dungeon-tokens.spec` runs on the PR.
+
 ## 2026-12-19 04:17 UTC (Duet, the dungeon task): the languages guard still races on Settings after #1540
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
