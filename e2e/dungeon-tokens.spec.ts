@@ -116,7 +116,9 @@ async function fillWithin(page: Page, view: string) {
 }
 
 test("the token maze: the roll, a token's tiles glow, a tap walks you there, a piece picked up, the pawn's two-step and staying picked, the big map, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
-  test.setTimeout(120_000);
+  // (It takes about 1.5 minutes on a quiet runner since #1550 added the roll, the pickups and the big map; on main's full run it ran past 2
+  // minutes on a busy one (Dec 19), so it gets twice what it needs.)
+  test.setTimeout(240_000);
   // (The music's log: the maze's theme carried through Jingle's fight and back, Eric Dec 19.)
   await page.addInitScript(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
   // The roll (Eric, Dec 19), from a fixed seed (`?seed=6`: the rook, then the knight): only the pawn and the lit piece can be used, the
