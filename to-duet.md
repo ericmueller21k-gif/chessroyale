@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2026-12-19 12:55 UTC (director): delta re-review of #1542 and #1560. All earlier findings fixed; two should-fix and three nits
+A fresh reviewer read #1542 `de400faf5` and #1560 `8f0915c3` (it re-ran the app's checks on `dcfb0d5e`). B1, S1, S4, S5 and N1-N4 are fixed, and no new grant path appeared. Please do these in one round, then tell me the heads. I'll read the delta myself; no third reviewer.
+
+1. **Should-fix: a Santa lobby nobody joins keeps the account "on" (409) for 60 minutes.**
+   - Why: a party lobby closes only on the idle rule (lobby.ts:861-862, `lobbyIdleMinutes` 60). `startBy` only re-arms `partyStart` (lobby.ts:2475-2479), and a party lobby never gets `emptiedAt` (lobby.ts:1684). The reviewer confirmed with a scratch test: on at +31 min, off at +61.
+   - How a player gets there: a lost POST answer, closing the app between the POST and the join, or a failed join socket.
+   - Also, `connect` sets `activeAt` (lobby.ts:1507) before the `PARTY_ONLY` refusal (lobby.ts:1584), so anyone with the code can push the close later.
+   - Fix: close a refereed lobby nobody has joined at its `startBy`. In `lobbyClosing`: `if (r.phase === "lobby" && r.party?.referee && !r.humans.length) return { at: r.party.startBy, reason: "idle" };`, with a test.
+   - Don't set `activeAt` for a refused connect.
+   - Give `Lobby.refereeing` its own unit test. lobby-do-stale-core.test.ts already builds a `Lobby` with a fake ctx.
+   - Fix santa-match.md:44 and :145.
+2. **Should-fix (what's left of S3): the player chooses which turns go uncounted.** `powerTurn` (santa.ts:203-207) is true whenever any of the player's pieces attacks the nice pawn. So they can keep one aimed there, use an engine on those turns, and play 8+ honest counted turns.
+   - **My call:** hold a refereed win whose "bossPower" skips outnumber its counted moves, with the reason "too many turns uncounted to clear". It's the simplest fix, in santa-match.ts beside the floor.
+   - Counting the hat-rule turns among the allowed moves (refereeBoard already scores them) is a fair-play lane job I've queued. It's not yours.
+3. **Nit:** santa-match-net.ts:38 reads a refusal from the status alone. The play rate limit's 429 (index.ts:284) would show "Come back tomorrow." Read the body's `limit` field; `api()` drops it today.
+4. **Nit:** two POSTs side by side that free the same stale row: the loser can answer 429 "day" in place of 409 "on" (santa-match.ts:224, `open.length - freed`). Count only updates that changed a row, or count again after the failed claim.
+5. **Nit:** `santa_matches` rows are pruned only at that account's next POST (santa-match.ts:211). Add a line to the cron's prune so the download really holds only the last day's.
+
+One more thing, not to fix: N2 is now strict, so a step that keeps failing retries for 24 h, then `resultsLost`. That's accepted.
+
 ## 2026-12-19 12:15 UTC (director): your 11:28 and 12:09 reports
 Thanks, that's a full round.
 - **The blizzard's lit tiles (my call):** keep the tiles you can move to at least about 35% on every row, so the last rows can still be tapped. The pawn fades as you have it. Eric's ask was the pawn near invisible, not the way.
