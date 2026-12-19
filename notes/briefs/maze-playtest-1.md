@@ -51,3 +51,20 @@ clockwise and another that rotates 90 counterclockwise"
    - The view is kept with the run (a reload keeps it). One focused e2e check: turn once each way, the tiles still glow on screen and
      a tap still moves you. Stills of all four views on the phone.
 Allow about 60 more minutes for this part.
+
+## Added (Eric, Dec 19, 02:05Z): how a minion's fight starts
+"Minions should run up to you and then the screen spirals or does a Pokémon battle style pattern like we use for bosses who don't have
+unique full screen intros, no popup with an ok, they spot you and run up then the match loads, and make sure when it's black the next
+screen you see if the chess board, use that time to load it", I just tested and it glitched and showed the main menu for a sec, I've
+said before we need to never have random shit flashing between screens"
+5. **No Fight card.** A minion spots you ("!"), runs up beside you, then the same full-screen wipe the bosses without their own intro use
+   (find it: the splash/wipe the boss battles start with) covers the screen, and the minion's match loads under the cover. Reuse that
+   wipe as is. (The card's text about the extra life can live in the battle's own intro line or the maze's line after; keep it short.)
+6. **Nothing flashes between screens** (one of Eric's standing rules: find its guard in docs/rules/eric.md and its test). Eric saw the
+   main menu for a moment going from the maze into the fight. Find why (likely App.tsx rendering home between `dungeonTokens` going
+   false and the match starting, App.tsx ~2943 and `startSolo`), and fix the cause: the cover stays until the board is drawn, and the
+   same on the way back into the maze after the fight. Add a check that catches it (e.g. sample the screen every frame through the
+   change and fail if the home screen or an empty page shows), and run it both ways.
+Also, for #1538 (its review's one ask): in your frame-by-frame look, include Tinsel or Sprout (the mirrored sheets) walking west and
+standing beside you, facing the right way.
+Allow about 60 more minutes for 5 and 6. Ship 1-3 and 5-6 together in one PR.
