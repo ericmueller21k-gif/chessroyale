@@ -596,9 +596,11 @@ p {
    own, .board-row), under the timer bars and the eval bar (-1) and everything else there; only the squares sit over it. --sq-edge is
    none on the free three, so nothing shows there. */
 .hb-board::after {
-  /* (A crate board's frame may be wider on a small board, --sq-edge-scale: the Christmas Board's lights, 1.4, so its bulbs read on a phone.
-     Never past 10 px, where a computer's board puts it: wider ran under the stats line above a computer's 50 v 50 board.) */
-  --edge-w: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
+  --edge-w: clamp(3px, 2cqw, 10px);
+  /* (A crate board's frame may be wider at its sides on a small board, --sq-edge-scale: the Christmas Board's lights, 1.4, so its bulbs read
+     on a phone. Only the sides: above and below the board is the room every frame has, as a line of text sits just above it (wider, the
+     bulbs cut the bottom of "Your pick for White" on a phone). Never past 10 px, where a computer's board puts it.) */
+  --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
   content: "";
   position: absolute;
   inset: 0;
@@ -607,7 +609,7 @@ p {
   /* (Drawn outward from the squares' edge, its width and its outset alike: a border's width would be rounded down to whole pixels and
      leave a hairline gap.) */
   border: 0 solid transparent;
-  border-image: var(--sq-edge) var(--sq-edge-slice) / var(--edge-w) / var(--edge-w) var(--sq-edge-repeat);
+  border-image: var(--sq-edge) var(--sq-edge-slice) / var(--edge-w) var(--edge-side) / var(--edge-w) var(--edge-side) var(--sq-edge-repeat);
 }
 .hb-manipulable .hb-board {
   cursor: pointer;

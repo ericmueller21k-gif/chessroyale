@@ -66,7 +66,8 @@ export const CHRISTMAS_LIGHTS = {
  * sort of like around it as like an edged border"; "if we can make it right, it'll be really cool"): a string of bulbs on a dark band, as an
  * SVG cut into corners and sides (`slice` 20 of its 160). A side holds five bulbs, one of each color, and repeats whole round the board; a
  * corner holds one bulb turned outward. Each bulb stands from its socket on the wire near the squares and fills most of the band, so it reads
- * on a phone; on a small board the frame is 1.4 times the usual width (`scale`; never past the usual 10 px), still all outside the squares. Still lights: a twinkle would be an animated
+ * on a phone; on a small board the frame's sides are 1.4 times the usual width (`scale`; never past the usual 10 px), while its top and
+ * bottom keep the usual room, where a line of text sits just above the board. All of it is outside the squares. Still lights: a twinkle would be an animated
  * layer on every board on the screen, and Eric's rule was only if it costs nothing.
  */
 function christmasLights(): CrateBoard["edge"] {

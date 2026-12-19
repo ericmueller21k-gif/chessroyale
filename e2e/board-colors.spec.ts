@@ -250,6 +250,15 @@ test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; 
   });
   expect(frame).toEqual({ image: 'url("data:image/svg+xml,%3Csvg', slice: "20", repeat: "round", outset: expect.any(Number) });
   expect(frame.outset).toBeGreaterThanOrEqual(3);
+  // (Its sides may be wider, so the bulbs read on a phone, but its top keeps the room every frame has: it never reaches the line above the
+  // board, "Your pick for White", whose bottom the round-2 frame cut. The director's review, Dec 19.)
+  const room = await board.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const [top, side] = getComputedStyle(el, "::after").borderImageOutset.split(" ").map(parseFloat);
+    return { frameTop: r.top - top!, side: side ?? top!, top: top!, line: document.querySelector(".opening-name")!.getBoundingClientRect().bottom };
+  });
+  expect(room.line).toBeLessThanOrEqual(room.frameTop + 0.5);
+  expect(room.side).toBeGreaterThanOrEqual(room.top);
   const square = await board.boundingBox();
   expect(Math.round(square!.width)).toBe(Math.round(square!.height));
   // Off again: Classic takes it off; the copy stays in the locker.

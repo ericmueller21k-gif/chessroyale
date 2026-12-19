@@ -113,7 +113,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   "board"), never hidden by an outfit. The one so far: the **Christmas Board** (Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
   red light squares (#e0483f) over holly green (#1f5f36), 1.9:1 apart for color-blind players, warm white dots and coordinates, in a frame of
   still bulbs, red, green, yellow, blue and warm white, on a thin wire (an SVG cut 20 from each side, `--sq-edge-slice`, its sides repeated
-  `round`; 1.4 times the usual width on a small board, `--sq-edge-scale`, never past 10 px).
+  `round`; its sides 1.4 times the usual width on a small board, `--sq-edge-scale`, never past 10 px; its top and bottom the usual room, as
+  a line of text sits just above the board).
   Tests: core `crates.test.ts` ("the Christmas Board"), server `board-buy.test.ts` ("a crate board"), e2e `board-colors.spec.ts`.
   Each bought board has a frame just outside the squares, under everything (core `boardFrame` as `--sq-edge`, styles.css `.hb-board::after`
   at z-index -2 in the board row's layer, under the timer and eval bars; the board keeps its size; the list's `.bk-swatch` too). The free three have none. The Gold and Paragon Boards take main's
