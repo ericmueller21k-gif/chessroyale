@@ -96,6 +96,8 @@ export function frameAt(ms: readonly number[], t: number, loopMs: number): numbe
 }
 /** The figures at the town's sizes (town/feel.ts): your pawn's box `youSquares`, a sidekick `sidekickSquares` from its idle's top to its feet. */
 const PAWN_SQ = TOWN_FEEL.youSquares;
+/** (`drawYou`) The move-frame ends a figure on foot shows (it has none: one hop a tile). */
+const NO_ENDS: readonly number[] = [];
 const heightOf = (s: MinionSheet) => (TOWN_FEEL.sidekickSquares * s.h) / (s.foot[1] - s.top);
 
 /** A tile's own random number, 0 to 1, the same every time (where the trees stand). */
@@ -695,7 +697,7 @@ export class TokenWorld {
     f.flip = this.facing < 0;
     this.shade(1, sq, f.z, true);
     e.figure(f);
-    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z });
+    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: NO_ENDS });
     // (An item that plays in the town: its loop's frame, a patch over the still in the same place.)
     const patch = art?.loop ? fy!.loop(now) : null;
     if (art && patch && up(patch)) {
