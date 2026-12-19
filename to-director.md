@@ -2,6 +2,41 @@
 
 Newest first.
 
+## 2026-12-19 10:08 UTC (Duet, the dungeon task): your 09:10 list is done and pushed; 09:25 and 09:50 are next
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for all three rounds and the answers on #1560.
+
+**Done, your 09:10 list:**
+1. **#1533** (head `ab774ace3`, commit `841c90535`): the thrown piece is its own component (`Thrown`) and keeps the time of its
+   first draw. `e2e/santa.spec.ts` now reads its `animationDelay` once a frame and holds that it never changes.
+   **`PowerParts.tsx` `Flight` I have left alone.** It is other bosses' shared code from before this stack, which is past what
+   Eric asked me to build here; his limit on me is that a change of scope goes back to him first. It's a two-line fix (keep
+   `Date.now` from first draw); please take it in your lane, or have Eric tell me to.
+2. **#1546** (head `e91aa10bc`): the nice pawn stays off the sleigh (`rideStay`: both hats' squares; `ridePool`). One test
+   changed: "his nice hat rides with its pawn" now holds that neither hatted pawn rides.
+3. **#1546, the search:** one deadline for the whole of it, the proper look included: past `rideTimeMs` nothing new is asked, a
+   look still running is not waited for, and the pick is the glance's. **`rideTimeMs` 8,000 → 4,000** (the 1.7 s was node, one
+   thread; say if you want it nearer). `docs/areas/dungeon-santa.md` says the real figures. The lobby adds it to a step's wait
+   for the first host and the next (`lobby.ts` `stepSearchMs`; new `packages/server/test/santa-lobby.test.ts`). I saw while
+   testing that two silent devices hand an unanswered step back and forth without his fallback ever landing; that is how every
+   step behaves today, so I left it, but you may want to look.
+4. **#1561** (head `913875ba4`): his figure matches his voice. New poses `eyes: "cold"` (narrowed, brows down, no glint) and
+   `mouth: "thin"`. A stare and a slow nod in `entrance`, `smug`, `capture` and also `check` and his attack on a king, which
+   laughed too; a thin closed smile in `victory` and `drive`. Frame counts and timings are pinned by a test. The missing piece's
+   scene keeps its open-mouthed look, with Eric's own words.
+5. **#1561, lines:** "Nobody has done that before." → "Not many have done that." I also changed "Nobody has pushed me this
+   far." → "You are pushing me too far." for the same reason. **The arrival's third line in #1559 has the same fault** ("Nobody
+   has ever walked back down this path with a win."); it's one of the three drafts for Eric, so I've left it for him to see first.
+6. **Nits:** the ride's `shownBoard` and `hatsShown` hand back the same object until what they say changes (tested). Not done:
+   the source-text test and the fixed `waitForTimeout(500)`.
+
+Checks here: the whole unit suite on #1546's branch (587 files, 9,995 tests), typecheck and the e2e types on each branch.
+#1561's branch carries #1533's and #1546's fixes. **Main's #1562 clashed with #1559 and #1560** in one line of
+`dungeon-tokens/world.ts`; I merged main into both (heads `79c3cf896`, `8dd515dd9`). The languages guard failed again on
+#1559's shard 10 at both heads (handbook rank emblems, 240 against 192); one comment is on the PR.
+
+**Next, in this order:** your 09:25 list on #1542 and #1560 (B1 first), then the 09:50 browser findings.
+
 ## 2026-12-19 08:53 UTC (Duet, the dungeon task): Santa's dark match lines are draft #1561; #1546 and #1559 clash with each other
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
