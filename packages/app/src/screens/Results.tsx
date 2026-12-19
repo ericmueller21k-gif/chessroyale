@@ -39,7 +39,7 @@ export const UNAUDITED_LINE = "Our server couldn't check your part of this match
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 
-export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home" }: { match: GameView; placement: number; winner: string; onAgain: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string }) {
+export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home" }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
@@ -229,12 +229,14 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             )}
           </div>
           <div class="actions">
-            <button type="button" class="btn btn-secondary" style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+            <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
               {homeText}
             </button>
-            <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} onClick={onAgain}>
-              Play again
-            </button>
+            {onAgain && (
+              <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} onClick={onAgain}>
+                Play again
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -387,12 +389,12 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* (A Battle Tower floor: its own buttons, Continue or the run's end.) */}
         {tower ? <TowerResult end={tower} onBack={onHome} /> : <div class="actions">
           {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
-          <button type="button" class="btn btn-secondary" style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+          <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
             {homeText}
           </button>
           {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
           {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
-          {!podium && (
+          {!podium && onAgain && (
             <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
               Play again
             </button>
