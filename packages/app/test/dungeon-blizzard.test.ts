@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
-import { placeOf, stormAt, stormOf, stormSpan, type MazeData } from "../src/dungeon-tokens/rules.ts";
+import { placeOf, stormAt, stormOf, stormSpan, veilAt, type MazeData } from "../src/dungeon-tokens/rules.ts";
 
 /**
  * The blizzard on the maze's last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your
@@ -62,12 +62,24 @@ describe("its settings", () => {
     // (One set of points, small ones: a few thousand at most on a phone.)
     expect(S.flakes).toBeLessThanOrEqual(3000);
   });
-  it("at full blow the fog closes in round your pawn and the veil stays under half white, so the tiles to tap still show", () => {
+  it("at full blow the fog closes in round your pawn and the veil is near white; three rows earlier it's still under half white, so the tiles to tap show", () => {
+    // (Before: the veil stayed under half white to the end, 0.42, and the fog reached 3.4 tiles. The director's look at the game,
+    // Dec 19: two rows from the end the pawn was plain and Santa showed through, where Eric asked for "basically invisible".)
     expect(S.fogFar).toBeLessThan(DUNGEON_TOKENS.fogFar / 2);
-    expect(S.fogFar).toBeGreaterThanOrEqual(3);
+    // (Nothing two tiles off or more is drawn where the walk stops: Santa, two tiles ahead, and his workshop behind him.)
+    expect(S.fogFar).toBeGreaterThanOrEqual(2);
+    expect(S.fogFar).toBeLessThan(3);
     expect(S.fogNear).toBeLessThan(0);
-    expect(S.veil).toBeGreaterThan(0.25);
-    expect(S.veil).toBeLessThan(0.5);
+    expect(veilAt(0, S)).toBe(0);
+    expect(veilAt(1, S)).toBeCloseTo(S.veilEnd, 9);
+    expect(S.veilEnd).toBeGreaterThanOrEqual(0.8);
+    expect(S.veilEnd).toBeLessThanOrEqual(0.9);
+    // It only ever whitens as you go, slowly for most of the walk, then fast.
+    const steps = Array.from({ length: 21 }, (_, i) => veilAt(i / 20, S));
+    for (let i = 1; i < steps.length; i++) expect(steps[i]!).toBeGreaterThan(steps[i - 1]!);
+    expect(veilAt(0.5, S)).toBeLessThan(0.15);
+    expect(veilAt(0.82, S)).toBeLessThan(0.5);
+    expect(veilAt(0.94, S)).toBeGreaterThan(0.6);
   });
 });
 
@@ -103,7 +115,7 @@ describe("it reuses the engine's snowfall and fog, written when your row changes
     const blow = screen.slice(screen.indexOf("  const blow = (a: number) => {"), screen.indexOf("  const sceneAt = "));
     expect(blow).toMatch(/if \(!w \|\| a === blown\.current\) return;/);
     expect(blow).toMatch(/w\.storm\(a\);/);
-    expect(blow).toMatch(/veilRef\.current\.style\.opacity = String\(DUNGEON_TOKENS\.storm\.veil \* a \* a\);/);
+    expect(blow).toMatch(/veilRef\.current\.style\.opacity = String\(veilAt\(a, DUNGEON_TOKENS\.storm\)\);/);
     // (By your row; the boss's arrival eases it down from there: dungeon-santa-arrival.test.ts.)
     expect(screen).toMatch(/let lvl = storm \? stormOf\(storm, Math\.round\(you\.y\)\) : 0;/);
     expect(screen).toMatch(/if \(storm\) blow\(lvl\);/);

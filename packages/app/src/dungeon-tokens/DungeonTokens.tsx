@@ -13,7 +13,7 @@ import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, bossIn, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { PIECES, bossIn, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
 import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
@@ -378,7 +378,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     if (!w || a === blown.current) return;
     blown.current = a;
     w.storm(a);
-    if (veilRef.current) veilRef.current.style.opacity = String(DUNGEON_TOKENS.storm.veil * a * a);
+    if (veilRef.current) veilRef.current.style.opacity = String(veilAt(a, DUNGEON_TOKENS.storm));
   };
   const sceneAt = (now: number): Scene => {
     const r = runRef.current;
