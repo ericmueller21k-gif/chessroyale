@@ -1221,9 +1221,11 @@ export async function tapInTown(page: Page, kind: TownThing, id: TownId, card: L
       tapped = await townTap(page, kind, id, 20_000);
     }
     expect(tapped, `${kind} ${id} drawn and clear, the view still`).toBe(true);
-    await expect(card).toBeVisible({ timeout: 3000 });
     // (Open once you stand there. The tap walks you to it and the camera follows your walk, so a card whose home or figure leaves the
-    // screen meanwhile is hidden until it's back (Town.tsx placeCard): shop:93 read a far home's "Go in" in that gap, Nov 14.)
+    // screen meanwhile is hidden until it's back (Town.tsx placeCard): shop:93 read a far home's "Go in" in that gap, Nov 14. So the
+    // card is looked for only once you've stopped (the tap's walk is queued as the tap is handled, so `moving` is already true here):
+    // a look right after the tap failed when the hidden stretch outlasted it, as at 450 ms a step on a busy runner, and the next try
+    // then took the card, back on the screen, for another card and closed it (town-street:122, Dec 19).)
     await expect.poll(() => page.evaluate(() => (window as unknown as { __townYou?: () => { moving: boolean } | null }).__townYou?.()?.moving ?? false), { timeout: 30_000 }).toBe(false);
     await expect(card).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: opts.timeout ?? 60_000 });
