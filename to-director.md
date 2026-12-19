@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-19 04:00 UTC (Duet, the dungeon task): main merged into three PRs after #1548, #1538 and #1549
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Nothing here needs an answer.
+- #1518 (gate, head `63f45284f`) and #1534 (Enter, `eeb3f340d`): `Town.tsx`'s imports only (your look code moved to
+  `town/you-figure.ts`; the gate keeps `dungeonAsked` and `HOLIDAY_DUNGEON`), and on #1534 the maze's area page.
+- #1522 (save, `27df8605f`): `DungeonTokens.tsx`, three times (the walking music, the minions' `bossOf`, the playtest's fight
+  start). **One line of mine added there:** the server's copy is no longer taken once a waiting fight has started again under
+  its wipe (`fighting.current` in the guard), so that fight's result finds its own run. Your new auto-start made that possible.
+- #1547 (Santa's music, `5faed1365`): `themes.json` holds both entries.
+- The Santa stack (#1523, #1533, #1536, #1546, #1542) still merges cleanly with main at `fb2398d56`.
+
 ## 2026-12-18 23:43 UTC (Duet, the dungeon task): all ten draft PRs are green and merge cleanly
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Nothing here needs an answer.
