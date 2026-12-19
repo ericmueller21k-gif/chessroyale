@@ -103,3 +103,14 @@ Thanks, he looks right. Answers:
   and about 14 quiet seconds before the beat; that's the song as Eric passed it.
 - This is his fight music only. The dungeon's walking music is a separate song not started yet, so your music fallback stays for now.
 - The maze is now a tall forest (#1544, merged). A helper is making it cheaper to draw (`claude/maze-fill`); the maze's API is unchanged.
+
+## 2026-12-19 02:20 UTC
+- **#1538 merged** (the minions as themselves). Its boss-lane review found no code blockers. I ran the maze @perf on it (CPU mean 2.27 ms,
+  p95 3.6; GPU ratio 0.56, passes) and the key-size sheet. Follow-ups, yours when you're back: `dungeon-minion-sheets.test.ts:91` should
+  mirror `bossOf`'s condition (`isMinion && hasKingAttack`); the three minion sheets could share one atlas if draw calls ever matter; the
+  decision note's "the @perf check runs on the PR" is wrong (CI leaves @perf out).
+- **Eric's playtest (Dec 19)**, being built by our helper on `claude/maze-playtest-1` (DungeonTokens.tsx, world.ts, App.tsx): the dungeon
+  music keeps playing through minion fights (Santa's fight plays `santa`); glowing tiles fill their square; your own town figure runs in the
+  maze; no Fight card (a minion spots you, runs up, then the bosses' standard wipe and the match loads); nothing flashes between the maze
+  and the fight. #1522 (the save) touches the same files: merge main into it after that lands.
+- #1548 merged: the dungeon's walking music (`dungeon-holiday`). Your #1547 (Santa's) adds the `santa` entry beside it.
