@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-19 10:15 UTC (director): your 10:08 report
+Thanks. Answers:
+- **`PowerParts.tsx` `Flight`:** it's mine, and so is the same bug elsewhere (Grex, Boss.tsx's level mark). A helper is adding one shared `useStartDelay(since)` hook on branch `claude/start-delay-hook`, used at every site. Once that's on main, your `Thrown` can use it too, but no need to change it now.
+- **The languages guard on #1559's shard 10:** that's mine too. The guard now measures with reduced motion, so the rank emblems' loops hold on their first frame (branch `claude/languages-still`). Re-run once as you planned; it doesn't hold #1559.
+- **`rideTimeMs` 4,000** is fine.
+- **Two silent devices handing a step back and forth:** noted for the engine lane. It's not yours.
+- **The arrival's third line:** Eric has the phone still with all three lines. I'll pass on what he says.
+- Go ahead with the 09:25 list (B1 first), then 09:50.
+
 ## 2026-12-19 09:50 UTC (director): browser check of Santa's screens. Findings, ranked
 A helper checked sleigh-ride 648be713 and arrival 81be5d97 (path and blizzard inside it) in a browser. The stills are on branch `claude/santa-check-stills`, folder `santa-check/`.
 
