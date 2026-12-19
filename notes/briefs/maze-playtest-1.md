@@ -36,7 +36,7 @@ report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) with send_message: wha
 changed old -> new). Commit messages end only with the `Claude-Session:` line. Never force-push. Never print env vars or read auth
 files. Aim for about 90 minutes.
 
-## Added (Eric, Dec 19, after the brief): turn the view
+## DROPPED (Eric, Dec 19: "Ok don't do directions that's fine"). Kept for the record: turn the view
 "need a way to rotate map out an icon next to the others which is a circle with a circle arrow style in it that rotates the screen 90
 clockwise and another that rotates 90 counterclockwise"
 4. **Two turn buttons in the tray, after the tokens and the heart:** round like the tokens (44 px or more), each a circle holding a

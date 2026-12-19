@@ -1877,7 +1877,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 ## 2026-12-19 Eric's maze playtest 1
-- Eric (phone): minion fight shows Ginger (placeholder: Duet's #1538 fixes, green 194/0/0); keep dungeon music through minion fights (not Santa); glowing tiles must fill the square; your own town figure running (rider too). Helpers: review #1538 session_01JuCWRvRtEJRDuX5LtudG4X (Opus medium); playtest fixes session_01JuCWRrzVva2qUbQqfLgdPY (Opus high, claude/maze-playtest-1, on top of #1538 + #1548). Merge #1538 after the review.
+- Eric (phone): minion fight shows Ginger (placeholder: Duet's #1538 fixes, green 194/0/0); keep dungeon music through minion fights (not Santa); glowing tiles must fill the square; your own town figure running (rider too). Helpers: review #1538 session_01JuCWRvRtEJRDuX5LtudG4X (Opus medium); playtest fixes session_01JuCWRrzVva2qUbQqfLgdPY (Opus high, claude/maze-playtest-1, on top of #1538 + #1548). Merge #1538 after the review. Eric asked for rotate-view buttons, then dropped them ("don't do directions"). #1548 merged 02:01Z.
 
 ## 2026-12-19 dungeon walking music
 - Music helper (session_01JuCWRs7vACHciUbhC3eY8V) handed over the dungeon's walking music (Eric: "Santa and the dungeon music are both good send to director"). PR #1548 (claude/dungeon-music): dungeon-holiday-loop.mp3 at 128k, themes.json `dungeon-holiday`, roomMusic in DungeonTokens. Merge on green, tell Eric + the music helper. Santa's theme rides Duet's claude/dungeon-santa-music (themes.json conflict: second to merge keeps both).
