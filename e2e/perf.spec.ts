@@ -1186,12 +1186,16 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   await page.waitForTimeout(1000);
   await page.evaluate(() => (window as unknown as W).__dungeonFrames(true));
   // (Up the corridor a tile at a time with the pawn, then slides, a staircase and a knight's L: each with its token's tiles glowing first.)
+  // (The pawn stays picked after its move, Dec 19: its token is tapped only when it isn't picked already.)
   for (const [piece, c, r] of [["pawn", 10, 2], ["pawn", 10, 3], ["rook", 10, 6], ["bishop", 11, 7], ["rook", 11, 6], ["rook", 15, 6], ["knight", 17, 7]] as const) {
-    await page.locator(`[data-piece="${piece}"]`).click();
+    const token = page.locator(`[data-piece="${piece}"]`);
+    if ((await token.getAttribute("aria-pressed")) !== "true") await token.click();
     await page.waitForTimeout(600);
     const at = await page.evaluate(([c, r]) => (window as unknown as W).__dungeonTile(c, r), [c, r] as const);
     await page.mouse.click(at.x, at.y);
-    await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight)$/, { timeout: 30_000 });
+    await expect
+      .poll(() => page.evaluate(() => { const s = (window as any).__dungeonTokens(); return /^(idle|picked|fight)$/.test(s.stage) ? `${s.you.c},${s.you.r}` : s.stage; }), { timeout: 30_000 })
+      .toBe(`${c},${r}`);
   }
   const s = await page.evaluate(() => (window as unknown as W).__dungeonFrames());
   const m = await page.evaluate(() => (window as unknown as W).__dungeonMap());
