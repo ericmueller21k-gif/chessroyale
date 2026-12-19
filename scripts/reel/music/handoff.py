@@ -56,6 +56,8 @@ SONGS = [("grex", "song_m", 16, "Jefferson"), ("bigboy", "song_k", 0, "Big Boy")
          ("tiger", "song_af", 0, "Babur"), ("chandy", "song_ag", 0, "Chandy"), ("hopper", "song_x", 0, "Chub & Chirp"), ("smudgy", "song_ao", 0, "Smudgy"), ("birdie", "song_aj", 0, "Birdie"),
          ("stranger", "song_ap", 0, "The Stranger"),  # (needs FluidSynth and its bank: sampled.py)
          ("santa", "song_aq", 0, "Santa"),
+         # (Not a boss: the Holiday Dungeon's walking music, a place's theme. Its id is a guess after the code's dungeon/holiday.)
+         ("dungeon-holiday", "song_ar", 0, "The Holiday Dungeon"),
          # (Not a boss: the battle tower's own music, a place's theme as the town's is. Its id is a guess until the tower has one.)
          ("tower", "song_an", 0, "The battle tower")]
 
