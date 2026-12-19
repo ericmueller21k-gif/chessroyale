@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:20Z Dec 19
+- MAIN RED on ee2671c79 (#1550):
+  - dungeon-tokens.spec:118 timed out (1.5 min on the PR runner, over 2 min on a busy main shard). Fix: #1553 raises its limit 120 → 240 s (light lane).
+  - languages.spec:125 failed twice in different places (fr /settings unfinished, then the Handbook figures). Not #1550's files; watch the next main run, and dig in if it repeats.
+- #1552 (balance) waits until main is green.
+
 ## 05:02Z Dec 19
 - Balance sim done (helper session_01JuCWRstS5hjY2WxFH3koRD): PR #1552 opened, targeted lane, subscribed. Findings: tokens can't run out today (the stuck roll ends on the free king), so two new settings, both off (stuck held, outOfTokens over); Holly at Maia 1200 caps a 1200 player near 60% (at 900, 88%); recommended start 22/6/6/7/3 on the switch-on line, to flip together with the match rewards. Asked Eric: Holly to 900, and the careless target.
 
