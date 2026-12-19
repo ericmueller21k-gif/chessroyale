@@ -10278,16 +10278,28 @@ body:has(.gk-command) > .dk-plus {
   padding-left: 4px;
   padding-right: 4px;
 }
-/* With the secret Outfit tab (only once you own an outfit, Nov 10): seven tabs, two even rows of four on a phone, one row on a
-   wider screen; never a lone stretched tab. Without it, the layout above, as before. */
-.locker-tabs.with-outfit {
+/* Seven tabs since the Boards tab (Dec 19), eight with the secret Outfit tab (only once you own an outfit, Nov 10): two even rows of
+   four on a phone, one row of eight places on a wider screen. Outfit takes the eighth place, so nothing moves when it comes; never a
+   lone stretched tab. */
+.locker-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
 }
 @media (min-width: 600px) {
-  .locker-tabs.with-outfit {
-    grid-template-columns: repeat(7, 1fr);
+  .locker-tabs {
+    grid-template-columns: repeat(8, 1fr);
   }
+}
+/* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
+   room, each with its "Not tradeable" line's place kept so every box is the same height. */
+.locker-boards .bcol-list {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+.bcol-trade {
+  min-height: 15px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
 }
 .locker-item.default {
   --tier: var(--line);
@@ -14511,7 +14523,7 @@ a.fd-row-link {
   color: var(--fd-gold-ink);
   opacity: 0.8;
 }
-/* Settings → Board → Board colors (BoardColorsChoice): three small boards side by side, each its own colors (it carries
+/* The locker's Boards tab (BoardsTab, Dec 19; Settings → Board colors before): small boards side by side, each its own colors (it carries
    data-board-colors, so the board colors above apply to it); the picked one is marked gold, as the other choices are.
    A preview is the board's top left four by four squares, drawn the board's way (the dark squares as the ground, the light
    ones masked over it) with the last move, a picked piece, its move dots and a capture ring. */
@@ -30349,7 +30361,8 @@ body.mo-on .mm-scrim {
   line-height: 1.4;
   white-space: nowrap;
 }
-.locker-item .not-tradeable {
+.locker-item .not-tradeable,
+.bcol-trade .not-tradeable {
   font-size: 10px;
   padding: 0 4px;
 }

@@ -1556,8 +1556,9 @@ export function CrateOpening({
   }, [strips]);
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
-  // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18.)
-  const noTrade = neverTrades(crate.id);
+  // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18. Not on an item that trades all the same: the
+  // Claus Crate's Christmas Board, Dec 19.)
+  const noTrade = neverTrades(crate.id, result?.item.def);
   const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />;
   const one = strips?.one ?? decoys;
   return (

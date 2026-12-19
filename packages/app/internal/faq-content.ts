@@ -1324,7 +1324,7 @@ function crates(src: FaqSources): FaqSection {
   const my = spinWords(src.mythicCrate);
   const claus = spinWords(src.clausCrate);
   const clausItems = listOf(src.clausCrate.items.filter((id) => !isPrize(src.clausCrate, id)).map((id) => itemDef(id)?.name ?? id), "and");
-  const clausPrizes = listOf(claus.prizes.map((p) => `${p.name} ${pct(p.share, 1)}`), "and");
+  const clausPrizes = listOf(claus.prizes.map((p) => `the ${p.name} ${pct(p.share, 1)}`), "and");
   // (Crates whose items are their own, Dec 17: the Spring Crate; and its Carrot Sword's color odds, from SPRING_CRATE.carrot.)
   const onlyCrates = src.crates
     .filter((c) => c.only)

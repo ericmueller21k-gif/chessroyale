@@ -49,6 +49,9 @@ export interface CrateBoard extends Omit<BoardSkin, "rank"> {
   edge: { image: string; slice: number };
 }
 
+/** The Christmas Board's lights (Dec 19): the bulbs' colors in turn, the band and the wire (its frame here, its drawing in the app's Items.tsx). */
+export const CHRISTMAS_LIGHTS = { bulbs: ["#ff4a3d", "#ffd43b", "#3fa9ff", "#4fdc6c"], band: "#0f3b22", wire: "#2f6b3a", socket: "#0b2414" } as const;
+
 /**
  * The Christmas Board's frame (Eric, Dec 19: "red and green, with possibly even tiny lights, like your typical tiny Christmas tree lights,
  * sort of like around it as like an edged border"): a string of tiny bulbs, red, yellow, blue and green in turn, on a dark evergreen band, as
@@ -60,11 +63,11 @@ function christmasLights(): CrateBoard["edge"] {
   const side = 120;
   const size = band * 2 + side;
   const mid = band / 2;
-  const colors = ["#ff4a3d", "#ffd43b", "#3fa9ff", "#4fdc6c"];
+  const colors = CHRISTMAS_LIGHTS.bulbs;
   // (A bulb pointing up from its socket, turned to point out of the board: its glow, its glass, a glint and the socket on the wire.)
   const bulb = (x: number, y: number, turn: number, c: string) =>
     `<g transform='translate(${x} ${y}) rotate(${turn})'><circle cy='-1.5' r='6.4' fill='${c}' opacity='.3'/><ellipse cy='-1.6' rx='3.3' ry='4.9' fill='${c}'/>` +
-    `<ellipse cx='-1.1' cy='-3' rx='.9' ry='1.6' fill='#fff' opacity='.65'/><rect x='-2.1' y='2.4' width='4.2' height='3.2' rx='.8' fill='#0b2414'/></g>`;
+    `<ellipse cx='-1.1' cy='-3' rx='.9' ry='1.6' fill='#fff' opacity='.65'/><rect x='-2.1' y='2.4' width='4.2' height='3.2' rx='.8' fill='${CHRISTMAS_LIGHTS.socket}'/></g>`;
   const spots = Array.from({ length: 4 }, (_, i) => band + side / 8 + (i * side) / 4);
   const bulbs = [
     ...spots.map((x, i) => bulb(x, mid, 0, colors[i]!)),
@@ -78,8 +81,8 @@ function christmasLights(): CrateBoard["edge"] {
   ];
   const svg =
     `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 ${size} ${size}'>` +
-    `<path fill='#0f3b22' fill-rule='evenodd' d='M0 0H${size}V${size}H0Z M${band} ${band}V${size - band}H${size - band}V${band}Z'/>` +
-    `<rect x='${mid}' y='${mid}' width='${size - band}' height='${size - band}' rx='4' fill='none' stroke='#2f6b3a' stroke-width='1.4'/>` +
+    `<path fill='${CHRISTMAS_LIGHTS.band}' fill-rule='evenodd' d='M0 0H${size}V${size}H0Z M${band} ${band}V${size - band}H${size - band}V${band}Z'/>` +
+    `<rect x='${mid}' y='${mid}' width='${size - band}' height='${size - band}' rx='4' fill='none' stroke='${CHRISTMAS_LIGHTS.wire}' stroke-width='1.4'/>` +
     bulbs.join("") +
     `</svg>`;
   return { image: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, slice: band };

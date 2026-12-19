@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHOP, boardItemId } from "@chessroyale/core";
 import { buyItem, createGuest, ensureSchema, equipItem, grantReward, shopState, takeOffBoard } from "../src/accounts.ts";
+import { equipLocker } from "../src/locker.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -91,5 +92,41 @@ describe("the board keeper's boards", () => {
     expect((await shopState(sql, id)).board).toBe(WALNUT);
     expect((await takeOffBoard(sql, id)).board).toBeNull();
     expect((await shopState(sql, id)).owned).toContain(WALNUT);
+  });
+
+  it("a crate board (Dec 19): its copy goes on your boards in the same row, one board at a time; gone from the locker, it's off; never anyone else's copy, never a worn slot", async () => {
+    const { sql, db, id } = await player(500);
+    const copy = (cid: string, user: string, def: string) =>
+      sql.run("INSERT INTO items (id, user_id, def, color, blemish, seed, crate, created_at) VALUES (?, ?, ?, 'holly', 20, 7, 'claus-1', 900)", cid, user, def);
+    await copy("xmas-1", id, "christmas-board");
+    await copy("sleigh-1", id, "santas-sleigh");
+    const on = await equipItem(sql, id, "xmas-1");
+    expect(on.ok && on.shop.board).toBe("xmas-1");
+    expect((await shopState(sql, id)).board).toBe("xmas-1");
+    // (One board at a time: a keeper's board takes its place, and the crate board takes the keeper's.)
+    await buyItem(sql, id, WALNUT, 1100);
+    expect(((await equipItem(sql, id, WALNUT)) as { shop: { board: string } }).shop.board).toBe(WALNUT);
+    expect(((await equipItem(sql, id, "xmas-1")) as { shop: { board: string } }).shop.board).toBe("xmas-1");
+    // (Not a board: refused, as any item the shop doesn't sell.)
+    expect(await equipItem(sql, id, "sleigh-1")).toEqual({ ok: false, message: "That item isn't in the shop." });
+    // (Someone else's copy: refused; yours stays on.)
+    const other = await createGuest(sql, 1000, "Other");
+    await copy("xmas-2", other.user.id, "christmas-board");
+    expect(await equipItem(sql, id, "xmas-2")).toEqual({ ok: false, message: "That item isn't in the shop." });
+    expect((await shopState(sql, id)).board).toBe("xmas-1");
+    // (An admin copy: an admin's only.)
+    expect((await equipItem(sql, id, "admin:christmas-board")).ok).toBe(false);
+    expect(((await equipItem(sql, id, "admin:christmas-board", true)) as { shop: { board: string } }).shop.board).toBe("admin:christmas-board");
+    expect((await shopState(sql, id)).board).toBeNull();
+    await equipItem(sql, id, "xmas-1");
+    // (Traded away or deleted: the row stays, but it names no copy of yours, so your boards are back to your free colors.)
+    db.prepare("UPDATE items SET user_id = ? WHERE id = 'xmas-1'").run(other.user.id);
+    expect((await shopState(sql, id)).board).toBeNull();
+    // (Taken off: the row goes.)
+    db.prepare("UPDATE items SET user_id = ? WHERE id = 'xmas-1'").run(id);
+    expect((await shopState(sql, id)).board).toBe("xmas-1");
+    expect((await takeOffBoard(sql, id)).board).toBeNull();
+    // (Never in a worn slot: the locker refuses "board", so no look anyone sees carries one.)
+    expect(await equipLocker(sql, id, "board", "xmas-1")).toEqual({ ok: false, message: "No such slot." });
   });
 });
