@@ -11,15 +11,19 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   probably get run on our server ... just so we can verify no cheating"). No device's word is in its result: the server holds the
   seed, plays Santa's moves, scores the player's turns and runs fair play on its own numbers.
 - **The token maze starts it** (Dec 19; [dungeon-tokens.md](dungeon-tokens.md), "Santa's arrival"). After his third line the
-  maze's host (`App.tsx`, the dungeon's `onFight`) asks the route (`dungeon/holiday/santa-match-net.ts` `askSantaMatch`) and joins
-  the lobby it answers as a party battle of one (`santaFight`, `joinLobby` with `santaMatchSettings()`), under the bosses' wipe.
+  maze's host (`App.tsx`) asks the route (`dungeon/holiday/santa-match-net.ts` `askSantaMatch`) as he sees you, at his "!" (the
+  dungeon's `onMeet`), keeps the answer for `SANTA_ASK_KEEP_MS` (45 s, inside the lobby's 60 s wait for you; his arrival takes
+  about 15), and his fight (`onFight`) joins the lobby it answered as a party battle of one (`santaFight`, `joinLobby` with
+  `santaMatchSettings()`), under the bosses' wipe. An answer that's missing or older is asked for again there.
   No answer (the server away, Santa or boss battles resting): the fight is a boss battle on the device, as a minion's, which
   wins no crate. A win ends the run and a loss costs what a minion's does. There is no guest case: guests never reach the
   dungeon (Eric, Dec 14; `docs/decisions/2026-12-14-no-guest-carryover.md`).
 - **Nothing is lost when his match isn't played** (`state.ts` `callOff`: you're back where your move started, your token and
   life kept). That covers:
   - a limit's refusal (the answer's own `limit`, "on" or "day"; never the status alone, since the play rate limit answers
-    429 too): no fight is made, and the maze's line says why (`SANTA_REFUSED_LINES`);
+    429 too): no fight is made, and the maze's line says why (`SANTA_REFUSED_LINES`). It's said once his "!" has had its
+    beat, before his lines (the director's second browser check, Dec 19: asked for as his fight started, it came after his
+    whole arrival, about 17 s); an answer that comes after his fight's wipe is up calls it off under the wipe, as before;
   - a join that's refused or a lobby gone before the battle: `santaFight` stops waiting at once and you're back in the maze
     under the same wipe, never on a "Can't join" screen (`FightResult.unmet`);
   - backing out of its lobby or loading screen, or its lobby going while you wait there (`App.tsx` `unmet`, `leave`, the gone
@@ -153,8 +157,11 @@ search and loads no Maia network for his moves or the scores.
 - The end card's line when the crate wasn't won says to beat him again, which today means a new run of the maze.
 - A limit's refusal stops the fight for now: a player past the day's 20 matches can't finish the maze until the oldest ages
   out. Playing him on the device there instead is one line in `App.tsx` if the director prefers it.
-- A match that was made and never joined (the app closed, or its join failed) refuses the next walk up as "still on" for the
-  join wait (60 s), until its lobby closes at its start time.
+- A match that was made and never joined (the app closed, its join failed, or, now that it's asked for at his "!", the maze
+  left or started over during his arrival) refuses the next walk up as "still on" for the join wait (60 s), until its lobby
+  closes at its start time.
+- Every line the maze says about his match is 62 characters or fewer (`SANTA_LINE_MAX`), two rows of the maze's line at
+  320 px, measured in a browser on the PR: the longer ones took three rows and grew the line's box over the minimap.
 - The Ultimate Sleigh Ride's step on the server. A power step only a device can answer unvouches the match today.
 - The God King's turns aren't in the fair record, as in every boss battle.
 - A deep re-check that flags a win later doesn't take a granted crate back.

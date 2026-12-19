@@ -28,6 +28,8 @@ After the full-lane review (the same day):
   all put you back in the maze as a no-result match does. A resign once the battle is up is still a loss.
 - **A limit's refusal makes no fight.** A device fight there would win no crate and read as the server's fault. The maze says
   why instead. This is my call for the director to change.
+- **The server is asked at his "!"** (Dec 19, the director's call), so a refusal is said before his lines, in two rows. The
+  cost: a maze left during his arrival leaves a match open for its 60 s wait.
 - **The card's line fits the fight**: "You won" only on the run that won it, "still being saved" after a refereed win, the
   device's line only after a device fight. The card keeps room for its longest line from the start.
 

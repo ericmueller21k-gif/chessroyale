@@ -77,7 +77,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
-import { SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
+import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
@@ -600,6 +600,13 @@ export function App() {
   const [dungeonResult, setDungeonResult] = useState<FightResult | null>(null);
   /** How the maze's boss was last fought (the server's refereed match or the device; whether the account had his crate before): the end card's line. */
   const santaFought = useRef<SantaFought>({ refereed: false, had: null });
+  /**
+   * Santa's match as asked for when he sees you in the maze (its `onMeet`, his "!"), with where the account's Claus Crate is then, and
+   * when: his fight takes this answer while it's fresh (`SANTA_ASK_KEEP_MS`), so a refusal is known before his lines and the server
+   * is asked once a meeting.
+   */
+  const santaAsked = useRef<{ at: number; answer: ReturnType<typeof askSanta> } | null>(null);
+  const askSanta = () => Promise.all([askSantaMatch(), santaPrizeNow()]);
   /**
    * Back into the token maze from a fight with its result (a draw or a leave counts as a loss). `none`: nothing is won or lost (Santa's
    * refereed match ended with no result; `unmet`: it never reached its battle; `say`: the fight was never made, and why).
@@ -3010,15 +3017,29 @@ export function App() {
           // device, as a minion's, which wins no crate.)
           // (With it, where the account's crate is now, for the end card's line: "You won" only on the run that won it.)
           const santa = !!ask.minion.boss && ask.bossId === SANTA_MATCH.boss;
-          const [seat, prize] = santa ? await Promise.all([askSantaMatch(), santaPrizeNow()]) : [null, null];
+          // (Asked for at his "!", `onMeet` below; asked for here when that answer is missing or old, a page left in the background.)
+          const held = santaAsked.current;
+          santaAsked.current = null;
+          const [seat, prize] = !santa ? [null, null] : await (held && Date.now() - held.at < SANTA_ASK_KEEP_MS ? held.answer : askSanta());
           santaFought.current = { refereed: false, had: prize ? prize === "granted" : null };
-          // (One of the account's two limits refused it: no fight at all. Back in the maze under the same wipe, with the reason.)
+          // (One of the account's two limits refused it, and its answer came after his lines had begun his fight: no fight at all. Back
+          // in the maze under the same wipe, with the reason.)
           if (seat && "limit" in seat) return backToDungeon({ won: false, none: true, say: SANTA_REFUSED_LINES[seat.limit] });
           if (seat) {
             if (!(await santaFight(seat))) return;
           } else await startSolo("raid", { dungeon: ask });
           setDungeonTokens(false);
           await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+        }}
+        onMeet={async (ask) => {
+          // (Santa has seen you: his match is asked for now and the answer kept for his fight. A limit's refusal is said at once, before
+          // his lines: the director's second browser check, Dec 19. The lobby waits `SANTA_MATCH.joinWaitSec` for you, longer than his
+          // arrival; one nobody comes to closes then and frees the account.)
+          if (!ask.minion.boss || ask.bossId !== SANTA_MATCH.boss) return null;
+          const asked = { at: Date.now(), answer: askSanta() };
+          santaAsked.current = asked;
+          const [seat] = await asked.answer;
+          return seat && "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : null;
         }}
         onLeave={() => {
           setDungeonTokens(false);

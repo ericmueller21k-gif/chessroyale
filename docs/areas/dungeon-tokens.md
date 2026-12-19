@@ -14,6 +14,10 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 
 - `maze: MazeData` (`rules.ts`): a maze as data, one file each (`maze.ts` `HOLIDAY_MAZE`). Rows of characters, north first, and the
   minions by letter.
+- `onMeet?(ask: FightAsk): Promise<string | null>`: the boss has seen you, at his "!", well before his fight. The host may start
+  asking its server for his match there. A line back means there will be no fight: once the "!" has had its beat the maze calls
+  the meeting off (you're back where the move started, nothing lost) and says the line, before his lines. Null: go on. One call a
+  meeting; an answer to a meeting that's over (restarted, left, or its fight begun) is dropped.
 - `onFight(ask: FightAsk): void | Promise<void>`: a minion stopped you and walked up beside you (there's no card). `ask.minion` is the minion (`id`, `name`, `maia`, `sheet`, `side`);
   `ask.bossId` the roster boss to fight (the minion's own kind, see below) and `ask.maia` the Maia rating to play at (a side boss is raised to `DUNGEON_TOKENS.sideMaiaMin`);
   `ask.matchChallenges` is left for claude/match-challenges; `ask.theme` the music (see Music). The maze calls it under the bosses'

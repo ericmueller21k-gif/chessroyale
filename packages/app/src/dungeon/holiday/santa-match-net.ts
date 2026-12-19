@@ -1,9 +1,11 @@
+import { SANTA_MATCH } from "@chessroyale/core";
 import { api } from "../../account.ts";
 
 /**
  * Santa's refereed match, the app's side (the server's: server/src/santa-match.ts; docs/areas/santa-match.md). The token maze's host
- * (App.tsx) asks for it as his fight starts, with where the account's Claus Crate is then, and asks that again once he's beaten.
- * Three requests a fight at the most; nothing here runs in a frame loop.
+ * (App.tsx) asks for it as he sees you (his "!", so a refusal comes before his lines), with where the account's Claus Crate is
+ * then, keeps the answer for his fight, and asks for the crate again once he's beaten. Three requests a fight at the most; nothing
+ * here runs in a frame loop.
  */
 
 /** A seat in his match: a one-seat lobby only this account can sit in, joined as a party battle with this pass. */
@@ -18,11 +20,23 @@ export interface SantaRefusal {
   limit: "on" | "day";
 }
 
-/** What the maze says when the server won't start his match (docs/rules/writing.md). Nothing is lost in the maze either way. */
+/**
+ * What the maze says when the server won't start his match (docs/rules/writing.md). Nothing is lost in the maze either way. Each fits
+ * the maze's line in two rows at a phone's narrowest (the director's second browser check, Dec 19: the longer lines took three and
+ * the line's box grew over the minimap): `SANTA_LINE_MAX` characters at the most, held by a test and measured in a browser on the PR.
+ */
 export const SANTA_REFUSED_LINES: Readonly<Record<SantaRefusal["limit"], string>> = {
-  on: "Your last match with Santa hasn't closed yet, so this one couldn't start. Try again in a minute.",
-  day: "You've faced Santa as many times as one day allows. Come back tomorrow.",
+  on: "Your last match with Santa is still closing. Try again soon.",
+  day: "Santa has no more matches today. Come back tomorrow.",
 };
+/** The most characters a line of the maze's about his match has. */
+export const SANTA_LINE_MAX = 62;
+
+/**
+ * How long an answer asked for at his "!" is kept for his fight: the server's lobby waits `SANTA_MATCH.joinWaitSec` for you to sit
+ * down, his arrival takes about 15 s of that, and an answer older than this (a page left in the background) is asked for again.
+ */
+export const SANTA_ASK_KEEP_MS = (SANTA_MATCH.joinWaitSec - 15) * 1000;
 
 /**
  * Asks the server for his match (POST /api/dungeon/santa). A refusal by one of the account's two limits (the answer's `limit`, "on" or
