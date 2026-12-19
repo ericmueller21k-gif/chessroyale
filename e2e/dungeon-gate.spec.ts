@@ -4,7 +4,8 @@ import { tapInTown, test, townLetGo, townTapPoint, type TownThing } from "./help
 
 /**
  * The Holiday Dungeon's way in from Chess Town (Dec 18; docs/areas/dungeon-gate.md): the west gate, on a phone and a computer. Open
- * (`?dungeon=1`; settings.ts `HOLIDAY_DUNGEON`'s dates otherwise): a tap on the gate walks you to the square in front of its arch and
+ * (wherever the dungeon's page is allowed, as it is under the test switches here, with no `?dungeon=1` since Dec 19; for players,
+ * settings.ts `HOLIDAY_DUNGEON`'s dates): a tap on the gate walks you to the square in front of its arch and
  * opens its card (the name and Enter), and the large map marks it with a wreath, a tap on which walks you there. Enter takes you into the
  * dungeon's maze (docs/areas/dungeon-tokens.md; where its page is allowed, as it is under the test switches here), and the maze's Back
  * puts you back in the town in front of the gate. Shut (`?dungeon=0`, and any day outside the dates): the gate is a wall as before, no card
@@ -77,7 +78,7 @@ async function wallPoint(page: Page, card: "dungeon" | null, waitMs: number): Pr
 test("the dungeon open: a tap on the west gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\" and Enter); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day&dungeon=1");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
 
   // The wall's squares, looked at from the plaza, are the gate's: a tap on one would open its card (the points the shut test taps).
@@ -116,10 +117,18 @@ test("the dungeon open: a tap on the west gate walks you to the square in front 
   expect(errors).toEqual([]);
 });
 
-test("the gate's Enter takes you into the dungeon's maze, and the maze's Back puts you back in Chess Town in front of the gate", async ({ page }) => {
-  test.setTimeout(150_000);
+test("the gate's Enter takes you into the dungeon's maze; a minion's fight there returns you to the maze, and its Back puts you back in Chess Town in front of the gate", async ({ page }) => {
+  test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day&dungeon=1");
+  // (A run kept on the device, standing where the queen's move north walks into Jingle's line, as dungeon-tokens.spec.ts plays it: he
+  // looks south from (17, 12), so the queen sent to (17, 10) stops at (17, 9) and he walks up. The run itself is that spec's business.)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("gate-run")) return;
+    sessionStorage.setItem("gate-run", "1");
+    const run = { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, roll: "queen", seed: 6 };
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+  });
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
 
   const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
@@ -132,6 +141,27 @@ test("the gate's Enter takes you into the dungeon's maze, and the maze's Back pu
   await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   await expect(canvas(page)).toHaveCount(0);
+
+  // A minion's fight: Jingle sees the queen and walks up; the match loads, is resigned, and "Back to the dungeon" (or the maze at once)
+  // puts you back in the maze, its address the maze's.
+  const tile = await page.evaluate(() => (window as any).__dungeonTile(17, 10));
+  await page.locator('[data-piece="queen"]').click();
+  await expect(maze).toHaveAttribute("data-stage", "picked");
+  await page.waitForTimeout(300);
+  await page.mouse.click(tile.x, tile.y);
+  await expect(maze).toHaveAttribute("data-stage", "fight", { timeout: 15_000 });
+  await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  const backIn = page.getByRole("button", { name: "Back to the dungeon" });
+  await expect(backIn.or(maze)).toBeVisible({ timeout: 30_000 });
+  if (await backIn.isVisible()) await backIn.click();
+  await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  expect(await page.evaluate(() => (window as any).__dungeonTokens().lives), "the lost fight spent the extra life").toBe(0);
 
   // Its Back: the town again, you in front of the gate where you stood, no card up.
   await maze.getByRole("button", { name: "Back", exact: true }).click();
