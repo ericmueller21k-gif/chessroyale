@@ -90,6 +90,36 @@ describe("Santa's figure", () => {
       });
   });
 
+  it("never laughs or grins in his match: his mouth stays shut, or a small o when he's hurt or rattled (Eric, Dec 19: dark)", () => {
+    // (His mouth is the one thing drawn in its color. Shut, or his thin smile: five pixels; a small o: nine; an open laugh: twenty
+    // or more. Only the missing piece's scene, which keeps Eric's own light words, opens it.)
+    const mouth = (ch: typeof SANTA, f: (typeof SANTA.anims)[string]["frames"][number]) => frameKeys(ch, f).flat().filter((k) => k === "j").length;
+    for (const [name, a] of Object.entries(SANTA.anims)) {
+      if (name.startsWith("missing")) continue;
+      a.frames.forEach((f, i) => expect(mouth(SANTA, f), `${name} ${i + 1}`).toBeLessThanOrEqual(9));
+    }
+    for (const n of ["entrance", "smug", "capture", "check", "victory", "drive", "idle", "thinking", "move"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(mouth(SANTA, f), `${n} ${i + 1}`).toBeLessThanOrEqual(5));
+    SANTA_ATTACK.anims.kingAttack!.frames.forEach((f, i) => expect(mouth(SANTA_ATTACK, f), `attack ${i + 1}`).toBeLessThanOrEqual(5));
+    // (His thin smile shows where he grinned, as he wins and at the reins: his mouth's five pixels on two rows, its middle the lower.
+    // Shut, as he stands: one row.)
+    const rows = (f: (typeof SANTA.anims)[string]["frames"][number]) => frameKeys(SANTA, f).filter((r) => r.includes("j")).length;
+    expect([mouth(SANTA, SANTA.anims.victory!.frames[0]!), rows(SANTA.anims.victory!.frames[0]!)]).toEqual([5, 2]);
+    expect([mouth(SANTA, SANTA.anims.drive!.frames[0]!), rows(SANTA.anims.drive!.frames[0]!)]).toEqual([5, 2]);
+    expect([mouth(SANTA, SANTA.anims.idle!.frames[0]!), rows(SANTA.anims.idle!.frames[0]!)]).toEqual([5, 1]);
+    // (The scene before START! still opens it.)
+    expect(Math.max(...SANTA.anims.missingKnight!.frames.map((f) => mouth(SANTA, f)))).toBeGreaterThan(15);
+  });
+
+  it("his darker poses keep each animation's frame count and timing, so nothing else moves", () => {
+    const ms = (n: string) => SANTA.anims[n]!.frames.map((f) => f.ms);
+    expect(ms("entrance")).toEqual([140, 120, 120, 220, 180, 220, 200]);
+    expect(ms("smug")).toEqual([320, 240, 240, 240]);
+    expect(ms("capture")).toEqual([110, 150, 120, 260]);
+    expect(ms("check")).toEqual([120, 160, 300]);
+    expect(ms("victory")).toEqual([200, 160, 200, 160]);
+    expect(ms("drive")).toEqual([200, 200]);
+  });
+
   it("his defeat ends slumped and holds, and his portrait shows his face", () => {
     const last = SANTA.anims.defeat!.frames.at(-1)!;
     expect(last.ms).toBeGreaterThanOrEqual(600);

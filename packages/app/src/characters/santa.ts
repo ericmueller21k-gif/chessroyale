@@ -71,14 +71,16 @@ const PALETTE: Record<string, string> = {
 };
 
 interface Pose {
-  /** His whole top half a pixel or two down (breathing, a laugh). */
+  /** His whole top half a pixel or two down (breathing, a nod). */
   bob?: number;
   /** A squash as he lands or slumps (px): his body lower and wider. */
   squash?: number;
   /** His head, beard and hat a pixel or two to one side (px; below 0 to our left, away from the board): a flinch. */
   lean?: number;
-  eyes?: "blink" | "wide" | "happy";
-  mouth?: "open" | "o";
+  /** `cold`: narrowed under lowered brows, no glint (his stare: Eric, Dec 19, "the theme for him is kind of dark"). `happy`: only in the missing piece's scene. */
+  eyes?: "blink" | "wide" | "happy" | "cold";
+  /** `thin`: closed, its middle a pixel under its corners (his thin smile). `open`: only in the missing piece's scene. */
+  mouth?: "open" | "o" | "thin";
   /** The bag: over his shoulder (default), or swung round and set down at his front, its mouth open. */
   bag?: "front";
   /**
@@ -246,12 +248,14 @@ function draw(p: Pose): Piece[] {
       K.put(head, ex - 1, hy - 1, "x");
       K.box(head, ex, hy - 2, ex + 1, hy - 2, "x");
       K.put(head, ex + 2, hy - 1, "x");
-    } else {
+    } else if (p.eyes === "cold") K.box(head, ex, hy - 2, ex + 1, hy - 1, "x");
+    else {
       K.box(head, ex, hy - 3 - (p.eyes === "wide" ? 1 : 0), ex + 1, hy - 1, "x");
       K.put(head, ex, hy - 3 - (p.eyes === "wide" ? 1 : 0), "i");
     }
   }
-  const by = hy - 5 - (p.eyes === "wide" ? 1 : 0);
+  // (His brows: up with wide eyes, down onto the eyes for his cold stare.)
+  const by = hy - 5 - (p.eyes === "wide" ? 1 : 0) + (p.eyes === "cold" ? 1 : 0);
   K.box(head, hx - 6, by - 1, hx - 4, by - 1, "w");
   K.box(head, hx - 4, by, hx - 2, by, "w");
   K.box(head, hx + 4, by, hx + 6, by, "w");
@@ -271,7 +275,12 @@ function draw(p: Pose): Piece[] {
     K.box(beard, hx - 1, hy + 6, hx + 5, hy + 10, "j");
     K.box(beard, hx, hy + 9, hx + 4, hy + 10, "n");
   } else if (p.mouth === "o") K.box(beard, hx + 1, hy + 7, hx + 3, hy + 9, "j");
-  else K.box(beard, hx, hy + 7, hx + 4, hy + 7, "j");
+  else if (p.mouth === "thin") {
+    // (Its corners where his mouth's line is, its middle a pixel lower: his mustache covers anything higher.)
+    K.put(beard, hx, hy + 7, "j");
+    K.put(beard, hx + 4, hy + 7, "j");
+    K.box(beard, hx + 1, hy + 8, hx + 3, hy + 8, "j");
+  } else K.box(beard, hx, hy + 7, hx + 4, hy + 7, "j");
   out.push(beard);
   const face = K.cv();
   K.oval(face, hx - 3, hy + 4.5, 5.2, 2.6, lit("W", "W", "s", [-2, 0.5]));
@@ -358,30 +367,30 @@ const puff = (n: number, ox = FX, oy = FY): Speck[] =>
   });
 
 const idle = loop(() => [f({}, 520), f({ bob: 1, tail: 1 }, 420), f({ bob: 1 }, 320), f({ eyes: "blink" }, 140), f({}, 520), f({ bob: 1, tail: 1 }, 420)]);
-// His landing: down out of the tree, squashed, snow thrown up; then he stands and laughs.
+// His landing: down out of the tree, squashed, snow thrown up; then he stands, looks you over and nods once, slowly.
 const entrance = once(() => [
   f({ squash: 5, eyes: "blink", tail: 4 }, 140, { specks: puff(0), shake: [0, 2] }),
   f({ squash: 3, tail: 2 }, 120, { specks: puff(1) }),
   f({ squash: 1, eyes: "wide" }, 120, { specks: puff(2) }),
-  f({ mouth: "open", eyes: "happy", tail: 1 }, 220),
-  f({ mouth: "open", eyes: "happy", bob: 2 }, 180),
-  f({ mouth: "open", eyes: "happy", tail: 1 }, 220),
+  f({ eyes: "cold", tail: 1 }, 220),
+  f({ eyes: "cold", bob: 2 }, 180),
+  f({ eyes: "cold", tail: 1 }, 220),
   f({}, 200),
 ]);
 // Thinking: a mitten in his beard, a slow breath, a blink.
 const thinking = loop(() => [f({ arm: "beard" }, 560), f({ arm: "beard", bob: 1 }, 520), f({ arm: "beard", bob: 1, eyes: "blink" }, 140), f({ arm: "beard" }, 560), f({ arm: "beard", bob: 1, tail: 1 }, 520)]);
-// Smug: a belly laugh that keeps coming.
-const smug = loop(() => [f({ eyes: "happy" }, 320), f({ eyes: "happy", mouth: "open", bob: 1 }, 240), f({ eyes: "happy", mouth: "open", bob: 2, tail: 1 }, 240), f({ eyes: "happy", mouth: "open", bob: 1 }, 240)]);
+// Smug: a cold stare, a thin smile and a slow nod that keeps coming.
+const smug = loop(() => [f({ eyes: "cold" }, 320), f({ eyes: "cold", mouth: "thin", bob: 1 }, 240), f({ eyes: "cold", mouth: "thin", bob: 2, tail: 1 }, 240), f({ eyes: "cold", mouth: "thin", bob: 1 }, 240)]);
 // Rattled: his head from side to side, his eyes wide, the hat's tail flapping.
 const rattled = loop(() => [f({ lean: -1, eyes: "wide", mouth: "o", tail: 1 }, 120), f({ lean: 1, eyes: "wide", mouth: "o", tail: 3 }, 120), f({ lean: -1, eyes: "wide", mouth: "o", tail: 2 }, 120), f({ lean: 1, eyes: "blink", mouth: "o", tail: 3 }, 120)]);
 // His move: a mitten out at the board.
 const move = once(() => [f({ arm: "throw", bob: 1 }, 110), f({ arm: "throw", tail: 1 }, 170), f({}, 120)]);
-// A capture: a laugh that shakes his belly.
-const capture = once(() => [f({ mouth: "open", eyes: "happy", bob: 1, tail: 1 }, 110), f({ mouth: "open", eyes: "happy", bob: 3, tail: 3 }, 150), f({ mouth: "open", eyes: "happy", bob: 1, tail: 1 }, 120), f({ mouth: "open", eyes: "happy" }, 260)]);
+// A capture: his eyes on the piece, and one slow nod.
+const capture = once(() => [f({ eyes: "cold", bob: 1, tail: 1 }, 110), f({ eyes: "cold", bob: 2, tail: 1 }, 150), f({ eyes: "cold", bob: 1 }, 120), f({ eyes: "cold", mouth: "thin" }, 260)]);
 // Hurt: his head back, his eyes shut, the hat's tail thrown up.
 const hurt = once(() => [f({ lean: -2, eyes: "blink", mouth: "o", tail: 4 }, 120), f({ lean: -1, eyes: "blink", mouth: "o", tail: 2 }, 220), f({ eyes: "wide", mouth: "o" }, 260)]);
 // Check: his mitten up in the air.
-const check = once(() => [f({ arm: "up", mouth: "open", eyes: "wide" }, 120), f({ arm: "up", mouth: "open", eyes: "happy", bob: 1, tail: 2 }, 160), f({ arm: "up", mouth: "open", eyes: "happy" }, 300)]);
+const check = once(() => [f({ arm: "up" }, 120), f({ arm: "up", eyes: "cold", bob: 1, tail: 2 }, 160), f({ arm: "up", eyes: "cold" }, 300)]);
 // Beaten: he rocks, then slumps down with a thump, his hat slipping over his eyes, and stays there.
 const defeat = once(() => [
   f({ lean: -2, eyes: "wide", mouth: "o", tail: 3 }, 160),
@@ -391,7 +400,8 @@ const defeat = once(() => [
   f({ squash: 6, eyes: "blink", hatDrop: 8, bob: 1 }, 200, { specks: puff(1) }),
   f({ squash: 6, eyes: "blink", hatDrop: 8 }, 900),
 ]);
-const victory = loop(() => [f({ mouth: "open", eyes: "happy", tail: 2 }, 200), f({ mouth: "open", eyes: "happy", bob: 2 }, 160), f({ mouth: "open", eyes: "happy", tail: 1 }, 200), f({ mouth: "open", eyes: "happy", bob: 2 }, 160)]);
+// He wins: no cheer. A thin, closed smile and a breath, his eyes still on you.
+const victory = loop(() => [f({ mouth: "thin", eyes: "cold", tail: 1 }, 200), f({ mouth: "thin", eyes: "cold", bob: 1 }, 160), f({ mouth: "thin", eyes: "cold", tail: 1 }, 200), f({ mouth: "thin", eyes: "cold", bob: 1 }, 160)]);
 
 /**
  * His missing piece in the intro (chess bosses/santa.ts, SANTA_MISSING: the board's own clock; this is his part, cut to the same
@@ -426,7 +436,7 @@ export const SANTA: Character = {
   parts: K.parts,
   // (Drawn in a match as a boss is: the page draws no ground shadow under him. sprite.ts `boss`.)
   boss: true,
-  anims: { drive: loop(() => [f({ drive: true, mouth: "open", eyes: "happy", tail: 2 }, 200), f({ drive: true, bob: 1, tail: 0 }, 200)]), idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, missingKnight: missing("knight"), missingBishop: missing("bishop") },
+  anims: { drive: loop(() => [f({ drive: true, mouth: "thin", eyes: "cold", tail: 2 }, 200), f({ drive: true, eyes: "cold", bob: 1, tail: 0 }, 200)]), idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, missingKnight: missing("knight"), missingBishop: missing("bishop") },
 };
 
 /** The part of him a portrait shows (his face, beard and hat), in frame pixels. */
@@ -435,7 +445,7 @@ export const SANTA_PORTRAIT = { x: 27, y: 16, w: 48, h: 48 } as const;
 // ---- His attack on a king (dungeon/holiday/kits.ts: his kit's `kingAttack`), his own poses on the shared beats. He drops in out of
 // the air and lands with a thump, snow thrown up, his bag swung round to his front; then a present from the bag for the king on every
 // beat: thrown as the beat lands (it bursts on the king's square: `giftItem`), the next one already up in his mitten before the beat is
-// over. A last laugh, a crouch, and he's off up into the air again. The king to our right; the board mirrors him when it's on his left.
+// over. A last look, a crouch, and he's off up into the air again. The king to our right; the board mirrors him when it's on his left.
 
 /** His size by the king: frame pixels to a square (about a square and three quarters tall), and how far off he stands, in squares. */
 export const SANTA_ATTACK_PER_SQUARE = 48;
@@ -457,17 +467,17 @@ const thrown = (): Speck[] => {
 
 const kingAttack: Anim = attackOnBeats({
   arrive: [
-    a({ bag: "front", arm: "in", tail: 5, eyes: "happy" }, A_TOP - 2),
-    a({ bag: "front", arm: "in", tail: 5, eyes: "happy" }, 30),
+    a({ bag: "front", arm: "in", tail: 5, eyes: "cold" }, A_TOP - 2),
+    a({ bag: "front", arm: "in", tail: 5, eyes: "cold" }, 30),
     a({ bag: "front", arm: "in", squash: 5, tail: 3, eyes: "blink" }, 0, puff(0, FX, FY + A_TOP), { shake: [0, 2] }),
   ],
-  settle: a({ bag: "front", arm: "up", holds: "gift", eyes: "happy", mouth: "open" }, 0, puff(2, FX, FY + A_TOP)),
+  settle: a({ bag: "front", arm: "up", holds: "gift", eyes: "cold", mouth: "thin" }, 0, puff(2, FX, FY + A_TOP)),
   beat: (i) => [
-    [a({ bag: "front", arm: "throw", eyes: "happy", mouth: "open", tail: i % 2 ? 1 : 2 }, 0, thrown()), 0.5],
-    [a({ bag: "front", arm: "up", holds: "gift", eyes: "happy", mouth: "open", bob: 1 }), 0.5],
+    [a({ bag: "front", arm: "throw", eyes: "cold", mouth: "thin", tail: i % 2 ? 1 : 2 }, 0, thrown()), 0.5],
+    [a({ bag: "front", arm: "up", holds: "gift", eyes: "cold", mouth: "thin", bob: 1 }), 0.5],
   ],
-  done: a({ bag: "front", arm: "up", eyes: "happy", mouth: "open", tail: 2 }),
-  leave: [a({ bag: "front", arm: "in", squash: 4, eyes: "happy" }), a({ bag: "front", arm: "in", tail: 5, eyes: "happy", mouth: "open" }, 34), a({ bag: "front", arm: "in", tail: 5, eyes: "happy", mouth: "open" }, A_TOP - 2)],
+  done: a({ bag: "front", arm: "up", eyes: "cold", mouth: "thin", tail: 2 }),
+  leave: [a({ bag: "front", arm: "in", squash: 4, eyes: "cold" }), a({ bag: "front", arm: "in", tail: 5, eyes: "cold", mouth: "thin" }, 34), a({ bag: "front", arm: "in", tail: 5, eyes: "cold", mouth: "thin" }, A_TOP - 2)],
 });
 
 /**

@@ -5,7 +5,9 @@
  * His voice (Eric, Dec 19: "the theme for him is kind of dark ... prepares you for more of like a serious fight"): cold, unhurried
  * and sure of himself. He has watched chess for longer than anyone has kept count and doesn't care for visitors. His bag, his list
  * and his sleigh are still his, and he speaks of them as threats. He never laughs, never says "Ho, ho" or "Merry Christmas", and
- * never raises his voice, so no line ends in an exclamation mark. He is curt when he loses.
+ * never raises his voice, so no line ends in an exclamation mark. He is curt when he loses. No line says that nobody has beaten or
+ * pressed him before: he can be met again (the review of Dec 19). His figure matches it: a cold stare and a slow nod where a boss
+ * would laugh, a thin closed smile where one would grin (characters/santa.ts).
  *
  * Every line fits the boss bar's bubble in two rows on a small phone (packages/app/test/boss-bar-lines.test.ts), and every moment has
  * at least three (docs/rules/eric.md, "Every boss moment has several lines"). `ultimateWarn` is his Ultimate Sleigh Ride coming
@@ -22,8 +24,8 @@ export const SANTA_LINES: Partial<Record<Beat, readonly string[]>> = {
   hurt: ["You will pay for that one.", "I felt that. I'll remember it.", "I was not done with that piece."],
   thinking: ["I am checking my list.", "I have seen this game before.", "Be quiet while I think."],
   smug: ["You are on the naughty list.", "I have beaten better players.", "This ends the way it always does."],
-  rattled: ["Nobody has pushed me this far.", "That was not on my list.", "You play better than I heard."],
-  defeat: ["You earned it. Now go home.", "Nobody has done that before.", "Take your win and leave."],
+  rattled: ["You are pushing me too far.", "That was not on my list.", "You play better than I heard."],
+  defeat: ["You earned it. Now go home.", "Not many have done that.", "Take your win and leave."],
   victory: ["Walk back the way you came.", "I told you to turn back.", "You were not ready for me."],
   strike: ["This one is for your king.", "I brought your king a gift.", "Your king should open this."],
   kingAttack: ["I brought these for your king.", "Every one of these is for you.", "My bag is never empty."],

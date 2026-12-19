@@ -73,7 +73,11 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 - **His voice** (Eric, Dec 19: "the theme for him is kind of dark ... prepares you for more of like a serious fight"): cold,
   unhurried and sure of himself, in his match as in his arrival. He never laughs or wishes anyone a merry Christmas, and no line
   of his ends in an exclamation mark; his bag, his list and his sleigh are spoken of as threats (`santa-lines.ts`, held by
-  `dungeon-santa.test.ts`). The missing piece's scene keeps Eric's own words from the brief, which are lighter.
+  `dungeon-santa.test.ts`). No line says nobody has beaten him: he can be met again. His figure matches (`characters/santa.ts`,
+  poses `eyes: "cold"` and `mouth: "thin"`): narrowed eyes under lowered brows and a slow nod where a boss would laugh (as he
+  comes in, when he's smug, on a capture, on a check, in his attack on a king), a thin closed smile where one would grin (as he
+  wins, at the reins). Each animation keeps its frame count and timing. The missing piece's scene keeps Eric's own words from
+  the brief, which are lighter, and his open-mouthed look with them.
   Decision: `docs/decisions/2026-12-19-dungeon-santa-dark-lines.md`.
 - **His attack on a king**: he drops in beside the king with his bag swung round to his front and throws a present from it on each
   of the ten beats (`KING_ATTACK`). Each bursts on the king's square (`giftHit`). He stands a square and a half off, and only the
