@@ -303,6 +303,17 @@
       "lufs": -16.0,
       "peakDb": -1.6
     },
+    "dungeon-holiday": {
+      "boss": "The Holiday Dungeon",
+      "source": "scripts/reel/music/song_ar.py",
+      "intro": null,
+      "loop": "dungeon-holiday-loop",
+      "introSeconds": 0.0,
+      "loopSeconds": 169.344,
+      "bpm": 136.0544217687075,
+      "lufs": -16.0,
+      "peakDb": -1.6
+    },
     "santa": {
       "boss": "Santa",
       "source": "scripts/reel/music/song_aq.py",
