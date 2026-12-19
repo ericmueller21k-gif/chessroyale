@@ -79,6 +79,8 @@ export interface MinionDef {
   boss?: boolean;
   /** What a boss says before his fight starts, a line at a time (docs/rules/writing.md; his own voice). */
   intro?: readonly string[];
+  /** The maze's line at the top while a boss arrives: `seen` from his "!" until he has shown himself, `speaks` while he says his intro. */
+  notes?: { readonly seen: string; readonly speaks: string };
 }
 export interface Minion extends MinionDef, Tile {}
 
@@ -150,6 +152,13 @@ export function stormSpan(p: Place): readonly [from: number, to: number] | null 
 }
 /** `stormAt` from a place's span, for the frame loop (a few sums, nothing made). */
 export const stormOf = (span: readonly [number, number], r: number): number => Math.min(1, Math.max(0, (r - span[0]) / (span[1] - span[0])));
+/**
+ * How white the screen's veil is with the blizzard blowing `a` hard (0 to 1; `s`: DUNGEON_TOKENS.storm): a part by the blow's square,
+ * and the rest by a high power of it, so the walk whitens slowly and the last two rows go near white.
+ */
+export function veilAt(a: number, s: { veil: number; veilEnd: number; late: number }): number {
+  return s.veil * a * a + (s.veilEnd - s.veil) * a ** s.late;
+}
 
 /** The maze's last stretch is open: it has none, or the minion that opens it is among `beaten`. */
 export const lastOpen = (maze: MazeData, beaten: readonly string[]): boolean => !maze.last || beaten.includes(maze.last.after);

@@ -52,6 +52,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - An animation that plays as a state begins (a pop, a slash) must not play again when its element is drawn again: the match's
     screens are rebuilt at every phase. Keep when the state began outside the component and give a redrawn copy a negative
     `animation-delay` from it. A test records every insertion of the element and whether its animation is running.
+  - A delay worked out from a timestamp is worked out once, at the element's first draw, with `useStartDelay` or `<Timed at>`
+    (`components/Timed.tsx`). A delay set from each draw's clock retimes the running animation (Dec 19, `2026-12-19-start-delay-hook.md`).
   - A guard that refuses an action while something is busy (a door's fade) keeps the tap for when it's free, or greys the button: it
     never drops it silently. Test the tap at the first moment it can come (a MutationObserver that taps as the thing is drawn).
 

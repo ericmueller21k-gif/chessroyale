@@ -69,8 +69,10 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   written only when your row changes (`DungeonTokens.tsx` `blow`; a frame only compares the blow with the last one set):
   the engine's own snowfall, made once with the world at the storm's 2,400 flakes, of which the calm's 500 show until it blows
   (`Engine.snowShow`, one uniform; `TokenWorld.storm`); the engine's fog, drawn in round your pawn by the blow's square
-  (`setFog`: from 5 to 10 tiles out to -9 to 3.4, so at the end only the tiles next to you show and your pawn stands in mist); and a
-  white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone, up to 0.42). Nothing is made, built or
+  (`setFog`: from 5 to 10 tiles out to -9 to 2.2, so at the end only the tiles next to you show, nothing two tiles off is drawn
+  and your pawn stands in mist); and a white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone:
+  `rules.ts` `veilAt`, 0.42 of it by the blow's square and the rest, to 0.85 at the end, by its sixth power, so the last two rows
+  go near white). Nothing is made, built or
   measured for it while the maze is up, and trees past the nearer fog aren't drawn, so the storm draws less forest, not more. The
   place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's arrival ends it.
 - **Santa's arrival** (Eric, Dec 19: "all of a sudden like a little exclamation point ... two different kind of streams of snow
@@ -79,7 +81,11 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   sees two tiles down the path, so the stop rule ends your walk two tiles from him, where the blizzard is full. He never walks up.
   His arrival plays where he stands (`DungeonTokens.tsx`, the `boss` animation in `sceneAt`): the maze's own "!" over him in the
   whiteout; then his arms go out and two streams of snow wind into his mittens while the blizzard eases off in sixteen steps, so he
-  and the workshop behind him show; a pause; then he says his three lines (stage `intro`, a bubble over his head, each line for
+  and the workshop behind him show. He isn't drawn at all before the streams start (`Scene.minions[].show`; `world.ts` draws the
+  "!" of one that isn't shown), and at full blow the fog ends nearer than his workshop stands, so the snow clearing is what
+  reveals both. The maze's line at the top says "Someone is standing in the snow ahead." until he has shown himself and "Santa
+  Claus has been waiting at the end of this path." while he speaks (`MinionDef.notes`, `SANTA_ARRIVAL_NOTES`; drafts for Eric).
+  After a pause he says his three lines (stage `intro`, a bubble over his head, each line for
   `lineMs` or until a tap; `dungeon/holiday/santa-lines.ts` `SANTA_ARRIVAL`, drafts for Eric); and his fight starts through `onFight`
   as any minion's does, under the bosses' wipe (`data-boss` "dungeon-boss"), against Santa himself to his own music. The host
   makes that fight the server's refereed match when the server answers with one, and a boss battle on the device otherwise

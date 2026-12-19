@@ -42,7 +42,8 @@
       "packages/app/src/components/EvalBar.tsx",
       "packages/app/src/components/SlotIdle.tsx",
       "packages/app/src/components/RaceTower.tsx",
-      "packages/app/src/components/LeaderboardSheet.tsx"
+      "packages/app/src/components/LeaderboardSheet.tsx",
+      "packages/app/src/components/Timed.tsx"
     ],
     "hubs": ["packages/app/src/App.tsx"],
     "hubsAbout": "A traced change that reaches a hub runs everything: App.tsx makes the matches and the account and hands them to every screen, so what it imports reaches every area, not only home's (a change to App.tsx's own code still runs home's specs, as before)."
@@ -134,6 +135,7 @@
     "packages/app/src/screens/Play.tsx",
     "packages/app/src/screens/Hud.tsx",
     "packages/app/src/components/BoardClock.tsx",
+    "packages/app/src/components/Timed.tsx",
     "packages/app/src/components/Countdown.tsx",
     "packages/app/src/components/EvalBar.tsx",
     "packages/app/src/components/SlotIdle.tsx",

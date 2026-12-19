@@ -18,7 +18,7 @@
  * sits in the west pocket behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this boss always run 1800 or higher"). Each
  * minion's `sheet` is its kind's roster id: its art in the maze and the boss its fight is played against (state.ts `bossOf`).
  */
-import { SANTA_ARRIVAL } from "../dungeon/holiday/santa-lines.ts";
+import { SANTA_ARRIVAL, SANTA_ARRIVAL_NOTES } from "../dungeon/holiday/santa-lines.ts";
 import type { MazeData } from "./rules.ts";
 
 export const HOLIDAY_MAZE: MazeData = {
@@ -80,7 +80,7 @@ export const HOLIDAY_MAZE: MazeData = {
     T: { id: "tinsel", name: "Tinsel", facing: "S", sight: 3, across: [0], maia: 700, sheet: "little-snowman" },
     P: { id: "sprout", name: "Sprout", facing: "W", sight: 3, across: [0, -1], maia: 900, sheet: "little-reindeer" },
     H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1200, sheet: "gingerbread-man", gives: { pawn: 25 } },
-    C: { id: "santa", name: "Santa Claus", facing: "S", sight: 2, across: [0], maia: 1800, sheet: "santa", theme: "santa", boss: true, intro: SANTA_ARRIVAL },
+    C: { id: "santa", name: "Santa Claus", facing: "S", sight: 2, across: [0], maia: 1800, sheet: "santa", theme: "santa", boss: true, intro: SANTA_ARRIVAL, notes: SANTA_ARRIVAL_NOTES },
     A: { id: "abominable-snowman", name: "The Abominable Snowman", facing: "N", sight: 2, across: [0], maia: 1800, sheet: "abominable-snowman", side: true },
   },
 };

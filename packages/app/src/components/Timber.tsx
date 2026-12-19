@@ -9,6 +9,7 @@ import type { BossView } from "../game.ts";
 import { gardenNow, realMs } from "../garden-clock.ts";
 import { figureBusy, playInPlace } from "./BossCharacter.tsx";
 import { onSquare, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { Timed } from "./Timed.tsx";
 
 /**
  * Timber's powers on screen (his rules: packages/chess/src/bosses/timber.ts; docs/decisions/2026-11-01-timber.md), all from the
@@ -78,14 +79,13 @@ function TimberLayer({ moments, now, orientation }: BoardLayerProps) {
     // (From the board's edge on his side, above or below the pawn's file, to the pawn: his side is the top as you see it.)
     const start = -1;
     const travel = B.gnaw.eatAt - B.gnaw.castAt;
-    const style = { "--x0": String(col / 8), "--y0": String(start / 8), "--x1": String(col / 8), "--y1": String(row / 8), animationDuration: `${travel}ms`, animationDelay: `${gnaw.at + B.gnaw.castAt - now}ms` };
-    if (now < gnaw.at + B.gnaw.eatAt) out.push(<span key={`teeth-${gnaw.key}`} class="tb-teeth" data-square={gnaw.square} style={style} />);
-    else out.push(<span key={`splinters-${gnaw.key}`} class="tb-splinters" data-square={gnaw.square} style={{ ...onSquare(gnaw.square, orientation), animationDelay: `${gnaw.at + B.gnaw.eatAt - now}ms` }} />);
+    const style = { "--x0": String(col / 8), "--y0": String(start / 8), "--x1": String(col / 8), "--y1": String(row / 8), animationDuration: `${travel}ms` };
+    if (now < gnaw.at + B.gnaw.eatAt) out.push(<Timed key={`teeth-${gnaw.key}`} class="tb-teeth" at={gnaw.at + B.gnaw.castAt} data-square={gnaw.square} style={style} />);
+    else out.push(<Timed key={`splinters-${gnaw.key}`} class="tb-splinters" at={gnaw.at + B.gnaw.eatAt} data-square={gnaw.square} style={onSquare(gnaw.square, orientation)} />);
   }
   const build = moments.find((m) => m.kind === "build");
   if (build?.square && now >= build.at + B.build.dropAt - B.build.fallMs && now < build.at + B.build.dropAt + 600) {
-    const style = { ...onSquare(build.square, orientation), animationDelay: `${build.at + B.build.dropAt - B.build.fallMs - now}ms` };
-    out.push(<span key={`plank-${build.key}`} class="tb-plank" data-square={build.square} style={style} />);
+    out.push(<Timed key={`plank-${build.key}`} class="tb-plank" at={build.at + B.build.dropAt - B.build.fallMs} data-square={build.square} style={onSquare(build.square, orientation)} />);
   }
   return <div class="tb-layer">{out}</div>;
 }

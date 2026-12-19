@@ -11,6 +11,7 @@ import { useBoardAnimations } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { readMs } from "../speech.tsx";
 import type { DuelTalk, PawnLine } from "../duel.ts";
+import { useStartDelay } from "./Timed.tsx";
 
 /**
  * 1 v 1's time-control vote, drawn over the game's own board (Eric, Oct 16: "we don't want to move that board"):
@@ -184,7 +185,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
   const over = dragAt ? voteZoneAt(dragAt) : null;
   const pos = (p: BoardSpot) => onScreen(p, orientation);
   // (The flash's three blinks from the vote's close, so a layer drawn again in the middle of it carries on, never starts again.)
-  const winDelay = `${Math.min(0, voteEndsAt - now)}ms`;
+  const winDelay = `${Math.min(0, useStartDelay(voteEndsAt))}ms`;
   // Each pawn's latest line in the start, while it's up (its time from its length: the one rule for a line, speech.tsx readMs).
   const said = talk && closed && !talk.off() ? talk.said(voteEndsAt, now) : [];
   const saying = (c: Color): PawnLine | null => {

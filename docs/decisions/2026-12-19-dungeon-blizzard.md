@@ -9,7 +9,9 @@ The calls:
 - No new effect. The engine's one snowfall is made at the storm's size (2,400 flakes) with the world, and a new uniform shows a share
   of them (`Engine.snowShow`): 500, the maze's own, until it blows. The town's snow is unchanged.
 - "Basically invisible" is the engine's fog drawn in round the pawn (`setFog`, a negative start), plus a white veil over the canvas
-  whose opacity alone changes. The veil stays under half white so the tiles to tap and the tray still read.
+  whose opacity alone changes. The veil stayed under half white at first. After the director's look at the game it ends near
+  white (0.85) and the fog ends 2.2 tiles out, with the extra white held back to the last two rows (`veilAt`), where the pawn
+  was still plain. The lit tiles there are faint. That is the cost of "basically invisible", and it's one number to ease.
 - The fog and the veil come on by the blow's square: the first half of the walk mostly snows harder.
 - The fall's speed isn't changed. The flakes' places come from the time and the speed, so a new speed would jump every flake.
 - All three are written when your row changes. A frame only compares two numbers.
