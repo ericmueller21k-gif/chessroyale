@@ -11,6 +11,10 @@ The full-lane review of #1542 found the refereeing sound and asked for these. Th
   run token the server checks. That is in the director's launch queue.
 - **A win needs 8 of the player's own counted moves** (`FAIRPLAY.score.minCounted`) or its crate is held. The hat rule lets a
   player skip their own judged turns, and a win with nothing weighed was granted before.
+- **A win with more turns left out for his powers than counted is held too** (the delta review, Dec 19, the director's call).
+  The player chooses those turns by keeping a piece aimed at his nice pawn. It's the simplest fix until fair play counts them.
+- **A lobby nobody joins closes at its start time**, a minute after the POST, where the idle rule kept its account "in a
+  match" for an hour. A refused connect no longer counts as activity for any lobby.
 - **A watch that only a held crate opened doesn't hold a later clean win.** Otherwise the first hold would hold every win after
   it until a person cleared the case.
 - **A refereed lobby ignores the resting bosses.** The POST checked Santa's switch. A match already made plays him, never a

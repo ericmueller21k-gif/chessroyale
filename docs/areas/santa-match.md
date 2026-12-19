@@ -42,7 +42,14 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   because every turn costs the engine server two full searches. One statement counts the account's rows and writes the new one,
   so POSTs side by side can't both pass.
   - A match still on: 409 with `SANTA_MATCH_ON`. A row counts as on until the server sees its lobby over. The POST asks the
-    lobby itself (`Lobby.refereeing`), so a match that ended, closed or was never joined frees its place at the next POST.
+    lobby itself (`Lobby.refereeing`), so a match that ended or closed frees its place at the next POST. **A lobby nobody
+    joins closes at its start time** (`lobbyClosing`: a refereed lobby with no one in it, at `party.startBy`, 60 s after the
+    POST), so a lost answer, an app closed before the join or a join that failed holds the account for a minute, not for the
+    idle rule's hour (the delta review, Dec 19). A connect that's refused doesn't count as activity for any lobby, so nobody
+    with a code can push its closing back. When both limits are in the way, or a POST beside this one took the place a stale
+    row left, the answer is "on": the open matches are counted again after the claim fails.
+  - The schedule prunes the table (`pruneSantaMatches`): a row goes a day after it began once it's over, and one never seen
+    over after two days, so an account's download holds the last day's.
   - 20 started in any 24 hours: 429 with `SANTA_DAY_FULL`. A start that made no lobby gives its place back.
 - **Resting Santa stops new matches and leaves a made one alone.** The POST checks `boss:santa`. A refereed lobby doesn't read
   the resting bosses again (`lobby.ts`, the constructor), so a match made before the switch still plays Santa, never another
@@ -73,6 +80,9 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   - the fair-play check of that match couldn't run, found a level above none, acted, or scored at or above the watch level;
   - fewer than `FAIRPLAY.score.minCounted` (8) of the player's own moves counted (`TOO_FEW_JUDGED`), since nothing then clears
     the win, and the hat rule lets a player skip their own judged turns;
+  - more of the player's turns were left out for his powers than counted (`TOO_MANY_UNCOUNTED`; the result writer counts the
+    match's "bossPower" skips). A piece aimed at his nice pawn makes a turn such a skip, so a player could choose which turns
+    go unjudged. Counting those turns among the moves the hat rule allows is fair play's own job, queued by the director;
   - the account's case is in review, in the pool or banned, or on a watch that anything but an earlier held crate opened.
 - **A hold raises a watch case** by the source `santa` with the reason, once per held match. That watch alone doesn't hold a
   later win (`santasOwnWatch`: the case's newest status line is Santa's, and no other automatic source has written since).
@@ -131,7 +141,7 @@ search and loads no Maia network for his moves or the scores.
 - **The maze can be skipped** (the review of #1542, S2): any signed-in account can POST and fight Santa without walking the maze,
   whose run lives on the device. Accepted before launch; the two limits bound it. Before launch it needs a run token the server
   checks ([2026-12-19-santa-match-limits.md](../decisions/2026-12-19-santa-match-limits.md)).
-- The one-at-a-time limit asks a lobby by its code. `Lobby.refereeing` isn't run by a unit test (it needs the Workers runtime).
+- The one-at-a-time limit asks a lobby by its code (`Lobby.refereeing`, tested on a fake runtime in `santa-match.test.ts`).
 - His own no-result words on the match's results screen (the Hidden Boss's show until then; the maze has its own note).
 - A known gap (the director, Dec 19: acceptable for now): a page reload in the middle of his refereed match comes back to the
   match, but its result no longer goes back into the maze, which counts the meeting as left. A win that way still settles the

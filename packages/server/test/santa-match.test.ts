@@ -1,20 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import { CLAUS_CRATE, DEFAULT_SETTINGS, FAIRPLAY, RECLUSE_ONLINE, SANTA_MATCH, levelForMaia, mulberry32, santaMatchSettings, type Settings } from "@chessroyale/core";
 import { legalMoves, type MatchRunner, type MoveScore, type ScoreJob, type ServerMessage } from "@chessroyale/chess";
-import { LobbyCore, newLobbyRecord, refereeBoard, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
+import { LobbyCore, PARTY_ONLY, lobbyClosing, newLobbyRecord, refereeBoard, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAdmin } from "../src/admin.ts";
 import { caseOf, decide, raiseCase, setCase, type FairRecord } from "../src/fairplay.ts";
 import { clausCrateWon, lockerState } from "../src/locker.ts";
-import { SANTA_DAY_FULL, SANTA_MATCH_ON, SIGN_IN_FOR_SANTA, TOO_FEW_JUDGED, clausHoldOf, releaseClausHold, santaMatchId, santaParty, santaPrize, santaPrizeResponse, settleSantaWin, startSantaMatch, voidClausHold, type SantaLimits } from "../src/santa-match.ts";
+import { SANTA_DAY_FULL, SANTA_MATCH_ON, SIGN_IN_FOR_SANTA, TOO_FEW_JUDGED, TOO_MANY_UNCOUNTED, clausHoldOf, pruneSantaMatches, releaseClausHold, santaMatchId, santaParty, santaPrize, santaPrizeResponse, settleSantaWin, startSantaMatch, voidClausHold, type SantaLimits } from "../src/santa-match.ts";
 import { library } from "./lobby-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it. As recluse-online.test.ts.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, serverAllMovesAt: async () => null, warmEngine: async () => false }));
-const { santaWin, writeResult } = await import("../src/lobby-do.ts");
+const { Lobby, santaWin, writeResult } = await import("../src/lobby-do.ts");
 
 /**
  * Santa's match refereed on the server and its prize (Eric, Dec 18; santa-match.ts; lobby.ts "A refereed match"): the server plays his
@@ -224,6 +224,94 @@ describe("a refereed match: the server plays Santa's moves and scores the player
   });
 });
 
+describe("a refereed lobby nobody comes to (the delta review of #1542, Dec 19)", () => {
+  it("closes at its start time, not after the idle hour: its account isn't held in a match by a lost answer or a join that failed", () => {
+    const now = 5_000_000;
+    const party = santaParty("u0", "pass0", now);
+    const rec = newLobbyRecord("SANTA", now, JSON.parse(JSON.stringify(santaMatchSettings())), party);
+    expect(lobbyClosing(rec, false)).toEqual({ at: party.startBy, reason: "idle" });
+    expect(party.startBy).toBe(now + SANTA_MATCH.joinWaitSec * 1000);
+    // (Any other party's battle keeps the idle rule: its members may still be on their way.)
+    const { referee: _r, ...plain } = party;
+    const other = newLobbyRecord("PARTY", now, JSON.parse(JSON.stringify(santaMatchSettings())), plain);
+    expect(lobbyClosing(other, false)!.at).toBeGreaterThan(party.startBy + 30 * 60_000);
+    // (Once its player is in, it's a match like any other: no closing at the start time.)
+    const m = match();
+    expect(m.core.record.party!.referee).toBe(true);
+    const c = lobbyClosing(m.core.record, true);
+    expect(c === null || c.at > m.core.record.party!.startBy).toBe(true);
+  });
+
+  it("a connect that's refused doesn't count as activity: nobody with the code can push a lobby's closing back", () => {
+    let now = 5_000_000;
+    const core = new LobbyCore(newLobbyRecord("SANTA", now, JSON.parse(JSON.stringify(santaMatchSettings())), santaParty("u0", "pass0", now)), { now: () => now, send: () => {} }, library, mulberry32(7), { ...DEFAULT_SETTINGS, ...santaMatchSettings() } as Settings);
+    const before = lobbyClosing(core.record, false);
+    now += 30_000;
+    // (Another account with the right pass, and the right account with a wrong one: both refused, as before.)
+    expect(core.connect(undefined, "Bo", "computer", false, 1500, undefined, "u9", null, null, false, { pass: "pass0", seat: 0 })).toMatchObject({ ok: false, message: PARTY_ONLY });
+    expect(core.connect(undefined, "Maya", "computer", false, 1500, undefined, "u0", null, null, false, { pass: "nope", seat: 0 })).toMatchObject({ ok: false, message: PARTY_ONLY });
+    expect(core.record.activeAt).toBeUndefined();
+    expect(lobbyClosing(core.record, false)).toEqual(before);
+    // (The one who gets in does count.)
+    expect(core.connect(undefined, "Maya", "computer", false, 1500, undefined, "u0", null, null, false, { pass: "pass0", seat: 0 })).toMatchObject({ ok: true });
+    expect(core.record.activeAt).toBe(now);
+  });
+
+  it("the room's own answer, Lobby.refereeing: on for its account until it closes or ends, never for another account or another kind of room", async () => {
+    vi.useFakeTimers({ now: T0, toFake: ["Date"] });
+    try {
+      const room = async (store = new Map<string, unknown>()) => {
+        let loading: Promise<unknown> = Promise.resolve();
+        const ctx = {
+          storage: {
+            get: async (k: string) => store.get(k),
+            list: async () => new Map(),
+            put: async (k: string | Record<string, unknown>, v?: unknown) => {
+              for (const [key, val] of Object.entries(typeof k === "string" ? { [k]: v } : k)) store.set(key, JSON.parse(JSON.stringify(val)));
+            },
+            delete: async (k: string) => store.delete(k),
+            setAlarm: async () => {},
+            deleteAlarm: async () => {},
+            deleteAll: async () => store.clear(),
+          },
+          getWebSockets: () => [],
+          acceptWebSocket: () => {},
+          waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined),
+          blockConcurrencyWhile: (fn: () => Promise<unknown>) => (loading = fn()),
+        };
+        const lobby = new Lobby(ctx as unknown as DurableObjectState, {} as never);
+        await loading;
+        return { lobby, store };
+      };
+      const overrides = () => JSON.parse(JSON.stringify(santaMatchSettings())) as NonNullable<LobbyRecord["overrides"]>;
+      // No lobby here yet.
+      const a = await room();
+      expect(await a.lobby.refereeing("u0")).toBe(false);
+      // Santa's lobby for u0: on for u0 alone.
+      expect(await a.lobby.create("SANTA", overrides(), undefined, undefined, santaParty("u0", "pass0", Date.now()))).not.toBe(false);
+      expect(await a.lobby.refereeing("u0")).toBe(true);
+      expect(await a.lobby.refereeing("u9")).toBe(false);
+      // Nobody came by its start time: it closes as it's asked, and the place is free.
+      vi.setSystemTime(T0 + SANTA_MATCH.joinWaitSec * 1000);
+      expect(await a.lobby.refereeing("u0")).toBe(false);
+      expect(a.store.get("lobby")).toBeUndefined();
+      // A room that isn't a refereed match (another lobby has the code since): never on.
+      const b = await room();
+      await b.lobby.create("OTHER", overrides());
+      expect(await b.lobby.refereeing("u0")).toBe(false);
+      // A refereed match at its results: over.
+      const c = await room();
+      await c.lobby.create("ENDED", overrides(), undefined, undefined, santaParty("u0", "pass0", Date.now()));
+      // (The room woken again from what it stored: still on, so the next line's "over" is the phase's doing.)
+      expect(await (await room(c.store)).lobby.refereeing("u0")).toBe(true);
+      c.store.set("lobby", { ...(c.store.get("lobby") as LobbyRecord), phase: "results", endedAt: Date.now() });
+      expect(await (await room(c.store)).lobby.refereeing("u0")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 async function world() {
   const { sql, db } = memoryDb();
   await ensureSchema(sql);
@@ -258,6 +346,23 @@ describe("the prize: the Claus Crate on a vouched win, or a hold for a person", 
     const { sql, user } = await world();
     const enough: FairRecord = { ...clean, summary: { ...clean.summary, counted: FAIRPLAY.score.minCounted } };
     expect(await settleSantaWin(sql, { userId: user.id, matchId: "lobby:AAAAA:1", at: T0, fair: enough })).toBe("granted");
+  });
+
+  it("holds a win with more turns left out for his powers than judged: the player chooses those turns (the delta review, Dec 19)", async () => {
+    // (A piece of theirs aimed at his nice pawn makes the turn a "bossPower" skip, so a player could keep one there, use an engine on
+    // those turns and play the floor's eight honestly. Before: such a win was granted.)
+    const ten: FairRecord = { ...clean, summary: { ...clean.summary, counted: 10 } };
+    const a = await world();
+    expect(await settleSantaWin(a.sql, { userId: a.user.id, matchId: "lobby:AAAAA:1", at: T0, fair: ten, powerSkips: 11 })).toBe("held");
+    expect(await crates(a.sql, a.user.id)).toBe(0);
+    const why = (await clausHoldOf(a.sql, a.user.id))!.why;
+    expect(why).toContain(TOO_MANY_UNCOUNTED);
+    expect(why).toContain("11");
+    // (As many left out as judged, or fewer, or none said: granted as before.)
+    for (const powerSkips of [10, 3, undefined]) {
+      const b = await world();
+      expect(await settleSantaWin(b.sql, { userId: b.user.id, matchId: "lobby:AAAAA:1", at: T0, fair: ten, ...(powerSkips === undefined ? {} : { powerSkips }) })).toBe("granted");
+    }
   });
 
   it("a watch that only a held crate opened doesn't hold a later clean win; anyone else's watch does", async () => {
@@ -555,6 +660,37 @@ describe("the routes", () => {
     await w.sql.run("INSERT INTO santa_matches (user_id, lobby, at) VALUES (?, '', ?)", w.user.id, T0);
     expect((await w.post(T0 + 1000)).status).toBe(409);
     expect((await w.post(T0 + SANTA_MATCH.joinWaitSec * 1000)).status).toBe(200);
+  });
+
+  it("a POST that loses a race for a freed place answers that a match is on, never that the day is full (the delta review, Dec 19)", async () => {
+    // (Two POSTs find the same stale row. The other frees it and takes the place it left, here as the lobby is asked whether it's on.
+    // Before: this one counted the row as freed by itself and answered 429 "day".)
+    const { sql, user } = await world();
+    await sql.run("INSERT INTO santa_matches (user_id, lobby, at) VALUES (?, 'STALE', ?)", user.id, T0);
+    const limits: SantaLimits = {
+      sql,
+      live: async (lobby) => {
+        if (lobby !== "STALE") return true;
+        await sql.run("UPDATE santa_matches SET over_at = ? WHERE lobby = 'STALE' AND over_at IS NULL", T0 + 5000);
+        await sql.run("INSERT INTO santa_matches (user_id, lobby, at) VALUES (?, 'OTHER', ?)", user.id, T0 + 5000);
+        return false;
+      },
+    };
+    const r = await startSantaMatch(user.id, async () => true, limits, T0 + 5000);
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({ message: SANTA_MATCH_ON, limit: "on" });
+  });
+
+  it("the schedule prunes a match's row a day after it began once it's over, and one never seen over after two", async () => {
+    const { sql, user } = await world();
+    const DAY = 86_400_000;
+    const add = (lobby: string, at: number, over: number | null) => sql.run("INSERT INTO santa_matches (user_id, lobby, at, over_at) VALUES (?, ?, ?, ?)", user.id, lobby, at, over);
+    await add("OLDER", T0 - DAY - 1, T0 - DAY);
+    await add("TODAY", T0 - 1000, T0 - 500);
+    await add("OPEN1", T0 - DAY - 1, null);
+    await add("OPEN2", T0 - 2 * DAY - 1, null);
+    await pruneSantaMatches(sql, T0);
+    expect((await sql.all<{ lobby: string }>("SELECT lobby FROM santa_matches ORDER BY lobby")).map((r) => r.lobby)).toEqual(["OPEN1", "TODAY"]);
   });
 
   it("GET says where the account's prize is", async () => {

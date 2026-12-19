@@ -49,18 +49,27 @@ export type SantaFair = FairRecord | "none" | "failed";
 /** Why a win with too few of the player's own judged moves is held (holdReason; the review of #1542, S3). */
 export const TOO_FEW_JUDGED = "too few judged moves to clear";
 
+/**
+ * Why a win is held when more of the player's turns were left out for his powers than were judged (holdReason; the delta review of
+ * #1542, Dec 19). A turn is a "bossPower" skip whenever a piece of theirs aims at his nice pawn (the hat rule), so a player can choose
+ * which turns go unjudged, use an engine on those, and play the floor's eight honestly. Counting those turns among the moves the rule
+ * allows is fair play's own job, queued; until then a win like that waits for a person.
+ */
+export const TOO_MANY_UNCOUNTED = "too many turns uncounted to clear";
+
 /** The account's hold, or null. */
 export async function clausHoldOf(sql: Sql, userId: string): Promise<ClausHold | null> {
   return sql.first<ClausHold>("SELECT user_id, match_id, held_at, why, status, decided_at, decided_by FROM claus_crate_holds WHERE user_id = ?", userId);
 }
 
 /** Why this win's crate is held, or null to grant it now. */
-async function holdReason(sql: Sql, userId: string, fair: SantaFair): Promise<string | null> {
+async function holdReason(sql: Sql, userId: string, fair: SantaFair, powerSkips: number): Promise<string | null> {
   if (fair === "failed") return "the fair-play check of this match didn't run";
   // (Fair play weighs a match only once FAIRPLAY.score.minCounted of the player's own moves count. A win with fewer has nothing behind
   // it to clear it, and the player can thin them out: every turn of his that their piece aims at the nice pawn is a skipped turn.)
   const counted = fair === "none" ? 0 : fair.summary.counted;
   if (counted < FAIRPLAY.score.minCounted) return `${TOO_FEW_JUDGED} (${counted} counted, ${FAIRPLAY.score.minCounted} needed)`;
+  if (powerSkips > counted) return `${TOO_MANY_UNCOUNTED} (${powerSkips} left out for his powers, ${counted} counted)`;
   if (fair !== "none") {
     if (fair.verdict.level !== "none") return `fair play's level after this match is ${fair.verdict.level}`;
     if (fair.acted !== "none") return `fair play acted on this match (${fair.acted})`;
@@ -92,9 +101,9 @@ async function santasOwnWatch(sql: Sql, userId: string): Promise<boolean> {
  * "granted": this win gave it (or a retry of the win that did). "held": waiting for a person. "had": the account won it before.
  * "gone": the account was deleted meanwhile (account-data.ts): nothing is written about it.
  */
-export async function settleSantaWin(sql: Sql, w: { userId: string; matchId: string; at: number; fair: SantaFair }): Promise<"granted" | "held" | "had" | "gone"> {
+export async function settleSantaWin(sql: Sql, w: { userId: string; matchId: string; at: number; fair: SantaFair; powerSkips?: number }): Promise<"granted" | "held" | "had" | "gone"> {
   if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", w.userId))) return "gone";
-  const why = await holdReason(sql, w.userId, w.fair);
+  const why = await holdReason(sql, w.userId, w.fair, w.powerSkips ?? 0);
   if (!why) {
     const { granted } = await grantClausCrate(sql, w.userId, w.matchId, w.at);
     // (A clean win while an earlier one still waits: the crate is given now, once, so the old hold has nothing left to decide. The case's
@@ -221,7 +230,19 @@ async function claimSantaMatch(l: SantaLimits, userId: string, now: number): Pro
   }
   const again = freed ? await claim() : null;
   if (again) return again.id;
-  return open.length - freed >= SANTA_MATCH.atOnce ? "on" : "day";
+  // (Which limit it was, counted now: a POST beside this one may have freed the same stale row and taken the place it left, so what
+  // this one read or freed above says nothing. The delta review of #1542, Dec 19: the loser answered "day" in place of "on".)
+  const on = (await l.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM santa_matches WHERE user_id = ? AND over_at IS NULL", userId))?.n ?? 0;
+  return on >= SANTA_MATCH.atOnce ? "on" : "day";
+}
+
+/**
+ * The schedule's prune (index.ts scheduled()): a match's row goes a day after it began once it's over, the day its limit counts it,
+ * so an account's download holds only the last day's. One never seen over (its account never asked for another) goes after two days:
+ * no match lasts that long, and a row that old counts for no limit but "one at a time".
+ */
+export async function pruneSantaMatches(sql: Sql, now: number): Promise<void> {
+  await sql.run("DELETE FROM santa_matches WHERE (at <= ? AND over_at IS NOT NULL) OR at <= ?", now - DAY_MS, now - 2 * DAY_MS);
 }
 
 /**
