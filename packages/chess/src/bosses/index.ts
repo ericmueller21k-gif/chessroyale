@@ -10,6 +10,7 @@ import { BOINGO } from "./boingo.ts";
 import { GREX } from "./grex.ts";
 import { HOLLOW } from "./hollow.ts";
 import { BIGBOY } from "./bigboy.ts";
+import { SANTA } from "./santa.ts";
 import { SAWYER } from "./sawyer.ts";
 import { PIG } from "./pig.ts";
 import { RECLUSE, RECLUSE_CHILD_RULES } from "./recluse.ts";
@@ -31,7 +32,7 @@ import { DICE_STEP, answerDice } from "../tower-dice.ts";
 import { USE_STEP, answerUse } from "../tower-uses.ts";
 
 /** Every boss with powers, by its BOSS_ROSTER id. */
-const BOSS_RULES: ReadonlyMap<string, BossRules> = new Map([GINGER, BOINGO, GREX, HOLLOW, BIGBOY, SAWYER, PIG, RECLUSE, ALFIL, HOPPER, SMUDGY, MOO, GARDENER, TIGER, FOLIO, TIMBER, DASH, ZEBRA, CHANDY, BIRDIE, STRANGER].map((r) => [r.id, r]));
+const BOSS_RULES: ReadonlyMap<string, BossRules> = new Map([GINGER, BOINGO, GREX, HOLLOW, BIGBOY, SAWYER, PIG, RECLUSE, ALFIL, HOPPER, SMUDGY, MOO, GARDENER, TIGER, FOLIO, TIMBER, DASH, ZEBRA, CHANDY, BIRDIE, STRANGER, SANTA].map((r) => [r.id, r]));
 
 /** Every boss's rules, in the roster's order (each boss's own form: his child's rules are his). */
 export const everyBossRules = (): Iterable<BossRules> => BOSS_RULES.values();

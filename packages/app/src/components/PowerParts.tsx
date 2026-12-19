@@ -437,6 +437,10 @@ export function kitLine(kit: BossKit | null, moment: KitMoment, key: string): st
  */
 /** Where a flight leaves on a computer (the board 800 across): the board's left edge, at the standing boss's hands. */
 const SIDE_FROM = { x: -16, y: 680 } as const;
+/** Where it leaves on a phone: the boss's corner of the board, its top-left (Cast). */
+const CORNER_FROM = { x: 60, y: 30 } as const;
+/** Where something the boss throws leaves from, as he's drawn on this screen (Cast): for a flight drawn outside `Flight` (Santa's piece). */
+export const flightFrom = (): { x: number; y: number } => (onComputer() ? SIDE_FROM : CORNER_FROM);
 export function Flight({ name, anim, square, orientation, since, ms, aim = false, from: fromPct, fromNudge, fromSquare, bit = false }: { name: "iceBolt" | "pieFly" | "sparkFly" | "darkPour" | "blockFly"; anim?: string; square: string; orientation: "white" | "black"; since: number; ms: number; aim?: boolean; from?: { x: number; y: number }; /** `from`'s box nudged right as `Cast` nudges it (casterNudge), as CSS. */ fromNudge?: string; fromSquare?: string; bit?: boolean }) {
   const turn = useContext(BoardTurn);
   const delay = useStartDelay(since);
@@ -444,7 +448,7 @@ export function Flight({ name, anim, square, orientation, since, ms, aim = false
   // (From the boss's corner of the board; Hollow's darkness from the void in his chest, given in % of the board. On a computer from
   // where the boss stands, by the board's bottom-left corner: Cast.)
   const inBox = !fromSquare && !onComputer() && !!fromPct;
-  const from = fromSquare ? squareXY(fromSquare, orientation, turn) : onComputer() ? SIDE_FROM : fromPct ? { x: fromPct.x * 8, y: fromPct.y * 8 } : { x: 60, y: 30 };
+  const from = fromSquare ? squareXY(fromSquare, orientation, turn) : onComputer() ? SIDE_FROM : fromPct ? { x: fromPct.x * 8, y: fromPct.y * 8 } : CORNER_FROM;
   const angle = (Math.atan2(y - from.y, x - from.x) * 180) / Math.PI;
   const style: Record<string, string> = {
     left: inBox && fromNudge ? `calc(${(from.x - 50) / 8}% + ${fromNudge})` : `${(from.x - 50) / 8}%`,

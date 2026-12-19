@@ -18,6 +18,7 @@ import {
   bossRules,
   botRoster,
   bossIntroTimeline,
+  openingSceneMs,
   bossTurnShowMs,
   bossThinkMs,
   fireShows,
@@ -3351,7 +3352,7 @@ export class LobbyCore {
         // child's, keeps the devices told at the child's intro; more only when a speed check comes in later while fewer than that
         // are here (speed()), and as his moves need them (checkBoss).)
         if (host && !this.r.bossLoaders) this.moreLoaders(host, BOSS_CHECK.loaders);
-        const until = this.io.now() + bossIntroTimeline(runner.boards.get(runner.state.boards[0]!)!.history.length, !!runner.boss.powers?.claimed, !!runner.boss.powers?.snack).total;
+        const until = this.io.now() + bossIntroTimeline(runner.boards.get(runner.state.boards[0]!)!.history.length, !!runner.boss.powers?.claimed, !!runner.boss.powers?.snack, openingSceneMs(runner.boss.powers)).total;
         this.broadcast({ ...this.bossMessage(until), intro: true } as Outgoing);
         return this.setTimer("nextRound", until);
       }
