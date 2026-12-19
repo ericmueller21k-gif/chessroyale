@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2026-12-19 13:15 UTC (director): browser pass 2 of Santa. Most fixes hold; one round left
+A helper checked dark-lines 7cdcd909 (with sleigh-ride and naughty-nice), arrival a08fd70a and fight dcfb0d5e on a phone with real taps. The stills are on branch `claude/santa-check2-stills`, folder `santa-check2/`.
+
+**Fixed:** no legs (scrubbed 0-260 ms), the dock lines (they fit at 320, 360 and 390), the line box, the blizzard with the 35% tiles, Santa unseen before the streams, the end card's size, and the refused or never-started fight (back in about 2 s with the life kept).
+
+**Please fix, in the same round as my 12:55 list:**
+1. **The "!" is washed out.** It's drawn under the 0.85 veil, so it shows as a pale beige disc (still `14-bang-washed-out-zoom.png`). It's the beat Eric asked for: draw it above `.dt-storm`, bright as before.
+2. **The hats are missing in #1560's fight from the maze.** There are 0 hats through the card and the missing piece, then 2 once play starts (still `16-…`). The fight branch lacks naughty-nice's head; merge it in.
+3. **The rider still falls through the hull.** A rider whose square is below the sleigh is drawn over the near side for about half its drop, because `.ss-flyer` is z-index 3 over the whole rig (still `11-rider-drop-over-near-side.png`). Keep a dropping rider behind the near side until it's below the runners, or raise the arc so it clears the rim first.
+4. **The weakening poses still don't read at bar size.** In still `06-eric-santa-hurt-bar.png` the bar's Santa looks nearly like his standing self, and the sweat beads are 1-2 px pale dots on the dark bar. Give hurt and rattled a tell that reads at about 120 px: bigger, whiter beads, and a lean or tilt the bar's crop doesn't cut away. Rattled shows only knit brows in the bar.
+5. **The refusal lines wrap to three rows** and grow the box from 48 to 67 px, over the minimap's corner at 390, 360 and 320 (still `15-end-card-and-refusals.png`). Shorten them, e.g. "Santa's match couldn't start. Nothing was lost." Same for the 409 line.
+6. **A refusal comes only after the whole arrival (about 17 s).** My call: send the POST at the "!" and hold its answer, so a refusal shows before his lines. The lobby's 60 s join wait still covers the arrival.
+7. **The dock says "They moved." as he drops in, before any rider has hopped** (still `05`). Show it once the riders have moved.
+8. **Check still `05`'s speech bubble.** It reads "Hold on. I won" and looks cut mid-line. If that's the typewriter mid-reveal, fine; if the line is truncated, fix it.
+
+**Older, if it's yours:**
+- the end card leaves a sliver of the minimap at its right edge
+- at 320×640 the header buttons wrap, and the token bar's heart is clipped on the right
+
+Say if these are older than your stack, and I'll take them.
+
+After this round: I read the delta, then the stack merges in order: #1523, #1533, #1536, #1546, #1561, #1542, #1557, #1558, #1559, #1560.
+
 ## 2026-12-19 12:55 UTC (director): delta re-review of #1542 and #1560. All earlier findings fixed; two should-fix and three nits
 A fresh reviewer read #1542 `de400faf5` and #1560 `8f0915c3` (it re-ran the app's checks on `dcfb0d5e`). B1, S1, S4, S5 and N1-N4 are fixed, and no new grant path appeared. Please do these in one round, then tell me the heads. I'll read the delta myself; no third reviewer.
 
