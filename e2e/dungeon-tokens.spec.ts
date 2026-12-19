@@ -169,7 +169,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
 
   // The fight: a solo boss battle. Resigned, it's a loss: the extra life is spent, and you're back where the move started, token back.
   const music = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(room|roomEnd|hold|carry|back|start|end)\b/.test(l)));
-  await expect.poll(music, { timeout: 15_000 }).toEqual(["music:room:dungeon-holiday"]);
+  await expect.poll(music, { timeout: 15_000 }).toEqual(["music:room:dungeon-holiday:loop"]);
   await card.getByRole("button", { name: "Fight" }).click();
   // (Jingle is a gingerbread man, so the match is against the Gingerbread Man himself, at Jingle's strength.)
   await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
@@ -184,7 +184,7 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   // (The maze's theme played on into the fight, through it and back, never ended or started again: Eric, Dec 19, "keep the music running
   // for the dungeon".)
-  await expect.poll(music, { timeout: 5000 }).toEqual(["music:room:dungeon-holiday", "music:hold:dungeon-holiday", "music:carry:room:dungeon-holiday", "music:back:room:dungeon-holiday"]);
+  await expect.poll(music, { timeout: 5000 }).toEqual(["music:room:dungeon-holiday:loop", "music:hold:dungeon-holiday", "music:carry:room:dungeon-holiday", "music:back:room:dungeon-holiday"]);
   await page.waitForTimeout(500);
   expect(await music()).toHaveLength(4);
   const after2 = await state(page);
