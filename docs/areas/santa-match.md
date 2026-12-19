@@ -48,7 +48,11 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
     device as a party battle of one. It can be won, and it wins no crate.
   - The engine server silent for `RECLUSE_ONLINE.serverWaitMs` (60 s) on a turn, his or the player's: the match ends with no
     result, as the Hidden Boss's does. Nothing counts for or against the player.
-  - A turn only a device can score, or a boss step only a device can answer (none in Santa's match today): unvouched, no crate.
+  - A turn only a device can score: unvouched, no crate.
+  - A boss step that asks an engine for its answer (his Ultimate Sleigh Ride's pick) asks no device in a refereed match. It lands
+    by its own fallback, as with no engine anywhere: each rider hops a rank (`lobby.ts` `requestStep`, `rideHop`), and the match
+    stays refereed. Before Dec 19 the ride's step asked the host's device and took the match off the server's word, so no win
+    that saw a ride could reach the crate; that showed when the Sleigh Ride and this match met on main.
 - **The prize** (`lobby-do.ts` `writeResult`, `santaWin`; `santa-match.ts` `settleSantaWin`): a refereed, vouched win against Santa
   that wasn't abandoned settles the Claus Crate as the result is saved. Clean: `grantClausCrate`, once per account ever, the match
   as its source (`santaMatchId`: the lobby's code and start time), so a retried save grants nothing twice.
@@ -112,7 +116,9 @@ since it runs no engine search and loads no Maia network for his moves or the sc
 - The one-at-a-time limit asks a lobby by its code (`Lobby.refereeing`, tested on a fake runtime in `santa-match.test.ts`). A match made and never joined holds its account as "still on" for the join wait (60 s), until its lobby closes at its start time.
 - The screen: starting it from the maze's exit, his no-result words there (the Hidden Boss's show until then), and telling the
   player their crate is held.
-- The Ultimate Sleigh Ride's step on the server. A power step only a device can answer unvouches the match today.
+- The Ultimate Sleigh Ride picked by the engine server. In a refereed match his riders hop a rank today, the ride's answer for
+  no engine; the engine's pick among the 48 rides (a gain near 100, never past 250) needs about 49 searches a ride on the
+  referee's row, which is the director's and Eric's call on cost.
 - The God King's turns aren't in the fair record, as in every boss battle.
 - A deep re-check that flags a win later doesn't take a granted crate back.
 - A resident's flagged win is held with no case raised (fair play never opens one for a resident).
