@@ -96,7 +96,7 @@ import {
   type PresentTier,
 } from "@chessroyale/core";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
-import { BOARD_COLORS, boardColorsShown, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
+import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { t } from "../i18n/index.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
 import { Avatar, BetaCrateArt, ClausCrateArt, EggBoxArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SpringCrateArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
@@ -2032,6 +2032,9 @@ const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%,
  */
 function BoardsTab() {
   const { profile } = useAccount();
+  // (A free pick changes only this device's prefs, not the account: drawn again on either.)
+  const [, redraw] = useState(0);
+  useEffect(() => onPrefsChange(() => redraw((n) => n + 1)), []);
   const owned = profile?.shop?.owned ?? [];
   const copies = profile?.locker?.items ?? [];
   const on = boardOn();

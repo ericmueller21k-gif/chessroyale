@@ -10296,10 +10296,10 @@ body:has(.gk-command) > .dk-plus {
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
 }
 .bcol-trade {
-  min-height: 15px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 15px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .locker-item.default {
   --tier: var(--line);
