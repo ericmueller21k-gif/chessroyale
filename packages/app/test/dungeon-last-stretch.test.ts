@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ART, ART_H, ART_W } from "../src/dungeon-tokens/art.ts";
+import { seenBox } from "../src/dungeon-tokens/BigMap.tsx";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { Kind, kindAt, lastOpen, placeOf, reachable, walkable, type MazeData, type Tile } from "../src/dungeon-tokens/rules.ts";
 import { loadRun, newRun, saveRun, settle, type Run } from "../src/dungeon-tokens/state.ts";
@@ -187,5 +188,39 @@ describe("the screen builds the stretch only once it's open, and never in a fram
     const frame = screen.slice(screen.indexOf("const sceneAt = "), screen.indexOf("const arrive = "));
     expect(frame.length).toBeGreaterThan(500);
     expect(frame).not.toMatch(/placeOf\(|worldOf\(|new Minimap|TokenWorld\.start/);
+  });
+});
+
+describe("the big map is cropped to what you've seen (the director, Dec 19)", () => {
+  const map = readFileSync(join(SRC, "BigMap.tsx"), "utf8");
+  it("a new run's box is the tiles round the start with a tile of margin, kept inside the maze", () => {
+    const run = loadRun(SHUT, 1);
+    const b = seenBox(SHUT, run.seen, run.at);
+    const seen: Tile[] = [];
+    for (let r = 0; r < SHUT.d; r++) for (let c = 0; c < SHUT.w; c++) if (run.seen[r * SHUT.w + c] === "1") seen.push({ c, r });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(b.c0).toBe(Math.max(0, Math.min(...seen.map((t) => t.c)) - 1));
+    expect(b.c1).toBe(Math.min(SHUT.w - 1, Math.max(...seen.map((t) => t.c)) + 1));
+    expect(b.r0).toBe(Math.max(0, Math.min(...seen.map((t) => t.r)) - 1));
+    expect(b.r1).toBe(Math.min(SHUT.d - 1, Math.max(...seen.map((t) => t.r)) + 1));
+    // (Far smaller than the maze: what you've walked fills the map's box.)
+    expect((b.c1 - b.c0 + 1) * (b.r1 - b.r0 + 1)).toBeLessThan((SHUT.w * SHUT.d) / 4);
+  });
+  it("with the whole maze seen the box is the whole maze, and with nothing seen it's the tiles round you", () => {
+    expect(seenBox(WHOLE, "1".repeat(WHOLE.w * WHOLE.full), WHOLE.start)).toEqual({ c0: 0, r0: 0, c1: WHOLE.w - 1, r1: WHOLE.d - 1 });
+    expect(seenBox(WHOLE, "0".repeat(WHOLE.w * WHOLE.full), { c: 17, r: 40 })).toEqual({ c0: 16, r0: 39, c1: 18, r1: 41 });
+    expect(seenBox(WHOLE, "0".repeat(WHOLE.w * WHOLE.full), { c: 0, r: WHOLE.d - 1 })).toEqual({ c0: 0, r0: WHOLE.d - 2, c1: 1, r1: WHOLE.d - 1 });
+  });
+  it("a stretch seen from Holly to the door makes a tall, narrow box, not the whole maze's width", () => {
+    const seen = "0".repeat(WHOLE.w * WHOLE.full).split("");
+    const door = WHOLE.goal[0]!;
+    for (let r = HOLLY.r; r <= door.r; r++) for (let c = 16; c <= 18; c++) seen[r * WHOLE.w + c] = "1";
+    expect(seenBox(WHOLE, seen.join(""), door)).toEqual({ c0: 15, r0: HOLLY.r - 1, c1: 19, r1: door.r + 1 });
+  });
+  it("the map is drawn from its box, and still only when the run or the window changes", () => {
+    expect(map).toMatch(/const b = seenBox\(p, run\.seen, at\);/);
+    expect(map).toMatch(/Math\.min\(boxW \/ cols, boxH \/ rows\)/);
+    expect(map).not.toMatch(/requestAnimationFrame|setInterval/);
+    expect(map).toMatch(/\}, \[run\]\);/);
   });
 });

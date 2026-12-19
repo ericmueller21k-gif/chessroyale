@@ -23,6 +23,8 @@ async function fillWithin(page: Page, view: string) {
   const f = await page.evaluate(() => (window as any).__dungeonFill() as { tested: number; solid: number });
   expect(f.tested + f.solid, `${view}: the forest's overdraw (screens)`).toBeLessThan(2.8);
   expect(f.tested, `${view}: of it alpha-tested (screens)`).toBeLessThan(1.25);
+  // (The numbers go in the job's log, for the PR.)
+  console.log(`The last stretch's overdraw (${test.info().project.name}), ${view}: ${(f.tested + f.solid).toFixed(2)} screens, ${f.tested.toFixed(2)} of them alpha-tested`);
 }
 
 test("the maze's last stretch: not built until Holly is beaten, then walked north to the workshop's door", async ({ page }) => {
@@ -56,6 +58,34 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
     expect((await state(page)).you).toEqual({ c: 17, r });
   }
   await fillWithin(page, "the workshop in view");
+
+  // The big map is cropped to what you've seen (the director, Dec 19): with only the stretch's tiles seen it shows them alone, tall and
+  // narrow, inside the screen, and not the whole maze's 21 by 48 tiles.
+  await page.evaluate(() => {
+    const run = JSON.parse(localStorage.getItem("hunchess.tokenMaze.holiday.v1")!);
+    const seen = "0".repeat(21 * 48).split("");
+    for (let r = 25; r <= 42; r++) for (let c = 16; c <= 18; c++) seen[r * 21 + c] = "1";
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify({ ...run, seen: seen.join("") }));
+  });
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  expect((await state(page)).you).toEqual({ c: 17, r: 42 });
+  await page.getByRole("button", { name: "Open the map" }).click();
+  const big = page.getByTestId("dt-bigmap");
+  await expect(big).toBeVisible();
+  const cut = ((await big.getAttribute("data-box")) ?? "").split(",").map(Number);
+  // (The tiles round where you stand are always seen, so the box reaches a few rows north of you; never the maze's full width.)
+  expect(cut[0]).toBeGreaterThanOrEqual(12);
+  expect(cut[2]).toBeLessThanOrEqual(20);
+  expect(cut[1]).toBe(24);
+  expect(cut[3]).toBeGreaterThanOrEqual(43);
+  const vp = page.viewportSize()!;
+  const box = (await big.boundingBox())!;
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box)).toBe(true);
+  // (Cropped, each tile is far bigger than the whole maze's would be: over 16 px a tile, where 48 rows would leave about 12.)
+  expect(box.height / (cut[3]! - cut[1]! + 1)).toBeGreaterThan(16);
+  await page.getByRole("dialog", { name: "Map of the maze" }).getByRole("button", { name: "Close" }).click();
+  await expect(big).toBeHidden();
   await move(page, "rook", 17, 45);
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "done");
   await expect(page.getByRole("dialog", { name: "The end of the dungeon" })).toBeVisible();
