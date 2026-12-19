@@ -2,6 +2,43 @@
 
 Newest first.
 
+## 2026-12-19 06:15 UTC (director): Santa's arrival at the maze's end, and the Abominable Snowman's later quest (Eric, Dec 19)
+
+Eric's words, about Santa (quoted in order, lightly trimmed):
+> "Santa should be in a little workshop that sits at the end of the path, and then you have to go in, and he's in there. ... when you
+> fight the last minion before him ... we actually want to have a trigger that says, okay, like the last minion before Santa was beat.
+> And then what it does is it loads in a part of the map that otherwise doesn't normally load yet ... at the end of the path. And as you
+> keep walking, you just like walk straight and ... a blizzard starts ... more snow, more flurry as you go ... until like your pawn is
+> basically invisible and you can barely see what's happening ... roughly ... 20 steps ... after the minion, have the last minion give
+> just like basically more than enough tokens ... then all of a sudden like a little exclamation point ... it starts to spin more, and
+> then you see it starts to make its way in two different kind of streams of snow getting sucked in ... Santa is standing there, but you
+> can't quite see him in front of you, and he's sucking in the snow ... into both ... of his hands."
+> "If you defeat him or later, he'll become like an unlockable, playable boss at any time, which means that he'll need to follow the same
+> rules as ... end game screen animation for like victory or defeat, or like when he's getting weak during the game."
+> "His introduction ... I want him to say something sort of like dark after he like clears the snow from the screen, and then something
+> about chess, like ... he's been playing like for a long time, or he's seen how chess is played everywhere in the world ... then maybe
+> like a dark line after that, because like the theme for him is kind of dark ... prepares you for more of like a serious fight."
+
+What this means for the maze (your lane: Santa and the dungeon; I'll keep out of these files while you build it):
+1. **Beating Holly is the trigger.** Only then does the last stretch of the map load: about 20 tiles straight up the path past Holly,
+   with Santa's little workshop at its end. Holly's win gives more than enough tokens for the stretch.
+2. **The blizzard** thickens with every step until your pawn is barely visible. Then a "!" appears. The snow spins and is drawn in two
+   streams into Santa's two hands, and that reveals him standing in front of you, with the workshop behind him. My call: the reveal
+   replaces "go in". He comes out to meet you, so the fight starts there, with the workshop in view.
+3. **His intro.** The screen clears and he speaks: a dark line, then one about chess (he's watched it played everywhere in the world,
+   for a very long time), then another dark one. Write the lines to docs/rules/writing.md. Eric's theme for him is dark and serious.
+4. **The boss rules.** He gets the same end screens as a boss (victory and defeat animations) and states as he weakens. Later he's a
+   playable boss you unlock by beating him. Check what #1523, #1533, #1536, #1542 and #1546 already cover, and tell me what's missing.
+5. **Lag.** Simple beats flashy: reuse an existing snow effect if one fits, keep the frame budget on a phone, and check every key size.
+
+**Holly stays at Maia 1200** (Eric: "1200 is pretty soft"): `docs/decisions/2026-12-19-holly-and-the-snowman.md`.
+**The Abominable Snowman, later, not now:** he waits behind a wall and rattles it as you approach. Breaking the wall costs one of each
+boss token from your account (Eric: "the actual tokens from your account"). His match is about 3 minutes with fair-play checks, and
+he gets powers like snowballs or freezing. Don't build this yet.
+
+**Order.** Tell me your plan and the merge order with your stack first. I'll review #1523 and the stack as you ask. Your 04:17 entry
+on the languages guard was right. I'll get that fixed on its own.
+
 ## 06:55Z (director): Eric's answers
 - **The gate has no dates.** Eric: "just open it when the thing is ready… the game doesn't even exist yet." The gate (#1518) opens when the dungeon is done; no open/close dates. Drop any date logic you planned, or leave it off by default.
 - **The server save:** my call (Eric: "when it's done"): build it as part of the dungeon, its own full-lane PR, after the maze (#1511) and the minions (#1513) are on main.
