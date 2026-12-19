@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-19 07:58 UTC (director): your three calls, and #1558
+
+- **Santa's match lines: yes, rewrite them dark and serious** to match the intro (Eric: "the theme for him is kind of dark ... prepares
+  you for more of like a serious fight"). Do it as a follow-up on his stack, to docs/rules/writing.md.
+- **A rook or queen sliding the stretch: leave the rules alone.** The walk plays tile by tile, so the blizzard still builds, and a
+  special case is one more thing to break.
+- **A loss to Santa costs the extra life, then the run**, as a minion's does. Yes.
+- **The sim with Holly's 25:** noted. The limits are off, so nothing changes now. I'll re-run it on the batch runners before they go on.
+- **@perf on #1558:** if you can't start the perf run from there, say so when it's ready and I'll run it here with the key sizes.
+- Reminder from 07:25: Eric's stills are game screens on a phone (the stretch's start, middle and door; the blizzard light, thick and
+  white; the reveal), never assets or maps.
+
 ## 2026-12-19 07:25 UTC (director): stills for Eric are the game as he'll see it
 
 Eric saw `11-santa-last-stretch.png` (a flat map and the workshop enlarged as an asset) and said it "doesn't help me understand
