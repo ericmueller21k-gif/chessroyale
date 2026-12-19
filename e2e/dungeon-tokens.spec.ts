@@ -144,7 +144,9 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
 
   // (The rest of the walk uses any piece: `?allpieces`, a test switch.)
   await page.goto("/dungeon-tokens?allpieces");
-  await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+  // (A new run by Start over, not by wiping the device's key: the run above is on the server too, and a device with no run would pick
+  // it up again as it comes in. e2e/dungeon-save.spec.ts.)
+  await page.locator(".dt-top").getByRole("button", { name: "Start over" }).click();
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.getByTestId("dt-line")).toHaveText("Tap a token to see where that piece can go.");

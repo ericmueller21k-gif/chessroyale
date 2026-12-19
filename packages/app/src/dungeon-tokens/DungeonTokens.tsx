@@ -14,7 +14,8 @@ import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, placeOf, reachable, same, sightOf, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
+import { bossOf, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
+import { deviceStamp, dungeonSave, hasDeviceRun, stampDevice, takeServer } from "./server-save.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -128,14 +129,25 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
   const place = useRef<Place>(null as unknown as Place);
   if (!place.current || place.current.maze !== maze) place.current = placeOf(maze);
   const P = place.current;
+  // (This device's copy as you came in, before anything here writes it: what the server's copy is weighed against. server-save.ts.)
+  const cameWith = useRef<{ has: boolean; savedAt: number | null } | null>(null);
+  cameWith.current ??= { has: hasDeviceRun(P), savedAt: deviceStamp(P) };
   const [run, setRunState] = useState<Run>(() => loadRun(P, testSeed()));
   const [told, setTold] = useState(rollTold);
   const runRef = useRef(run);
+  const sync = useRef<ReturnType<typeof dungeonSave> | null>(null);
+  sync.current ??= dungeonSave(P);
+  /** The run changed this visit (a move, a result, a new run): the server's copy is never taken from then on. */
+  const played = useRef(false);
   const setRun = (r: Run) => {
     runRef.current = r;
     saveRun(P, r);
+    stampDevice(P);
+    played.current = true;
     setRunState(r);
   };
+  /** A checkpoint: the run goes to the server (never on a move: server-save.ts). */
+  const checkpoint = () => sync.current!.checkpoint(runRef.current);
   const [stage, setStageState] = useState<Stage>(() => (run.fight ? "fight" : run.done ? "done" : "idle"));
   const stageRef = useRef(stage);
   const setStage = (s: Stage) => {
@@ -216,6 +228,9 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     // (The present opens; the move is done: a new piece is lit, or the one you picked up; stuck, it's rolled again for free: state.ts `land`.)
     const { run: next, prize, done, rerolls, broke } = land(r, P, back);
     setRun(next);
+    // (A checkpoint for the server's copy: a present opened, a piece picked up, the end, or a run that started over for want of tokens.
+    // server-save.ts.)
+    if (prize || done || got.length || broke) checkpoint();
     if (broke) {
       // (No tokens left, with `DUNGEON_TOKENS.outOfTokens` "over": the run starts over.)
       cam.current = { x: next.at.c, y: next.at.r };
@@ -253,12 +268,44 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     if (result.won) {
       setNote(`You beat ${name}. Keep going!`);
       landed(next, f.from);
+      checkpoint();
       return;
     }
     setRun(next);
+    checkpoint();
     setStage("idle");
     setNote(over ? `${name} won again, so your run starts over from the beginning.` : `${name} won this time. That cost your extra life. You're back where your move started, with your token back.`);
   }, [result?.n]);
+
+  // The server's copy, asked for once as you come in: taken only when it's newer and you haven't played yet this visit, so the run is
+  // never swapped under you. Leaving (this screen closing, or the page) sends the run as it stands. server-save.ts.
+  useEffect(() => {
+    let alive = true;
+    void sync.current!.fetch().then((server) => {
+      const s = stageRef.current;
+      // (Nor once a waiting fight has started again under its wipe (the maze's playtest, Dec 19): its result must find its own run.)
+      if (!alive || played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done") || !takeServer(cameWith.current!, server)) return;
+      const r = runFrom(P, server!.run);
+      if (!r) return;
+      runRef.current = r;
+      saveRun(P, r);
+      stampDevice(P, server!.savedAt!);
+      setRunState(r);
+      // (The camera's object is the scene's too: moved in place.)
+      cam.current.x = r.at.c;
+      cam.current.y = r.at.r;
+      setPicked(null);
+      setStage(r.done ? "done" : "idle");
+      setNote("We picked up your saved run.");
+    });
+    const leave = () => sync.current!.leave(runRef.current);
+    addEventListener("pagehide", leave);
+    return () => {
+      alive = false;
+      removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
 
   // The dungeon's walking music (Eric, Dec 19; the maze's `music`, themes.json's `dungeon-holiday`): it loops while the maze is up, as a
   // room's theme does, and fades out as you leave. Into a minion's fight that names it (Eric: "keep the music running for the dungeon
@@ -544,6 +591,7 @@ export function TokenMaze({ maze, result, onFight, onLeave }: TokenMazeProps) {
     clearRun(P);
     const r = newRun(P, testSeed());
     setRun(r);
+    checkpoint();
     cam.current = { x: r.at.c, y: r.at.r };
     setPicked(null);
     setNote(null);

@@ -25,6 +25,7 @@ import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
+import { dungeonResponse } from "./dungeon.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
@@ -361,6 +362,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     !path.startsWith("/api/xp") &&
     path !== "/api/quests" &&
     !path.startsWith("/api/quests/") &&
+    path !== "/api/dungeon/run" &&
     path !== "/api/tower" &&
     // (A Battle Tower party's own routes, /api/tower/party… and the open parties' /api/tower/parties, are the Worker's: index.ts.)
     (!path.startsWith("/api/tower/") || path.startsWith("/api/tower/party") || path === "/api/tower/parties")
@@ -1355,6 +1357,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       now,
     );
     if (tower) return tower;
+  }
+
+  // The Holiday Dungeon's saving (Dec 18; dungeon.ts): GET /api/dungeon/run?dungeon=<id>, POST /api/dungeon/run. Progress only, written
+  // at the device's checkpoints; nothing that pays, ranks or unlocks reads it.
+  if (path === "/api/dungeon/run") {
+    const dungeon = await dungeonResponse(request, sql, current.id, now);
+    if (dungeon) return dungeon;
   }
 
   // POST /api/results: a solo match's result, from the browser. Its XP (Nov 9) is the server's: the time between the game's start

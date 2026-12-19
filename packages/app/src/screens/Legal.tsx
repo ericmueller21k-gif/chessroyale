@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 16, 2026";
+export const UPDATED = "December 18, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -223,6 +223,12 @@ export function Privacy() {
         what={<p>Your climbs and whether each one is a solo or a squad climb, your best solo and squad floors, the bosses you've unlocked, and whether you turned off the heads-up about squad climbs. A party's climb names the players who climbed it with you. Your tickets and each time you earned or spent them, the item you carry, and how many floors the seal's shop has changed its items for.</p>}
         why="so you can carry on a climb on any device and keep what you've unlocked and earned."
         kept="a climb until you start your next one, and the rest until you delete your account, which also takes your name off other players' copies of a party's climb."
+      />
+      <Item
+        title="The Holiday Dungeon"
+        what={<p>How far you've got in the dungeon: where you stand, the minions you've beaten, your tokens and extra life, the presents you've opened and the part of the map you've seen.</p>}
+        why="so you can carry on in the dungeon on any device."
+        kept="until you delete your account."
       />
       <Item
         title="Chat"
