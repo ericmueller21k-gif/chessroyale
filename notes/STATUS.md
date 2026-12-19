@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 18:51Z
+ERIC: no way into the dungeon from the site. Gate helper session_01JuCWRtXX2595GrknC17VyE (Opus high; brief dungeon-gate-land.md; on claude/dungeon-gate-enter = #1534 stacked on #1518): merge main, gate open for admins without ?dungeon=1 (players: dates, still empty), whole path, key-size sheet. Then retarget/close #1518 into #1534 and merge.
+
 ## 2026-12-19 18:33Z
 #1569 review (session_01JuCWRtfmbiQydT3gM4CNgP, archived): no blocker. SF1 PR body guard line rewritten against main; SF2 odds call in the decision note (ad0291fcc, docs + a test name only; no delta review needed). Nits left: 3 free boards need an account loaded (locker); 4 equipped 'board' row kept after a trade; 5 guest sees the dungeon line; 6 done. CI on ad0291fcc (full-e2e).
 
