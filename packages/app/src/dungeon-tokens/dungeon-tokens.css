@@ -15,6 +15,98 @@
   height: 100%;
   display: block;
 }
+/* The blizzard's veil on the last stretch: a white layer over the world and under everything you tap, whitened a step at a time as
+   you walk north (DungeonTokens.tsx `blow`). Only its opacity ever changes, so the compositor fades it. */
+.dt-storm {
+  position: absolute;
+  inset: 0;
+  background: #eef3f8;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s linear;
+  will-change: opacity;
+}
+/* The boss's "!" as you reach him (DungeonTokens.tsx `placeBang`): the minions' gold round with its dark mark (art.ts `paintBang`),
+   here an element over the veil above so the blizzard's white doesn't wash it out. Its foot stands on the point the script gives
+   it by `transform`; the round inside bobs by `translate` alone. */
+.dt-bang {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.dt-bang[hidden] {
+  display: none;
+}
+.dt-bang span {
+  position: absolute;
+  left: -15px;
+  top: -30px;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 2px solid #3a2a10;
+  border-radius: 50%;
+  background: #ffd84a;
+  color: #3a2a10;
+  font: 900 20px/26px system-ui, sans-serif;
+  text-align: center;
+  animation: dt-bang-bob 0.28s ease-in-out infinite alternate;
+}
+@keyframes dt-bang-bob {
+  to {
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-bang span {
+    animation: none;
+  }
+}
+/* The boss's line as he speaks before his fight (DungeonTokens.tsx, stage "intro"): a bubble over his head, its tail down to him. A new
+   line is a new bubble (keyed), fading in by its opacity alone. A tap on it moves on. */
+.dt-say {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  transform: translate(-50%, calc(-100% - 12px));
+  width: max-content;
+  max-width: min(290px, calc(100% - 24px));
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: #fdfdfb;
+  color: #1c1f29;
+  font: 600 15px/20px system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 6px 18px rgba(12, 16, 24, 0.35);
+  cursor: pointer;
+  animation: dt-say-in 0.22s ease-out both;
+}
+.dt-say::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 0 0 4px 0;
+}
+@keyframes dt-say-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-say {
+    animation: none;
+  }
+}
 .dt-refused {
   padding: 24px;
   text-align: center;
@@ -182,6 +274,16 @@
   color: var(--muted);
   line-height: 1.35;
 }
+/* The end card's line about the prize: every line it can say stacked in one cell, only the answer seen, so the card never grows. */
+.dt-card .dt-prize {
+  display: grid;
+}
+.dt-prize > * {
+  grid-area: 1 / 1;
+}
+.dt-prize-room {
+  visibility: hidden;
+}
 .dt-go {
   min-height: 44px;
   min-width: 140px;
@@ -212,18 +314,20 @@
   opacity: 0.6;
 }
 /* The minimap: one canvas pixel a tile, shown bigger with each pixel kept square (its fog of war is plain squares), in a window framed
-   on you (the canvas moved inside it after a move). */
+   on you (the canvas moved inside it after a move). A button: a tap opens the big map (Dec 19). */
 .dt-map {
   --dt-map-px: 10px;
   position: absolute;
   right: 8px;
   top: calc(112px + env(safe-area-inset-top, 0px));
   overflow: hidden;
+  padding: 0;
   border: 2px solid rgba(255, 255, 255, 0.85);
   border-radius: 6px;
   background: #1b2230;
   box-shadow: var(--shadow);
-  pointer-events: none;
+  cursor: pointer;
+  box-sizing: content-box;
 }
 .dt-map canvas {
   display: block;
@@ -236,6 +340,105 @@
   }
 }
 
+/* The big map (Dec 19, BigMap.tsx): the whole maze you've seen over everything, a tap anywhere closes it. The head, the map fitted to the
+   room left, and its key. */
+.dt-bigmap {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  background: rgba(12, 16, 24, 0.94);
+  color: #fff;
+  cursor: pointer;
+}
+.dt-bigmap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+.dt-bigmap-title {
+  font-weight: 800;
+  font-size: 18px;
+}
+.dt-bigmap-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dt-bigmap-area canvas {
+  display: block;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.dt-bigmap-key {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 600 13px/20px system-ui, sans-serif;
+}
+.dt-bigmap-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dt-k {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+}
+.dt-k-you {
+  border-radius: 50%;
+  background: #22e0ff;
+  border: 2px solid #fff;
+}
+.dt-k-trail {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f7fe8;
+  box-shadow: 0 0 0 3px #f3e6cc;
+  margin: 0 2px;
+}
+.dt-k-minion {
+  border-radius: 50%;
+  background: #b03030;
+}
+.dt-k-beaten {
+  border-radius: 50%;
+  background: #7d828c;
+}
+.dt-k-present {
+  background: #e0483c;
+}
+.dt-k-opened {
+  border: 2px solid #e0483c;
+}
+.dt-k-pickup {
+  width: 10px;
+  height: 10px;
+  margin: 0 1px;
+  background: #b56cff;
+  transform: rotate(45deg);
+}
+/* The lit piece (the roll, Dec 19): a pale ring, and its picture pops each time it's lit (count-pop, styles.css: the votes' bump). */
+.dt-token.dt-rolled:not(:disabled) {
+  border-color: #fff;
+}
+.dt-token.dt-rolled .dt-piece {
+  animation: count-pop 240ms ease-out;
+}
 /* Back from a minion's fight: black over the maze until its first frame is drawn, then it fades off (Eric, Dec 19: nothing flashes
    between screens). Over everything, taking every tap while it shows. */
 .dt-cover {

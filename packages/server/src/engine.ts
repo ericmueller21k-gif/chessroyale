@@ -44,8 +44,13 @@ let tableReady = false;
  * are, and they can't starve those (the review of #1194, M1). Squads' checks of one party's word ("squads": a lone party's samples and
  * spot checks, squads-do.ts squadsPool) have their own slice too, on their own row ("<day>:squads", squadsCap), never the audits' and
  * never the day's: a day of lone Squads lobbies can't starve 50 v 50's audits, nor the audits these (the outside review of Dec 17).
+ * A refereed match's ("referee": Santa's at the end of the Holiday Dungeon, lobby.ts; docs/areas/santa-match.md) are his moves,
+ * the scores of the player's turns and his Sleigh Ride's pick (about 54 positions a ride: bosses/santa-ride.ts), the whole match on
+ * the server: never refused either, since a refusal mid-match would end it with
+ * no result, and never the day's budget (Eric, Dec 18: "we can worry about the costs later"); each position is counted on its own row
+ * ("<day>:referee"), so the cost can be read and a cap put here when Eric wants one.
  */
-export type EnginePool = "match" | "solo" | "recluse" | "audit" | "squads";
+export type EnginePool = "match" | "solo" | "recluse" | "audit" | "squads" | "referee";
 
 /** Solo's share of a day's `cap`: ENGINE_SERVER.soloDailySearches, and never more than `soloShare` of it (a lowered cap, staging). */
 export const soloCap = (cap: number): number => Math.min(ENGINE_SERVER.soloDailySearches, Math.floor(cap * ENGINE_SERVER.soloShare));
@@ -73,15 +78,15 @@ async function bump(env: EngineEnv, key: string): Promise<number | null> {
 /**
  * Counts one search against today's budget (and solo's share); false once it's spent, null if counting fails (no search either: a
  * failure, never read as a spent budget; the delta review of #1194, N2). His ("recluse"): on his own row only, and always true (never
- * refused, even if counting fails). The judges' checks ("audit"): on their own row only, within checksCap. Squads' checks ("squads"): on
+ * refused, even if counting fails); a refereed match's ("referee") the same, on its own row. The judges' checks ("audit"): on their own row only, within checksCap. Squads' checks ("squads"): on
  * their own row only, within squadsCap. Every other search within the rest of the day's budget.
  */
 async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<boolean | null> {
   if (!env.DB) return true;
   try {
     const day = today();
-    if (pool === "recluse") {
-      await bump(env, `${day}:recluse`);
+    if (pool === "recluse" || pool === "referee") {
+      await bump(env, `${day}:${pool}`);
       return true;
     }
     const cap = Number(env.ENGINE_DAILY_SEARCHES ?? 3000);
@@ -90,7 +95,7 @@ async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<b
     if (pool === "solo" && ((await bump(env, `${day}:solo`)) ?? Infinity) > soloCap(cap)) return false;
     return ((await bump(env, day)) ?? 0) <= cap - checksCap(cap) - squadsCap(cap);
   } catch {
-    return pool === "recluse" ? true : null;
+    return pool === "recluse" || pool === "referee" ? true : null;
   }
 }
 
@@ -189,13 +194,15 @@ export async function containerScore(
 export async function engineHealth(
   env: EngineEnv,
   now: number,
-): Promise<{ on: boolean; searches: number; cap: number; lastOk: number | null; lastFail: { at: number; why: string } | null; recluse: { searches: number; noResults: number; noResultsYesterday: number } }> {
+): Promise<{ on: boolean; searches: number; cap: number; lastOk: number | null; lastFail: { at: number; why: string } | null; recluse: { searches: number; noResults: number; noResultsYesterday: number }; referee: { searches: number } }> {
   const day = new Date(now).toISOString().slice(0, 10);
   const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
   const read = async <T>(sql: string, ...params: unknown[]) => (env.DB ? await env.DB.prepare(sql).bind(...params).first<T>().catch(() => null) : null);
   const used = await read<{ searches: number }>("SELECT SUM(searches) AS searches FROM engine_usage WHERE day IN (?, ?, ?)", day, `${day}:audit`, `${day}:squads`);
   const his = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${day}:recluse`);
   const none = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${day}:recluse-none`);
+  // (A refereed match's searches, Santa's since Dec 18: their own row, outside the budget as his.)
+  const referee = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${day}:referee`);
   const noneBefore = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${yesterday}:recluse-none`);
   const ok = await read<{ value: string }>("SELECT value FROM meta WHERE key = 'engine.ok'");
   const fail = await read<{ value: string }>("SELECT value FROM meta WHERE key = 'engine.fail'");
@@ -212,6 +219,7 @@ export async function engineHealth(
     lastOk: ok ? Number(ok.value) : null,
     lastFail,
     recluse: { searches: his?.searches ?? 0, noResults: none?.searches ?? 0, noResultsYesterday: noneBefore?.searches ?? 0 },
+    referee: { searches: referee?.searches ?? 0 },
   };
 }
 
@@ -296,8 +304,8 @@ export async function serverAllMovesAt(
   if (!legal.length) return null;
   if (!o.uncounted) {
     // (His: the groups go at once, the count beside them: a slow or hung D1 never holds up his move. The others: the budget decides.)
-    if (o.pool === "recluse") {
-      const counting = takeBudget(env, "recluse");
+    if (o.pool === "recluse" || o.pool === "referee") {
+      const counting = takeBudget(env, o.pool);
       if (o.background) o.background(counting);
       else void counting.catch(() => undefined);
     } else if (!(await takeBudget(env, o.pool))) return null;

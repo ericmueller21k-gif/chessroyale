@@ -1,33 +1,63 @@
 /**
  * The Holiday Dungeon's maze (Eric, Dec 18: "rebuild the map with more obstacles and more dead ends ... it's a maze, the wrong direction
  * can fuck you over"). One file: change a row to change the maze. North is the top row. The legend (rules.ts `MazeData`): `#` woods,
- * `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden present, a capital letter a minion.
+ * `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden present, `n` `x` `r` `q` a knight, bishop, rook
+ * or queen to pick up, `w` Santa's workshop, a capital letter a minion (`C` Santa, the boss). The six pieces to pick up (Dec 19) stand on side paths and near
+ * dead ends.
+ *
+ * The last stretch (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa was
+ * beat ... it loads in a part of the map that otherwise doesn't normally load yet"): the 17 northmost rows (`last`), which the screen
+ * builds only once Holly is beaten. From Holly the path runs straight north, 20 tiles, to the goal at the workshop's door. Holly's win
+ * gives the pawn tokens for the walk and more (`gives`). Where the path used to end, in the north-west, is a dead end with a present now.
+ *
+ * Santa (C, the maze's `boss`) stands in front of the door, looking down the path. He sees two tiles, so your walk north stops 17 tiles
+ * past Holly with him two tiles ahead, where the blizzard is at its thickest; his arrival plays there, he says his lines and his fight
+ * starts (DungeonTokens.tsx). Beating him ends the run. He plays at Maia 1800, as his refereed match does (core's `SANTA_MATCH`).
  *
  * The way to the goal passes all four minions (J, T, P, H): nothing walks around them (test: dungeon-tokens.test.ts). The golden present
  * sits in the west pocket behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this boss always run 1800 or higher"). Each
  * minion's `sheet` is its kind's roster id: its art in the maze and the boss its fight is played against (state.ts `bossOf`).
  */
+import { SANTA_ARRIVAL, SANTA_ARRIVAL_NOTES } from "../dungeon/holiday/santa-lines.ts";
 import type { MazeData } from "./rules.ts";
 
 export const HOLIDAY_MAZE: MazeData = {
   id: "holiday",
   music: "dungeon-holiday",
+  last: { after: "holly", rows: 17 },
   rows: [
     "#####################",
-    "#########GG##p#######",
-    "#########..##.#######",
+    "################www##",
+    "#################G###",
+    "#################C###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#################.###",
+    "#########..##p###.###",
+    "#########..##.###.###",
     "#########.........###",
     "#########...iii...###",
     "#################H###",
     "#######p#####p###.###",
     "#######.#####.###.###",
-    "#######.#####.###.###",
+    "#######n#####x###.###",
     "###........f....P.###",
     "###..b............###",
     "###T#################",
     "###.#################",
     "###.######.##########",
-    "###.######.##########",
+    "###.######q##########",
     "###.######.##########",
     "###...f....iiiii..###",
     "#.......f.........###",
@@ -35,12 +65,12 @@ export const HOLIDAY_MAZE: MazeData = {
     "#A###############.p##",
     "#.#p#############..##",
     "#.#.#############..##",
-    "#g#.#############..##",
-    "###.........b......##",
+    "#g#x#############..##",
+    "###.........b.n....##",
     "###......b.........##",
     "#####.####.###.######",
     "#####.####.###.######",
-    "#####.####.###.######",
+    "#####r####.###.######",
     "#####.####.###.######",
     "#####p####S###.######",
     "#####################",
@@ -49,7 +79,8 @@ export const HOLIDAY_MAZE: MazeData = {
     J: { id: "jingle", name: "Jingle", facing: "S", sight: 3, across: [0, 1], maia: 600, sheet: "gingerbread-man" },
     T: { id: "tinsel", name: "Tinsel", facing: "S", sight: 3, across: [0], maia: 700, sheet: "little-snowman" },
     P: { id: "sprout", name: "Sprout", facing: "W", sight: 3, across: [0, -1], maia: 900, sheet: "little-reindeer" },
-    H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1200, sheet: "gingerbread-man" },
+    H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1200, sheet: "gingerbread-man", gives: { pawn: 25 } },
+    C: { id: "santa", name: "Santa Claus", facing: "S", sight: 2, across: [0], maia: 1800, sheet: "santa", theme: "santa", boss: true, intro: SANTA_ARRIVAL, notes: SANTA_ARRIVAL_NOTES },
     A: { id: "abominable-snowman", name: "The Abominable Snowman", facing: "N", sight: 2, across: [0], maia: 1800, sheet: "abominable-snowman", side: true },
   },
 };

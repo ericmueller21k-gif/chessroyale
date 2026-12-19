@@ -29,7 +29,7 @@ vi.mock("../src/engine.ts", () => ({
   serverRecheck: async () => null,
   serverScoreAt: async () => null,
   warmEngine: async () => false,
-  engineHealth: async () => ({ on: false, searches: 0, cap: 0, lastOk: null, lastFail: null, recluse: { searches: 0, noResults: 0, noResultsYesterday: 0 } }),
+  engineHealth: async () => ({ on: false, searches: 0, cap: 0, lastOk: null, lastFail: null, recluse: { searches: 0, noResults: 0, noResultsYesterday: 0 }, referee: { searches: 0 } }),
 }));
 const { writeRecluseRow } = await import("../src/lobby-do.ts");
 

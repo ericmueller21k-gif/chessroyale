@@ -14,6 +14,10 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 
 - `maze: MazeData` (`rules.ts`): a maze as data, one file each (`maze.ts` `HOLIDAY_MAZE`). Rows of characters, north first, and the
   minions by letter.
+- `onMeet?(ask: FightAsk): Promise<string | null>`: the boss has seen you, at his "!", well before his fight. The host may start
+  asking its server for his match there. A line back means there will be no fight: once the "!" has had its beat the maze calls
+  the meeting off (you're back where the move started, nothing lost) and says the line, before his lines. Null: go on. One call a
+  meeting; an answer to a meeting that's over (restarted, left, or its fight begun) is dropped.
 - `onFight(ask: FightAsk): void | Promise<void>`: a minion stopped you and walked up beside you (there's no card). `ask.minion` is the minion (`id`, `name`, `maia`, `sheet`, `side`);
   `ask.bossId` the roster boss to fight (the minion's own kind, see below) and `ask.maia` the Maia rating to play at (a side boss is raised to `DUNGEON_TOKENS.sideMaiaMin`);
   `ask.matchChallenges` is left for claude/match-challenges; `ask.theme` the music (see Music). The maze calls it under the bosses'
@@ -25,7 +29,7 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
   you back where the move started, token returned; a loss with no life left starts the run over.
 - `onLeave()`: the Back button.
 
-The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, a fight waiting) is kept on the device under
+The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
 `hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. Today App.tsx is the host:
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
 result's "Back to the dungeon" (also Leave and "again") hands `result` back. Back from a fight (a `result` for the fight waiting), the maze
@@ -51,12 +55,83 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
   present, a capital letter a minion. Dead ends hold a present, nothing, or a trap. The way to the goal passes all four minions and the
   golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
+  Holly stays at Maia 1200 (Eric, Dec 19). The Snowman's planned side quest (a wall he rattles, broken with one of each boss token from your account; a
+  3-minute match with his own powers and fair-play checks) is in `docs/decisions/2026-12-19-holly-and-the-snowman.md`.
+- **The last stretch** (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa
+  was beat ... it loads in a part of the map that otherwise doesn't normally load yet"; `maze.ts` `last`, `rules.ts` `MazeData.last`).
+  The maze's 17 northmost rows: from Holly the path runs straight north, 20 tiles, to the goal at the door of Santa's workshop (`w`
+  tiles, `Kind.Building`: one picture, `art.ts` `workshop`, standing where another goal has its big tree). `placeOf(maze, open)`: the
+  rules, the tests and the sim use the whole maze; the screen builds the place without those rows (`open` false) until Holly is beaten
+  (`lastOpen`), so nothing of the stretch is made or drawn before: no tile, no tree, no workshop, and the two maps are their old size.
+  Nothing walks round Holly, so leaving the rows out changes no rule (a unit test walks it). `r` counts from the south, so no tile's
+  coordinates change when it opens. The place opens as the maze mounts again after her fight (her won result still to be settled
+  counts, `winning`), under the black cover, so the world is built once and no frame pays for it. A run's `seen` and `trail` are sized
+  by the whole maze (`Place.full`) whichever place made it, and a run kept before the stretch existed loads with the new rows unseen
+  (`state.ts` `sized`). Holly's win gives 25 pawn tokens for the walk (`MinionDef.gives`, given once; an unlimited count stays
+  unlimited), and the line says so when it's counted. Where the path used to end, in the north-west, is a dead end with a present.
+  Santa himself, the blizzard and his fight come in the next steps (`docs/decisions/2026-12-19-dungeon-last-stretch.md`).
+- **The blizzard** on the last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your pawn
+  is basically invisible and you can barely see what's happening"). How hard it blows goes by the row your pawn is on (`rules.ts`
+  `stormAt`): 0 up to Holly, then a seventeenth more a row, to 1 on the tile where Santa's sight stops your walk. Three things follow it, each reused and each
+  written only when your row changes (`DungeonTokens.tsx` `blow`; a frame only compares the blow with the last one set):
+  the engine's own snowfall, made once with the world at the storm's 2,400 flakes, of which the calm's 500 show until it blows
+  (`Engine.snowShow`, one uniform; `TokenWorld.storm`); the engine's fog, drawn in round your pawn by the blow's square
+  (`setFog`: from 5 to 10 tiles out to -9 to 2.2, so at the end only the tiles next to you show, nothing two tiles off is drawn
+  and your pawn stands in mist); and a white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone:
+  `rules.ts` `veilAt`, 0.42 of it by the blow's square and the rest, to 0.85 at the end, by its tenth power, so only the last
+  row, where the walk stops, goes near white: on every row before it the veil is under 0.65, so the tiles you can move to, which
+  no fog touches, show at 35% or more). Nothing is made, built or
+  measured for it while the maze is up, and trees past the nearer fog aren't drawn, so the storm draws less forest, not more. The
+  place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's arrival ends it.
+- **Santa's arrival** (Eric, Dec 19: "all of a sudden like a little exclamation point ... two different kind of streams of snow
+  getting sucked in ... into both ... of his hands", then "something sort of like dark ... something about chess ... a dark line after
+  that"). Santa (`C` in `maze.ts`) is the maze's boss (`MinionDef.boss`): he stands in front of the workshop's door, at Maia 1800, and
+  sees two tiles down the path, so the stop rule ends your walk two tiles from him, where the blizzard is full. He never walks up.
+  His arrival plays where he stands (`DungeonTokens.tsx`, the `boss` animation in `sceneAt`): the minions' "!" over him in the
+  whiteout, his as an element of the page over the blizzard's veil (`.dt-bang`, `placeBang`, `TokenWorld.bossBangZ`), because a
+  "!" drawn in the world sat under the veil's white and was near invisible; then his arms go out and two streams of snow wind into his mittens while the blizzard eases off in sixteen steps, so he
+  and the workshop behind him show. He isn't drawn at all before the streams start (`Scene.minions[].show`; `world.ts` draws a minion's
+  "!" when it isn't shown, and nothing of him), and at full blow the fog ends nearer than his workshop stands, so the snow clearing is what
+  reveals both. The maze's line at the top says "Someone is standing in the snow ahead." until he has shown himself and "Santa
+  Claus has been waiting at the end of this path." while he speaks (`MinionDef.notes`, `SANTA_ARRIVAL_NOTES`; drafts for Eric).
+  After a pause he says his three lines (stage `intro`, a bubble over his head, each line for
+  `lineMs` or until a tap; `dungeon/holiday/santa-lines.ts` `SANTA_ARRIVAL`, drafts for Eric); and his fight starts through `onFight`
+  as any minion's does, under the bosses' wipe (`data-boss` "dungeon-boss"), against Santa himself to his own music. The host
+  makes that fight the server's refereed match when the server answers with one, and a boss battle on the device otherwise
+  ([santa-match.md](santa-match.md), "The token maze starts it"). Beating him
+  ends the run where you stand (`land`: done on the goal or with the boss beaten); a loss costs what a minion's does; a match the
+  server ends with no result, a fight that never reached its battle (`unmet`) and one the host never made (`say`, its reason)
+  all come back as `FightResult.none` and call the meeting off with nothing spent (`callOff`). The end card then says
+  where the Claus Crate is (`TokenMazeProps.prize`, asked once; `data-testid` "dt-prize") in room kept for it from the card's
+  first frame (`prizeLines`). Neither map
+  shows him and his sight isn't marked until he's beaten. The goal tile behind him is the door: nobody reaches it while he stands.
+  What it costs: two small baked pictures, loaded once with the stretch (`scripts/bake-dungeon-santa.ts`: `santa-maze.png`, his
+  figure's rows idle, draw and speak; `santa-swirl.png`, eight frames of one stream, drawn once a hand as two of the engine's labels,
+  the second mirrored). A frame of it is a few sums; no particle system, nothing made. Numbers: `DUNGEON_TOKENS.arrival`.
+  Decision: `docs/decisions/2026-12-19-dungeon-santa-arrival.md`.
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
   extra life (a heart, greyed once used). Tap
   a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
   need to look like they occupy the square"). Tap one: your figure walks there and the token is used. Tap the token again, or anywhere else, to
-  put it back. A token with no count or no tile shows greyed. The king is always free.
-- **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board)`: a pawn one tile up the screen or sideways, never down; a king
+  put it back. A token with no count or no tile shows greyed. The king is always free. The pawn's token stays picked after its move
+  (Eric, Dec 19), its new tiles glowing at once, while it has a tile to go to; a move a minion stops puts it back. Other tokens go back
+  after their move.
+- **The roll** (Eric, Dec 19: "You are randomly given only one special piece to choose from, pawns remain highlited"; `state.ts`
+  `rollAfter`): after every move, and at a run's start, one of knight, bishop, rook, queen or king is lit (`Run.roll`), drawn by
+  `DUNGEON_TOKENS.roll`'s weights (equal now) from `Run.seed` (mulberry32), whatever tokens you hold, or the piece you just picked up.
+  Only the pawn and the lit piece can be used (`usable`); the others show greyed in place, and the lit one has a white ring and pops as
+  it's lit. A won fight's move counts as a move; a lost one doesn't. If neither can move, it's rolled again for free (the line says so),
+  at most `rerollsMax` times, then the king. With `stuck: "held"` (off for now; it goes on with the limited start), a piece you hold a token for
+  that can move is lit instead, else the king, so an empty pawn count no longer means free king moves. The line explains the roll until
+  your first move on the device (`hunchess.tokenMaze.rollTold`).
+- **Pieces to pick up** (Eric, Dec 19; `maze.ts` `n` `x` `r` `q`, `Place.pickups`): a little piece on a tile, turning slowly (`world.ts`:
+  the tray's own pictures on one small page, a figure squashed by its cosine, a darker copy edge-on). Walked over at any step of a move
+  (`state.ts` `grab`): +1 token, and the next roll is that piece. Picked-up pieces are kept with the run (`Run.grabbed`) and leave the
+  world, the minimap and the big map.
+- **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board, last)`: a pawn one tile up the screen or sideways, never down,
+  or two in a straight line any of those ways but `last` (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just
+  move in"), both tiles open, so it jumps nothing; `last` is `Run.last`, the way your last move's last step went (`lastDirOf`: a diagonal's
+  or a knight's last step), set as a move lands or its fight is won, unchanged by a lost fight or a candy-cane trap; null at a run's start, two every way. A king
   one tile any way; a knight to the end of an L it can walk; a rook, bishop or queen slides until woods, a snowbank, a fence or a minion.
   `walkOf` is the walk, four ways only: a diagonal is a staircase (up first, across first where up is blocked), a knight its L (the long
   side first). A slider that stops on ice slides on until something stops it.
@@ -71,6 +146,10 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   "!", walks up beside you, and its fight starts (Eric, Dec 19: "no popup with an ok, they spot you and run up then the match loads"):
   the bosses' default transition (town/shops/intro.ts `startWipe`, the flash and the black bands; `data-boss="dungeon-minion"`, no sound
   cue) covers the screen and the match loads under it. The line says who spotted you and what a loss costs.
+- **A move's steps** (`state.ts`, shared by the screen and the balance sim): `startMove` spends the token and works out the walk up to a
+  minion's sight, `endWalk` picks up the pieces walked over and either leaves a fight waiting or stands you on the last tile, and `land`
+  opens the present there and lights the next piece. With `outOfTokens: "over"`, `land` starts the run over when no token is left (`broke`),
+  and the line says so.
 - **Presents** (`state.ts` `openPresent`) open when a move ends on them: tokens of a piece, or coal, a lost token, or a candy-cane trap
   (back two tiles along the way you came), by the weights in settings. The golden present shows "Inside is a boss crate." and grants
   nothing yet (the decision note says how it will).
@@ -81,6 +160,11 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   zoom. While a token is picked, the camera eases to frame its tiles (`TokenWorld.frame`, worked out once a pick): of the spots up to
   4 tiles sideways or 5 back, the one that shows the most glowing tiles inside the screen's safe box (clear of the line and the tray)
   and not behind a tree, you always seen, the nearest on a tie. A tap within 26 px of a glowing tile's middle takes it (`TAP_SLACK`).
+- **The big map** (`BigMap.tsx`, Eric, Dec 19: "tap mini map to see where you've already been"): the minimap is a button; a tap opens
+  the maze over the screen with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
+  as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
+  the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
+  under it takes a tap. One canvas, drawn as it opens and again only if the run or the window's size changes.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
   framed on you, stopping at the maze's edges (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
   within 4 of every tile you walk are revealed. It paints only after a move, and only the tiles that changed; never in the frame loop.
@@ -109,22 +193,40 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 ## Settings
 
 `DUNGEON_TOKENS` in `packages/core/src/settings.ts`: starting tokens (null is unlimited, every piece's default for now; the limited
-counts are the commented line beside it, one change to switch on), lives, the presents' weights, the side boss's
-lowest Maia, the walk's and the minion's timings, the stand-in boss, the camera (a phone's and a computer's), the fog, how deep the forest goes and the minimap's reveal. Each
+counts are the commented line beside it, the balance sim's 22/6/6/7/3, switched on together with `stuck: "held"` and
+`outOfTokens: "over"` once the maze pays the match challenges' rewards), lives, the presents' weights, the side boss's
+lowest Maia, the walk's and the minion's timings, the blizzard (`storm`), Santa's arrival (`arrival`), the stand-in boss, the camera (a phone's and a computer's), the fog, how deep the forest goes and the minimap's reveal. Each
 minion's Maia and sight are in the maze.
+
+## Balance
+
+`npm run sim:dungeon` (`packages/sim/src/dungeon/`, about 6 minutes on 4 cores) writes `reports/dungeon-balance.md`: the best line (an exact
+search with the roll as chance: about 23 tokens), then 1,000 runs per bot (careful, typical, careless, under the fog), rating and setting,
+through the game's own `startMove`, `endWalk`, `land`, `settle` and `rollAfter`. Only a fight's result (Elo against the minion's Maia) and the
+match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maze-balance.md](../decisions/2026-12-19-maze-balance.md).
 
 ## Tests
 
-- `packages/app/test/dungeon-tokens.test.ts`: every piece's tiles, the four-way walk (staircase, L, ice), the stop rule for every piece,
+- `packages/sim/test/dungeon.test.ts`: the best line's search on a corridor worked by hand (1.376 tokens), the Holiday maze's minions in
+  order, and the sim's runs going through the real rules (an empty tray, presents by the swept odds, a seed replays).
+- `packages/app/test/dungeon-tokens.test.ts`: a move's steps (`startMove`, `endWalk`, `land`; with `outOfTokens: "over"` an empty tray
+  starts over), `stuck: "held"`, every piece's tiles, the pawn's two-step (every way at the start, one tile the way you
+  last moved, never over woods, a fence or a minion, the stop rule and ice on the walk), a move's way, the trail and the last way kept
+  with the run (a won fight sets it, a lost one doesn't; an old save loads), the roll (a seed replays it, equal odds, only the pawn and the
+  lit piece usable, the free reroll and its cap), pieces picked up (mid-walk, once, +1, the next roll lit), the four-way walk (staircase, L, ice), the stop rule for every piece,
   the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens (unlimited by default;
   switched on, they count down), lives, presents.
-- `e2e/dungeon-tokens.spec.ts` (phone and computer): every token 44 px or more and the tray on screen, the queen's tiles up the
+- `e2e/dungeon-tokens.spec.ts` (phone and computer): the roll from `?seed=6` (the rook lit, then the knight after a move; only the pawn
+  and the lit piece enabled), then the walk with `?allpieces`: every token 44 px or more and the tray on screen, the queen's tiles up the
   corridor all on screen above the tray and at least 10 px apart, tokens glow, a tap walks you
   (the token stays ∞), the minimap paints once a move,
+  the pawn's two-step (two from the start; one east after the rook moved east), the little knight at (14, 7) picked up (lit next), the
+  pawn staying picked through two moves, the big
+  map (on screen, Close 44 px, drawn once, a tap closes it and picks nothing, the minimap unmoved, the trail's count),
   Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back. Since Dec 19 it also
   checks that a lit tile's middle and a point near its corner both turn gold, that your plain pawn hops mid-step at the town's size, that
   the maze's theme is carried through Jingle's fight and back with no restart (the music log), and, on `?ride=riding-chirp`, that the
-  ride's move frames cycle as you walk up the path, seen from behind. Jingle's fight starts with no card under the wipe, and every frame
+  ride's move frames cycle as you walk up the path, seen from behind (with `?allpieces`, so the rook can be used). Jingle's fight starts with no card under the wipe, and every frame
   into the fight and back into the maze is sampled (`watchFrames`, `noFlash`): each must show the drawn maze, the battle's board, its
   result or the cover over them, never home or an empty page. With the old order (the maze closed before the battle was set) it fails
   on home frames.
@@ -134,11 +236,24 @@ minion's Maia and sight are in the maze.
   part: the frame rate at 2x pixels against the same maze with no trees (`?notrees`), over 0.4 (main: 0.23; since: 0.55).
 - `packages/app/test/music.test.ts`, "the token maze": the room's theme held, carried by a battle that names it, handed back and taken up
   with no restart; a fight with its own theme takes over; a theme nobody takes fades out after `carryWaitMs`.
+- `packages/app/test/dungeon-santa-arrival.test.ts`: Santa in the maze (the one boss, in front of the door; his sight stops a walk two
+  tiles off, 17 past Holly, where the blizzard is full; nothing walks round him), his fight's result (a win ends the run, a loss costs
+  a life), his two baked pictures against the sprite and the bake, his hands on his mittens, how the world and the screen draw him
+  (made once; a frame makes nothing), the arrival's timing and his three lines.
+- `e2e/dungeon-santa-arrival.spec.ts` (phone and computer): the walk stops at (17, 42) with every flake showing, the "!" (over the veil at full strength, over his tile, in every frame of it), his arms out
+  and the streams, the blizzard down as he speaks, his three lines in a bubble on screen (a tap and the clock both move on; the
+  arrival is watched once a frame from inside the page, and tapped there, since the checks' machine draws the blizzard slowly), the
+  boss's wipe into the match against Santa in the lobby the server made for it, and a resigned fight putting you back with the
+  extra life spent.
+- `packages/app/test/dungeon-santa-fight.test.ts`: his fight from the maze (see [santa-match.md](santa-match.md), "Tests").
+- Stills of the stretch, the blizzard and the arrival as a player sees them: `node scripts/stills-dungeon-arrival.mjs` against a
+  local build (it needs a browser; eight whole screens on a phone, and a computer with `sizes=phone,computer`).
 - `packages/app/test/dungeon-minion-sheets.test.ts`: each baked sheet is its minion's drawing today (a changed sprite fails until
   the bake is run again), every kind in the maze but the side boss has its own sheet, the frame clock, and which boss each minion fights.
-- Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, and `cam`), `__dungeonTile(c, r)`, `__dungeonMap()` (paints,
+- Hooks: `__dungeonTokens()` (with `aim`, where the camera frames a pick, `cam`, `trail`, the tiles walked, and `last`), the big map's
+  canvas `data-draws`, `__dungeonTile(c, r)`, `__dungeonMap()` (paints,
   tiles), `__dungeonFrames()`, `__dungeonFill()` (the forest's overdraw, the draw calls and triangles). `?notrees`: the maze with no
-  forest (a test switch).
+  forest; `?seed=<n>`: a new run's rolls from seed n; `?allpieces`: every piece usable whatever the roll (test switches).
 
 ## Lessons
 

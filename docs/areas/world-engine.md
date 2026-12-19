@@ -285,7 +285,8 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   see-through pixels blended.
 - **figures**: sprites that move (players, bots, bosses). The game sets where each stands and which picture it shows, each frame.
 - **lights**: the hour's light and fog; lit windows and lamps at dusk and night.
-- **weather**: snow, one GPU particle system.
+- **weather**: snow, one GPU particle system. `setSnow` makes it (a load-time call); `snowShow(share)` shows a share of its flakes
+  with one uniform, so a storm can build with nothing made again (the token maze's blizzard, Dec 19).
 
 | File | What it is |
 | --- | --- |

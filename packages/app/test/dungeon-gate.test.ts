@@ -50,6 +50,18 @@ describe("when the Holiday Dungeon is open (settings.ts HOLIDAY_DUNGEON; `?dunge
     expect(gateDress("1", noon("2026-06-01"), { from: "", until: "" })).toBe("holiday");
     expect(gateDress(null, noon("2026-06-01"), WINDOW)).toBeNull();
   });
+  it("is open wherever its page is allowed (admins, the test switches: Dec 19), whatever the date and with no address trick; `?dungeon=0` still shuts it", () => {
+    const none = { from: "", until: "" };
+    expect(dungeonOpen(null, noon("2026-06-01"), none, true)).toBe(true);
+    expect(gateDress(null, noon("2026-06-01"), none, true)).toBe("holiday");
+    expect(dungeonOpen("0", noon("2026-06-01"), none, true)).toBe(false);
+    expect(dungeonOpen("0", noon("2026-12-25"), WINDOW, true)).toBe(false);
+    // (A player: the dates alone.)
+    expect(dungeonOpen(null, noon("2026-06-01"), none, false)).toBe(false);
+    // The town asks with the same answer the app gives the dungeon's page (App's `dungeonAllowed`), once as it opens.
+    const tsx = readFileSync(new URL("../src/town/Town.tsx", import.meta.url), "utf8");
+    expect(tsx).toMatch(/useState\(\(\) => gateDress\(dungeonAsked\(\), new Date\(\), HOLIDAY_DUNGEON, testSwitchesAllowed\(\)\)\)/);
+  });
   it("the setting: named as Eric named it; its dates are both empty (not launched: the gate plain for everyone) or 60 days, both included", () => {
     expect(HOLIDAY_DUNGEON.name).toBe("Holiday Dungeon");
     expect(!HOLIDAY_DUNGEON.from).toBe(!HOLIDAY_DUNGEON.until);

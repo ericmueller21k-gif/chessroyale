@@ -10,6 +10,10 @@
 export type Piece = "pawn" | "knight" | "bishop" | "rook" | "queen" | "king";
 /** The tray's order (Eric: "a pawn token X3, bishop x2 etc."). */
 export const PIECES: readonly Piece[] = ["pawn", "knight", "bishop", "rook", "queen", "king"];
+/** A piece that can stand on a tile to be picked up (Eric, Dec 19: "a little knight rotating on a square"). */
+export type PickupPiece = "knight" | "bishop" | "rook" | "queen";
+/** The maze's letter for each piece standing on a tile to pick up (`MazeData.rows`). */
+export const PICKUP_LETTER: Readonly<Record<string, PickupPiece>> = { n: "knight", x: "bishop", r: "rook", q: "queen" };
 
 export interface Tile {
   c: number;
@@ -17,6 +21,19 @@ export interface Tile {
 }
 export type Dir = "N" | "E" | "S" | "W";
 const STEP: Record<Dir, readonly [number, number]> = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
+export const DIRS: readonly Dir[] = ["N", "E", "S", "W"];
+/** The way one four-way step from `a` to `b` goes (null: no step, or not one of the four ways). */
+export function dirOf(a: Tile, b: Tile): Dir | null {
+  return DIRS.find((d) => b.c - a.c === STEP[d][0] && b.r - a.r === STEP[d][1]) ?? null;
+}
+/**
+ * A move's direction for the pawn's two-step (Eric, Dec 19): the way its last step went, from `from` along `walk` (the tiles walked,
+ * `walkOf`'s). A diagonal or a knight counts its last step's way. Null: nothing was walked.
+ */
+export function lastDirOf(from: Tile, walk: readonly Tile[]): Dir | null {
+  if (!walk.length) return null;
+  return dirOf(walk.length > 1 ? walk[walk.length - 2]! : from, walk[walk.length - 1]!);
+}
 
 /**
  * A maze's tile kinds. Walls are the woods round the paths; a snowbank and a fence stand on the path and block it like a wall (Eric:
@@ -28,6 +45,8 @@ export const enum Kind {
   Snowbank = 2,
   Fence = 3,
   Ice = 4,
+  /** A building standing on the path's ground (Santa's workshop at the end of the last stretch): it blocks like a wall, and no tree grows on it. */
+  Building = 5,
 }
 
 /** A minion: the way it looks, how far it sees (tiles), the offsets across its look it also sees, its strength, and its art. */
@@ -46,12 +65,29 @@ export interface MinionDef {
   side?: boolean;
   /** Its fight's own music (a key in themes.json: Santa's `santa`); none, the maze's (`MazeData.music`), carried on from the maze. */
   theme?: string;
+  /**
+   * Tokens its win gives you (Eric, Dec 19, of the last minion before Santa: "have the last minion give just like basically more than
+   * enough tokens" for the walk to him). An unlimited count stays unlimited.
+   */
+  gives?: Readonly<Partial<Record<Exclude<Piece, "king">, number>>>;
+  /**
+   * The dungeon's boss (Santa, at the end of the last stretch): he stops your walk where he sees you as any minion does, but he never
+   * walks up. His arrival plays where he stands (the "!", the snow drawn into his hands), he says his `intro`, and his fight starts.
+   * Beating him ends the run (state.ts `land`). The blizzard is full where his sight stops you (`stormSpan`), and neither map shows
+   * him until he's beaten.
+   */
+  boss?: boolean;
+  /** What a boss says before his fight starts, a line at a time (docs/rules/writing.md; his own voice). */
+  intro?: readonly string[];
+  /** The maze's line at the top while a boss arrives: `seen` from his "!" until he has shown himself, `speaks` while he says his intro. */
+  notes?: { readonly seen: string; readonly speaks: string };
 }
 export interface Minion extends MinionDef, Tile {}
 
 /**
  * A maze as data (Eric: "it's a maze, the wrong direction can fuck you over"): `rows` north first, one character a tile:
- * `#` woods, `.` path, `S` the start, `G` the goal, `b` a snowbank, `f` a fence, `i` ice, `p` a present, `g` the golden present, and a
+ * `#` woods, `.` path, `S` the start, `G` the goal, `b` a snowbank, `f` a fence, `i` ice, `p` a present, `g` the golden present, a piece
+ * to pick up on the path (`n` a knight, `x` a bishop, `r` a rook, `q` a queen: `PICKUP_LETTER`), `w` a building (Santa's workshop), and a
  * capital letter a minion standing on the path, described in `minions` under that letter.
  */
 export interface MazeData {
@@ -60,12 +96,22 @@ export interface MazeData {
   music: string;
   rows: readonly string[];
   minions: Readonly<Record<string, MinionDef>>;
+  /**
+   * The last stretch (Eric, Dec 19: when "the last minion before Santa was beat ... it loads in a part of the map that otherwise doesn't
+   * normally load yet ... at the end of the path"): the northmost `rows` rows are part of the place only once the minion `after` is
+   * beaten (`placeOf`'s `open`, `lastOpen`). Nothing walks round that minion, so until then nobody could stand there anyway: leaving the
+   * rows out changes no rule, only what the screen builds and draws.
+   */
+  last?: { after: string; rows: number };
 }
 
 export interface Place {
   maze: MazeData;
   w: number;
+  /** Its rows, south to north. Without its last stretch (`MazeData.last`, not open) it is that many rows shorter than `full`. */
   d: number;
+  /** The whole maze's rows, its last stretch included: what a run's `seen` and `trail` are sized by, open or not. */
+  full: number;
   /** Each tile's kind, by `r * w + c`. */
   kind: Uint8Array;
   start: Tile;
@@ -73,10 +119,58 @@ export interface Place {
   presents: readonly Tile[];
   golden: Tile | null;
   minions: readonly Minion[];
+  /** The pieces standing on tiles to pick up (Dec 19). */
+  pickups: readonly (Tile & { piece: PickupPiece })[];
+  /** The building's tile (`w`; the middle one of a row of them): Santa's workshop, drawn as one picture standing there. Null: none. */
+  workshop: Tile | null;
 }
 
-export function placeOf(maze: MazeData): Place {
-  const d = maze.rows.length;
+/**
+ * How hard the blizzard blows on row `r` (0 to 1; Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like
+ * your pawn is basically invisible"): nothing up to the minion that opens the last stretch, then harder with every row north of it, to
+ * full at the stretch's end (where the boss's sight stops you, or with no boss its goal's row). 0 everywhere in a place with no last
+ * stretch in it.
+ */
+export function stormAt(p: Place, r: number): number {
+  const span = stormSpan(p);
+  return span ? stormOf(span, r) : 0;
+}
+/** The place's boss (`MinionDef.boss`), or null. */
+export const bossIn = (p: Place): Minion | null => p.minions.find((m) => m.boss) ?? null;
+/**
+ * The rows the blizzard builds over: where it starts (the minion that opens the last stretch) and where it's full: the row where the
+ * boss's sight stops your walk north to him, or with no boss the goal's. Null: no blizzard here.
+ */
+export function stormSpan(p: Place): readonly [from: number, to: number] | null {
+  const last = p.maze.last;
+  const boss = bossIn(p);
+  if (!last || p.d < p.full || (!boss && !p.goal.length)) return null;
+  const from = p.minions.find((m) => m.id === last.after)?.r ?? p.full - last.rows;
+  // (A boss looking south down the path sees `sight` tiles: your walk stops on the furthest of them.)
+  const to = boss ? Math.min(...sightOf(boss, p).map((t) => t.r), boss.r - 1) : p.goal[0]!.r;
+  return to > from ? [from, to] : null;
+}
+/** `stormAt` from a place's span, for the frame loop (a few sums, nothing made). */
+export const stormOf = (span: readonly [number, number], r: number): number => Math.min(1, Math.max(0, (r - span[0]) / (span[1] - span[0])));
+/**
+ * How white the screen's veil is with the blizzard blowing `a` hard (0 to 1; `s`: DUNGEON_TOKENS.storm): a part by the blow's square,
+ * and the rest by a high power of it, so the walk whitens slowly and the last two rows go near white.
+ */
+export function veilAt(a: number, s: { veil: number; veilEnd: number; late: number }): number {
+  return s.veil * a * a + (s.veilEnd - s.veil) * a ** s.late;
+}
+
+/** The maze's last stretch is open: it has none, or the minion that opens it is among `beaten`. */
+export const lastOpen = (maze: MazeData, beaten: readonly string[]): boolean => !maze.last || beaten.includes(maze.last.after);
+
+/**
+ * The maze as a place. `open` false: without its last stretch (`MazeData.last`), for the screen until the stretch's minion is beaten.
+ * `r` counts from the south, so every tile keeps its coordinates either way. The rules, the tests and the balance sim use the whole maze.
+ */
+export function placeOf(maze: MazeData, open = true): Place {
+  const full = maze.rows.length;
+  const rows = open || !maze.last ? maze.rows : maze.rows.slice(maze.last.rows);
+  const d = rows.length;
   const w = Math.max(...maze.rows.map((s) => s.length));
   const kind = new Uint8Array(w * d);
   let start: Tile = { c: 0, r: 0 };
@@ -84,16 +178,20 @@ export function placeOf(maze: MazeData): Place {
   const presents: Tile[] = [];
   let golden: Tile | null = null;
   const minions: Minion[] = [];
-  maze.rows.forEach((row, i) => {
+  const pickups: (Tile & { piece: PickupPiece })[] = [];
+  const built: Tile[] = [];
+  rows.forEach((row, i) => {
     const r = d - 1 - i;
     for (let c = 0; c < row.length; c++) {
       const ch = row[c]!;
-      const k = ch === "#" ? Kind.Wall : ch === "b" ? Kind.Snowbank : ch === "f" ? Kind.Fence : ch === "i" ? Kind.Ice : Kind.Path;
+      const k = ch === "#" ? Kind.Wall : ch === "b" ? Kind.Snowbank : ch === "f" ? Kind.Fence : ch === "i" ? Kind.Ice : ch === "w" ? Kind.Building : Kind.Path;
       kind[r * w + c] = k;
       if (ch === "S") start = { c, r };
+      else if (ch === "w") built.push({ c, r });
       else if (ch === "G") goal.push({ c, r });
       else if (ch === "p") presents.push({ c, r });
       else if (ch === "g") golden = { c, r };
+      else if (PICKUP_LETTER[ch]) pickups.push({ c, r, piece: PICKUP_LETTER[ch]! });
       else if (/[A-Z]/.test(ch)) {
         const def = maze.minions[ch];
         if (!def) throw new Error(`maze ${maze.id}: no minion for "${ch}"`);
@@ -101,7 +199,8 @@ export function placeOf(maze: MazeData): Place {
       }
     }
   });
-  return { maze, w, d, kind, start, goal, presents, golden, minions };
+  const workshop = built.length ? built[built.length >> 1]! : null;
+  return { maze, w, d, full, kind, start, goal, presents, golden, minions, pickups, workshop };
 }
 
 export const kindAt = (p: Place, c: number, r: number): Kind => (c >= 0 && r >= 0 && c < p.w && r < p.d ? (p.kind[r * p.w + c] as Kind) : Kind.Wall);
@@ -160,11 +259,13 @@ function knightWalk(p: Place, b: Board, from: Tile, dc: number, dr: number): Til
 
 /**
  * The tiles `piece` can move to from `from`, the nearest first along each way. A pawn steps one tile up the screen (north) or sideways,
- * never down (back, as a chess pawn never goes back); a king one tile any way, and it's never used up; a knight to the end of an L it
- * can walk; a rook, bishop or queen slides until a wall, an obstacle or a minion stops it. A diagonal step needs one of its two corners
- * open, as your pawn walks it as a staircase.
+ * never down (back, as a chess pawn never goes back), or two in a straight line in any of those ways but `last`, the way your last move
+ * went (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just move in"; null, no move yet: two every way); both
+ * tiles must be open, so it never jumps anything. A king one tile any way, and it's never used up; a knight to the end of an L it can
+ * walk; a rook, bishop or queen slides until a wall, an obstacle or a minion stops it. A diagonal step needs one of its two corners open,
+ * as your pawn walks it as a staircase.
  */
-export function reachable(piece: Piece, from: Tile, p: Place, b: Board): Tile[] {
+export function reachable(piece: Piece, from: Tile, p: Place, b: Board, last: Dir | null = null): Tile[] {
   const out: Tile[] = [];
   const sl = slides(piece);
   if (sl) {
@@ -183,8 +284,16 @@ export function reachable(piece: Piece, from: Tile, p: Place, b: Board): Tile[] 
     for (const [dc, dr] of KNIGHT) if (knightWalk(p, b, from, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
     return out;
   }
-  const ways = piece === "king" ? KING : ORTHO.filter(([, dr]) => dr >= 0);
-  for (const [dc, dr] of ways) if (stepWalk(p, b, from.c, from.r, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
+  if (piece === "pawn") {
+    for (const d of ["N", "E", "W"] as const) {
+      const [dc, dr] = STEP[d];
+      if (!open(p, b, from.c + dc, from.r + dr)) continue;
+      out.push({ c: from.c + dc, r: from.r + dr });
+      if (d !== last && open(p, b, from.c + 2 * dc, from.r + 2 * dr)) out.push({ c: from.c + 2 * dc, r: from.r + 2 * dr });
+    }
+    return out;
+  }
+  for (const [dc, dr] of KING) if (stepWalk(p, b, from.c, from.r, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
   return out;
 }
 

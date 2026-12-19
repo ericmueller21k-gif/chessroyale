@@ -1,11 +1,11 @@
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, cpFromExpected, lossForRating, openingPlies, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, cpFromExpected, lossForRating, openingPlies, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng, type SantaHats } from "@chessroyale/core";
 import type { BoardSlot, NetBoard } from "./protocol.ts";
 import { recentMoves, type BoardState } from "./boards.ts";
 import { takenSquare } from "./board-layer.ts";
 import { applyMove, gameEnd, legalMoves, sideToMove } from "./rules.ts";
 import type { MoveScore } from "./uci.ts";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
-import { huntTakes, moveLoss, pullsOf, raceAfter, raceAdjust, raceWorth, steerPick, swapJudged, topEach, type CarrotRace } from "./boss-powers.ts";
+import { hatSteer, huntTakes, moveLoss, pullsOf, raceAfter, raceAdjust, raceWorth, steerPick, swapJudged, topEach, type CarrotRace } from "./boss-powers.ts";
 
 /**
  * The match runner's parts that don't need the runner (runner.ts, which re-exports them): the judge's re-check of close
@@ -489,6 +489,7 @@ export async function bossMoveFrom(
   seeded = false,
   locks: readonly string[] | null = null,
   held: readonly string[] | null = null,
+  hats: SantaHats | null = null,
 ): Promise<string> {
   const searched: { top: readonly MoveScore[]; allowed?: string[] } = { top: [] };
   let move = await pickBossMove(engine, fen, elo, nodes, kind, rng, strikeLoss, guard, allowed, brain, searched, seeded, held);
@@ -503,6 +504,12 @@ export async function bossMoveFrom(
     const hunt = more.length ? await engine.scoreMoves(fen, [best, ...more]).catch(() => [] as MoveScore[]) : [];
     const steered = steerPick(fen, move, searched.top, locks, allowed, undefined, hunt);
     if (steered !== move && brain && brain.brain !== "stockfish") brain.onNote?.({ brain: brain.brain, rating: brain.rating, ...(brain.stockfishShare ? { share: brain.stockfishShare } : {}), by: "stockfish", why: "lock" });
+    move = steered;
+  }
+  // (Santa's hats: his ordinary move steered by them within his margins, from the top moves this search already scored: hatSteer.)
+  if (hats?.naughty && hats.nice && k === "elo" && searched.top.length) {
+    const steered = hatSteer(fen, move, searched.top, hats, allowed);
+    if (steered !== move && brain && brain.brain !== "stockfish") brain.onNote?.({ brain: brain.brain, rating: brain.rating, ...(brain.stockfishShare ? { share: brain.stockfishShare } : {}), by: "stockfish", why: "hats" });
     move = steered;
   }
   if (race && k === "elo" && searched.top.length) {

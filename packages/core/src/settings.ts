@@ -1524,6 +1524,24 @@ export function hiddenRoomSettings(): Partial<Settings> {
 }
 
 /**
+ * Santa's match at the end of the Holiday Dungeon, refereed on the server (Eric, Dec 18: "make sure that those matches should probably
+ * get run on our server ... just so we can verify no cheating"; docs/areas/santa-match.md). All of it is here so Eric can tune it:
+ * `boss` is who you meet; `maia` is the Maia rating his strength is set from (the engine server has no Maia, so he plays at that
+ * rating's Stockfish stand-in, core's levelForMaia); `joinWaitSec` is how long the match waits for you to come in before it closes.
+ * `atOnce` is how many of an account's matches may be on at a time, and `perDay` how many it may start in any 24 hours (each turn
+ * costs the engine server two full searches, which the Hidden Boss shares: the review of #1542, S1; the director's numbers).
+ */
+export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+
+/**
+ * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's
+ * calls), always against Santa at his own strength, never a difficulty's. The server's alone: a player can't ask for other settings.
+ */
+export function santaMatchSettings(): Partial<Settings> {
+  return { ...bossPartySettings("normal"), lobbySize: 1, groupSize: 1, bossId: SANTA_MATCH.boss, bossHidden: false, bossDifficulty: 0, bossAloneMaia: SANTA_MATCH.maia };
+}
+
+/**
  * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
  * curve is flat past them and can't tell such moves apart. Shared, so whatever reads that flatness (the Hidden Boss's window online,
  * bosses/recluse-pick.ts hisChoices) can't drift from the clamp. Dec 7, the review of #1322, M1.
@@ -1538,6 +1556,11 @@ export const EXPECTED_DECIDED = { lost: 0.0006, won: 0.9994 } as const;
 export function cpFromExpected(expected: number): number {
   const e = Math.min(EXPECTED_DECIDED.won, Math.max(EXPECTED_DECIDED.lost, expected));
   return Math.log(e / (1 - e)) / 0.00368208;
+}
+
+/** The other way: the expected score (0-1) of an evaluation in centipawns, on the same curve (Santa's Sleigh Ride adds its gain to his). */
+export function expectedFromCp(cp: number): number {
+  return 1 / (1 + Math.exp(-0.00368208 * cp));
 }
 
 /**
@@ -2881,6 +2904,53 @@ export const BOSS_POWERS = {
   doughLeadMax: 2,
   /** A queen's lump (rare: doughOdds) comes whatever the lead (Eric: "on occasion, he may throw out a queen"). */
   doughQueenFree: true,
+  /**
+   * Santa's naughty and nice (bosses/santa.ts; Eric's brief, Dec 17: "he actively defends his naughty pawn and plays his nice pawn
+   * aggressively"). His brain's pick is steered while both hatted pawns are on the board, among his engine's top `lines` moves
+   * (pawns as log-odds: bouncePawnLogit): a move that leaves his naughty pawn safe (not attacked, or defended) within `guardMargin`
+   * pawns of his best when his pick would leave it hanging; else a move of his nice pawn within `pushMargin`. The guard is the wider
+   * one: losing the naughty pawn ends the rule, a push is only for show.
+   */
+  santa: {
+    lines: 5,
+    guardMargin: 1,
+    pushMargin: 0.4,
+    /**
+     * His Ultimate Sleigh Ride (his ultimate, at the start of his turn, from the rage meter; Eric's brief, Dec 17: "the new position
+     * should give Santa a small edge, never a crushing one"). `ridePawns` of his pawns and `ridePieces` of his other pieces (never his
+     * king, never his naughty or his nice pawn) ride to empty squares in your half: each on a quiet square (it isn't simply taken there, and
+     * attacks nothing it would simply take), a pawn on his fifth rank, or his sixth with the chance `ridePawnDeep`. Of
+     * `rideCandidates` such positions (from the seed), each is
+     * glanced at by the engine (`rideScreenNodes`), and the `rideConfirm` nearest the target are looked at properly (`rideNodes`, as is
+     * the position before). The pick is the one whose gain for him, in centipawns (cpFromExpected), is nearest `rideTarget` inside
+     * `rideBand`; none inside: the nearest below it, down to a ride that costs him `rideWorst`. **The band is the number to tune**
+     * (Eric's brief). His edge after the ride never passes `rideCap`, or, when he was already ahead, his edge before plus the band's
+     * low end. `rideTimeMs` is the whole search's deadline on the device that searches, the proper look included (the search
+     * measured about 1.7 s on one engine thread; the lobby gives the host this long on top of its usual wait): past it nothing new is
+     * asked and nothing running is waited for, and the pick is made from the glance. The
+     * search looked and no ride is small enough: nobody rides, and the sleigh crosses empty. Nothing searched (no engine, no
+     * answer): the riders each hop one rank forward (bosses/santa.ts rideHop).
+     * In his refereed match the engine server makes the same search (server/src/bosses/santa-ride.ts): `rideServerAtOnce` positions
+     * are out at once on its one queue, and `rideServerMs` is that whole search's deadline (about 50 positions, every legal move of
+     * each scored: longer than a device's top move alone; measured Dec 19 at 10 to 17 s a ride on an idle engine server, so 30 s
+     * leaves room for other matches' searches on the queue). Past it the pick is made from what is in (the proper look's numbers
+     * where they are in, else the glance's), and with nothing in nobody rides.
+     */
+    ridePawns: 2,
+    ridePieces: 1,
+    ridePawnDeep: 0.25,
+    rideCandidates: 48,
+    rideScreenNodes: 8_000,
+    rideConfirm: 4,
+    rideNodes: 100_000,
+    rideBand: [60, 150] as readonly [number, number],
+    rideTarget: 100,
+    rideWorst: 60,
+    rideCap: 250,
+    rideTimeMs: 4_000,
+    rideServerAtOnce: 4,
+    rideServerMs: 30_000,
+  },
   /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).
    * - **The locks** (L1-L6): none before his first capture; on that move and his next capture (`teachCaptures` 2; Eric, Nov 18) the
@@ -8942,10 +9012,12 @@ export const MATCH_CHALLENGES = {
 export const DUNGEON_TOKENS = {
   /**
    * Tokens you start with, by piece (null: unlimited). Unlimited for now (Eric: "for now just make it unlimited"); the limits come later
-   * with the match challenges. To switch them on, use the line below instead. The king is always free and never counted.
+   * with the match challenges. To switch them on, use the line below instead, with `stuck: "held"` and `outOfTokens: "over"` (below), once
+   * the maze pays the match challenges' rewards: the balance sim's numbers (Dec 19, reports/dungeon-balance.md; with Holly at Maia 900 the
+   * careful 1200 player reaches Santa 87% of the time, the typical one 68%). The king is always free and never counted.
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  // start: { pawn: 8, knight: 2, bishop: 2, rook: 3, queen: 1 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
+  // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
   lives: 1,
   /**
@@ -8994,6 +9066,32 @@ export const DUNGEON_TOKENS = {
   fogNear: 5,
   fogFar: 10,
   /**
+   * The blizzard on the last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your pawn is
+   * basically invisible and you can barely see what's happening"). It blows 0 at the minion that opens the stretch and 1 at its end,
+   * a row at a time (dungeon-tokens/rules.ts `stormAt`). `flakes`: the snowfall's flakes at full blow (the maze's own snowfall is
+   * `calm` of them, and that many show where nothing blows). `fogNear` and `fogFar`: the fog at full blow, drawn in round your pawn
+   * (a negative start fogs what stands at the camera's focus, your pawn too). The fog comes on by the blow's square, so the first
+   * half of the walk only snows harder. The screen's white veil (0 to 1) has two parts: `veil` of it comes on by the blow's square
+   * too, and the rest, up to `veilEnd` at full blow, by its `late`-th power, so it's the last row that goes white: on every row
+   * before it the veil stays under 0.65, because the tiles you can move to are the engine's marks, which no fog touches, and they
+   * show through the veil alone (the director, Dec 19: "keep the tiles you can move to at least about 35% on every row", so `late`
+   * went from 6 to 10; the last row is where the walk stops and no tile is lit). (Dec 19, the
+   * director's look at the game: at 0.42 and a fog 3.4 tiles deep the pawn was still plain two rows from the end, and Santa and his
+   * workshop showed through it. Now nothing 2.2 tiles off is drawn at full blow, and the veil ends near white.)
+   */
+  storm: { flakes: 2400, calm: 500, fogNear: -9, fogFar: 2.2, veil: 0.42, veilEnd: 0.85, late: 10 },
+  /**
+   * Santa's arrival at the end of the last stretch (Eric, Dec 19: "all of a sudden like a little exclamation point ... it starts to
+   * spin more ... two different kind of streams of snow getting sucked in ... into both ... of his hands", then "something sort of like
+   * dark after he like clears the snow from the screen"). Your walk stops where he sees you, the blizzard at its full blow there. Then:
+   * the "!" for `bangMs` (and `bangHoldMs` more, into the next part); the snow drawn into his two hands for `drawMs`, the blizzard
+   * easing down to `calm` (0 to 1, the blow left over) while two streams of snow wind into his mittens; he stands there for `holdMs`;
+   * and he says his lines, each for `lineMs` (a tap moves on to the next), before his fight starts. `swirl`: a stream's size as a share
+   * of the screen's shorter side, and how much bigger (`from`) and smaller (`to`) it is as the drawing in starts and ends. `tall`: how
+   * many times a minion's height he stands.
+   */
+  arrival: { bangMs: 900, bangHoldMs: 350, drawMs: 2600, holdMs: 600, lineMs: 3600, calm: 0.08, swirl: 0.95, from: 1.5, to: 0.4, tall: 2.2 },
+  /**
    * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
    * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until
    * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)
@@ -9001,4 +9099,23 @@ export const DUNGEON_TOKENS = {
   woods: 2,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
+  /**
+   * The roll (Eric, Dec 19: "after each move. You are randomly given only one special piece to choose from ... the math is random from the
+   * other pieces, not based on how many you have total"): after every move one of these is lit, by weight, whatever tokens you hold;
+   * only it and the pawn can be used. Equal for now; the balance sim tunes them. The king stays free when it comes up.
+   */
+  roll: { knight: 1, bishop: 1, rook: 1, queen: 1, king: 1 } as Record<"knight" | "bishop" | "rook" | "queen" | "king", number>,
+  /** A stuck roll (neither the pawn nor the lit piece can move) is rolled again for free, at most this many times; then the king, who always can. */
+  rerollsMax: 40,
+  /**
+   * A stuck roll (neither the pawn nor the lit piece can be used). "any" rolls again from every piece (above), so with limited tokens a run
+   * with no pawn token left walks the free king whenever it likes and tokens stop mattering (the balance sim, Dec 19); "held" lights one of
+   * the pieces you hold a token for that can move, by the roll's weights, else the king. "held" goes with the limited `start`.
+   */
+  stuck: "any" as "any" | "held",
+  /**
+   * With no tokens left at all: "play" carries on (the stuck roll ends on the free king, so a run can never run out); "over" starts the run
+   * over, as a second lost fight does. "over" goes with the limited `start`.
+   */
+  outOfTokens: "play" as "play" | "over",
 } as const;

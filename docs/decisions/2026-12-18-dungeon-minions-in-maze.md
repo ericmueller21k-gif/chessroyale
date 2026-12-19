@@ -23,4 +23,6 @@ the maze. His sheet joins `MINION_SHEETS` in the snowman's own work (`bakedSheet
 
 ## Not measured here
 
-No browser runs where this was built: the frame's cost is argued from the code, and the `@perf` check runs on the PR.
+No browser runs where this was built: the frame's cost was argued from the code. CI leaves `@perf` out, so the director ran the
+maze's `@perf` check on the PR before merging (Dec 19): our part of a frame 2.27 ms on average, 3.6 ms at the 95th percentile, and the
+GPU ratio 0.56, which passes.

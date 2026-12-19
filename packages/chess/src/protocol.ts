@@ -1,4 +1,4 @@
-import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
+import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, RideResult, SantaHats, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook, TowerItemPlay } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
@@ -321,6 +321,11 @@ export interface NetBoss {
   id?: string;
   /** Its powers as they stand (boss-powers.ts): the same on every screen. */
   powers?: NetBossPowers;
+  /**
+   * Santa's missing piece (bosses/santa.ts; his opening): his pawn that was gone before move 1, and the knight or bishop he threw
+   * onto `square` instead. The intro plays it.
+   */
+  missing?: { pawn: string; piece: "n" | "b"; square: string };
 }
 
 /** A boss's powers, for every screen: what to draw and which moves the crowd may play. */
@@ -567,6 +572,13 @@ export interface NetBossPowers {
    * last Gold Plate, and his opening comment.
    */
   zebra?: ZebraView | null;
+  /**
+   * Santa (missing for other bosses and from older servers; an older app ignores it): his naughty and nice pawns, each by its square
+   * now (null: that pawn is gone, or its hat is). While both stand, `allowed` leaves out every capture of his nice pawn.
+   */
+  santa?: SantaHats | null;
+  /** Santa's Ultimate Sleigh Ride (missing for other bosses and from older servers): what his last ride did, once it has (bosses/santa.ts). */
+  ride?: RideResult | null;
   /** Chandy: his locks (each with its turns left), the rifle's upgrades and unlocked moves, his move meter, this turn's effects, the queen lock's aim and shot, Dodge (online, what has been seen of it: dodgeSeen). */
   chandy?: ChandyView | null;
   /**
@@ -1237,6 +1249,12 @@ export type ServerMessage = { now: number } & (
        * swingBarred). An older app ignores it: he may take any of them, nothing breaks.
        */
       held?: string[];
+      /**
+       * Santa's hats (his ordinary move): his naughty and his nice pawn's squares, both on the board. Play his move through the
+       * steering (bossMoveFrom's `hats`: hatSteer on the top moves it searched). An older app ignores it: he plays his move
+       * unsteered, nothing breaks.
+       */
+      hats?: SantaHats;
     }
   /**
    * The boss's brain for this battle, to the host as the battle begins (on the Maia brain only): it starts loading

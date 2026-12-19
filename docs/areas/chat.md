@@ -201,7 +201,9 @@ What can offend is what a player types, their name and their drawn icon.
   match"). In a match the server also stops sending their lines to that device (`chatPrefs`), and sends their recent
   lines again when they're unmuted. Blocking (friends) counts as muted (`MatchChat.hidden`). A name's open menu and a
   chat's open options are the match chat's (`MatchChat.menuFor`, `optionsOpen`), not the panel's: each phase's screen
-  draws its own panel, and they stay open when the round moves on (Oct 16, `2026-10-16-flaky-e2e-batch-4.md`).
+  draws its own panel, and they stay open when the round moves on (Oct 16, `2026-10-16-flaky-e2e-batch-4.md`). So, since Dec 19, is
+  the rest of what's open: a phone's chat tab popover (`MatchChat.pick`) and the field's quick lines, emoji picker and half-typed words
+  (`MatchChat.typeBar`): they closed, and the words went, at each turn (`2026-12-19-chat-open-across-screens.md`).
 - **Reporting** is fair play's report on a player's profile ("Offensive name or icon", [fairplay.md](fairplay.md)),
   reached from their name in a chat (Profile). It opens a watch case on fair play's review page. Its "Something they typed in chat"
   (Dec 3, `chat-report.ts`; greyed for a guest or a young device) keeps their last `typedLines` typed lines of `typedWindowMs`, the

@@ -298,8 +298,11 @@ export function TownScreen({
   // (The town's zoom step, 0 the closest: − greys at the last step and + at the first.)
   const [zoomStep, setZoomStep] = useState<number>(TOWN_FEEL.streetStartZoomedOut ? TOWN_FEEL.streetZoomStart + 1 : TOWN_FEEL.streetZoomStart);
   const [card, setCard] = useState<Card | null>(null);
-  /** (Dec 18) The west gate's dress this visit: the holidays' while the Holiday Dungeon is open (dungeon-gate.ts), decided once as the town opens. */
-  const [dress] = useState(() => gateDress(dungeonAsked(), new Date()));
+  /**
+   * (Dec 18) The west gate's dress this visit: the holidays' while the Holiday Dungeon is open (dungeon-gate.ts), decided once as the town
+   * opens. Open for admins and the test switches whatever the date (Dec 19), as the dungeon's page is (App's `dungeonAllowed`).
+   */
+  const [dress] = useState(() => gateDress(dungeonAsked(), new Date(), HOLIDAY_DUNGEON, testSwitchesAllowed()));
   // Inside a shop (Nov 2, round 1; shops/ShopRoom.tsx, loaded when you go in): the room, and its zoom (− / + switch Close and the
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each

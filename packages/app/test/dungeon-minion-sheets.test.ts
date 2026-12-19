@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hasKingAttack } from "@chessroyale/chess";
-import { DUNGEON_TOKENS, bossDef } from "@chessroyale/core";
+import { DUNGEON_TOKENS, bossDef, isMinion } from "@chessroyale/core";
 import { MINION_SHEET_ANIMS, MINION_SPRITES, minionSheet, minionSheetHash } from "../../../scripts/bake-dungeon-minions.ts";
 import { frameKeys, type Character } from "../src/characters/sprite.ts";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
@@ -62,7 +62,8 @@ describe("the minions in the token maze", () => {
   const kinds = Object.values(HOLIDAY_MAZE.minions);
 
   it("every kind the maze stands on the way to the goal has its own sheet; only a kind with no sheet of its own plays the elf's", () => {
-    for (const m of kinds.filter((k) => !k.side)) expect(MINION_SHEETS, m.name).toHaveProperty(m.sheet!);
+    // (The boss has a sheet of his own kind, with his own rows: world.ts `BOSS_SHEETS`, dungeon-santa-arrival.test.ts.)
+    for (const m of kinds.filter((k) => !k.side && !k.boss)) expect(MINION_SHEETS, m.name).toHaveProperty(m.sheet!);
     for (const [id, s] of Object.entries(MINION_SHEETS)) {
       const ch = ALL.find(([c]) => c.id === id)![0];
       expect([s.w, s.h, [...s.foot], s.rows]).toEqual([ch.w, ch.h, [...ch.foot], 3]);
@@ -88,7 +89,8 @@ describe("the minions in the token maze", () => {
     expect(["jingle", "tinsel", "sprout", "holly"].map(by)).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "gingerbread-man"]);
     // The Abominable Snowman joins the day his kit does (the director, Dec 18: nothing wires a dungeon boss in before his kit).
     const snowman = bossDef("abominable-snowman")!;
-    expect(by("abominable-snowman")).toBe(snowman.kit && hasKingAttack(snowman.id) ? snowman.id : DUNGEON_TOKENS.standIn);
+    // (bossOf's own condition: a minion on the roster with an attack of its own on a king, the sign of a kit.)
+    expect(by("abominable-snowman")).toBe(isMinion(snowman) && hasKingAttack(snowman.id) ? snowman.id : DUNGEON_TOKENS.standIn);
     // A name the roster doesn't know, no name, and a boss who isn't a minion: the stand-in.
     expect([bossOf({ sheet: "nobody" }), bossOf({}), bossOf({ sheet: "clown" })]).toEqual([DUNGEON_TOKENS.standIn, DUNGEON_TOKENS.standIn, DUNGEON_TOKENS.standIn]);
     // (Every minion's fight is against a boss the roster has.)

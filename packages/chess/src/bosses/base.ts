@@ -989,6 +989,8 @@ export type StopFields = Partial<Pick<BossPowerState, "cut" | "boardSaw" | "pies
   garden?: { plants: readonly { square: string }[] } | null;
   hoops?: { blocks: readonly string[] } | null;
   zebra?: { his?: Side; lumps: readonly { square: string }[]; gold: readonly string[] } | null;
+  /** Santa's hatted pawns (naughty and nice). */
+  santa?: { naughty: string | null; nice: string | null } | null;
   /** Chandy's effects (the match's state carries each one's crowd turn; the screens' view only this turn's). */
   chandy?: { scatter?: { squares: readonly string[]; turn?: number } | null; beam?: { squares: readonly string[]; turn?: number } | null; shields?: { squares: readonly string[]; turn?: number } | null } | null;
 };
