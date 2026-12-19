@@ -35,47 +35,86 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   expect(s0.streams).toBe(true);
   await expect(page.getByTestId("dt-say")).toHaveCount(0);
 
-  // The rook toward him: the walk ends on the further of the two tiles he sees, and he doesn't walk up.
+  // (The checks' machine draws the blizzard a few frames a second, so a look or a tap from outside the page can land a second late and
+  // miss the "!" or a line. The arrival is watched from inside the page instead, once a frame, and its one tap is made there.)
+  await page.evaluate(() => {
+    const w = window as any;
+    const seen = {
+      bang: null as null | { storm: number; flakes: number; you: unknown; fight: unknown },
+      draw: false,
+      swirl: 0,
+      spoke: null as null | { said: number; swirl: number; act: string; bang: boolean; storm: number; flakes: number; box: { x: number; y: number; w: number; h: number }; pawnY: number },
+      lines: [] as { n: number; text: string; at: number }[],
+      tap: null as null | { at: number; hit: boolean },
+      wipe: false,
+    };
+    w.__arrival = seen;
+    const t0 = performance.now();
+    const look = () => {
+      const s = w.__dungeonTokens?.();
+      const el = document.querySelector<HTMLElement>('[data-testid="dt-say"]');
+      if (s) {
+        // The "!" before his arms go out: the blizzard at its thickest while it shows.
+        if (s.bang && s.act === "") seen.bang = { storm: Math.max(s.storm, seen.bang?.storm ?? 0), flakes: Math.max(s.flakes, seen.bang?.flakes ?? 0), you: s.you, fight: s.fight?.minion };
+        if (s.act === "draw") seen.draw = true;
+        seen.swirl = Math.max(seen.swirl, s.swirl);
+        if (el && !seen.spoke && s.act === "speak") {
+          const b = el.getBoundingClientRect();
+          seen.spoke = { said: s.said, swirl: s.swirl, act: s.act, bang: s.bang, storm: s.storm, flakes: s.flakes, box: { x: b.left, y: b.top, w: b.width, h: b.height }, pawnY: w.__dungeonTile(17, 42).y };
+        }
+      }
+      const n = el ? Number(el.dataset.line) : 0;
+      if (el && !seen.lines.some((l) => l.n === n)) {
+        seen.lines.push({ n, text: el.textContent ?? "", at: performance.now() });
+        // His second line is tapped the moment it shows, where the bubble is (and the bubble is what's there to take the tap).
+        if (n === 2) {
+          const b = el.getBoundingClientRect();
+          seen.tap = { at: performance.now(), hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === el };
+          el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+        }
+      }
+      if (document.querySelector('.boss-wipe[data-boss="dungeon-boss"]')) seen.wipe = true;
+      if (!seen.wipe && performance.now() - t0 < 120_000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+
+  // The rook toward him: the walk ends on the further of the two tiles he sees, and he doesn't walk up. Then nothing is touched from
+  // here: the "!", the snow drawn in, his three lines and the bosses' wipe that starts his fight.
+  // (The maze asks the server for his match as his fight starts.)
+  const asked = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/santa") && r.request().method() === "POST", { timeout: 120_000 }).catch(() => null);
   await page.locator('[data-piece="rook"]').click();
   await expect(root).toHaveAttribute("data-stage", "picked");
   await page.waitForTimeout(300);
   const at = await page.evaluate(() => (window as any).__dungeonTile(17, 43));
   await page.mouse.click(at.x, at.y);
-  await expect(root).toHaveAttribute("data-stage", "spotted", { timeout: 10_000 });
-  // The "!" over him, with the blizzard at its thickest: every flake.
-  await expect.poll(async () => (await state(page)).bang, { intervals: [50], timeout: 3000 }).toBe(true);
-  const s1 = await state(page);
-  expect(s1.you).toEqual({ c: 17, r: 42 });
-  expect(s1.fight).toMatchObject({ minion: "santa" });
-  if (s1.act === "") expect(s1).toMatchObject({ storm: 1, flakes: 2400 });
-  // His arms go out and the two streams of snow show while the blizzard eases off.
-  await expect.poll(async () => (await state(page)).act, { intervals: [50], timeout: 5000 }).toBe("draw");
-  await expect.poll(async () => (await state(page)).swirl, { intervals: [50], timeout: 5000 }).toBeGreaterThan(0.5);
-  // Then he speaks: the blizzard down to almost nothing, his first line in a bubble inside the screen, the streams gone.
-  await expect(root).toHaveAttribute("data-stage", "intro", { timeout: 10_000 });
-  const say = page.getByTestId("dt-say");
-  await expect(say).toHaveText(LINES[0]!);
-  const s2 = await state(page);
-  expect(s2).toMatchObject({ said: 1, swirl: 0, act: "speak", bang: false });
-  expect(s2.storm).toBeLessThan(0.1);
-  expect(s2.flakes).toBeLessThan(700);
+  await expect.poll(() => page.evaluate(() => (window as any).__arrival.wipe as boolean), { timeout: 90_000 }).toBe(true);
+  const seen = await page.evaluate(() => (window as any).__arrival);
+  // The "!" over him, with the blizzard at its thickest (every flake), you two tiles off and his fight set.
+  expect(seen.bang).toEqual({ storm: 1, flakes: 2400, you: { c: 17, r: 42 }, fight: "santa" });
+  // His arms went out and the two streams of snow showed while the blizzard eased off.
+  expect(seen.draw).toBe(true);
+  expect(seen.swirl).toBeGreaterThan(0.5);
+  // Then he spoke: the blizzard down to almost nothing, the streams gone, his first line in a bubble inside the screen, clear of your pawn.
+  expect(seen.spoke).toMatchObject({ said: 1, swirl: 0, act: "speak", bang: false });
+  expect(seen.spoke.storm).toBeLessThan(0.1);
+  expect(seen.spoke.flakes).toBeLessThan(700);
   const vp = page.viewportSize()!;
-  const box = (await say.boundingBox())!;
-  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box)).toBe(true);
-  // (Clear of the line at the screen's head and above your pawn.)
-  const pawn = await page.evaluate(() => (window as any).__dungeonTile(17, 42));
-  expect(box.y + box.height).toBeLessThan(pawn.y);
-  // A tap moves on to the next line; left alone, a line moves on by itself.
-  await say.click();
-  await expect(say).toHaveText(LINES[1]!);
-  await expect(say).toHaveAttribute("data-line", "2");
-  await expect(say).toHaveText(LINES[2]!, { timeout: 8000 });
-  const asked = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/santa") && r.request().method() === "POST", { timeout: 30_000 });
-  await say.click();
+  const box = seen.spoke.box as { x: number; y: number; w: number; h: number };
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= vp.width && box.y + box.h <= vp.height, JSON.stringify(box)).toBe(true);
+  expect(box.y + box.h).toBeLessThan(seen.spoke.pawnY);
+  // His three lines, in order. The first moved on by the clock; the second, tapped as it showed, moved on at once; the third started
+  // his fight by the clock.
+  const lines = seen.lines as { n: number; text: string; at: number }[];
+  expect(lines.map((l) => [l.n, l.text])).toEqual(LINES.map((t, i) => [i + 1, t]));
+  expect(lines[1]!.at - lines[0]!.at).toBeGreaterThan(2800);
+  expect(seen.tap.hit).toBe(true);
+  expect(lines[2]!.at - seen.tap.at).toBeLessThan(2400);
 
-  // His fight: the bosses' wipe, then the match against Santa himself, in the lobby the server made for it.
-  await expect(page.locator('.boss-wipe[data-boss="dungeon-boss"]')).toBeAttached({ timeout: 10_000 });
-  const seat = (await (await asked).json()) as { lobby?: string; seat?: number };
+  // His fight: after the bosses' wipe, the match against Santa himself, in the lobby the server made for it.
+  const answer = await asked;
+  expect(answer, "the maze asked the server for Santa's match").not.toBeNull();
+  const seat = (await answer!.json()) as { lobby?: string; seat?: number };
   expect(seat.lobby).toMatch(/^[A-Z0-9]+$/);
   expect(seat.seat).toBe(0);
   await expect(page).toHaveURL(new RegExp(`/lobby/${seat.lobby}`), { timeout: 20_000 });

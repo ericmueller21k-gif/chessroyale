@@ -224,7 +224,8 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
   a life), his two baked pictures against the sprite and the bake, his hands on his mittens, how the world and the screen draw him
   (made once; a frame makes nothing), the arrival's timing and his three lines.
 - `e2e/dungeon-santa-arrival.spec.ts` (phone and computer): the walk stops at (17, 42) with every flake showing, the "!", his arms out
-  and the streams, the blizzard down as he speaks, his three lines in a bubble on screen (a tap and the clock both move on), the
+  and the streams, the blizzard down as he speaks, his three lines in a bubble on screen (a tap and the clock both move on; the
+  arrival is watched once a frame from inside the page, and tapped there, since the checks' machine draws the blizzard slowly), the
   boss's wipe into the match against Santa in the lobby the server made for it, and a resigned fight putting you back with the
   extra life spent.
 - `packages/app/test/dungeon-santa-fight.test.ts`: his fight from the maze (see [santa-match.md](santa-match.md), "Tests").
