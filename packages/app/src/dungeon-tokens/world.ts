@@ -359,7 +359,26 @@ export class TokenWorld {
     // (The view ends in fog a few tiles from you, whatever the box: the camera is locked close. The forest fades into the sky's color at
     // its height on the screen, so the sky is a winter mist, pale at the horizon.)
     engine.setLight({ sky: MIST, stops: SKY_STOPS, tint: 0xffffff, tintA: 0, glow: 0, fogNear: DUNGEON_TOKENS.fogNear, fogFar: DUNGEON_TOKENS.fogFar, fogWide: 1, haze: TOWN_FEEL.hazeNear });
-    engine.setSnow(500, 0xf4f8fc, 0);
+    // (The snowfall. A place with its last stretch has the blizzard's flakes, of which the calm's share shows until it blows: `storm`.)
+    const s = DUNGEON_TOKENS.storm;
+    this.stormy = !!place.maze.last && place.d === place.full;
+    engine.setSnow(this.stormy ? s.flakes : s.calm, 0xf4f8fc, 0);
+    if (this.stormy) engine.snowShow(s.calm / s.flakes);
+  }
+  /** This place has its last stretch, so the blizzard can blow here. */
+  private readonly stormy: boolean;
+  private blow = 0;
+  /**
+   * The blizzard blowing `a` hard (0 to 1; rules.ts `stormAt`): more of the flakes show, and the fog is drawn in round your pawn by
+   * `a`'s square. Three numbers written when `a` changes (the screen calls it as you step onto a tile); nothing is made.
+   */
+  storm(a: number): void {
+    if (!this.stormy || a === this.blow) return;
+    this.blow = a;
+    const s = DUNGEON_TOKENS.storm;
+    const t = DUNGEON_TOKENS;
+    this.engine.snowShow((s.calm + (s.flakes - s.calm) * a) / s.flakes);
+    this.engine.setFog(t.fogNear + (s.fogNear - t.fogNear) * a * a, t.fogFar + (s.fogFar - t.fogFar) * a * a, 1);
   }
 
   /**

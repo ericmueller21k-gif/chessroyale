@@ -1276,6 +1276,72 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   expect(forest / bare, "the forest's frame rate over the bare maze's").toBeGreaterThan(0.4);
 });
 
+/**
+ * The blizzard at its thickest on a slow phone (Dec 19, docs/areas/dungeon-tokens.md "The blizzard"): the last tiles before the
+ * workshop's door, where every flake of the maze's one snowfall shows, the fog has closed in and the veil is nearly full. The blizzard
+ * makes nothing a frame (a share and the fog's two numbers written when your row changes), so our part of a frame keeps the maze's
+ * budget; and the GPU's part is held against the same stretch's foot, where the storm has barely begun.
+ */
+test("the maze's blizzard at its thickest on a slow phone: the last tiles before the workshop's door stay within the maze's budget (Dec 19)", { tag: "@perf" }, async ({ page, browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(3 * 60_000);
+  type W = { __dungeonFrames: (reset?: boolean) => { n: number; mean: number; p95: number; max: number }; __dungeonTile: (c: number, r: number) => { x: number; y: number }; __dungeonTokens: () => { stage: string; you: { c: number; r: number }; storm: number; flakes: number } };
+  // (A run with Holly beaten, standing at row `r` of the stretch, kept as the device keeps a run: e2e/dungeon-last-stretch.spec.ts.)
+  const standing = async (p: Page, r: number) => {
+    await p.goto("/dungeon-tokens?allpieces");
+    await p.evaluate((r) => {
+      const run = { at: { c: 17, r }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+      localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+    }, r);
+    await p.reload();
+    await expect(p.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  };
+  await standing(page, 38);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => (window as unknown as W).__dungeonFrames(true));
+  // North through the thickest of it: three tiles, three tiles, then stand a tile short of the door with the storm all but full.
+  for (const r of [41, 44]) {
+    const token = page.locator('[data-piece="rook"]');
+    if ((await token.getAttribute("aria-pressed")) !== "true") await token.click();
+    await page.waitForTimeout(600);
+    const at = await page.evaluate(([c, r]) => (window as unknown as W).__dungeonTile(c, r), [17, r] as const);
+    await page.mouse.click(at.x, at.y);
+    await expect
+      .poll(() => page.evaluate(() => { const s = (window as unknown as W).__dungeonTokens(); return /^(idle|picked)$/.test(s.stage) ? s.you.r : s.stage; }), { timeout: 30_000 })
+      .toBe(r);
+  }
+  await page.waitForTimeout(2000);
+  const s = await page.evaluate(() => (window as unknown as W).__dungeonFrames());
+  const t = await page.evaluate(() => (window as unknown as W).__dungeonTokens());
+  console.log(`The maze's blizzard (slowed phone, storm ${t.storm.toFixed(2)}, ${t.flakes} flakes): our part ${s.mean.toFixed(2)} ms a frame, p95 ${s.p95.toFixed(2)} ms, longest ${s.max.toFixed(1)} ms (${s.n} frames)`);
+  expect(t.storm, "the storm a tile short of the door").toBeGreaterThan(0.9);
+  expect(s.n, "frames recorded").toBeGreaterThan(60);
+  // (The maze's own budget, the test above: under 7 ms on average and a 95th percentile under 12.)
+  expect(s.mean, "our part a frame, mean (ms)").toBeLessThan(7);
+  expect(s.p95, "our part a frame, 95th percentile (ms)").toBeLessThan(12);
+
+  // The GPU's part: the frame rate at a phone's 2x pixels a tile short of the door (every flake, the fog in close, the veil) against the
+  // stretch's foot (a tenth of the storm), unslowed. A ratio, so the runner's speed cancels out. Not yet measured anywhere when written:
+  // the bound is a floor to tune from the first run's numbers.
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await page.close();
+  const fps = async (r: number) => {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 2, baseURL: test.info().project.use.baseURL, serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    await standing(p, r);
+    await p.waitForTimeout(1500);
+    const n = await p.evaluate(() => new Promise<number>((done) => { let k = 0; const t0 = performance.now(); const f = (t: number) => (++k, t - t0 < 4000 ? requestAnimationFrame(f) : done((k * 1000) / (t - t0))); requestAnimationFrame(f); }));
+    await ctx.close();
+    return n;
+  };
+  const thick = await fps(44);
+  const thin = await fps(27);
+  console.log(`The maze's blizzard, the GPU's part (2x pixels): a tile short of the door ${thick.toFixed(1)} fps, the stretch's foot ${thin.toFixed(1)} fps, ratio ${(thick / thin).toFixed(2)}`);
+  expect(thick / thin, "the blizzard's frame rate at its thickest over the stretch's foot").toBeGreaterThan(0.6);
+});
+
 test("match challenges' intro on a slow phone (Dec 18): the three cards sliding in, holding and flying to the tab stay within budget", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
