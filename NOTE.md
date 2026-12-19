@@ -47,3 +47,14 @@ to the goal at the workshop's door.
 
 How it was made: the map is drawn from `maze.ts`'s own rows, a square a tile. The workshop is painted by the game's own painter
 (`dungeon-tokens/art.ts` `workshop`), enlarged eight times. It is not a screenshot: there is no browser on this machine.
+
+## 12. Santa's arrival (step 3; Dec 19)
+
+`12-santa-arrival.png`: three moments in order. Your walk stops in the whiteout two tiles from him and an "!" shows; his arms go out
+and the snow winds into his two hands while the storm clears; he stands in front of his workshop and says his first line. His three
+lines are listed under the pictures. They are drafts for Eric.
+
+How it was made: put together with Pillow from the game's own pictures: Santa's baked maze sheet (`santa-maze.png`, rows idle, draw
+and speak), the snow's stream (`santa-swirl.png`, one frame, drawn on each hand, the second mirrored) and the workshop from
+`dungeon-tokens/art.ts`. The ground, the whiteout, the "!" and the bubble are drawn on the sheet to stand for the game's own. It is
+not a screenshot: there is no browser on this machine.
