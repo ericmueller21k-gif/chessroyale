@@ -8986,6 +8986,15 @@ export const DUNGEON_TOKENS = {
   fogNear: 5,
   fogFar: 10,
   /**
+   * The blizzard on the last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your pawn is
+   * basically invisible and you can barely see what's happening"). It blows 0 at the minion that opens the stretch and 1 at its end,
+   * a row at a time (dungeon-tokens/rules.ts `stormAt`). `flakes`: the snowfall's flakes at full blow (the maze's own snowfall is
+   * `calm` of them, and that many show where nothing blows). `fogNear` and `fogFar`: the fog at full blow, drawn in round your pawn
+   * (a negative start fogs what stands at the camera's focus, your pawn too). `veil`: how white the screen's veil is at full blow
+   * (0 to 1). The fog and the veil come on by the blow's square, so the first half of the walk only snows harder.
+   */
+  storm: { flakes: 2400, calm: 500, fogNear: -9, fogFar: 3.4, veil: 0.42 },
+  /**
    * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
    * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until
    * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)

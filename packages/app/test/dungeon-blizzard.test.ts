@@ -1,0 +1,106 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { DUNGEON_TOKENS } from "@chessroyale/core";
+import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
+import { placeOf, stormAt, stormOf, stormSpan, type MazeData } from "../src/dungeon-tokens/rules.ts";
+
+/**
+ * The blizzard on the maze's last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your
+ * pawn is basically invisible"; docs/areas/dungeon-tokens.md, "The blizzard"): how hard it blows goes by your row, from nothing at
+ * Holly to full at the stretch's end. It reuses the engine's one snowfall (a share of its flakes showing) and the engine's fog, plus
+ * a veil over the canvas; all three are written when your row changes, and nothing is made or built while the maze is up.
+ */
+const WHOLE = placeOf(HOLIDAY_MAZE);
+const SHUT = placeOf(HOLIDAY_MAZE, false);
+const HOLLY = WHOLE.minions.find((m) => m.id === "holly")!;
+const S = DUNGEON_TOKENS.storm;
+const SRC = join(dirname(fileURLToPath(import.meta.url)), "../src");
+const read = (f: string) => readFileSync(join(SRC, f), "utf8");
+
+describe("how hard it blows, by your row", () => {
+  it("nothing up to Holly, then harder with every row north, full at the workshop's door", () => {
+    expect(stormSpan(WHOLE)).toEqual([HOLLY.r, WHOLE.goal[0]!.r]);
+    for (let r = 0; r <= HOLLY.r; r++) expect(stormAt(WHOLE, r), `row ${r}`).toBe(0);
+    let last = 0;
+    for (let r = HOLLY.r + 1; r <= WHOLE.goal[0]!.r; r++) {
+      const a = stormAt(WHOLE, r);
+      expect(a, `row ${r}`).toBeGreaterThan(last);
+      last = a;
+    }
+    expect(last).toBe(1);
+    expect(stormAt(WHOLE, HOLLY.r + 10)).toBeCloseTo(0.5, 6);
+    expect(stormAt(WHOLE, WHOLE.d + 5)).toBe(1);
+    // (The frame loop's form of it gives the same numbers.)
+    const span = stormSpan(WHOLE)!;
+    for (let r = 0; r < WHOLE.d; r++) expect(stormOf(span, r)).toBe(stormAt(WHOLE, r));
+  });
+
+  it("never blows in the place without its stretch, or in a maze that has none", () => {
+    expect(stormSpan(SHUT)).toBeNull();
+    for (let r = 0; r < SHUT.d; r++) expect(stormAt(SHUT, r)).toBe(0);
+    const { last: _l, ...plain } = HOLIDAY_MAZE;
+    expect(stormSpan(placeOf(plain as MazeData))).toBeNull();
+  });
+});
+
+describe("its settings", () => {
+  it("the calm snowfall is the maze's own 500 flakes, a share of the blizzard's", () => {
+    expect(S.calm).toBe(500);
+    expect(S.flakes).toBeGreaterThan(S.calm * 3);
+    // (One set of points, small ones: a few thousand at most on a phone.)
+    expect(S.flakes).toBeLessThanOrEqual(3000);
+  });
+  it("at full blow the fog closes in round your pawn and the veil stays under half white, so the tiles to tap still show", () => {
+    expect(S.fogFar).toBeLessThan(DUNGEON_TOKENS.fogFar / 2);
+    expect(S.fogFar).toBeGreaterThanOrEqual(3);
+    expect(S.fogNear).toBeLessThan(0);
+    expect(S.veil).toBeGreaterThan(0.25);
+    expect(S.veil).toBeLessThan(0.5);
+  });
+});
+
+describe("it reuses the engine's snowfall and fog, written when your row changes and never built again", () => {
+  const engine = read("world/engine.ts");
+  const world = read("dungeon-tokens/world.ts");
+  const screen = read("dungeon-tokens/DungeonTokens.tsx");
+  const css = read("dungeon-tokens/dungeon-tokens.css");
+
+  it("the engine: one uniform for the share of flakes that shows, all of them unless told (the town's snow is as it was)", () => {
+    expect(engine).toMatch(/uniform float uShow;/);
+    expect(engine).toMatch(/if \(fract\(aSeed\.w \* 97\.0 \+ aSeed\.x\) > uShow\) \{/);
+    expect(engine).toMatch(/uShow: \{ value: 1 \}/);
+    const show = engine.slice(engine.indexOf("  snowShow(share: number): void {"), engine.indexOf("  /**", engine.indexOf("  snowShow(share: number): void {")));
+    expect(show).toMatch(/uniforms\.uShow!\.value = Math\.min\(1, Math\.max\(0, share\)\);/);
+    expect(show).not.toMatch(/new |dispose|setAttribute/);
+    // (The town still asks for its snowfall the old way, and never for a share.)
+    expect(read("town/engine3d.ts")).not.toMatch(/snowShow/);
+  });
+
+  it("the world: the snowfall is made once, as the world is, and `storm` only writes numbers", () => {
+    expect(world.match(/engine\.setSnow\(/g)).toHaveLength(1);
+    expect(world).toMatch(/engine\.setSnow\(this\.stormy \? s\.flakes : s\.calm, 0xf4f8fc, 0\);/);
+    expect(world).toMatch(/if \(this\.stormy\) engine\.snowShow\(s\.calm \/ s\.flakes\);/);
+    const storm = world.slice(world.indexOf("  storm(a: number): void {"), world.indexOf("\n  }\n", world.indexOf("  storm(a: number): void {")));
+    expect(storm).toMatch(/if \(!this\.stormy \|\| a === this\.blow\) return;/);
+    expect(storm).toMatch(/this\.engine\.snowShow\(/);
+    expect(storm).toMatch(/this\.engine\.setFog\(/);
+    expect(storm).not.toMatch(/setSnow|setLight|new |\[\]|\{ /);
+  });
+
+  it("the screen: a frame only compares the blow with the last one set", () => {
+    const blow = screen.slice(screen.indexOf("  const blow = (a: number) => {"), screen.indexOf("  const sceneAt = "));
+    expect(blow).toMatch(/if \(!w \|\| a === blown\.current\) return;/);
+    expect(blow).toMatch(/w\.storm\(a\);/);
+    expect(blow).toMatch(/veilRef\.current\.style\.opacity = String\(DUNGEON_TOKENS\.storm\.veil \* a \* a\);/);
+    expect(screen).toMatch(/if \(storm\) blow\(stormOf\(storm, Math\.round\(you\.y\)\)\);/);
+    expect(screen).toMatch(/const storm = useMemo\(\(\) => stormSpan\(P\), \[P\]\);/);
+    // The veil is there only where a blizzard can blow, and only its opacity ever changes.
+    expect(screen).toMatch(/\{storm && <div ref=\{veilRef\} class="dt-storm" aria-hidden="true" \/>\}/);
+    const veil = css.slice(css.indexOf(".dt-storm {"), css.indexOf("}", css.indexOf(".dt-storm {")));
+    expect(veil).toMatch(/pointer-events: none;/);
+    expect(veil).toMatch(/transition: opacity /);
+    expect(veil).not.toMatch(/filter|backdrop|blur/);
+  });
+});

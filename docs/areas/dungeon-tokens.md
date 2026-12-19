@@ -63,6 +63,17 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (`state.ts` `sized`). Holly's win gives 25 pawn tokens for the walk (`MinionDef.gives`, given once; an unlimited count stays
   unlimited), and the line says so when it's counted. Where the path used to end, in the north-west, is a dead end with a present.
   Santa himself, the blizzard and his fight come in the next steps (`docs/decisions/2026-12-19-dungeon-last-stretch.md`).
+- **The blizzard** on the last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your pawn
+  is basically invisible and you can barely see what's happening"). How hard it blows goes by the row your pawn is on (`rules.ts`
+  `stormAt`): 0 up to Holly, then a twentieth more a row, to 1 at the workshop's door. Three things follow it, each reused and each
+  written only when your row changes (`DungeonTokens.tsx` `blow`; a frame only compares the blow with the last one set):
+  the engine's own snowfall, made once with the world at the storm's 2,400 flakes, of which the calm's 500 show until it blows
+  (`Engine.snowShow`, one uniform; `TokenWorld.storm`); the engine's fog, drawn in round your pawn by the blow's square
+  (`setFog`: from 5 to 10 tiles out to -9 to 3.4, so at the end only the tiles next to you show and your pawn stands in mist); and a
+  white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone, up to 0.42). Nothing is made, built or
+  measured for it while the maze is up, and trees past the nearer fog aren't drawn, so the storm draws less forest, not more. The
+  place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's "!" and the
+  snow drawn into his hands end it in the next step.
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
   extra life (a heart, greyed once used). Tap
   a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
