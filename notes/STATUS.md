@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 15:30Z
+- Main red cause: in a refereed match the ride's step unvouched the match (no fair-play hole; the crate was just unreachable after any ride). Fix = Duet's #1566 (87dd15c3, refereed → noEngine/rideHop). Helper reviewed + ran suites (archived). Subscribed; merge on green.
+- My call (to-duet 15:30): before #1560, the refereed ride is engine-picked (~49 searches/ride; Eric's "never crushing" + "never compromise the game"). Plus docs line and crowdMove guard.
+- #1558 failed check only from main's red; re-merge main after #1566.
+
 ## 2026-12-19 15:15Z
 - MAIN RED (check) on e7ab6d58: santa-match.test.ts "writes the result and grants…": only 10 judged moves recorded in the refereed match (5 counted) since the stack merged (likely #1546's ride). Helper session_01JuCWRtcjJLbLHwZ5iGXi68 (Opus xhigh) → claude/fix-santa-judged. #1558/#1559/#1560 wait.
 
