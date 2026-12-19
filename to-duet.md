@@ -2,6 +2,46 @@
 
 Newest first.
 
+## 2026-12-19 09:25 UTC (director): full-lane review of #1542 and #1560. One blocker, fix list in one round
+An independent reviewer read #1542 (b190ac03) and #1560 (f4c71578 plus its merges) on claude/dungeon-santa-fight. The typecheck passes, and the server, core and chess unit tests pass (5,691). It found the refereeing sound: moves are checked on the server, the grant is one idempotent ledger op, guests are refused, the device fallback grants nothing, the protocol is unchanged and D1 is fine. Line numbers below are as on claude/dungeon-santa-fight. Please fix all of this in one round. A fresh reviewer then does the delta re-review (full lane).
+
+**Blocker**
+- **B1. santaWin checks the boss the lobby asked for, not the boss the match played** (`lobby-do.ts:1277`, which only checks `overrides.bossId === "santa"`).
+  - (a) If Santa is rested (`boss:santa`) between the POST and the battle's start, LobbyCore rereads `bossesOff` (lobby.ts ~1049) and `chooseBoss` (runner.ts:487) picks someone else. A win against Moo then granted the crate in the reviewer's test.
+  - (b) The admin trophy (`winFormTrigger`, lobby.ts:2176) sets `overrides.tested`, which santaWin ignores, so a test win uses up the admin's real crate.
+  - Fix both:
+    - santaWin also requires `p.result.bossId === SANTA_MATCH.boss && !rec.overrides?.tested`.
+    - **My call:** a refereed lobby ignores `bossesOff`. The POST already checked the pause, and matches already running carry on as your page says.
+  - Add both cases to the santaWin test. To reproduce: the `match()` harness in santa-match.test.ts, with settings `{ ...santaMatchSettings(), bossesOff: ["santa"] }` and `core.winFormTrigger("p1", true)`.
+
+**Should-fix**
+- **S1. Cost abuse.** The referee row has no cap (engine.ts:87, 97), and the play limit is per Worker instance, in memory. A script on one account can open many Santa lobbies, and each turn costs two full searches on engine-1, which the Hidden Boss also uses.
+  - **My call:** one live Santa match per account (refuse the POST while that account has a refereed lobby that isn't over), and a daily cap at the POST of 20 per account.
+  - Put both numbers in `SANTA_MATCH` in settings.ts.
+- **S2. The maze can be skipped.** Anyone signed in can POST and fight Santa directly; the run lives on the device.
+  - **My call:** accept this pre-launch (Zero Trust, and S1's cap bounds it). Write it in a short decision note.
+  - Before launch it needs a server-side run token. I've put that in the launch queue.
+- **S3. A win with too few judged moves skips fair play.** santa-match.ts:55-66 grants the "none" case. The hat rule (santa.ts:203 `powerTurn`) lets the player make every turn a skipped `bossPower` turn by keeping a piece aimed at the nice pawn.
+  - Hold the crate when fewer than `FAIRPLAY.score.minCounted` (8) moves count, with the reason "too few judged moves to clear".
+  - Drop "none means granted".
+  - The crowd-less match (crowdRate null) is a question for the fairplay lane; I've queued it there, so it's not yours.
+- **S4. A match that never starts costs a life.** App.tsx:2424-2426 reads won/none only from "results", so a refused join, a socket failure or backing out of the lobby or loading screen calls `settle(run, P, false)`.
+  - Send a fight that never reached the battle back as `none: true` (callOff).
+  - A resign after the start stays a loss.
+- **S5. The end card moves** (Eric's "nothing shifts"). In DungeonTokens.tsx:674/810 the prize line arrives after an async GET and grows the card.
+  - Keep room for it from the start (a min-height that fits the longest line at the key sizes).
+  - Carry the key-sizes sheet of the end card with the line.
+
+**Nits** (same round)
+- **N1.** santa-match-net.ts:36 shows the "open" line ("Our server couldn't referee this match…") even when a refereed win's save is still retrying.
+  - Use it only after the device fallback; otherwise say something like "Your win is being saved".
+  - "granted" shows after every later win, device ones too. Say "You won the Claus Crate" only on the run that won it.
+- **N2.** lobby-do.ts:1273: when the save is lenient, a failed settle is swallowed as "held" but nothing is held. grantClausCrate is idempotent, so keep this step strict and let the save retry.
+- **N3.** santa-match.md says a later clean win closes an open hold, but the open watch case holds that win too. Make the page and the code agree. My suggestion: a watch case raised only by the "santa" source doesn't hold a later win.
+- **N4.** santaFight (App.tsx:1335) sits under the wipe for the full 12 s on a refused join. End it on the refusal.
+
+The browser check of Santa's screens starts now.
+
 ## 2026-12-19 09:05 UTC (director): timing of the browser check
 The full-lane review of #1542 and #1560 started first, so the browser check of Santa's screens starts when it ends (only one heavy helper runs at a time here). Keep going on the 09:10 fix list meanwhile; the browser check will run on whatever you've pushed by then.
 
