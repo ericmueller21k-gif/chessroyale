@@ -24,6 +24,18 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
     start: { selector: ".fight-banner", text: /START!/ },
   });
   const frames = await watchFrames(page);
+  // (The thrown piece's animation delay, read once a frame while it's in the air: every value it ever has.)
+  await page.evaluate(() => {
+    const w = window as any;
+    const seen: string[] = (w.__lobDelays = []);
+    const t0 = performance.now();
+    const look = () => {
+      const el = document.querySelector<HTMLElement>(".pm-missing .pw-flight.sm-piece");
+      if (el && !seen.includes(el.style.animationDelay)) seen.push(el.style.animationDelay);
+      if (performance.now() - t0 < 120_000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await bossAloneFromHome(page);
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
   const boss = await page.evaluate(() => (window as any).match.boss);
@@ -59,6 +71,10 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
   expect({ bag: !!at.bag, flight: skipped || !!at.flight, landed: !!at.landed, ask: !!at.ask, verdict: !!at.verdict, start: !!at.start }, `no frame drawn: ${JSON.stringify(stalls)}`).toEqual({ bag: true, flight: true, landed: true, ask: true, verdict: true, start: true });
   expect(at.bag!.first).toBeLessThan(at.landed!.first);
   if (at.flight) expect(at.flight.last).toBeLessThanOrEqual(at.landed!.first);
+  // The lob is timed once, at the piece's first draw: a delay worked out again on a later draw restarts its clock, so the piece
+  // lands early and jumps back (the review of Dec 19).
+  const delays: string[] = await page.evaluate(() => (window as any).__lobDelays);
+  expect(delays.length, JSON.stringify(delays)).toBeLessThanOrEqual(1);
   expect(at.ask!.first).toBeLessThan(at.verdict!.first);
   expect(at.landed!.first).toBeLessThanOrEqual(at.verdict!.first);
   expect(at.landed!.first).toBeLessThan(at.start!.first);

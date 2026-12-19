@@ -23,7 +23,8 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 - **The scene** (`dungeon/holiday/SantaMissing.tsx`, on `SANTA_MISSING`'s clock), after his card and before "START!": the board
   shows the piece's square empty; he asks where his piece went, swings his bag round, reaches in, holds the piece up and throws it;
   it flies to its square and the board shows it from then; he says it looks right to him. A match joined with no intro shows the
-  position as it is.
+  position as it is. The thrown piece's animation is timed once, at its first draw (`Thrown`): the boss screen redraws every
+  frame, and a delay worked out again each time would restart the lob (`e2e/santa.spec.ts` reads the delay every frame).
 - **Nothing starts his match yet.** The maze will, at its exit, through its own call (the director, Dec 18: the server referees his
   match and grants the Claus Crate). Until then an admin's test link meets him: `?boss=santa` on Boss alone (`chosenBoss`).
 - **His look** (Eric's still, Dec 18): huge and round in his red suit, a wide black belt whose gold buckle bears a plain black
