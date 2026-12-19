@@ -51,8 +51,9 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   rider's foot. The team gallops off the right edge and comes back in from the left a
   row lower, and the riders drop off onto their new squares as the sleigh glides by, the leftmost square first. Then he is back
   in his spot and plays his move. The board under it shows the position before the ride, less each rider from the beat it hops,
-  plus each on its new square once it lands (`rideBoard`). The dock says "His riders moved." or "Nobody rode.", short enough for the
-  dock's one line beside his name on a phone.
+  plus each on its new square once it lands (`rideBoard`). The dock says "They moved." or "Nobody rode.", short enough for the
+  dock's one line beside his name on a phone: at 320 px the dock is 160 px wide and leaves 98 px beside his name, measured in a
+  browser on the PR ("His riders moved." needed 109).
 - **This sleigh is not the town's ride.** `components/rides/santas-sleigh.tsx` is the town's Santa's Sleigh, another drawing
   for another place. The dungeon's sleigh, its two dark-nosed reindeer and the reins are their own drawings here.
 - **The God King's Last Stand** sits out a turn on which his hats take a move of yours away, as for every boss that limits a

@@ -204,7 +204,7 @@ test("Santa's Ultimate Sleigh Ride (the admins' trigger): his two reindeer pull 
   // The ride's two dock lines are whole in the dock's one line beside his name (the dock cuts what doesn't fit with "…"), at this size
   // and on narrower phones. Measured in the real dock, font and box: a stand-in for the line as Boss.tsx draws it, his name's tag
   // with its face's room, then the line; the dock's own put back after. ("His riders get off on new squares." was cut at 390 px:
-  // the director's browser check, Dec 19.)
+  // the director's browser check, Dec 19. "His riders moved." needed 109 px of the 98 the dock has beside his name at 320 px.)
   const cut = () =>
     page.evaluate((lines) => {
       const dk = document.querySelector(".boss-dock .dk-text")!;
@@ -225,7 +225,7 @@ test("Santa's Ultimate Sleigh Ride (the admins' trigger): his two reindeer pull 
         .filter((m) => m.needs > m.has + 0.5);
       dk.replaceChildren(...kids);
       return out;
-    }, ["His riders moved.", "Nobody rode."]);
+    }, ["They moved.", "Nobody rode."]);
   await expect(page.locator(".boss-dock .dk-text")).toBeVisible();
   expect(await cut()).toEqual([]);
   if (test.info().project.name === "phone") {

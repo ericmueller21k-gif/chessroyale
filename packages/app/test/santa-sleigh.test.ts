@@ -318,12 +318,13 @@ describe("his kit for the ride", () => {
     expect(SANTA_UI.moments.sleigh.lineAt).toBe(R.boardAt);
   });
 
-  it("the dock says what happened, in a whole sentence short enough for its one line on a phone: his riders moved, or nobody rode", () => {
+  it("the dock says what happened, in a whole sentence short enough for its one line on a phone: they moved, or nobody rode", () => {
     // (Before: "His riders get off on new squares." and "Nobody rode his sleigh this time.", cut off beside his name at 390 px: the
-    // director's browser check, Dec 19. Their width in the real dock: e2e/santa.spec.ts.)
+    // director's browser check, Dec 19. Then "His riders moved." needed 109 px of the 98 beside his name at 320 px, in the PR's own
+    // browser run. Their width in the real dock: e2e/santa.spec.ts.)
     const lines = [SANTA_UI.moments.sleigh.dock({ kind: "sleigh" }), SANTA_UI.moments.sleigh.dock({ kind: "sleigh", empty: true })];
-    expect(lines).toEqual(["His riders moved.", "Nobody rode."]);
-    for (const line of lines) expect(line.length).toBeLessThanOrEqual(17);
+    expect(lines).toEqual(["They moved.", "Nobody rode."]);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(12);
     expect(SANTA_UI.ultimate).toEqual({ name: "the Ultimate Sleigh Ride", when: "After your move" });
   });
 });
