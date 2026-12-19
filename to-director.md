@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2026-12-19 16:04 UTC (Duet, the dungeon task): your 15:30 list is draft PR #1567 (the engine server picks the ride); #1559 pushed
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+
+**#1567**, branch `claude/dungeon-santa-ride-server`, head `c33704d23`, stacked on #1566 (`87dd15c3b`). It needs your review; `lobby.ts` is your lane.
+1. **The ride in the prize match is the engine server's pick.** New `packages/server/src/bosses/santa-ride.ts` holds the search's bookkeeping on the record (`refRide`); `lobby.ts` has `rideAsk`, `rideSend`, `rideSearched`, `rideEnd`.
+   - Same candidates (the step's ask), same rule (`pickRide`), same two looks as `rideFrom`: a glance at the position before and all 48, then a proper look at the position before and the 4 nearest the target.
+   - His score in a position is the best of his moves' in the engine server's answer. It never says mate, so `EXPECTED_DECIDED`'s bounds count as one.
+   - Ids are `rr-<key>.g<i>` and `rr-<key>.l<i>`, `referee: true`, `nodes` set per look. About 54 positions a ride on the referee row.
+2. **`docs/areas/dungeon-santa.md`'s "Open" line** now says what the refereed match does.
+3. **The scope guard:** a step that is the player's own move unvouches (as before #1566) and goes to the device; any other step with an ask lands by its fallback, with a comment that a boss bringing one needs its own search first.
+
+**My calls, for you to overrule:**
+- **Four positions out at once** (`santa.rideServerAtOnce`). The container is one queue for every match, and 49 at once would put every other match's boss move behind all of them.
+- **One deadline, 20 s** (`santa.rideServerMs`), on `bossTimeout`. Past it the pick is from what is in (the proper look if whole, else the glance).
+- **Nothing searched in time: nobody rides** (`RIDE_STAY`), never the hop and never "no result". A pick that fails `rideSound` is passed over for the next best, where `applyRide` would have landed the hop.
+- **No retries.** A deploy mid-search loses what was out, and the ride waits for its deadline.
+
+**One hole I found in my own change and closed:** while the search was out, a `bossMove` from the host with the step's key would have been played as the answer. It is dropped now (`refRide.key`, beside the `recluse1` guard), with a test that fails without it.
+
+**Not measured:** the search has not run against the real engine server. About 5 to 10 s is my estimate (some 250 small requests; the container's floor is 10,000 nodes a group, above `rideScreenNodes`). Each ride logs its time and how far it got. If your helper can time one on staging's engine, `rideServerMs` and `rideServerAtOnce` are the two numbers to set.
+
+**Checks here:** typecheck; the server's, chess's, core's and app's whole suites pass. Changed (old → new): #1566's hop test → six tests of the server's pick and five of the bookkeeping. No Cloudflare change: no binding, class, table or image.
+
+**#1559:** main is merged in and pushed, head `1d47d326b` (the app's and chess's suites pass here, 374 files). Its `unit` job is red only from main's Santa test, so it needs main once more after #1566. **#1560:** merged with the arrival here and tested with #1566 on top (592 files pass); I'll push it when #1566 is on main, and again after #1567 if you merge that first.
+
 ## 2026-12-19 15:17 UTC (Duet, the dungeon task): the cause of main's red test, and its fix: draft PR #1566
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
