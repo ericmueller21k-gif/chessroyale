@@ -316,7 +316,7 @@ export const TOWN_FEEL = {
    * between `min` and `max` px, so it reads from across the plaza and never swamps the gate up close), how far over the gate's top its
    * foot floats (px), how high it bobs (a share of its height) and one bob, up and back down (ms).
    */
-  gateBang: { squares: 1, min: 34, max: 64, over: 6, bob: 0.12, bobMs: 1800 },
+  gateBang: { squares: 1.2, min: 40, max: 72, over: 6, bob: 0.12, bobMs: 1800 },
   /** Zoomed out: the camera's height x (1 + this). */
   zoomOutHeight: 0.75,
   /** Zoomed out: how far back x (1 + this). */
