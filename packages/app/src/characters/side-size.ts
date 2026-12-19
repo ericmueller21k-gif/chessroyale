@@ -93,6 +93,8 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   "gingerbread-man": [19, 41, 19, 3],
   "little-snowman": [17, 40, 19, 2],
   "little-reindeer": [14, 41, 21, 3],
+  // (Santa, Dec 18: his bag over his shoulder on our left, his arm at his side on our right.)
+  santa: [44, 86, 36, 2],
 };
 
 /**
@@ -129,6 +131,8 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   "gingerbread-man": [19, 19],
   "little-snowman": [17, 19],
   "little-reindeer": [14, 21],
+  // (Santa: his mitten out at the board on his move.)
+  santa: [44, 51],
 };
 
 /**

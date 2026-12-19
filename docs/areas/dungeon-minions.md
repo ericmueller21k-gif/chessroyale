@@ -8,7 +8,8 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
 ## How it works today
 
 - **A minion is a boss with no powers.** Four entries on the boss roster (`packages/core/src/boss.ts`) carry `minion: true` and
-  `powers: null`: `gingerbread-man`, `little-snowman`, `little-reindeer`, and the mini boss `abominable-snowman`.
+  `powers: null`: `gingerbread-man`, `little-snowman`, `little-reindeer`, and the mini boss `abominable-snowman`. Santa carries
+  the flag too until his first power is built ([dungeon-santa.md](dungeon-santa.md)).
 - **Met only by id.** `isPlayable` needs powers, so a minion is in no menu, no random pick, no tower deal, no guest list, no unlock,
   no token drop and no dice face. `chooseBoss(roll, id)` gives a minion when its id is asked for (`isMinion`), and only then.
 - **Its match is a solo boss battle.** The caller starts a battle with the minion's id as `bossId` and its strength as
