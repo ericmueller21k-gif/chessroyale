@@ -51,6 +51,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   one tile any way; a knight to the end of an L it can walk; a rook, bishop or queen slides until woods, a snowbank, a fence or a minion.
   `walkOf` is the walk, four ways only: a diagonal is a staircase (up first, across first where up is blocked), a knight its L (the long
   side first). A slider that stops on ice slides on until something stops it.
+- **Music** (Eric, Dec 19). The dungeon's walking music (`themes.json` `dungeon-holiday`, one loop, by the music helper) plays while the
+  maze is up through `music.ts` `roomMusic`, as a room's theme does, and fades out as you leave or a minion's fight takes over.
 - **The stop rule.** `stopOf` ends the walk on the first walked tile a minion not yet beaten sees, for every piece. The minion shows a
   "!", walks up beside you, and the card offers **Fight**.
 - **Presents** (`state.ts` `openPresent`) open when a move ends on them: tokens of a piece, or coal, a lost token, or a candy-cane trap
