@@ -234,12 +234,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // Santa's prize (santa-match.ts, Dec 18): a win against Santa whose Claus Crate waits for a person's look, or waited: the match, when,
     // and how it was decided (not the reason, which is fair play's: as its file, below). The crate itself, once granted, is in their items.
+    // And the matches against him they started in the last day (the two limits' rows, santa-schema.ts): when each began.
     name: "santaPrize",
-    tables: ["claus_crate_holds"],
+    tables: ["claus_crate_holds", "santa_matches"],
     export: async (sql, u) => ({
       clausCrateHold: await sql.first("SELECT match_id, held_at, status, decided_at FROM claus_crate_holds WHERE user_id = ?", u.id),
+      santaMatches: await all(sql, "SELECT lobby, at AS started_at, over_at FROM santa_matches WHERE user_id = ? ORDER BY at", u.id),
     }),
-    erase: (u) => [stmt("DELETE FROM claus_crate_holds WHERE user_id = ?", u.id)],
+    erase: (u) => [stmt("DELETE FROM claus_crate_holds WHERE user_id = ?", u.id), stmt("DELETE FROM santa_matches WHERE user_id = ?", u.id)],
   },
   {
     // The Weekly Cup (events.ts, Dec 3): each event the player signed up for (the name they played under, when they signed up and checked

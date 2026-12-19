@@ -19,8 +19,8 @@ import type { LobbyRecord, PartyLobby } from "./lobby.ts";
  *   an open fair-play case, or when the check couldn't run. A hold grants nothing: a person decides it on the account's fair-play
  *   page (releaseClausHold grants the crate for the held match; voidClausHold closes it without one).
  *
- * One table, `claus_crate_holds` (santa-schema.ts): one row per account, its held win. A win held while one is already waiting adds
- * nothing.
+ * Two tables (santa-schema.ts). `claus_crate_holds`: one row per account, its held win. A win held while one is already waiting adds
+ * nothing. `santa_matches`: the matches an account started, for the two limits at the POST (SANTA_MATCH.atOnce, perDay).
  */
 
 /** A hold as stored. `status`: "held" (waiting for a person), "granted" (released: the crate given), "void" (closed without it). */
@@ -41,10 +41,13 @@ export const SANTA_SOURCE = "santa";
 export const santaMatchId = (rec: Pick<LobbyRecord, "code" | "startedAt" | "createdAt">): string => `lobby:${rec.code}:${rec.startedAt ?? rec.createdAt}`;
 
 /**
- * What the fair-play check of the win's moves came to: its record; "none" when the player had no judged move of their own in it (the God
- * King called every turn: nothing to weigh); "failed" when the check couldn't run (held, never granted on trust).
+ * What the fair-play check of the win's moves came to: its record; "none" when the player had no judged move of their own in it (every
+ * turn skipped or called for them: nothing to weigh, so held); "failed" when the check couldn't run (held, never granted on trust).
  */
 export type SantaFair = FairRecord | "none" | "failed";
+
+/** Why a win with too few of the player's own judged moves is held (holdReason; the review of #1542, S3). */
+export const TOO_FEW_JUDGED = "too few judged moves to clear";
 
 /** The account's hold, or null. */
 export async function clausHoldOf(sql: Sql, userId: string): Promise<ClausHold | null> {
@@ -54,6 +57,10 @@ export async function clausHoldOf(sql: Sql, userId: string): Promise<ClausHold |
 /** Why this win's crate is held, or null to grant it now. */
 async function holdReason(sql: Sql, userId: string, fair: SantaFair): Promise<string | null> {
   if (fair === "failed") return "the fair-play check of this match didn't run";
+  // (Fair play weighs a match only once FAIRPLAY.score.minCounted of the player's own moves count. A win with fewer has nothing behind
+  // it to clear it, and the player can thin them out: every turn of his that their piece aims at the nice pawn is a skipped turn.)
+  const counted = fair === "none" ? 0 : fair.summary.counted;
+  if (counted < FAIRPLAY.score.minCounted) return `${TOO_FEW_JUDGED} (${counted} counted, ${FAIRPLAY.score.minCounted} needed)`;
   if (fair !== "none") {
     if (fair.verdict.level !== "none") return `fair play's level after this match is ${fair.verdict.level}`;
     if (fair.acted !== "none") return `fair play acted on this match (${fair.acted})`;
@@ -61,8 +68,22 @@ async function holdReason(sql: Sql, userId: string, fair: SantaFair): Promise<st
   }
   // (Read after the check, which may have opened or raised it.)
   const c = await caseOf(sql, userId);
-  if (c && (c.status === "watch" || c.status === "review" || c.status === "pool" || c.status === "banned")) return `the account's fair-play case is open (${c.status})`;
+  if (c && (c.status === "review" || c.status === "pool" || c.status === "banned")) return `the account's fair-play case is open (${c.status})`;
+  // (A watch that only an earlier held crate opened says nothing against this win: it's how a person finds that hold. A later clean win
+  // earns the crate past it. Any other watch holds this win too. The review of #1542, N3.)
+  if (c?.status === "watch" && !(await santasOwnWatch(sql, userId))) return `the account's fair-play case is open (${c.status})`;
   return null;
+}
+
+/**
+ * Whether the account's watch case is Santa's alone: the newest line of its log that set a status is a held crate's ("santa"), and
+ * nothing since came from another automatic source (detection, reports, the reviewer: each a note on a case already on watch). A
+ * person's notes since (a hold released or closed) don't change whose watch it is.
+ */
+async function santasOwnWatch(sql: Sql, userId: string): Promise<boolean> {
+  const set = await sql.first<{ id: number; by: string }>("SELECT id, by FROM fairplay_log WHERE user_id = ? AND action != 'note' ORDER BY id DESC LIMIT 1", userId);
+  if (set?.by !== SANTA_SOURCE) return false;
+  return !(await sql.first("SELECT 1 AS n FROM fairplay_log WHERE user_id = ? AND id > ? AND by != ? AND by NOT LIKE 'admin:%' LIMIT 1", userId, set.id, SANTA_SOURCE));
 }
 
 /**
@@ -76,8 +97,12 @@ export async function settleSantaWin(sql: Sql, w: { userId: string; matchId: str
   const why = await holdReason(sql, w.userId, w.fair);
   if (!why) {
     const { granted } = await grantClausCrate(sql, w.userId, w.matchId, w.at);
-    // (A clean win while an earlier one still waits: the crate is given now, once, so the old hold has nothing left to decide.)
-    if (granted) await sql.run("UPDATE claus_crate_holds SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'held'", w.at, "a later clean win", w.userId);
+    // (A clean win while an earlier one still waits: the crate is given now, once, so the old hold has nothing left to decide. The case's
+    // log says so, for the person who finds the watch it opened.)
+    if (granted) {
+      const closed = await sql.first<{ match_id: string }>("UPDATE claus_crate_holds SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'held' RETURNING match_id", w.at, "a later clean win", w.userId);
+      if (closed) await logCase(sql, w.userId, "note", SANTA_SOURCE, `Claus Crate granted by a later clean win (Santa's match ${w.matchId}); the hold on ${closed.match_id} is closed`, w.at);
+    }
     return granted ? "granted" : "had";
   }
   if (await clausCrateWon(sql, w.userId)) return "had";
@@ -149,15 +174,74 @@ export function santaParty(userId: string, pass: string, now: number): PartyLobb
   return { admits: { [pass]: { seat: 0, member: SANTA_MATCH.boss, userId } }, size: 1, bots: 0, leaderSeat: 0, startBy: now + SANTA_MATCH.joinWaitSec * 1000, seats: {}, partyCode: "", startId: 1, referee: true };
 }
 
+export const SANTA_MATCH_ON = "Your match against Santa is still going.";
+export const SANTA_DAY_FULL = `You can face Santa ${SANTA_MATCH.perDay} times a day. Come back tomorrow.`;
+
+const DAY_MS = 86_400_000;
+
+/**
+ * What the POST's two limits need (the review of #1542, S1): the database, and whether a lobby is still a refereed match of this
+ * account's that isn't over (the Worker's: the lobby object's refereeing).
+ */
+export interface SantaLimits {
+  sql: Sql;
+  live: (lobby: string, userId: string) => Promise<boolean>;
+}
+
+/**
+ * A place for a new match under the account's two limits, as a row of `santa_matches` (its rowid), or which limit refused it. One
+ * statement counts and writes, so POSTs side by side can't both pass. A row counts as on until the server sees its lobby over (asked
+ * here, of the rows in the way: a finished or closed lobby, or one that never got its code within the join wait, frees its place).
+ */
+async function claimSantaMatch(l: SantaLimits, userId: string, now: number): Promise<number | "on" | "day"> {
+  const claim = () =>
+    l.sql.first<{ id: number }>(
+      `INSERT INTO santa_matches (user_id, lobby, at) SELECT ?, '', ?
+       WHERE (SELECT COUNT(*) FROM santa_matches WHERE user_id = ? AND at > ?) < ?
+         AND (SELECT COUNT(*) FROM santa_matches WHERE user_id = ? AND over_at IS NULL) < ?
+       RETURNING rowid AS id`,
+      userId,
+      now,
+      userId,
+      now - DAY_MS,
+      SANTA_MATCH.perDay,
+      userId,
+      SANTA_MATCH.atOnce,
+    );
+  await l.sql.run("DELETE FROM santa_matches WHERE user_id = ? AND at <= ? AND over_at IS NOT NULL", userId, now - DAY_MS);
+  const first = await claim();
+  if (first) return first.id;
+  const open = await l.sql.all<{ id: number; lobby: string; at: number }>("SELECT rowid AS id, lobby, at FROM santa_matches WHERE user_id = ? AND over_at IS NULL", userId);
+  let freed = 0;
+  for (const m of open) {
+    const on = m.lobby ? await l.live(m.lobby, userId) : now - m.at < SANTA_MATCH.joinWaitSec * 1000;
+    if (on) continue;
+    await l.sql.run("UPDATE santa_matches SET over_at = ? WHERE rowid = ? AND over_at IS NULL", now, m.id);
+    freed++;
+  }
+  const again = freed ? await claim() : null;
+  if (again) return again.id;
+  return open.length - freed >= SANTA_MATCH.atOnce ? "on" : "day";
+}
+
 /**
  * POST /api/dungeon/santa: a new refereed match against Santa for this account, answered as {lobby, pass, seat} (the app joins the
  * lobby with them, as a party's start). An account is needed (401 without one: the prize is the account's); the Worker has already
- * checked pauses, the guest gate and fair play's ban.
+ * checked pauses, the guest gate and fair play's ban. Refused while the account has a match on (409, SANTA_MATCH.atOnce) and past its
+ * matches for the day (429, SANTA_MATCH.perDay); `limits` null only where there's no database (then no account either).
  */
-export async function startSantaMatch(userId: string | undefined, make: SantaLobbyMaker, now = Date.now()): Promise<Response> {
+export async function startSantaMatch(userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now()): Promise<Response> {
   if (!userId) return json({ message: SIGN_IN_FOR_SANTA }, 401);
+  const place = limits ? await claimSantaMatch(limits, userId, now) : null;
+  if (place === "on") return json({ message: SANTA_MATCH_ON, limit: "on" }, 409);
+  if (place === "day") return json({ message: SANTA_DAY_FULL, limit: "day" }, 429);
   const pass = randomPass();
-  const lobby = await openLobbyCode((code) => make(code, JSON.parse(JSON.stringify(santaMatchSettings())) as NonNullable<LobbyRecord["overrides"]>, santaParty(userId, pass, now)));
+  const lobby = await openLobbyCode((code) => make(code, JSON.parse(JSON.stringify(santaMatchSettings())) as NonNullable<LobbyRecord["overrides"]>, santaParty(userId, pass, now))).catch(() => null);
+  if (limits && place !== null) {
+    // (No lobby: the place is given back, so a failed start costs none of the day's matches.)
+    if (lobby) await limits.sql.run("UPDATE santa_matches SET lobby = ? WHERE rowid = ?", lobby, place);
+    else await limits.sql.run("DELETE FROM santa_matches WHERE rowid = ?", place);
+  }
   return lobby ? json({ lobby, pass, seat: 0 }) : json({ message: SANTA_NOT_STARTED }, 500);
 }
 

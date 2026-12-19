@@ -661,6 +661,16 @@ export class Lobby extends DurableObject<Env> {
     return !pl || pl.partyCode !== code || pl.startId !== start || this.record.phase === "results";
   }
 
+  /**
+   * Whether this room holds a refereed match of this account's that isn't over (santa-match.ts: an account's matches at once). False
+   * once it has closed or reached its results, and for another lobby that has taken the code since.
+   */
+  async refereeing(userId: string): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    const pl = this.record.party;
+    return !!pl?.referee && this.record.phase !== "results" && Object.values(pl.admits).some((a) => a.userId === userId);
+  }
+
   /** Whether the lobby is open, and where its match is (null: no such lobby, or it has closed). */
   /** Whether it's open and where it's at; `matchmade` (PLAY's queue, not a code's lobby) and `mode` for friends' invites. */
   /** `parties` (the e2e's test hook, where the test switches are on): each 50 v 50 party's group here, by its members' accounts. */
@@ -1270,12 +1280,18 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   }
   // Santa's prize (Dec 18; santa-match.ts): a won match the server refereed to its end (never one that fell back to the device's word:
   // unvouched) grants the Claus Crate, once per account ever, or holds it for a person when fair play found something.
-  if (santaWin(rec, p)) await soft("clausCrate", settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair }), "held");
+  // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
+  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair });
 }
 
-/** Whether this result is a win of a refereed match against Santa that the server vouches for: played to its end, never left. */
+/**
+ * Whether this result is a win of a refereed match against Santa that the server vouches for: played to its end, never left; Santa asked
+ * for and Santa played (the result's own boss: the review of #1542, B1); and never one an admin's test trigger touched (`tested`).
+ */
 export function santaWin(rec: LobbyRecord, p: PendingResult): boolean {
-  return !!rec.party?.referee && !rec.unvouched && p.result.teamWon === true && !p.result.abandoned && rec.overrides?.bossId === SANTA_MATCH.boss;
+  if (!rec.party?.referee || rec.unvouched || rec.overrides?.tested) return false;
+  if (p.result.teamWon !== true || p.result.abandoned) return false;
+  return rec.overrides?.bossId === SANTA_MATCH.boss && p.result.bossId === SANTA_MATCH.boss;
 }
 
 /**

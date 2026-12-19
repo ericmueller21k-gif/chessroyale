@@ -1528,8 +1528,10 @@ export function hiddenRoomSettings(): Partial<Settings> {
  * get run on our server ... just so we can verify no cheating"; docs/areas/santa-match.md). All of it is here so Eric can tune it:
  * `boss` is who you meet; `maia` is the Maia rating his strength is set from (the engine server has no Maia, so he plays at that
  * rating's Stockfish stand-in, core's levelForMaia); `joinWaitSec` is how long the match waits for you to come in before it closes.
+ * `atOnce` is how many of an account's matches may be on at a time, and `perDay` how many it may start in any 24 hours (each turn
+ * costs the engine server two full searches, which the Hidden Boss shares: the review of #1542, S1; the director's numbers).
  */
-export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60 } as const;
+export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's

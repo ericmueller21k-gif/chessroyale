@@ -16,7 +16,16 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   battle of one against `SANTA_MATCH.boss` at `SANTA_MATCH.maia`). It answers `{ lobby, pass, seat }`, which the party socket takes
   as any party's. It needs an account (401 `SIGN_IN_FOR_SANTA` with none) and runs behind the same gates as any match: the guest
   gate, `mayPlay`, and the pauses `raid` and `boss:santa`. It adds no Durable Object, binding or container image: the lobby is the
-  `Lobby` object every match uses. Its one new table is the hold's, made by the schema's own step (`ensureSchema`).
+  `Lobby` object every match uses. Its two tables, the hold's and the limits', are made by the schema's own step (`ensureSchema`).
+- **An account has two limits at the POST** (`SANTA_MATCH.atOnce` 1, `perDay` 20; `claimSantaMatch`, table `santa_matches`),
+  because every turn costs the engine server two full searches. One statement counts the account's rows and writes the new one,
+  so POSTs side by side can't both pass.
+  - A match still on: 409 with `SANTA_MATCH_ON`. A row counts as on until the server sees its lobby over. The POST asks the
+    lobby itself (`Lobby.refereeing`), so a match that ended, closed or was never joined frees its place at the next POST.
+  - 20 started in any 24 hours: 429 with `SANTA_DAY_FULL`. A start that made no lobby gives its place back.
+- **Resting Santa stops new matches and leaves a made one alone.** The POST checks `boss:santa`. A refereed lobby doesn't read
+  the resting bosses again (`lobby.ts`, the constructor), so a match made before the switch still plays Santa, never another
+  boss in his place.
 - **Santa's moves** come from the engine server alone, on the path the Hidden Boss's phase 1 fallback uses, made general
   (`lobby.ts` `askHis`, `searchHis`, `hisSearched`): every legal move searched, then one picked at his strength,
   `levelForMaia(SANTA_MATCH.maia)`, with `hatSteer`. The device is sent no `bossRequest` and no `bossBrain`. The engine server runs
@@ -36,27 +45,33 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 - **The prize** (`lobby-do.ts` `writeResult`, `santaWin`; `santa-match.ts` `settleSantaWin`): a refereed, vouched win against Santa
   that wasn't abandoned settles the Claus Crate as the result is saved. Clean: `grantClausCrate`, once per account ever, the match
   as its source (`santaMatchId`: the lobby's code and start time), so a retried save grants nothing twice.
-- **A flagged win holds the crate for a person** (`claus_crate_holds`, one row per account). It is held when the fair-play check
-  of that match couldn't run, found a level above none, acted, scored at or above the watch level, or the account's case is open
-  (watch, review, pool or banned). A hold raises a watch case by the source `santa` with the reason, once per held match. A match
-  with no judged moves of the player's own is granted.
+  - `santaWin` reads the boss the match played (the result's `bossId`) as well as the one the lobby asked for, and refuses a
+    match an admin's test trigger touched (`overrides.tested`).
+  - The step is strict even when the save has turned lenient. A failed step throws, and the save runs it again.
+- **A flagged win holds the crate for a person** (`claus_crate_holds`, one row per account). It is held when:
+  - the fair-play check of that match couldn't run, found a level above none, acted, or scored at or above the watch level;
+  - fewer than `FAIRPLAY.score.minCounted` (8) of the player's own moves counted (`TOO_FEW_JUDGED`), since nothing then clears
+    the win, and the hat rule lets a player skip their own judged turns;
+  - the account's case is in review, in the pool or banned, or on a watch that anything but an earlier held crate opened.
+- **A hold raises a watch case** by the source `santa` with the reason, once per held match. That watch alone doesn't hold a
+  later win (`santasOwnWatch`: the case's newest status line is Santa's, and no other automatic source has written since).
 - **A person decides a hold** on the player's fair-play case page (`admin.ts` `clausCard`, "Santa's prize"): "Grant the Claus
   Crate" (`claus:grant`) or "Close without the crate" (`claus:void`), each with a reason, each logged on the case. A later clean
-  win also grants the crate and closes an open hold. A closed hold doesn't bar a later win.
+  win also grants the crate and closes an open hold, with a line on the case's log. A closed hold doesn't bar a later win.
 - **`GET /api/dungeon/santa`** answers `{ prize: "granted" | "held" | "open" }` for the account, for the screen to come.
 - **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token (`soloPayRoom`: a party
   lobby), since its prize is the crate.
-- **The account's data**: a hold is in the download (`account-data.ts`, the store `santaPrize`) and goes with the account. A win
-  saved after the account is gone settles nothing.
+- **The account's data**: a hold and the last day's started matches are in the download (`account-data.ts`, the store
+  `santaPrize`) and go with the account. A win saved after the account is gone settles nothing.
 
 ## Files
 
 | What | Where |
 | --- | --- |
 | The route's work, the prize, the hold and its two decisions | `packages/server/src/santa-match.ts` |
-| The hold's table (its own file, to keep the schema clear of an import cycle) | `packages/server/src/santa-schema.ts` |
+| The hold's and the limits' tables (their own file, to keep the schema clear of an import cycle) | `packages/server/src/santa-schema.ts` |
 | The refereeing in the lobby | `packages/server/src/lobby.ts` ("A refereed match", `askHis` and its family) |
-| The result's hook and the engine pool it asks | `packages/server/src/lobby-do.ts` (`writeResult`, `santaWin`, `servePhase2`) |
+| The result's hook, the engine pool it asks, and whether a lobby's match is still on | `packages/server/src/lobby-do.ts` (`writeResult`, `santaWin`, `servePhase2`, `refereeing`) |
 | The engine row and its count | `packages/server/src/engine.ts`, `packages/server/src/ops-admin.ts` |
 | The routes | `packages/server/src/index.ts` (`/api/dungeon/santa`) |
 | The case page's card and actions | `packages/server/src/admin.ts` |
@@ -70,8 +85,10 @@ since it runs no engine search and loads no Maia network for his moves or the sc
 ## Tests
 
 - `packages/server/test/santa-match.test.ts`: the refereed lobby (one seat, the searches it asks, the device asked nothing, the fair
-  record from the server's numbers, a try again, no result, no engine server), the prize (grant once, each reason to hold, release,
-  void, a later clean win), the account's data, the result writer, the routes, and the case page's card and both decisions.
+  record from the server's numbers, a try again, no result, no engine server, Santa played though rested since), the prize (grant
+  once, each reason to hold, too few judged moves, whose watch holds a later win, release, void, a later clean win), the account's
+  data, the result writer (the boss played, an admin's test, the strict step), the routes with both limits, and the case page's
+  card and both decisions.
 - `packages/server/test/engine-server.test.ts`: the referee's row is never refused and is its own.
 - `packages/server/test/account-data.test.ts`: the new table's columns are pinned, and every table with a `user_id` is in a store.
 - No browser check yet: no screen starts the match. On the browser checks' server there is no engine server, so a match started
@@ -79,6 +96,10 @@ since it runs no engine search and loads no Maia network for his moves or the sc
 
 ## Open
 
+- **The maze can be skipped** (the review of #1542, S2): any signed-in account can POST and fight Santa without walking the maze,
+  whose run lives on the device. Accepted before launch; the two limits bound it. Before launch it needs a run token the server
+  checks ([2026-12-19-santa-match-limits.md](../decisions/2026-12-19-santa-match-limits.md)).
+- The one-at-a-time limit asks a lobby by its code. `Lobby.refereeing` isn't run by a unit test (it needs the Workers runtime).
 - The screen: starting it from the maze's exit, his no-result words there (the Hidden Boss's show until then), and telling the
   player their crate is held.
 - The Ultimate Sleigh Ride's step on the server. A power step only a device can answer unvouches the match today.

@@ -6,9 +6,9 @@ import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAdmin } from "../src/admin.ts";
-import { caseOf, decide, setCase, type FairRecord } from "../src/fairplay.ts";
+import { caseOf, decide, raiseCase, setCase, type FairRecord } from "../src/fairplay.ts";
 import { clausCrateWon, lockerState } from "../src/locker.ts";
-import { SIGN_IN_FOR_SANTA, clausHoldOf, releaseClausHold, santaMatchId, santaParty, santaPrize, santaPrizeResponse, settleSantaWin, startSantaMatch, voidClausHold } from "../src/santa-match.ts";
+import { SANTA_DAY_FULL, SANTA_MATCH_ON, SIGN_IN_FOR_SANTA, TOO_FEW_JUDGED, clausHoldOf, releaseClausHold, santaMatchId, santaParty, santaPrize, santaPrizeResponse, settleSantaWin, startSantaMatch, voidClausHold, type SantaLimits } from "../src/santa-match.ts";
 import { library } from "./lobby-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -29,7 +29,7 @@ const T0 = 1_800_000_000_000;
  * A refereed match of one seat. `engine: false`: no engine server here. `auto`: each search answered as it's asked (every legal move
  * scored by `score`, default the first best); otherwise the test answers them (`searches`, `answer`).
  */
-function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: number) => number } = {}) {
+function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: number) => number; base?: Partial<Settings> } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const searches: Phase2SearchRequest[] = [];
@@ -44,7 +44,8 @@ function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: num
     },
     library,
     mulberry32(7),
-    { ...DEFAULT_SETTINGS, ...overrides, boardIntroSeconds: 0 } as Settings,
+    // (`base`: what the room is handed each time it wakes, as the bosses resting now.)
+    { ...DEFAULT_SETTINGS, ...overrides, boardIntroSeconds: 0, ...o.base } as Settings,
   );
   const all = <K extends Msg["t"]>(t: K) => (inbox.get("p1") ?? []).filter((m) => m.t === t) as Extract<Msg, { t: K }>[];
   const answer = (s: { id: string; fen: string }, score: (m: string, i: number) => number = o.score ?? ((_m, i) => (i === 0 ? 0.6 : 0.4))) => {
@@ -74,6 +75,17 @@ function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: num
     return core.record.round!;
   };
   const pick = (move = legalMoves(fen())[0]!) => core.message("p1", { t: "pick", key: core.record.round!.key, move });
+  /** `turns` of the player's own, each thought over for a few seconds and not always the engine server's best: their fair-play moves. */
+  const play = (turns: number) => {
+    for (let t = 0; t < turns; t++) {
+      toTurn();
+      const moves = legalMoves(fen());
+      advance(4000);
+      pick(moves[t % 3 === 0 ? 1 : 0]!);
+      advance(3000);
+    }
+    return core.record.fair!["p1"]!;
+  };
   return {
     core,
     all,
@@ -85,6 +97,7 @@ function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: num
     fen,
     toTurn,
     pick,
+    play,
     get now() {
       return now;
     },
@@ -164,6 +177,13 @@ describe("a refereed match: the server plays Santa's moves and scores the player
     expect(m.core.record.unvouched).toBeUndefined();
   });
 
+  it("plays Santa even when he's rested after the match was made: the room's resting bosses don't reach a refereed match", () => {
+    // (The POST checked his switch. Before, the room read the resting bosses again and dealt someone else: the review of #1542, B1.)
+    const m = match({ auto: true, base: { bossesOff: [SANTA_MATCH.boss] } });
+    m.toTurn();
+    expect(m.runner().boss?.id).toBe(SANTA_MATCH.boss);
+  });
+
   it("ends with no result when the engine server never answers a turn: nothing counts, nothing rests on the device", () => {
     const m = match();
     m.toTurn();
@@ -226,9 +246,44 @@ describe("the prize: the Claus Crate on a vouched win, or a hold for a person", 
     expect(await clausHoldOf(sql, user.id)).toBeNull();
   });
 
-  it("a win with no move of the player's own to weigh (the God King called every turn) is granted", async () => {
+  it("holds a win with too few of the player's own judged moves to clear it: none, or fewer than fair play weighs", async () => {
+    // (Before: a win with no judged move was granted. The hat rule lets a player skip their own judged turns: the review of #1542, S3.)
+    const few: FairRecord = { ...clean, summary: { ...clean.summary, counted: FAIRPLAY.score.minCounted - 1 } };
+    for (const fair of ["none", few] as const) {
+      const { sql, user } = await world();
+      expect(await settleSantaWin(sql, { userId: user.id, matchId: "lobby:AAAAA:1", at: T0, fair })).toBe("held");
+      expect(await crates(sql, user.id)).toBe(0);
+      expect((await clausHoldOf(sql, user.id))!.why).toContain(TOO_FEW_JUDGED);
+    }
     const { sql, user } = await world();
-    expect(await settleSantaWin(sql, { userId: user.id, matchId: "lobby:AAAAA:1", at: T0, fair: "none" })).toBe("granted");
+    const enough: FairRecord = { ...clean, summary: { ...clean.summary, counted: FAIRPLAY.score.minCounted } };
+    expect(await settleSantaWin(sql, { userId: user.id, matchId: "lobby:AAAAA:1", at: T0, fair: enough })).toBe("granted");
+  });
+
+  it("a watch that only a held crate opened doesn't hold a later clean win; anyone else's watch does", async () => {
+    // (The page said a later clean win closes a hold, and the hold's own watch case held that win too: the review of #1542, N3.)
+    const own = await world();
+    expect(await settleSantaWin(own.sql, { userId: own.user.id, matchId: "lobby:AAAAA:1", at: T0, fair: "none" })).toBe("held");
+    expect((await caseOf(own.sql, own.user.id))?.status).toBe("watch");
+    expect(await settleSantaWin(own.sql, { userId: own.user.id, matchId: "lobby:BBBBB:2", at: T0 + 10, fair: clean })).toBe("granted");
+    expect(await clausHoldOf(own.sql, own.user.id)).toMatchObject({ status: "granted", decided_by: "a later clean win" });
+    const log = await own.sql.all<{ by: string; reason: string }>("SELECT by, reason FROM fairplay_log WHERE user_id = ? ORDER BY id", own.user.id);
+    expect(log.at(-1)).toMatchObject({ by: "santa" });
+    expect(log.at(-1)!.reason).toMatch(/granted by a later clean win .*lobby:BBBBB:2.*lobby:AAAAA:1/);
+    // (A hold a person closed without the crate: their note doesn't make the watch theirs.)
+    const closed = await world();
+    await settleSantaWin(closed.sql, { userId: closed.user.id, matchId: "lobby:AAAAA:1", at: T0, fair: "none" });
+    await voidClausHold(closed.sql, closed.user.id, "admin:a@example.com", "A win in four skipped turns.", T0 + 5);
+    expect(await settleSantaWin(closed.sql, { userId: closed.user.id, matchId: "lobby:BBBBB:2", at: T0 + 10, fair: clean })).toBe("granted");
+    // (Detection's watch, and detection's note on Santa's watch: each holds the clean win.)
+    const theirs = await world();
+    await setCase(theirs.sql, theirs.user.id, "watch", "detection", "a strong run of matches", T0 - 1000);
+    expect(await settleSantaWin(theirs.sql, { userId: theirs.user.id, matchId: "lobby:AAAAA:1", at: T0, fair: clean })).toBe("held");
+    const both = await world();
+    await settleSantaWin(both.sql, { userId: both.user.id, matchId: "lobby:AAAAA:1", at: T0, fair: "none" });
+    await raiseCase(both.sql, both.user.id, "watch", "detection", "a strong run of matches", T0 + 5);
+    expect(await settleSantaWin(both.sql, { userId: both.user.id, matchId: "lobby:BBBBB:2", at: T0 + 10, fair: clean })).toBe("held");
+    expect(await crates(both.sql, both.user.id)).toBe(0);
   });
 
   it("holds it when fair play found something: nothing granted, a watch case that says why, once", async () => {
@@ -312,8 +367,13 @@ describe("the account's data: a hold is in the download and goes with the accoun
     await settleSantaWin(sql, { userId: user.id, matchId: "lobby:AAAAA:1", at: T0, fair: flagged });
     const d = (await accountDownload(sql, user, T0 + 20)) as { santaPrize: { clausCrateHold: Record<string, unknown> } };
     expect(d.santaPrize.clausCrateHold).toEqual({ match_id: "lobby:AAAAA:1", held_at: new Date(T0).toISOString(), status: "held", decided_at: null });
+    // (And the matches they started in the last day, the two limits' rows.)
+    expect((await startSantaMatch(user.id, async () => true, { sql, live: async () => true }, T0 + 10)).status).toBe(200);
+    const d2 = (await accountDownload(sql, user, T0 + 20)) as { santaPrize: { santaMatches: Record<string, unknown>[] } };
+    expect(d2.santaPrize.santaMatches).toMatchObject([{ started_at: new Date(T0 + 10).toISOString(), over_at: null }]);
     await deleteAccount(sql, user, T0 + 40);
     expect(await sql.all("SELECT * FROM claus_crate_holds")).toEqual([]);
+    expect(await sql.all("SELECT * FROM santa_matches")).toEqual([]);
     // (A win settled after the deletion writes nothing about the account.)
     expect(await settleSantaWin(sql, { userId: user.id, matchId: "lobby:BBBBB:2", at: T0 + 50, fair: flagged })).toBe("gone");
     expect(await settleSantaWin(sql, { userId: user.id, matchId: "lobby:BBBBB:2", at: T0 + 50, fair: clean })).toBe("gone");
@@ -327,14 +387,14 @@ describe("the lobby's result writer: only a vouched, refereed win against Santa 
   const pending = (userId: string, r: Partial<PendingResult["result"]> = {}): PendingResult => ({
     playerId: "p1",
     userId,
-    result: { playerId: "p1", placement: 1, players: 1, team: null, teamWon: true, avgScore: 0.5, rating: null, brilliant: 0, bestMove: null, ranked: false, evalBar: null, ...r } as PendingResult["result"],
+    result: { playerId: "p1", placement: 1, players: 1, team: null, teamWon: true, avgScore: 0.5, rating: null, brilliant: 0, bestMove: null, ranked: false, evalBar: null, bossId: SANTA_MATCH.boss, ...r } as PendingResult["result"],
     at: T0 + 600_000,
     span: { moves: 30, ms: 500_000 },
     opponents: [],
     battle: { moves: 30, ms: 500_000 },
   });
 
-  it("santaWin: refereed, vouched, won, not left, and Santa's", () => {
+  it("santaWin: refereed, vouched, won, not left, Santa asked for and Santa played, and no admin's test", () => {
     expect(santaWin(rec(), pending("u"))).toBe(true);
     expect(santaWin(rec({ unvouched: "the boss's move was the server's quick move" }), pending("u"))).toBe(false);
     expect(santaWin(rec(), pending("u", { teamWon: false }))).toBe(false);
@@ -344,27 +404,71 @@ describe("the lobby's result writer: only a vouched, refereed win against Santa 
     plain.party = { ...plain.party!, referee: undefined };
     expect(santaWin(plain, pending("u"))).toBe(false);
     expect(santaWin(rec({ overrides: { ...rec().overrides, bossId: "pig" } }), pending("u"))).toBe(false);
+    // (The boss the match played, not only the one the lobby asked for: the review of #1542, B1.)
+    expect(santaWin(rec(), pending("u", { bossId: "pig" }))).toBe(false);
+    expect(santaWin(rec(), pending("u", { bossId: null }))).toBe(false);
+    expect(santaWin(rec({ overrides: { ...rec().overrides, tested: true } }), pending("u"))).toBe(false);
     expect(santaMatchId(rec())).toBe(`lobby:SANTA:${T0 + 1000}`);
   });
 
+  it("an admin's Win this form in his match marks it a test: its win is no santaWin, so a test never uses up the admin's own crate", () => {
+    const m = match({ auto: true });
+    m.toTurn();
+    expect(santaWin(m.core.record, pending("u"))).toBe(true);
+    expect(m.core.winFormTrigger("p1", true)).toBe(true);
+    expect(m.core.record.overrides?.tested).toBe(true);
+    expect(santaWin(m.core.record, pending("u"))).toBe(false);
+  });
+
+  const ctx = (sql: Sql) => ({ sql, mode: "raid" as const, mail: undefined, signedInOnly: false, paused: false, off: false });
+  /**
+   * A match's worth of the player's own judged moves, as the room keeps them: enough for fair play to weigh the win (turns with a real
+   * choice, the second move the best by a little: fair play leaves out a turn with one move far ahead).
+   */
+  const judged = () => ({ p1: match({ auto: true, score: (_m, i) => (i === 1 ? 0.6 : i === 0 ? 0.55 : 0.4) }).play(20) });
+
   it("writes the result and grants the crate on a win; a loss, an unvouched win and a match with no result grant nothing", async () => {
-    const ctx = (sql: Sql) => ({ sql, mode: "raid" as const, mail: undefined, signedInOnly: false, paused: false, off: false });
+    const fair = judged();
     const won = await world();
-    await writeResult(ctx(won.sql) as never, rec(), pending(won.user.id));
+    await writeResult(ctx(won.sql) as never, rec({ fair }), pending(won.user.id));
     expect(await crates(won.sql, won.user.id)).toBe(1);
     // (Written again, a retried save: still one.)
-    await writeResult(ctx(won.sql) as never, rec(), pending(won.user.id));
+    await writeResult(ctx(won.sql) as never, rec({ fair }), pending(won.user.id));
     expect(await crates(won.sql, won.user.id)).toBe(1);
+    // (A win with none of the player's own judged moves behind it: held for a person, nothing granted.)
+    const thin = await world();
+    await writeResult(ctx(thin.sql) as never, rec(), pending(thin.user.id));
+    expect(await crates(thin.sql, thin.user.id)).toBe(0);
+    expect((await clausHoldOf(thin.sql, thin.user.id))!.why).toContain(TOO_FEW_JUDGED);
+    // (A win against someone else, and an admin's test win: neither reaches the prize.)
+    const other = await world();
+    await writeResult(ctx(other.sql) as never, rec({ fair }), pending(other.user.id, { bossId: "pig" }));
+    await writeResult(ctx(other.sql) as never, rec({ fair, overrides: { ...rec().overrides, tested: true } }), pending(other.user.id));
+    expect(await crates(other.sql, other.user.id)).toBe(0);
+    expect(await clausHoldOf(other.sql, other.user.id)).toBeNull();
     const lost = await world();
-    await writeResult(ctx(lost.sql) as never, rec(), pending(lost.user.id, { teamWon: false, placement: 2 }));
+    await writeResult(ctx(lost.sql) as never, rec({ fair }), pending(lost.user.id, { teamWon: false, placement: 2 }));
     expect(await crates(lost.sql, lost.user.id)).toBe(0);
     const device = await world();
-    await writeResult(ctx(device.sql) as never, rec({ unvouched: "no engine server here to referee the match" }), pending(device.user.id));
+    await writeResult(ctx(device.sql) as never, rec({ fair, unvouched: "no engine server here to referee the match" }), pending(device.user.id));
     expect(await crates(device.sql, device.user.id)).toBe(0);
     const none = await world();
     await writeResult(ctx(none.sql) as never, rec(), pending(none.user.id, { noResult: true }));
     expect(await crates(none.sql, none.user.id)).toBe(0);
     expect(await clausHoldOf(none.sql, none.user.id)).toBeNull();
+  });
+
+  it("the prize's step stays strict when the save has turned lenient: a failed step is retried, never swallowed as held", async () => {
+    // (Before: a lenient save answered a failed step as "held" with nothing held. The review of #1542, N2.)
+    const { sql, user } = await world();
+    let down = true;
+    const flaky: Sql = { ...sql, first: (async (q: string, ...p: unknown[]) => (down && q.includes("claus_crate_holds") ? Promise.reject(new Error("D1 is down")) : sql.first(q, ...p))) as Sql["first"] };
+    const late = { ...pending(user.id), failedAt: T0 - 86_400_000 };
+    await expect(writeResult(ctx(flaky) as never, rec(), late)).rejects.toThrow(/D1 is down/);
+    expect(await clausHoldOf(sql, user.id)).toBeNull();
+    down = false;
+    await writeResult(ctx(flaky) as never, rec(), late);
+    expect(await clausHoldOf(sql, user.id)).toMatchObject({ status: "held" });
   });
 });
 
@@ -372,11 +476,11 @@ describe("the routes", () => {
   it("POST starts a one-seat refereed lobby for the account and answers its code, pass and seat; no account, no match", async () => {
     const made: { code: string; overrides: unknown; party: unknown }[] = [];
     const make = async (code: string, overrides: unknown, party: unknown) => (made.push({ code, overrides, party }), true);
-    const none = await startSantaMatch(undefined, make, T0);
+    const none = await startSantaMatch(undefined, make, null, T0);
     expect(none.status).toBe(401);
     expect(await none.json()).toEqual({ message: SIGN_IN_FOR_SANTA });
     expect(made).toEqual([]);
-    const r = await startSantaMatch("u0", make, T0);
+    const r = await startSantaMatch("u0", make, null, T0);
     expect(r.status).toBe(200);
     expect(r.headers.get("cache-control")).toBe("no-store");
     const body = (await r.json()) as { lobby: string; pass: string; seat: number };
@@ -385,8 +489,72 @@ describe("the routes", () => {
     expect(made[0]!.party).toMatchObject({ referee: true, size: 1, admits: { [body.pass]: { seat: 0, userId: "u0" } }, startBy: T0 + SANTA_MATCH.joinWaitSec * 1000 });
     expect(made[0]!.overrides).toMatchObject({ bossId: SANTA_MATCH.boss, lobbySize: 1 });
     // (Every code taken: an error, never a match under someone else's code.)
-    const taken = await startSantaMatch("u0", async () => false, T0);
+    const taken = await startSantaMatch("u0", async () => false, null, T0);
     expect(taken.status).toBe(500);
+  });
+
+  /** The POST with its limits: the lobbies made, and which of them still hold a match that's on (`on`). */
+  async function limited() {
+    const { sql, user } = await world();
+    const made: string[] = [];
+    const on = new Set<string>();
+    const limits: SantaLimits = { sql, live: async (lobby, userId) => userId === user.id && on.has(lobby) };
+    const post = async (now: number, ok = true) => {
+      const r = await startSantaMatch(user.id, async (code) => (ok ? (made.push(code), on.add(code), true) : false), limits, now);
+      return { status: r.status, body: (await r.json()) as { lobby?: string; message?: string; limit?: string } };
+    };
+    const rows = () => sql.all<{ lobby: string; at: number; over_at: number | null }>("SELECT lobby, at, over_at FROM santa_matches WHERE user_id = ? ORDER BY at", user.id);
+    return { sql, user, made, on, post, rows };
+  }
+
+  it("one match at a time for an account: a second POST is refused while the first is on, and goes through once it's over", async () => {
+    const w = await limited();
+    const first = await w.post(T0);
+    expect(first.status).toBe(200);
+    expect(await w.post(T0 + 1000)).toEqual({ status: 409, body: { message: SANTA_MATCH_ON, limit: "on" } });
+    expect(w.made).toHaveLength(1);
+    // (Its lobby over or closed: the place is free, and the row says when the server saw it.)
+    w.on.delete(first.body.lobby!);
+    expect((await w.post(T0 + 2000)).status).toBe(200);
+    expect(await w.rows()).toMatchObject([{ lobby: w.made[0], over_at: T0 + 2000 }, { lobby: w.made[1], over_at: null }]);
+    expect(SANTA_MATCH.atOnce).toBe(1);
+  });
+
+  it("POSTs side by side can't both pass: one match is made", async () => {
+    const w = await limited();
+    const all = await Promise.all([w.post(T0), w.post(T0), w.post(T0)]);
+    expect(all.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(w.made).toHaveLength(1);
+  });
+
+  it("a day's matches for an account: refused past SANTA_MATCH.perDay in any 24 hours, and let in again as the oldest ages out", async () => {
+    const w = await limited();
+    for (let i = 0; i < SANTA_MATCH.perDay; i++) {
+      const r = await w.post(T0 + i * 60_000);
+      expect(r.status).toBe(200);
+      w.on.delete(r.body.lobby!);
+    }
+    expect(await w.post(T0 + 3_600_000)).toEqual({ status: 429, body: { message: SANTA_DAY_FULL, limit: "day" } });
+    expect(w.made).toHaveLength(SANTA_MATCH.perDay);
+    expect(SANTA_DAY_FULL).toContain(String(SANTA_MATCH.perDay));
+    // (A day after the first: one place back, and the rows older than a day are gone.)
+    expect((await w.post(T0 + 86_400_000 + 1)).status).toBe(200);
+    expect(await w.post(T0 + 86_400_000 + 2)).toMatchObject({ status: 409 });
+    expect((await w.rows()).length).toBeLessThanOrEqual(SANTA_MATCH.perDay + 1);
+    // (Another account has its own count.)
+    const { user: other } = await createGuest(w.sql, T0, "Bo");
+    const r = await startSantaMatch(other.id, async () => true, { sql: w.sql, live: async () => true }, T0 + 3_600_000);
+    expect(r.status).toBe(200);
+  });
+
+  it("a start that makes no lobby gives its place back; a place never given its lobby frees itself after the join wait", async () => {
+    const w = await limited();
+    expect((await w.post(T0, false)).status).toBe(500);
+    expect(await w.rows()).toEqual([]);
+    // (A Worker that stopped between taking the place and making the lobby: on for the join wait, then free.)
+    await w.sql.run("INSERT INTO santa_matches (user_id, lobby, at) VALUES (?, '', ?)", w.user.id, T0);
+    expect((await w.post(T0 + 1000)).status).toBe(409);
+    expect((await w.post(T0 + SANTA_MATCH.joinWaitSec * 1000)).status).toBe(200);
   });
 
   it("GET says where the account's prize is", async () => {
