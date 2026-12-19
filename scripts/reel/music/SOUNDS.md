@@ -1170,7 +1170,7 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     Duet, so it passed the files there to go into Santa's own PR (128 kbps, the `santa` entry in themes.json), and
     will check they are in when that PR comes up. The dungeon's walking music is to be handed over the same way.
 
-## The Holiday Dungeon's walking music (Dec 18): version A with a music box lead picked (Dec 19); not yet approved for the game
+## The Holiday Dungeon's walking music (Dec 18): version A with a music box lead APPROVED (Dec 19), handed over
 
 - **The brief.** Eric played a tune on a piano, sent the recordings to another assistant and sent its write-up:
   "CRITICAL INSTRUCTION: This track is built directly on the user's ORIGINAL composition transcribed from their live
@@ -1242,5 +1242,17 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     against 0.074 beside it). The fiddle voices stay in the file as options; the three fiddle clips were never judged.
     Liked: a struck voice of Santa's theme for his tune rather than a bowed one. Still his to say: whether this is
     the dungeon's walking music (version B, the bells, is unjudged too), and then the handover.
-- **Not done until he picks:** the handover. The director asked for the dungeon's music "the same way" as Santa's; the
-  id for it is the director's to give.
+- **APPROVED and handed over (Dec 19).** Eric: "It's good now, Santa and the dungeon music are both good send to
+  director". It is version A with the music box lead (`song_ar.py`'s default).
+  - `handoff.py`'s SONGS has `("dungeon-holiday", "song_ar", 0, "The Holiday Dungeon")`. The id is a call of mine,
+    after the code's `dungeon/holiday` (the dungeon's music had no key in the game yet); the director was told to
+    rename it freely. One loop of 169.344 s, no intro piece. -16.0 LUFS, peak -1.6 dBFS.
+  - Checked on the built files: the audio is the approved master (correlation 1.00000); the pads are the loop's own
+    ends; the loop point is clean on the MP3 and the OGG (0.016 and 0.014 across it, against 0.061 beside it).
+  - Where it went: `stills/trailer-v2` at 4d107d984 (`boss-music-stereo-192/`: the MP3, the OGG, the `themes.json`
+    entry, the README), next to Santa's files; the director (`session_01JuCWRsjucXVmvWfxQAC7Dn`) was messaged with
+    the commit, his words, the entry, and that there is nothing to credit (every sample computed; the tune his own).
+  - Santa's: nothing new to send; he confirmed it again. The branch `claude/dungeon-santa-music` carries his loop
+    and entry; whether it is merged is the director's to say.
+  - Version B (`song_as.py`, the bells) and the rebuilt fiddle (`voice` "low", "written", "drone") were never judged;
+    they stay in the code, unused.
