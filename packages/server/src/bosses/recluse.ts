@@ -93,6 +93,8 @@ export interface Phase2SearchRequest {
   nodes?: number;
   /** His phase 2 move: its board (for the log line of each search's time). */
   board?: number;
+  /** How long the try may take (a refereed Sleigh Ride's time left before its deadline: nothing searches on for a ride that has ended; the review of #1567, N1). Missing: RECLUSE_ONLINE.searchMs. */
+  withinMs?: number;
 }
 
 /**

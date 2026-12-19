@@ -377,6 +377,18 @@ describe("a refereed match: the server plays Santa's moves and scores the player
       expect(pick).toEqual({ answer: quietA, gain: 90, from: "look" });
     });
 
+    it("cut off inside the proper look: a ride the look already found too big is never picked on the glance's word (the review of #1567, S1)", () => {
+      // (At a glance B is the nearer the target (+100) and A a little short (+70); B's proper look is in, and it is +450.)
+      const cands = [quietA, quietB];
+      const a = rideStart("x-1", before, 0);
+      for (const r of rideAsks(a, cands)) rideHeard(a, cands, r.id, scores(r.fen, Number(r.id.slice(-1)) === 0 ? 0.5 : r.id.endsWith("2") ? gained(100) : gained(70)));
+      expect(a.near).toEqual([0, 2, 1]);
+      for (const r of rideAsks(a, cands).slice(0, 2)) rideHeard(a, cands, r.id, scores(r.fen, r.id.endsWith("l0") ? 0.5 : gained(450)));
+      expect(Object.keys(a.looked!)).toEqual(["0", "2"]);
+      // (The deadline passes with A's look still out: B is out on its look's number, and A rides on the glance's.)
+      expect(rideAnswer(a, cands)).toEqual({ answer: quietA, gain: 70, from: "glance" });
+    });
+
     it("a pick he couldn't be left to play on from is passed over for the next best, never for an unsearched hop", () => {
       const { pick } = run([mating, quietA], (i) => (i === 0 ? 0.5 : i === 1 ? gained(100) : gained(80)));
       expect(pick).toEqual({ answer: quietA, gain: 80, from: "look" });

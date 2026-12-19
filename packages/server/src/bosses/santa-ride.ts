@@ -14,10 +14,12 @@
  * - It is one queue for every match (engine/server.mjs: one search at a time), so only santa.rideServerAtOnce positions are out
  *   at once (rideAsks) and another match's searches wait behind a few of his, never behind all of them.
  * - The whole search has one deadline (santa.rideServerMs; the lobby's timer). Past it the pick is made from what is in: the
- *   proper look if all of it is, else the glance. With no score for the position before (the engine server silent), nobody
- *   rides: never the hop, which is no search at all.
- * Each position is counted once on the refereed matches' own row of the day (engine.ts "referee"): about 49 for the glance and
- * five for the proper look.
+ *   proper look if all of it is, else the glance, with each number the proper look has already given in place of the glance's.
+ *   With no score for the position before (the engine server silent), nobody rides: never the hop, which is no search at all.
+ * - A position is one request a group of its legal moves (5 or 6 for a middlegame), so a ride is some 270 to 400 requests: 10 to
+ *   17 s on an idle engine server (measured Dec 19), nearly all of it the glance.
+ * Each position is counted once on the refereed matches' own row of the day (engine.ts "referee"): up to 49 for the glance (the
+ * position before and santa.rideCandidates) and five for the proper look.
  *
  * This file is the search's bookkeeping alone, kept in the lobby's record (RefRide) so it survives the lobby's object going to
  * sleep: it asks nothing itself and plays nothing.
@@ -139,7 +141,7 @@ export interface RefRidePick {
 
 /**
  * The step's answer from what is in, now (the search over, or its deadline passed): pickRide on the proper look when every
- * position of it has a score, else on the glance's candidates so far. RIDE_STAY (nobody rides) when the position before has no
+ * position of it has a score, else on the glance's candidates so far, each with the proper look's number where it is in. RIDE_STAY (nobody rides) when the position before has no
  * score or is decided, or no ride is small enough. A pick he couldn't play on from (rideSound: applyRide would land the hop in
  * its place, unsearched) is passed over for the next best. Never the hop unless the search picked it: it is the list's last
  * candidate, looked at like the rest.
@@ -150,12 +152,15 @@ export function rideAnswer(a: RefRide, candidates: readonly string[], s: RideSet
   if (typeof b0 !== "number" || decided(b0)) return stay("none");
   const whole = !!a.near && a.near.every((i) => typeof a.looked?.[i] === "number");
   const from = whole ? "look" : "glance";
-  const before = whole ? a.looked![0]! : b0;
+  // (Cut off inside the proper look: whatever of it is in still counts, the position before's and each candidate's, over the
+  // glance's number. A ride the look already found too big is never picked on the glance's word: the review of #1567, S1.)
+  const looked = (i: number): number | undefined => (typeof a.looked?.[i] === "number" ? a.looked[i]! : undefined);
+  const before = whole ? a.looked![0]! : (looked(0) ?? b0);
   if (decided(before)) return stay(from);
   let left: RideScore[] = whole
     ? a.near!.slice(1).map((i) => scoreOf(candidates[i - 1]!, a.looked![i]!))
     : candidates.flatMap((fen, k) => {
-        const his = a.seen[k + 1];
+        const his = looked(k + 1) ?? a.seen[k + 1];
         return typeof his === "number" ? [scoreOf(fen, his)] : [];
       });
   for (;;) {

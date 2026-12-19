@@ -58,10 +58,14 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
     a proper look at the position before and the `rideConfirm` nearest the target (`rideNodes`).
   - The engine server scores every legal move of a position, so his score in one is the best of his moves' there. It never
     says mate, so a position at `EXPECTED_DECIDED`'s bounds counts as one: never picked, and no ride from a decided position.
+    In practice that is about a piece up either way, so in his prize match the sleigh crosses empty whenever either side is
+    about a piece up. That is by design, not a bug.
   - About 54 positions a ride, each counted once on the day's referee row. The engine server is one queue for every match, so
     only `rideServerAtOnce` (4) are out at once, and another match's search waits behind a few of his.
-  - `rideServerMs` (20 s) is the whole search's deadline. Nobody's clock runs meanwhile, and the screen says he is thinking.
-    Past it the pick is from what is in, the proper look if it is whole, else the glance. With no score for the position
+  - `rideServerMs` (30 s) is the whole search's deadline. Nobody's clock runs meanwhile, and the screen says he is thinking.
+    Past it the pick is from what is in, the proper look if it is whole, else the glance, with the proper look's numbers in
+    place of the glance's wherever they are in, so a ride the look already found too big never lands. Each request carries
+    the time left before the deadline, so nothing searches on for a ride that has ended. With no score for the position
     before, nobody rides. A pick he couldn't play on from is passed over for the next best. The hop rides only if the search
     picks it: it is the list's last candidate.
   - Any other step that asks an engine would land by its own fallback and stay refereed; none is in his match.
@@ -130,8 +134,11 @@ since it runs no engine search and loads no Maia network for his moves or the sc
 - The one-at-a-time limit asks a lobby by its code (`Lobby.refereeing`, tested on a fake runtime in `santa-match.test.ts`). A match made and never joined holds its account as "still on" for the join wait (60 s), until its lobby closes at its start time.
 - The screen: starting it from the maze's exit, his no-result words there (the Hidden Boss's show until then), and telling the
   player their crate is held.
-- The ride's search has not run against the real engine server: its time is an estimate (about 5 to 10 s: some 250 small
-  requests on the one queue). Each ride logs its time and how far it got, to tune `rideServerMs` and `rideServerAtOnce` from.
+- The ride's search has not run against the production engine server. Against the same engine locally (the review of #1567,
+  Dec 19) a ride took 10 to 17 s on an idle queue: 270 to 400 requests, nearly all of it the glance. Each ride logs its time
+  and how far it got, to tune `rideServerMs` and `rideServerAtOnce` from. Two rides at once roughly double each other's time.
+- The engine server clears its hash (`ucinewgame`) on every request: about 20 of a glance request's 29 ms. A glance request
+  that skips it would make the glance about three times faster, but needs a new engine image (the engine lane's, and Eric's).
 - A deploy in the middle of a ride's search loses the searches that were out, and nothing asks them again: the ride waits
   for its deadline and picks from what was in.
 - The ride's gain isn't carried into the board's running score online (a device's pick doesn't carry it either).

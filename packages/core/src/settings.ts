@@ -2932,7 +2932,9 @@ export const BOSS_POWERS = {
      * answer): the riders each hop one rank forward (bosses/santa.ts rideHop).
      * In his refereed match the engine server makes the same search (server/src/bosses/santa-ride.ts): `rideServerAtOnce` positions
      * are out at once on its one queue, and `rideServerMs` is that whole search's deadline (about 50 positions, every legal move of
-     * each scored: longer than a device's top move alone). Past it the pick is made from what is in, and with nothing in nobody rides.
+     * each scored: longer than a device's top move alone; measured Dec 19 at 10 to 17 s a ride on an idle engine server, so 30 s
+     * leaves room for other matches' searches on the queue). Past it the pick is made from what is in (the proper look's numbers
+     * where they are in, else the glance's), and with nothing in nobody rides.
      */
     ridePawns: 2,
     ridePieces: 1,
@@ -2947,7 +2949,7 @@ export const BOSS_POWERS = {
     rideCap: 250,
     rideTimeMs: 4_000,
     rideServerAtOnce: 4,
-    rideServerMs: 20_000,
+    rideServerMs: 30_000,
   },
   /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).

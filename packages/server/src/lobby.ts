@@ -99,6 +99,7 @@ import {
   type NetBoss,
   swingBarred,
   helpsBy,
+  RIDE_STAY,
 } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
 import { noteCrowdRound } from "./scoresheets-count.ts";
@@ -3171,7 +3172,8 @@ export class LobbyCore {
     // could reach the Claus Crate.)
     if (this.refereedNow()) {
       // (Santa's Ultimate Sleigh Ride, the one such step today: the engine server's pick among the step's candidates (rideAsk).)
-      if (due.kind === "sleigh" && this.rideAsk()) return;
+      // (Nobody to ride, so nothing to search: nobody rides, never the unsearched hop. The review of #1567, N2.)
+      if (due.kind === "sleigh") return this.rideAsk() ? undefined : this.playBoss(RIDE_STAY);
       // (Any other step that isn't the crowd's move lands by its own fallback, as with no engine anywhere, and the match stays
       // refereed. None is in a refereed match today: a boss that brings one needs its own search here first, as the ride has.)
       if (!due.step.crowdMove) return this.noEngine();
@@ -3447,7 +3449,11 @@ export class LobbyCore {
   private rideSend() {
     const search = this.phase2Search;
     if (!search) return this.rideEnd();
-    for (const req of rideAsks(this.r.refRide!, this.rideList())) search(req);
+    const a = this.r.refRide!;
+    // (Each search may take only the ride's time left: one still running at the deadline would search for nobody, ahead of
+    // other matches' searches on the one queue. The review of #1567, N1.)
+    const withinMs = Math.max(1_000, a.since + BOSS_POWERS.santa.rideServerMs - this.io.now());
+    for (const req of rideAsks(a, this.rideList())) search({ ...req, withinMs });
   }
 
   /** The engine server's answer to one of the ride's searches: kept; then the next searches, or, with the last one in, the ride. */
@@ -3466,6 +3472,10 @@ export class LobbyCore {
     const a = this.r.refRide!;
     this.r.refRide = undefined;
     const pick = rideAnswer(a, this.rideList());
+    // (A deploy in the middle of the search can change the candidates: a pick that isn't one of this runner's own would land as
+    // the unsearched hop, so nobody rides instead. The review of #1567, N2.)
+    const now = (this.runner!.stepAsk() as { candidates?: unknown } | null)?.candidates;
+    if (pick.answer !== RIDE_STAY && !(Array.isArray(now) && now.includes(pick.answer))) Object.assign(pick, { answer: RIDE_STAY, gain: null });
     console.log(`lobby ${this.r.code}: the Sleigh Ride from the engine server after ${this.io.now() - a.since} ms (${Object.keys(a.seen).length} glanced at, from the ${pick.from === "none" ? "position before alone" : pick.from}): ${pick.gain === null ? "nobody rides" : `a gain of ${pick.gain}`}`);
     this.playBoss(pick.answer);
   }
@@ -6057,6 +6067,8 @@ export class LobbyCore {
 
   private finishMatch() {
     const runner = this.runner!;
+    // (A ride's search the match ended in the middle of: nothing is waiting for it. The review of #1567, N4.)
+    this.r.refRide = undefined;
     this.owedAtEnd();
     this.phase2Result();
     // (The Hidden Boss's bullet clock ran out: the runner keeps it for this event only; his fight's row reads it later: recluseFight.)
