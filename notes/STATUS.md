@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 23:17Z
+- #1573 (Moo flurry test, main's red) merged f9df6cf7; #1572 (gate "!") merged 59695658 on its own green (324/0/0). Watching main's run on 59695658.
+- Camera: PR #1574 (claude/maze-camera): camera on the pawn every frame (youAt 0.72), clearNear lowers trees over near path, the post-fight cause (cam.current ref given a new object). Helper archived. I checked the key-size sheet and phone stills (bend, ice), sent Eric the stills. Trimmed its decision note to 196 words. Subscribed.
+- No helpers running.
+
 ## 2026-12-19 22:50Z
 - #1571 merged cf305b59 (365/0/0). Main red on it: moo.spec:270 passed on retry (beam gap 203 vs 200, sampled frames). Fix PR #1573 (claude/moo-flurry-fall: data-fall on beams; test checks 120 ms gaps from it). Main red: only #1573 merges until green.
 - Gate "!" PR #1572 opened (helper archived); I checked the key-size sheet and a phone still, sent Eric the still. Holds until main is green.
