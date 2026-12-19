@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 19:58Z
+MERGED #1534 dungeon gate (c84fe967; own run 1526/0 with 1 flaky outside its diff: profile.spec.ts:787 phone, Stripe coins pop-up at /shop?paid=). DEPLOYED 19:56Z. Told Eric: gate live for admins. QUEUE: fix profile.spec:787 flake at cause; town-street.spec:122 flake; Duet's leftovers #1522 (save, full lane) and #1517 (snowman kit); boards nits 3/4; launch note (players' dungeonAllowed).
+
 ## 2026-12-19 19:32Z
 MERGED #1569 boards (cdff85d5; own run 1525/0/0 with full-e2e; review no blocker; post-review changes docs/tests only, so no delta review). #1534 gate: fixed town-street-load (dungeon=0; 4cf4985a4), CI running.
 
