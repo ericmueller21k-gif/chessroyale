@@ -1,0 +1,62 @@
+import { expect, type Page } from "@playwright/test";
+import { test } from "./helpers.ts";
+
+/**
+ * The maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "The last stretch"): the path from Holly straight north to
+ * Santa's workshop is part of the maze only once Holly is beaten. A new run's maze is built without it; a run with her beaten has it,
+ * and you walk it to the goal at the workshop's door. The forest's overdraw is held on the stretch as it is everywhere else in the maze
+ * (dungeon-tokens.spec.ts `fillWithin`'s numbers).
+ */
+const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens());
+
+/** Picks `piece`'s token, taps tile (c, r) and waits for the move to finish (as dungeon-tokens.spec.ts `move`). */
+async function move(page: Page, piece: string, c: number, r: number) {
+  await page.locator(`[data-piece="${piece}"]`).click();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(([c, r]) => (window as any).__dungeonTile(c, r), [c, r] as const);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|done)$/, { timeout: 15_000 });
+}
+
+async function fillWithin(page: Page, view: string) {
+  const f = await page.evaluate(() => (window as any).__dungeonFill() as { tested: number; solid: number });
+  expect(f.tested + f.solid, `${view}: the forest's overdraw (screens)`).toBeLessThan(2.8);
+  expect(f.tested, `${view}: of it alpha-tested (screens)`).toBeLessThan(1.25);
+}
+
+test("the maze's last stretch: not built until Holly is beaten, then walked north to the workshop's door", async ({ page }) => {
+  test.setTimeout(120_000);
+  // A new run: the maze as it was, 31 rows, with nothing of the stretch in it.
+  await page.goto("/dungeon-tokens?allpieces");
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  expect((await state(page)).rows).toBe(31);
+
+  // A run with Holly beaten, standing two tiles north of her (kept as the device keeps a run): the stretch is part of the maze.
+  await page.evaluate(() => {
+    const run = { at: { c: 17, r: 27 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+  });
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  const s = await state(page);
+  expect(s.rows).toBe(48);
+  expect(s.you).toEqual({ c: 17, r: 27 });
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
+  await fillWithin(page, "the stretch's foot");
+
+  // North up the stretch, three tiles a move, to the goal at the workshop's door.
+  for (const r of [30, 33, 36]) {
+    await move(page, "rook", 17, r);
+    expect((await state(page)).you).toEqual({ c: 17, r });
+  }
+  await fillWithin(page, "the middle of the stretch");
+  for (const r of [39, 42]) {
+    await move(page, "rook", 17, r);
+    expect((await state(page)).you).toEqual({ c: 17, r });
+  }
+  await fillWithin(page, "the workshop in view");
+  await move(page, "rook", 17, 45);
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "done");
+  await expect(page.getByRole("dialog", { name: "The end of the dungeon" })).toBeVisible();
+});

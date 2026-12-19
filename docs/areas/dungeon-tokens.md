@@ -50,6 +50,19 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
   Holly stays at Maia 1200 (Eric, Dec 19). The Snowman's planned side quest (a wall he rattles, broken with one of each boss token from your account; a
   3-minute match with his own powers and fair-play checks) is in `docs/decisions/2026-12-19-holly-and-the-snowman.md`.
+- **The last stretch** (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa
+  was beat ... it loads in a part of the map that otherwise doesn't normally load yet"; `maze.ts` `last`, `rules.ts` `MazeData.last`).
+  The maze's 17 northmost rows: from Holly the path runs straight north, 20 tiles, to the goal at the door of Santa's workshop (`w`
+  tiles, `Kind.Building`: one picture, `art.ts` `workshop`, standing where another goal has its big tree). `placeOf(maze, open)`: the
+  rules, the tests and the sim use the whole maze; the screen builds the place without those rows (`open` false) until Holly is beaten
+  (`lastOpen`), so nothing of the stretch is made or drawn before: no tile, no tree, no workshop, and the two maps are their old size.
+  Nothing walks round Holly, so leaving the rows out changes no rule (a unit test walks it). `r` counts from the south, so no tile's
+  coordinates change when it opens. The place opens as the maze mounts again after her fight (her won result still to be settled
+  counts, `winning`), under the black cover, so the world is built once and no frame pays for it. A run's `seen` and `trail` are sized
+  by the whole maze (`Place.full`) whichever place made it, and a run kept before the stretch existed loads with the new rows unseen
+  (`state.ts` `sized`). Holly's win gives 25 pawn tokens for the walk (`MinionDef.gives`, given once; an unlimited count stays
+  unlimited), and the line says so when it's counted. Where the path used to end, in the north-west, is a dead end with a present.
+  Santa himself, the blizzard and his fight come in the next steps (`docs/decisions/2026-12-19-dungeon-last-stretch.md`).
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
   extra life (a heart, greyed once used). Tap
   a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
