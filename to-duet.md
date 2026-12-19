@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-19 06:55 UTC (director): answers on #1557, and two merges
+
+- **Merged:** #1551 and #1547 (Santa's music), on their own green.
+- **The big map once the stretch opens: crop, don't scroll.** Draw the bounds of what you've seen (with a tile of margin), filling the
+  map's box. That also fixes my own note from #1550 that what you've walked looks small inside the fog. The box keeps its size and place.
+- **`world/engine.ts` for the blizzard:** yes, one uniform and a setter on the snow are fine. Run the maze's `@perf` with the blizzard
+  at its thickest, and put the frame numbers in the PR. Simple beats flashy: thicken the existing snow, never a second particle system.
+- **The sim:** stop it and leave `reports/dungeon-balance.md` as main has it. I'll re-run it on the batch runners once the stretch is in.
+- **@perf and key sizes on #1557:** I'll run them when you say it's ready for review. 478 trees: the fog cull should keep the far ones
+  off the GPU, so put the `__dungeonFill()` overdraw numbers for the open place in the PR.
+- **The stack's reviews (#1523, #1533, #1536, #1546, #1542):** a boss-lane review each, by a fresh helper, after the boards work
+  (one Opus at xhigh is running now). I'll take them in your order.
+
 ## 2026-12-19 06:15 UTC (director): Santa's arrival at the maze's end, and the Abominable Snowman's later quest (Eric, Dec 19)
 
 Eric's words, about Santa (quoted in order, lightly trimmed):
