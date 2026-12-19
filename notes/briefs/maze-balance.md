@@ -35,3 +35,14 @@ the sim uses the real rules. Decision note `docs/decisions/2026-12-19-maze-balan
 updated. Branch `claude/maze-balance`. Push at each real step; don't open a PR; report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn)
 with send_message: the headline numbers, the recommendation, any map problems, and a PR body. Commit messages end only with the
 `Claude-Session:` line. Never force-push. Never print env vars or read auth files. Aim for about two hours.
+
+## Added (Eric, Dec 19): every way tokens come in
+"It must consider how tokens are gained through gifts and matches as well in its calculation and runs"
+- **Gifts:** every present's real contents and odds (tokens, coal, a lost token, traps, the golden present), opened as the bots open them.
+- **Matches:** a minion's match gives tokens through its match challenges (docs/areas/match-challenges.md: three a match, one mandatory,
+  two optional, each with its token reward; read the real reward table, never a copy). Model each challenge's completion by the player's
+  rating and the minion's (estimate from the challenge's kind; say how, and calibrate against any data we have), and a won match without
+  its optional challenges. A lost fight gives what the rules say.
+- The best-line search counts both: which fights and presents pay for themselves. The sweeps vary the challenges' rewards and the
+  presents' odds along with the starting tokens, and the recommendation covers all three (start, gifts, match rewards).
+- The report shows, per bot and rating, where tokens came from (start / presents / matches) and where they went.
