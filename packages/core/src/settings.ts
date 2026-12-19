@@ -8991,4 +8991,12 @@ export const DUNGEON_TOKENS = {
   woods: 2,
   /** Tiles within this many of your pawn (either way) are revealed on the minimap as you walk (its fog of war). */
   reveal: 4,
+  /**
+   * The roll (Eric, Dec 19: "after each move. You are randomly given only one special piece to choose from ... the math is random from the
+   * other pieces, not based on how many you have total"): after every move one of these is lit, by weight, whatever tokens you hold;
+   * only it and the pawn can be used. Equal for now; the balance sim tunes them. The king stays free when it comes up.
+   */
+  roll: { knight: 1, bishop: 1, rook: 1, queen: 1, king: 1 } as Record<"knight" | "bishop" | "rook" | "queen" | "king", number>,
+  /** A stuck roll (neither the pawn nor the lit piece can move) is rolled again for free, at most this many times; then the king, who always can. */
+  rerollsMax: 40,
 } as const;
