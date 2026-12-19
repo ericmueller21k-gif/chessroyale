@@ -51,19 +51,19 @@ export function bakeList(): TownBake {
   const anims: TownBake["anims"] = {};
   const tops: TownBake["tops"] = {};
   const rows: TownBake["rows"] = {};
+  // (`listed`: one of the loading screen's pictures, in its order. The west gate's holiday dress isn't: `dressed`, below.)
+  let listed = true;
   const put = (name: string, w: Want, px: Pixels) => {
     const had = pictures.get(name);
     if (!had) pictures.set(name, { at: w.at, px });
     else if (!samePixels(had.px, px)) throw new Error(`town bake: two different pictures named "${name}"`);
-    order.push(name);
+    if (listed) order.push(name);
   };
   const note = <T>(rec: Record<string, T>, what: string, key: string, v: T) => {
     if (key in rec && JSON.stringify(rec[key]) !== JSON.stringify(v)) throw new Error(`town bake: two different ${what} named "${key}"`);
     rec[key] = v;
   };
-  for (const w of townWants(art)) {
-    // (A frame or a roof the device has already: nothing painted, nothing new kept.)
-    if ((w.kind === "frame" || w.kind === "roof") && !w.fresh) continue;
+  const keep = (w: Want) => {
     const out = paintSpec(w.spec);
     if (w.kind === "roof") {
       const { sheets, at } = packCuts(out as Cut[]);
@@ -83,8 +83,24 @@ export function bakeList(): TownBake {
       put(w.name, w, out as Pixels);
       if (w.kind === "frame") note(anims, "animations", w.cache.ch.id, w.cache.ch.anims.idle!.frames.map((f) => f.ms));
     }
+  };
+  for (const w of townWants(art)) {
+    // (A frame or a roof the device has already: nothing painted, nothing new kept.)
+    if ((w.kind === "frame" || w.kind === "roof") && !w.fresh) continue;
+    keep(w);
   }
   for (const b of art.boxes) note(tops, "box tops", b.box.id, solidTop(b.box));
+  // (Dec 18, the Holiday Dungeon's way in: dungeon-gate.ts.) The west gate's holiday dress, beside its plain pictures: the town as it is
+  // while the dungeon is open, and from it only what the plain town doesn't have already (the dressed gate's two frames, its roof under
+  // its own name, its top). A town loads one gate or the other, decided once as it loads: both are here, so no date needs a new build.
+  listed = false;
+  const dressed = makeTownArt(undefined, undefined, "holiday");
+  for (const w of townWants(dressed)) {
+    if ((w.kind === "frame" || w.kind === "roof") && !w.fresh) continue;
+    if (pictures.has(w.name) || w.name in roofs || w.name in glows) continue;
+    keep(w);
+  }
+  for (const b of dressed.boxes) note(tops, "box tops", b.box.id, solidTop(b.box));
   // (Each place's picture's top row, phase 4: the device read it from the picture, which a district in from afar doesn't have in whole.)
   for (const c of art.houses) {
     const { w, data } = pictures.get(`${c.ch.id}#0`)!.px;
