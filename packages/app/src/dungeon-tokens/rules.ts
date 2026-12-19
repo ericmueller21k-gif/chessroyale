@@ -10,6 +10,10 @@
 export type Piece = "pawn" | "knight" | "bishop" | "rook" | "queen" | "king";
 /** The tray's order (Eric: "a pawn token X3, bishop x2 etc."). */
 export const PIECES: readonly Piece[] = ["pawn", "knight", "bishop", "rook", "queen", "king"];
+/** A piece that can stand on a tile to be picked up (Eric, Dec 19: "a little knight rotating on a square"). */
+export type PickupPiece = "knight" | "bishop" | "rook" | "queen";
+/** The maze's letter for each piece standing on a tile to pick up (`MazeData.rows`). */
+export const PICKUP_LETTER: Readonly<Record<string, PickupPiece>> = { n: "knight", x: "bishop", r: "rook", q: "queen" };
 
 export interface Tile {
   c: number;
@@ -17,6 +21,19 @@ export interface Tile {
 }
 export type Dir = "N" | "E" | "S" | "W";
 const STEP: Record<Dir, readonly [number, number]> = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
+export const DIRS: readonly Dir[] = ["N", "E", "S", "W"];
+/** The way one four-way step from `a` to `b` goes (null: no step, or not one of the four ways). */
+export function dirOf(a: Tile, b: Tile): Dir | null {
+  return DIRS.find((d) => b.c - a.c === STEP[d][0] && b.r - a.r === STEP[d][1]) ?? null;
+}
+/**
+ * A move's direction for the pawn's two-step (Eric, Dec 19): the way its last step went, from `from` along `walk` (the tiles walked,
+ * `walkOf`'s). A diagonal or a knight counts its last step's way. Null: nothing was walked.
+ */
+export function lastDirOf(from: Tile, walk: readonly Tile[]): Dir | null {
+  if (!walk.length) return null;
+  return dirOf(walk.length > 1 ? walk[walk.length - 2]! : from, walk[walk.length - 1]!);
+}
 
 /**
  * A maze's tile kinds. Walls are the woods round the paths; a snowbank and a fence stand on the path and block it like a wall (Eric:
@@ -40,20 +57,25 @@ export interface MinionDef {
   across: readonly number[];
   /** Its strength in the fight: the Maia rating its moves are picked at. */
   maia: number;
-  /** Its kind's roster id (Duet's minions, PR #1513): its sheet (world.ts `MINION_SHEETS`; none there: the elf's), and its boss once those land. */
+  /** Its kind's roster id (docs/areas/dungeon-minions.md): its sheet (world.ts `MINION_SHEETS`; none there: the elf's) and the boss its fight is played against (state.ts `bossOf`). */
   sheet?: string;
   /** A side boss off the way to the goal (the golden present's guard). */
   side?: boolean;
+  /** Its fight's own music (a key in themes.json: Santa's `santa`); none, the maze's (`MazeData.music`), carried on from the maze. */
+  theme?: string;
 }
 export interface Minion extends MinionDef, Tile {}
 
 /**
  * A maze as data (Eric: "it's a maze, the wrong direction can fuck you over"): `rows` north first, one character a tile:
- * `#` woods, `.` path, `S` the start, `G` the goal, `b` a snowbank, `f` a fence, `i` ice, `p` a present, `g` the golden present, and a
- * capital letter a minion standing on the path, described in `minions` under that letter.
+ * `#` woods, `.` path, `S` the start, `G` the goal, `b` a snowbank, `f` a fence, `i` ice, `p` a present, `g` the golden present, a piece
+ * to pick up on the path (`n` a knight, `x` a bishop, `r` a rook, `q` a queen: `PICKUP_LETTER`), and a capital letter a minion standing on
+ * the path, described in `minions` under that letter.
  */
 export interface MazeData {
   id: string;
+  /** Its walking music (a key in themes.json), looping while it's up and on through its minions' fights. */
+  music: string;
   rows: readonly string[];
   minions: Readonly<Record<string, MinionDef>>;
 }
@@ -69,6 +91,8 @@ export interface Place {
   presents: readonly Tile[];
   golden: Tile | null;
   minions: readonly Minion[];
+  /** The pieces standing on tiles to pick up (Dec 19). */
+  pickups: readonly (Tile & { piece: PickupPiece })[];
 }
 
 export function placeOf(maze: MazeData): Place {
@@ -80,6 +104,7 @@ export function placeOf(maze: MazeData): Place {
   const presents: Tile[] = [];
   let golden: Tile | null = null;
   const minions: Minion[] = [];
+  const pickups: (Tile & { piece: PickupPiece })[] = [];
   maze.rows.forEach((row, i) => {
     const r = d - 1 - i;
     for (let c = 0; c < row.length; c++) {
@@ -90,6 +115,7 @@ export function placeOf(maze: MazeData): Place {
       else if (ch === "G") goal.push({ c, r });
       else if (ch === "p") presents.push({ c, r });
       else if (ch === "g") golden = { c, r };
+      else if (PICKUP_LETTER[ch]) pickups.push({ c, r, piece: PICKUP_LETTER[ch]! });
       else if (/[A-Z]/.test(ch)) {
         const def = maze.minions[ch];
         if (!def) throw new Error(`maze ${maze.id}: no minion for "${ch}"`);
@@ -97,7 +123,7 @@ export function placeOf(maze: MazeData): Place {
       }
     }
   });
-  return { maze, w, d, kind, start, goal, presents, golden, minions };
+  return { maze, w, d, kind, start, goal, presents, golden, minions, pickups };
 }
 
 export const kindAt = (p: Place, c: number, r: number): Kind => (c >= 0 && r >= 0 && c < p.w && r < p.d ? (p.kind[r * p.w + c] as Kind) : Kind.Wall);
@@ -156,11 +182,13 @@ function knightWalk(p: Place, b: Board, from: Tile, dc: number, dr: number): Til
 
 /**
  * The tiles `piece` can move to from `from`, the nearest first along each way. A pawn steps one tile up the screen (north) or sideways,
- * never down (back, as a chess pawn never goes back); a king one tile any way, and it's never used up; a knight to the end of an L it
- * can walk; a rook, bishop or queen slides until a wall, an obstacle or a minion stops it. A diagonal step needs one of its two corners
- * open, as your pawn walks it as a staircase.
+ * never down (back, as a chess pawn never goes back), or two in a straight line in any of those ways but `last`, the way your last move
+ * went (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just move in"; null, no move yet: two every way); both
+ * tiles must be open, so it never jumps anything. A king one tile any way, and it's never used up; a knight to the end of an L it can
+ * walk; a rook, bishop or queen slides until a wall, an obstacle or a minion stops it. A diagonal step needs one of its two corners open,
+ * as your pawn walks it as a staircase.
  */
-export function reachable(piece: Piece, from: Tile, p: Place, b: Board): Tile[] {
+export function reachable(piece: Piece, from: Tile, p: Place, b: Board, last: Dir | null = null): Tile[] {
   const out: Tile[] = [];
   const sl = slides(piece);
   if (sl) {
@@ -179,8 +207,16 @@ export function reachable(piece: Piece, from: Tile, p: Place, b: Board): Tile[] 
     for (const [dc, dr] of KNIGHT) if (knightWalk(p, b, from, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
     return out;
   }
-  const ways = piece === "king" ? KING : ORTHO.filter(([, dr]) => dr >= 0);
-  for (const [dc, dr] of ways) if (stepWalk(p, b, from.c, from.r, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
+  if (piece === "pawn") {
+    for (const d of ["N", "E", "W"] as const) {
+      const [dc, dr] = STEP[d];
+      if (!open(p, b, from.c + dc, from.r + dr)) continue;
+      out.push({ c: from.c + dc, r: from.r + dr });
+      if (d !== last && open(p, b, from.c + 2 * dc, from.r + 2 * dr)) out.push({ c: from.c + 2 * dc, r: from.r + 2 * dr });
+    }
+    return out;
+  }
+  for (const [dc, dr] of KING) if (stepWalk(p, b, from.c, from.r, dc, dr)) out.push({ c: from.c + dc, r: from.r + dr });
   return out;
 }
 

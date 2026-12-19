@@ -163,13 +163,21 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
  * team, or everyone with All. Since Dec 3 it's everyone's chat but a device answered too young: a guest, or a player with chat's opt-in
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
-function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; emoji?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null; post?: boolean }) {
+function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null; post?: boolean }) {
   const turnOn = useTurnChatOn();
-  const [draft, setDraft] = useState("");
-  const [picker, setPicker] = useState(emoji);
+  // (What's open and typed is the chat's, not this bar's: each phase's screen draws a bar of its own, Dec 19. `MatchChat.typeBar`.)
+  const [, redraw] = useState(0);
+  const kept = chat.typeBar;
+  const keep = (k: Partial<typeof kept>) => {
+    Object.assign(kept, k);
+    redraw((n) => n + 1);
+  };
+  const { draft, picker, quick } = kept;
+  const setDraft = (draft: string) => keep({ draft });
+  const setPicker = (picker: boolean) => keep({ picker });
   // The quick chat button (Nov 8, Eric): the player's 10 quick lines, tapped to send (under the same limits as the chips). Their picked
   // emoji too since Dec 3: everyone who sends is a typer now, and a quick emoji is what floats up from the scoreboard.
-  const [quick, setQuick] = useState(false);
+  const setQuick = (quick: boolean) => keep({ quick });
   const [wait, setWait] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => void (focus && !lock && field.current?.focus()), []);
@@ -212,7 +220,8 @@ function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null, post
       {picker && !shut && (
         <EmojiPicker
           onPick={(code) => {
-            setDraft((d) => `${d}${d && !d.endsWith(" ") ? " " : ""}${code} `.slice(0, 200));
+            const d = kept.draft;
+            setDraft(`${d}${d && !d.endsWith(" ") ? " " : ""}${code} `.slice(0, 200));
             setPicker(false);
             field.current?.focus();
           }}
@@ -486,7 +495,14 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   // A phone's chat tab (Eric, Nov 1): no rows of buttons; "T" opens the phrases and the emoji button the emoji, over the
   // foot of the feed. A tap on the button again, a line sent, or a tap anywhere else closes it.
   const tab = variant === "tab";
-  const [pick, setPick] = useState<"lines" | "emoji" | null>(null);
+  // (Kept on the chat, as the menu is: `MatchChat.pick`. Opening or closing it starts its field afresh: the emoji picker open with the
+  // emoji button's, nothing else.)
+  const pick = chat.pick;
+  const setPick = (p: "lines" | "emoji" | null) => {
+    chat.pick = p;
+    Object.assign(chat.typeBar, { quick: false, picker: p === "emoji" });
+    redraw((n) => n + 1);
+  };
   const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!pick) return;
@@ -636,7 +652,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
                 {target && menu ? (
                   nameMenu()
                 ) : typing ? (
-                  <TypeBar key={pick} chat={chat} focus emoji={pick === "emoji"} onSent={() => setPick(null)} lock={lock} post={post} />
+                  <TypeBar key={pick} chat={chat} focus onSent={() => setPick(null)} lock={lock} post={post} />
                 ) : (
                   <ChatButtons chat={chat} layout="groups" fit={false} now={now} only={pick ?? undefined} onSent={() => setPick(null)} />
                 )}

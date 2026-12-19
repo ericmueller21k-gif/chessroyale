@@ -12,35 +12,92 @@ import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
+import type { YouFigure } from "../town/you-figure.ts";
+import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
-import { Kind, isGoal, kindAt, type Place, type Tile } from "./rules.ts";
+import { Kind, isGoal, kindAt, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import wn from "../board/pieces/hunchess/wn.svg?url";
+import wb from "../board/pieces/hunchess/wb.svg?url";
+import wr from "../board/pieces/hunchess/wr.svg?url";
+import wq from "../board/pieces/hunchess/wq.svg?url";
 
 /** The world's margin round the map (tiles): the forest's floor past the map's edge, to the fog's end, so the camera never looks off the world. */
 export const OX = 10;
 export const OY = 10;
 
-/** A minion's sprite sheet: rows idle then walk, a frame a column (town/sidekick-sheets.ts' layout). */
-interface MinionSheet {
+/**
+ * A minion's sprite sheet: rows idle, walk and (a minion's own sheet) spot, a frame a column. The elf's is the town's layout
+ * (town/sidekick-sheets.ts); a minion's own is baked from its sprite (scripts/bake-dungeon-minions.ts, the Abominable Snowman's
+ * layout). The picture is loaded once as the maze opens; a frame only picks a column and a row of it.
+ */
+export interface MinionSheet {
   url: string;
   w: number;
   h: number;
   foot: readonly [number, number];
   /** Idle's first drawn row (its head): the sheet is drawn so foot to head is a sidekick's height. */
   top: number;
-  idle: number;
-  walk: number;
+  /** The picture's size in frames (until it has loaded and says so itself). */
+  cols: number;
+  rows: number;
+  /** Each row's frames' times (ms), and a loop's whole time. Idle and walk loop; spot plays once as it sees you and holds its last frame. */
+  idle: readonly number[];
+  walk: readonly number[];
+  spot: readonly number[] | null;
   idleMs: number;
   walkMs: number;
+  /** Drawn facing our right: mirrored when it looks or walks west (a front-on figure never is). */
+  right: boolean;
 }
-/** The elf's sheet (town/sidekicks/elf.png, town/sidekick-sheets.ts `elf`): every minion's until its own is added here. */
-const ELF: MinionSheet = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41], top: 10, idle: 12, walk: 6, idleMs: 170, walkMs: 110 };
+/** A baked sheet's numbers (dungeon/holiday/minions/sheets.ts, abominable-snowman-sheet.ts) as the maze reads them. */
+interface Baked {
+  w: number;
+  h: number;
+  foot: readonly [number, number];
+  top: number;
+  ms: { readonly idle: readonly number[]; readonly walk: readonly number[]; readonly spot: readonly number[] };
+}
+const sum = (ms: readonly number[]) => ms.reduce((a, b) => a + b, 0);
+/** A baked minion's sheet (rows idle, walk, spot), its picture at `url`. */
+export const bakedSheet = (b: Baked, url: string, right: boolean): MinionSheet => ({
+  url,
+  w: b.w,
+  h: b.h,
+  foot: b.foot,
+  top: b.top,
+  cols: Math.max(b.ms.idle.length, b.ms.walk.length, b.ms.spot.length),
+  rows: 3,
+  idle: b.ms.idle,
+  walk: b.ms.walk,
+  spot: b.ms.spot,
+  idleMs: sum(b.ms.idle),
+  walkMs: sum(b.ms.walk),
+  right,
+});
+/** The elf's sheet (town/sidekicks/elf.png, town/sidekick-sheets.ts `elf`): a minion's whose kind has no sheet of its own here. */
+const ELF: MinionSheet = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41], top: 10, cols: 12, rows: 4, idle: Array<number>(12).fill(170), walk: Array<number>(6).fill(110), spot: null, idleMs: 12 * 170, walkMs: 6 * 110, right: false };
 /**
- * Each minion's own sheet by its `sheet` name (rules.ts `MinionDef.sheet`). A name not here plays the elf's (the Abominable Snowman's
- * waits for PR #1504: `ABOMINABLE_SNOWMAN_SHEET` goes here).
+ * Each minion's own sheet by its `sheet` name, its kind's roster id (rules.ts `MinionDef.sheet`). A name not here plays the elf's (the
+ * Abominable Snowman's waits for his own work: `bakedSheet(ABOMINABLE_SNOWMAN_SHEET, …)` goes here).
  */
-export const MINION_SHEETS: Readonly<Record<string, MinionSheet>> = {};
+export const MINION_SHEETS: Readonly<Record<string, MinionSheet>> = {
+  "gingerbread-man": bakedSheet(GINGERBREAD_MAN_SHEET, new URL("../dungeon/holiday/minions/gingerbread-man.png", import.meta.url).href, false),
+  "little-snowman": bakedSheet(LITTLE_SNOWMAN_SHEET, new URL("../dungeon/holiday/minions/little-snowman.png", import.meta.url).href, true),
+  "little-reindeer": bakedSheet(LITTLE_REINDEER_SHEET, new URL("../dungeon/holiday/minions/little-reindeer.png", import.meta.url).href, true),
+};
+/**
+ * The frame showing `t` ms into a row of frame times: a loop goes round (`loopMs`, its whole time), anything else holds its last frame.
+ * No more than a dozen numbers are read, and nothing is made.
+ */
+export function frameAt(ms: readonly number[], t: number, loopMs: number): number {
+  if (loopMs > 0) t %= loopMs;
+  for (let i = 0; i < ms.length; i++) if ((t -= ms[i]!) < 0) return i;
+  return ms.length - 1;
+}
 /** The figures at the town's sizes (town/feel.ts): your pawn's box `youSquares`, a sidekick `sidekickSquares` from its idle's top to its feet. */
 const PAWN_SQ = TOWN_FEEL.youSquares;
+/** (`drawYou`) The move-frame ends a figure on foot shows (it has none: one hop a tile). */
+const NO_ENDS: readonly number[] = [];
 const heightOf = (s: MinionSheet) => (TOWN_FEEL.sidekickSquares * s.h) / (s.foot[1] - s.top);
 
 /** A tile's own random number, 0 to 1, the same every time (where the trees stand). */
@@ -187,16 +244,57 @@ export function drawnOf(world: WorldData, page: HTMLCanvasElement): WorldData {
 
 /** What stands where this frame (tile coordinates; fractions mid-move). */
 export interface Scene {
-  you: { x: number; y: number; z: number };
+  /**
+   * You: where you stand (`z` lifted off the ground), `step` while you walk and `t` how far through the tile's step (0 to 1, even in
+   * time), and the way you walked last (`dc` columns east, `dr` rows north): your figure is seen from that side, as in the town.
+   */
+  you: { x: number; y: number; z: number; step: boolean; t: number; dc: number; dr: number };
   /** The camera's focus (it follows you). */
   cam: { x: number; y: number };
   glow: readonly Tile[];
   sight: readonly Tile[];
   /** One slot a minion, in the maze's order (`show` false: beaten, not drawn). */
-  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean }[];
+  /**
+   * `spot`: ms since it saw you while it still stands there (-1: not now); `left`: it looks or walks west.
+   */
+  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean; spot: number; left: boolean }[];
   /** One slot a present, the golden one last (`show` false: opened). */
   presents: readonly { show: boolean }[];
+  /** One slot a piece to pick up, in the maze's order (`show` false: picked up). */
+  pickups: readonly { show: boolean }[];
 }
+
+/**
+ * The pieces to pick up (Dec 19; Eric: "little rotating 3d pieces like flat with a little 3d"): the tray's own pictures painted once on a
+ * small page, a column a piece, the second row darker (the piece side-on, its edge). Drawn as a figure squashed by the cosine of its turn.
+ */
+const PICK_ORDER: readonly PickupPiece[] = ["knight", "bishop", "rook", "queen"];
+const PICK_PX = 48;
+async function paintPickups(): Promise<HTMLCanvasElement> {
+  const cv = document.createElement("canvas");
+  cv.width = PICK_PX * PICK_ORDER.length;
+  cv.height = PICK_PX * 2;
+  const g = cv.getContext("2d")!;
+  const imgs = [wn, wb, wr, wq].map((src) => Object.assign(new Image(), { src }));
+  await Promise.all(imgs.map((i) => i.decode().catch(() => undefined)));
+  imgs.forEach((img, k) => {
+    if (!img.naturalWidth) return;
+    g.drawImage(img, k * PICK_PX, 0, PICK_PX, PICK_PX);
+    g.filter = "brightness(0.55)";
+    g.drawImage(img, k * PICK_PX, PICK_PX, PICK_PX, PICK_PX);
+    g.filter = "none";
+  });
+  return cv;
+}
+/** A piece to pick up: its size (tiles) and how long a whole turn takes (ms). */
+const PICK_SIZE = 0.7;
+const PICK_TURN_MS = 2400;
+
+/**
+ * A glowing tile (`draw`): its half size (tiles), its face's gold and how opaque it is (plus a slow pulse), and its edge (its width, a
+ * share of the half size), color and opacity.
+ */
+export const GLOW = { half: 0.46, fill: 0xffb81c, fillA: 0.5, pulseA: 0.12, edgeW: 0.16, edge: 0xfff3b0, edgeA: 0.95 } as const;
 
 /** Trees more than this many tiles behind the camera's focus are left out (`draw`): the two rows beside you stay. */
 const CUT_BACK = 2.4;
@@ -219,6 +317,15 @@ export class TokenWorld {
   private readonly bangLabel: LabelDraw;
   private bang: HTMLCanvasElement;
   private readonly pawn = paintPawn();
+  /** Your figure as the town draws you (town/you-figure.ts): null until it's made (the plain pawn meanwhile). */
+  private you: YouFigure | null = null;
+  /** Its pictures still to go up to the GPU (a few a frame, so no frame waits on them), and whether its rider's have. */
+  private warming: TexImageSource[] = [];
+  private riderUp = false;
+  /** The way you face across the screen (1 right, -1 left), kept while you walk up or down it, as in the town (engine3d.ts `faceOf`). */
+  private facing: 1 | -1 = 1;
+  /** (Tests, `__dungeonTokens`) Your figure as the last frame drew it. */
+  readonly youShown = { pic: "pawn" as "pawn" | "dressed" | "ride", anim: "idle" as "idle" | "move", frame: 0, view: 1, flip: false, h: 0, z: 0, t: 0, ends: [] as readonly number[] };
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly gp = { x: 0, y: 0 };
   private last = 0;
@@ -237,6 +344,8 @@ export class TokenWorld {
     private readonly trees: readonly (Sprite | undefined)[],
     /** The forest as drawn: every piece of every tree (`drawnOf`), for `fill`. */
     private readonly forest: readonly Sprite[],
+    /** The pieces to pick up's page (`paintPickups`). */
+    private readonly picks: HTMLCanvasElement,
   ) {
     this.fig = mod.newFigure();
     this.bang = paintBang(1);
@@ -248,8 +357,8 @@ export class TokenWorld {
   }
 
   /**
-   * The engine on `canvas` with the map's world, its page on the GPU and the elf's sheet loaded. Throws if WebGL won't start. `trees`
-   * false: no forest (`worldOf`).
+   * The engine on `canvas` with the map's world, its page on the GPU and each minion's sheet loaded (once: a kind's picture is
+   * shared). Throws if WebGL won't start. `trees` false: no forest (`worldOf`).
    */
   static async start(canvas: HTMLCanvasElement, p: Place, trees = true): Promise<TokenWorld> {
     const mod = await import("../world/engine.ts");
@@ -265,8 +374,8 @@ export class TokenWorld {
     const world = worldOf(p, trees);
     const drawn = drawnOf(world, art);
     const engine = new mod.Engine(canvas, drawn, pages);
-    await Promise.all([engine.load(pages), ...[...byUrl.values()].map((i) => i.decode().catch(() => undefined))]);
-    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut));
+    const [, picks] = await Promise.all([engine.load(pages), paintPickups(), ...[...byUrl.values()].map((i) => i.decode().catch(() => undefined))]);
+    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement);
   }
 
   resize(W: number, H: number, DPR: number): void {
@@ -403,30 +512,40 @@ export class TokenWorld {
     e.begin();
     const pulse = 0.5 + 0.5 * Math.sin(now / 260);
     for (const t of sc.sight) e.mark("press", t.c + OX, t.r + OY, 0.47, 0.08, 0xe0483c, 0.3);
-    for (const t of sc.glow) e.mark("press", t.c + OX, t.r + OY, 0.45, 0.16, 0xffc93a, 0.6 + 0.3 * pulse);
-    // The minions (the elf's frames: idle, or walking up to you), each with its shadow, and the "!" over one that spotted you.
+    // (A tile you can reach: the whole square lit, a translucent gold over the path's tan, ice or snow, inside a clear edge (Eric, Dec 19:
+    // "the blocks on the board are not clear they need to look like they occupy the square"). Two of the engine's marks: its face
+    // ("edge" with a border all the way in), then its edge.)
+    for (const t of sc.glow) {
+      e.mark("edge", t.c + OX, t.r + OY, GLOW.half, 0.99, GLOW.fill, GLOW.fillA + GLOW.pulseA * pulse);
+      e.mark("edge", t.c + OX, t.r + OY, GLOW.half, GLOW.edgeW, GLOW.edge, GLOW.edgeA);
+    }
+    // The minions (each its own sheet's frames: idle, seeing you, or walking up to you), each with its shadow, and the "!" over one
+    // that spotted you.
     const f = this.fig;
     sc.minions.forEach((m, i) => {
       if (!m.show) return;
       const { s, img } = this.sheets[i]!;
       const walk = m.walking;
-      const n = walk ? s.walk : s.idle;
-      const k = Math.floor(now / (walk ? s.walkMs : s.idleMs)) % n;
+      // (Its row and frame: walking, the moment it sees you (a sheet of its own), or idle.)
+      const spot = !walk && m.spot >= 0 ? s.spot : null;
+      const row = walk ? 1 : spot ? 2 : 0;
+      const k = walk ? frameAt(s.walk, now, s.walkMs) : spot ? frameAt(spot, m.spot, 0) : frameAt(s.idle, now, s.idleMs);
       const H = heightOf(s);
       f.x = m.x + OX;
       f.y = m.y + OY;
       f.z = 0;
       f.w = (H * s.w) / s.h;
       f.h = H;
-      f.ax = s.foot[0] / s.w;
+      f.flip = s.right && m.left;
+      f.ax = (f.flip ? s.w - s.foot[0] : s.foot[0]) / s.w;
       f.ay = s.foot[1] / s.h;
       f.img = img;
-      const sw = img.naturalWidth || s.w * s.idle;
-      const sh = img.naturalHeight || s.h * 4;
+      const sw = img.naturalWidth || s.w * s.cols;
+      const sh = img.naturalHeight || s.h * s.rows;
       f.u0 = (k * s.w) / sw;
       f.u1 = ((k + 1) * s.w) / sw;
-      f.v0 = ((walk ? 1 : 0) * s.h) / sh;
-      f.v1 = ((walk ? 2 : 1) * s.h) / sh;
+      f.v0 = (row * s.h) / sh;
+      f.v1 = ((row + 1) * s.h) / sh;
       e.shadow(f.x, f.y, 0.32, 0.12, 0.25);
       e.figure(f);
       if (m.bang) {
@@ -437,6 +556,7 @@ export class TokenWorld {
         e.label(l);
       }
     });
+    f.flip = false;
     // The presents not yet opened (from the art's page, as figures).
     const pr = this.place.presents;
     sc.presents.forEach((q, i) => {
@@ -458,19 +578,132 @@ export class TokenWorld {
       f.v1 = (pic.y + pic.h) / ART_H;
       e.figure(f);
     });
-    // Your pawn.
-    f.x = sc.you.x + OX;
-    f.y = sc.you.y + OY;
-    f.z = sc.you.z;
-    f.w = f.h = PAWN_SQ;
-    f.ax = 0.5;
-    f.ay = PAWN_FOOT;
-    f.img = this.pawn;
+    // The pieces to pick up, each turning slowly: squashed by the cosine of its turn, its darker side shown edge-on.
+    this.place.pickups.forEach((k, i) => {
+      if (!sc.pickups[i]?.show) return;
+      const cos = Math.cos((now / PICK_TURN_MS) * Math.PI * 2 + i);
+      const col = PICK_ORDER.indexOf(k.piece);
+      const row = Math.abs(cos) < 0.35 ? 1 : 0;
+      f.x = k.c + OX;
+      f.y = k.r + OY;
+      f.z = 0.08 + 0.04 * Math.sin(now / 400 + i);
+      f.w = PICK_SIZE * Math.max(0.12, Math.abs(cos));
+      f.h = PICK_SIZE;
+      f.ax = 0.5;
+      f.ay = 0.95;
+      f.flip = cos < 0;
+      f.img = this.picks;
+      f.u0 = col / PICK_ORDER.length;
+      f.u1 = (col + 1) / PICK_ORDER.length;
+      f.v0 = row / 2;
+      f.v1 = (row + 1) / 2;
+      e.shadow(f.x, f.y, 0.2, 0.08, 0.2);
+      e.figure(f);
+    });
+    f.flip = false;
+    this.drawYou(now, sc.you);
+    e.draw(dt);
+  }
+
+  /** Your figure (town/you-figure.ts), made: its pictures go up to the GPU over the next frames, and it's drawn from the frame they're there. */
+  dress(y: YouFigure): void {
+    this.you = y;
+    this.riderUp = false;
+    this.warming = [y.plain, ...(y.art ? [y.art.img, ...(y.art.loop?.frames ?? [])] : [])];
+  }
+
+  /**
+   * (`draw`) You, as the town draws you (engine3d.ts's people, Eric Dec 19: "the pawn should run the same way they do in the town or if
+   * you have a rider etc, that stays the same"): on your ride, its idle standing and one cycle of its move a tile, lifted by its hop, seen
+   * from the side you walked (its side mirrored going west, its back going north, its front going south); on foot, your dressed pawn (or
+   * the plain one) hopping a tile's hobble, with an item that plays in the town playing. At the town's size (`youSquares`) and with its
+   * two shadows.
+   */
+  private drawYou(now: number, you: Scene["you"]): void {
+    const e = this.engine;
+    const f = this.fig;
+    const fy = this.you;
+    const shown = this.youShown;
+    // (A few pictures a frame up to the GPU; a rider's once its frames are composed.)
+    if (fy?.rider?.ready && !this.riderUp) {
+      this.riderUp = true;
+      this.warming.push(...fy.rider.pictures());
+    }
+    for (let n = 0; n < 3 && this.warming.length; n++) e.warm(this.warming.shift()!);
+    const up = (img: TexImageSource | null | undefined): img is TexImageSource => !!img && e.has(img);
+    if (you.dc) this.facing = you.dc < 0 ? -1 : 1;
+    const view = Math.abs(you.dc) > Math.abs(you.dr) ? 0 : you.dr > 0 ? 1 : 2;
+    const sq = PAWN_SQ;
+    f.x = you.x + OX;
+    f.y = you.y + OY;
     f.u0 = f.v0 = 0;
     f.u1 = f.v1 = 1;
-    e.shadow(f.x, f.y, 0.3, 0.11, 0.3 * (1 - Math.min(0.6, sc.you.z)));
+    f.over = 0;
+    const rd = fy?.rider?.ready && this.riderUp && !this.warming.length ? fy.rider : null;
+    if (rd) {
+      const rv = rd.views[view];
+      const step = you.step ? rv.moveIndex(you.t) : -1;
+      const frame = step >= 0 ? step : rv.idleIndex(now);
+      const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[frame];
+      if (img?.width && up(img)) {
+        f.img = img;
+        f.h = (sq * rv.h) / 100;
+        f.w = (f.h * rv.w) / rv.h;
+        f.ax = rv.footX;
+        f.ay = rv.footY;
+        f.z = you.z + (step >= 0 ? (rv.lift[step]! * sq) / 100 : 0);
+        f.flip = rv.facing === "side" && this.facing < 0;
+        this.shade(rd.shadow, f.w, f.z, false);
+        e.figure(f);
+        Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: rv.moveEnds });
+        f.flip = false;
+        return;
+      }
+    }
+    // (On foot: dressed once its picture is on the GPU, plain until then.)
+    const art = fy?.art && up(fy.art.img) ? fy.art : null;
+    const pad = art?.pad ?? 0;
+    const k = 1 + 2 * pad;
+    f.img = art?.img ?? (up(fy?.plain) ? fy!.plain : this.pawn);
+    f.z = you.z + (you.step ? Math.sin(Math.PI * you.t) * TOWN_FEEL.youHop : 0);
+    f.w = f.h = sq * k;
+    f.ax = 0.5;
+    f.ay = (pad + PAWN_FOOT) / k;
+    f.flip = this.facing < 0;
+    this.shade(1, sq, f.z, true);
     e.figure(f);
-    e.draw(dt);
+    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: NO_ENDS });
+    // (An item that plays in the town: its loop's frame, a patch over the still in the same place.)
+    const patch = art?.loop ? fy!.loop(now) : null;
+    if (art && patch && up(patch)) {
+      const iw = art.img.width;
+      const ih = art.img.height;
+      const lp = art.loop!;
+      const ax = (0.5 * iw - lp.x) / patch.width;
+      f.img = patch;
+      f.w = (f.w * patch.width) / iw;
+      f.h = (f.h * patch.height) / ih;
+      f.ax = f.flip ? 1 - ax : ax;
+      f.ay = (f.ay * ih - lp.y) / patch.height;
+      f.over = 0.001;
+      e.figure(f);
+      f.over = 0;
+    }
+    f.flip = false;
+  }
+
+  /**
+   * (`drawYou`) The town's two shadows under a figure (engine3d.ts `shade`): a soft one, `soft` its size and no wider than its base (`base`
+   * squares), and a darker contact one right under it (`pawn`: a share of its base across); smaller and lighter the higher it is (`lift`).
+   */
+  private shade(soft: number, base: number, lift: number, pawn: boolean): void {
+    const t = TOWN_FEEL;
+    const f = this.fig;
+    const up = Math.max(0, lift);
+    const grow = 1 / (1 + up * t.shadowLiftShrink);
+    const fade = Math.max(0, 1 - up * t.shadowLiftFade);
+    this.engine.shadow(f.x, f.y, Math.min(base * 0.42, 0.42 * soft) * grow, 0.12 * soft * grow, t.shadowAlpha * (0.5 + 0.5 * fade));
+    this.engine.shadow(f.x, f.y, (pawn ? base * t.contactShadowW : t.contactShadowW * 1.45 * Math.min(soft, 1.2)) * grow, t.contactShadowDepth * grow, t.contactShadowAlpha * fade);
   }
 
   /** The tile under a point on the screen (CSS px in the canvas), or null: off the ground. */
