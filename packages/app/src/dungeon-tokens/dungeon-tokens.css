@@ -337,3 +337,20 @@
 .dt-token.dt-rolled .dt-piece {
   animation: count-pop 240ms ease-out;
 }
+/* Back from a minion's fight: black over the maze until its first frame is drawn, then it fades off (Eric, Dec 19: nothing flashes
+   between screens). Over everything, taking every tap while it shows. */
+.dt-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: #000;
+  opacity: 1;
+  transition-property: opacity;
+  transition-timing-function: ease-out;
+  pointer-events: auto;
+  touch-action: none;
+}
+.dt-cover[data-phase="out"] {
+  opacity: 0;
+  pointer-events: none;
+}
