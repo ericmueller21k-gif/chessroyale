@@ -533,6 +533,7 @@ p {
   --sq-edge-slice: 1;
   --sq-edge-repeat: stretch;
   --sq-edge-scale: 1;
+  --sq-twinkle: none;
   /* The 32 light squares (a8 first), as a mask for the board's light layer. */
   --sq-light-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM6 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
 }
@@ -550,6 +551,7 @@ p {
   --sq-edge-slice: 1;
   --sq-edge-repeat: stretch;
   --sq-edge-scale: 1;
+  --sq-twinkle: none;
 }
 [data-board-colors="gold"] {
   --sq-light: #f0d9b5;
@@ -565,6 +567,7 @@ p {
   --sq-edge-slice: 1;
   --sq-edge-repeat: stretch;
   --sq-edge-scale: 1;
+  --sq-twinkle: none;
 }
 .hb-board {
   position: absolute;
@@ -595,12 +598,15 @@ p {
    size and place. About 7 px on a phone's board, up to 10 on a computer's. z-index -2: at the back of the board's row (a layer of its
    own, .board-row), under the timer bars and the eval bar (-1) and everything else there; only the squares sit over it. --sq-edge is
    none on the free three, so nothing shows there. */
-.hb-board::after {
+.hb {
   --edge-w: clamp(3px, 2cqw, 10px);
   /* (A crate board's frame may be wider at its sides on a small board, --sq-edge-scale: the Christmas Board's lights, 1.4, so its bulbs read
      on a phone. Only the sides: above and below the board is the room every frame has, as a line of text sits just above it (wider, the
-     bulbs cut the bottom of "Your pick for White" on a phone). Never past 10 px, where a computer's board puts it.) */
+     bulbs cut the bottom of "Your pick for White" on a phone). Never past 10 px, where a computer's board puts it. Set on the board, so its
+     frame and the twinkle's two layers over it share them.) */
   --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
+}
+.hb-board::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -610,6 +616,83 @@ p {
      leave a hairline gap.) */
   border: 0 solid transparent;
   border-image: var(--sq-edge) var(--sq-edge-slice) / var(--edge-w) var(--edge-side) / var(--edge-w) var(--edge-side) var(--sq-edge-repeat);
+}
+/* The Christmas Board's twinkle (Eric, Dec 19: "occasionally turn on and off, or like ... how Christmas tree lights flicker randomly"; core
+   boards.ts christmasTwinkle; CHRISTMAS_BOARD.twinkle): two layers over the frame, cut exactly as it is, each holding a few of its bulbs drawn
+   off. Each fades in and out on its own uneven cycle (11.3 s and 7.9 s, two dips each), so a few bulbs dim softly and come back at moments
+   that never line up. Only their opacity changes, which the compositor does: no frame-loop work, no script. They come after the board, so
+   at the same z-index they lie over its frame, under everything else in the board's row. --sq-twinkle is none on every other board, and
+   reduced motion turns it off. */
+.hb-container::after,
+.hb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  display: var(--sq-twinkle);
+  opacity: 0;
+  border: 0 solid transparent;
+  border-image: var(--sq-twinkle-a) var(--sq-edge-slice) / var(--edge-w) var(--edge-side) / var(--edge-w) var(--edge-side) var(--sq-edge-repeat);
+  animation: hb-twinkle-a 11.3s ease-in-out -2.4s infinite;
+}
+.hb::after {
+  /* (The board, not .hb: .hb is a hair bigger, as the board sizes itself to whole device pixels and writes its size on the wrap.) */
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: var(--board-width, 100%);
+  height: var(--board-height, 100%);
+  border-image-source: var(--sq-twinkle-b);
+  animation: hb-twinkle-b 7.9s ease-in-out -5.1s infinite;
+}
+@keyframes hb-twinkle-a {
+  0%,
+  18% {
+    opacity: 0;
+  }
+  24%,
+  30% {
+    opacity: 0.9;
+  }
+  37%,
+  71% {
+    opacity: 0;
+  }
+  76% {
+    opacity: 0.6;
+  }
+  82%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hb-twinkle-b {
+  0%,
+  9% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  21%,
+  52% {
+    opacity: 0;
+  }
+  59%,
+  66% {
+    opacity: 0.9;
+  }
+  74%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-container::after,
+  .hb::after {
+    display: none;
+  }
 }
 .hb-manipulable .hb-board {
   cursor: pointer;

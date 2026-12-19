@@ -113,8 +113,12 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   "board"), never hidden by an outfit. The one so far: the **Christmas Board** (Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
   red light squares (#e0483f) over holly green (#1f5f36), 1.9:1 apart for color-blind players, warm white dots and coordinates, in a frame of
   still bulbs, red, green, yellow, blue and warm white, on a thin wire (an SVG cut 20 from each side, `--sq-edge-slice`, its sides repeated
-  `round`; its sides 1.4 times the usual width on a small board, `--sq-edge-scale`, never past 10 px; its top and bottom the usual room, as
-  a line of text sits just above the board).
+  `round`, fifteen bulbs a side; its sides 1.4 times the usual width on a small board, `--sq-edge-scale`, never past 10 px; its top and bottom
+  the usual room, as a line of text sits just above the board). Its colors are one of four pairs (core `CHRISTMAS_PALETTES` A to D, picked by
+  `CHRISTMAS_BOARD.palette` in settings.ts: "A" until Eric picks). Its lights **twinkle** (`CHRISTMAS_BOARD.twinkle`): two layers over the
+  frame with its exact cut (styles.css `.hb-container::after`, `.hb::after`, the latter sized to `--board-width`), each holding a few bulbs
+  drawn off, fade in and out on uneven cycles (11.3 s and 7.9 s, two dips each): opacity only, on the compositor; off under reduced motion.
+  Measured on the slowed phone's long boss battle (`@perf`): no change in frames, style work or layouts.
   Tests: core `crates.test.ts` ("the Christmas Board"), server `board-buy.test.ts` ("a crate board"), e2e `board-colors.spec.ts`.
   Each bought board has a frame just outside the squares, under everything (core `boardFrame` as `--sq-edge`, styles.css `.hb-board::after`
   at z-index -2 in the board row's layer, under the timer and eval bars; the board keeps its size; the list's `.bk-swatch` too). The free three have none. The Gold and Paragon Boards take main's

@@ -259,6 +259,23 @@ test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; 
   });
   expect(room.line).toBeLessThanOrEqual(room.frameTop + 0.5);
   expect(room.side).toBeGreaterThanOrEqual(room.top);
+  // Its twinkle (Dec 19): two layers over the frame, each exactly the board's box and cut as the frame is (so its "off" bulbs sit on
+  // bulbs), fading on their own cycles; off under reduced motion.
+  const layers = () =>
+    board.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const box = (e: Element) => {
+        const q = getComputedStyle(e, "::after");
+        return { display: q.display, anim: q.animationName, w: Math.round(parseFloat(q.width)), slice: q.borderImageSlice, outset: q.borderImageOutset };
+      };
+      return { board: Math.round(r.width), a: box(el.closest(".hb-container")!), b: box(el.closest(".hb")!), frame: getComputedStyle(el, "::after").borderImageOutset };
+    });
+  const tw = await layers();
+  expect([tw.a.display, tw.a.anim, tw.b.display, tw.b.anim]).toEqual(["block", "hb-twinkle-a", "block", "hb-twinkle-b"]);
+  for (const l of [tw.a, tw.b]) expect([l.w, l.slice, l.outset]).toEqual([tw.board, "20", tw.frame]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect([(await layers()).a.display, (await layers()).b.display]).toEqual(["none", "none"]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const square = await board.boundingBox();
   expect(Math.round(square!.width)).toBe(Math.round(square!.height));
   // Off again: Classic takes it off; the copy stays in the locker.

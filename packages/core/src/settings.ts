@@ -5279,6 +5279,16 @@ export const MYTHIC_CRATE_ODDS = {
  * docs/decisions/2026-12-19-boards-in-the-locker.md), each tier's items sharing its part evenly. It opens with no crate key, and it's never
  * sold or listed unowned.
  */
+/**
+ * The Christmas Board (Dec 19; core boards.ts CHRISTMAS_PALETTES, christmasBoard): which of its color pairs it wears, "A" (Christmas red over
+ * holly green) until Eric picks, and whether its lights twinkle (a few bulbs dimming softly now and then, on the compositor; off under
+ * prefers-reduced-motion).
+ */
+export const CHRISTMAS_BOARD = {
+  palette: "A" as "A" | "B" | "C" | "D",
+  twinkle: true,
+};
+
 export const CLAUS_CRATE_ODDS = {
   sleigh: 10,
   board: 5,

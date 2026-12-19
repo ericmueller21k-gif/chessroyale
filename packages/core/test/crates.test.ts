@@ -85,6 +85,8 @@ import {
   boardNeverTrades,
   neverTradeable,
   crateTradeLine,
+  CHRISTMAS_BOARD,
+  CHRISTMAS_PALETTES,
 } from "../src/index.ts";
 
 /** Items in no crate yet (Oct 31: the rides; admins have them, and their crate comes later). One by one, never a whole slot. */
@@ -1036,7 +1038,20 @@ describe("the Christmas Board, a crate board (Eric, Dec 19)", () => {
     expect([xmas["--sq-edge-slice"], xmas["--sq-edge-repeat"], xmas["--sq-edge-scale"]]).toEqual(["20", "round", "1.4"]);
     const svg = decodeURIComponent(xmas["--sq-edge"]!.slice('url("data:image/svg+xml,'.length, -2));
     for (const c of CHRISTMAS_LIGHTS.bulbs) expect(svg).toContain(c);
+    // (Its twinkle, Dec 19: two pictures with the frame's cut, shown while CHRISTMAS_BOARD.twinkle is on; none on any other board.)
+    expect(xmas["--sq-twinkle"]).toBe(CHRISTMAS_BOARD.twinkle ? "block" : "none");
+    for (const k of ["--sq-twinkle-a", "--sq-twinkle-b"]) expect(xmas[k]).toMatch(/^url\("data:image\/svg\+xml,/);
+    // (The color pairs to compare, Dec 19: each 1.8:1 or more between its light and dark squares; the board wears the pick.)
+    const lum = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      const ch = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
+    };
+    for (const [k, p] of Object.entries(CHRISTMAS_PALETTES)) expect((lum(p.light) + 0.05) / (lum(p.dark) + 0.05), k).toBeGreaterThanOrEqual(1.8);
+    expect(crateBoardOf("christmas-board")).toMatchObject({ light: CHRISTMAS_PALETTES[CHRISTMAS_BOARD.palette].light, dark: CHRISTMAS_PALETTES[CHRISTMAS_BOARD.palette].dark });
+    expect(CHRISTMAS_BOARD.palette).toBe("A");
     const walnut = boardVars(BOARD_SKINS.find((b) => b.id === "walnut")!);
+    expect([walnut["--sq-twinkle"], walnut["--sq-twinkle-a"]]).toEqual(["none", "none"]);
     expect([walnut["--sq-edge"]!.startsWith("conic-gradient("), walnut["--sq-edge-slice"], walnut["--sq-edge-repeat"], walnut["--sq-edge-scale"]]).toEqual([true, "1", "stretch", "1"]);
   });
 

@@ -6,7 +6,7 @@
  * (shop.ts `SHOP_ITEMS`, id `board-<id>`): owned in the inventory, the one on your board in `equipped`. Hex values: the mockup's
  * NOTE (stills/town-shop-mockup), checked there for contrast.
  */
-import { RANKED_1V1, SHOP } from "./settings.ts";
+import { CHRISTMAS_BOARD, RANKED_1V1, SHOP } from "./settings.ts";
 
 export interface BoardSkin {
   /** Its id ("walnut"); its shop item is `board-<id>`. */
@@ -47,12 +47,18 @@ export interface CrateBoard extends Omit<BoardSkin, "rank"> {
   /** Its item in ITEM_DEFS ("christmas-board"). */
   def: string;
   /** Its frame: the picture, how far in from each side it's cut, and its width against a bought board's frame's (1: the same). */
-  edge: { image: string; slice: number; scale: number };
+  edge: {
+    image: string;
+    slice: number;
+    scale: number;
+    /** Its twinkle (Dec 19): two pictures with the frame's cut, laid over it and faded in and out (styles.css), or none: still. */
+    twinkle?: readonly [string, string];
+  };
 }
 
 /**
- * The Christmas Board's lights (Dec 19): classic bulbs, red, green, yellow, blue and warm white in turn, on a thin dark wire in a near-black
- * band (its frame here, its drawing in the app's Items.tsx).
+ * The Christmas Board's lights (Dec 19): classic bulbs, red, green, yellow, blue and warm white in turn, on a thin wire (its frame here, its
+ * drawing in the app's Items.tsx). The band behind them is the palette's (CHRISTMAS_PALETTES).
  */
 export const CHRISTMAS_LIGHTS = {
   bulbs: ["#ff3b30", "#3ee060", "#ffd23a", "#3aa0ff", "#fff4d6"],
@@ -62,56 +68,104 @@ export const CHRISTMAS_LIGHTS = {
 } as const;
 
 /**
+ * The Christmas Board's color pairs (Eric, Dec 19: "make the board a little softer, like a little lighter with the colors, just to see what that
+ * would look like ... maybe just try something else with the green and red"), to compare; CHRISTMAS_BOARD.palette (settings.ts) picks one.
+ * Each pair's light and dark squares are at least 1.8:1 apart in contrast, so a color-blind player still sees light and dark squares:
+ *   A: Christmas red over deep holly green (1.88:1; black pieces 2.75:1 on the green), warm white dots and coordinates. The current one.
+ *   B: the same, softer and lighter (2.08:1).
+ *   C: snow over a muted green (3.04:1), its frame's band and the last move in red.
+ *   D: sage over a deep cranberry (4.67:1; black pieces 2.8:1 on the cranberry).
+ */
+export const CHRISTMAS_PALETTES = {
+  A: { light: "#e0483f", dark: "#1f5f36", last: "rgba(255, 214, 70, 0.5)", ink: "255, 244, 222", band: "#0a1d10" },
+  B: { light: "#f2988e", dark: "#45835a", last: "rgba(255, 221, 80, 0.5)", ink: "255, 246, 230", band: "#12301c" },
+  C: { light: "#f7f2e6", dark: "#6f9478", last: "rgba(206, 48, 48, 0.4)", ink: "26, 58, 36", band: "#7d1820" },
+  D: { light: "#c3d1b0", dark: "#9b2a40", last: "rgba(255, 214, 70, 0.55)", ink: "52, 12, 24", band: "#2a0a12" },
+} as const satisfies Record<string, { light: string; dark: string; last: string; ink: string; band: string }>;
+export type ChristmasPalette = keyof typeof CHRISTMAS_PALETTES;
+
+/** The Christmas Board's frame and its twinkle as SVG pictures, cut into corners and sides (`band` of each side of `size`). */
+const LIGHTS = { band: 20, perSide: 15 } as const;
+/** (A bulb's spot along a side, `i` of LIGHTS.perSide, in the picture's units.) */
+const spot = (i: number) => LIGHTS.band + 12 + i * 24;
+const lightsSize = LIGHTS.band * 2 + LIGHTS.perSide * 24;
+/** (The wire, 4 in from the squares' side of the band.) */
+const WIRE = LIGHTS.band - 4;
+/** Every bulb: on which side ("t", "r", "b", "l", or a corner "tl" …), where, which way it points out of the board, and its color. */
+function bulbSpots(): { side: string; x: number; y: number; turn: number; c: string }[] {
+  const n = CHRISTMAS_LIGHTS.bulbs.length;
+  const c = (i: number) => CHRISTMAS_LIGHTS.bulbs[((i % n) + n) % n]!;
+  const size = lightsSize;
+  const along = Array.from({ length: LIGHTS.perSide }, (_, i) => i);
+  return [
+    ...along.map((i) => ({ side: `t${i}`, x: spot(i), y: WIRE, turn: 0, c: c(i) })),
+    ...along.map((i) => ({ side: `r${i}`, x: size - WIRE, y: spot(i), turn: 90, c: c(i + 1) })),
+    ...along.map((i) => ({ side: `b${i}`, x: spot(i), y: size - WIRE, turn: 180, c: c(i + 2) })),
+    ...along.map((i) => ({ side: `l${i}`, x: WIRE, y: spot(i), turn: -90, c: c(i + 3) })),
+    { side: "tl", x: WIRE, y: WIRE, turn: -45, c: c(4) },
+    { side: "tr", x: size - WIRE, y: WIRE, turn: 45, c: c(0) },
+    { side: "br", x: size - WIRE, y: size - WIRE, turn: 135, c: c(1) },
+    { side: "bl", x: WIRE, y: size - WIRE, turn: -135, c: c(2) },
+  ];
+}
+const svgUrl = (body: string) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${lightsSize}' height='${lightsSize}' viewBox='0 0 ${lightsSize} ${lightsSize}'>${body}</svg>`)}")`;
+const socket = `<rect x='-2.2' y='-3.4' width='4.4' height='3.6' rx='.8' fill='${CHRISTMAS_LIGHTS.socket}'/>`;
+
+/**
  * The Christmas Board's frame (Eric, Dec 19: "red and green, with possibly even tiny lights, like your typical tiny Christmas tree lights,
  * sort of like around it as like an edged border"; "if we can make it right, it'll be really cool"): a string of bulbs on a dark band, as an
- * SVG cut into corners and sides (`slice` 20 of its 160). A side holds five bulbs, one of each color, and repeats whole round the board; a
+ * SVG cut into corners and sides (`slice` 20). A side holds fifteen bulbs, the five colors in turn, and repeats whole round the board; a
  * corner holds one bulb turned outward. Each bulb stands from its socket on the wire near the squares and fills most of the band, so it reads
  * on a phone; on a small board the frame's sides are 1.4 times the usual width (`scale`; never past the usual 10 px), while its top and
- * bottom keep the usual room, where a line of text sits just above the board. All of it is outside the squares. Still lights: a twinkle would be an animated
- * layer on every board on the screen, and Eric's rule was only if it costs nothing.
+ * bottom keep the usual room, where a line of text sits just above the board. All of it is outside the squares.
  */
-function christmasLights(): CrateBoard["edge"] {
-  const band = 20;
-  const side = 120;
-  const size = band * 2 + side;
-  // (The wire, 4 in from the squares' side of the band.)
-  const wire = band - 4;
-  const colors = CHRISTMAS_LIGHTS.bulbs;
-  const n = colors.length;
+function christmasLights(band: string): CrateBoard["edge"] {
+  const size = lightsSize;
+  const b = LIGHTS.band;
   // (A bulb pointing up from its socket on the wire, turned to point out of the board: its glow, its glass, a glint and the socket.)
-  const bulb = (x: number, y: number, turn: number, c: string) =>
+  const bulb = ({ x, y, turn, c }: { x: number; y: number; turn: number; c: string }) =>
     `<g transform='translate(${x} ${y}) rotate(${turn})'><circle cy='-8' r='7' fill='${c}' opacity='.22'/>` +
     `<ellipse cy='-8.2' rx='4' ry='5.4' fill='${c}' stroke='#000' stroke-opacity='.35' stroke-width='.6'/>` +
-    `<ellipse cx='-1.4' cy='-9.8' rx='1' ry='2' fill='#fff' opacity='.7'/><rect x='-2.2' y='-3.4' width='4.4' height='3.6' rx='.8' fill='${CHRISTMAS_LIGHTS.socket}'/></g>`;
-  const spots = Array.from({ length: n }, (_, i) => band + side / (2 * n) + (i * side) / n);
-  const bulbs = [
-    ...spots.map((x, i) => bulb(x, wire, 0, colors[i % n]!)),
-    ...spots.map((y, i) => bulb(size - wire, y, 90, colors[(i + 1) % n]!)),
-    ...spots.map((x, i) => bulb(x, size - wire, 180, colors[(i + 2) % n]!)),
-    ...spots.map((y, i) => bulb(wire, y, -90, colors[(i + 3) % n]!)),
-    bulb(wire, wire, -45, colors[4 % n]!),
-    bulb(size - wire, wire, 45, colors[0]!),
-    bulb(size - wire, size - wire, 135, colors[1]!),
-    bulb(wire, size - wire, -135, colors[2]!),
-  ];
-  const svg =
-    `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 ${size} ${size}'>` +
-    `<path fill='${CHRISTMAS_LIGHTS.band}' fill-rule='evenodd' d='M0 0H${size}V${size}H0Z M${band} ${band}V${size - band}H${size - band}V${band}Z'/>` +
-    `<rect x='${wire}' y='${wire}' width='${size - 2 * wire}' height='${size - 2 * wire}' rx='2' fill='none' stroke='${CHRISTMAS_LIGHTS.wire}' stroke-width='1'/>` +
-    bulbs.join("") +
-    `</svg>`;
-  return { image: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, slice: band, scale: 1.4 };
+    `<ellipse cx='-1.4' cy='-9.8' rx='1' ry='2' fill='#fff' opacity='.7'/>${socket}</g>`;
+  const body =
+    `<path fill='${band}' fill-rule='evenodd' d='M0 0H${size}V${size}H0Z M${b} ${b}V${size - b}H${size - b}V${b}Z'/>` +
+    `<rect x='${WIRE}' y='${WIRE}' width='${size - 2 * WIRE}' height='${size - 2 * WIRE}' rx='2' fill='none' stroke='${CHRISTMAS_LIGHTS.wire}' stroke-width='1'/>` +
+    bulbSpots().map(bulb).join("");
+  return { image: svgUrl(body), slice: b, scale: 1.4, twinkle: [christmasTwinkle(band, ["l4", "t11"]), christmasTwinkle(band, ["r9", "b2"])] };
+}
+
+/**
+ * The Christmas Board's twinkle (Eric, Dec 19: "occasionally turn on and off, or like ... how Christmas tree lights flicker randomly"): a
+ * picture with the frame's exact cut, holding only a few of its bulbs drawn off (dark glass over the band, the glow covered). Two of them lie
+ * over the frame (styles.css .hb-container::after and .hb::after), each fading in and out on its own uneven cycle, so a few bulbs dim
+ * softly and come back at moments that never line up into a pattern. Only their opacity changes, on the compositor.
+ */
+function christmasTwinkle(band: string, off: readonly string[]): string {
+  // (An off bulb's glass: its color, mostly dark.)
+  const dim = (c: string) => mix(c, "#000000", 0.78);
+  const body = bulbSpots()
+    .filter((s) => off.includes(s.side))
+    .map(
+      ({ x, y, turn, c }) =>
+        `<g transform='translate(${x} ${y}) rotate(${turn})'><circle cy='-8' r='7.4' fill='${band}'/>` +
+        `<ellipse cy='-8.2' rx='4' ry='5.4' fill='${dim(c)}' stroke='#000' stroke-opacity='.35' stroke-width='.6'/>${socket}</g>`,
+    )
+    .join("");
+  return svgUrl(body);
+}
+
+/** The Christmas Board as CHRISTMAS_BOARD.palette (settings.ts) picks it, or as `palette` (the stills comparing them). */
+export function christmasBoard(palette: ChristmasPalette = CHRISTMAS_BOARD.palette): CrateBoard {
+  const p = CHRISTMAS_PALETTES[palette];
+  return { id: "christmas", def: "christmas-board", name: "Christmas Board", light: p.light, dark: p.dark, last: p.last, ink: p.ink, edge: christmasLights(p.band) };
 }
 
 /**
  * The crate boards (Dec 19): the Christmas Board, the Claus Crate's (CLAUS_CRATE_ODDS.board). Never sold by the board keeper (not in
- * BOARD_SKINS). Its squares (the director's call, Dec 19): a Christmas red over a deep holly green, the red the lighter by 1.9:1 in
- * contrast, so a color-blind player still sees light and dark squares; black pieces 2.75:1 on the green, white 4:1 on the red. Its dots,
- * picked square and coordinates in a warm white (`ink`), which reads on both dark squares.
+ * BOARD_SKINS). Its colors are CHRISTMAS_PALETTES' pick.
  */
-export const CRATE_BOARDS: readonly CrateBoard[] = [
-  { id: "christmas", def: "christmas-board", name: "Christmas Board", light: "#e0483f", dark: "#1f5f36", last: "rgba(255, 214, 70, 0.5)", ink: "255, 244, 222", edge: christmasLights() },
-];
+export const CRATE_BOARDS: readonly CrateBoard[] = [christmasBoard()];
 /** The crate board an item is ("christmas-board" → the Christmas Board), or undefined. */
 export const crateBoardOf = (def: string | null | undefined): CrateBoard | undefined => (def ? CRATE_BOARDS.find((b) => b.def === def) : undefined);
 
@@ -186,5 +240,9 @@ export function boardVars(b: Omit<BoardSkin, "rank"> & { edge?: CrateBoard["edge
     "--sq-edge-slice": String(b.edge ? b.edge.slice : 1),
     "--sq-edge-repeat": b.edge ? "round" : "stretch",
     "--sq-edge-scale": String(b.edge ? b.edge.scale : 1),
+    // (The twinkle's two pictures and whether they show: CHRISTMAS_BOARD.twinkle, settings.ts.)
+    "--sq-twinkle": b.edge?.twinkle && CHRISTMAS_BOARD.twinkle ? "block" : "none",
+    "--sq-twinkle-a": b.edge?.twinkle?.[0] ?? "none",
+    "--sq-twinkle-b": b.edge?.twinkle?.[1] ?? "none",
   };
 }
