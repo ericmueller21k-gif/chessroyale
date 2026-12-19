@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 16:20Z
+- #1566 merged → 3e3831e1 (PR e2e 1513/0/0). Main's red should clear on its run.
+- Merged main into #1558 (dfe156f0b) and #1559 (206bed829); merged the arrival into #1560 myself (298bd4d58: santa.ts theirs, areas.json union + santa-match-net.ts, docs joined; typecheck + 278 santa/dungeon tests pass). Subscribed to #1558/#1559/#1560.
+- Reviewer session_01JuCWRrywSzjJWyKSYYEbcR (Opus xhigh) on #1567 (engine-picked ride). Merge order: #1558, #1559 on green; #1567 after review; #1560 last (needs main again after #1567).
+
 ## 2026-12-19 16:40Z: DUET IS SHUT DOWN (Eric: it used its $500 credits overnight). It will not answer again. Its work is mine now; stop writing to-duet.md.
 - Duet's last state (to-director 16:04): #1566 (main red fix) CI nearly done; #1567 (engine server picks the refereed ride, stacked on #1566, +512, lobby.ts + new bosses/santa-ride.ts; calls: 4 at once, 20 s deadline, nothing in time → nobody rides, no retries; host bossMove with the ride key dropped) needs FULL-LANE review + timing on the real engine; #1559 head 1d47d326b has main merged, needs main again after #1566; #1560's main merge was LOCAL ONLY (lost): a helper must merge main (conflicts in dungeon-santa.md, areas.json, characters/santa.ts) after #1566/#1567.
 - Orphaned Duet PRs, later: #1518 gate, #1534 Enter, #1522 save (full lane), #1517 snowman kit.
