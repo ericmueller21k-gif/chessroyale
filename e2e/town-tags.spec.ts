@@ -174,6 +174,9 @@ test("tags fade as you walk away from a figure (not a pop), are gone past the ra
   await expect(zoomOut).toBeDisabled();
   await page.waitForTimeout(600);
   // Walk away (taps toward the far side of the map) while a recorder in the page notes the tag's alpha every frame. The bot holds still.
+  // (At 450 ms a step (`__townPace`, Dec 19): the fade is the last square, 90 ms at the walk's own pace, which a runner drawing a frame
+  // every 300 ms can step over whole. A frame inside the fade is what's checked, so the walk lasts several frames there.)
+  await page.evaluate(() => (window as unknown as { __townPace: (ms: number | null) => void }).__townPace(450));
   await page.evaluate((n) => {
     const w = window as unknown as { __rec: number[]; __recGo: boolean } & Hooks;
     w.__rec = [];
@@ -202,8 +205,9 @@ test("tags fade as you walk away from a figure (not a pop), are gone past the ra
   }
   expect(far, "you ended up past the radius from it").toBeGreaterThan(R() + 0.5);
   const series = await page.evaluate(() => {
-    const w = window as unknown as { __rec: number[]; __recGo: boolean };
+    const w = window as unknown as { __rec: number[]; __recGo: boolean; __townPace: (ms: number | null) => void };
     w.__recGo = false;
+    w.__townPace(null);
     return w.__rec;
   });
   expect(series[0], "it started shown").toBe(1);
