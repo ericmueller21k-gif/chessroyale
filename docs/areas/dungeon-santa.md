@@ -86,8 +86,8 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   his eyes shut, his hat knocked askew, sweat off his brow, his bag slipping from his shoulder; its last frame straightens most of
   the way and stares. Rattled: slumped and leaning back from the board, his hat still askew, his bag low, his brows knit, a bead
   of sweat running down his cheek as he breathes fast. No wide eyes and no flailing: cold, never comic (poses `askew`, `sag`,
-  `brows: "knit"`, `sweat`). `dungeon-santa.test.ts` holds each frame of both at more than 40% of his pixels changed from his
-  standing frame (it was 1% to 18%). Each animation keeps its frame count and timing. The missing piece's scene keeps Eric's own words from
+  `brows: "knit"`, `sweat`). `dungeon-santa.test.ts` holds each frame of both at more than 500 pixels of his outline moved
+  from his standing frame (his breathing moves 145, his slow nod 268). Each animation keeps its frame count and timing. The missing piece's scene keeps Eric's own words from
   the brief, which are lighter, and his open-mouthed look with them.
   Decision: `docs/decisions/2026-12-19-dungeon-santa-dark-lines.md`.
 - **His attack on a king**: he drops in beside the king with his bag swung round to his front and throws a present from it on each

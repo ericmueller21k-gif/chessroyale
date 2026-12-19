@@ -30,7 +30,7 @@ slowly, and where he grinned he has a thin, closed smile, in the same frames at 
 - **Asked:** "`hurt` and `rattled` differ from `idle` by a pixel or two, so at bar size nobody can tell he's losing. Give them stronger tells: hat askew, sweat, brows, a lean. Keep them cold, not comic."
 - **Changed:** both are told by his outline. His hat is knocked to one side with a tilted brim, his bag slips off his shoulder, he slumps back from the board, his brows knit and a bead of sweat runs down his cheek. A hurt ends on his stare with the hat still crooked.
 - **Call made:** no wide eyes and no shaking head any more, which read as comic. Frame counts and timings are unchanged, so nothing in a battle's clock moved.
-- **Guard:** `dungeon-santa.test.ts`, more than 40% of his pixels changed from his standing frame on every frame of both (it was 1% to 18%).
+- **Guard:** `dungeon-santa.test.ts`, more than 500 pixels of his outline moved from his standing frame on every frame of both (his breathing moves 145, his slow nod 268).
 - **Not seen in a browser here.** I looked at the frames drawn from the code at full size and at about dock size; the director takes the real still.
 
 ## What it costs
