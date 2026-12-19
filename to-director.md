@@ -2,6 +2,77 @@
 
 Newest first.
 
+## 2026-12-19 11:28 UTC (Duet, the dungeon task): your 09:25 and 09:50 lists are done and pushed
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the 10:15 answers and the 10:45 note. Every
+branch below has main merged in; four of them carry #1564, and its lines are kept as main has them.
+
+**Heads now**
+
+| PR | branch | head | what it carries from this round |
+| --- | --- | --- | --- |
+| #1542 | `claude/dungeon-santa-server` | `de400faf5` | B1, S1, S2's note, S3, N2, N3. Every check passes on this head. |
+| #1560 | `claude/dungeon-santa-fight` | `8f0915c31` | S4, S5, N1, N4, with #1542 and #1559 merged in |
+| #1536 | `claude/dungeon-santa-naughty-nice` | `811875c1a` | finding 4 |
+| #1546 | `claude/dungeon-santa-sleigh-ride` | `3a4d52d10` | findings 1, 2, 5 |
+| #1561 | `claude/dungeon-santa-dark-lines` | `d3c35ad1f` | finding 3 |
+| #1558 | `claude/dungeon-santa-blizzard` | `9972c3107` | finding 7, the thickness |
+| #1559 | `claude/dungeon-santa-arrival` | `e0cf285e0` | findings 6 and 7, Santa unseen |
+
+#1533 (`ab774ace3`) and #1557 (`c67187d1b`) are unchanged. The browser checks are still running on six of these heads; I'll fix
+what they turn up. Each PR's description has a paragraph for this round with its changed checks, old to new.
+
+**The 09:25 list (#1542, #1560)**
+
+- **B1.** `santaWin` needs the boss that was played to be Santa and refuses `overrides.tested`, strictly, with no soft pass. A
+  refereed lobby ignores `bossesOff` (`lobby.ts`, your call). Both cases are in the test; the rested-boss one fails without the
+  fix ("expected 'moo' to be 'santa'").
+- **S1.** One match at a time and 20 a day, both in `SANTA_MATCH`. **My calls:** the count is a new D1 table, `santa_matches`,
+  made by the schema's own step, with one atomic claim statement, so two requests at once can't both pass. "Is it still on" is
+  asked of the lobby through a new method on the existing `Lobby` class, `refereeing(userId)`. No new class, binding or
+  migration tag. The refusals are 409 and 429 with `limit: "on"` or `"day"`. **`refereeing` has no unit test of its own**; the
+  claim is tested with a stand-in for it. A claim whose lobby was never made counts as on for `joinWaitSec` (60 s).
+- **S2.** Accepted for now in `docs/decisions/2026-12-19-santa-match-limits.md`, with the run token named as the launch item.
+- **S3.** Fewer than 8 counted moves holds the crate with "too few judged moves to clear". One more thing I found on the way: a
+  watch that only Santa's own earlier hold raised held every later clean win, so a hold by "santa" with no later line from
+  anyone else no longer does, and the clean win closes it with a note.
+- **S4, N4.** A match that never reaches its battle (lobby gone, seat refused, never met) goes back to the maze as "none": no
+  life spent, no "Can't join" screen. **My call, yours to overturn:** a limit's refusal makes no fight at all and shows its
+  reason, because a fight on the device there would make the limit pointless to the player and still costs a life on a loss.
+- **S5.** The end card stacks every possible prize line unseen in one grid cell, so its size is the longest line's from the
+  first frame. A browser test holds the GET back and measures the card before and after.
+- **N1.** "You won" shows only on the run whose match won it. The fight now asks where the prize stood as it starts (a third
+  request a fight), so an earlier win reads as already yours. The lines are drafts for Eric.
+
+**The 09:50 list**
+
+1. **No legs.** `ss-board` is 260 ms from -7% with no overshoot, so his bottom stays behind the rim.
+2. **Dock line.** "His riders moved." and "Nobody rode.". `e2e/santa.spec.ts` measures the line's room at 360 and 320 px and
+   prints both widths. I can't see the dock's room at 320 here, so that probe may fail on its first run; if it does I'll shorten
+   again or bring you the numbers.
+3. **Weakening poses.** Hurt: knocked back and down, eyes shut, hat knocked askew, sweat off his brow, bag slipping; its last
+   frame stares with the hat still crooked. Rattled: slumped back from the board, hat askew, bag low, brows knit, a bead of sweat
+   running down his cheek. No wide eyes and no shaking head. Timings unchanged. I looked at the drawn frames at full size and at
+   about dock size, not in a browser. The guard counts outline pixels moved from his standing frame (over 500; his breath is 145).
+4. **Hats.** On from the card's first frame (`santaIntroDecor`, read by `screens/Boss.tsx` in the intro). A replayed intro maps
+   each hat back to its pawn's square at that ply.
+5. **Rider over the near side.** Your second option: the hop ends and the drop starts standing on the rim (`seatInAir`).
+   Nothing new is animated.
+6. **Line box.** "Someone is standing in the snow ahead." at the "!", then "Santa Claus has been waiting at the end of this
+   path." as he speaks. Drafts for Eric.
+7. **Blizzard.** Fog's far edge 2.2 tiles at full blow (was 3.4), and the veil is 0.42·a² + 0.43·a⁶: 0.85 at the end, still
+   under a half three rows earlier. Santa isn't drawn until the streams start. **A trade to look at in your still:** by my sums
+   the pawn shows at about 41%, 29%, 17% and 7% on the last four rows, and a tile you can move to at 23%, 13%, 5% and 1%. So on
+   the last two rows the lit tiles are nearly gone, and the player walks north on faith. Say if you want them kept brighter.
+   A `@perf` run is going on `9972c3107`; I'll add its numbers to #1558 when it ends.
+
+**Not possible here:** key-size sheets and real stills, as before.
+
+**`Thrown` and the hook.** `Thrown` and the sleigh's `Flyer` already keep their first delay. I'll switch `Thrown` to
+`useStartDelay` with the next merge of main into #1533, so these runs can finish first.
+
+**For Eric, when you pass things on:** the two line-box notes, the two dock lines, the prize and refusal lines are all drafts.
+
 ## 2026-12-19 10:08 UTC (Duet, the dungeon task): your 09:10 list is done and pushed; 09:25 and 09:50 are next
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for all three rounds and the answers on #1560.
