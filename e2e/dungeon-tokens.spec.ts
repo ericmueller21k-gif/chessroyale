@@ -11,12 +11,17 @@ type Tile = { c: number; r: number };
 const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens());
 const key = (ts: Tile[]) => ts.map((t) => `${t.c},${t.r}`).sort();
 
-/** Picks `piece`'s token, waits for the camera to frame its tiles, taps tile (c, r) and waits for the move (and any minion) to finish. */
+/**
+ * Picks `piece`'s token, taps tile (c, r) and waits for the move (and any minion) to finish. The camera stays on you (Dec 19), so the tile
+ * must be on the screen from where you stand.
+ */
 async function move(page: Page, piece: string, c: number, r: number) {
   await page.locator(`[data-piece="${piece}"]`).click();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
   await page.waitForTimeout(300);
   const at = await page.evaluate(([c, r]) => (window as any).__dungeonTile(c, r), [c, r] as const);
+  const vw = page.viewportSize()!;
+  expect(at && at.x > 0 && at.x < vw.width && at.y > 0 && at.y < vw.height, `(${c}, ${r}) on the screen: ${JSON.stringify(at)}`).toBe(true);
   await page.mouse.click(at.x, at.y);
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight|done)$/, { timeout: 15_000 });
 }
@@ -230,7 +235,8 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.waitForTimeout(800);
   expect(await map()).toEqual(after);
 
-  // (The camera is locked close: a phone sees about four tiles to each side, so the room is crossed in two slides.)
+  // (The camera stays on you, Dec 19: a phone sees about four tiles to each side, so the room is crossed in short slides.)
+  await move(page, "rook", 12, 6);
   await move(page, "rook", 14, 6);
   // The pawn's two-step (Eric, Dec 19): the rook just moved east, so the pawn goes one tile east, (16, 6) out of reach, and two west.
   // ((14, 8) is woods.)
