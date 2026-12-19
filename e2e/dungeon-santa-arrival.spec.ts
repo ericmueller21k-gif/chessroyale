@@ -1,0 +1,172 @@
+import { expect, type Page } from "@playwright/test";
+import { test } from "./helpers.ts";
+
+/**
+ * Santa's arrival at the end of the maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "Santa's arrival"). Your walk north
+ * stops where he sees you, two tiles from him, with the blizzard at its thickest. An "!" shows over him, the snow winds into his two
+ * hands while the blizzard eases off, and he says his three lines in a bubble over his head (a tap moves on). Then the bosses' wipe
+ * starts his fight: Santa himself. Resigned, it costs your extra life and you're back where the move started, as with any minion.
+ */
+type State = { bossShown: boolean; stage: string; you: { c: number; r: number }; storm: number; flakes: number; said: number; swirl: number; act: string; bang: boolean; streams: boolean; fight: { minion: string } | null; lives: number; beaten: string[] };
+const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens() as State);
+const LINES = [
+  "The storm turns most people back. I let it, because I don't care for visitors.",
+  "I have watched chess played in every home in the world, for longer than anyone has kept count.",
+  "Nobody has ever walked back down this path with a win. Come closer and find out why.",
+];
+
+test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into his hands, he says three lines and his fight starts", async ({ page }) => {
+  test.setTimeout(240_000);
+  // A run with Holly beaten, standing four tiles short of Santa (kept as the device keeps a run).
+  await page.goto("/dungeon-tokens?allpieces");
+  await page.evaluate(() => {
+    const run = { at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+  });
+  await page.reload();
+  const root = page.locator(".dt-root");
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
+  const s0 = await state(page);
+  expect(s0).toMatchObject({ stage: "idle", you: { c: 17, r: 40 }, said: 0, swirl: 0, act: "", bang: false, bossShown: false });
+  // (The picture of the snow's streams loaded with the stretch.)
+  expect(s0.streams).toBe(true);
+  await expect(page.getByTestId("dt-say")).toHaveCount(0);
+
+  // (The checks' machine draws the blizzard a few frames a second, so a look or a tap from outside the page can land a second late and
+  // miss the "!" or a line. The arrival is watched from inside the page instead, once a frame, and its one tap is made there.)
+  await page.evaluate(() => {
+    const w = window as any;
+    const seen = {
+      bang: null as null | { storm: number; flakes: number; you: unknown; fight: unknown },
+      draw: false,
+      swirl: 0,
+      spoke: null as null | { said: number; swirl: number; act: string; bang: boolean; storm: number; flakes: number; box: { x: number; y: number; w: number; h: number }; pawnY: number },
+      lines: [] as { n: number; text: string; at: number }[],
+      tap: null as null | { at: number; hit: boolean },
+      wipe: false,
+      // (Whether he was drawn in any frame before the snow started into his hands, and in the first frame it did.)
+      early: false,
+      shownAtDraw: null as null | boolean,
+      // (His "!" itself: an element of the page over the veil, where it stood and how white the veil was under it; whether any frame
+      // of his "!" had it hidden; and whether it was gone by his first line.)
+      mark: null as null | { over: boolean; opacity: string; veil: number; box: { x: number; y: number; w: number; h: number }; head: { x: number; y: number } },
+      markMissed: 0,
+      markAtSpeak: null as null | boolean,
+      // (The maze's line at the top, under his "!" and as he speaks.)
+      noteAtBang: "",
+      noteAtSpeak: "",
+    };
+    w.__arrival = seen;
+    const t0 = performance.now();
+    const look = () => {
+      const s = w.__dungeonTokens?.();
+      const el = document.querySelector<HTMLElement>('[data-testid="dt-say"]');
+      if (s) {
+        // The "!" before his arms go out: the blizzard at its thickest while it shows.
+        if (s.bang && s.act === "") seen.bang = { storm: Math.max(s.storm, seen.bang?.storm ?? 0), flakes: Math.max(s.flakes, seen.bang?.flakes ?? 0), you: s.you, fight: s.fight?.minion };
+        if (s.bang) {
+          const mark = document.querySelector<HTMLElement>('[data-testid="dt-bang"]');
+          const veil = document.querySelector<HTMLElement>(".dt-storm");
+          if (!mark || mark.hidden) seen.markMissed++;
+          else if (veil && s.act === "") {
+            const b = mark.firstElementChild!.getBoundingClientRect();
+            seen.mark = { over: !!(veil.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING), opacity: getComputedStyle(mark).opacity, veil: Number(veil.style.opacity), box: { x: b.left, y: b.top, w: b.width, h: b.height }, head: w.__dungeonTile(17, 44) };
+          }
+        }
+        if (s.act === "draw") seen.draw = true;
+        if (s.act === "draw" && seen.shownAtDraw === null) seen.shownAtDraw = s.bossShown;
+        if (!seen.draw && s.bossShown) seen.early = true;
+        const note = document.querySelector('[data-testid="dt-line"]')?.textContent ?? "";
+        if (s.bang && s.act === "") seen.noteAtBang = note;
+        if (s.act === "speak") seen.noteAtSpeak = note;
+        seen.swirl = Math.max(seen.swirl, s.swirl);
+        if (el && !seen.spoke && s.act === "speak") {
+          const b = el.getBoundingClientRect();
+          seen.markAtSpeak = !document.querySelector<HTMLElement>('[data-testid="dt-bang"]')?.hidden;
+          seen.spoke = { said: s.said, swirl: s.swirl, act: s.act, bang: s.bang, storm: s.storm, flakes: s.flakes, box: { x: b.left, y: b.top, w: b.width, h: b.height }, pawnY: w.__dungeonTile(17, 42).y };
+        }
+      }
+      const n = el ? Number(el.dataset.line) : 0;
+      if (el && !seen.lines.some((l) => l.n === n)) {
+        seen.lines.push({ n, text: el.textContent ?? "", at: performance.now() });
+        // His second line is tapped the moment it shows, where the bubble is (and the bubble is what's there to take the tap).
+        if (n === 2) {
+          const b = el.getBoundingClientRect();
+          seen.tap = { at: performance.now(), hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === el };
+          el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+        }
+      }
+      if (document.querySelector('.boss-wipe[data-boss="dungeon-boss"]')) seen.wipe = true;
+      if (!seen.wipe && performance.now() - t0 < 120_000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+
+  // The rook toward him: the walk ends on the further of the two tiles he sees, and he doesn't walk up. Then nothing is touched from
+  // here: the "!", the snow drawn in, his three lines and the bosses' wipe that starts his fight.
+  await page.locator('[data-piece="rook"]').click();
+  await expect(root).toHaveAttribute("data-stage", "picked");
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(17, 43));
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => page.evaluate(() => (window as any).__arrival.wipe as boolean), { timeout: 90_000 }).toBe(true);
+  const seen = await page.evaluate(() => (window as any).__arrival);
+  // The "!" over him, with the blizzard at its thickest (every flake), you two tiles off and his fight set.
+  expect(seen.bang).toEqual({ storm: 1, flakes: 2400, you: { c: 17, r: 42 }, fight: "santa" });
+  // The "!" is the page's, after the veil and so over it, at full strength while the veil under it is at its whitest; it stands
+  // over his tile inside the screen, in every frame of it, and is gone when he speaks. (Drawn under the veil it was washed out to
+  // near white: the director's second browser check, Dec 19.)
+  expect(seen.mark).toMatchObject({ over: true, opacity: "1" });
+  expect(seen.mark.veil).toBeGreaterThan(0.8);
+  expect(seen.markMissed).toBe(0);
+  const mk = seen.mark.box as { x: number; y: number; w: number; h: number };
+  const size = page.viewportSize()!;
+  expect(mk.x >= 0 && mk.y >= 0 && mk.x + mk.w <= size.width && mk.y + mk.h <= size.height, JSON.stringify(mk)).toBe(true);
+  expect(Math.round(mk.w)).toBe(30);
+  expect(Math.abs(mk.x + mk.w / 2 - seen.mark.head.x), JSON.stringify(seen.mark)).toBeLessThan(8);
+  expect(mk.y + mk.h).toBeLessThan(seen.mark.head.y);
+  expect(seen.markAtSpeak).toBe(false);
+  // His arms went out and the two streams of snow showed while the blizzard eased off.
+  expect(seen.draw).toBe(true);
+  // He wasn't drawn in any frame before the snow started into his hands (he showed faintly through the blizzard: the director's look
+  // at the game, Dec 19), and he was from the first frame it did. The maze's line at the top had words all the while.
+  expect(seen.early).toBe(false);
+  expect(seen.shownAtDraw).toBe(true);
+  expect(seen.noteAtBang).toBe("Someone is standing in the snow ahead.");
+  expect(seen.noteAtSpeak).toBe("Santa Claus has been waiting at the end of this path.");
+  expect(seen.swirl).toBeGreaterThan(0.5);
+  // Then he spoke: the blizzard down to almost nothing, the streams gone, his first line in a bubble inside the screen, clear of your pawn.
+  expect(seen.spoke).toMatchObject({ said: 1, swirl: 0, act: "speak", bang: false });
+  expect(seen.spoke.storm).toBeLessThan(0.1);
+  expect(seen.spoke.flakes).toBeLessThan(700);
+  const vp = page.viewportSize()!;
+  const box = seen.spoke.box as { x: number; y: number; w: number; h: number };
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= vp.width && box.y + box.h <= vp.height, JSON.stringify(box)).toBe(true);
+  expect(box.y + box.h).toBeLessThan(seen.spoke.pawnY);
+  // His three lines, in order. The first moved on by the clock; the second, tapped as it showed, moved on at once; the third started
+  // his fight by the clock.
+  const lines = seen.lines as { n: number; text: string; at: number }[];
+  expect(lines.map((l) => [l.n, l.text])).toEqual(LINES.map((t, i) => [i + 1, t]));
+  expect(lines[1]!.at - lines[0]!.at).toBeGreaterThan(2800);
+  expect(seen.tap.hit).toBe(true);
+  expect(lines[2]!.at - seen.tap.at).toBeLessThan(2400);
+
+  // His fight: after the bosses' wipe, the match against Santa himself.
+  await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  const back = page.getByRole("button", { name: "Back to the dungeon" });
+  await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  if (await back.isVisible()) await back.click();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  // A loss to him costs what a minion's does: the extra life, and you're back where the move started, in the blizzard again.
+  const s3 = await state(page);
+  expect(s3).toMatchObject({ stage: "idle", you: { c: 17, r: 40 }, fight: null, lives: 0, said: 0 });
+  expect(s3.beaten).not.toContain("santa");
+  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won this time");
+  await expect.poll(async () => (await state(page)).storm).toBeCloseTo(15 / 17, 5);
+});

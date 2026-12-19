@@ -111,7 +111,8 @@ export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: numb
       g.fillStyle = PICKUP;
       g.fill();
     }
-  for (const m of p.minions) if (seen(m.c, m.r)) dot(m, 0.36, run.beaten.includes(m.id) ? BEATEN : m.side ? SIDE : MINION);
+  // (The boss isn't on the map until he's beaten: he's hidden in the blizzard.)
+  for (const m of p.minions) if (seen(m.c, m.r) && (!m.boss || run.beaten.includes(m.id))) dot(m, 0.36, run.beaten.includes(m.id) ? BEATEN : m.side ? SIDE : MINION);
   dot(at, 0.38, YOU, "#ffffff");
   return tile;
 }

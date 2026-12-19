@@ -84,13 +84,18 @@ interface Pose {
   eyes?: "blink" | "wide" | "happy" | "cold";
   /** `thin`: closed, its middle a pixel under its corners (his thin smile). `open`: only in the missing piece's scene. */
   mouth?: "open" | "o" | "thin";
-  /** The bag: over his shoulder (default), or swung round and set down at his front, its mouth open. */
-  bag?: "front";
+  /**
+   * The bag: over his shoulder (default), swung round and set down at his front, its mouth open, or set down in the snow behind him,
+   * tied shut (the maze: his far hand is free).
+   */
+  bag?: "front" | "down";
   /**
    * His near arm: at his side (default), down in the bag, up in the air (with a present from the bag: `holds`), flung out (a throw, or
-   * pointing at the board), or its mitten in his beard.
+   * pointing at the board), its mitten in his beard, or held out wide and up, its mitten open (the maze: the snow drawn into it).
    */
-  arm?: "in" | "up" | "throw" | "beard" | "brow";
+  arm?: "in" | "up" | "throw" | "beard" | "brow" | "out";
+  /** His far arm held out wide and up, its mitten open, as his near arm's `out` (with `bag: "down"`). */
+  far?: "out";
   /** In his raised hand (with `arm: "up"`): a present, or the chess piece he pulls out of his bag for his missing pawn. */
   holds?: "gift" | "knight" | "bishop";
   /** The hat's tail swings (px up). */
@@ -189,6 +194,13 @@ function sack(c: Cv, cx: number, cy: number, rx: number, ry: number): void {
   for (const [dx, dy] of [[-6, -1], [-6, 2], [2, 0], [2, 3], [-3, 5], [0, 5], [-3, -3], [0, -3]] as const) K.put(c, cx + dx, cy + dy, "o");
 }
 
+/**
+ * Where his two mittens are with his arms held out (`arm: "out"`, `far: "out"`), in frame pixels, before any bob: his near hand (to our
+ * right) and his far hand (to our left). The maze aims the two streams of snow at them (dungeon-tokens/world.ts).
+ */
+const NEAR_HAND: readonly [number, number] = [FX + 43, FY - 62];
+const FAR_HAND: readonly [number, number] = [FX - 39, FY - 62];
+
 /** A drop of sweat, its point up at (x, y): white, pale blue at its foot. */
 function drop(c: Cv, x: number, y: number): void {
   K.put(c, x, y, "i");
@@ -226,8 +238,16 @@ function draw(p: Pose): Piece[] {
   // (What a lean leaves where it is: the bag behind him, his legs, and drops already in the air.)
   const stay = new Set<Cv>();
 
+  // The bag set down in the snow behind him, tied shut with its rope.
+  if (p.bag === "down") {
+    const bag = K.cv();
+    sack(bag, FX - 29, FY - 16, 14, 15);
+    limb(bag, FX - 29, FY - 32, FX - 28, FY - 36, 2.6, burlap);
+    K.line(bag, FX - 32, FY - 31, FX - 26, FY - 31, "o");
+    out.push(bag);
+  }
   // The bag over his shoulder, behind him: it hangs down his back, its neck over his shoulder to his far hand.
-  if (!front) {
+  else if (!front) {
     const bag = K.cv();
     const sag = p.sag ?? 0;
     // (Straight down, never out to our left: his reach beside the board and in the phone's bar stays his standing one.)
@@ -276,11 +296,17 @@ function draw(p: Pose): Piece[] {
   CROWN.forEach((row, j) => [...row].forEach((ch, i2) => ch === "b" && K.put(body, FX + 1 + i2, cy + 2 + j, "b")));
   out.push(body);
 
-  // His far arm (toward our left): bent up, its mitten on the bag's neck at his shoulder; with the bag down, on the bag's lip.
+  // His far arm (toward our left): bent up, its mitten on the bag's neck at his shoulder; with the bag at his front, on the bag's lip.
   const far = K.cv();
   if (p.drive) {
     // (drawn before the body)
-  } else if (front) {
+  } else if (p.far === "out") {
+    // (Held out wide and up to our left, its mitten open: the mirror of his near arm's `out`.)
+    limb(far, FX - 18, cy - 9, FAR_HAND[0] + 7, FAR_HAND[1] + bob + 5, 5.2, lit("r", "d", "D"));
+    K.box(far, FAR_HAND[0] + 2, FAR_HAND[1] + bob + 3, FAR_HAND[0] + 5, FAR_HAND[1] + bob + 9, "w");
+    K.oval(far, FAR_HAND[0], FAR_HAND[1] + bob, 4.8, 4.6, lit("M", "m", "u"));
+  } else if (front || p.bag === "down") {
+    // (Down at his side: on the bag's lip, or, with the bag set down behind him, hanging free.)
     limb(far, FX - 20, cy - 8, FX - 22, cy + 4, 5.2, lit("r", "d", "D"));
     K.box(far, FX - 27, cy + 8, FX - 18, cy + 10, "w");
     K.oval(far, FX - 23, cy + 14, 4.6, 4.4, lit("M", "m", "u"));
@@ -413,6 +439,11 @@ function draw(p: Pose): Piece[] {
       held(g, p.holds, mx - 4, my - 15);
       out.push({ cv: g, outline: false });
     }
+  } else if (p.arm === "out") {
+    // (Held out wide and up to our right, its mitten open.)
+    limb(near, sx, sy, NEAR_HAND[0] - 7, NEAR_HAND[1] + bob + 5, 5.4, sleeve);
+    K.box(near, NEAR_HAND[0] - 5, NEAR_HAND[1] + bob + 3, NEAR_HAND[0] - 2, NEAR_HAND[1] + bob + 9, "w");
+    K.oval(near, NEAR_HAND[0], NEAR_HAND[1] + bob, 4.8, 4.6, lit("M", "m", "u"));
   } else if (p.arm === "brow") {
     // Bent up beside his face, the back of its mitten on his brow, under the brim of a hat knocked askew.
     limb(near, sx, sy, sx + 3, sy - 9, 5, sleeve);
@@ -553,6 +584,28 @@ export const SANTA: Character = {
 
 /** The part of him a portrait shows (his face, beard and hat), in frame pixels. */
 export const SANTA_PORTRAIT = { x: 27, y: 16, w: 48, h: 48 } as const;
+
+// ---- Santa in the token maze (dungeon-tokens/: he stands at the end of the last stretch, in front of his workshop). The same drawing,
+// baked into one picture (scripts/bake-dungeon-santa.ts: santa-maze.png), so the maze paints nothing of his while you play. His bag is
+// set down behind him there, and he is serious (Eric, Dec 19: "the theme for him is kind of dark"): no laugh in any frame.
+// - `idle`: he stands and breathes.
+// - `draw`: both arms held out wide, the snow drawn into his two mittens (Eric: "he's sucking in the snow ... into both ... of his
+//   hands"), his hat's tail whipping in it. A loop.
+// - `speak`: his mouth opening and closing as he says his lines. A loop.
+const MAZE: Pose = { bag: "down" };
+const OUT: Pose = { ...MAZE, arm: "out", far: "out" };
+export const SANTA_MAZE: Character = {
+  ...SANTA,
+  id: "santa-maze",
+  name: "Santa (in the maze)",
+  anims: {
+    idle: loop(() => [f(MAZE, 520), f({ ...MAZE, bob: 1, tail: 1 }, 420), f({ ...MAZE, bob: 1 }, 320), f({ ...MAZE, eyes: "blink" }, 140)]),
+    draw: loop(() => [f({ ...OUT, tail: 2 }, 110), f({ ...OUT, tail: 5 }, 110), f({ ...OUT, bob: 1, tail: 3 }, 110), f({ ...OUT, tail: 6 }, 110)]),
+    speak: loop(() => [f({ ...MAZE, mouth: "open" }, 170), f(MAZE, 150), f({ ...MAZE, mouth: "open", bob: 1 }, 170), f({ ...MAZE, bob: 1 }, 190)]),
+  },
+};
+/** His two mittens in `draw` (frame pixels): [his near hand, to our right; his far hand, to our left]. */
+export const SANTA_MAZE_HANDS: readonly (readonly [number, number])[] = [NEAR_HAND, FAR_HAND];
 
 // ---- His attack on a king (dungeon/holiday/kits.ts: his kit's `kingAttack`), his own poses on the shared beats. He drops in out of
 // the air and lands with a thump, snow thrown up, his bag swung round to his front; then a present from the bag for the king on every

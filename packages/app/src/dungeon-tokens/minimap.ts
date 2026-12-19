@@ -47,7 +47,8 @@ export class Minimap {
     if (run.at.c === c && run.at.r === r) return YOU;
     const t = { c, r };
     const m = this.p.minions.find((x) => x.c === c && x.r === r);
-    if (m && !run.beaten.includes(m.id)) return m.side ? "#ff9f1c" : "#b03030";
+    // (The boss isn't on the map until he's beaten: he's hidden in the blizzard.)
+    if (m && !run.beaten.includes(m.id) && !m.boss) return m.side ? "#ff9f1c" : "#b03030";
     if (this.p.golden && same(this.p.golden, t) && !run.opened.includes(keyOf(t))) return "#ffd84a";
     if (this.p.presents.some((x) => same(x, t)) && !run.opened.includes(keyOf(t))) return "#e0483c";
     if (this.p.pickups.some((x) => same(x, t)) && !run.grabbed.includes(keyOf(t))) return PICKUP;

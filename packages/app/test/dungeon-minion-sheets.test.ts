@@ -62,7 +62,8 @@ describe("the minions in the token maze", () => {
   const kinds = Object.values(HOLIDAY_MAZE.minions);
 
   it("every kind the maze stands on the way to the goal has its own sheet; only a kind with no sheet of its own plays the elf's", () => {
-    for (const m of kinds.filter((k) => !k.side)) expect(MINION_SHEETS, m.name).toHaveProperty(m.sheet!);
+    // (The boss has a sheet of his own kind, with his own rows: world.ts `BOSS_SHEETS`, dungeon-santa-arrival.test.ts.)
+    for (const m of kinds.filter((k) => !k.side && !k.boss)) expect(MINION_SHEETS, m.name).toHaveProperty(m.sheet!);
     for (const [id, s] of Object.entries(MINION_SHEETS)) {
       const ch = ALL.find(([c]) => c.id === id)![0];
       expect([s.w, s.h, [...s.foot], s.rows]).toEqual([ch.w, ch.h, [...ch.foot], 3]);

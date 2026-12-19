@@ -75,7 +75,9 @@ describe("the place without its last stretch (what the screen builds before Holl
     expect([SHUT.w, SHUT.full, WHOLE.full]).toEqual([WHOLE.w, WHOLE.d, WHOLE.d]);
     for (let r = 0; r < SHUT.d; r++) for (let c = 0; c < SHUT.w; c++) expect(kindAt(SHUT, c, r), `${c},${r}`).toBe(kindAt(WHOLE, c, r));
     expect(SHUT.start).toEqual(WHOLE.start);
-    expect(SHUT.minions).toEqual(WHOLE.minions);
+    // (All but the boss, who stands on the stretch.)
+    expect(SHUT.minions).toEqual(WHOLE.minions.filter((m) => !m.boss));
+    expect(WHOLE.minions.filter((m) => m.boss).map((m) => m.id)).toEqual(["santa"]);
     expect(SHUT.presents).toEqual(WHOLE.presents);
     expect(SHUT.pickups).toEqual(WHOLE.pickups);
     expect(SHUT.golden).toEqual(WHOLE.golden);

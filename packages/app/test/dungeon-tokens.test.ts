@@ -169,7 +169,8 @@ describe("the Holiday Dungeon's maze", () => {
 describe("a minion's fight's music (Eric, Dec 19: \"keep the music running for the dungeon except for vs Santa\")", () => {
   it("every Holiday minion's fight names the maze's music; one with a theme of its own (Santa's) names that", () => {
     expect(HOLIDAY_MAZE.music).toBe("dungeon-holiday");
-    for (const m of Object.values(HOLIDAY_MAZE.minions)) expect(themeOf(m, HOLIDAY_MAZE)).toBe("dungeon-holiday");
+    for (const m of Object.values(HOLIDAY_MAZE.minions)) expect(themeOf(m, HOLIDAY_MAZE), m.id).toBe(m.boss ? "santa" : "dungeon-holiday");
+    expect(Object.values(HOLIDAY_MAZE.minions).filter((m) => m.boss).map((m) => m.id)).toEqual(["santa"]);
     expect(themeOf({ theme: "santa" }, HOLIDAY_MAZE)).toBe("santa");
   });
 });

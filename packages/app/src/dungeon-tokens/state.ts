@@ -3,7 +3,7 @@
  * tokens and lives, the presents opened, the tiles you've seen (the minimap's fog of war), and the fight waiting for its result.
  */
 import { hasKingAttack } from "@chessroyale/chess";
-import { DUNGEON_TOKENS, bossDef, isMinion, mulberry32 } from "@chessroyale/core";
+import { DUNGEON_TOKENS, bossDef, dungeonOnly, mulberry32 } from "@chessroyale/core";
 import { DIRS, isGoal, lastDirOf, reachable, same, stopOf, type Dir, type MazeData, type Minion, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
 
 /**
@@ -15,7 +15,8 @@ import { DIRS, isGoal, lastDirOf, reachable, same, stopOf, type Dir, type MazeDa
  */
 export function bossOf(m: Pick<MinionDef, "sheet">): string {
   const b = bossDef(m.sheet);
-  return isMinion(b) && hasKingAttack(b.id) ? b.id : DUNGEON_TOKENS.standIn;
+  // (A dungeon's minion or its own boss, Santa: `dungeonOnly`.)
+  return dungeonOnly(b) && hasKingAttack(b.id) ? b.id : DUNGEON_TOKENS.standIn;
 }
 
 /**
@@ -54,7 +55,7 @@ export interface Run {
   golden: boolean;
   /** The tiles seen, one character a tile by `r * w + c` ("1" seen): the minimap's fog of war. */
   seen: string;
-  /** You reached the goal. */
+  /** You reached the goal, or beat the dungeon's boss. */
   done: boolean;
   /** The tiles you've walked, one character a tile as `seen` ("1" walked): your trail on the big map (BigMap.tsx). */
   trail: string;
@@ -303,7 +304,7 @@ export function endWalk(r: Run, p: Place, a: Walk): { run: Run; got: PickupPiece
 }
 
 /**
- * You stand on a tile after a move or a won fight: the present there opens, and the goal ends the run; else the next piece is lit, or the
+ * You stand on a tile after a move or a won fight: the present there opens, and the goal or the boss beaten ends the run; else the next piece is lit, or the
  * one you picked up, rolled again for free if stuck (`rollAfter`). `back`: where a candy-cane trap sends you (`endWalk`'s, or after a won
  * fight the move's start). `rng`: the present's draw (Math.random; a test's or the sim's own). `broke`: no tokens were left, and with
  * `DUNGEON_TOKENS.outOfTokens` "over" the run started over (`run` is the new one).
@@ -311,7 +312,8 @@ export function endWalk(r: Run, p: Place, a: Walk): { run: Run; got: PickupPiece
 export function land(r: Run, p: Place, back: Tile, rng: () => number = Math.random): { run: Run; prize: Prize | null; done: boolean; rerolls: number; broke: boolean } {
   const opened = openPresent(r, p, back, rng);
   let run = opened.run;
-  const done = isGoal(p, run.at);
+  // (The goal, or the dungeon's boss beaten: `MinionDef.boss`.)
+  const done = isGoal(p, run.at) || p.minions.some((m) => m.boss && run.beaten.includes(m.id));
   let rerolls = 0;
   // (No tokens left at all, with `outOfTokens` "over": the run starts over, as a second lost fight does.)
   if (!done && DUNGEON_TOKENS.outOfTokens === "over" && outOfTokens(run.tokens)) return { run: newRun(p), prize: opened.prize, done, rerolls, broke: true };
