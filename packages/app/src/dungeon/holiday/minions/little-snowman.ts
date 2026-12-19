@@ -8,6 +8,7 @@
  * - `idle`, `thinking`, `smug`, `rattled`, `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check`, `defeat` play once (his
  *   defeat holds its last frame: he melts into a low heap, his hat over his eyes).
  * - `spot` (once): he sees you in the dungeon: his twig arms go up and his hat jumps.
+ * - `walk` (loops): he shuffles up to you in the dungeon, his hat bouncing and his scarf swinging (on the spot: the maze moves him).
  * - His attack on a king (`LITTLE_SNOWMAN_ATTACK`, at the end): a snowball fight, from these same poses.
  */
 import type { Anim, Character, Speck } from "../../../characters/sprite.ts";
@@ -142,6 +143,8 @@ const loop = (frames: () => ReturnType<typeof f>[]): Anim => lazyAnim(() => ({ l
 
 const idle = loop(() => [f({}, 460), f({ bob: 1, hat: 1, swing: 1 }, 380), f({ bob: 1, swing: 1 }, 300), f({ eyes: "blink" }, 140), f({}, 460), f({ bob: 1, hat: 1, swing: -1 }, 380)]);
 const spot = once(() => [f({ arms: 2, mouth: "o" }, 90), f({ arms: 5, hat: 3, mouth: "o" }, 160), f({ arms: 5, hat: 1, mouth: "o" }, 110), f({ arms: 4, mouth: "o" }, 400)]);
+// Walking up to you in the dungeon: he has no feet, so he shuffles, his hat bouncing and his scarf swinging (the maze moves him).
+const walk = loop(() => [f({ bob: 1, hat: 1, swing: 1, arms: 1 }, 130), f({ swing: 2 }, 100), f({ bob: 1, hat: 1, swing: -1, arms: 1 }, 130), f({}, 100)]);
 // He pops up out of the snow: from a low heap to his full height, then tips his hat.
 const entrance = once(() => [
   f({ melt: 6, hat: -2, arms: -3 }, 160),
@@ -184,7 +187,7 @@ export const MINION_LITTLE_SNOWMAN: Character = {
   parts: K.parts,
   // (Drawn in a match as a boss is: the page draws no ground shadow under it. sprite.ts `boss`.)
   boss: true,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, spot },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, spot, walk },
 };
 
 /** The part of him a portrait shows (his hat, head and scarf), in frame pixels. */

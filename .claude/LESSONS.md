@@ -602,6 +602,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A per-frame recorder sees only the frames drawn** (Nov 27, `docs/decisions/2026-11-27-rides-test-pace.md`): CI's software WebGL can
   draw a phone's town 3 or 4 frames a second, so a moment the test must see drawn lasts well over a second there. Slow it with a test
   hook (`__townPace`), never a shorter check; prove it with the CPU slowed (CDP `Emulation.setCPUThrottlingRate`).
+  Never assert how many frames were drawn (Dec 19, #1549: "more than 5 mid-walk" and "more than 10 through the change" each failed
+  on CI at 4 and 10): assert what the frames show and that they reach the screen the change ends on. Nor that the frames drawn differ
+  (Dec 19, #1553: a slow runner's few drew one move frame): check each drawn frame against the time or progress it was drawn at.
 
 - **A typed "hello" that never left** (Nov 25, [story](../docs/history/lessons.md#a-typed-hello-that-never-left-nov-25-2026)):
   - Code that passes a message between two protocols forwards it whole (spread it, leave off only what the other side can't take),
@@ -720,3 +723,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   when what arrives live (a pick, a name, a button) can make a box taller, keep the room for its fullest state from the first frame, so nothing
   below it moves and a fit check reads the same at any moment. A fit check made while live data is still arriving is a check of luck: size it
   and check it at the fullest state (every Copy showing), and check that the box holds still as the data comes in.
+- **A screen hands over only once the next one is set** (Dec 19, [story](../docs/history/lessons.md#the-main-menu-flashed-between-the-token-maze-and-a-minions-fight-dec-19-2026)):
+  never close one screen and then start async work for the next, or the app draws whatever lies under both (home) for a moment. Keep the
+  first until the second is set, under a cover, and lift the cover once the second has drawn. Check it by sampling every frame through
+  the change (the token maze's `watchFrames`/`noFlash`), both ways; a test that only waits for the next screen can't see a flash.
