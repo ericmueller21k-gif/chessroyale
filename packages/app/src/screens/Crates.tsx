@@ -418,7 +418,7 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
         <span class="crate-row-blurb">{c.blurb}</span>
         <span class="crate-row-held">{/* (How many are bonus ones, "You have 2 (1 bonus)", here since Dec 2: the crate's page no longer says how many you have.) */}
           {`${n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""}` : "You have none"} · ${c.keyless ? "No key needed" : `${c.items.length} items`}`}</span>
-        {/* (Its line says which items trade all the same, if any: the Claus Crate's Christmas Board, Dec 19. core crateTradeLine.) */}
+        {/* (Its line says which items trade all the same, if any: the Claus Crate's Santa's Board, Dec 19. core crateTradeLine.) */}
         {neverTrades(c.id) && (
           <span>
             <NotTradeable line={crateTradeLine(c)} />
@@ -1559,7 +1559,7 @@ export function CrateOpening({
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
   // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18. Not on an item that trades all the same: the
-  // Claus Crate's Christmas Board, Dec 19.)
+  // Claus Crate's Santa's Board, Dec 19.)
   const noTrade = neverTrades(crate.id, result?.item.def);
   const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />;
   const one = strips?.one ?? decoys;

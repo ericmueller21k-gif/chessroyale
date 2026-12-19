@@ -528,7 +528,7 @@ p {
   --sq-coord-on-dark: rgba(255, 255, 255, 0.92);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
   /* The board's frame (.hb-board::after): none on the free three; a bought board's is a soft blend of its own two colors (core boardFrame),
-     a crate board's its own picture (Dec 19: the Christmas Board's lights), cut --sq-edge-slice from each side and its sides repeated whole. */
+     a crate board's or a winter board's its own picture (Dec 19: the lights of Santa's Board and the winter boards), cut --sq-edge-slice from each side and its sides repeated whole. */
   --sq-edge: none;
   --sq-edge-slice: 1;
   --sq-edge-repeat: stretch;
@@ -600,7 +600,7 @@ p {
    none on the free three, so nothing shows there. */
 .hb {
   --edge-w: clamp(3px, 2cqw, 10px);
-  /* (A crate board's frame may be wider at its sides on a small board, --sq-edge-scale: the Christmas Board's lights, 1.4, so its bulbs read
+  /* (A crate board's frame may be wider at its sides on a small board, --sq-edge-scale: the lights of Santa's Board and the winter boards, 1.4, so its bulbs read
      on a phone. Only the sides: above and below the board is the room every frame has, as a line of text sits just above it (wider, the
      bulbs cut the bottom of "Your pick for White" on a phone). Never past 10 px, where a computer's board puts it. Set on the board, so its
      frame and the twinkle's two layers over it share them.) */
@@ -617,7 +617,7 @@ p {
   border: 0 solid transparent;
   border-image: var(--sq-edge) var(--sq-edge-slice) / var(--edge-w) var(--edge-side) / var(--edge-w) var(--edge-side) var(--sq-edge-repeat);
 }
-/* The Christmas Board's twinkle (Eric, Dec 19: "occasionally turn on and off, or like ... how Christmas tree lights flicker randomly"; core
+/* The lights' twinkle (Santa's Board and the winter boards; Eric, Dec 19: "occasionally turn on and off, or like ... how Christmas tree lights flicker randomly"; core
    boards.ts christmasTwinkle; CHRISTMAS_BOARD.twinkle): two layers over the frame, cut exactly as it is, each holding a few of its bulbs drawn
    off. Each fades in and out on its own uneven cycle (11.3 s and 7.9 s, two dips each), so a few bulbs dim softly and come back at moments
    that never line up. Only their opacity changes, which the compositor does: no frame-loop work, no script. They come after the board, so
@@ -10385,7 +10385,7 @@ body:has(.gk-command) > .dk-plus {
 .locker-boards .bcol-list {
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
 }
-/* (Two lines kept for every name, so a long one, "Christmas Board" or "Transcendent Board", wraps without making its box taller.) */
+/* (Two lines kept for every name, so a long one, "Transcendent Board", wraps without making its box taller.) */
 .locker-boards .bcol-opt strong {
   min-height: 2.5em;
   line-height: 1.25;

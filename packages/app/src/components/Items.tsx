@@ -1694,7 +1694,7 @@ function EasterBunnyHood({ p, side }: { p: Paint; side: "w" | "b" }) {
 }
 
 /**
- * The Christmas Board (Dec 19; core CRATE_BOARDS): a small board of its red and green squares in its band of tiny lights, in the real
+ * Santa's Board (Dec 19, the Christmas Board until Eric named it; core CRATE_BOARDS): a small board of its red and green squares in its band of tiny lights, in the real
  * board's colors (its squares, its frame's bulbs). A board isn't worn, and its look never changes with its roll.
  */
 function ChristmasBoard() {

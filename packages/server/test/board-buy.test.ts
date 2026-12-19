@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHOP, boardItemId } from "@chessroyale/core";
-import { buyItem, createGuest, ensureSchema, equipItem, grantReward, shopState, takeOffBoard } from "../src/accounts.ts";
-import { equipLocker } from "../src/locker.ts";
+import { buyItem, createGuest, ensureSchema, equipItem, grantReward, profile, shopState, takeOffBoard } from "../src/accounts.ts";
+import { clausCrateWon, equipLocker, grantClausCrate } from "../src/locker.ts";
+import { releaseClausHold } from "../src/santa-match.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
  * The board keeper's boards (the town shop, Dec 12; docs/decisions/2026-12-12-town-shop-boards.md): bought through the shop's one
  * purchase path (accounts.ts buyItem: one D1 batch, earned coins first), at the server's own price, always for coins (SHOP_FREE or
- * not); a rank board once you have ever reached its rank; the one on your boards saved on the account.
+ * not); a rank board once you have ever reached its rank; a winter board once you have beaten Santa (Dec 19); the one on your boards
+ * saved on the account.
  */
 const shop = vi.hoisted(() => ({ free: true }));
 vi.mock("@chessroyale/core", async (orig) => {
@@ -24,6 +26,8 @@ const WALNUT = boardItemId("walnut");
 const GOLD = boardItemId("gold-board");
 const PARAGON = boardItemId("paragon-board");
 const ILLUSTRIOUS = boardItemId("illustrious-board");
+const SNOW = boardItemId("snow");
+const PEPPERMINT = boardItemId("peppermint");
 
 /** A player with this many coins. */
 async function player(coins: number) {
@@ -31,7 +35,7 @@ async function player(coins: number) {
   await ensureSchema(sql);
   const { user } = await createGuest(sql, 1000, "Buyer");
   await grantReward(sql, user.id, coins, 0);
-  return { sql, db, id: user.id };
+  return { sql, db, id: user.id, user };
 }
 
 describe("the board keeper's boards", () => {
@@ -78,6 +82,48 @@ describe("the board keeper's boards", () => {
     const { sql, db, id } = await player(2000);
     db.prepare("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, peak) VALUES (?, 1500, 80, 2, 2, 0, 0, 1300, 1300)").run(id);
     expect(await buyItem(sql, id, GOLD, 1100)).toEqual({ ok: false, message: "Reach Gold to buy." });
+  });
+
+  it("a winter board (Dec 19): refused until the account has beaten Santa (its Claus Crate granted; a held win once released), whatever its rank; then for a basic board's coins; the profile says so", async () => {
+    const { sql, db, id, user } = await player(2000);
+    const LOCKED = { ok: false, message: "Complete the Holiday Dungeon to unlock." };
+    expect(await buyItem(sql, id, SNOW, 1100)).toEqual(LOCKED);
+    expect((await profile(sql, user)).beatSanta).toBe(false);
+    // (The top rank unlocks every rank board, never a winter board.)
+    db.prepare("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, peak) VALUES (?, 2600, 60, 40, 30, 10, 0, 2600, 2600)").run(id);
+    expect(await buyItem(sql, id, SNOW, 1200)).toEqual(LOCKED);
+    // (Another account's win unlocks nothing here.)
+    const other = await createGuest(sql, 1000, "Other");
+    expect(await grantClausCrate(sql, other.user.id, "lobby:OTHER:1", 1250)).toEqual({ granted: true });
+    expect(await buyItem(sql, id, SNOW, 1260)).toEqual(LOCKED);
+    // (A win held for a person: still locked, until it's released and the crate granted.)
+    db.prepare("INSERT INTO claus_crate_holds (user_id, match_id, held_at, why) VALUES (?, 'lobby:HELD:1', 1300, 'a test hold')").run(id);
+    expect(await buyItem(sql, id, SNOW, 1310)).toEqual(LOCKED);
+    expect(await clausCrateWon(sql, id)).toBe(false);
+    expect(await releaseClausHold(sql, id, "admin:a@example.com", "Looked at it: a clean win.", 1400)).toEqual({ ok: true, granted: true });
+    expect(await clausCrateWon(sql, id)).toBe(true);
+    expect((await profile(sql, user)).beatSanta).toBe(true);
+    // (Unlocked: each for a basic board's coins, and like every keeper's board it's in the shop's inventory, never a locker copy.)
+    expect((await buyItem(sql, id, SNOW, 1500)).ok).toBe(true);
+    expect((await buyItem(sql, id, PEPPERMINT, 1510)).ok).toBe(true);
+    const after = await shopState(sql, id);
+    expect(after.coins).toBe(2000 - 2 * SHOP.boards.basic);
+    expect(after.owned).toEqual(expect.arrayContaining([SNOW, PEPPERMINT]));
+    expect(db.prepare("SELECT COUNT(*) AS n FROM items WHERE user_id = ?").get(id)).toEqual({ n: 0 });
+    expect((await equipItem(sql, id, SNOW)).ok).toBe(true);
+    expect((await shopState(sql, id)).board).toBe(SNOW);
+  });
+
+  it("a win straight to the crate unlocks them too; the check never makes a ledger id for an account without one", async () => {
+    const { sql, db, id } = await player(500);
+    // (A new account, nothing in the ledger yet: asked, it still has no ledger id.)
+    const fresh = (await createGuest(sql, 1000, "Fresh")).user.id;
+    expect(await clausCrateWon(sql, fresh)).toBe(false);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM ledger_accounts WHERE user_id = ?").get(fresh)).toEqual({ n: 0 });
+    expect(await clausCrateWon(sql, id)).toBe(false);
+    expect(await grantClausCrate(sql, id, "lobby:WIN:1", 1100)).toEqual({ granted: true });
+    expect(await clausCrateWon(sql, id)).toBe(true);
+    expect((await buyItem(sql, id, PEPPERMINT, 1200)).ok).toBe(true);
   });
 
   it("put on, saved on the account; taken off, back to the free colors; a board you don't own can't be put on", async () => {

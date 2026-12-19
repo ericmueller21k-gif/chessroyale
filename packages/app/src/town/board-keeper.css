@@ -94,7 +94,9 @@
   color: #c8cad3;
 }
 .bk-rank .bk-line,
-.bk-line.bk-rank {
+.bk-line.bk-rank,
+.bk-dungeon .bk-line,
+.bk-line.bk-dungeon {
   color: #e8c36a;
 }
 .bk-worn .bk-line,

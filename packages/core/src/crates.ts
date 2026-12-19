@@ -30,7 +30,7 @@ export const tierInfo = (id: ItemTier) => TIERS.find((t) => t.id === id)!;
  * Where an item goes on your pawn. A skin replaces the pawn itself (votes and the cut screen, not the board). A ride (Oct 31)
  * is something your pawn sits on (a grasshopper, a moon): drawn under it in the town square, the locker and the profile. An
  * outfit (Nov 10: the Banana Suit) is worn over everything: while it's on, only it (and eyewear: `shownLook`) is drawn. A board (Dec 19:
- * the Christmas Board) isn't worn at all: it colors your boards, picked in the locker's Boards tab (boards.ts `CRATE_BOARDS`), and only
+ * Santa's Board) isn't worn at all: it colors your boards, picked in the locker's Boards tab (boards.ts `CRATE_BOARDS`), and only
  * you see it.
  */
 export type ItemSlot = "head" | "face" | "skin" | "weapon" | "ride" | "outfit" | "board";
@@ -86,12 +86,12 @@ export const CARROT_COLORS: readonly { id: string; name: string; hex: string; we
 ];
 
 /**
- * The Christmas Board's one color (Dec 19): its squares are always red and green and its lights always lit, so it rolls no color; every
+ * Santa's Board's one color (Dec 19): its squares are always red and green and its lights always lit, so it rolls no color; every
  * copy says "Red & Green". One entry, so no odds to disclose (ownColorsLine leaves it out).
  */
 export const CHRISTMAS_BOARD_COLORS: readonly { id: string; name: string; hex: string; weight: number }[] = [{ id: "holly", name: "Red & Green", hex: "#c8362f", weight: 100 }];
 
-/** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword, and the Christmas Board's one. */
+/** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword, and Santa's Board's one. */
 const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; hex: string; weight: number }[]>> = { "carrot-sword": CARROT_COLORS, "christmas-board": CHRISTMAS_BOARD_COLORS };
 /** An item's own color list (the Carrot sword's), or undefined: it rolls the usual colors. */
 export const ownColors = (def: string): readonly { id: string; name: string; hex: string; weight: number }[] | undefined =>
@@ -104,7 +104,7 @@ export const ownColors = (def: string): readonly { id: string; name: string; hex
 export function ownColorsLine(crate: { items: readonly string[] }): string | null {
   const lines = crate.items.flatMap((id) => {
     const own = ownColors(id);
-    // (One color is no roll: the Christmas Board's.)
+    // (One color is no roll: Santa's Board's.)
     if (!own || own.length < 2) return [];
     const total = own.reduce((s, c) => s + c.weight, 0);
     const odds = own.map((c) => `${c.name} ${Math.round((c.weight / total) * 1000) / 10}%`);
@@ -319,7 +319,7 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   // A crate board (Dec 19, Eric: "there's a small chance from the same crate that you can actually open up the chessboard as one of the
   // items"): red and green squares in a frame of tiny Christmas lights (boards.ts CRATE_BOARDS). Only from the Claus Crate (`only`), and it
   // trades although the crate's other items don't (TRADES.lockedCratesExcept). docs/decisions/2026-12-19-boards-in-the-locker.md.
-  { id: "christmas-board", name: "Christmas Board", tier: "mythic", slot: "board", only: "claus-1", description: "Red and green squares in a string of tiny lights. One bulb is always out, and nobody knows which." },
+  { id: "christmas-board", name: "Santa's Board", tier: "mythic", slot: "board", only: "claus-1", description: "Red and green squares in a string of tiny lights. One bulb is always out, and nobody knows which." },
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.
   { id: "banana-suit", name: "Banana Suit", tier: "mythic", slot: "outfit", description: "Fully committed to the bit. Opponents keep slipping up." },
@@ -394,7 +394,7 @@ export interface CrateDef {
   /**
    * Its secret prizes (the Mythic Crate's Banana Suit, Nov 27): each one of its Legendary or Mythic items, with this weight out of Fischer
    * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. (And the Claus Crate's Santa's Sleigh, Dec 17,
-   * and its Christmas Board, Dec 19.)
+   * and its Santa's Board, Dec 19.)
    */
   prizes?: readonly { item: string; weight: number }[];
   /** The rides its rider tile (RIDER on the strip) gives, one evenly (a boss crate's: CRATE_RIDES). Not in `items`. */
@@ -612,11 +612,11 @@ export const MYTHIC_CRATE: CrateDef = {
 /**
  * The Claus Crate (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account ... it won't show up in like your unowned crates";
  * docs/decisions/2026-12-17-claus-crate.md): beating Santa in the Holiday Dungeon gives it, one per account ever (the server's
- * grantClausCrate). Every opening is a Transcendent spin (CLAUS_CRATE_ODDS): Santa's Sleigh 10, the Christmas Board 5 (Dec 19), a Mythic
+ * grantClausCrate). Every opening is a Transcendent spin (CLAUS_CRATE_ODDS): Santa's Sleigh 10, Santa's Board 5 (Dec 19), a Mythic
  * item 20, a Legendary item 65, each tier's items sharing its part evenly. Its items: the Winter Crate's Legendary and Mythic ones (Eric:
  * "keep ... whatever's in our current ... winter one"), the other Christmas Legendary and Mythic item in the game (the Candy Cane Sled,
  * Ginger's ride, in its ordinary colors: rollCrate gives a boss ride an exclusive color only from its own boss crate), and its two prizes,
- * the sleigh and the Christmas Board (a Mythic board: boards.ts CRATE_BOARDS). Held in `series_crates` as the
+ * the sleigh and Santa's Board (a Mythic board: boards.ts CRATE_BOARDS). Held in `series_crates` as the
  * Mythic Crate is and opened by the same open, but with no key (`keyless`), and in no list a player sees unowned: not in CRATES (so no
  * daily reward, level crate, bonus crate or Shop card gives it), never sold.
  */

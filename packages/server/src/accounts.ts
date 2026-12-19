@@ -63,7 +63,7 @@ import {
   cleanCountry,
   shownFlag,
 } from "@chessroyale/core";
-import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
+import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
@@ -1557,6 +1557,11 @@ export interface Profile {
   modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
   /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
   streak?: StreakView;
+  /**
+   * The account has beaten Santa in the Holiday Dungeon (Dec 19: its Claus Crate granted, locker.ts clausCrateWon): the board keeper's
+   * winter boards are for sale to it (core WINTER_BOARDS). False if it couldn't be read: buyItem asks again.
+   */
+  beatSanta: boolean;
 }
 
 /**
@@ -1584,7 +1589,7 @@ export async function profile(
   const modeRow = { crowd: modeOn("crowd") ? readModeRow(sql, user.id, "crowd") : null, squads: modeOn("squads") ? readModeRow(sql, user.id, "squads") : null };
   const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : rankedLeaves(sql, user.id, now, m, modeRow[m]!).catch(() => null));
   const modeRank = (m: RankMode) => (modeRow[m] ? modeSummary(sql, user.id, m, now, modeRow[m]!).catch(() => null) : null);
-  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves] = await Promise.all([
+  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves, beatSanta] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
       Promise.all([
         sql.all<ModeSums>(
@@ -1616,6 +1621,7 @@ export async function profile(
     modeRank("squads"),
     modeLeave("crowd"),
     modeLeave("squads"),
+    clausCrateWon(sql, user.id).catch(() => false),
   ]);
   const stats = (ms: readonly ModeSums[]): ModeStats => {
     const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
@@ -1664,6 +1670,7 @@ export async function profile(
     crowdRank,
     squadsRank,
     modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
+    beatSanta,
     recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,
@@ -2036,10 +2043,14 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   if (state.owned.includes(item.id)) return { ok: true, shop: admin ? await shopState(sql, userId, true) : state };
   // (A chat pack retired from chat, the Unicode emoji, Dec 3: off sale until it's redrawn. Owners keep it.)
   if (item.slot === "chat" && chatPack(item.look.pack ?? "")?.retired) return { ok: false, message: RETIRED_PACK_OFF_SALE };
-  // (The board keeper's boards, Dec 12: a rank board once you have ever reached its rank; a board always costs its coins, SHOP_FREE or not,
-  // as a crate key does. Its price is the server's own: core's boardPrice, never the app's.)
+  // (The board keeper's boards, Dec 12: a rank board once you have ever reached its rank, and since Dec 19 a winter board once you have
+  // beaten Santa, the Claus Crate granted (an admin's test win never grants it); a board always costs its coins, SHOP_FREE or not, as a
+  // crate key does. Its price is the server's own: core's boardPrice, never the app's.)
   const board = item.slot === "board" ? boardOfItem(item.id) : undefined;
-  if (board && !canBuyBoard(board, await peakTier(sql, userId))) return { ok: false, message: `${reachLine(board)}.` };
+  if (board) {
+    const [peak, santa] = await Promise.all([board.rank ? peakTier(sql, userId) : null, board.unlock === "santa" ? clausCrateWon(sql, userId) : false]);
+    if (!canBuyBoard(board, { peak, santa })) return { ok: false, message: `${reachLine(board)}.` };
+  }
   const price = board ? boardPrice(board) : SHOP_FREE ? 0 : item.price;
   if (price > state.coins) return board ? { ok: false, short: true, message: shortOfCoins(price, state.coins) } : { ok: false, message: "Not enough coins." };
   // One op in the ledger (`shop:<ledger id>:<item>`; ledger.ts), as one transaction (D1's batch: all of it or none), as another buy

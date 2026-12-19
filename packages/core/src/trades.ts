@@ -19,18 +19,19 @@ export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID];
  * Whether a crate's items never trade: NEVER_CRATES, or a crate in TRADES.lockedCrates (the Claus Crate's, Dec 17). The trade rules ask it
  * (copyTradeableAt), and the app's crate row, page and reveal say "Not tradeable" where it's true (Dec 18, #1500's review S1), so a crate
  * added to the setting gets the words with no new code. With `def`, one item of the crate: an item in TRADES.lockedCratesExcept trades from
- * a locked crate all the same (Dec 19: the Claus Crate's Christmas Board, Eric: "this Santa one would be an example of a tradable one").
+ * a locked crate all the same (Dec 19: the Claus Crate's Santa's Board, Eric: "this Santa one would be an example of a tradable one").
  */
 export const neverTrades = (crate: string, def?: string): boolean =>
   NEVER_CRATES.includes(crate) || (TRADES.lockedCrates.includes(crate) && !(def !== undefined && TRADES.lockedCratesExcept.includes(def)));
 
 /**
  * The line on the row and page of a crate whose items never trade (neverTrades; the app's "Not tradeable" tag): "Not tradeable", or, where
- * some of its items trade all the same (TRADES.lockedCratesExcept), which ones (Dec 19: "Only the Christmas Board can be traded"), so the
- * line stays true of the whole crate.
+ * some of its items trade all the same (TRADES.lockedCratesExcept), which ones (Dec 19: "Only Santa's Board can be traded"; "the" before
+ * any name but one that names its owner), so the line stays true of the whole crate.
  */
 export function crateTradeLine(crate: { id: string; items: readonly string[] }): string {
-  const trade = crate.items.filter((def) => !neverTrades(crate.id, def)).map((def) => `the ${itemDef(def)?.name ?? def}`);
+  const the = (name: string) => (/^\S+'s /.test(name) ? name : `the ${name}`);
+  const trade = crate.items.filter((def) => !neverTrades(crate.id, def)).map((def) => the(itemDef(def)?.name ?? def));
   if (!trade.length) return WELCOME_TEXT.notTradeable;
   return `Only ${trade.length < 2 ? trade[0] : `${trade.slice(0, -1).join(", ")} and ${trade.at(-1)}`} can be traded`;
 }

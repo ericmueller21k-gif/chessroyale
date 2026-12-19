@@ -1527,7 +1527,7 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
  * inventory"; docs/decisions/2026-12-17-claus-crate.md): listed nowhere while you don't hold it, "Show unowned" ticked or not, and on no Shop
  * card; held (given straight in the local database here, as beating Santa will give it), it's under Ready to open with no padlock though you
  * have no key, its page shows its odds (one Transcendent spin, Santa's Sleigh 10%) and it opens with no key to one of its items. Its row says
- * "No key needed", and its row and page say "Only the Christmas Board can be traded" (Dec 19; "Not tradeable" before, Dec 18, #1500's review S1 and N2), its reveal "Not tradeable" for any other item. Opened, it's listed nowhere again.
+ * "No key needed", and its row and page say "Only Santa's Board can be traded" (Dec 19, the Christmas Board's line until Eric named it Santa's Board; "Not tradeable" before, Dec 18, #1500's review S1 and N2), its reveal "Not tradeable" for any other item. Opened, it's listed nowhere again.
  * SHOP_SHOTS: its row, its page and its reveal.
  */
 test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held, under Ready to open with no key; its odds, the sleigh 10%; it opens with no key, a Transcendent spin", { tag: "@phone-only" }, async ({ page }) => {
@@ -1554,15 +1554,15 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   const row = ready.locator('.series-crate-row[data-crate="claus-1"]');
   await expect(row).toContainText("Claus Crate");
   await expect(row).toContainText("You have 1 · No key needed");
-  // (Its line says which of its items trade all the same: the Christmas Board, Dec 19.)
-  await expect(row.locator(".not-tradeable")).toHaveText("Only the Christmas Board can be traded");
+  // (Its line says which of its items trade all the same: Santa's Board, Dec 19.)
+  await expect(row.locator(".not-tradeable")).toHaveText("Only Santa's Board can be traded");
   await expect(row.locator(".crate-lock")).toHaveCount(0);
   await expect(page.getByTestId("keys-stat")).toContainText("0");
   await expect(page.locator(".crates-none")).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-row-${test.info().project.name}.png`, fullPage: true });
   // Its page: one Transcendent spin, 100%; Santa's Sleigh among its items at 10% (CLAUS_CRATE_ODDS.sleigh); its Open needs no key.
   await row.click();
-  await expect(page.locator(".crate-page > .not-tradeable")).toHaveText("Only the Christmas Board can be traded");
+  await expect(page.locator(".crate-page > .not-tradeable")).toHaveText("Only Santa's Board can be traded");
   const spin = page.locator(".tier-row");
   await expect(spin).toHaveCount(1);
   await expect(spin).toContainText("Transcendent spin");
@@ -1576,9 +1576,9 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   await open.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
-  // ("Not tradeable" on every item's reveal but the Christmas Board's, which trades: Dec 19, 5% of openings.)
+  // ("Not tradeable" on every item's reveal but Santa's Board's, which trades: Dec 19, 5% of openings.)
   await expect(page.locator(".reveal-card .reveal-name")).not.toBeEmpty();
-  if ((await page.locator(".reveal-card .reveal-name").textContent()) === "Christmas Board") await expect(page.locator(".reveal-card .not-tradeable")).toHaveCount(0);
+  if ((await page.locator(".reveal-card .reveal-name").textContent()) === "Santa's Board") await expect(page.locator(".reveal-card .not-tradeable")).toHaveCount(0);
   else await expect(page.locator(".reveal-card .not-tradeable")).toHaveText("Not tradeable");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-reveal-${test.info().project.name}.png` });
   const locker = (await (await page.request.get("/api/locker")).json()) as { items: { id: string; def: string }[]; seriesCrates: Record<string, number>; keys: number };

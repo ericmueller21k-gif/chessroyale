@@ -70,6 +70,8 @@ export interface Profile {
    * its account (the device's). Missing from an older server.
    */
   flag?: Flag;
+  /** You've beaten Santa in the Holiday Dungeon (Dec 19: your Claus Crate granted): the board keeper sells you his winter boards. Missing from an older server. */
+  beatSanta?: boolean;
 }
 
 /** Your 1 v 1 flag's settings (users.country, flag_off). */
@@ -803,6 +805,8 @@ export const peakTierOf = (): string | null => {
   const peak = state.profile?.ranked1v1?.peak;
   return peak && !peak.placement ? peak.tier : null;
 };
+/** Whether you've beaten Santa (your profile's `beatSanta`: the board keeper's winter boards are for sale to you). */
+export const beatSantaOf = (): boolean => !!state.profile?.beatSanta;
 
 /** Equips a shop item you own (a God King effect). */
 export async function equipShopItem(item: string): Promise<void> {

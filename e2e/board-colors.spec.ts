@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { SHOP } from "@chessroyale/core";
-import { BOARD_SEL, asSignedIn, giveItems, localSql, named, setCoins, soloFromHome, tapInTown, test } from "./helpers.ts";
+import { BOARD_SEL, asSignedIn, beatSanta, giveItems, localSql, named, setCoins, soloFromHome, tapInTown, test } from "./helpers.ts";
 
 /**
  * Board colors (Eric, Oct 18; the locker's Boards tab since Dec 19, Settings before): Classic, Green or Classic Gold (its name since Dec 12)
  * for the dark squares, on this device only. And the board keeper's boards (the town shop, Dec 12): bought in his room, put on, on a match's
  * board, and in the locker's Boards tab. Pick Green → a match's board has green dark squares (the computed color, and what's really painted)
- * → a reload keeps it → Classic again gives today's colors back. Nothing about it reaches the server. And the Christmas Board (Dec 19), a
- * crate board: put on from the Boards tab, on a match's board in its colors and its frame of lights, tradeable.
+ * → a reload keeps it → Classic again gives today's colors back. Nothing about it reaches the server. And Santa's Board (Dec 19, the
+ * Christmas Board until Eric named it), a crate board: put on from the Boards tab, on a match's board in its colors and its frame of lights,
+ * tradeable. And the keeper's three winter boards (Dec 19): greyed until the account has beaten Santa, then bought as any basic board.
  */
 const CLASSIC = { dark: "rgb(192, 173, 144)", light: "rgb(240, 217, 181)" };
 const GREEN = { dark: "rgb(143, 179, 107)", light: "rgb(240, 217, 181)" };
@@ -126,29 +127,26 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
   expect(requests.filter((r) => /boardColors|board-colors|brc\.board/i.test(r))).toEqual([]);
 });
 
-test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Walnut bought (asked first, then it's yours, the coins gone), put on, a board previewed; a match's board in Walnut, and Walnut in Settings", async ({ page }) => {
-  test.setTimeout(4 * 60_000);
-  const WALNUT = { dark: "rgb(181, 136, 99)", light: "rgb(240, 217, 181)" };
-  await asSignedIn(page, "boards");
+/**
+ * A signed-in account with `coins`, at the board keeper's counter in the town shop, his card open (`santa`: one that has beaten Santa, Dec
+ * 19). In at the shop's door (Colosseum Row): its Go in walks you there and into the board keeper's room; a tap on him walks you to his
+ * counter and his card opens.
+ */
+async function atKeeper(page: Page, label: string, coins: number, santa = false) {
+  await asSignedIn(page, label);
   await page.goto("/town?sky=day");
   const town = page.locator("canvas.town-canvas");
   await expect(town).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
-  await setCoins(page, 500);
+  await setCoins(page, coins);
+  if (santa) await beatSanta(page);
   await page.reload();
   await expect(town).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
-  // In at the shop's door (Colosseum Row): its Go in walks you there and into the board keeper's room.
   const door = await tapInTown(page, "shop", "shop", page.getByRole("dialog", { name: "Shop", exact: true }), { glide: [0, 39] });
   await door.getByRole("button", { name: "Go in" }).click();
   const room = page.locator("canvas.town-shop-canvas");
   await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(room).toHaveAttribute("data-room", "shop");
   await expect(page.getByRole("heading", { name: "Shop", exact: true })).toBeVisible();
-  // (Dec 13, Eric: the table's boards fuzzy when you stand away.) Every piece of the room is drawn nearest, whatever the shoppers drawn
-  // before it smoothed: none smoothed in the frame.
-  const ups = () => page.evaluate(() => (window as unknown as { __shopStill?: () => { ups: number; upsSmooth: number } | null }).__shopStill?.() ?? null);
-  await expect.poll(async () => ((await ups())?.ups ?? 0) > 0).toBe(true);
-  expect((await ups())?.upsSmooth).toBe(0);
-  // The keeper: a tap on him walks you to his counter and his card opens, his list of twelve boards and your coins.
   const keeper = page.getByRole("dialog", { name: "Boards", exact: true });
   await expect(async () => {
     if (await keeper.isVisible()) return;
@@ -158,15 +156,33 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
     await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
     await expect(keeper).toBeVisible({ timeout: 10_000 });
   }).toPass({ timeout: 40_000 });
+  return { keeper, room, row: (id: string) => keeper.locator(`.bk-row[data-board="${id}"]`) };
+}
+
+test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Walnut bought (asked first, then it's yours, the coins gone), put on, a board previewed; a match's board in Walnut, and Walnut in Settings", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const WALNUT = { dark: "rgb(181, 136, 99)", light: "rgb(240, 217, 181)" };
+  const { keeper, row } = await atKeeper(page, "boards", 500);
+  // (Dec 13, Eric: the table's boards fuzzy when you stand away.) Every piece of the room is drawn nearest, whatever the shoppers drawn
+  // before it smoothed: none smoothed in the frame.
+  const ups = () => page.evaluate(() => (window as unknown as { __shopStill?: () => { ups: number; upsSmooth: number } | null }).__shopStill?.() ?? null);
+  await expect.poll(async () => ((await ups())?.ups ?? 0) > 0).toBe(true);
+  expect((await ups())?.upsSmooth).toBe(0);
+  // His list of fifteen boards (the three winter boards last since Dec 19) and your coins.
   const rows = keeper.locator(".bk-row");
-  await expect(rows).toHaveCount(12);
+  await expect(rows).toHaveCount(15);
   await expect(keeper.locator(".bk-coins")).toHaveText("500");
-  const row = (id: string) => keeper.locator(`.bk-row[data-board="${id}"]`);
   // A rank board not reached: greyed, its line says why. A basic board: its price.
   await expect(row("gold-board")).toHaveAttribute("data-state", "rank");
   await expect(row("gold-board").locator(".bk-line")).toHaveText("Reach Gold to buy");
   await expect(row("gold-board").locator(".bk-act")).toBeDisabled();
   await expect(row("walnut").locator(".bk-act")).toHaveText(String(SHOP.boards.basic));
+  // The winter boards (Dec 19), Santa not beaten: greyed with how to unlock them, their price shown but not tappable.
+  for (const id of ["peppermint", "snow", "cranberry"]) {
+    await expect(row(id)).toHaveAttribute("data-state", "dungeon");
+    await expect(row(id).locator(".bk-line")).toHaveText("Complete the Holiday Dungeon to unlock");
+    await expect(row(id).locator(".bk-act")).toBeDisabled();
+  }
   // The card keeps its size whatever shows in it.
   const size = async () => (await keeper.boundingBox())!;
   const was = await size();
@@ -216,7 +232,32 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
 });
 
-test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; put on, a match's board in red and green in its frame of lights, the board's size kept; off again", async ({ page }) => {
+test("the keeper's winter boards (Dec 19): an account that has beaten Santa buys Snow at a basic board's price and puts it on, in its lights; the Boards tab says it never trades", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const { keeper, row } = await atKeeper(page, "winter", 500, true);
+  for (const id of ["peppermint", "snow", "cranberry"]) await expect(row(id)).toHaveAttribute("data-state", "buy");
+  await expect(row("snow").locator(".bk-line")).toHaveText("A winter board");
+  await row("snow").locator(".bk-act").click();
+  const ask = keeper.getByRole("alertdialog", { name: "Buy" });
+  await expect(ask).toContainText(`Buy the Snow board for ${SHOP.boards.basic} coins?`);
+  await ask.getByRole("button", { name: "Buy", exact: true }).click();
+  const bought = keeper.getByRole("alertdialog", { name: "Bought" });
+  await expect(bought).toContainText("The Snow board is yours.");
+  await bought.getByRole("button", { name: "Put on" }).click();
+  await expect(row("snow")).toHaveAttribute("data-state", "worn");
+  expect(await page.evaluate(() => document.documentElement.getAttribute("data-board-colors"))).toBe("snow");
+  // (Its frame is the lights, as Santa's Board's: a picture cut 20 from each side.)
+  await row("snow").getByRole("button", { name: "Preview Snow" }).click();
+  const board = keeper.locator('.bk-preview[data-preview="snow"] .bk-board .hb-board');
+  await expect(board).toBeVisible({ timeout: 15_000 });
+  expect(await board.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::after").borderImageSlice])).toEqual(["rgb(111, 148, 120)", "20"]);
+  await boardsTab(page);
+  const snow = choice(page).getByRole("radio", { name: "Snow" });
+  await expect(snow).toHaveAttribute("aria-checked", "true");
+  await expect(snow.locator(".bcol-trade")).toHaveText("Not tradeable");
+});
+
+test("Santa's Board (Dec 19; the Christmas Board until Eric named it): a crate board in the Boards tab, tradeable; put on, a match's board in red and green in its frame of lights, the board's size kept; off again", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const XMAS = { dark: "rgb(31, 95, 54)", light: "rgb(224, 72, 63)" };
   await asSignedIn(page, "xmas");
@@ -225,20 +266,20 @@ test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; 
   await localSql(page, "UPDATE items SET crate = 'claus-1' WHERE id = ?", copy!);
   // In the Boards tab after the free three, with nothing under it: it trades, though the Claus Crate's other items don't.
   await boardsTab(page);
-  const xmas = choice(page).getByRole("radio", { name: "Christmas Board" });
-  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold", "Christmas Board"]);
+  const xmas = choice(page).getByRole("radio", { name: "Santa's Board" });
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold", "Santa's Board"]);
   await expect(xmas.locator(".bcol-trade")).toHaveText("");
   // (Every board's box the same height, its two-line name and its trade line's place kept: rounded, as rows land on sub-pixels.)
   const box = await xmas.boundingBox();
   expect(Math.round(box!.height)).toBe(Math.round((await choice(page).getByRole("radio", { name: "Classic", exact: true }).boundingBox())!.height));
   // Put on: every board in its colors at once, saved on the account (the shop's board names the copy).
   await xmas.click();
-  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Christmas Board");
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Santa's Board");
   expect(await page.evaluate(() => document.documentElement.getAttribute("data-board-colors"))).toBe("christmas");
   await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBe(copy);
   // (In the All tab its tile says On.)
   await page.getByRole("tab", { name: "All", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Christmas Board, / }).locator(".locker-worn")).toHaveText("On");
+  await expect(page.getByRole("button", { name: /^Santa's Board, / }).locator(".locker-worn")).toHaveText("On");
   // A match: its board's squares in red and green, its frame the lights (a picture cut 20 from each side, its sides repeated whole), just
   // outside the squares; the board keeps its size.
   const board = await matchBoard(page);
@@ -281,5 +322,5 @@ test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; 
   // Off again: Classic takes it off; the copy stays in the locker.
   await pick(page, "Classic");
   await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
-  await expect(choice(page).getByRole("radio", { name: "Christmas Board" })).toBeVisible();
+  await expect(choice(page).getByRole("radio", { name: "Santa's Board" })).toBeVisible();
 });

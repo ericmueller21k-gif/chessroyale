@@ -87,6 +87,13 @@ import {
   crateTradeLine,
   CHRISTMAS_BOARD,
   CHRISTMAS_PALETTES,
+  WINTER_BOARDS,
+  SHOP,
+  boardItemId,
+  boardPrice,
+  canBuyBoard,
+  reachLine,
+  shopItem,
 } from "../src/index.ts";
 
 /** Items in no crate yet (Oct 31: the rides; admins have them, and their crate comes later). One by one, never a whole slot. */
@@ -1012,13 +1019,13 @@ describe("the Claus Crate, Santa's prize (Eric, Dec 17)", () => {
   });
 });
 
-describe("the Christmas Board, a crate board (Eric, Dec 19)", () => {
+describe("Santa's Board, a crate board (Eric, Dec 19; the Christmas Board until he named it)", () => {
   it("a Mythic board, the Claus Crate's alone, in its one color; never worn (no worn slot), never hidden by an outfit, never forged", () => {
     const d = itemDef("christmas-board")!;
-    expect(d).toMatchObject({ name: "Christmas Board", tier: "mythic", slot: "board", only: "claus-1" });
+    expect(d).toMatchObject({ name: "Santa's Board", tier: "mythic", slot: "board", only: "claus-1" });
     expect(SLOT_NAMES.board).toBe("Board");
     expect(ITEM_SLOTS).not.toContain("board");
-    expect(crateBoardOf("christmas-board")).toMatchObject({ id: "christmas", name: "Christmas Board" });
+    expect(crateBoardOf("christmas-board")).toMatchObject({ id: "christmas", name: "Santa's Board" });
     expect(BOARD_SKINS.map((b) => b.id)).not.toContain("christmas");
     // (One color: every copy says "Red & Green"; one color is no roll, so the crate's odds line has nothing to say about it.)
     for (let seed = 0; seed < 200; seed++) {
@@ -1041,15 +1048,14 @@ describe("the Christmas Board, a crate board (Eric, Dec 19)", () => {
     // (Its twinkle, Dec 19: two pictures with the frame's cut, shown while CHRISTMAS_BOARD.twinkle is on; none on any other board.)
     expect(xmas["--sq-twinkle"]).toBe(CHRISTMAS_BOARD.twinkle ? "block" : "none");
     for (const k of ["--sq-twinkle-a", "--sq-twinkle-b"]) expect(xmas[k]).toMatch(/^url\("data:image\/svg\+xml,/);
-    // (The color pairs to compare, Dec 19: each 1.8:1 or more between its light and dark squares; the board wears the pick.)
+    // (The four boards in lights, Dec 19: each 1.8:1 or more between its light and dark squares; Santa's Board wears the first pair, "A".)
     const lum = (hex: string) => {
       const n = parseInt(hex.slice(1), 16);
       const ch = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
       return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
     };
     for (const [k, p] of Object.entries(CHRISTMAS_PALETTES)) expect((lum(p.light) + 0.05) / (lum(p.dark) + 0.05), k).toBeGreaterThanOrEqual(1.8);
-    expect(crateBoardOf("christmas-board")).toMatchObject({ light: CHRISTMAS_PALETTES[CHRISTMAS_BOARD.palette].light, dark: CHRISTMAS_PALETTES[CHRISTMAS_BOARD.palette].dark });
-    expect(CHRISTMAS_BOARD.palette).toBe("A");
+    expect(crateBoardOf("christmas-board")).toMatchObject({ light: "#e0483f", dark: "#1f5f36" });
     const walnut = boardVars(BOARD_SKINS.find((b) => b.id === "walnut")!);
     expect([walnut["--sq-twinkle"], walnut["--sq-twinkle-a"]]).toEqual(["none", "none"]);
     expect([walnut["--sq-edge"]!.startsWith("conic-gradient("), walnut["--sq-edge-slice"], walnut["--sq-edge-repeat"], walnut["--sq-edge-scale"]]).toEqual([true, "1", "stretch", "1"]);
@@ -1062,7 +1068,48 @@ describe("the Christmas Board, a crate board (Eric, Dec 19)", () => {
     expect(neverTradeable({ def: "christmas-board", crate: "claus-1" })).toBe(false);
     expect(neverTradeable({ def: "christmas-board", crate: "claus-1", noTrade: true })).toBe(true);
     // (The Claus Crate's row and page say which of its items trade; a locked crate with none, "Not tradeable".)
-    expect(crateTradeLine(CLAUS_CRATE)).toBe("Only the Christmas Board can be traded");
+    expect(crateTradeLine(CLAUS_CRATE)).toBe("Only Santa's Board can be traded");
     expect(crateTradeLine(WELCOME_CRATE)).toBe("Not tradeable");
+  });
+});
+
+describe("the board keeper's winter boards (Eric, Dec 19: \"after you beat Santa, those 3 boards become available\")", () => {
+  it("Peppermint, Snow and Cranberry: last in his list, in the colors and lights Eric saw (B, C and D), at a basic board's price", () => {
+    expect(WINTER_BOARDS.map((b) => [b.id, b.name])).toEqual([
+      ["peppermint", "Peppermint"],
+      ["snow", "Snow"],
+      ["cranberry", "Cranberry"],
+    ]);
+    expect(BOARD_SKINS.slice(-3)).toEqual(WINTER_BOARDS);
+    expect(BOARD_SKINS.slice(0, 12).every((b) => !b.unlock && !b.edge)).toBe(true);
+    const seen = { peppermint: "#f2988e", snow: "#f7f2e6", cranberry: "#c3d1b0" } as const;
+    for (const b of WINTER_BOARDS) {
+      expect(b, b.id).toMatchObject({ rank: null, unlock: "santa", light: seen[b.id as keyof typeof seen], dark: CHRISTMAS_PALETTES[b.id as keyof typeof seen].dark });
+      expect(boardPrice(b)).toBe(SHOP.boards.basic);
+      expect(shopItem(boardItemId(b.id))).toMatchObject({ slot: "board", name: b.name, price: SHOP.boards.basic });
+      // (Its frame the lights, cut and repeated round, twinkling as Santa's Board's; its band its own.)
+      const v = boardVars(b);
+      expect([v["--sq-edge-slice"], v["--sq-edge-repeat"], v["--sq-edge-scale"], v["--sq-twinkle"]]).toEqual(["20", "round", "1.4", CHRISTMAS_BOARD.twinkle ? "block" : "none"]);
+      expect(decodeURIComponent(v["--sq-edge"]!)).toContain(CHRISTMAS_PALETTES[b.id as keyof typeof seen].band);
+      // (None is Santa's Board: it stays apart by its colors.)
+      expect([b.light, b.dark]).not.toEqual([crateBoardOf("christmas-board")!.light, crateBoardOf("christmas-board")!.dark]);
+    }
+    // (Like every keeper's board, they never trade: the Boards tab's answer for a board with no copy.)
+    expect(boardNeverTrades({})).toBe(true);
+  });
+
+  it("sold only once the account has beaten Santa, whatever its rank; until then the line says how to unlock them", () => {
+    for (const b of WINTER_BOARDS) {
+      expect(canBuyBoard(b, { peak: null, santa: false }), b.id).toBe(false);
+      expect(canBuyBoard(b, { peak: "Transcendent", santa: false }), b.id).toBe(false);
+      expect(canBuyBoard(b, { peak: null, santa: true }), b.id).toBe(true);
+      expect(reachLine(b)).toBe("Complete the Holiday Dungeon to unlock");
+    }
+    // (The others are as before: a basic board always, a rank board by the rank alone.)
+    const walnut = BOARD_SKINS.find((b) => b.id === "walnut")!;
+    const gold = BOARD_SKINS.find((b) => b.id === "gold-board")!;
+    expect(canBuyBoard(walnut, { peak: null, santa: false })).toBe(true);
+    expect([canBuyBoard(gold, { peak: null, santa: true }), canBuyBoard(gold, { peak: "Gold", santa: false })]).toEqual([false, true]);
+    expect(reachLine(gold)).toBe("Reach Gold to buy");
   });
 });

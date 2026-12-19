@@ -351,10 +351,16 @@ export async function grantClausCrate(sql: Sql, userId: string, matchId: string,
   return { granted: (await firstLeg(sql, op))?.source_id === matchId };
 }
 
-/** Whether the account has won its Claus Crate (grantClausCrate's one op is in the ledger), opened since or not. */
+/**
+ * Whether the account has won its Claus Crate (grantClausCrate's one op is in the ledger), opened since or not: whether it has beaten
+ * Santa (a held win once a person released it; an admin's test win never, as it never grants the crate). Since Dec 19 it also unlocks the
+ * board keeper's winter boards (core WINTER_BOARDS; accounts.ts buyItem, and the profile's `beatSanta`, read on every app load), so it's one
+ * read: the op's key from the account's ledger id, joined in the same statement, never making a ledger id for an account without one.
+ */
 export async function clausCrateWon(sql: Sql, userId: string): Promise<boolean> {
-  const me = await ledgerAccount(sql, userId);
-  return !!me && !!(await firstLeg(sql, keyFor(opKeys.clausCrate, me)));
+  // (The op's key is opKeys.clausCrate's: its prefix and the account's ledger id.)
+  const prefix = keyFor(opKeys.clausCrate, { user: userId, account: "" });
+  return !!(await sql.first("SELECT 1 AS n FROM ledger_accounts a JOIN ledger l ON l.op_id = ? || a.account AND l.leg = 0 WHERE a.user_id = ?", prefix, userId));
 }
 
 /** An opening's etching as stored (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
