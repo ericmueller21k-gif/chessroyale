@@ -90,6 +90,35 @@ describe("Santa's figure", () => {
       });
   });
 
+  it("shows he's losing at a glance: hurt and rattled change his whole outline, never a pixel or two (the director's browser check, Dec 19)", () => {
+    // (Before: his hurt and rattled frames differed from his standing one in a tenth to a sixth of his pixels, a head's lean and a
+    // mouth, and at the dock's size nobody could tell he was losing. Now his hat is askew, his bag slips, he slumps back from the board.)
+    const stand = frameKeys(SANTA, SANTA.anims.idle!.frames[0]!);
+    const apart = (f: Frame) => {
+      const k = frameKeys(SANTA, f);
+      let [changed, drawn] = [0, 0];
+      k.forEach((row, y) =>
+        row.forEach((c, x) => {
+          if (c !== null || stand[y]![x] !== null) drawn++;
+          if (c !== stand[y]![x]) changed++;
+        }),
+      );
+      return changed / drawn;
+    };
+    for (const n of ["hurt", "rattled"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(apart(f), `${n} ${i + 1}`).toBeGreaterThan(0.4));
+    // (His other poses in a match stay near his standing one: the change is his weakening's own.)
+    for (const n of ["idle", "smug"]) SANTA.anims[n]!.frames.forEach((f, i) => expect(apart(f), `${n} ${i + 1}`).toBeLessThan(0.25));
+    // (A bead of sweat on every frame he is rattled, and on the last of his hurt, where he straightens and stares: cold, never comic.
+    // No frame of either opens his eyes wide.)
+    const beads = (f: Frame) => frameKeys(SANTA, f).flat().filter((k) => k === "q").length;
+    SANTA.anims.rattled!.frames.forEach((f, i) => expect(beads(f), `rattled ${i + 1}`).toBeGreaterThan(5));
+    expect(beads(SANTA.anims.hurt!.frames.at(-1)!)).toBeGreaterThan(5);
+    expect(beads(SANTA.anims.idle!.frames[0]!)).toBe(0);
+    // (Their lengths are as they were: the battle's timing of a hurt didn't move.)
+    expect(SANTA.anims.hurt!.frames.map((f) => f.ms)).toEqual([120, 220, 260]);
+    expect(SANTA.anims.rattled!.frames.map((f) => f.ms)).toEqual([120, 120, 120, 120]);
+  });
+
   it("never laughs or grins in his match: his mouth stays shut, or a small o when he's hurt or rattled (Eric, Dec 19: dark)", () => {
     // (His mouth is the one thing drawn in its color. Shut, or his thin smile: five pixels; a small o: nine; an open laugh: twenty
     // or more. Only the missing piece's scene, which keeps Eric's own light words, opens it.)

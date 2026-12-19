@@ -81,7 +81,13 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   `dungeon-santa.test.ts`). No line says nobody has beaten him: he can be met again. His figure matches (`characters/santa.ts`,
   poses `eyes: "cold"` and `mouth: "thin"`): narrowed eyes under lowered brows and a slow nod where a boss would laugh (as he
   comes in, when he's smug, on a capture, on a check, in his attack on a king), a thin closed smile where one would grin (as he
-  wins, at the reins). Each animation keeps its frame count and timing. The missing piece's scene keeps Eric's own words from
+  wins, at the reins). **His weakening reads by his outline** (Dec 19, the director's browser check: his `hurt` and `rattled`
+  differed from `idle` by a pixel or two, and at the dock's size nobody could tell he was losing). Hurt: knocked back and down,
+  his eyes shut, his hat knocked askew, sweat off his brow, his bag slipping from his shoulder; its last frame straightens most of
+  the way and stares. Rattled: slumped and leaning back from the board, his hat still askew, his bag low, his brows knit, a bead
+  of sweat running down his cheek as he breathes fast. No wide eyes and no flailing: cold, never comic (poses `askew`, `sag`,
+  `brows: "knit"`, `sweat`). `dungeon-santa.test.ts` holds each frame of both at more than 40% of his pixels changed from his
+  standing frame (it was 1% to 18%). Each animation keeps its frame count and timing. The missing piece's scene keeps Eric's own words from
   the brief, which are lighter, and his open-mouthed look with them.
   Decision: `docs/decisions/2026-12-19-dungeon-santa-dark-lines.md`.
 - **His attack on a king**: he drops in beside the king with his bag swung round to his front and throws a present from it on each

@@ -25,6 +25,14 @@ slowly, and where he grinned he has a thin, closed smile, in the same frames at 
 - **No new moment and no change of timing.** Each line still fits the bubble in two rows, and how often he speaks is unchanged.
 - **All of it is a draft for Eric.**
 
+## His weakening poses (Dec 19, the director's browser check)
+
+- **Asked:** "`hurt` and `rattled` differ from `idle` by a pixel or two, so at bar size nobody can tell he's losing. Give them stronger tells: hat askew, sweat, brows, a lean. Keep them cold, not comic."
+- **Changed:** both are told by his outline. His hat is knocked to one side with a tilted brim, his bag slips off his shoulder, he slumps back from the board, his brows knit and a bead of sweat runs down his cheek. A hurt ends on his stare with the hat still crooked.
+- **Call made:** no wide eyes and no shaking head any more, which read as comic. Frame counts and timings are unchanged, so nothing in a battle's clock moved.
+- **Guard:** `dungeon-santa.test.ts`, more than 40% of his pixels changed from his standing frame on every frame of both (it was 1% to 18%).
+- **Not seen in a browser here.** I looked at the frames drawn from the code at full size and at about dock size; the director takes the real still.
+
 ## What it costs
 
 Nothing: only words changed.
