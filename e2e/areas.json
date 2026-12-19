@@ -205,11 +205,11 @@
     },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
-      "specs": ["e2e/dungeon-tokens.spec.ts"]
+      "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/dungeon-save.spec.ts"]
     },
     "The dungeon's saving (Dec 18, step 4): the server's copy of a run (/api/dungeon/run), the download and deleting": {
       "paths": ["packages/server/src/dungeon.ts"],
-      "specs": ["e2e/account-delete.spec.ts", "e2e/dungeon-tokens.spec.ts"]
+      "specs": ["e2e/account-delete.spec.ts", "e2e/dungeon-tokens.spec.ts", "e2e/dungeon-save.spec.ts"]
     },
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings, the Fit label; Eric's rule that a translation may run longer but never grows a box": {
       "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx"],
