@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 10:15Z
+- Main 0ae1e920 (#1562) e2e green.
+- Duet did the 09:10 list (#1533 Thrown, #1546 nice pawn off sleigh + rideTimeMs 4000, #1561 cold poses + lines); now on 09:25 then 09:50.
+- Helper session_01JuCWRs29tsJ4sjUxN5PMAc (Opus high): shared useStartDelay hook for every `since - Date.now()` animation delay (Flight, Grex, Boss level, WipPreview, BossDock) → claude/start-delay-hook.
+- Me: claude/languages-still: the languages guard measures with reducedMotion "reduce" (rank emblem loops moved a frame between EN and translated: 240 vs 192). Local run going. Guard edit (how it measures only); list in PR.
+- Engine lane, later: two silent devices hand an unanswered step back and forth and the fallback never lands (Duet, testing #1546).
+
 ## 2026-12-19 09:50Z
 - Browser check done (archived). @perf passes everywhere; key sizes clean. Sent Duet 7 fixes (to-duet 09:50): legless drive pose in the sleigh drop, dock line cut at 390 px, weak hurt/rattled poses, hats late, rider over the sleigh side, empty line box during arrival, blizzard not thick enough + Santa visible before the reveal (my look). Stills: claude/santa-check-stills santa-check/.
 - Next: Duet fixes both lists (09:25 + 09:50) → fresh delta re-reviewer (#1542/#1560, full lane) → phone stills for Eric → merge stack in order.
