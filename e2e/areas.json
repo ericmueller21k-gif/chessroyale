@@ -207,7 +207,7 @@
     },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
-      "specs": ["e2e/dungeon-tokens.spec.ts"]
+      "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/dungeon-last-stretch.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
     },
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings, the Fit label; Eric's rule that a translation may run longer but never grows a box": {
       "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx"],
@@ -1132,8 +1132,8 @@
       "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "Santa, the holiday dungeon's boss (Dec 18: a boss with no powers yet; his figure, lines, kit and his attack on a king)": {
-      "paths": ["packages/app/src/characters/santa.ts", "packages/app/src/dungeon/holiday/santa-kit.ts", "packages/app/src/dungeon/holiday/santa-lines.ts", "packages/app/src/dungeon/holiday/santa-effects.ts"],
-      "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
+      "paths": ["packages/app/src/characters/santa.ts", "packages/app/src/dungeon/holiday/santa-kit.ts", "packages/app/src/dungeon/holiday/santa-lines.ts", "packages/app/src/dungeon/holiday/santa-effects.ts", "packages/app/src/dungeon/holiday/santa-maze-sheet.ts", "packages/app/src/dungeon/holiday/santa-maze.png", "packages/app/src/dungeon/holiday/santa-swirl.png", "scripts/bake-dungeon-santa.ts"],
+      "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
     },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],

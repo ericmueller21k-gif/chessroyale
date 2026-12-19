@@ -8986,6 +8986,32 @@ export const DUNGEON_TOKENS = {
   fogNear: 5,
   fogFar: 10,
   /**
+   * The blizzard on the last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your pawn is
+   * basically invisible and you can barely see what's happening"). It blows 0 at the minion that opens the stretch and 1 at its end,
+   * a row at a time (dungeon-tokens/rules.ts `stormAt`). `flakes`: the snowfall's flakes at full blow (the maze's own snowfall is
+   * `calm` of them, and that many show where nothing blows). `fogNear` and `fogFar`: the fog at full blow, drawn in round your pawn
+   * (a negative start fogs what stands at the camera's focus, your pawn too). The fog comes on by the blow's square, so the first
+   * half of the walk only snows harder. The screen's white veil (0 to 1) has two parts: `veil` of it comes on by the blow's square
+   * too, and the rest, up to `veilEnd` at full blow, by its `late`-th power, so it's the last row that goes white: on every row
+   * before it the veil stays under 0.65, because the tiles you can move to are the engine's marks, which no fog touches, and they
+   * show through the veil alone (the director, Dec 19: "keep the tiles you can move to at least about 35% on every row", so `late`
+   * went from 6 to 10; the last row is where the walk stops and no tile is lit). (Dec 19, the
+   * director's look at the game: at 0.42 and a fog 3.4 tiles deep the pawn was still plain two rows from the end, and Santa and his
+   * workshop showed through it. Now nothing 2.2 tiles off is drawn at full blow, and the veil ends near white.)
+   */
+  storm: { flakes: 2400, calm: 500, fogNear: -9, fogFar: 2.2, veil: 0.42, veilEnd: 0.85, late: 10 },
+  /**
+   * Santa's arrival at the end of the last stretch (Eric, Dec 19: "all of a sudden like a little exclamation point ... it starts to
+   * spin more ... two different kind of streams of snow getting sucked in ... into both ... of his hands", then "something sort of like
+   * dark after he like clears the snow from the screen"). Your walk stops where he sees you, the blizzard at its full blow there. Then:
+   * the "!" for `bangMs` (and `bangHoldMs` more, into the next part); the snow drawn into his two hands for `drawMs`, the blizzard
+   * easing down to `calm` (0 to 1, the blow left over) while two streams of snow wind into his mittens; he stands there for `holdMs`;
+   * and he says his lines, each for `lineMs` (a tap moves on to the next), before his fight starts. `swirl`: a stream's size as a share
+   * of the screen's shorter side, and how much bigger (`from`) and smaller (`to`) it is as the drawing in starts and ends. `tall`: how
+   * many times a minion's height he stands.
+   */
+  arrival: { bangMs: 900, bangHoldMs: 350, drawMs: 2600, holdMs: 600, lineMs: 3600, calm: 0.08, swirl: 0.95, from: 1.5, to: 0.4, tall: 2.2 },
+  /**
    * The forest stands on every woods tile within this many tiles of a path (either way): rows behind rows, so you never see past them.
    * Deeper trees are hidden by nearer ones or the fog but still cost a phone's GPU to draw, so the forest stops here. (Dec 18: 4 until
    * the maze's fill work; 2 looks the same in every key size and draws 40% fewer triangles. docs/decisions/2026-12-18-maze-fill.md.)

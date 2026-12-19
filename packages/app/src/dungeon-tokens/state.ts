@@ -54,7 +54,7 @@ export interface Run {
   golden: boolean;
   /** The tiles seen, one character a tile by `r * w + c` ("1" seen): the minimap's fog of war. */
   seen: string;
-  /** You reached the goal. */
+  /** You reached the goal, or beat the dungeon's boss. */
   done: boolean;
   /** The tiles you've walked, one character a tile as `seen` ("1" walked): your trail on the big map (BigMap.tsx). */
   trail: string;
@@ -77,7 +77,7 @@ export const keyOf = (t: Tile) => `${t.c},${t.r}`;
 
 /** A new run, its rolls drawn from `seed` (a random one when none is given). */
 export function newRun(p: Place, seed: number = (Math.random() * 2 ** 32) >>> 0): Run {
-  const fresh: Run = { at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.d), done: false, trail: "0".repeat(p.w * p.d), last: null, roll: "knight", seed: seed >>> 0, next: null, grabbed: [] };
+  const fresh: Run = { at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.full), done: false, trail: "0".repeat(p.w * p.full), last: null, roll: "knight", seed: seed >>> 0, next: null, grabbed: [] };
   return rollAfter(tread(reveal(fresh, p, p.start), p, [p.start]), p).run;
 }
 
@@ -140,7 +140,7 @@ export function grab(r: Run, p: Place, tiles: readonly Tile[]): { run: Run; got:
  * has no last way.
  */
 function mended(r: Run, p: Place): Run {
-  const trail = typeof r.trail === "string" && r.trail.length === p.w * p.d && /^[01]*$/.test(r.trail) ? r.trail : "0".repeat(p.w * p.d);
+  const trail = (typeof r.trail === "string" && /^[01]*$/.test(r.trail) ? sized(r.trail, p) : null) ?? "0".repeat(p.w * p.full);
   const last = DIRS.includes(r.last as Dir) ? r.last : null;
   // (A run kept before the roll gets its first roll from a new seed; a damaged one is drawn again.)
   const seed = Number.isInteger(r.seed) && r.seed >= 0 && r.seed < 2 ** 32 ? r.seed : (Math.random() * 2 ** 32) >>> 0;
@@ -149,6 +149,17 @@ function mended(r: Run, p: Place): Run {
   const grabbed = Array.isArray(r.grabbed) ? r.grabbed.filter((k) => typeof k === "string") : [];
   const run = tread({ ...r, trail, last, seed, next, grabbed, roll: roll ?? "knight" }, p, [r.at]);
   return roll && (usable(run, p, "pawn") || usable(run, p, roll)) ? run : rollAfter(run, p).run;
+}
+/**
+ * A kept `seen` or `trail` at the whole maze's size (`Place.full` rows, whether its last stretch is open or not): as it is, or, kept
+ * before the maze got its last stretch (Dec 19), with those rows added unseen. The rows count from the south, so they go on the end.
+ * Null: it isn't this maze's.
+ */
+function sized(s: string, p: Place): string | null {
+  const all = p.w * p.full;
+  if (s.length === all) return s;
+  const before = p.w * (p.full - (p.maze.last?.rows ?? 0));
+  return s.length === before && before < all ? s + "0".repeat(all - before) : null;
 }
 /** The run with the tiles in `tiles` marked walked on its trail. */
 export function tread(r: Run, p: Place, tiles: readonly Tile[]): Run {
@@ -165,7 +176,8 @@ export function loadRun(p: Place, seed?: number): Run {
     if (raw) {
       const r = JSON.parse(raw) as Run;
       // (The tiles round where you stand are always seen.)
-      if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && r.seen?.length === p.w * p.d) return reveal(mended({ ...newRun(p), ...r }, p), p, r.at);
+      const seen = r && typeof r.seen === "string" ? sized(r.seen, p) : null;
+      if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && seen) return reveal(mended({ ...newRun(p), ...r, seen }, p), p, r.at);
     }
   } catch {
     /* No storage, or a damaged entry: a new run. */
@@ -206,7 +218,8 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
 }
 
 /**
- * A fight's result. A win leaves you where the move stopped, the minion beaten, and the move's way your last (`Fight.dir`). A loss (or a
+ * A fight's result. A win leaves you where the move stopped, the minion beaten, its tokens yours if it gives any (`MinionDef.gives`,
+ * the first time only), and the move's way your last (`Fight.dir`). A loss (or a
  * draw, or leaving) costs a life: you're back where the move started, the token given back, and your last way as it was before the move.
  * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life"). `over`: it
  * did.
@@ -214,7 +227,14 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
 export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolean } {
   const f = r.fight;
   if (!f) return { run: r, over: false };
-  if (won) return { run: { ...r, at: { ...f.at }, beaten: r.beaten.includes(f.minion) ? r.beaten : [...r.beaten, f.minion], fight: null, last: f.dir ?? r.last }, over: false };
+  if (won) {
+    // (Its tokens are given once, the first time it's beaten: `MinionDef.gives`.)
+    const first = !r.beaten.includes(f.minion);
+    const gives = (first && p.minions.find((m) => m.id === f.minion)?.gives) || {};
+    let tokens = r.tokens;
+    for (const k of GIVEN) if (gives[k]) tokens = spend(tokens, k, gives[k]);
+    return { run: { ...r, at: { ...f.at }, tokens, beaten: first ? [...r.beaten, f.minion] : r.beaten, fight: null, last: f.dir ?? r.last }, over: false };
+  }
   if (r.lives <= 0) return { run: newRun(p), over: true };
   return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), lives: r.lives - 1, fight: null }, over: false };
 }
@@ -283,7 +303,7 @@ export function endWalk(r: Run, p: Place, a: Walk): { run: Run; got: PickupPiece
 }
 
 /**
- * You stand on a tile after a move or a won fight: the present there opens, and the goal ends the run; else the next piece is lit, or the
+ * You stand on a tile after a move or a won fight: the present there opens, and the goal or the boss beaten ends the run; else the next piece is lit, or the
  * one you picked up, rolled again for free if stuck (`rollAfter`). `back`: where a candy-cane trap sends you (`endWalk`'s, or after a won
  * fight the move's start). `rng`: the present's draw (Math.random; a test's or the sim's own). `broke`: no tokens were left, and with
  * `DUNGEON_TOKENS.outOfTokens` "over" the run started over (`run` is the new one).
@@ -291,7 +311,8 @@ export function endWalk(r: Run, p: Place, a: Walk): { run: Run; got: PickupPiece
 export function land(r: Run, p: Place, back: Tile, rng: () => number = Math.random): { run: Run; prize: Prize | null; done: boolean; rerolls: number; broke: boolean } {
   const opened = openPresent(r, p, back, rng);
   let run = opened.run;
-  const done = isGoal(p, run.at);
+  // (The goal, or the dungeon's boss beaten: `MinionDef.boss`.)
+  const done = isGoal(p, run.at) || p.minions.some((m) => m.boss && run.beaten.includes(m.id));
   let rerolls = 0;
   // (No tokens left at all, with `outOfTokens` "over": the run starts over, as a second lost fight does.)
   if (!done && DUNGEON_TOKENS.outOfTokens === "over" && outOfTokens(run.tokens)) return { run: newRun(p), prize: opened.prize, done, rerolls, broke: true };
@@ -300,5 +321,7 @@ export function land(r: Run, p: Place, back: Tile, rng: () => number = Math.rand
   return { run, prize: opened.prize, done, rerolls, broke: false };
 }
 
+/** The tokens a minion's win can give, in the tray's order. */
+const GIVEN = ["pawn", "knight", "bishop", "rook", "queen"] as const;
 /** Every counted token is used up (an unlimited count never is). */
 export const outOfTokens = (t: Tokens): boolean => (["pawn", "knight", "bishop", "rook", "queen"] as const).every((k) => t[k] === 0);

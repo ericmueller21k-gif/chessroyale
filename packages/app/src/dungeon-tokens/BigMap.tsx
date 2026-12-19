@@ -1,9 +1,10 @@
 /**
  * The big map (Eric, Dec 19: "Need to be able to tap mini map to see where you've already been otherwise could get lost"). Tapping the
- * minimap opens the whole maze over the screen: only the tiles you've seen (the minimap's fog), you, your trail (the tiles you've walked,
- * `Run.trail`), the minions (a beaten one greyed), the presents (an opened one an outline) and the pieces to pick up. A tap anywhere or Close shuts it, and
- * nothing under it takes a tap meanwhile. One canvas, drawn as it opens and again only if the run or the window's size changes; never in
- * a frame loop.
+ * minimap opens the maze over the screen: only the tiles you've seen (the minimap's fog), you, your trail (the tiles you've walked,
+ * `Run.trail`), the minions (a beaten one greyed), the presents (an opened one an outline) and the pieces to pick up. It's cropped to
+ * what you've seen with a tile of margin (`seenBox`), so what you've walked fills the map's box however long the maze is. A tap
+ * anywhere or Close shuts it, and nothing under it takes a tap meanwhile. One canvas, drawn as it opens and again only if the run or
+ * the window's size changes; never in a frame loop.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { COLOR, FOG, PICKUP, YOU } from "./minimap.ts";
@@ -18,21 +19,50 @@ const PRESENT = "#e0483c";
 const GOLDEN = "#ffd84a";
 const GOAL = "#f3d36b";
 
-/** Draws the big map of `run` on `cv`, fitted to `boxW` by `boxH` CSS px at `dpr`. Returns the tile's size (CSS px). */
+/** The part of the maze the big map shows: the tiles seen and where you stand, with a tile of margin, kept inside the maze. */
+export interface Box {
+  c0: number;
+  r0: number;
+  c1: number;
+  r1: number;
+}
+
+export function seenBox(p: Place, seen: string, at: Tile): Box {
+  let c0 = at.c;
+  let c1 = at.c;
+  let r0 = at.r;
+  let r1 = at.r;
+  for (let r = 0; r < p.d; r++)
+    for (let c = 0; c < p.w; c++) {
+      if (seen[r * p.w + c] !== "1") continue;
+      if (c < c0) c0 = c;
+      if (c > c1) c1 = c;
+      if (r < r0) r0 = r;
+      if (r > r1) r1 = r;
+    }
+  return { c0: Math.max(0, c0 - 1), r0: Math.max(0, r0 - 1), c1: Math.min(p.w - 1, c1 + 1), r1: Math.min(p.d - 1, r1 + 1) };
+}
+
+/** Draws the big map of `run` on `cv`, its seen part (`seenBox`) fitted to `boxW` by `boxH` CSS px at `dpr`. Returns the tile's size (CSS px). */
 export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: number, boxH: number, dpr: number): number {
-  const tile = Math.max(4, Math.floor(Math.min(boxW / p.w, boxH / p.d)));
+  const at = run.fight?.at ?? run.at;
+  const b = seenBox(p, run.seen, at);
+  const cols = b.c1 - b.c0 + 1;
+  const rows = b.r1 - b.r0 + 1;
+  const tile = Math.max(4, Math.floor(Math.min(boxW / cols, boxH / rows)));
   const T = tile * dpr;
-  cv.width = Math.round(p.w * T);
-  cv.height = Math.round(p.d * T);
-  cv.style.width = `${p.w * tile}px`;
-  cv.style.height = `${p.d * tile}px`;
+  cv.width = Math.round(cols * T);
+  cv.height = Math.round(rows * T);
+  cv.style.width = `${cols * tile}px`;
+  cv.style.height = `${rows * tile}px`;
+  cv.dataset.box = `${b.c0},${b.r0},${b.c1},${b.r1}`;
   const g = cv.getContext("2d");
   if (!g) return tile;
   g.fillStyle = FOG;
   g.fillRect(0, 0, cv.width, cv.height);
   const seen = (c: number, r: number) => run.seen[r * p.w + c] === "1";
-  const x0 = (c: number) => c * T;
-  const y0 = (r: number) => (p.d - 1 - r) * T;
+  const x0 = (c: number) => (c - b.c0) * T;
+  const y0 = (r: number) => (b.r1 - r) * T;
   const dot = (t: Tile, rad: number, fill: string, stroke?: string) => {
     g.beginPath();
     g.arc(x0(t.c) + T / 2, y0(t.r) + T / 2, rad * T, 0, Math.PI * 2);
@@ -56,13 +86,13 @@ export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: numb
     }
   };
   // The tiles you've seen, then your trail on them.
-  for (let r = 0; r < p.d; r++)
-    for (let c = 0; c < p.w; c++) {
+  for (let r = b.r0; r <= b.r1; r++)
+    for (let c = b.c0; c <= b.c1; c++) {
       if (!seen(c, r)) continue;
       g.fillStyle = isGoal(p, { c, r }) ? GOAL : COLOR[kindAt(p, c, r)];
       g.fillRect(x0(c), y0(r), T, T);
     }
-  for (let r = 0; r < p.d; r++) for (let c = 0; c < p.w; c++) if (seen(c, r) && run.trail[r * p.w + c] === "1") dot({ c, r }, 0.2, TRAIL);
+  for (let r = b.r0; r <= b.r1; r++) for (let c = b.c0; c <= b.c1; c++) if (seen(c, r) && run.trail[r * p.w + c] === "1") dot({ c, r }, 0.2, TRAIL);
   // Presents, minions, then you on top.
   for (const t of p.presents) if (seen(t.c, t.r)) box(t, PRESENT, run.opened.includes(keyOf(t)));
   if (p.golden && seen(p.golden.c, p.golden.r)) box(p.golden, GOLDEN, run.opened.includes(keyOf(p.golden)));
@@ -81,8 +111,8 @@ export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: numb
       g.fillStyle = PICKUP;
       g.fill();
     }
-  for (const m of p.minions) if (seen(m.c, m.r)) dot(m, 0.36, run.beaten.includes(m.id) ? BEATEN : m.side ? SIDE : MINION);
-  const at = run.fight?.at ?? run.at;
+  // (The boss isn't on the map until he's beaten: he's hidden in the blizzard.)
+  for (const m of p.minions) if (seen(m.c, m.r) && (!m.boss || run.beaten.includes(m.id))) dot(m, 0.36, run.beaten.includes(m.id) ? BEATEN : m.side ? SIDE : MINION);
   dot(at, 0.38, YOU, "#ffffff");
   return tile;
 }

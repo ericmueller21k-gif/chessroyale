@@ -11,8 +11,10 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   (`packages/core/src/boss.ts`, id `santa`) has `powers: null` and `minion: true`, which is what every list reads as "met only where
   a dungeon asks for him by id": no menu, no random pick, no tower deal, no dice face. When his first power is built he gets
   `powers` and a flag of his own in place of `minion`.
-- **Nothing starts his match yet.** The maze will, at its exit, through its own call (the director, Dec 18: the server referees his
-  match and grants the Claus Crate). Until then an admin's test link meets him: `?boss=santa` on Boss alone (`chosenBoss`).
+- **The token maze starts his match** (Dec 19): he stands at the end of its last stretch as its boss, his arrival plays and he says
+  three lines of his own before the fight (`docs/areas/dungeon-tokens.md`, "Santa's arrival"). For now that fight is a plain boss
+  battle; the server's refereed match with the Claus Crate replaces it in its own change. An admin's test link also meets him:
+  `?boss=santa` on Boss alone (`chosenBoss`).
 - **His look** (Eric's still, Dec 18): huge and round in his red suit, a wide black belt whose gold buckle bears a plain black
   crown (only the crown's top, short and wide), green mittens, his bag over his shoulder, three-quarters toward our right.
 - **His attack on a king**: he drops in beside the king with his bag swung round to his front and throws a present from it on each
@@ -26,7 +28,11 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   `smug`, `rattled`, `defeat`, `victory`), the part a portrait shows, and his attack (`SANTA_ATTACK`), all from one `draw(pose)`
   with the minions' small drawing kit (`dungeon/holiday/minions/kit.ts`).
 - `packages/app/src/dungeon/holiday/santa-kit.ts`: his boss kit, spread into `BOSS_KITS` (`characters/kits.ts`).
-- `packages/app/src/dungeon/holiday/santa-lines.ts`: three lines a moment, how often a moment speaks, and his goodbyes.
+- `packages/app/src/dungeon/holiday/santa-lines.ts`: three lines a moment, how often a moment speaks, his goodbyes, and what he says
+  in the maze before his fight (`SANTA_ARRIVAL`).
+- `SANTA_MAZE` in `santa.ts`: the same drawing for the maze (his bag set down, rows idle, draw with both arms out, and speak), baked by
+  `scripts/bake-dungeon-santa.ts` into `dungeon/holiday/santa-maze.png` with the snow's stream (`santa-swirl.png`) and their numbers
+  (`santa-maze-sheet.ts`). Run the bake after changing him; `packages/app/test/dungeon-santa-arrival.test.ts` fails until you do.
 - `packages/app/src/dungeon/holiday/santa-effects.ts`: `giftHit`, listed in `characters/effects.ts` and `characters/power-art.ts`.
 
 ## What a frame costs

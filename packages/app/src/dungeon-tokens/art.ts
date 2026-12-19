@@ -24,6 +24,8 @@ export const ART = {
   spruceC: { page: 0, x: 74, y: 148, w: 30, h: 150 },
   spruceMid: { page: 0, x: 108, y: 210, w: 28, h: 88 },
   spruceLow: { page: 0, x: 140, y: 236, w: 26, h: 62 },
+  // (Santa's workshop at the end of the last stretch: Eric, Dec 19, "a little workshop that sits at the end of the path".)
+  workshop: { page: 0, x: 110, y: 0, w: 72, h: 62 },
 } satisfies Record<string, Pic>;
 /** Pixels a tile: a picture `w` pixels wide stands `w / ART_PX` tiles wide. */
 export const ART_PX = 24;
@@ -138,6 +140,73 @@ function fence(g: G, x0: number, y0: number) {
   }
 }
 
+/**
+ * Santa's little workshop, seen from the path (72 by 62): a log cabin under a snowed-in red roof, a brick chimney, a green door with a
+ * wreath between two candy-cane posts, a lit window each side, a string of lights under the eave, and snow drifted against its foot.
+ */
+export function workshop(g: G, x0: number, y0: number) {
+  const LOG = "#7a5230";
+  const SEAM = "#5e3d22";
+  const SNOW = "#f4f8fc";
+  const SHADE = "#cbd9e6";
+  // The chimney, behind the roof, with its cap of snow.
+  px(g, x0 + 50, y0 + 5, 8, 18, "#8f4a3a");
+  for (let y = 8; y < 22; y += 4) px(g, x0 + 50, y0 + y, 8, 1, "#6e372b");
+  px(g, x0 + 49, y0 + 3, 10, 3, SNOW);
+  px(g, x0 + 49, y0 + 5, 10, 1, SHADE);
+  // The walls: logs, a seam between each.
+  px(g, x0 + 6, y0 + 30, 60, 30, LOG);
+  for (let y = 34; y < 60; y += 5) px(g, x0 + 6, y0 + y, 60, 1, SEAM);
+  px(g, x0 + 6, y0 + 30, 2, 30, SEAM);
+  px(g, x0 + 64, y0 + 30, 2, 30, SEAM);
+  // The roof: a gable, red under a thick cap of snow, its eave hanging past the walls.
+  for (let y = 8; y <= 32; y++) {
+    const half = Math.round(2 + ((y - 8) * 34) / 24);
+    px(g, x0 + 36 - half, y0 + y, half * 2, 1, "#a33a2e");
+    // (The snow lies on the slope: the outer pixels of each row, and the whole top.)
+    const cap = y < 15 ? half : 5;
+    px(g, x0 + 36 - half, y0 + y, cap, 1, SNOW);
+    px(g, x0 + 36 + half - cap, y0 + y, cap, 1, SNOW);
+    if (y >= 15) {
+      px(g, x0 + 36 - half + cap, y0 + y, 1, 1, SHADE);
+      px(g, x0 + 36 + half - cap - 1, y0 + y, 1, 1, SHADE);
+    }
+  }
+  px(g, x0 + 2, y0 + 32, 68, 2, SNOW);
+  px(g, x0 + 2, y0 + 34, 68, 1, SHADE);
+  // Icicles and a string of lights under the eave.
+  for (const [x, h] of [[5, 3], [13, 2], [22, 4], [47, 3], [57, 2], [65, 4]] as const) px(g, x0 + x, y0 + 35, 1, h, "#dcecf7");
+  ["#e0483c", "#ffd84a", "#2f8a4c"].forEach((c, k) => {
+    for (let x = 9 + k * 4; x < 64; x += 12) px(g, x0 + x, y0 + 36, 2, 2, c);
+  });
+  // The windows, lit from inside.
+  for (const x of [12, 50]) {
+    px(g, x0 + x - 1, y0 + 41, 12, 12, SEAM);
+    px(g, x0 + x, y0 + 42, 10, 10, "#ffd84a");
+    px(g, x0 + x + 2, y0 + 44, 6, 6, "#fff2b0");
+    px(g, x0 + x + 4, y0 + 42, 2, 10, SEAM);
+    px(g, x0 + x, y0 + 46, 10, 2, SEAM);
+    px(g, x0 + x - 1, y0 + 53, 12, 1, SNOW);
+  }
+  // The door, its wreath, and a candy-cane post each side.
+  px(g, x0 + 30, y0 + 39, 12, 21, SEAM);
+  px(g, x0 + 31, y0 + 40, 10, 20, "#1f6b45");
+  px(g, x0 + 31, y0 + 40, 10, 1, "#2f8a4c");
+  px(g, x0 + 39, y0 + 51, 1, 2, "#ffd84a");
+  px(g, x0 + 34, y0 + 43, 4, 4, "#2f8a4c");
+  px(g, x0 + 35, y0 + 44, 2, 2, "#1f6b45");
+  px(g, x0 + 35, y0 + 46, 2, 1, "#e0483c");
+  for (const x of [27, 44]) for (let y = 40; y < 60; y++) px(g, x0 + x, y0 + y, 2, 1, (y >> 1) % 2 ? "#e0483c" : "#f7f7f7");
+  // Snow drifted against its foot.
+  for (let x = 0; x < 72; x++) {
+    const h = 2 + Math.round(1.5 + 1.5 * Math.sin(x * 0.55) * Math.cos(x * 0.17));
+    // (The doorstep is swept.)
+    if (x >= 30 && x < 42) continue;
+    px(g, x0 + x, y0 + 62 - h, 1, h, SNOW);
+  }
+  px(g, x0 + 30, y0 + 60, 12, 2, "#c9ad8a");
+}
+
 /** The page every static picture is on (and the presents, drawn as figures so an opened one goes). */
 export function paintArt(): HTMLCanvasElement {
   const cv = document.createElement("canvas");
@@ -157,6 +226,7 @@ export function paintArt(): HTMLCanvasElement {
   present(g, ART.presentGold.x + 1, ART.presentGold.y + 2, "#e8b923", "#c9332b");
   px(g, ART.presentGold.x + 12, ART.presentGold.y, 1, 3, "#fff7c2");
   px(g, ART.presentGold.x + 11, ART.presentGold.y + 1, 3, 1, "#fff7c2");
+  workshop(g, ART.workshop.x, ART.workshop.y);
   return cv;
 }
 
