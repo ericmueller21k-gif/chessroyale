@@ -43,7 +43,7 @@ export const bossRules = (boss: (Pick<BossState, "id"> & { form?: BossState["for
 
 /**
  * The pieces of the bosses' side a boss tracks by square now, each named: Smudgy's hidden rook, Sawyer's split halves, Alfil's Tusks pawns
- * and elephants, Don Dough's gold pieces. One list for everything that must leave them be: the boss kit's invariant 8 (sideTracked) and the
+ * and elephants, Don Dough's gold pieces, Santa's two hatted pawns. One list for everything that must leave them be: the boss kit's invariant 8 (sideTracked) and the
  * Battle Tower's rolls and items (the runner's ItemEnv.hidden: a roll never catches, moves or eats one).
  */
 export function trackedPieces(b: BossState): [string, string][] {
@@ -55,6 +55,8 @@ export function trackedPieces(b: BossState): [string, string][] {
     ...(p.tusks?.pawns ?? []).map((sq): [string, string] => ["Tusks pawn", sq]),
     ...(p.elephants ?? []).map((sq): [string, string] => ["elephant", sq]),
     ...(p.zebra?.gold ?? []).map((sq): [string, string] => ["gold piece", sq]),
+    ...(p.santa?.naughty ? [["naughty pawn", p.santa.naughty] as [string, string]] : []),
+    ...(p.santa?.nice ? [["nice pawn", p.santa.nice] as [string, string]] : []),
   ];
 }
 

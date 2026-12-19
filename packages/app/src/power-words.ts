@@ -63,6 +63,9 @@ export const POWER_WORDS: Record<PowerId, string> = {
   frostfire: "freezes your piece, then burns it, never his",
   storm: "Storm of Two Worlds",
   stack: "Big Top Tower",
+  // (Santa's, the holiday dungeon's boss: no menu's card shows him, his dungeon starts his match.)
+  naughtynice: "his nice pawn is safe until you take his naughty pawn",
+  sleighride: "Sleigh Ride",
 };
 
 /** A boss whose ultimates take turns (Boingo's, Dec 14): his second, after the one on his BOSS_ROSTER line. */

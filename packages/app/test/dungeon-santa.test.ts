@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KING_ATTACK, KING_ATTACKERS, SANTA_MISSING, kingAttackHits, missingPiece, pieceAt, withPiece } from "@chessroyale/chess";
-import { BOSS_ROSTER, isMinion, isPlayable } from "@chessroyale/core";
+import { BOSS_ROSTER, adminFirstBosses, chooseBoss, dungeonOnly, guestBosses, hiddenBosses, isDungeonBoss, isMinion, isPlayable, menuBosses, playableBosses, tokenBosses, towerPool, unlockBosses } from "@chessroyale/core";
 import { pickLine, type Beat } from "../src/characters/boss-beats.ts";
 import { BOSS_KITS } from "../src/characters/kits.ts";
 import { EFFECTS } from "../src/characters/power-art.ts";
@@ -28,10 +28,16 @@ const starts = (a: Anim) => {
 
 describe("Santa on the roster", () => {
   const boss = BOSS_ROSTER.find((b) => b.id === "santa")!;
-  it("is met only where the dungeon asks for him by id, with no powers yet, and is on the server's list of attackers", () => {
-    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: null });
-    expect(isMinion(boss)).toBe(true);
+  it("is met only where the dungeon asks for him by id, his dungeon's own boss with his two powers, and is on the server's list of attackers", () => {
+    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true });
+    // (His dungeon's boss, no minion: he has powers. Neither is on a menu, a tile, a tower floor or a random pick.)
+    expect(isMinion(boss)).toBe(false);
+    expect(isDungeonBoss(boss) && dungeonOnly(boss)).toBe(true);
     expect(isPlayable(boss)).toBe(false);
+    expect(chooseBoss(0.5, "santa")).toBe(boss);
+    for (const list of [playableBosses(), menuBosses({ admin: true, raid: false }), hiddenBosses(), adminFirstBosses(), unlockBosses(BOSS_ROSTER, true, true), tokenBosses()]) expect(list).not.toContain(boss);
+    expect(towerPool(undefined, BOSS_ROSTER, { unfinished: true, admin: true })).not.toContain("santa");
+    expect(guestBosses()).not.toContain("santa");
     expect(KING_ATTACKERS).toContain("santa");
     // (His figure by his roster id: an admin's test link and the browser checks open him by it.)
     expect(kit.ch.id).toBe(boss.id);

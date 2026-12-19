@@ -2882,6 +2882,18 @@ export const BOSS_POWERS = {
   /** A queen's lump (rare: doughOdds) comes whatever the lead (Eric: "on occasion, he may throw out a queen"). */
   doughQueenFree: true,
   /**
+   * Santa's naughty and nice (bosses/santa.ts; Eric's brief, Dec 17: "he actively defends his naughty pawn and plays his nice pawn
+   * aggressively"). His brain's pick is steered while both hatted pawns are on the board, among his engine's top `lines` moves
+   * (pawns as log-odds: bouncePawnLogit): a move that leaves his naughty pawn safe (not attacked, or defended) within `guardMargin`
+   * pawns of his best when his pick would leave it hanging; else a move of his nice pawn within `pushMargin`. The guard is the wider
+   * one: losing the naughty pawn ends the rule, a push is only for show.
+   */
+  santa: {
+    lines: 5,
+    guardMargin: 1,
+    pushMargin: 0.4,
+  },
+  /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).
    * - **The locks** (L1-L6): none before his first capture; on that move and his next capture (`teachCaptures` 2; Eric, Nov 18) the
    *   crosshair locks onto the piece he takes (his engine's own move; any piece but the king) right before it shows, an upgrade; then at
