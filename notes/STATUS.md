@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 09:20Z
+- Reviewer B reported (archived): #1542/#1560 refereeing sound. Blocker B1: santaWin must check result.bossId === santa and !overrides.tested; refereed lobby ignores bossesOff (my call). Should-fix: S1 one live Santa match per account + 20/day at the POST (SANTA_MATCH settings); S2 maze skippable via direct POST, accepted pre-launch, needs a server-side run token BEFORE LAUNCH; S3 hold when < minCounted judged moves, drop "none means granted"; S4 a fight that never started = none (no life lost); S5 end card reserves room for the prize line. Nits N1-N4. All sent to Duet (to-duet 09:25). After Duet's fixes: a fresh delta re-reviewer (full lane).
+- Fairplay lane, later: crowd-less matches (crowdRate null) read every position as obvious, so only-move/recapture skips apply everywhere.
+- Browser-check helper session_01JuCWRvkasnunnDEcLtnc28 (Opus high): Santa's key sizes, frames, arrival on a phone, @perf on Duet's branches. Stills → claude/santa-check-stills.
+
 ## 2026-12-19 09:16Z
 - #1562 (flakes: hop, chat TypeBar state, scoresheets slots, languages settle) merged → 0ae1e920. PR e2e 312/0/0. Helper archived. Watch main's run on 0ae1e920.
 - Check-in trig_01QNK79EKp16fVzLYvXMJzsD at 10:12Z (main run, reviewer B, Duet mailbox).
