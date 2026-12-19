@@ -134,6 +134,7 @@
     "packages/app/src/screens/Play.tsx",
     "packages/app/src/screens/Hud.tsx",
     "packages/app/src/components/BoardClock.tsx",
+    "packages/app/src/components/Timed.tsx",
     "packages/app/src/components/Countdown.tsx",
     "packages/app/src/components/EvalBar.tsx",
     "packages/app/src/components/SlotIdle.tsx",
