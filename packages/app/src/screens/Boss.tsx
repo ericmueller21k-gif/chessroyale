@@ -474,7 +474,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // The dock's words change with the match and with these, read from the clock (a new word read from the clock goes in
   // this list): it's drawn again when one of them changes, not every frame (Lights out's prompt, every frame).
   const snacking = !!snack && t >= tl.claimAt + SNACK.grabAt && t < tl.bannerAt;
-  const momentLine = moment ? dockLine(moment) : null;
+  // (With the moment's own clock: a line that's only true from one of its beats on, Santa's ride. A string, so the dock below is drawn
+  // again only when it changes.)
+  const momentLine = moment ? dockLine(moment, now - moment.at) : null;
   // (The Dice Block (Dec 6): "Rolling the Dice Block…" while its roll is weighed and tumbles, then what came of it: DiceBlock.tsx.)
   const diceLine = diceDockLine(boss, moment);
   // (A turn of his with no move to show: Alfil's fusion was his move.)

@@ -18,5 +18,7 @@ What we chose:
   of the 46 cost him, 3 passed 250, one was crushing.
 - **On screen** the rig is one box moved by one animation a leg, built once per beat. He settles into his seat from just above
   it and riders meet their seats on the rim (Dec 19, the director's browser check: he dropped in from well above and showed
-  legless over the near side, and a drop's first frame drew over it). No new animated property came with either.
+  legless over the near side, and a drop's first frame drew over it). No new animated property came with either. The second
+  browser check, Dec 19: a dropping rider was still drawn across the hull for half its drop, so the rig is now two boxes in one
+  place under the same animation, with a drop between them; and the dock's line waits for the first landing.
 - **No red nose**: the reindeer have dark noses (the legal-calls note, Nov 30).

@@ -253,28 +253,31 @@ export function SleighRide({ boss, moment, now, orientation }: { boss: BossView;
     const stop = RIDE_LEGS[1]!;
     const glide = RIDE_LEGS[4]!;
     const toRig = (x: number) => `${((100 * x) / RIG_W).toFixed(2)}%`;
+    // (The rig's two boxes, its far half with Santa and the seated riders and its near half, share one place and one animation a leg.)
+    const rigStyle = !leg ? undefined : {
+      top: `${(GROUND_Y[leg.row] - RIG.ground * P).toFixed(3)}%`,
+      width: `${RIG_W.toFixed(3)}%`,
+      aspectRatio: `${RIG.w} / ${RIG.h}`,
+      "--x0": toRig(leg.x0),
+      "--x1": toRig(leg.x1),
+      animationName: moving ? `ss-${leg.id}` : "none",
+      animationDuration: `${leg.ms}ms`,
+      animationDelay: `${moment.at + leg.from - legDrawn}ms`,
+      animationTimingFunction: leg.ease,
+    };
     return (
       <div class="hb-pieces bb-layer ss-layer" aria-hidden="true" data-sleigh={stage} data-riders={riders.length}>
         {leg && (
-          <div
-            key="rig"
-            class="ss-rig"
-            data-leg={leg.id}
-            style={{
-              top: `${(GROUND_Y[leg.row] - RIG.ground * P).toFixed(3)}%`,
-              width: `${RIG_W.toFixed(3)}%`,
-              aspectRatio: `${RIG.w} / ${RIG.h}`,
-              "--x0": toRig(leg.x0),
-              "--x1": toRig(leg.x1),
-              animationName: moving ? `ss-${leg.id}` : "none",
-              animationDuration: `${leg.ms}ms`,
-              animationDelay: `${moment.at + leg.from - legDrawn}ms`,
-              animationTimingFunction: leg.ease,
-            }}
-          >
+          <div key="rig" class="ss-rig" data-leg={leg.id} style={rigStyle}>
             <SpriteAnim key="back" ch={SLEIGH} anim="back" since={0} still class="ss-part" style={SLEIGH_BOX} />
             {riders.map((r) => (riderAt(r, t) === "seat" ? <piece key={`seat-${r.seat}`} class={`ss-seat ${cls(r)}`} style={SEAT_BOX[r.seat]} data-from={r.from} data-to={r.to}>{hat(r)}</piece> : null))}
             {aboard && <BossMoment key="santa" boss={boss.name} anim="drive" since={moment.at + R.boardAt} class="ss-part ss-santa" style={SANTA_BOX} />}
+          </div>
+        )}
+        {/* (Its near half: the same box under the same animation, over a rider dropping off, so a rider leaves the sleigh behind its near
+            side and shows again below the runners, never drawn over the hull. The director's second browser check, Dec 19.) */}
+        {leg && (
+          <div key="near" class="ss-rig ss-near" style={rigStyle}>
             <SpriteAnim key="front" ch={SLEIGH} anim="front" since={0} still class="ss-part" style={SLEIGH_BOX} />
             {moving && <SpriteAnim key="spray" ch={SLEIGH} anim="spray" since={0} still class="ss-part ss-spray" style={SLEIGH_BOX} />}
             <SpriteAnim key="traces" ch={REINS} anim="traces" since={0} still class="ss-part" style={REINS_BOX} />
@@ -331,7 +334,9 @@ export const SANTA_UI = {
       kit: "ultimate",
       lineAt: R.boardAt,
       // (Short enough for the dock's one line beside his name on a phone: "His riders get off on new squares." was cut at 390 px.)
-      dock: (m) => (m.empty ? "Nobody rode." : "They moved."),
+      // (Only once it's true: from the first rider's landing, or with nobody aboard once the sleigh has gone. Before, it said "They
+      // moved." as he dropped into the seat. The director's second browser check, Dec 19. No clock given: the line itself.)
+      dock: (m, t) => (m.empty ? (t === undefined || t >= R.goneAt ? "Nobody rode." : null) : t === undefined || t >= R.dropAt[0] + R.dropMs ? "They moved." : null),
       own: (boss) => !!boss.powers?.ride && boss.powers.ride.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "sleigh"),
       view: sleighMoment,
     },

@@ -49,9 +49,14 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   behind the sleigh's near side (`ss-board`). His riders hop on one after another. A hop meets its seat with the rider
   standing on the rim (`seatInAir`, `RIG.sunk`), because a rider in the air is drawn over the near side that hides a seated
   rider's foot. The team gallops off the right edge and comes back in from the left a
-  row lower, and the riders drop off onto their new squares as the sleigh glides by, the leftmost square first. Then he is back
+  row lower, and the riders drop off onto their new squares as the sleigh glides by, the leftmost square first. A rider dropping
+  off is drawn between the rig's two halves (`ss-rig` with the far side, the seats and Santa, then `ss-near` with the near side,
+  the team and the reins, two boxes in one place under one animation), so it leaves its seat behind the near side and shows
+  again below the runners. A rider hopping on is over both. Then he is back
   in his spot and plays his move. The board under it shows the position before the ride, less each rider from the beat it hops,
-  plus each on its new square once it lands (`rideBoard`). The dock says "They moved." or "Nobody rode.", short enough for the
+  plus each on its new square once it lands (`rideBoard`). The dock says "They moved." from the first rider's landing, or
+  "Nobody rode." once an empty sleigh has gone, and nothing before that (`dock(m, t)` takes the moment's own clock from
+  `Boss.tsx`). Both are short enough for the
   dock's one line beside his name on a phone: at 320 px the dock is 160 px wide and leaves 98 px beside his name, measured in a
   browser on the PR ("His riders moved." needed 109).
 - **This sleigh is not the town's ride.** `components/rides/santas-sleigh.tsx` is the town's Santa's Sleigh, another drawing
