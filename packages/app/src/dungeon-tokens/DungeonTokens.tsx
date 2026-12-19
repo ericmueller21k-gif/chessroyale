@@ -36,6 +36,10 @@ export interface FightResult {
   n: number;
   /** The match ended with no result (the boss's refereed match, when the server couldn't referee a turn): nothing is won or lost. */
   none?: boolean;
+  /** With `none`: the fight never reached its battle (a refused join, a lost connection, backing out of its lobby or loading screen). */
+  unmet?: boolean;
+  /** With `none`: the fight was never made, and this is the host's line for why (the maze's note, as given). */
+  say?: string;
 }
 export interface TokenMazeProps {
   maze: MazeData;
@@ -47,6 +51,8 @@ export interface TokenMazeProps {
   onLeave: () => void;
   /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
   prize?: () => Promise<string | null>;
+  /** Every line `prize` can answer: the end card keeps room for the longest from its first frame, so the line's arrival moves nothing. */
+  prizeLines?: readonly string[];
 }
 
 /** The bosses' default transition (town/shops/intro.ts `startWipe`), fetched as the maze opens so a fight's wipe starts at once. */
@@ -130,10 +136,10 @@ const testSeed = (): number | undefined => {
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
   if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
-  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onLeave={props.onLeave} prize={props.prize} />;
+  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onLeave={props.onLeave} prize={props.prize} prizeLines={props.prizeLines} />;
 }
 
-export function TokenMaze({ maze, result, onFight, onLeave, prize }: TokenMazeProps) {
+export function TokenMaze({ maze, result, onFight, onLeave, prize, prizeLines }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
   const whole = useMemo(() => placeOf(maze), [maze]);
   const [run, setRunState] = useState<Run>(() => loadRun(whole, testSeed()));
@@ -288,7 +294,10 @@ export function TokenMaze({ maze, result, onFight, onLeave, prize }: TokenMazePr
       cam.current = { x: back.at.c, y: back.at.r };
       setRun(back);
       setStage("idle");
-      return setNote(`Your match with ${name} ended with no result, so nothing was lost. Walk up again when you're ready.`);
+      // (Still in the maze when the fight was never made: not on the way to one any more, for the music as the maze is left.)
+      toFight.current = false;
+      if (result.say) return setNote(result.say);
+      return setNote(`Your match with ${name} ${result.unmet ? "couldn't start" : "ended with no result"}, so nothing was lost. Walk up again when you're ready.`);
     }
     const had = runRef.current.tokens;
     const { run: next, over } = settle(runRef.current, P, result.won);
@@ -807,7 +816,18 @@ export function TokenMaze({ maze, result, onFight, onLeave, prize }: TokenMazePr
         <div class="dt-card" role="dialog" aria-label="The end of the dungeon">
           <h2>{boss && run.beaten.includes(boss.id) ? `You beat ${boss.name}!` : "You made it!"}</h2>
           <p>{boss && run.beaten.includes(boss.id) ? "You made it through the Holiday Dungeon." : "You reached the end of the dungeon."}</p>
-          {won && <p data-testid="dt-prize">{won}</p>}
+          {/* (Room for the longest line from the card's first frame: every line it can say lies under the one shown, unseen, so the
+              card is as tall before the server answers as after. Eric: "nothing shifts"; the review of #1560, S5.) */}
+          {boss && run.beaten.includes(boss.id) && prize && (
+            <p class="dt-prize">
+              {(prizeLines ?? []).map((l) => (
+                <span class="dt-prize-room" aria-hidden="true">
+                  {l}
+                </span>
+              ))}
+              <span data-testid="dt-prize">{won}</span>
+            </p>
+          )}
           <button type="button" class="dt-go" onClick={restart}>
             Start over
           </button>

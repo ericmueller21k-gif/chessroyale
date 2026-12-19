@@ -22,6 +22,15 @@ as the Hidden Boss's refereed fight is joined. The maze still only calls `onFigh
   token and your extra life.
 - **The end card says where the crate is**, from the server's own answer: won, held for a person to look at, or not won.
 
+After the full-lane review (the same day):
+
+- **A fight that isn't played costs nothing.** A refused join, a lost lobby, backing out before the battle and a limit's refusal
+  all put you back in the maze as a no-result match does. A resign once the battle is up is still a loss.
+- **A limit's refusal makes no fight.** A device fight there would win no crate and read as the server's fault. The maze says
+  why instead. This is my call for the director to change.
+- **The card's line fits the fight**: "You won" only on the run that won it, "still being saved" after a refereed win, the
+  device's line only after a device fight. The card keeps room for its longest line from the start.
+
 ## What it costs
 
-Two requests a fight at the most. Nothing runs in a frame, and nothing was changed in Cloudflare.
+Three requests a fight at the most. Nothing runs in a frame, and nothing was changed in Cloudflare.

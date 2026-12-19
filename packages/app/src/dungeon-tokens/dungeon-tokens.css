@@ -234,6 +234,16 @@
   color: var(--muted);
   line-height: 1.35;
 }
+/* The end card's line about the prize: every line it can say stacked in one cell, only the answer seen, so the card never grows. */
+.dt-card .dt-prize {
+  display: grid;
+}
+.dt-prize > * {
+  grid-area: 1 / 1;
+}
+.dt-prize-room {
+  visibility: hidden;
+}
 .dt-go {
   min-height: 44px;
   min-width: 140px;

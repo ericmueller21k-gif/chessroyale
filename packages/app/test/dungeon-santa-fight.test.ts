@@ -6,7 +6,7 @@ import { SANTA_MATCH, santaMatchSettings } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { bossIn, placeOf } from "../src/dungeon-tokens/rules.ts";
 import { bossOf, callOff, endWalk, newRun, settle, startMove, type Run } from "../src/dungeon-tokens/state.ts";
-import { SANTA_PRIZE_LINES, askSantaMatch, santaPrizeLine } from "../src/dungeon/holiday/santa-match-net.ts";
+import { SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, prizeLineFor, santaPrizeLine, santaPrizeNow } from "../src/dungeon/holiday/santa-match-net.ts";
 
 /**
  * Santa's refereed match started from the token maze (Eric, Dec 18: "Claus Crate as the prize, server-refereed match"; step 4 of his
@@ -38,6 +38,17 @@ describe("asking the server for his match", () => {
     });
     expect(await askSantaMatch()).toBeNull();
   });
+  it("says which of the account's two limits refused it: a match still on, or the day's matches used up", async () => {
+    // (Before: any refusal was a fight on the device. The server's two limits came with the review of #1542, S1.)
+    vi.stubGlobal("fetch", async () => answer(409, { message: "Your match against Santa is still going.", limit: "on" }));
+    expect(await askSantaMatch()).toEqual({ limit: "on" });
+    vi.stubGlobal("fetch", async () => answer(429, { message: "You can face Santa 20 times a day. Come back tomorrow.", limit: "day" }));
+    expect(await askSantaMatch()).toEqual({ limit: "day" });
+    for (const line of Object.values(SANTA_REFUSED_LINES)) {
+      expect(line).toMatch(/^[A-Z].*\.$/);
+      expect(line).not.toMatch(/[—–;:!]/);
+    }
+  });
   it("his boss in the maze is the one the server's match is against, at the same strength", () => {
     expect(bossOf(SANTA)).toBe(SANTA_MATCH.boss);
     expect(SANTA.maia).toBe(SANTA_MATCH.maia);
@@ -46,23 +57,34 @@ describe("asking the server for his match", () => {
 });
 
 describe("the end card's line about the Claus Crate", () => {
-  it("says where the server has it: won, held for a look, or not won by this match", async () => {
-    for (const prize of ["granted", "held", "open"] as const) {
-      const calls: [string, string | undefined][] = [];
-      vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => (calls.push([path, init?.method]), answer(200, { prize })));
-      expect(await santaPrizeLine()).toBe(SANTA_PRIZE_LINES[prize]);
-      expect(calls).toEqual([["/api/dungeon/santa", undefined]]);
-    }
-  });
-  it("says nothing when the server can't be asked or answers something else", async () => {
+  const refereed = { refereed: true, had: false };
+  it("asks the server where it is, and says nothing when the server can't be asked or answers something else", async () => {
+    const calls: [string, string | undefined][] = [];
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => (calls.push([path, init?.method]), answer(200, { prize: "held" })));
+    expect(await santaPrizeNow()).toBe("held");
+    expect(await santaPrizeLine(refereed)).toBe(SANTA_PRIZE_LINES.held);
+    expect(calls).toEqual([["/api/dungeon/santa", undefined], ["/api/dungeon/santa", undefined]]);
     vi.stubGlobal("fetch", async () => answer(200, { prize: "soon" }));
-    expect(await santaPrizeLine()).toBeNull();
+    expect(await santaPrizeLine(refereed)).toBeNull();
     vi.stubGlobal("fetch", async () => answer(500, {}));
-    expect(await santaPrizeLine()).toBeNull();
+    expect(await santaPrizeLine(refereed)).toBeNull();
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("offline");
     });
-    expect(await santaPrizeLine()).toBeNull();
+    expect(await santaPrizeLine(refereed)).toBeNull();
+  });
+  it("says You won only on the run that won it, and that the server couldn't referee only after a fight on the device", () => {
+    // (Before: "granted" read "You won the Claus Crate" after every later win, and "open" blamed the server while a refereed win's
+    // save was still on its way. The review of #1560, N1.)
+    expect(prizeLineFor("granted", { refereed: true, had: false })).toBe(SANTA_PRIZE_LINES.won);
+    expect(prizeLineFor("granted", { refereed: true, had: true })).toBe(SANTA_PRIZE_LINES.had);
+    expect(prizeLineFor("granted", { refereed: false, had: true })).toBe(SANTA_PRIZE_LINES.had);
+    // (Not known whether the account had it, or a device win with the crate given meanwhile: no claim that this run won it.)
+    expect(prizeLineFor("granted", { refereed: true, had: null })).toBe(SANTA_PRIZE_LINES.have);
+    expect(prizeLineFor("granted", { refereed: false, had: false })).toBe(SANTA_PRIZE_LINES.have);
+    expect(prizeLineFor("open", { refereed: true, had: false })).toBe(SANTA_PRIZE_LINES.saving);
+    expect(prizeLineFor("open", { refereed: false, had: false })).toBe(SANTA_PRIZE_LINES.device);
+    for (const f of [refereed, { refereed: false, had: null }]) expect(prizeLineFor("held", f)).toBe(SANTA_PRIZE_LINES.held);
   });
   it("each line is a whole sentence or two in plain words (docs/rules/writing.md)", () => {
     for (const line of Object.values(SANTA_PRIZE_LINES)) {
@@ -96,24 +118,46 @@ describe("a match that ends with no result", () => {
 describe("the wiring", () => {
   const app = read("App.tsx");
   const screen = read("dungeon-tokens/DungeonTokens.tsx");
+  const css = read("dungeon-tokens/dungeon-tokens.css");
   it("the host asks the server only for the maze's boss, and falls back to a fight on the device", () => {
-    expect(app).toMatch(/const seat = ask\.minion\.boss && ask\.bossId === SANTA_MATCH\.boss \? await askSantaMatch\(\) : null;/);
-    expect(app).toMatch(/if \(seat\) await santaFight\(seat\);\n\s+else await startSolo\("raid", \{ dungeon: ask \}\);/);
+    expect(app).toMatch(/const santa = !!ask\.minion\.boss && ask\.bossId === SANTA_MATCH\.boss;/);
+    expect(app).toMatch(/const \[seat, prize\] = santa \? await Promise\.all\(\[askSantaMatch\(\), santaPrizeNow\(\)\]\) : \[null, null\];/);
+    expect(app).toMatch(/\} else await startSolo\("raid", \{ dungeon: ask \}\);/);
     expect(app.match(/askSantaMatch\(/g)).toHaveLength(1);
   });
-  it("his match is joined as a party battle with the server's own settings, and the wipe waits for the battle", () => {
+  it("a limit's refusal makes no fight: back in the maze with the reason and nothing lost", () => {
+    expect(app).toMatch(/if \(seat && "limit" in seat\) return backToDungeon\(\{ won: false, none: true, say: SANTA_REFUSED_LINES\[seat\.limit\] \}\);/);
+    expect(screen).toMatch(/if \(result\.say\) return setNote\(result\.say\);/);
+  });
+  it("his match is joined as a party battle with the server's own settings, and the wipe waits for the battle or the refusal", () => {
     expect(app).toMatch(/joinLobby\(seat\.lobby, \{ party: \{ pass: seat\.pass, seat: seat\.seat, boss: SANTA_MATCH\.boss, difficulty: "normal", santa: true \} \}\)/);
     expect(app).toMatch(/: opts\.party\?\.santa\n\s+\? \{ \.\.\.DEFAULT_SETTINGS, \.\.\.santaMatchSettings\(\) \}/);
-    expect(app).toMatch(/while \(m\.phase\.kind !== "boss" && m\.phase\.kind !== "results" && Date\.now\(\) - t0 < SANTA_JOIN_WAIT_MS\)/);
+    // (Before: the wait ran its whole 12 s on a refused join. The review of #1560, N4.)
+    expect(app).toMatch(/const off = \(\) => !!m\.error \|\| !!m\.gone;/);
+    expect(app).toMatch(/while \(m\.phase\.kind !== "boss" && m\.phase\.kind !== "results" && !off\(\) && Date\.now\(\) - t0 < SANTA_JOIN_WAIT_MS\)/);
+    expect(app).toMatch(/if \(!off\(\)\) return true;[\s\S]{0,160}backToDungeon\(\{ won: false, none: true, unmet: true \}\);\n\s+return false;/);
   });
   it("a match with no result goes back to the maze as one, never as a loss", () => {
     expect(app).toMatch(/const none = match\?\.phase\.kind === "results" && !!match\.phase\.noResult;/);
-    expect(app).toMatch(/setDungeonResult\(\(old\) => \(\{ won: won && !none, n: \(old\?\.n \?\? 0\) \+ 1, \.\.\.\(none \? \{ none: true \} : \{\}\) \}\)\);/);
+    expect(app).toMatch(/setDungeonResult\(\(old\) => \(\{ won: r\.won && !r\.none, n: \(old\?\.n \?\? 0\) \+ 1, \.\.\.\(r\.none \? \{ none: true \} : \{\}\)/);
     expect(screen).toMatch(/if \(result\.none\) \{[^}]*const back = callOff\(runRef\.current\);/);
   });
-  it("the end card asks for the crate's line once, when the run ends on his defeat", () => {
-    expect(app).toMatch(/prize=\{santaPrizeLine\}/);
+  it("a fight that never reached its battle costs nothing: left from its lobby or loading screen, refused, or gone", () => {
+    // (Before: all of these went back as a loss and cost a life. The review of #1560, S4. A resign once the battle is up is a loss.)
+    expect(app).toMatch(/const unmet = \(m: AnyMatch \| null\): boolean => m instanceof NetMatch && \(m\.phase\.kind === "lobby" \|\| m\.phase\.kind === "loading"\);/);
+    expect(app).toMatch(/const never = unmet\(match\);[\s\S]{0,400}backToDungeon\(\{ won, none: none \|\| never, unmet: never \}\);/);
+    expect(app).toMatch(/if \(dungeonReturn\.current\) \{\n\s+setCurrentMatch\(null\);\n\s+return backToDungeon\(unmet\(m\) \? \{ won: false, none: true, unmet: true \} : \{ won: false \}\);/);
+    expect(screen).toMatch(/result\.unmet \? "couldn't start" : "ended with no result"/);
+  });
+  it("the end card asks for the crate's line once, when the run ends on his defeat, and keeps room for it from its first frame", () => {
+    expect(app).toMatch(/prize=\{\(\) => santaPrizeLine\(santaFought\.current\)\}\n\s+prizeLines=\{PRIZE_LINES\}/);
+    expect(app).toMatch(/const PRIZE_LINES: readonly string\[\] = Object\.values\(SANTA_PRIZE_LINES\);/);
     expect(screen).toMatch(/if \(stage !== "done" \|\| !boss \|\| !run\.beaten\.includes\(boss\.id\) \|\| !prize \|\| asked\.current\) return;/);
-    expect(screen).toMatch(/\{won && <p data-testid="dt-prize">\{won\}<\/p>\}/);
+    // (Before: the line's paragraph was added when the answer came, and the card grew. The review of #1560, S5. Every line the card
+    // can say lies in one grid cell, unseen, under the answer, so the card is as tall before the answer as after.)
+    expect(screen).not.toMatch(/\{won && <p/);
+    expect(screen).toMatch(/\(prizeLines \?\? \[\]\)\.map\(\(l\) => \(\n\s+<span class="dt-prize-room" aria-hidden="true">/);
+    expect(screen).toMatch(/<span data-testid="dt-prize">\{won\}<\/span>/);
+    expect(css).toMatch(/\.dt-card \.dt-prize \{\n\s+display: grid;\n\}\n\.dt-prize > \* \{\n\s+grid-area: 1 \/ 1;\n\}\n\.dt-prize-room \{\n\s+visibility: hidden;\n\}/);
   });
 });

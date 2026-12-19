@@ -85,8 +85,10 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   makes that fight the server's refereed match when the server answers with one, and a boss battle on the device otherwise
   ([santa-match.md](santa-match.md), "The token maze starts it"). Beating him
   ends the run where you stand (`land`: done on the goal or with the boss beaten); a loss costs what a minion's does; a match the
-  server ends with no result (`FightResult.none`) calls the meeting off with nothing spent (`callOff`). The end card then says
-  where the Claus Crate is (`TokenMazeProps.prize`, asked once; `data-testid` "dt-prize"). Neither map
+  server ends with no result, a fight that never reached its battle (`unmet`) and one the host never made (`say`, its reason)
+  all come back as `FightResult.none` and call the meeting off with nothing spent (`callOff`). The end card then says
+  where the Claus Crate is (`TokenMazeProps.prize`, asked once; `data-testid` "dt-prize") in room kept for it from the card's
+  first frame (`prizeLines`). Neither map
   shows him and his sight isn't marked until he's beaten. The goal tile behind him is the door: nobody reaches it while he stands.
   What it costs: two small baked pictures, loaded once with the stretch (`scripts/bake-dungeon-santa.ts`: `santa-maze.png`, his
   figure's rows idle, draw and speak; `santa-swirl.png`, eight frames of one stream, drawn once a hand as two of the engine's labels,
