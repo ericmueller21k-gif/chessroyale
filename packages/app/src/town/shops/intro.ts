@@ -704,7 +704,9 @@ function buildDark(m: typeof import("./hollow-intro-art.ts")): DarkArt {
 }
 
 /** Plays a cue's sound, if the boss has one for it (none: silent). */
-export function playCue(intro: LoadedIntro, cue: string): void {
+/** What the default wipe reads of an intro (its home, for tests, and its cues): a minion's fight in the token maze has no intro of its own. */
+export type WipeIntro = { home: string; def: Pick<BossIntro, "cues"> };
+export function playCue(intro: WipeIntro, cue: string): void {
   const s = intro.def.cues[cue];
   if (s) play(s as SoundName);
 }
@@ -997,7 +999,7 @@ export function startStorm(intro: LoadedIntro): Storm {
  * black off over `wipeOutMs`. A canvas over the whole page, outside the town's tree, taking every tap (as the storm's). Its phase is
  * on the element (`data-phase`: "flash", "in", "covered", "out"; `data-covered="1"` once it covers the screen) for tests.
  */
-export function startWipe(intro: LoadedIntro): Storm {
+export function startWipe(intro: WipeIntro): Storm {
   const F = CHALLENGE_FEEL;
   const cv = document.createElement("canvas");
   cv.className = "boss-wipe";

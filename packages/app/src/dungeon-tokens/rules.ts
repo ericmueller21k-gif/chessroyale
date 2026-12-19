@@ -40,10 +40,12 @@ export interface MinionDef {
   across: readonly number[];
   /** Its strength in the fight: the Maia rating its moves are picked at. */
   maia: number;
-  /** Its kind's roster id (Duet's minions, PR #1513): its sheet (world.ts `MINION_SHEETS`; none there: the elf's), and its boss once those land. */
+  /** Its kind's roster id (docs/areas/dungeon-minions.md): its sheet (world.ts `MINION_SHEETS`; none there: the elf's) and the boss its fight is played against (state.ts `bossOf`). */
   sheet?: string;
   /** A side boss off the way to the goal (the golden present's guard). */
   side?: boolean;
+  /** Its fight's own music (a key in themes.json: Santa's `santa`); none, the maze's (`MazeData.music`), carried on from the maze. */
+  theme?: string;
 }
 export interface Minion extends MinionDef, Tile {}
 
@@ -54,6 +56,8 @@ export interface Minion extends MinionDef, Tile {}
  */
 export interface MazeData {
   id: string;
+  /** Its walking music (a key in themes.json), looping while it's up and on through its minions' fights. */
+  music: string;
   rows: readonly string[];
   minions: Readonly<Record<string, MinionDef>>;
 }
