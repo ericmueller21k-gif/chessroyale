@@ -85,6 +85,8 @@ export interface Phase2SearchRequest {
   id: string;
   fen: string;
   boss?: true;
+  /** A refereed match's search (lobby.ts, Santa's match: his move, or a turn's scores): on its own row of the day, never refused. */
+  referee?: true;
   again?: true;
   fair?: true;
   /** His phase 2 move: the engine server's nodes per group at his strength (hisStrength). Missing: RECLUSE_ONLINE.groupNodes. */

@@ -78,7 +78,7 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   position as it is. The thrown piece's animation is timed once, at its first draw (`Thrown`): the boss screen redraws every
   frame, and a delay worked out again each time would restart the lob (`e2e/santa.spec.ts` reads the delay every frame).
 - **Nothing starts his match yet.** The maze will, at its exit, through its own call (the director, Dec 18: the server referees his
-  match and grants the Claus Crate). Until then an admin's test link meets him: `?boss=santa` on Boss alone (`chosenBoss`).
+  match and grants the Claus Crate; the server's half is built, [santa-match.md](santa-match.md)). Until then an admin's test link meets him: `?boss=santa` on Boss alone (`chosenBoss`).
 - **His look** (Eric's still, Dec 18): huge and round in his red suit, a wide black belt whose gold buckle bears a plain black
   crown (only the crown's top, short and wide), green mittens, his bag over his shoulder, three-quarters toward our right.
 - **His voice** (Eric, Dec 19: "the theme for him is kind of dark ... prepares you for more of like a serious fight"): cold,
@@ -184,5 +184,6 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
 - The ride in his server-refereed match: the server needs its own step for it (today the host's pick is applied, as with
   Big Boy's bounce). The band is the number to tune once he has been played.
 - A line of his for the refused capture and one for the naughty pawn falling: drafts go to Eric; the dock's line is the hint today.
-- His sounds, his entrance in the maze (the thuds, the trees, the snow), and his server-refereed match with the Claus Crate.
+- His sounds, his entrance in the maze (the thuds, the trees, the snow), and the screen for his server-refereed match
+  ([santa-match.md](santa-match.md), "Open").
 - His lines are drafts for Eric, the scene's fourth question and fourth verdict among them.
