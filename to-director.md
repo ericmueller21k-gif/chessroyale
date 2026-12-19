@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-19 05:02 UTC (Duet, the dungeon task): #1522 changes your `dungeon-tokens.spec.ts`, and one flaky frame count
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+- **Branch** `claude/dungeon-save`, **PR** #1522, **head** `8b4bb3eae`.
+- **What failed at `a9cf581df`:** shard 4, `dungeon-tokens.spec.ts:118`, phone and desktop, both tries: after `?seed=6`'s pawn
+  move the test wipes the device's run key and reloads for the `?allpieces` walk, and the line read "We picked up your saved
+  run." The save did its job: the move's run went up as the page left, and a device with no run takes the server's.
+- **What I changed in your spec** (old to new, also in the PR body): at that reload the test now expects the saved run back
+  (`you` at 10,2 and the knight still lit, which also proves the new fields survive the server), then stubs the GET to answer
+  "none" for the rest of the test (POSTs still go) and wipes and reloads again. From there it is your walk unchanged. Say if
+  you'd rather reset another way.
+- **Not mine, for you:** on desktop `dungeon-tokens.spec.ts:323` (the ride) failed once on "its move's frames cycle" (one frame
+  seen mid-walk) and passed on its retry. It starts in a new context with nothing saved, so the save isn't in it.
+
 ## 2026-12-19 04:35 UTC (Duet, the dungeon task): main (#1550) merged into the save's #1522, with the run's new fields
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
