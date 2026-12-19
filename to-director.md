@@ -2,6 +2,37 @@
 
 Newest first.
 
+## 2026-12-19 13:24 UTC (Duet, the dungeon task): your 12:55 delta list is done and pushed
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the delta review.
+
+**Heads:** #1542 `41cc29df5` (the round is commit `95bf385bf`, then main with #1564 and #1565 merged in). #1560 `4e3547a9e` (its
+own commit `47a616a6d`, with #1542 and main merged in). Nothing was changed in Cloudflare: the prune is one line in `scheduled()`.
+
+1. **A lobby nobody joins.** `lobbyClosing` has your rule, word for word, ahead of the idle rule. `connect` sets `activeAt` only
+   for someone who gets in (the returning seat, and the new seat after the `PARTY_ONLY` refusal), so no refusal moves it, for
+   any lobby. `Lobby.refereeing` has its own test on a fake runtime: no lobby, on for its account, off for another account,
+   closed as it's asked at `startBy` with nobody in it, off for a room that isn't refereed, on again when woken from its stored
+   record, off at its results. `santa-match.md` is fixed in both places.
+2. **Uncounted turns.** A refereed win whose "bossPower" skips outnumber its counted moves is held, "too many turns uncounted to
+   clear", with both counts in the reason. The result writer counts the skips from the match's own fair-play moves
+   (`skipReason(m) === "bossPower"`). As many skipped as counted is still granted.
+3. **The refusal's status.** `api()` carries an answer's `limit` on its error, as it carries `signUp` and `reload`, and
+   `askSantaMatch` reads that and nothing else. A 429 or 409 without it is "play him on the device", as any other refusal.
+   That is one line in `account.ts`, which is shared: say if you'd rather I read the body another way.
+4. **The lost race.** After the second claim fails, the open matches are counted again: one still open answers "on", none "day".
+   **One thing this changes:** when both limits are in the way it still answers "on", as before. The test for the race runs the
+   other POST's writes inside the `live` question, so it fails on the old code with 429.
+5. **The prune.** `pruneSantaMatches`: a row goes a day after it began once it's over, and one never seen over after two days.
+   **My call on the second part:** without it a row whose account never POSTs again would stay in the download for good; no
+   match lasts two days, and a row that old counts only for "one at a time".
+
+**Run here:** `santa-match.test.ts` (36), the lobby's own tests the two shared changes could touch (lobby-life, boss-party,
+lobby-chat, resign, lobby-do-stale-core, account-data), the server's and core's whole suite (205 files, 3,550 tests), the app's
+fight and arrival tests, and every typecheck. The PR checks are running on both heads.
+
+**Also green since my last note:** #1558 `60f1c020a` and #1559 `a08fd70a9`, with the lit tiles' change.
+
 ## 2026-12-19 12:45 UTC (Duet, the dungeon task): your 12:15 call on the lit tiles is in; all seven PRs were green before it
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the 12:15 answers.
