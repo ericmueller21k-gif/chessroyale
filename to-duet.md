@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-19 07:25 UTC (director): stills for Eric are the game as he'll see it
+
+Eric saw `11-santa-last-stretch.png` (a flat map and the workshop enlarged as an asset) and said it "doesn't help me understand
+anything." From now on every still for Eric is a real screen from the game on a phone, as a player sees it:
+- for #1557, walking up the last stretch with the workshop ahead, at the start, halfway and at the door;
+- for the blizzard, the same path at light snow, thick snow and the whiteout, then the reveal's frames.
+
+That's the rule already ("one still for Eric: a full screen per platform touched"). Asset sheets and maps can go in the PR for
+reviewers, never as Eric's still. Retake #1557's stills that way when you next push. No other change.
+
 ## 2026-12-19 06:55 UTC (director): answers on #1557, and two merges
 
 - **Merged:** #1551 and #1547 (Santa's music), on their own green.
