@@ -1,7 +1,6 @@
 import { BIRDIE_BEATS, bannerLeadMs, birdieLeadMs, pieceAt, powerFxMs, trainReaches, withPiece, withoutPiece } from "@chessroyale/chess";
 import { BIRDIE_CINEMATIC, BIRDIE_SIGN } from "@chessroyale/core";
-import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { BIRDIE_CROSSING, BIRDIE_SMASH, BIRDIE_TRAIN } from "../characters/effects/birdie.ts";
 import { birdieClearLine } from "../characters/birdie-lines.ts";
 import { noteArmor, resetBirdie } from "../characters/birdie-state.ts";
@@ -12,6 +11,7 @@ import { CRITICAL } from "../speech.tsx";
 import { onResetBeats } from "./boss-figure.ts";
 import { BirdieFall, prewarmBirdieFall } from "./BirdieFall.tsx";
 import { BoardEffects, SpriteAnim, prewarm, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
+import { Timed, useStartDelay } from "./Timed.tsx";
 import { InPlace, PIECE_WORD, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
 
 /**
@@ -174,21 +174,6 @@ export function ridePieces(fen: string, crowd: "w" | "b", ride: { square: string
 const COLOUR = { w: "white", b: "black" } as const;
 
 /**
- * An element whose CSS animation starts at `at` (Date.now's clock): its delay is `at` less the moment the element was first drawn, kept
- * from then on. His layer is drawn again every frame, and a delay set anew from each frame's `now` retimes the running animation (Nov 23,
- * measured: the train crossed in half its time, in jumps twice as big, then stood off the board; the pieces stepped aside as fast). A copy
- * drawn anew (a screen rebuilt) takes its own first moment.
- */
-function Timed({ tag: Tag, at, style, children, ...rest }: { tag: "span" | "piece"; at: number; style: Record<string, string>; class: string; children?: ComponentChildren; "data-turn"?: number; "data-square"?: string }) {
-  const [drawn] = useState(Date.now);
-  return (
-    <Tag {...rest} style={{ ...style, animationDelay: `${at - drawn}ms` }}>
-      {children}
-    </Tag>
-  );
-}
-
-/**
  * The warned piece picked up on its board now (`board`, the drawn board's `.hb-board`): dragged (its element `dragging`), or tapped to
  * select it (the board's selected square is its square: the same place, the board placing both with one function).
  */
@@ -211,7 +196,7 @@ function heldOn(board: Element, square: string): boolean {
  * (selected or dragged) it's hidden (`data-held`), back blinking once it's set down; it never takes a tap (the piece under it does).
  */
 function WarnSign({ square, orientation, at }: { square: string; orientation: Orientation; at: number }) {
-  const [drawn] = useState(Date.now);
+  const delay = useStartDelay(at);
   const ref = useRef<HTMLSpanElement>(null);
   const c = drawnAt(square, orientation);
   // (Its board's taps don't draw this layer again: it watches its board's pieces and squares, and is set before the frame is painted.)
@@ -226,7 +211,7 @@ function WarnSign({ square, orientation, at }: { square: string; orientation: Or
     return () => watch.disconnect();
   }, [square]);
   return (
-    <span ref={ref} class="bd-sign" data-square={square} style={{ "--sq-x": String(c.col), "--sq-y": String(c.row), animationDuration: `${BIRDIE_SIGN.blinkMs}ms`, animationDelay: `${at ? at - drawn : 0}ms` }}>
+    <span ref={ref} class="bd-sign" data-square={square} style={{ "--sq-x": String(c.col), "--sq-y": String(c.row), animationDuration: `${BIRDIE_SIGN.blinkMs}ms`, animationDelay: `${at ? delay : 0}ms` }}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <path class="bd-sign-face" d={SIGN} />
         <path class="bd-sign-mark" d={BANG} />

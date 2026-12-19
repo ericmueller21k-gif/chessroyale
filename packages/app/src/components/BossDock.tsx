@@ -25,6 +25,7 @@ import { diceRow } from "./DiceBlock.tsx";
 import { itemRows, type ItemRow } from "./TowerItemChip.tsx";
 import { TowerItemIcon } from "./TowerItemIcon.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
+import { useStartDelay } from "./Timed.tsx";
 
 /**
  * Boss battle: everything below the board, the same on every screen (your move,
@@ -308,11 +309,13 @@ export const YourPawn = memo(function YourPawn({ look, side, hopAt, seat, childr
   const [phase] = useState(() => Date.now() % BOB_MS);
   const age = Date.now() - hopAt;
   const hop = hopAt > 0 && age < HOP_MS;
+  // (Its hop from when the move went in, kept from the pawn's first drawing of it: a delay set anew at each drawing would retime it.)
+  const hopDelay = useStartDelay(hopAt);
   return (
     <div class="you-pawn" aria-hidden={children ? undefined : "true"} style={seat !== undefined ? { "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] } : undefined}>
       {seat !== undefined && <span class="pt-disc" aria-hidden="true" />}
       <span class="you-pawn-bob" aria-hidden="true" style={{ animationDelay: `-${phase}ms` }}>
-        <span key={hop ? hopAt : 0} class={`you-pawn-hop${hop ? " hop" : ""}`} style={hop ? { animationDelay: `-${age}ms` } : undefined}>
+        <span key={hop ? hopAt : 0} class={`you-pawn-hop${hop ? " hop" : ""}`} style={hop ? { animationDelay: `${hopDelay}ms` } : undefined}>
           <Avatar look={look} side={side} live />
         </span>
       </span>
@@ -562,7 +565,7 @@ export function DockClock({ match, boss, run, gagAt }: { match: GameView; boss: 
  */
 function ClockPlus({ inc, since, anchor }: { inc: number; since: number; anchor: { current: HTMLElement | null } }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [delay] = useState(() => Math.min(0, since - Date.now()));
+  const delay = Math.min(0, useStartDelay(since));
   useLayoutEffect(() => {
     const place = () => {
       const el = ref.current;

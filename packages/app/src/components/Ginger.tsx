@@ -9,6 +9,7 @@ import { onResetBeats } from "./boss-figure.ts";
 import { BossEffect, SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { squareXY } from "./GodKing.tsx";
 import { Flight, PIECE_WORD, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { Timed } from "./Timed.tsx";
 
 /**
  * Ginger's powers on screen: the freeze (his cast, the ice bolt to the piece, the ice forming on it and shimmering
@@ -51,7 +52,7 @@ function freezeMoment({ boss, moment, t, orientation, banner, cast }: MomentProp
       {banner("FREEZE!", piece ? `Your ${PIECE_WORD[piece.type]} is frozen` : undefined, "cold", FREEZE.boltAt)}
       {cast("freeze", FREEZE.boltAt)}
       {moment.square && t >= FREEZE.boltAt && t < FREEZE.iceAt && <Flight name="iceBolt" square={moment.square} orientation={orientation} since={moment.at + FREEZE.boltAt} ms={FREEZE.iceAt - FREEZE.boltAt} aim />}
-      {moment.square && t >= FREEZE.iceAt - 60 && t < FREEZE.iceAt + 900 && <span class="pw-frost" style={{ ...onSquare(moment.square, orientation), animationDelay: `${FREEZE.iceAt - 60 - t}ms` }} />}
+      {moment.square && t >= FREEZE.iceAt - 60 && t < FREEZE.iceAt + 900 && <Timed class="pw-frost" at={moment.at + FREEZE.iceAt - 60} style={onSquare(moment.square, orientation)} />}
     </div>
   );
 }
