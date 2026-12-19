@@ -33,7 +33,7 @@ async function fillWithin(page: Page, view: string) {
   expect(f.tested, `${view}: of it alpha-tested (screens)`).toBeLessThan(1.25);
 }
 
-test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
+test("the token maze: a token's tiles glow, a tap walks you there, the pawn's two-step and staying picked, the big map, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/dungeon-tokens");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
@@ -69,9 +69,9 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   expect(ys[1]! - ys[0]!, "the far rows' spacing (px)").toBeGreaterThanOrEqual(10);
   await fillWithin(page, "the queen picked");
   await page.locator('[data-piece="queen"]').click();
-  // A pawn steps up or sideways, never down: in the corridor, only up.
+  // A pawn steps up or sideways, never down: in the corridor, only up, and two tiles, since nothing has moved yet (Dec 19).
   await page.locator('[data-piece="pawn"]').click();
-  expect(key((await state(page)).glow)).toEqual(["10,2"]);
+  expect(key((await state(page)).glow)).toEqual(["10,2", "10,3"]);
   await page.locator('[data-piece="pawn"]').click();
 
   const map = () => page.evaluate(() => (window as any).__dungeonMap() as { paints: number; tiles: number });
@@ -90,8 +90,55 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
 
   // (The camera is locked close: a phone sees about four tiles to each side, so the room is crossed in two slides.)
   await move(page, "rook", 14, 6);
+  // The pawn's two-step (Eric, Dec 19): the rook just moved east, so the pawn goes one tile east, (16, 6) out of reach, and two the
+  // up and west ((14, 8) is woods).
+  await page.locator('[data-piece="pawn"]').click();
+  expect((await state(page)).last).toBe("E");
+  expect(key((await state(page)).glow)).toEqual(["12,6", "13,6", "14,7", "15,6"]);
+  await page.locator('[data-piece="pawn"]').click();
+  // The pawn stays picked after its move, its new tiles glowing at once: a tap on one moves it again with no tap on the token.
+  await page.locator('[data-piece="pawn"]').click();
+  await page.waitForTimeout(300);
+  const first = await page.evaluate(() => (window as any).__dungeonTile(15, 6));
+  await page.mouse.click(first.x, first.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 15, r: 6 });
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  await expect(page.locator('[data-piece="pawn"]')).toHaveAttribute("aria-pressed", "true");
+  expect(key((await state(page)).glow)).toEqual(["13,6", "14,6", "15,7", "16,6"]);
+  await page.waitForTimeout(300);
+  const next = await page.evaluate(() => (window as any).__dungeonTile(16, 6));
+  await page.mouse.click(next.x, next.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 16, r: 6 });
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  await page.locator('[data-piece="pawn"]').click();
   await move(page, "rook", 17, 6);
   expect((await state(page)).you).toEqual({ c: 17, r: 6 });
+
+  // The big map (Eric, Dec 19): a tap on the minimap opens the whole maze over the screen, drawn once, with your trail. The minimap keeps
+  // its place. Nothing under the map takes a tap; a tap anywhere closes it.
+  const mini = page.getByRole("button", { name: "Open the map" });
+  const miniBox = await mini.boundingBox();
+  // (The trail: the start, the corridor, the room's tiles walked to (17, 6).)
+  expect((await state(page)).trail).toBe(13);
+  await mini.click();
+  const big = page.getByRole("dialog", { name: "Map of the maze" });
+  await expect(big).toBeVisible();
+  const vh = page.viewportSize()!.height;
+  const mapBox = (await page.getByTestId("dt-bigmap").boundingBox())!;
+  expect(mapBox.x >= 0 && mapBox.y >= 0 && mapBox.x + mapBox.width <= vw && mapBox.y + mapBox.height <= vh, JSON.stringify(mapBox)).toBe(true);
+  const close = (await big.getByRole("button", { name: "Close" }).boundingBox())!;
+  expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", /^\d+$/);
+  const draws = await page.getByTestId("dt-bigmap").getAttribute("data-draws");
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", draws!);
+  // (A tap where the rook's token is lands on the map, which closes, and picks nothing.)
+  const rookBox = (await page.locator('[data-piece="rook"]').boundingBox())!;
+  await page.mouse.click(rookBox.x + rookBox.width / 2, rookBox.y + rookBox.height / 2);
+  await expect(big).toBeHidden();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  expect(await mini.boundingBox()).toEqual(miniBox);
 
   // The queen sent up to (17, 10) walks into Jingle's line (he looks south from (17, 12)): it stops on the first tile, (17, 9).
   await move(page, "queen", 17, 10);
