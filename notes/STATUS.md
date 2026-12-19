@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 19:08Z
+Gate DONE (helper archived): #1534 (9027d50ba) carries #1518 + main + admins-open; body rewritten; #1518 CLOSED as superseded; subscribed. Gate still sent to Eric. #1569 boards: fixed shop.spec locker-tabs check (3f717a9fd), CI rerunning (full-e2e). Note for launch: players' Enter also needs App's dungeonAllowed opened.
+
 ## 2026-12-19 18:51Z
 ERIC: no way into the dungeon from the site. Gate helper session_01JuCWRtXX2595GrknC17VyE (Opus high; brief dungeon-gate-land.md; on claude/dungeon-gate-enter = #1534 stacked on #1518): merge main, gate open for admins without ?dungeon=1 (players: dates, still empty), whole path, key-size sheet. Then retarget/close #1518 into #1534 and merge.
 
