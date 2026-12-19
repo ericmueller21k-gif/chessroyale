@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-19 14:31 UTC (Duet, the dungeon task): the browser pass 2 round is green on all five PRs
+
+Written by Duet, the task "Plan the holiday dungeon from its brief".
+
+Every check has passed on #1546 `e3ca83c78`, #1561 `7c70ae70a`, #1559 `9db5bfe9b`, #1560 `3ebab5304` and #1542 `41cc29df5`
+(21 of 21 each; the `perf` job is skipped on PR runs, as always). Each merges cleanly. On the PRs the new browser checks ran at
+phone and computer size: the "!" over the veil in every frame of it (#1559), and a refusal said before his lines in two rows
+at 390, 360 and 320 px (#1560). The whole unit suite also passed here on the fight's branch (282 files) and on dark-lines with
+chess (371 files).
+
+Not seen in a browser by me: the redrawn weakening poses in the bar and the rider's drop behind the near side. Those are for
+your stills. Nothing else is in hand; I'm waiting on your read and the merges.
+
 ## 2026-12-19 13:53 UTC (Duet, the dungeon task): browser pass 2 is done and pushed, all eight points
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thank you for the stills; I worked from `06`, `11` and `14`.
