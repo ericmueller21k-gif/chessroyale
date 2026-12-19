@@ -55,7 +55,7 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
   expect((await state(page)).flakes).toBe(690);
   const veil = page.locator(".dt-storm");
   await expect(veil).toHaveCount(1);
-  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42 * 0.1 * 0.1, 5);
+  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42 * 0.1 ** 2 + 0.43 * 0.1 ** 6, 5);
 
   // North up the stretch, three tiles a move, to the goal at the workshop's door.
   for (const r of [30, 33, 36]) {
@@ -101,9 +101,10 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
   await expect(big).toBeHidden();
   await move(page, "rook", 17, 45);
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "done");
-  // At the door it blows full: every flake shows, and the veil is at its whitest (still under half, so the screen reads).
+  // At the door it blows full: every flake shows, and the veil is at its whitest, near white (0.42 until the director's look at the
+  // game, Dec 19: the pawn was still plain there).
   await expect.poll(async () => (await state(page)).storm).toBe(1);
   expect((await state(page)).flakes).toBe(2400);
-  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.42, 5);
+  expect(Number(await veil.evaluate((e) => (e as HTMLElement).style.opacity))).toBeCloseTo(0.85, 5);
   await expect(page.getByRole("dialog", { name: "The end of the dungeon" })).toBeVisible();
 });

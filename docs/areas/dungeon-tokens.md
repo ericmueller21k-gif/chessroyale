@@ -69,8 +69,10 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   written only when your row changes (`DungeonTokens.tsx` `blow`; a frame only compares the blow with the last one set):
   the engine's own snowfall, made once with the world at the storm's 2,400 flakes, of which the calm's 500 show until it blows
   (`Engine.snowShow`, one uniform; `TokenWorld.storm`); the engine's fog, drawn in round your pawn by the blow's square
-  (`setFog`: from 5 to 10 tiles out to -9 to 3.4, so at the end only the tiles next to you show and your pawn stands in mist); and a
-  white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone, up to 0.42). Nothing is made, built or
+  (`setFog`: from 5 to 10 tiles out to -9 to 2.2, so at the end only the tiles next to you show, nothing two tiles off is drawn
+  and your pawn stands in mist); and a white veil over the canvas, under everything you tap (`.dt-storm`, its opacity alone:
+  `rules.ts` `veilAt`, 0.42 of it by the blow's square and the rest, to 0.85 at the end, by its sixth power, so the last two rows
+  go near white). Nothing is made, built or
   measured for it while the maze is up, and trees past the nearer fog aren't drawn, so the storm draws less forest, not more. The
   place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's "!" and the
   snow drawn into his hands end it in the next step.
