@@ -145,6 +145,14 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  // The server's copy (server-save.ts): the run went up as the page left, so a device with no run picks it up where that move ended.
+  await expect(page.getByTestId("dt-line")).toHaveText("We picked up your saved run.");
+  expect(await state(page)).toMatchObject({ you: { c: 10, r: 2 }, roll: "knight" });
+  // A new run for the walk: from here the server answers that it holds none, as for a player who never saved (saves still go up).
+  await page.route(/\/api\/dungeon\/run\?/, (route) => (route.request().method() === "GET" ? route.fulfill({ json: { run: null, savedAt: null } }) : route.continue()));
+  await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.getByTestId("dt-line")).toHaveText("Tap a token to see where that piece can go.");
   await expect(page.getByRole("img", { name: "Extra life left" })).toBeVisible();
   // Every token is a thumb's size, 44 px or more, and the tray fits the screen.
