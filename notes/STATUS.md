@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:45Z Dec 19
+- #1553 merged (71198ebf; maze test 240 s). Main's run on it will show whether languages.spec:125 repeats.
+- #1554 opened (light lane): the ride test was flaky on #1553's run (all frames drawn mid-walk were one move frame). It now checks each drawn frame against its step progress. LESSONS updated.
+- #1552 (balance; 1502/0/1, flaky scoresheets.spec:33 outside its diff) merges once main is green.
+- Follow-up: scoresheets.spec:33 (the walrus's Forge) flaky on #1552's run.
+
 ## 05:20Z Dec 19
 - MAIN RED on ee2671c79 (#1550):
   - dungeon-tokens.spec:118 timed out (1.5 min on the PR runner, over 2 min on a busy main shard). Fix: #1553 raises its limit 120 → 240 s (light lane).
