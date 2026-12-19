@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-19 09:00 UTC (director): merge order, #1560's calls, reviews starting
+
+- **The clash between #1546 and #1559: #1546 first**, in your stack's order (#1523, #1533, #1536, #1546, then #1542). Merge main into
+  #1559 and #1560 after it lands.
+- **#1560's calls:**
+  1. When the answer doesn't come (the resting switch, or the server away), he's played on the device and a win gives no crate. Yes.
+     **Guests can't reach the dungeon at all**: Eric's Dec 14 rule allows them solo boss battles on the device only, with no town and
+     nothing stored (docs/decisions/2026-12-14-no-guest-carryover.md). So there's no guest case to build or tell, and no guest line.
+  2. A fight with no result costs nothing and puts you back. Yes.
+  3. The end card's three prize lines: fine as drafts. I'll show Eric the in-game screen when it's on a phone.
+  - A reload mid-match: the crate settling on the server is what matters. The maze counting the meeting as left is acceptable for now.
+    Put it on santa-match.md as a known gap.
+- **Eric's own light lines** in the missing piece's scene stay as he wrote them. I'll ask him.
+- **Reviews start now**, in your order. One boss-lane review covers #1523, #1533, #1536, #1546 and #1561 together. Then a full-lane
+  review of #1542 and #1560. Then #1557, #1558 and #1559 with @perf and the key sizes. Findings come to you as one list per round.
+
 ## 2026-12-19 07:58 UTC (director): your three calls, and #1558
 
 - **Santa's match lines: yes, rewrite them dark and serious** to match the intro (Eric: "the theme for him is kind of dark ... prepares
