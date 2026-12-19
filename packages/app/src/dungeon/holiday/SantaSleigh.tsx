@@ -26,7 +26,7 @@ import { BoardTurn } from "../../board-view.ts";
 import { SANTA } from "../../characters/santa.ts";
 import { BossMoment, SpriteAnim, artSteps, prewarmSprite } from "../../components/BossEffect.tsx";
 import { squareXY } from "../../components/GodKing.tsx";
-import type { BossUi, Moment, MomentProps } from "../../components/PowerParts.tsx";
+import type { BossUi, Moment, MomentProps, ShownBoard } from "../../components/PowerParts.tsx";
 import type { BossView } from "../../game.ts";
 import { HatArt } from "./SantaHats.tsx";
 import { TEAM } from "./santa-reindeer.ts";
@@ -168,12 +168,20 @@ const rideOf = (moments: readonly Moment[], now: number) => {
   return m && now >= m.at - (m.lead ?? 0) ? m : null;
 };
 
+/** (`hatsShown`, `shownBoard`: asked every frame of his ride. The last answer is handed back while what it says hasn't changed, so a frame makes no new object.) */
+let hatsKept: { key: string; hats: SantaHats } | null = null;
+let boardKept: { key: string; shown: ShownBoard } | null = null;
+
 /** The hats to draw now (SantaHats.tsx santaDecor): the state's, or as `hatsDuringRide` has them while his ride plays. */
 export function hatsShown(boss: Pick<BossView, "crowdSide" | "powers">, moments: readonly Moment[], now: number): SantaHats | null | undefined {
   const hats = boss.powers?.santa;
   const ride = boss.powers?.ride;
   const m = hats && ride ? rideOf(moments, now) : null;
-  return (m && hatsDuringRide(hats!, ride!, boss.crowdSide, now - m.at)) || hats;
+  const during = m ? hatsDuringRide(hats!, ride!, boss.crowdSide, now - m.at) : null;
+  if (!during) return hats;
+  const key = `${during.naughty ?? ""}|${during.nice ?? ""}`;
+  if (hatsKept?.key !== key) hatsKept = { key, hats: during };
+  return hatsKept.hats;
 }
 
 /** What changes the picture, in one word: the leg, whether he is aboard, and where each rider is. Built again only when it changes. */
@@ -324,7 +332,10 @@ export const SANTA_UI = {
     const m = ride ? rideOf(moments, now) : null;
     if (!ride || !m) return null;
     const shown = rideBoard(ride, boss.crowdSide, now - m.at, boss.board.fen);
-    return shown !== boss.board.fen ? { fen: shown, still: true, evalFen: ride.before ?? fen } : { fen: shown, still: true };
+    const evalFen = shown !== boss.board.fen ? (ride.before ?? fen) : null;
+    const key = `${shown}|${evalFen ?? ""}`;
+    if (boardKept?.key !== key) boardKept = { key, shown: evalFen === null ? { fen: shown, still: true } : { fen: shown, still: true, evalFen } };
+    return boardKept.shown;
   },
   // (The sleigh's, the team's and the reins' drawings made with his own as his battle loads, then drawn ahead once his figure is up.)
   warm: () => artSteps([SLEIGH, TEAM, REINS]),

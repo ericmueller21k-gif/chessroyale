@@ -31,7 +31,8 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 - **His ultimate, the Ultimate Sleigh Ride** (Eric's brief, Dec 17; the two reindeer and the reins are Eric's, Dec 18). His
   rage meter fills as every boss's does, and its warning comes a turn ahead. At the start of his turn, after your move and
   before his, two of his pawns and one more piece of his ride to empty squares in your half. Never his king, and never his
-  naughty pawn; the nice pawn may ride, and its hat rides with it. A pawn lands on his fifth rank, or his sixth one time in
+  naughty or his nice pawn (`rideStay`; the director's review, Dec 19: the engine scores plain chess, so a shielded nice pawn
+  set down deep in your half is an edge the search can't see). A pawn lands on his fifth rank, or his sixth one time in
   four. Each rider lands on a quiet square: it isn't simply taken there, and it attacks nothing it would simply take.
 - **How the ride is picked** (`rideCandidates`, `pickRide`, `rideFrom`). The rules build 48 rides from the battle's seed, the
   same list on every device. The engine glances at each and looks properly at the four nearest the target. The pick is the ride
@@ -116,8 +117,10 @@ moved by one CSS animation a leg, on `translate`; a rider in the air is one elem
 the ride's whole picture is built once per beat (`stageOf`) and handed back unchanged in between, and each animation's delay is set
 once (a delay set anew each frame retimes a running animation: `Birdie.tsx` `Timed`). While it plays, two small canvases change a
 few times a second: the team's gallop and Santa's two-frame pose. The list of 48 rides is built once per ride (about 14 ms in
-node), and the search runs in the engine's workers: about 1.7 s on one engine thread at the start of his turn, before the ride's
-moment shows, capped by `rideTimeMs`. Not measured in a browser yet: `e2e/perf.spec.ts` has its slow-phone check.
+node), and the search runs in the engine's workers: about 1.7 s on one engine thread (measured in node) at the start of his
+turn, before the ride's moment shows. The whole search, its proper look included, has one deadline: `rideTimeMs`, 4 s. Past
+it nothing new is asked, a look still running isn't waited for, and the pick is the glance's. Online the lobby gives the host
+that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not measured in a browser yet: `e2e/perf.spec.ts` has its slow-phone check.
 
 ## Tests
 
@@ -132,6 +135,8 @@ moment shows, capped by `rideTimeMs`. Not measured in a browser yet: `e2e/perf.s
   bishop on an empty square, never a check or a mate in one, random as asked), his battle's view and the intro's time.
 - `packages/chess/test/santa-sleigh.test.ts`: who rides and where they land (both colors, many seeds), the pick against a
   scripted engine (the band, the nearest below, the cap, nobody rides, the hop), the hats riding, the step in a whole battle.
+- `packages/server/test/santa-lobby.test.ts`: online, the ride's step is asked of the host with its candidates, and the lobby
+  waits the ride's search time on top of its usual wait before his fallback, for the first host and the next.
 - `packages/app/test/santa-sleigh.test.ts`: the sleigh's legs on the rules' clock, every seat over the board when its rider
   gets on or off, the riders' order for both sides, the board under the ride, the hats during it, the picture's key changing
   only at a beat, and his kit's pose and lines for it.
