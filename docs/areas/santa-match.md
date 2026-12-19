@@ -74,10 +74,28 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   - The engine server silent for `RECLUSE_ONLINE.serverWaitMs` (60 s) on a turn, his or the player's: the match ends with no
     result, as the Hidden Boss's does. Nothing counts for or against the player.
   - A turn only a device can score: unvouched, no crate.
-  - A boss step that asks an engine for its answer (his Ultimate Sleigh Ride's pick) asks no device in a refereed match. It lands
-    by its own fallback, as with no engine anywhere: each rider hops a rank (`lobby.ts` `requestStep`, `rideHop`), and the match
-    stays refereed. Before Dec 19 the ride's step asked the host's device and took the match off the server's word, so no win
-    that saw a ride could reach the crate; that showed when the Sleigh Ride and this match met on main.
+  - A step of his that is the player's own move, which only a device can answer: unvouched, no crate. He has none today.
+- **His Ultimate Sleigh Ride** (`lobby.ts` `requestStep`, `rideAsk`; `bosses/santa-ride.ts`): the engine server picks it, so
+  the ride asks no device and is never an unsearched one (the director, Dec 19: Eric's rule is a small edge, never a crushing
+  one, and the cost is accepted; [2026-12-19-santa-ride-server.md](../decisions/2026-12-19-santa-ride-server.md)).
+  - The same candidates a device searches (the step's ask) and the same pick (`pickRide`), in the same two looks: a glance at
+    the position before and every candidate (`santa.rideScreenNodes`; the container searches at least 10,000 nodes a group), then
+    a proper look at the position before and the `rideConfirm` nearest the target (`rideNodes`).
+  - The engine server scores every legal move of a position, so his score in one is the best of his moves' there. It never
+    says mate, so a position at `EXPECTED_DECIDED`'s bounds counts as one: never picked, and no ride from a decided position.
+    In practice that is about a piece up either way, so in his prize match the sleigh crosses empty whenever either side is
+    about a piece up. That is by design, not a bug.
+  - About 54 positions a ride, each counted once on the day's referee row. The engine server is one queue for every match, so
+    only `rideServerAtOnce` (4) are out at once, and another match's search waits behind a few of his.
+  - `rideServerMs` (30 s) is the whole search's deadline. Nobody's clock runs meanwhile, and the screen says he is thinking.
+    Past it the pick is from what is in, the proper look if it is whole, else the glance, with the proper look's numbers in
+    place of the glance's wherever they are in, so a ride the look already found too big never lands. Each request carries
+    the time left before the deadline, so nothing searches on for a ride that has ended. With no score for the position
+    before, nobody rides. A pick he couldn't play on from is passed over for the next best. The hop rides only if the search
+    picks it: it is the list's last candidate.
+  - Any other step that asks an engine would land by its own fallback and stay refereed; none is in his match.
+  - Before Dec 19 the ride's step asked the host's device and took the match off the server's word, so no win that saw a ride
+    could reach the crate; that showed when the Sleigh Ride and this match met on main. Its first fix was the hop.
 - **The prize** (`lobby-do.ts` `writeResult`, `santaWin`; `santa-match.ts` `settleSantaWin`): a refereed, vouched win against Santa
   that wasn't abandoned settles the Claus Crate as the result is saved. Clean: `grantClausCrate`, once per account ever, the match
   as its source (`santaMatchId`: the lobby's code and start time), so a retried save grants nothing twice.
@@ -166,9 +184,14 @@ search and loads no Maia network for his moves or the scores.
   closes at its start time.
 - Every line the maze says about his match is 62 characters or fewer (`SANTA_LINE_MAX`), two rows of the maze's line at
   320 px, measured in a browser on the PR: the longer ones took three rows and grew the line's box over the minimap.
-- The Ultimate Sleigh Ride picked by the engine server. In a refereed match his riders hop a rank today, the ride's answer for
-  no engine; the engine's pick among the 48 rides (a gain near 100, never past 250) needs about 49 searches a ride on the
-  referee's row, which is the director's and Eric's call on cost.
+- The ride's search has not run against the production engine server. Against the same engine locally (the review of #1567,
+  Dec 19) a ride took 10 to 17 s on an idle queue: 270 to 400 requests, nearly all of it the glance. Each ride logs its time
+  and how far it got, to tune `rideServerMs` and `rideServerAtOnce` from. Two rides at once roughly double each other's time.
+- The engine server clears its hash (`ucinewgame`) on every request: about 20 of a glance request's 29 ms. A glance request
+  that skips it would make the glance about three times faster, but needs a new engine image (the engine lane's, and Eric's).
+- A deploy in the middle of a ride's search loses the searches that were out, and nothing asks them again: the ride waits
+  for its deadline and picks from what was in.
+- The ride's gain isn't carried into the board's running score online (a device's pick doesn't carry it either).
 - The God King's turns aren't in the fair record, as in every boss battle.
 - A deep re-check that flags a win later doesn't take a granted crate back.
 - A resident's flagged win is held with no case raised (fair play never opens one for a resident).

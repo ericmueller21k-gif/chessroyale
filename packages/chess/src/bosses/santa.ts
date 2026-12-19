@@ -336,8 +336,8 @@ function rideHolds(fen: string, g: Grid, his: Side, guard: RideGuard): boolean {
   }
 }
 
-/** A ride's position can be played on: he has a move, and none of them mates on the spot. */
-function rideSound(fen: string): boolean {
+/** A ride's position can be played on: he has a move, and none of them mates on the spot. (The server's own pick checks it too: santa-ride.ts.) */
+export function rideSound(fen: string): boolean {
   try {
     return legalMoves(fen).length > 0 && !matingMoves(fen).length;
   } catch {

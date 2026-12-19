@@ -188,8 +188,8 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
 
 ## Open
 
-- The ride in his server-refereed match: the server needs its own step for it (today the host's pick is applied, as with
-  Big Boy's bounce). The band is the number to tune once he has been played.
+- The ride in his server-refereed match is the engine server's pick, among the same candidates and by the same rule as a
+  device's ([santa-match.md](santa-match.md), "His Ultimate Sleigh Ride"). The band is the number to tune once he has been played.
 - A line of his for the refused capture and one for the naughty pawn falling: drafts go to Eric; the dock's line is the hint today.
 - His sounds, and what's left of his server-refereed match ([santa-match.md](santa-match.md), "Open").
 - His lines are drafts for Eric, the scene's fourth question and fourth verdict among them.

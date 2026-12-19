@@ -466,7 +466,7 @@ export class Lobby extends DurableObject<Env> {
         req.fen,
         // (His phase 2 move at his strength's nodes (RECLUSE_ONLINE.strength); the rest at groupNodes.)
         req.nodes ?? RECLUSE_ONLINE.groupNodes,
-        req.fair ? { instance: "fairplay-1", withinMs: PHASE2_FAIR_MS } : { pool: req.boss ? "recluse" : req.referee ? "referee" : "match", withinMs: RECLUSE_ONLINE.searchMs, uncounted: !!req.again, background: (p) => this.ctx.waitUntil(p) },
+        req.fair ? { instance: "fairplay-1", withinMs: PHASE2_FAIR_MS } : { pool: req.boss ? "recluse" : req.referee ? "referee" : "match", withinMs: req.withinMs ?? RECLUSE_ONLINE.searchMs, uncounted: !!req.again, background: (p) => this.ctx.waitUntil(p) },
       ).catch(() => null);
       if (req.boss) console.log(`engine server for the Hidden Boss: ${req.id}${req.board !== undefined ? ` board ${req.board}` : ""} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
       if (!this.record) return;
