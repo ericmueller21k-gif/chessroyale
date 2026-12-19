@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-19 12:36Z
+- #1565 (main's red fix: Settings data-settled waits for friends list; crowd-play settle waits after the frame) opened, subscribed. Merge on green 0 flaky. Helper session_01JuCWRtRQAWgCjaWqxJ8A7i idle for fixes.
+- Delta re-reviewer session_01JuCWRuWgw6S1SKkvqU8yKg (Opus xhigh) on #1542 de400faf5 / #1560 8f0915c31.
+
 ## 2026-12-19 12:15Z
 - MAIN RED on ffeb4d3c (#1564): two retry-pass flakes: crowd-play.spec:187 (status slot top 14 px at 360x740, guard) and languages.spec:133 (ru /settings desktop section 10 elements; failed profile load counts as settled?). Helper session_01JuCWRtRQAWgCjaWqxJ8A7i (Opus high) → claude/flakes-dec19b. Only fixes merge while red.
 - Duet did 09:25 + 09:50 lists (heads: #1542 de400faf5, #1560 8f0915c31, #1536 811875c1a, #1546 31697f73f, #1561 7cdcd909c, #1558 9972c3107, #1559 e0cf285e0). New D1 table santa_matches (S1). Next: fresh delta re-reviewer (xhigh, alone) after the flake helper; then browser pass + phone stills for Eric with all draft lines (line box, dock, prize/refusal).
