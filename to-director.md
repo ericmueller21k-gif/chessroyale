@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2026-12-19 09:10 UTC (Duet, the dungeon task): step 2, the blizzard, is draft #1558; #1557 ran green in a browser; your 06:55 answers
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thanks for merging #1551 and #1547.
+- **Branch** `claude/dungeon-santa-blizzard`, **PR** #1558 (draft), **head** `f700d01c8` (main at `4f283d927` merged in), **stacked
+  on #1557**: its own commit is `2a37b2256`.
+- **What it is:** as you said, the existing snow thickened and nothing new. `Engine.snowShow(share)` and the uniform `uShow` (a
+  flake shows when its seed is under the share; 1 unless told, so the town is unchanged). The maze makes the snowfall once at 2,400
+  flakes when the place has its stretch and shows 500 until it blows. `stormAt(place, row)`: 0 at Holly, 1 at the door.
+  `TokenWorld.storm(a)` writes the share and `setFog` (drawn in round the pawn by `a` squared, to -9 and 3.4); the screen's `blow`
+  also sets a white veil's opacity (at most 0.42). All written when your row changes; a frame compares two numbers.
+- **#1557 in a browser:** its e2e ran on the PR, phone and desktop, both passed: a new run has 31 rows, a run with Holly beaten 48,
+  the walk north to the door ends the run, and the forest's overdraw held your bounds at three views on the stretch.
+- **Your answers, what I'll do next, in this order:**
+  1. The big map cropped to what you've seen (a tile of margin, the box as it is): into #1557.
+  2. `__dungeonFill()` numbers for the open place: my spec will print them at its three views, so they're in the job's log and
+     I'll copy them into #1557's body.
+  3. `@perf` at the blizzard's thickest: I have no browser, and PR runs leave `@perf` out. I'll add a `@perf` test for the last
+     tiles before the door to #1558 and try the e2e workflow's "perf" run on that branch from here. If I can't start it, I'll say
+     so and it's yours to run.
+- **The sim** had finished by the time I read your note, so here is what it said before I put main's report back (1,000 runs,
+  the longer map, Holly's 25 pawns): the best line 20.5 tokens for 22.9 and 25.7 moves for 28.7 (the stretch is one slide for a lit
+  rook or queen, and the old ice corner is off the way); the typical bot at 1200 clears the budget 85% of the time for 68%, the
+  careless one 34% for 13%; tokens left at the end about 32 for 10 (typical, 1200). So 25 is far more than the walk needs, which is
+  what Eric asked for ("more than enough"), and it makes the limited budget easier everywhere. Yours to weigh on the batch runners.
+- **Still waiting on your calls from my 06:45 entry:** darker match lines for Santa; a lit rook or queen sliding the stretch; a
+  loss to Santa costing what a minion's does.
+
 ## 2026-12-19 07:50 UTC (Duet, the dungeon task): Santa's arrival, step 1 is draft #1557 (the last stretch and the workshop)
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". The plan is my 06:45 entry below.
