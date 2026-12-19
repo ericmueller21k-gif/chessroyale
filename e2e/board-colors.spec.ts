@@ -1,18 +1,27 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { SHOP } from "@chessroyale/core";
-import { BOARD_SEL, asSignedIn, named, setCoins, soloFromHome, tapInTown, test } from "./helpers.ts";
+import { BOARD_SEL, asSignedIn, giveItems, localSql, named, setCoins, soloFromHome, tapInTown, test } from "./helpers.ts";
 
 /**
- * Settings → Board → Board colors (Eric, Oct 18): Classic, Green or Classic Gold (its name since Dec 12) for the dark squares, on this
- * device only. And the board keeper's boards (the town shop, Dec 12): bought in his room, put on, on a match's board, and in Settings.
- * Pick Green → a match's board has green dark squares (the computed color, and what's really painted) → a reload keeps it
- * → Classic again gives today's colors back. Nothing about it reaches the server.
+ * Board colors (Eric, Oct 18; the locker's Boards tab since Dec 19, Settings before): Classic, Green or Classic Gold (its name since Dec 12)
+ * for the dark squares, on this device only. And the board keeper's boards (the town shop, Dec 12): bought in his room, put on, on a match's
+ * board, and in the locker's Boards tab. Pick Green → a match's board has green dark squares (the computed color, and what's really painted)
+ * → a reload keeps it → Classic again gives today's colors back. Nothing about it reaches the server. And the Christmas Board (Dec 19), a
+ * crate board: put on from the Boards tab, on a match's board in its colors and its frame of lights, tradeable.
  */
 const CLASSIC = { dark: "rgb(192, 173, 144)", light: "rgb(240, 217, 181)" };
 const GREEN = { dark: "rgb(143, 179, 107)", light: "rgb(240, 217, 181)" };
 const GOLD = { dark: "rgb(232, 182, 64)", light: "rgb(240, 217, 181)" };
 
-const choice = (page: Page) => page.getByRole("radiogroup", { name: "Board colors" });
+const choice = (page: Page) => page.getByRole("radiogroup", { name: "Boards" });
+
+/** The locker's Boards tab (Dec 19: the board list's place since it left Settings). */
+async function boardsTab(page: Page) {
+  await page.goto("/shop?debug");
+  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Boards", exact: true }).click();
+  await expect(choice(page)).toBeVisible();
+}
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 
 /** The dark squares' ground and the light squares' layer over it, as the stylesheet computes them. */
@@ -38,9 +47,9 @@ async function painted(page: Page, board: Locator): Promise<{ dark: string; ligh
   }, png);
 }
 
-/** Settings: pick `name` and see it marked. */
+/** The Boards tab: pick `name` and see it marked. */
 async function pick(page: Page, name: "Classic" | "Green" | "Classic Gold") {
-  await page.goto("/settings?debug");
+  await boardsTab(page);
   await choice(page).getByRole("radio", { name, exact: true }).click();
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName(name);
 }
@@ -61,9 +70,14 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
   const requests: string[] = [];
   page.on("request", (r) => r.method() !== "GET" && requests.push(`${r.method()} ${r.url()} ${r.postData() ?? ""}`));
 
-  // The choice: three boards side by side, Classic marked until someone picks, each preview in its own colors.
+  // Settings has no board list now (Dec 19): it's the locker's Boards tab.
   await page.goto("/settings?debug");
-  await expect(choice(page).getByRole("radio")).toHaveText(["Classic", "Green", "Classic Gold"]);
+  await expect(page.getByRole("heading", { name: "BOARD" })).toBeVisible();
+  await expect(choice(page)).toHaveCount(0);
+  // The choice: three boards side by side, Classic marked until someone picks, each preview in its own colors, each "Not tradeable".
+  await boardsTab(page);
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold"]);
+  await expect(choice(page).locator(".bcol-trade")).toHaveText(["Not tradeable", "Not tradeable", "Not tradeable"]);
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
   const previews = choice(page).locator(".bcol-preview");
   expect(await previews.evaluateAll((els) => els.map((e) => ({ dark: getComputedStyle(e).backgroundColor, light: getComputedStyle(e, "::before").backgroundColor })))).toEqual([CLASSIC, GREEN, GOLD]);
@@ -83,10 +97,11 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
   expect(await squareColors(board)).toEqual(GREEN);
   await expect.poll(() => painted(page, board)).toEqual(GREEN);
 
-  // A reload: still Green (the page carries it before anything is drawn; Settings marks it).
+  // A reload: still Green (the page carries it before anything is drawn; the Boards tab marks it).
   await page.goto("/settings?debug");
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.getAttribute("data-board-colors"))).toBe("green");
+  await boardsTab(page);
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Green");
 
   // Classic again: today's colors.
@@ -191,11 +206,53 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   // Its frame (Eric, Dec 12): a soft blend of its two colors going around it, just outside the squares (the board keeps its size).
   expect(await edge(board)).toBe("conic-gradient(from 45deg, rgb(181, 136, 99), rgb(222, 193, 156), rgb(181, 136, 99), rgb(222, 193, 156), rgb(181, 136, 99))");
   expect(await board.evaluate((el) => parseFloat(getComputedStyle(el, "::after").borderImageOutset))).toBeGreaterThanOrEqual(3);
-  // Settings: Walnut beside the free three, marked; Classic takes it off (the account keeps the board).
-  await page.goto("/settings?debug");
-  await expect(choice(page).getByRole("radio")).toHaveText(["Classic", "Green", "Classic Gold", "Walnut"]);
+  // The Boards tab: Walnut beside the free three, marked, and like them never tradeable; Classic takes it off (the account keeps the board).
+  await boardsTab(page);
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold", "Walnut"]);
+  await expect(choice(page).locator(".bcol-trade").nth(3)).toHaveText("Not tradeable");
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Walnut");
   await choice(page).getByRole("radio", { name: "Classic", exact: true }).click();
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
   await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
+});
+
+test("the Christmas Board (Dec 19): a crate board in the Boards tab, tradeable; put on, a match's board in red and green in its frame of lights, the board's size kept; off again", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const XMAS = { dark: "rgb(63, 143, 88)", light: "rgb(242, 182, 174)" };
+  await asSignedIn(page, "xmas");
+  await page.goto("/shop?debug");
+  const [copy] = await giveItems(page, [{ def: "christmas-board", color: "holly" }]);
+  await localSql(page, "UPDATE items SET crate = 'claus-1' WHERE id = ?", copy!);
+  // In the Boards tab after the free three, with nothing under it: it trades, though the Claus Crate's other items don't.
+  await boardsTab(page);
+  const xmas = choice(page).getByRole("radio", { name: "Christmas Board" });
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold", "Christmas Board"]);
+  await expect(xmas.locator(".bcol-trade")).toHaveText("");
+  const box = await xmas.boundingBox();
+  expect(box!.height).toBe((await choice(page).getByRole("radio", { name: "Classic", exact: true }).boundingBox())!.height);
+  // Put on: every board in its colors at once, saved on the account (the shop's board names the copy).
+  await xmas.click();
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Christmas Board");
+  expect(await page.evaluate(() => document.documentElement.getAttribute("data-board-colors"))).toBe("christmas");
+  await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBe(copy);
+  // (In the All tab its tile says On.)
+  await page.getByRole("tab", { name: "All", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Christmas Board, / }).locator(".locker-worn")).toHaveText("On");
+  // A match: its board's squares in red and green, its frame the lights (a picture cut 20 from each side, its sides repeated whole), just
+  // outside the squares; the board keeps its size.
+  const board = await matchBoard(page);
+  expect(await squareColors(board)).toEqual(XMAS);
+  await expect.poll(() => painted(page, board)).toEqual(XMAS);
+  const frame = await board.evaluate((el) => {
+    const a = getComputedStyle(el, "::after");
+    return { image: a.borderImageSource.slice(0, 30), slice: a.borderImageSlice, repeat: a.borderImageRepeat, outset: parseFloat(a.borderImageOutset) };
+  });
+  expect(frame).toEqual({ image: 'url("data:image/svg+xml,%3Csvg', slice: "20", repeat: "round", outset: expect.any(Number) });
+  expect(frame.outset).toBeGreaterThanOrEqual(3);
+  const square = await board.boundingBox();
+  expect(Math.round(square!.width)).toBe(Math.round(square!.height));
+  // Off again: Classic takes it off; the copy stays in the locker.
+  await pick(page, "Classic");
+  await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
+  await expect(choice(page).getByRole("radio", { name: "Christmas Board" })).toBeVisible();
 });

@@ -28,7 +28,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   other open trade. Holds (core `traderHold`, `copyTradeableAt`; an admin skips the device and way-in waits): an email on the account, a device signed in `sessionHours` (72), no email or
   Google added in `wayInDays` (7, `users.way_in_at`), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
   waits `receivedDays` (7). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
-  Weekly Cup chest's item), a crate in `lockedCrates` (the Claus Crate's, Dec 17), residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
+  Weekly Cup chest's item), a crate in `lockedCrates` (the Claus Crate's, Dec 17, but an item in `lockedCratesExcept`: its Christmas Board, Dec 19), residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
 in fair play's review or pool trades like anyone until a ban (the pool is quiet: no gate or line only it meets; the delta review of #1438).
 Once the switch is on, an admin trades only with admins (an admin's locker can make free copies: the review of #1438, M1). **Before an
 account comes off ADMIN_EMAILS, delete it or clear its locker**: the copies it made as an admin would become tradeable. Unfriending or blocking cancels the pair's open trade, and a trade shows the other's
@@ -100,8 +100,19 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The board keeper's boards** (Dec 12, the town shop's room: [town-square.md](town-square.md); core `boards.ts`): 7 rank boards and 5 basics, colors
   only, shop items in the "board" slot (`board-<id>`). Bought through `buyItem` at `SHOP.boards` (basic 150, rank 400), always for coins; a rank board
   once your profile's peak reached it (`peakTier`); short of coins a 402 with its line. The one on your boards is the `equipped` row in slot "board"
-  (`ShopState.board`; `POST /api/shop/equip`, `/api/shop/board-off`); it wins over the device's free pick (`prefs.ts setAccountBoard`). Settings lists
-  your boards after Classic, Green and Classic Gold. Tests: server `board-buy.test.ts`, app `town-shop.test.ts`, e2e `board-colors.spec.ts`.
+  (`ShopState.board`; `POST /api/shop/equip`, `/api/shop/board-off`); it wins over the device's free pick (`prefs.ts setAccountBoard`). The locker's
+  Boards tab lists your boards after Classic, Green and Classic Gold (Settings did until Dec 19). Tests: server `board-buy.test.ts`, app `town-shop.test.ts`, e2e `board-colors.spec.ts`.
+- **The locker's Boards tab and crate boards** (Dec 19, [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): the
+  board picker moved from Settings to the locker (`BoardsTab` in `Crates.tsx`): always the free three (this device's pick, never sent), then the
+  board keeper's boards you own, then your crate boards, one each. The free three and the keeper's say "Not tradeable" (core `boardNeverTrades`);
+  a crate board trades as its copy does. The tabs are two rows of four on a phone (one row of eight places wider); the secret Outfit tab takes
+  the eighth place. A **crate board** is a crate item in slot "board" (core `ItemSlot`; never a `WornSlot`, so never in `ITEM_SLOTS`, a look or
+  `equipped_items`): its colors and frame in core `boards.ts` `CRATE_BOARDS`, its tile art in `Items.tsx`. Putting one on writes the same shop
+  `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
+  deleted is simply off). Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
+  "board"), never hidden by an outfit. The one so far: the **Christmas Board** (Mythic, `only: "claus-1"`, one color "Red & Green"): candy red
+  and holly green squares in a frame of tiny still lights (an SVG cut 20 from each side, `--sq-edge-slice`, its sides repeated `round`).
+  Tests: core `crates.test.ts` ("the Christmas Board"), server `board-buy.test.ts` ("a crate board"), e2e `board-colors.spec.ts`.
   Each bought board has a frame just outside the squares, under everything (core `boardFrame` as `--sq-edge`, styles.css `.hb-board::after`
   at z-index -2 in the board row's layer, under the timer and eval bars; the board keeps its size; the list's `.bk-swatch` too). The free three have none. The Gold and Paragon Boards take main's
   gold and green mark colors (arrows, highlights, the boss glow).
@@ -251,14 +262,16 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   grants give it. Tests: core `crates.test.ts`, server `mythic-crate.test.ts`, `e2e/shop.spec.ts` ("the Mythic Crate").
 - **The Claus Crate** (Dec 17, Santa's prize; [2026-12-17-claus-crate.md](../decisions/2026-12-17-claus-crate.md); core's `CLAUS_CRATE`, id
   `claus-1`, look `claus`, `ClausCrateArt`: red with a green lid, white fur, a gold "C" seal with holly): every opening a Transcendent spin,
-  Santa's Sleigh 10, a Mythic 20, a Legendary 70 (`CLAUS_CRATE_ODDS`), each tier shared evenly: the Winter Crate's Legendary and Mythic items,
+  Santa's Sleigh 10, the Christmas Board 5 (Dec 19: a crate board, above), a Mythic 20, a Legendary 65 (`CLAUS_CRATE_ODDS`; its two prizes are
+  `CrateDef.prizes`), each tier's rest shared evenly: the Winter Crate's Legendary and Mythic items,
   the Candy Cane Sled (ordinary colors: only its boss crate gives a boss ride an exclusive one) and **Santa's Sleigh**, a Mythic ride only
   it gives (`ItemDef.only`: no HunChess colorway, never the cup chest's, the Mythic or Forge Crate's; drawn in `components/rides/santas-sleigh.tsx`
   on the Candy Cane Sled's rig, its body always Santa's red and its runners and trim the rolled color, gold for Red or Yellow (`sleighColors`;
   Eric, Dec 18), its sound a copy of the sled's). Held in `series_crates` and opened by `openCrate`
   with **no key** (`CrateDef.keyless`; its row says "No key needed", and "Open another" needs no key); it rolls the bonus crate as any opening.
   **Listed only while held** (under Ready to open, no padlock), never under "Show unowned" (Eric's rule, `docs/rules/eric.md`), on no Shop
-  card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`), and its row, page and reveal say **"Not tradeable"**
+  card, in no bundle, reward or bonus pool; its items never trade (`TRADES.lockedCrates`) but the Christmas Board (`TRADES.lockedCratesExcept`,
+  Eric, Dec 19), and its row, page and reveal say **"Not tradeable"** (the board's reveal doesn't)
   (core `neverTrades(crate)`: NEVER_CRATES or `lockedCrates`, which the trade rules ask too; Dec 18).
   **In the locker** (Dec 18): `lockerState` marks each copy that never trades `noTrade` (core `neverTradeable`, the trade rules' own answer:
   a locked crate's, one stored `no_trade` such as the Forge Crate's, a HunChess ride, the Weekly Cup chest's), and its tile keeps its color and
