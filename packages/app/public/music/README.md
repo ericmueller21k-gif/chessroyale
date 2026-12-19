@@ -103,3 +103,14 @@ times over (the choir: `women` and `women-pads`, CHOIR_AAH in `sung.py`) is 5 dB
 then brought the rest down too far: "the other instruments in the background during the choir are too quiet now", so "do like 5 or 4 decibel
 up". `CHOIR_UP` in `song_ap.py` on `claude/stranger-own`, rendered as before (`ours`, VOICE_DIR, `handoff.py --stereo --kbps 128`).
 docs/decisions/2026-12-04-stranger-choir-up.md.
+
+## Dec 18: Santa's theme
+
+`santa-loop`: one seamless loop, no intro (as Chandy's), 170.1 s, from `boss-music-stereo-192/` on branch `stills/trailer-v2` (commit
+`631a3c154`, song `song_aq.py`), re-encoded from its 192 kbps handoff to 128 kbps as above (the same 8,212,800 samples, lined up with it
+at offset 0 at the start, at `pad`, 15 s, 20 s and `pad + loopSeconds`). Keyed `santa` (the roster id of the holiday dungeon's boss). Eric,
+Dec 18, to the music helper: "this one's good to go, but it's for Santa, who's the boss in this dungeon". Its opening (a crash, then
+about fourteen quiet seconds of a pad, wind, far sleigh bells and chimes before the beat) is part of the loop, so every pass replays it;
+he called that opening "the best part". Every sound is made in code, so there is nothing to credit. This is his fight's music only: the
+dungeon's walking music is another song, still to come. Like every boss's theme it is fetched when his battle is picked, never at the
+town's start.

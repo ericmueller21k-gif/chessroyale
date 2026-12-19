@@ -253,6 +253,11 @@ test("quick chat picks in the profile: search, a check, n/8, free lines only (th
   await deskQuick();
   const fire = desk.locator(".qchat-side .qgroup-lines.emoji").getByRole("button", { name: "Send brilliant", exact: true });
   await expect(fire).toBeEnabled();
+  // (They stay open as the turn moves on (Dec 19, main 6da63728): each phase draws a screen of its own, and the lines were the panel's,
+  // so they closed under the test, and under a player about to tap one. They're the chat's now, as a name's menu is.)
+  const was = await phase(desk);
+  await expect.poll(() => phase(desk), { timeout: 60_000 }).not.toBe(was);
+  await expect(fire).toBeEnabled();
   // (The floats are on the scoreboard: the phone is on it while the emoji comes in, then its chat again.)
   await phone.getByRole("button", { name: "Back", exact: true }).click();
   await fire.click();

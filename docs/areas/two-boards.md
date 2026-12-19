@@ -6,7 +6,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 
 ## How it works today
 
-- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave? })` (`packages/app/src/two-boards.ts`). `opponents`
+- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave?, matchChallenges?, onChallenges? })` (`packages/app/src/two-boards.ts`). `opponents`
   is `[{ bossId, maia, powers? }, …]`, top board first; two is the only count the layout holds (`TWO_BOARDS.boards`; the coordinator
   throws on another). The app (`App.tsx`, `startTwoBoards`, registered with `onTwoBoards`) takes the screen at once; `onResult` gets
   `{ won, end: "won" | "lost" | "draw" | "time" | "left", board, boards }` when it's over, `onLeave` runs when the player leaves its
@@ -34,6 +34,9 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     finish the other. Try again (`again`) restarts every board with a full clock and charges. Leave (two taps in the top line) is a
     loss. On a computer, the side menu leaves too (`twoBoardsNav` in `App.tsx`): mid-match its confirm says "It counts as a loss.",
     then `leave()` (onResult gets `end: "left"`) and the page asked for, which takes the place of `onLeave`.
+  - **Match challenges** (as `startSolo`'s; `match-challenges.md`): one tracker a round (`challenges`), counted over both boards, ended by
+    the match (`onChallenges` once, before `onResult`). Its tab sits in the top line left of Leave (fixed at 136 px so neither moves).
+    Switch: `&challenges=` on the test address. Tests: the unit test's and spec's "match challenges".
   - **One Maia worker** answers every board in turn (its requests queue in `HumanUciEngine`), never two at once, for a phone's
     memory: `sharedMaia` in `maia-gate.ts` (started by `solo.ts`'s `sharedMaia()`), taken by each board with `SoloMatch.shareMaia`.
     A load's second try (short of memory) gets a fresh worker, shared again. A board done with it releases it, and the worker closes

@@ -69,6 +69,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A banner covers what plays under it: a scene's beats begin as its banner leaves.
   - A component's cleanup isn't "the battle is over": the match's screens are drawn again every phase. What must outlive a redraw (a
     decoded sheet, a layer over the page) is let go a moment after, called off by the next drawing (`keepStranger`).
+  - What a player opens or types in a panel every phase's screen draws (a name's menu, the quick lines, a half-typed message) is kept
+    outside the panel, on what outlives the screens (the match chat's `menuFor`, `pick`, `typeBar`): in the panel it closed at each turn
+    (Oct 16, the menu; Dec 19, the quick lines under chat.spec's click: `docs/decisions/2026-12-19-chat-open-across-screens.md`).
   - A figure a moment takes over starts and ends in the box of the figure it replaces, measured, to a pixel.
   - A hole in a headless recording isn't a freeze: check a trace's draws before blaming the game, and record true screenshots
     (`scripts/frames-stranger-storm.mjs`); a still taken mid-recording holes it too.
@@ -602,6 +605,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A per-frame recorder sees only the frames drawn** (Nov 27, `docs/decisions/2026-11-27-rides-test-pace.md`): CI's software WebGL can
   draw a phone's town 3 or 4 frames a second, so a moment the test must see drawn lasts well over a second there. Slow it with a test
   hook (`__townPace`), never a shorter check; prove it with the CPU slowed (CDP `Emulation.setCPUThrottlingRate`).
+  Never assert how many frames were drawn (Dec 19, #1549: "more than 5 mid-walk" and "more than 10 through the change" each failed
+  on CI at 4 and 10): assert what the frames show and that they reach the screen the change ends on. Nor that the frames drawn differ
+  (Dec 19, #1553: a slow runner's few drew one move frame): check each drawn frame against the time or progress it was drawn at.
 
 - **A typed "hello" that never left** (Nov 25, [story](../docs/history/lessons.md#a-typed-hello-that-never-left-nov-25-2026)):
   - Code that passes a message between two protocols forwards it whole (spread it, leave off only what the other side can't take),
@@ -623,6 +629,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A position the bots reached at random may have any number and kind of legal moves (in check: two replies; every move a capture). A
     test that needs a move prefers the kind it wants and falls back to any legal one, and names the position if none fits; a count of
     lines or arrows is `min(n, legal moves)`. A fixed, scripted position is the only place to rely on a move's kind.
+  - A random reward is the same (Dec 19, scoresheets.spec on #1552's run: "1/3" met a 2-in-100 Transcendent, which fills 3/3): a test
+    that shows what came reads the roll the server stored and expects what the rule gives for it (`slotsUsed`), never the common case.
   - A battle's first position is a boss's, not always the starting one (Dec 4, tower-party.spec, `docs/decisions/2026-12-04-tower-party-pick.md`):
     Big Boy's snack takes the crowd's d2 or e2 pawn before move 1, so a fixed `e2e4` was refused on half his floors and the floor waited out
     the team's clock. Where the bosses aren't fixed (a tower floor, a dealt raid), read the position and the allowed moves from the page
@@ -711,7 +719,16 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A clip on a box clips its fixed children too** (Dec 18; `docs/decisions/2026-12-18-crowd-leaderboard-clip.md`): `clip-path`, like
   `transform`, `filter` and `contain`, reaches every child, a `position: fixed` sheet or pop-up as well. Before clipping or transforming a
   box, look at what opens inside it (the crowd's mini tower holds the full Leaderboard sheet).
+- **A boss test that steers a move off the engine's best turns the Last Stand off** (Dec 18, [story](../docs/history/lessons.md#the-freeze-that-waited-for-a-re-pick-dec-18-2026)):
+  a move picked for what it leaves the next turn (`freezeCanCome`, `lasts`, a pawn's step for room) can be a blunder, and the God King's
+  Last Stand takes it back: the crowd must pick again, and the test waits for a turn that never begins. Solo, load it with
+  `?laststand=0`, unless the Last Stand is what's tested; online, where there's no switch, pick the best of the moves you keep by the
+  engine's scores (pig.spec `bestDuel`). A test waiting on the next turn after a move checks the move landed, not only that the phase moved.
 - **A box sized to fit holds its fullest state from the start** (Dec 18, [story](../docs/history/lessons.md#the-finals-vote-card-grew-as-the-bots-picked-dec-18-2026)):
   when what arrives live (a pick, a name, a button) can make a box taller, keep the room for its fullest state from the first frame, so nothing
   below it moves and a fit check reads the same at any moment. A fit check made while live data is still arriving is a check of luck: size it
   and check it at the fullest state (every Copy showing), and check that the box holds still as the data comes in.
+- **A screen hands over only once the next one is set** (Dec 19, [story](../docs/history/lessons.md#the-main-menu-flashed-between-the-token-maze-and-a-minions-fight-dec-19-2026)):
+  never close one screen and then start async work for the next, or the app draws whatever lies under both (home) for a moment. Keep the
+  first until the second is set, under a cover, and lift the cover once the second has drawn. Check it by sampling every frame through
+  the change (the token maze's `watchFrames`/`noFlash`), both ways; a test that only waits for the next screen can't see a flash.

@@ -1,11 +1,12 @@
 /**
  * The token dungeon's pictures (Dec 18): a few pieces of Christmas pixel art painted once on one small page as the screen opens (pines,
- * presents, a candy cane, the big tree at the goal), your pawn and the minions' "!". Kept light: one page of 128 x 112 pixels.
+ * the forest's tall spruces, presents, a candy cane, the big tree at the goal), your pawn and the minions' "!". Kept light: one page of
+ * 256 x 300 pixels.
  */
 import type { Pic } from "../world/types.ts";
 
-export const ART_W = 128;
-export const ART_H = 112;
+export const ART_W = 256;
+export const ART_H = 300;
 /** Each picture's place on the page. */
 export const ART = {
   pine: { page: 0, x: 0, y: 0, w: 24, h: 36 },
@@ -17,6 +18,12 @@ export const ART = {
   bigTree: { page: 0, x: 0, y: 40, w: 40, h: 66 },
   fence: { page: 0, x: 44, y: 40, w: 24, h: 16 },
   presentGold: { page: 0, x: 72, y: 40, w: 14, h: 13 },
+  // (The forest, Eric, Dec 18: "bigger trees ... as tall as the eye can see": spruces six to eight tiles tall and two lower ones.)
+  spruceA: { page: 0, x: 0, y: 112, w: 34, h: 186 },
+  spruceB: { page: 0, x: 38, y: 130, w: 32, h: 168 },
+  spruceC: { page: 0, x: 74, y: 148, w: 30, h: 150 },
+  spruceMid: { page: 0, x: 108, y: 210, w: 28, h: 88 },
+  spruceLow: { page: 0, x: 140, y: 236, w: 26, h: 62 },
 } satisfies Record<string, Pic>;
 /** Pixels a tile: a picture `w` pixels wide stands `w / ART_PX` tiles wide. */
 export const ART_PX = 24;
@@ -56,6 +63,42 @@ function pine(g: G, x0: number, y0: number, w: number, h: number, tiers: number,
     const balls = ["#e0483c", "#ffd84a", "#4aa3e0", "#e0483c", "#f2f2f2", "#ffd84a"];
     balls.forEach((c, i) => px(g, Math.round(cx - w * 0.3 + ((i * 37) % Math.round(w * 0.6))), y0 + 12 + i * 8, 2, 2, c));
   }
+}
+
+/**
+ * A tall spruce in a `w` x `h` box at (x0, y0): a narrow crown of drooping layers, each wider at its foot (a saw edge), dark green with
+ * its left side lit and its right in shade, snow along each layer's lower edge and on its tip, a short trunk. `seed` varies the edges.
+ */
+function spruce(g: G, x0: number, y0: number, w: number, h: number, seed: number) {
+  let s = seed * 9301 + 49297;
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const trunkH = Math.max(4, Math.round(h * 0.06));
+  const cx = x0 + w / 2;
+  px(g, Math.round(cx - w * 0.08), y0 + h - trunkH, Math.max(3, Math.round(w * 0.16)), trunkH, "#5a3a20");
+  px(g, Math.round(cx - w * 0.08), y0 + h - trunkH, 1, trunkH, "#7a5230");
+  const body = h - trunkH;
+  const layerH = Math.max(6, Math.round(w * 0.3));
+  const jag: number[] = [];
+  for (let y = 0; y < body; y++) {
+    const t = (y % layerH) / layerH;
+    if (y % layerH === 0) {
+      jag.length = 0;
+      jag.push(Math.round(rnd() * 2) - 1, Math.round(rnd() * 2) - 1);
+    }
+    // (The crown widens toward its foot; each layer starts narrow and droops out wide.)
+    const base = (w / 2) * (0.1 + 0.9 * Math.pow((y + 2) / body, 0.85));
+    const hw = Math.max(0.6, base * (0.62 + 0.38 * t));
+    const l = Math.round(cx - hw) + (t > 0.7 ? jag[0]! : 0);
+    const r = Math.round(cx + hw) + (t > 0.7 ? jag[1]! : 0);
+    const n = Math.max(1, r - l);
+    px(g, l, y0 + y, n, 1, "#1d6136");
+    px(g, l, y0 + y, Math.max(1, Math.round(n * 0.38)), 1, "#2f8a4c");
+    px(g, r - Math.max(1, Math.round(n * 0.28)), y0 + y, Math.max(1, Math.round(n * 0.28)), 1, "#154a29");
+    // (Snow along each layer's lower edge: its left two thirds, every other pixel on the row above.)
+    if (y % layerH === layerH - 1) px(g, l, y0 + y, Math.max(1, Math.round(n * 0.66)), 1, "#eef6fb");
+    if (y % layerH === layerH - 2) for (let x = l + (y & 1); x < l + n * 0.5; x += 2) px(g, x, y0 + y, 1, 1, "#d6e6f0");
+  }
+  px(g, Math.round(cx) - 1, y0, 2, 2, "#eef6fb");
 }
 
 function present(g: G, x0: number, y0: number, box: string, ribbon: string) {
@@ -109,6 +152,7 @@ export function paintArt(): HTMLCanvasElement {
   snowbank(g, ART.snowbank.x, ART.snowbank.y);
   pine(g, ART.bigTree.x, ART.bigTree.y, ART.bigTree.w, ART.bigTree.h, 4, true);
   fence(g, ART.fence.x, ART.fence.y);
+  [ART.spruceA, ART.spruceB, ART.spruceC, ART.spruceMid, ART.spruceLow].forEach((p, i) => spruce(g, p.x, p.y, p.w, p.h, i + 1));
   // (The golden present: bigger, gold with a red ribbon and a sparkle.)
   present(g, ART.presentGold.x + 1, ART.presentGold.y + 2, "#e8b923", "#c9332b");
   px(g, ART.presentGold.x + 12, ART.presentGold.y, 1, 3, "#fff7c2");
@@ -155,4 +199,66 @@ export function paintBang(dpr: number): HTMLCanvasElement {
   g.textBaseline = "middle";
   g.fillText("!", s / 2, s / 2 + dpr);
   return cv;
+}
+
+/** A piece of a picture (pixels from the picture's top left) and whether every pixel of it is opaque. */
+export interface Piece {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  solid: boolean;
+}
+/** A band's solid middle must be at least this share of its width; a band is at most this tall (pixels). */
+const CORE_SHARE = 0.6;
+const BAND_MOST = 40;
+/**
+ * A tree's picture cut into pieces (Dec 18; Eric: "if somehow it's rendering all these trees as separate things, that's just going to be
+ * horrendous on performance"): bands down the picture, each its solid middle (every pixel opaque) and the two see-through strips at its
+ * sides. A band grows down while its middle stays `CORE_SHARE` of its width (measured Dec 18: narrower bands cut more alpha-tested
+ * pixels but cost more triangles than they save). The middles are drawn with no alpha test, so the GPU skips their hidden pixels; only
+ * the sides are alpha-tested. A row's middle is its first run of opaque pixels; its outline reaches its last. The side strips reach one
+ * pixel into the middle, so no seam can open between them.
+ */
+export function piecesOf(page: HTMLCanvasElement, pic: Pic): Piece[] {
+  const a = page.getContext("2d", { willReadFrequently: true })!.getImageData(pic.x, pic.y, pic.w, pic.h).data;
+  const solid = (x: number, y: number) => a[(y * pic.w + x) * 4 + 3]! >= 230;
+  /** A row's outline [l, r) and its first opaque run [l, m). */
+  const row = (y: number): [number, number, number] => {
+    let l = 0;
+    while (l < pic.w && !solid(l, y)) l++;
+    let m = l;
+    while (m < pic.w && solid(m, y)) m++;
+    let r = pic.w;
+    while (r > m && !solid(r - 1, y)) r--;
+    return [l, Math.max(m, r), m];
+  };
+  const out: Piece[] = [];
+  let y = 0;
+  while (y < pic.h) {
+    let [L, R, cr] = row(y);
+    // (A row with nothing in it: not drawn.)
+    if (L >= R && ++y) continue;
+    let cl = L;
+    let y1 = y + 1;
+    while (y1 < pic.h && y1 - y < BAND_MOST) {
+      const [l, r, m] = row(y1);
+      const nl = Math.max(cl, l);
+      const nr = Math.min(cr, m);
+      const nL = Math.min(L, l);
+      const nR = Math.max(R, r);
+      if (l >= r || nr - nl < CORE_SHARE * (nR - nL)) break;
+      [L, R, cl, cr] = [nL, nR, nl, nr];
+      y1++;
+    }
+    const h = y1 - y;
+    if (cr - cl < 2) out.push({ x: L, y, w: R - L, h, solid: false });
+    else {
+      out.push({ x: cl, y, w: cr - cl, h, solid: true });
+      if (cl > L) out.push({ x: L, y, w: cl + 1 - L, h, solid: false });
+      if (R > cr) out.push({ x: cr - 1, y, w: R - cr + 1, h, solid: false });
+    }
+    y = y1;
+  }
+  return out;
 }

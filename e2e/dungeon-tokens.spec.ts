@@ -21,9 +21,134 @@ async function move(page: Page, piece: string, c: number, r: number) {
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", /^(idle|fight|done)$/, { timeout: 15_000 });
 }
 
-test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.goto("/dungeon-tokens");
+/**
+ * The forest's overdraw (Dec 18, docs/decisions/2026-12-18-maze-fill.md; Eric: "we need to have something in place to test these
+ * things"): the screen area of every forest quad the GPU draws, over the screen's (`__dungeonFill`), checked at each view. A phone's GPU
+ * pays by the pixel, layer on layer; an alpha-tested pixel is shaded however deep it lies. Main before the fix: 5.6 screens, all
+ * alpha-tested, at the start on the phone (6.8 on the computer); since: about 2, under 1 of it alpha-tested.
+ */
+/** The color at (x, y) on the page (CSS px), read from a screenshot of that pixel. */
+async function pixel(page: Page, x: number, y: number): Promise<[number, number, number]> {
+  const png = (await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } })).toString("base64");
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, 1, 1).data;
+    return [d[0]!, d[1]!, d[2]!] as [number, number, number];
+  }, png);
+}
+/** Tile (c, r)'s middle on the page, and a point `k` of the way from it to its corner toward (c + 1, r + 1). */
+const tileAt = (page: Page, c: number, r: number, k = 0) =>
+  page.evaluate(
+    ([c, r, k]) => {
+      const a = (window as any).__dungeonTile(c, r);
+      const b = (window as any).__dungeonTile(c + 1, r + 1);
+      return { x: a.x + ((b.x - a.x) / 2) * k, y: a.y + ((b.y - a.y) / 2) * k };
+    },
+    [c, r, k] as const,
+  );
+/**
+ * Your figure as each frame drew it (the maze's `figure`: pawn, dressed or ride; idle or move; its frame, view and lift, and `t`, how far
+ * through its step), from now (the token picked) through the walk a tap starts, to the first frame after it. It spans the whole walk
+ * however few frames a runner draws: never a fixed time, which a slow runner's walk outlasts (Dec 19, main a68d8658).
+ */
+const figureThrough = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ stage: string; pic: string; anim: string; frame: number; view: number; flip: boolean; h: number; z: number; t: number; ends: number[] }[]>((done) => {
+        const out: any[] = [];
+        const t0 = performance.now();
+        const tick = () => {
+          const s = (window as any).__dungeonTokens();
+          out.push({ stage: s.stage, ...s.figure });
+          // (Picked, then moving: anything else is the walk's end. 15 s is only a backstop, for a tap that never lands.)
+          if ((s.stage === "picked" || s.stage === "moving") && performance.now() - t0 < 15_000) requestAnimationFrame(tick);
+          else done(out);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+
+/**
+ * Samples every frame from now (Eric, Dec 19: "I've said before we need to never have random shit flashing between screens"): what's on
+ * screen each frame, until `noFlash` reads it.
+ */
+const watchFrames = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    w.__frames = [];
+    const tick = () => {
+      if (!w.__frames) return;
+      const wipe = document.querySelector<HTMLElement>(".boss-wipe")?.dataset.phase;
+      const cover = document.querySelector<HTMLElement>(".dt-cover")?.dataset.phase;
+      w.__frames.push({
+        covered: wipe === "covered" || cover === "on",
+        maze: !!document.querySelector('.dt-root[data-drawn="1"]'),
+        board: !!document.querySelector(".board-wrap"),
+        // (The fight's result, with its way back.)
+        result: [...document.querySelectorAll("button")].some((b) => b.textContent?.includes("Back to the dungeon")),
+        home: !!document.querySelector('[data-testid="home-ladder"]'),
+      });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+/**
+ * Every frame since `watchFrames` showed the drawn maze, the battle's board or its result, or the cover over them: never home or an empty
+ * page. The frames must reach `to` (the screen the change ends on), so the sampling spans the whole change; how many frames that is
+ * depends on the runner's GPU (CI's computer window drew 10 on the way back), so it isn't counted.
+ */
+async function noFlash(page: Page, way: string, to: "board" | "maze") {
+  const frames = await page.evaluate(() => {
+    const w = window as any;
+    const f = w.__frames as { covered: boolean; maze: boolean; board: boolean; result: boolean; home: boolean }[];
+    w.__frames = null;
+    return f;
+  });
+  expect(frames.length, `${way}: frames sampled`).toBeGreaterThan(1);
+  expect(frames.at(-1)?.[to], `${way}: the frames reach the ${to}`).toBe(true);
+  const bad = frames.map((f, i) => ({ ...f, i })).filter((f) => f.home || !(f.covered || f.maze || f.board || f.result));
+  expect(bad, `${way}: frames showing home or nothing (of ${frames.length})`).toEqual([]);
+}
+
+async function fillWithin(page: Page, view: string) {
+  const f = await page.evaluate(() => (window as any).__dungeonFill() as { tested: number; solid: number });
+  expect(f.tested + f.solid, `${view}: the forest's overdraw (screens)`).toBeLessThan(2.8);
+  expect(f.tested, `${view}: of it alpha-tested (screens)`).toBeLessThan(1.25);
+}
+
+test("the token maze: the roll, a token's tiles glow, a tap walks you there, a piece picked up, the pawn's two-step and staying picked, the big map, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
+  // (It takes about 1.5 minutes on a quiet runner since #1550 added the roll, the pickups and the big map; on main's full run it ran past 2
+  // minutes on a busy one (Dec 19), so it gets twice what it needs.)
+  test.setTimeout(240_000);
+  // (The music's log: the maze's theme carried through Jingle's fight and back, Eric Dec 19.)
+  await page.addInitScript(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  // The roll (Eric, Dec 19), from a fixed seed (`?seed=6`: the rook, then the knight): only the pawn and the lit piece can be used, the
+  // rest greyed in place; after a move another piece is lit. The line explains it the first time.
+  await page.goto("/dungeon-tokens?seed=6");
+  await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.getByTestId("dt-line")).toHaveText("Use your pawn or the lit piece. A new piece lights up after each move.");
+  expect((await state(page)).roll).toBe("rook");
+  await expect(page.locator('[data-piece="rook"]')).toHaveClass(/dt-rolled/);
+  for (const p of ["pawn", "rook"]) await expect(page.locator(`[data-piece="${p}"]`), p).toBeEnabled();
+  // (The queen and the king could go up the corridor: they're greyed because they aren't lit.)
+  for (const p of ["knight", "bishop", "queen", "king"]) await expect(page.locator(`[data-piece="${p}"]`), p).toBeDisabled();
+  await page.locator('[data-piece="pawn"]').click();
+  await page.waitForTimeout(300);
+  const step = await page.evaluate(() => (window as any).__dungeonTile(10, 2));
+  await page.mouse.click(step.x, step.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 10, r: 2 });
+  expect((await state(page)).roll).toBe("knight");
+  await expect(page.locator('[data-piece="knight"]')).toHaveClass(/dt-rolled/);
+  await expect(page.locator('[data-piece="rook"]')).toBeDisabled();
+
+  // (The rest of the walk uses any piece: `?allpieces`, a test switch.)
+  await page.goto("/dungeon-tokens?allpieces");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -37,23 +162,65 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
   }
   const tray = (await page.locator(".dt-tray").boundingBox())!;
   expect(tray.x + tray.width).toBeLessThanOrEqual(vw);
+  await fillWithin(page, "the start");
 
   // The rook from the start (10, 1): up the corridor to the room's far side; nothing through the woods.
   await page.locator('[data-piece="rook"]').click();
   await expect(page.locator('[data-piece="rook"]')).toHaveAttribute("aria-pressed", "true");
   expect(key((await state(page)).glow)).toEqual(key([2, 3, 4, 5, 6, 7].map((r) => ({ c: 10, r }))));
+  // (A glowing tile reads as the whole square lit, Eric Dec 19: "they need to look like they occupy the square": its middle and a point
+  // most of the way to its corner both turn gold over the path's tan, its blue well down, against the same spots unlit.)
+  await page.waitForTimeout(600);
+  const spots = [await tileAt(page, 10, 3), await tileAt(page, 10, 3, 0.7)];
+  const lit = await Promise.all(spots.map((p) => pixel(page, p.x, p.y)));
   // Tapped again, the token goes back and nothing glows.
   await page.locator('[data-piece="rook"]').click();
   expect((await state(page)).glow).toEqual([]);
-  // A pawn steps up or sideways, never down: in the corridor, only up.
+  await page.waitForTimeout(800);
+  const spots2 = [await tileAt(page, 10, 3), await tileAt(page, 10, 3, 0.7)];
+  const unlit = await Promise.all(spots2.map((p) => pixel(page, p.x, p.y)));
+  lit.forEach((c, i) => {
+    expect(c[2], `the lit tile's blue at spot ${i} (lit ${c}, unlit ${unlit[i]})`).toBeLessThan(unlit[i]![2] - 30);
+    expect(c[0], `the lit tile's red at spot ${i}`).toBeGreaterThan(c[2] + 100);
+  });
+  // (The camera looks down the path, Dec 18: the queen's tiles up the corridor are all on screen, above the tray, and a thumb's height
+  // apart at the far end, so each can be tapped.)
+  await page.locator('[data-piece="queen"]').click();
+  await page.waitForTimeout(300);
+  const up = await page.evaluate(() => (window as any).__dungeonTokens().glow.map((t: Tile) => (window as any).__dungeonTile(t.c, t.r)) as { x: number; y: number }[]);
+  expect(up.length).toBe(6);
+  for (const p of up) expect(p.x > 0 && p.x < vw && p.y < tray.y, `${p.x}, ${p.y}`).toBe(true);
+  const ys = up.map((p) => p.y).sort((a, b) => a - b);
+  expect(ys[1]! - ys[0]!, "the far rows' spacing (px)").toBeGreaterThanOrEqual(10);
+  await fillWithin(page, "the queen picked");
+  await page.locator('[data-piece="queen"]').click();
+  // A pawn steps up or sideways, never down: in the corridor, only up, and two tiles, since nothing has moved yet (Dec 19).
   await page.locator('[data-piece="pawn"]').click();
-  expect(key((await state(page)).glow)).toEqual(["10,2"]);
+  expect(key((await state(page)).glow)).toEqual(["10,2", "10,3"]);
   await page.locator('[data-piece="pawn"]').click();
 
   const map = () => page.evaluate(() => (window as any).__dungeonMap() as { paints: number; tiles: number });
   const before = await map();
-  await move(page, "rook", 10, 6);
+  // (Your figure runs as in the town, Eric Dec 19: a guest's plain pawn at the town's size, hopping a tile's hobble as it walks, still once
+  // it stands.)
+  await page.locator('[data-piece="rook"]').click();
+  await page.waitForTimeout(300);
+  const to = await page.evaluate(() => (window as any).__dungeonTile(10, 6));
+  const running = figureThrough(page);
+  await page.mouse.click(to.x, to.y);
+  const ran = await running;
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  // (Each frame drawn mid-walk hops by the town's hobble at how far through its step it was drawn (`t`): `youHop` (town/feel.ts, 0.12) at
+  // the top, sin(πt) of it on the way. How many frames a runner draws in the walk, and where in their steps they land, depends on its
+  // GPU (Dec 19, main a68d8658: a phone's three all fell near a tile's edge, under 0.05), so nothing here counts frames or needs one high.)
+  const hops = ran.filter((f) => f.anim === "move");
+  expect(hops.length, "drawn mid-walk").toBeGreaterThanOrEqual(1);
+  for (const f of hops) expect(f.z, `the hop at ${f.t.toFixed(2)} through the step`).toBeCloseTo(Math.sin(Math.PI * f.t) * 0.12, 4);
+  expect(ran.every((f) => f.pic === "pawn" && Math.abs(f.h - 1.45) < 0.01)).toBe(true);
+  expect(ran.at(-1)!.stage, "the frames reach the walk's end").toBe("idle");
+  expect((await state(page)).figure).toMatchObject({ anim: "idle", z: 0 });
   expect((await state(page)).you).toEqual({ c: 10, r: 6 });
+  await fillWithin(page, "the first room");
   // (Unlimited for now: the token shows ∞ and stays.)
   expect((await state(page)).tokens.rook).toBeNull();
   await expect(page.locator('[data-piece="rook"] .dt-count')).toHaveText("∞");
@@ -65,34 +232,132 @@ test("the token maze: a token's tiles glow, a tap walks you there, Jingle stops 
 
   // (The camera is locked close: a phone sees about four tiles to each side, so the room is crossed in two slides.)
   await move(page, "rook", 14, 6);
-  await move(page, "rook", 17, 6);
-  expect((await state(page)).you).toEqual({ c: 17, r: 6 });
+  // The pawn's two-step (Eric, Dec 19): the rook just moved east, so the pawn goes one tile east, (16, 6) out of reach, and two west.
+  // ((14, 8) is woods.)
+  await page.locator('[data-piece="pawn"]').click();
+  expect((await state(page)).last).toBe("E");
+  expect(key((await state(page)).glow)).toEqual(["12,6", "13,6", "14,7", "15,6"]);
+  // A piece to pick up (Eric, Dec 19): the pawn steps onto the little knight at (14, 7). It's picked up, and the knight is lit for the
+  // next move. (Tokens are unlimited for now, so its count stays ∞; the unit tests count one up.)
+  await page.waitForTimeout(300);
+  const nook = await page.evaluate(() => (window as any).__dungeonTile(14, 7));
+  await page.mouse.click(nook.x, nook.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 14, r: 7 });
+  expect((await state(page)).grabbed).toEqual(["14,7"]);
+  expect((await state(page)).roll).toBe("knight");
+  await expect(page.locator('[data-piece="knight"]')).toHaveClass(/dt-rolled/);
+  await expect(page.getByTestId("dt-line")).toHaveText("You picked up a knight token, and the knight is lit for your next move.");
+  // The pawn stays picked after its move, its new tiles glowing at once: a tap on one moves it again with no tap on the token.
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  await expect(page.locator('[data-piece="pawn"]')).toHaveAttribute("aria-pressed", "true");
+  expect(key((await state(page)).glow)).toEqual(["13,7", "15,7", "16,7"]);
+  await page.waitForTimeout(300);
+  const next = await page.evaluate(() => (window as any).__dungeonTile(15, 7));
+  await page.mouse.click(next.x, next.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 15, r: 7 });
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  // (It just moved east: one tile east, so (17, 7) is out of reach.)
+  expect((await state(page)).last).toBe("E");
+  expect(key((await state(page)).glow)).toEqual(["13,7", "14,7", "16,7"]);
+  await page.locator('[data-piece="pawn"]').click();
+  await move(page, "rook", 17, 7);
+  expect((await state(page)).you).toEqual({ c: 17, r: 7 });
+
+  // The big map (Eric, Dec 19): a tap on the minimap opens the whole maze over the screen, drawn once, with your trail. The minimap keeps
+  // its place. Nothing under the map takes a tap; a tap anywhere closes it.
+  const mini = page.getByRole("button", { name: "Open the map" });
+  const miniBox = await mini.boundingBox();
+  // (The trail: the start, the corridor, the room's tiles walked to (14, 6), the nook and the row above to (17, 7).)
+  expect((await state(page)).trail).toBe(14);
+  await mini.click();
+  const big = page.getByRole("dialog", { name: "Map of the maze" });
+  await expect(big).toBeVisible();
+  const vh = page.viewportSize()!.height;
+  const mapBox = (await page.getByTestId("dt-bigmap").boundingBox())!;
+  expect(mapBox.x >= 0 && mapBox.y >= 0 && mapBox.x + mapBox.width <= vw && mapBox.y + mapBox.height <= vh, JSON.stringify(mapBox)).toBe(true);
+  const close = (await big.getByRole("button", { name: "Close" }).boundingBox())!;
+  expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", /^\d+$/);
+  const draws = await page.getByTestId("dt-bigmap").getAttribute("data-draws");
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", draws!);
+  // (A tap where the rook's token is lands on the map, which closes, and picks nothing.)
+  const rookBox = (await page.locator('[data-piece="rook"]').boundingBox())!;
+  await page.mouse.click(rookBox.x + rookBox.width / 2, rookBox.y + rookBox.height / 2);
+  await expect(big).toBeHidden();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  expect(await mini.boundingBox()).toEqual(miniBox);
 
   // The queen sent up to (17, 10) walks into Jingle's line (he looks south from (17, 12)): it stops on the first tile, (17, 9).
+  const music = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(room|roomEnd|hold|carry|back|start|end)\b/.test(l)));
+  await expect.poll(music, { timeout: 15_000 }).toEqual(["music:room:dungeon-holiday:loop"]);
+  // (Every frame from here into the fight is sampled: Eric, Dec 19, "never have random shit flashing between screens".)
+  await watchFrames(page);
   await move(page, "queen", 17, 10);
   const s = await state(page);
   expect(s.stage).toBe("fight");
   expect(s.you).toEqual({ c: 17, r: 9 });
-  expect(s.fight).toMatchObject({ minion: "jingle", from: { c: 17, r: 6 }, at: { c: 17, r: 9 }, piece: "queen" });
-  const card = page.getByRole("dialog", { name: "Jingle spotted you" });
-  await expect(card).toBeVisible();
+  expect(s.fight).toMatchObject({ minion: "jingle", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" });
+  await expect(page.getByTestId("dt-line")).toHaveText("Jingle spotted you! If you lose, you use your extra life.");
 
-  // The fight: a solo boss battle. Resigned, it's a loss: the extra life is spent, and you're back where the move started, token back.
-  await card.getByRole("button", { name: "Fight" }).click();
-  // (The stand-in boss, Ginger, at Jingle's strength.)
-  await expect(page.getByRole("status", { name: /^Ginger/ })).toBeVisible({ timeout: 60_000 });
+  // The fight: no card (Eric, Dec 19: "no popup with an ok, they spot you and run up then the match loads"). Jingle walks up, the bosses'
+  // default wipe covers the screen, and the match loads under it. Resigned, it's a loss: the extra life is spent, and you're back where
+  // the move started, token back.
+  await expect(page.locator('.boss-wipe[data-boss="dungeon-minion"]')).toBeAttached({ timeout: 10_000 });
+  // (Jingle is a gingerbread man, so the match is against the Gingerbread Man himself, at Jingle's strength.)
+  await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  await noFlash(page, "into the fight", "board");
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
   const back = page.getByRole("button", { name: "Back to the dungeon" });
   const root = page.locator(".dt-root");
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  await watchFrames(page);
   if (await back.isVisible()) await back.click();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  await noFlash(page, "back into the maze", "maze");
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  // (The maze's theme played on into the fight, through it and back, never ended or started again: Eric, Dec 19, "keep the music running
+  // for the dungeon".)
+  await expect.poll(music, { timeout: 5000 }).toEqual(["music:room:dungeon-holiday:loop", "music:hold:dungeon-holiday", "music:carry:room:dungeon-holiday", "music:back:room:dungeon-holiday"]);
+  await page.waitForTimeout(500);
+  expect(await music()).toHaveLength(4);
   const after2 = await state(page);
-  expect(after2).toMatchObject({ you: { c: 17, r: 6 }, fight: null, beaten: [], lives: 0 });
+  expect(after2).toMatchObject({ you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 });
   expect(after2.tokens.queen).toBeNull();
   await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time");
   await expect(page.getByRole("img", { name: "Extra life used" })).toBeVisible();
+});
+
+test("the token maze: on your ride, its idle standing and its move cycling as you walk, seen from behind going up the path", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/dungeon-tokens?ride=riding-chirp&allpieces");
+  await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect.poll(async () => (await state(page)).figure?.pic, { timeout: 20_000 }).toBe("ride");
+  expect((await state(page)).figure).toMatchObject({ anim: "idle", view: 1 });
+  await page.locator('[data-piece="rook"]').click();
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(10, 5));
+  const running = figureThrough(page);
+  await page.mouse.click(at.x, at.y);
+  const ran = (await running).filter((f) => f.anim === "move");
+  // (How many frames a runner draws in the walk depends on its GPU, and a slow one's few can all land on one move frame (Dec 19, #1553's
+  // run): so each frame drawn mid-walk is checked against how far through its step you were (`t`), and the ride's move has more than one
+  // frame to cycle through. Nothing here counts or compares frames drawn.)
+  expect(ran.length, "drawn mid-walk").toBeGreaterThanOrEqual(1);
+  expect(ran.every((f) => f.pic === "ride" && f.view === 1)).toBe(true);
+  expect(ran[0]!.ends.length, "its move has frames to cycle through").toBeGreaterThan(1);
+  for (const f of ran) {
+    let i = 0;
+    while (i < f.ends.length - 1 && f.t >= f.ends[i]!) i++;
+    expect(f.frame, `the move's frame at ${f.t.toFixed(2)} through the step`).toBe(i);
+  }
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
+  await expect.poll(async () => (await state(page)).figure.anim).toBe("idle");
 });
