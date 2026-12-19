@@ -116,6 +116,9 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   Crate" (`claus:grant`) or "Close without the crate" (`claus:void`), each with a reason, each logged on the case. A later clean
   win also grants the crate and closes an open hold, with a line on the case's log. A closed hold doesn't bar a later win.
 - **`GET /api/dungeon/santa`** answers `{ prize: "granted" | "held" | "open" }` for the account, for the screen to come.
+- **The grant also unlocks the board keeper's three winter boards** (Dec 19; [shop.md](shop.md), "The winter boards"): `clausCrateWon` (one read of
+  the grant's ledger op) answers the profile's `beatSanta` and `buyItem`'s check. A held win unlocks them once a person releases it; an admin's
+  test win never does, as it never grants the crate.
 - **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token (`soloPayRoom`: a party
   lobby), since its prize is the crate.
 - **The account's data**: a hold and the last day's started matches are in the download (`account-data.ts`, the store

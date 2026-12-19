@@ -527,8 +527,13 @@ p {
   --sq-hover: rgba(20, 85, 30, 0.3);
   --sq-coord-on-dark: rgba(255, 255, 255, 0.92);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
-  /* The board's frame (.hb-board::after): none on the free three; a bought board's is a soft blend of its own two colors (core boardFrame). */
+  /* The board's frame (.hb-board::after): none on the free three; a bought board's is a soft blend of its own two colors (core boardFrame),
+     a crate board's or a winter board's its own picture (Dec 19: the lights of Santa's Board and the winter boards), cut --sq-edge-slice from each side and its sides repeated whole. */
   --sq-edge: none;
+  --sq-edge-slice: 1;
+  --sq-edge-repeat: stretch;
+  --sq-edge-scale: 1;
+  --sq-twinkle: none;
   /* The 32 light squares (a8 first), as a mask for the board's light layer. */
   --sq-light-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM6 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
 }
@@ -543,6 +548,10 @@ p {
   --sq-coord-on-dark: rgba(28, 48, 18, 0.9);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
   --sq-edge: none;
+  --sq-edge-slice: 1;
+  --sq-edge-repeat: stretch;
+  --sq-edge-scale: 1;
+  --sq-twinkle: none;
 }
 [data-board-colors="gold"] {
   --sq-light: #f0d9b5;
@@ -555,6 +564,10 @@ p {
   --sq-coord-on-dark: rgba(72, 58, 40, 0.9);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
   --sq-edge: none;
+  --sq-edge-slice: 1;
+  --sq-edge-repeat: stretch;
+  --sq-edge-scale: 1;
+  --sq-twinkle: none;
 }
 .hb-board {
   position: absolute;
@@ -585,8 +598,15 @@ p {
    size and place. About 7 px on a phone's board, up to 10 on a computer's. z-index -2: at the back of the board's row (a layer of its
    own, .board-row), under the timer bars and the eval bar (-1) and everything else there; only the squares sit over it. --sq-edge is
    none on the free three, so nothing shows there. */
-.hb-board::after {
+.hb {
   --edge-w: clamp(3px, 2cqw, 10px);
+  /* (A crate board's frame may be wider at its sides on a small board, --sq-edge-scale: the lights of Santa's Board and the winter boards, 1.4, so its bulbs read
+     on a phone. Only the sides: above and below the board is the room every frame has, as a line of text sits just above it (wider, the
+     bulbs cut the bottom of "Your pick for White" on a phone). Never past 10 px, where a computer's board puts it. Set on the board, so its
+     frame and the twinkle's two layers over it share them.) */
+  --edge-side: clamp(calc(3px * var(--sq-edge-scale)), calc(2cqw * var(--sq-edge-scale)), 10px);
+}
+.hb-board::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -595,7 +615,84 @@ p {
   /* (Drawn outward from the squares' edge, its width and its outset alike: a border's width would be rounded down to whole pixels and
      leave a hairline gap.) */
   border: 0 solid transparent;
-  border-image: var(--sq-edge) 1 / var(--edge-w) / var(--edge-w);
+  border-image: var(--sq-edge) var(--sq-edge-slice) / var(--edge-w) var(--edge-side) / var(--edge-w) var(--edge-side) var(--sq-edge-repeat);
+}
+/* The lights' twinkle (Santa's Board and the winter boards; Eric, Dec 19: "occasionally turn on and off, or like ... how Christmas tree lights flicker randomly"; core
+   boards.ts christmasTwinkle; CHRISTMAS_BOARD.twinkle): two layers over the frame, cut exactly as it is, each holding a few of its bulbs drawn
+   off. Each fades in and out on its own uneven cycle (11.3 s and 7.9 s, two dips each), so a few bulbs dim softly and come back at moments
+   that never line up. Only their opacity changes, which the compositor does: no frame-loop work, no script. They come after the board, so
+   at the same z-index they lie over its frame, under everything else in the board's row. --sq-twinkle is none on every other board, and
+   reduced motion turns it off. */
+.hb-container::after,
+.hb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  display: var(--sq-twinkle);
+  opacity: 0;
+  border: 0 solid transparent;
+  border-image: var(--sq-twinkle-a) var(--sq-edge-slice) / var(--edge-w) var(--edge-side) / var(--edge-w) var(--edge-side) var(--sq-edge-repeat);
+  animation: hb-twinkle-a 11.3s ease-in-out -2.4s infinite;
+}
+.hb::after {
+  /* (The board, not .hb: .hb is a hair bigger, as the board sizes itself to whole device pixels and writes its size on the wrap.) */
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: var(--board-width, 100%);
+  height: var(--board-height, 100%);
+  border-image-source: var(--sq-twinkle-b);
+  animation: hb-twinkle-b 7.9s ease-in-out -5.1s infinite;
+}
+@keyframes hb-twinkle-a {
+  0%,
+  18% {
+    opacity: 0;
+  }
+  24%,
+  30% {
+    opacity: 0.9;
+  }
+  37%,
+  71% {
+    opacity: 0;
+  }
+  76% {
+    opacity: 0.6;
+  }
+  82%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hb-twinkle-b {
+  0%,
+  9% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  21%,
+  52% {
+    opacity: 0;
+  }
+  59%,
+  66% {
+    opacity: 0.9;
+  }
+  74%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-container::after,
+  .hb::after {
+    display: none;
+  }
 }
 .hb-manipulable .hb-board {
   cursor: pointer;
@@ -10271,16 +10368,36 @@ body:has(.gk-command) > .dk-plus {
   padding-left: 4px;
   padding-right: 4px;
 }
-/* With the secret Outfit tab (only once you own an outfit, Nov 10): seven tabs, two even rows of four on a phone, one row on a
-   wider screen; never a lone stretched tab. Without it, the layout above, as before. */
-.locker-tabs.with-outfit {
+/* Seven tabs since the Boards tab (Dec 19), eight with the secret Outfit tab (only once you own an outfit, Nov 10): two even rows of
+   four on a phone, one row of eight places on a wider screen. Outfit takes the eighth place, so nothing moves when it comes; never a
+   lone stretched tab. */
+.locker-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
 }
 @media (min-width: 600px) {
-  .locker-tabs.with-outfit {
-    grid-template-columns: repeat(7, 1fr);
+  .locker-tabs {
+    grid-template-columns: repeat(8, 1fr);
   }
+}
+/* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
+   room, each with its "Not tradeable" line's place kept so every box is the same height. */
+.locker-boards .bcol-list {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+/* (Two lines kept for every name, so a long one, "Transcendent Board", wraps without making its box taller.) */
+.locker-boards .bcol-opt strong {
+  min-height: 2.5em;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  text-align: center;
+}
+.bcol-trade {
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .locker-item.default {
   --tier: var(--line);
@@ -14504,7 +14621,7 @@ a.fd-row-link {
   color: var(--fd-gold-ink);
   opacity: 0.8;
 }
-/* Settings → Board → Board colors (BoardColorsChoice): three small boards side by side, each its own colors (it carries
+/* The locker's Boards tab (BoardsTab, Dec 19; Settings → Board colors before): small boards side by side, each its own colors (it carries
    data-board-colors, so the board colors above apply to it); the picked one is marked gold, as the other choices are.
    A preview is the board's top left four by four squares, drawn the board's way (the dark squares as the ground, the light
    ones masked over it) with the last move, a picked piece, its move dots and a capture ring. */
@@ -30342,7 +30459,8 @@ body.mo-on .mm-scrim {
   line-height: 1.4;
   white-space: nowrap;
 }
-.locker-item .not-tradeable {
+.locker-item .not-tradeable,
+.bcol-trade .not-tradeable {
   font-size: 10px;
   padding: 0 4px;
 }

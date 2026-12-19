@@ -1527,7 +1527,7 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
  * inventory"; docs/decisions/2026-12-17-claus-crate.md): listed nowhere while you don't hold it, "Show unowned" ticked or not, and on no Shop
  * card; held (given straight in the local database here, as beating Santa will give it), it's under Ready to open with no padlock though you
  * have no key, its page shows its odds (one Transcendent spin, Santa's Sleigh 10%) and it opens with no key to one of its items. Its row says
- * "No key needed", and its row, page and reveal say "Not tradeable" (Dec 18, #1500's review S1 and N2). Opened, it's listed nowhere again.
+ * "No key needed", and its row and page say "Only Santa's Board can be traded" (Dec 19, the Christmas Board's line until Eric named it Santa's Board; "Not tradeable" before, Dec 18, #1500's review S1 and N2), its reveal "Not tradeable" for any other item. Opened, it's listed nowhere again.
  * SHOP_SHOTS: its row, its page and its reveal.
  */
 test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held, under Ready to open with no key; its odds, the sleigh 10%; it opens with no key, a Transcendent spin", { tag: "@phone-only" }, async ({ page }) => {
@@ -1554,14 +1554,15 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   const row = ready.locator('.series-crate-row[data-crate="claus-1"]');
   await expect(row).toContainText("Claus Crate");
   await expect(row).toContainText("You have 1 · No key needed");
-  await expect(row.locator(".not-tradeable")).toHaveText("Not tradeable");
+  // (Its line says which of its items trade all the same: Santa's Board, Dec 19.)
+  await expect(row.locator(".not-tradeable")).toHaveText("Only Santa's Board can be traded");
   await expect(row.locator(".crate-lock")).toHaveCount(0);
   await expect(page.getByTestId("keys-stat")).toContainText("0");
   await expect(page.locator(".crates-none")).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-row-${test.info().project.name}.png`, fullPage: true });
   // Its page: one Transcendent spin, 100%; Santa's Sleigh among its items at 10% (CLAUS_CRATE_ODDS.sleigh); its Open needs no key.
   await row.click();
-  await expect(page.locator(".crate-page > .not-tradeable")).toHaveText("Not tradeable");
+  await expect(page.locator(".crate-page > .not-tradeable")).toHaveText("Only Santa's Board can be traded");
   const spin = page.locator(".tier-row");
   await expect(spin).toHaveCount(1);
   await expect(spin).toContainText("Transcendent spin");
@@ -1575,7 +1576,10 @@ test("the Claus Crate (Dec 17): nowhere while unowned, Show unowned or not; held
   await open.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".reveal-card .not-tradeable")).toHaveText("Not tradeable");
+  // ("Not tradeable" on every item's reveal but Santa's Board's, which trades: Dec 19, 5% of openings.)
+  await expect(page.locator(".reveal-card .reveal-name")).not.toBeEmpty();
+  if ((await page.locator(".reveal-card .reveal-name").textContent()) === "Santa's Board") await expect(page.locator(".reveal-card .not-tradeable")).toHaveCount(0);
+  else await expect(page.locator(".reveal-card .not-tradeable")).toHaveText("Not tradeable");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/claus-crate-reveal-${test.info().project.name}.png` });
   const locker = (await (await page.request.get("/api/locker")).json()) as { items: { id: string; def: string }[]; seriesCrates: Record<string, number>; keys: number };
   expect(locker.items.map((i) => i.def).filter((d) => CLAUS_CRATE.items.includes(d))).toHaveLength(1);
@@ -1987,12 +1991,23 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toHaveCount(0);
   }
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
-  await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride"]);
+  await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride", "Boards"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
-  // The six on one row, also on the small phone (the layout sweep, Dec 2: at 360 px "Ride" wrapped to a row of its own).
+  // Seven tabs since Boards (Dec 19), in even rows that never leave one stretched alone (the layout sweep, Dec 2: at 360 px "Ride" wrapped
+  // to a row of its own): one row on a computer; two rows of four places on a phone, the small one too, the eighth kept for Outfit.
   const size = page.viewportSize()!;
   if (size.width < 900) await page.setViewportSize({ width: 360, height: 740 });
-  await expect.poll(() => page.locator(".locker-tabs [role=tab]").evaluateAll((tabs) => new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size)).toBe(1);
+  const rows = () =>
+    page.locator(".locker-tabs [role=tab]").evaluateAll((tabs) => {
+      const by = new Map<number, number[]>();
+      for (const t of tabs) {
+        const r = t.getBoundingClientRect();
+        by.set(Math.round(r.top), [...(by.get(Math.round(r.top)) ?? []), Math.round(r.width)]);
+      }
+      return [...by.values()].map((w) => ({ n: w.length, even: Math.max(...w) - Math.min(...w) <= 1 }));
+    });
+  if (size.width < 900) await expect.poll(rows).toEqual([{ n: 4, even: true }, { n: 3, even: true }]);
+  else await expect.poll(async () => (await rows()).map((r) => r.n)).toEqual([7]);
   await page.setViewportSize(size);
   // One pawn, white by default, in a box 252 px tall.
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);

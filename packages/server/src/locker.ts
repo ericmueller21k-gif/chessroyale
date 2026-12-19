@@ -21,6 +21,7 @@ import {
   type ItemLook,
   type LockerCopy,
   type ItemSlot,
+  type WornSlot,
   type Rng,
 } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
@@ -68,7 +69,8 @@ export const NO_ADMINS: AdminCheck = () => false;
 export interface LockerState {
   /** Your copies; each that never trades has `noTrade` (core LockerCopy). */
   items: LockerCopy[];
-  equipped: Partial<Record<ItemSlot, string>>;
+  /** The copy worn in each slot (worn slots only: a crate board on your boards is the shop's `board`, accounts.ts). */
+  equipped: Partial<Record<WornSlot, string>>;
   /** What you wear, ready to show (and to send to a lobby). */
   look: ItemLook;
   /** Series crates you hold, all series together (Nov 9: each takes a key to open; `seriesCrates` has them by crate). */
@@ -117,7 +119,8 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
       "SELECT id, def, color, color2, blemish, seed, crate, fischer, no_trade FROM items WHERE user_id = ? ORDER BY created_at DESC",
       userId,
     ),
-    sql.all<{ slot: ItemSlot; item_id: string }>("SELECT slot, item_id FROM equipped_items WHERE user_id = ?", userId),
+    // (Worn slots only: equipLocker stores no other. A crate board goes on your boards in the shop's `equipped` row, accounts.ts.)
+    sql.all<{ slot: WornSlot; item_id: string }>("SELECT slot, item_id FROM equipped_items WHERE user_id = ?", userId),
     // (Crates held before Nov 9 had no series: they're Winter Crates from now on, moved once as the locker is read: rewards.ts.)
     seriesFromWallet(sql, userId, Date.now()).catch((e: unknown) => console.log(`crates to series: ${String(e)}`)),
     before,
@@ -186,7 +189,7 @@ export async function looksOf(sql: Sql, userIds: readonly string[], admins: Read
   if (!userIds.length) return out;
   // (The ids as one bound value, a JSON list: D1 takes at most 100 bound values a query, and the season ladder asks for 200 players'
   // looks at once (ladder.ts). Each id still finds its rows by the key, never a scan.)
-  const rows = await sql.all<{ user_id: string; slot: ItemSlot } & Omit<ItemInstance, "id">>(
+  const rows = await sql.all<{ user_id: string; slot: WornSlot } & Omit<ItemInstance, "id">>(
     `SELECT e.user_id, e.slot, i.def, i.color, i.color2, i.blemish, i.seed FROM equipped_items e JOIN items i ON i.id = e.item_id AND i.user_id = e.user_id
      WHERE e.user_id IN (SELECT value FROM json_each(?))`,
     JSON.stringify(userIds),
@@ -348,10 +351,16 @@ export async function grantClausCrate(sql: Sql, userId: string, matchId: string,
   return { granted: (await firstLeg(sql, op))?.source_id === matchId };
 }
 
-/** Whether the account has won its Claus Crate (grantClausCrate's one op is in the ledger), opened since or not. */
+/**
+ * Whether the account has won its Claus Crate (grantClausCrate's one op is in the ledger), opened since or not: whether it has beaten
+ * Santa (a held win once a person released it; an admin's test win never, as it never grants the crate). Since Dec 19 it also unlocks the
+ * board keeper's winter boards (core WINTER_BOARDS; accounts.ts buyItem, and the profile's `beatSanta`, read on every app load), so it's one
+ * read: the op's key from the account's ledger id, joined in the same statement, never making a ledger id for an account without one.
+ */
 export async function clausCrateWon(sql: Sql, userId: string): Promise<boolean> {
-  const me = await ledgerAccount(sql, userId);
-  return !!me && !!(await firstLeg(sql, keyFor(opKeys.clausCrate, me)));
+  // (The op's key is opKeys.clausCrate's: its prefix and the account's ledger id.)
+  const prefix = keyFor(opKeys.clausCrate, { user: userId, account: "" });
+  return !!(await sql.first("SELECT 1 AS n FROM ledger_accounts a JOIN ledger l ON l.op_id = ? || a.account AND l.leg = 0 WHERE a.user_id = ?", prefix, userId));
 }
 
 /** An opening's etching as stored (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
@@ -386,7 +395,7 @@ export async function openedItem(sql: Sql, userId: string, opId: string): Promis
  * item is worn in the slot, as for any item.
  */
 export async function equipLocker(sql: Sql, userId: string, slot: unknown, itemId: unknown, admin = false): Promise<{ ok: true; locker: LockerState } | { ok: false; message: string }> {
-  if (!ITEM_SLOTS.includes(slot as ItemSlot)) return { ok: false, message: "No such slot." };
+  if (!ITEM_SLOTS.includes(slot as WornSlot)) return { ok: false, message: "No such slot." };
   if (itemId === null) {
     await sql.run("DELETE FROM equipped_items WHERE user_id = ? AND slot = ?", userId, slot);
     return { ok: true, locker: await lockerState(sql, userId, admin) };

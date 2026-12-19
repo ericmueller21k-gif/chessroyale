@@ -5342,15 +5342,26 @@ export const MYTHIC_CRATE_ODDS = {
 } as const;
 
 /**
+ * The lights round Santa's Board and the three winter boards (Dec 19; core boards.ts christmasLights): whether a few of their bulbs dim
+ * softly now and then (on the compositor; off under prefers-reduced-motion). Their colors are core boards.ts CHRISTMAS_PALETTES.
+ */
+export const CHRISTMAS_BOARD = {
+  twinkle: true,
+};
+
+/**
  * The Claus Crate (Eric, Dec 17: "a prize for Santa is it's a crate, limit 1 per account"; docs/decisions/2026-12-17-claus-crate.md; core's
  * `CLAUS_CRATE`): beating Santa in the Holiday Dungeon gives it, at most one per account ever (the server's `grantClausCrate`). Every opening
- * is a Transcendent spin, out of 100: Santa's Sleigh, a Mythic item, or a Legendary item (Eric: "the sleigh 10%, a mythic 20%, and then 70%
- * it's a legendary item"), each tier's items sharing its part evenly. It opens with no crate key, and it's never sold or listed unowned.
+ * is a Transcendent spin, out of 100: Santa's Sleigh, Santa's Board, a Mythic item, or a Legendary item (Eric: "the sleigh 10%, a
+ * mythic 20%, and then 70% it's a legendary item"; Dec 19, the board: "we'll just call it a 5% chance", taken from the Legendary part,
+ * docs/decisions/2026-12-19-boards-in-the-locker.md), each tier's items sharing its part evenly. It opens with no crate key, and it's never
+ * sold or listed unowned.
  */
 export const CLAUS_CRATE_ODDS = {
   sleigh: 10,
+  board: 5,
   mythic: 20,
-  legendary: 70,
+  legendary: 65,
 } as const;
 
 /**
@@ -5571,6 +5582,11 @@ export const TRADES = {
    * accounts can't pool them into one (docs/decisions/2026-12-17-claus-crate.md).
    */
   lockedCrates: ["claus-1"] as readonly string[],
+  /**
+   * Items that trade even from a crate in `lockedCrates` (Eric, Dec 19: "this Santa one would be an example of a tradable one"): the
+   * Claus Crate's Santa's Board (its item id `christmas-board`). docs/decisions/2026-12-19-boards-in-the-locker.md.
+   */
+  lockedCratesExcept: ["christmas-board"] as readonly string[],
   /** Countries (Cloudflare's code) where coins don't buy crates or crate keys (Belgium: paid crates with tradeable items are gambling there). */
   noCrateBuying: ["BE"] as readonly string[],
   /** How often an open trade window asks for the other side's changes. */

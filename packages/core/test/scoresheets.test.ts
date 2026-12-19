@@ -271,10 +271,10 @@ describe("the Forge Crate (the Item Forger quest's, part 4)", () => {
       expect(CRATE_RIDES).not.toContain(def);
       expect(forgeable(def, { id: "x", crate: FORGE_CRATE_ID, fischer: false })).toBe(true);
     }
-    expect(pool).not.toContain(MYTHIC_CRATE.prize!.item);
+    expect(pool).not.toContain(MYTHIC_CRATE.prizes![0]!.item);
     expect(new Set(pool).size).toBe(pool.length);
     // (Every Legendary and Mythic of the crates is in it but the secret prize and rides.)
-    expect(MYTHIC_CRATE.items.filter((d) => !pool.includes(d)).every((d) => d === MYTHIC_CRATE.prize!.item || itemDef(d)!.slot === "ride")).toBe(true);
+    expect(MYTHIC_CRATE.items.filter((d) => !pool.includes(d)).every((d) => d === MYTHIC_CRATE.prizes![0]!.item || itemDef(d)!.slot === "ride")).toBe(true);
   });
   it("its roll: one of them evenly, a color (and a second for a two-color item), a purity and a seed; never the top spin", () => {
     const pool = forgeCrateItems();

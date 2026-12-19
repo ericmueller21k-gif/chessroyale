@@ -101,8 +101,6 @@
   "settings.revealSoundInfo": "Le son pendant le choix du coup de la foule.",
   "settings.playSound": "Lire {name}",
   "settings.board": "PLATEAU",
-  "settings.boardColors": "Couleurs",
-  "settings.boardColorsInfo": "Les couleurs de vos plateaux. Personne d'autre ne voit ce choix.",
   "settings.boardClassic": "Normal",
   "settings.boardGreen": "Vert",
   "settings.boardGold": "Classic Gold",

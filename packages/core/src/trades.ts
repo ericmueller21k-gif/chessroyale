@@ -1,7 +1,7 @@
 import { TRACKERS, TRADES } from "./settings.ts";
-import { WELCOME_CRATE_ID, tradeable } from "./welcome.ts";
+import { WELCOME_CRATE_ID, WELCOME_TEXT, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
-import type { ItemInstance } from "./crates.ts";
+import { itemDef, type ItemInstance } from "./crates.ts";
 
 /**
  * Friend trades' rules, pure (Dec 16; docs/decisions/2026-12-16-friend-trades.md): which copies may move and when, who may trade, an
@@ -18,9 +18,31 @@ export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID];
 /**
  * Whether a crate's items never trade: NEVER_CRATES, or a crate in TRADES.lockedCrates (the Claus Crate's, Dec 17). The trade rules ask it
  * (copyTradeableAt), and the app's crate row, page and reveal say "Not tradeable" where it's true (Dec 18, #1500's review S1), so a crate
- * added to the setting gets the words with no new code.
+ * added to the setting gets the words with no new code. With `def`, one item of the crate: an item in TRADES.lockedCratesExcept trades from
+ * a locked crate all the same (Dec 19: the Claus Crate's Santa's Board, Eric: "this Santa one would be an example of a tradable one").
  */
-export const neverTrades = (crate: string): boolean => NEVER_CRATES.includes(crate) || TRADES.lockedCrates.includes(crate);
+export const neverTrades = (crate: string, def?: string): boolean =>
+  NEVER_CRATES.includes(crate) || (TRADES.lockedCrates.includes(crate) && !(def !== undefined && TRADES.lockedCratesExcept.includes(def)));
+
+/**
+ * The line on the row and page of a crate whose items never trade (neverTrades; the app's "Not tradeable" tag): "Not tradeable", or, where
+ * some of its items trade all the same (TRADES.lockedCratesExcept), which ones (Dec 19: "Only Santa's Board can be traded"; "the" before
+ * any name but one that names its owner), so the line stays true of the whole crate.
+ */
+export function crateTradeLine(crate: { id: string; items: readonly string[] }): string {
+  const the = (name: string) => (/^\S+'s /.test(name) ? name : `the ${name}`);
+  const trade = crate.items.filter((def) => !neverTrades(crate.id, def)).map((def) => the(itemDef(def)?.name ?? def));
+  if (!trade.length) return WELCOME_TEXT.notTradeable;
+  return `Only ${trade.length < 2 ? trade[0] : `${trade.slice(0, -1).join(", ")} and ${trade.at(-1)}`} can be traded`;
+}
+
+/**
+ * Whether a board on the locker's Boards tab never trades (Dec 19; Eric: "your default 3 that are like non-tradable, and then again any that
+ * you buy that are like ranked rewards are non-tradable"): the free three and the board keeper's boards never do (they aren't locker copies,
+ * and only locker copies trade); a crate board is a copy, so the trade rules' own answer for it, as the server marks it (LockerCopy's
+ * `noTrade`, from neverTradeable). The tab says "Not tradeable" where it's true.
+ */
+export const boardNeverTrades = (board: { copy?: { noTrade?: boolean } }): boolean => !board.copy || !!board.copy.noTrade;
 
 /**
  * A copy as the trade rules see it: its id, its item, the crate it came from, when it was made, and when a trade brought it (null: never).
@@ -43,7 +65,7 @@ export interface TradeCopy {
  * it (copyTradeableAt), and the locker marks each such copy (LockerCopy) so its tile says "Not tradeable" (Dec 18).
  */
 export const neverTradeable = (copy: Pick<TradeCopy, "def" | "crate" | "noTrade">): boolean =>
-  !!copy.noTrade || !tradeable(copy.def) || !tradeable(copy.crate) || neverTrades(copy.crate);
+  !!copy.noTrade || !tradeable(copy.def) || !tradeable(copy.crate) || neverTrades(copy.crate, copy.def);
 
 /** A copy in your locker, as the server sends it: `noTrade` when it never trades (neverTradeable), so the locker says so. */
 export type LockerCopy = ItemInstance & { noTrade?: true };

@@ -984,6 +984,21 @@ export async function hadDailyBefore(page: Page) {
 }
 
 /**
+ * Stands this page's account as one that has beaten Santa in the Holiday Dungeon (Dec 19): its Claus Crate's grant in the ledger
+ * (server locker.ts grantClausCrate's one op, keyed by the account), which unlocks the board keeper's winter boards. Only the ledger's row:
+ * no crate to hold. Reload for the app to see it (the profile's `beatSanta`).
+ */
+export async function beatSanta(page: Page) {
+  const user = await pageAccountId(page);
+  await localSql(
+    page,
+    `INSERT INTO ledger_accounts (user_id, account) VALUES ('${user}', lower(hex(randomblob(12)))) ON CONFLICT (user_id) DO NOTHING; ` +
+      `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) ` +
+      `SELECT 'claus-crate:' || account, 0, account, 'series_crate', 'claus-1', 1, 'claus crate', 'e2e:santa', 0, 'e2e' FROM ledger_accounts WHERE user_id = '${user}'`,
+  );
+}
+
+/**
  * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays only from the day's small
  * SOLO_PAY.coinsPerDay (Dec 3 to 5: none): the server's real answer to the result, with `play` play coins put in its grant for the screen
  * to show as an online game's strip (the day's play line and its parts). The account's coins stay the server's.

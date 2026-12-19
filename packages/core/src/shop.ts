@@ -106,7 +106,10 @@ export interface ShopState {
   equipped: Record<EquipSlot, string>;
   /** Quick chat: the lines and emoji they picked to see in their games (the defaults until they choose). */
   chat: ChatPicks;
-  /** The board keeper's board on your boards (its item id, "board-walnut"), or null: the free colors this device picked (Settings). */
+  /**
+   * The board on your boards: a board keeper's (its item id, "board-walnut"), or a crate board (Dec 19: the id of its copy in your locker),
+   * or null: the free colors this device picked (the locker's Boards tab).
+   */
   board: string | null;
   /** An admin's: the items in `owned` that are admin copies (admin-copies.ts; never stored). */
   admin?: string[];

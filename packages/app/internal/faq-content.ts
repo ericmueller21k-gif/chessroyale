@@ -118,6 +118,7 @@ import {
   liveStrip,
   tierItems,
   fischerOdds,
+  isPrize,
   MYTHIC_CRATE,
   CLAUS_CRATE,
   itemDef,
@@ -1309,19 +1310,21 @@ function crates(src: FaqSources): FaqSection {
   // (The ones no other roll gives, from EXCLUSIVE_COLORS: the review, Dec 5, found two of four hard-coded.)
   const onlyColors = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map((id) => itemColor(id).name);
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
-  // The Mythic Crate (Nov 27) and the Claus Crate (Dec 17): each item's share of its one Transcendent spin, by tier, and its secret prize's.
+  // The Mythic Crate (Nov 27) and the Claus Crate (Dec 17): each item's share of its one Transcendent spin, by tier, and its secret prizes'
+  // (the Claus Crate's two since Dec 19: the sleigh and Santa's Board).
   const spinWords = (c: CrateDef) => {
     const odds = fischerOdds(c);
     const tier = (t: string) => {
-      const list = odds.filter((x) => x.item !== c.prize?.item && itemDef(x.item)?.tier === t);
+      const list = odds.filter((x) => !isPrize(c, x.item) && itemDef(x.item)?.tier === t);
       return list.length ? `${n(list.length, `${name(t)} item`)}, ${pct(list[0]!.weight / 100, 1)} each` : "";
     };
-    const prize = c.prize ? (odds.find((x) => x.item === c.prize!.item)?.weight ?? 0) / 100 : 0;
-    return { tiers: [tier("legendary"), tier("mythic")].filter(Boolean).join("; "), prize, prizeName: c.prize ? (itemDef(c.prize.item)?.name ?? c.prize.item) : "" };
+    const prizes = (c.prizes ?? []).map((p) => ({ name: itemDef(p.item)?.name ?? p.item, share: (odds.find((x) => x.item === p.item)?.weight ?? 0) / 100 }));
+    return { tiers: [tier("legendary"), tier("mythic")].filter(Boolean).join("; "), prize: prizes[0]?.share ?? 0, prizes };
   };
   const my = spinWords(src.mythicCrate);
   const claus = spinWords(src.clausCrate);
-  const clausItems = listOf(src.clausCrate.items.filter((id) => id !== src.clausCrate.prize?.item).map((id) => itemDef(id)?.name ?? id), "and");
+  const clausItems = listOf(src.clausCrate.items.filter((id) => !isPrize(src.clausCrate, id)).map((id) => itemDef(id)?.name ?? id), "and");
+  const clausPrizes = listOf(claus.prizes.map((p) => `${p.name} ${pct(p.share, 1)}`), "and");
   // (Crates whose items are their own, Dec 17: the Spring Crate; and its Carrot Sword's color odds, from SPRING_CRATE.carrot.)
   const onlyCrates = src.crates
     .filter((c) => c.only)
@@ -1361,7 +1364,7 @@ ${purity}
 
 **The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${my.tiers}${my.prize ? `; and its own prize, a Mythic item in no other crate, ${pct(my.prize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
 ${onlyCrates}
-**The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prize ? `; and its own prize, ${claus.prizeName}, a Mythic ride in no other crate, ${pct(claus.prize, 1)}` : ""}. Its other items are ${clausItems}, in the ordinary colors. An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`): its row, its page and its reveal say "Not tradeable".
+**The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prizes.length ? `; and its own prizes, Mythic and in no other crate: ${clausPrizes}` : ""}. Its other items are ${clausItems}, in the ordinary colors. Beating Santa also lets the board keeper sell you his three winter boards (Peppermint, Snow and Cranberry, at a basic board's price; core \`WINTER_BOARDS\`, Dec 19): until then they show greyed in his list with "Complete the Holiday Dungeon to unlock", and the server refuses them (\`clausCrateWon\`). An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`) but Santa's Board (\`TRADES.lockedCratesExcept\`, Eric, Dec 19), which trades like any crate item. Its row and page say "Only Santa's Board can be traded" (\`crateTradeLine\`), and the reveal of any other item says "Not tradeable".
 
 **Bonus crates.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 
