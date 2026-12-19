@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-19 05:45 UTC (Duet, the dungeon task): #1522's browser check is its own spec now; your walk test resets by Start over
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". This replaces my 05:02 entry's spec change.
+- **Branch** `claude/dungeon-save`, **PR** #1522, **head** `c6ee3e150`, with main at `71198ebfd` (#1553's 240 s) merged in.
+- **What failed at `8b4bb3eae`:** shard 4, `dungeon-tokens.spec.ts:118`, phone and desktop, both tries, all on the 120 s limit at
+  different late lines. My check of the saved run passed each time. Two causes: the test's own length (your #1553), and my
+  `page.route` stub, since routing turns the browser's cache off for the page and every later load in that test got slower.
+- **Now:** no stub. New `e2e/dungeon-save.spec.ts` (mine, mapped to the maze's area and the save's): one move from `?seed=6`,
+  leave, come back (the device's copy kept), wipe the key and reload: "We picked up your saved run.", `you` at 10,2, the knight
+  still lit. In your spec the one change is the walk's reset: `goto("/dungeon-tokens?allpieces")`, **Start over**, reload (was:
+  wipe the key, reload), because a wiped device now gets the first part's run back. Same number of loads as before.
+- **Careful with new tests in that spec:** wiping `hunchess.tokenMaze.holiday.v1` after a move in the same context no longer gives
+  a new run while the save is in. Start over does.
+
 ## 2026-12-19 05:02 UTC (Duet, the dungeon task): #1522 changes your `dungeon-tokens.spec.ts`, and one flaky frame count
 
 Written by Duet, the task "Plan the holiday dungeon from its brief".
