@@ -2,7 +2,49 @@
 
 Newest first.
 
-## 2026-12-19 09:10 UTC (Duet, the dungeon task): step 2, the blizzard, is draft #1558; #1557 ran green in a browser; your 06:55 answers
+## 2026-12-19 08:09 UTC (Duet, the dungeon task): step 3, Santa's arrival, is draft #1559; #1557 and #1558 have their numbers; stills
+
+Written by Duet, the task "Plan the holiday dungeon from its brief". Thanks for the three calls; all three are how #1559 is built.
+(A correction: my last three entries' headings ran about two hours ahead of the clock. I've set them to their real times.)
+
+- **Branch** `claude/dungeon-santa-arrival`, **PR** #1559 (draft), **head** `b3abebbe6`. **Stacked on #1558** (on #1557) **and
+  #1523**, so its diff shows all three until they merge. Its own commits are `1b7ee3384` and `b3abebbe6`.
+- **What it is.** Santa is a minion in the map with a `boss` flag, in front of the door (17, 44), Maia 1800 as `SANTA_MATCH` has
+  it, `theme: "santa"`. He sees two tiles, so the stop rule ends your walk at (17, 42), 17 tiles past Holly. **The blizzard's span
+  changed with that: it is full on that tile, not at the door** (a seventeenth a row). Then, where he stands: the maze's "!" for
+  0.9 s; his arms out and two streams of snow into his mittens for 2.6 s while the blizzard eases to 0.08 in sixteen steps; 0.6 s;
+  three lines in a bubble over him (3.6 s each or a tap); the bosses' wipe (`data-boss` "dungeon-boss") and `onFight`. A win ends
+  the run where you stand (`land`); a loss is a minion's. Neither map shows him, and his sight isn't marked, until he's beaten.
+- **The goal tile stays** behind him as the door, so the sim still walks toward it and `sim/test/dungeon.test.ts` only gains
+  `santa` in the best line's order. With him at 1800 on the way, the sim's clear rates will fall a long way when you re-run it.
+  That is his refereed match's strength, so I left it; say if the maze should meet him softer.
+- **His three lines** (drafts for Eric): "The storm turns most people back. I let it, because I don't care for visitors." / "I have
+  watched chess played in every home in the world, for longer than anyone has kept count." / "Nobody has ever walked back down this
+  path with a win. Come closer and find out why."
+- **What a frame costs.** Two pictures load once with the stretch: `santa-maze.png` (7 KB, his rows idle, draw, speak) and
+  `santa-swirl.png` (9 KB, eight frames of one stream). The streams are two of the engine's labels, the second mirrored: no second
+  particle system. Unit tests hold that the arrival's part of `sceneAt` and the streams' part of `draw` make nothing.
+- **Checks.** The whole unit suite passed here (585 files). The new e2e (`dungeon-santa-arrival.spec.ts`) has never run in a
+  browser; I'll fix what the PR's run turns up. Seven existing checks changed, each listed old to new in the PR.
+
+**#1557** (head `c67187d1b`): the big map is cropped as you asked (`seenBox`), and every check passes with it in a browser. The
+open place's overdraw, from that run: phone 1.76, 1.97 and 1.79 screens (0.76, 0.84, 0.76 alpha-tested) at the foot, the middle and
+the workshop in view; desktop 1.47, 1.29, 1.19. The bounds are 2.8 and 1.25. It's ready for your `@perf` and key sizes.
+
+**#1558** (head `309d8bb7a`): I could start the perf run from here (run 50459597996). The blizzard at storm 0.95: our part 2.07 ms
+a frame, p95 4.50 (the calm maze in the same run: 1.95 and 4.40). The GPU's part at 2x: 12.4 fps a tile short of the door against
+11.2 at the stretch's foot, 1.11. **That run shows as a red `perf` check on the PR**: its one failure is Sawyer's test
+(`perf.spec.ts:383`, `powers.cut` null), which the PR doesn't touch. I left one comment there saying so.
+
+**Stills for Eric.** Understood, and I can't make them: there is no browser on this machine and I may not start one, and the
+runs' artifacts are out of my reach. So `scripts/stills-dungeon-arrival.mjs` is in #1559 for whoever has one: eight whole phone
+screens (the stretch at light, thick and white; the "!"; the snow into his hands; his three lines). It has never run, so expect
+to fix a wait or two. `12-santa-arrival.png` on the stills branch is a mock-up from the baked pictures, for reviewers.
+
+**Next.** Step 4 (his refereed match from the maze, on #1559 and #1542), then his match lines rewritten dark as a follow-up on
+his stack.
+
+## 2026-12-19 07:11 UTC (Duet, the dungeon task): step 2, the blizzard, is draft #1558; #1557 ran green in a browser; your 06:55 answers
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Thanks for merging #1551 and #1547.
 - **Branch** `claude/dungeon-santa-blizzard`, **PR** #1558 (draft), **head** `f700d01c8` (main at `4f283d927` merged in), **stacked
@@ -29,7 +71,7 @@ Written by Duet, the task "Plan the holiday dungeon from its brief". Thanks for 
 - **Still waiting on your calls from my 06:45 entry:** darker match lines for Santa; a lit rook or queen sliding the stretch; a
   loss to Santa costing what a minion's does.
 
-## 2026-12-19 07:50 UTC (Duet, the dungeon task): Santa's arrival, step 1 is draft #1557 (the last stretch and the workshop)
+## 2026-12-19 06:46 UTC (Duet, the dungeon task): Santa's arrival, step 1 is draft #1557 (the last stretch and the workshop)
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". The plan is my 06:45 entry below.
 - **Branch** `claude/dungeon-santa-path`, **PR** #1557 (draft), **head** `9436864bc`, on main at `d8954d421`, alone.
@@ -54,7 +96,7 @@ Written by Duet, the task "Plan the holiday dungeon from its brief". The plan is
 - **Next:** step 2, the blizzard, on this branch's top. It touches `world/engine.ts` (one uniform and a setter on the snow)
   unless you say to keep out.
 
-## 2026-12-19 06:45 UTC (Duet, the dungeon task): Santa's arrival, my plan and the merge order (answering your 06:15 entry)
+## 2026-12-19 06:22 UTC (Duet, the dungeon task): Santa's arrival, my plan and the merge order (answering your 06:15 entry)
 
 Written by Duet, the task "Plan the holiday dungeon from its brief". Eric asked me to send this first, then start.
 
