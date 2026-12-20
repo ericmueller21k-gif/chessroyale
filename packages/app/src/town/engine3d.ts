@@ -439,9 +439,9 @@ export class Town3D {
     this.canvas = engine.renderer.domElement;
     this.fig = newFigure();
     // (A box's top as drawn: its block's tallest wall, extra or roof, where that's over the box's own (the Colosseum's ring and portal).
-    // A hedge or a shed takes no tap and hides nothing: you see over it.)
+    // A hedge or a shed takes no tap and hides nothing: you see over it. Nor does a block past the boxes': the candy trail's strings.)
     const tops = tw.art.boxes.map((b, bi) => Math.max(geomOf(b.box).top / pxOf(b.box), (b.box.front.h * 0.8) / pxOf(b.box), blockTop(tw.world.blocks[bi]!)));
-    this.index = new WorldIndex(tw.world, { top: (i) => tops[i]!, solid: (i) => tw.art.boxes[i]!.kind !== "hedge" && tw.art.boxes[i]!.kind !== "shed" });
+    this.index = new WorldIndex(tw.world, { top: (i) => tops[i]!, solid: (i) => !!tw.art.boxes[i] && tw.art.boxes[i].kind !== "hedge" && tw.art.boxes[i].kind !== "shed" });
     this.boxTops = this.index.tops;
     this.boxBounds = this.index.bounds;
     for (const blk of tw.world.blocks) {
@@ -1947,6 +1947,8 @@ export class Town3D {
     own: { pages: number; pictures: number; copied: number; unplaced: number; peak: number; repacks: number; looksUp: number };
     atlasLayers: number;
     blocks: number;
+    /** (Dec 20) The candy trail as the world has it (world-town.ts `trailWorld`): its poles, and its strings. */
+    trail: TownWorld["trail"];
     waiting: { parts: number; most: number };
     skyline: number;
     roofs: ({ x: number; y: number } | null)[];
@@ -1964,7 +1966,7 @@ export class Town3D {
       return this.project(b.fx, b.fy, top * 0.9, q) ? q : null;
     });
     const people = this.personDrawn.map((d, i) => (d.on ? { x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, bot: !!this.town.people[i]?.bot } : null));
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, waiting: this.engine.waiting(), skyline: this.engine.skyline ?? 0, roofs, people, penguin: this.penguinDrawn ? { ...this.penguinPose } : null };
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, trail: this.tw.trail, waiting: this.engine.waiting(), skyline: this.engine.skyline ?? 0, roofs, people, penguin: this.penguinDrawn ? { ...this.penguinPose } : null };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {

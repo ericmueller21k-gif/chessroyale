@@ -29,6 +29,11 @@ Colosseum. This page covers the gate only. The maze behind it is `dungeon-tokens
   gate's top and bobbing slowly up and down (1.8 s a bob, about an eighth of its height). It's sized by the gate on the screen, about
   1.2 squares tall, from 40 px (so it reads from across the plaza) to 72 px up close (`TOWN_FEEL.gateBang`). It shows whole up to the
   fog's end and fades over the squares the gate melts away over. With the world engine only: `?engine=old` draws no "!".
+- **The candy-cane trail to the gate** (Eric, Dec 20: "a little festival trail ... like an entrance you'd see at like a amusement park";
+  `town/candy-trail.ts`, [decision](../decisions/2026-12-20-candy-trail.md)): an L of 15 squares from (22, 36) on Colosseum Row, where
+  Eric stood in his screenshot, west to the gate's column and north to the square before its arch. Small candy canes stand on both edges,
+  about two squares apart (`TRAIL_LINES`), on the lines between squares and never solid, so nobody's walking changes. A string of lights
+  dips between each two poles, its bulbs blinking in two turns every 0.9 s (the gate's own colors).
 - **Its card**: a tap on the gate (or on the wall's own squares) walks you to the square in front of the arch (15, 43) and opens a card
   with the dungeon's name, a clock with the days left ("42 days left", "1 day left", "Last day"; no line with no last day set) and
   **Enter**. You never walk through the gate.
@@ -60,16 +65,23 @@ per frame.
   on the town's `@perf` specs (phone, CPU slowed 4x) against main: no difference beyond the runs' own spread (the busy town's "our parts"
   3.0 to 5.4 ms a frame on the branch, 5.4 to 5.8 on main in the same hour). Why a label in the world and not a page element: the
   decision, `docs/decisions/2026-12-19-gate-bang.md`.
-- Not built: engine lights or halos on the bulbs and the beam of light from the plan's still. Nobody could measure them without a
+- The trail (`world-town.ts trailWorld`): each pole a sprite (left out when it stands between the camera and you, as a tree is), and
+  each string a picture standing upright from one pole's foot to the next (an open block of one extra after every box's block, so the
+  boxes keep their indexes; not solid, never tapped, left out on the near side as a wall is). Its three pictures (the pole, the string's
+  two frames) are baked with the dress under `candy-trail-*`, filed in `common` since the poles span districts: 3,014 to 3,017 names,
+  1.69 MB either way. The blink is the engine's idle animation. Seen straight along a leg, a string is edge-on and thin. The frame rate,
+  measured on the town's `@perf` spec: the PR's note.
+- Not built: engine lights or halos on the bulbs (the gate's and the trail's) and the beam of light from the plan's still. Nobody could measure them without a
   browser, so they wait.
 
 ## Hooks and tests
 
-- `__townAt("dungeon")`: where to tap the gate (test switches on).
+- `__townAt("dungeon")`: where to tap the gate (test switches on). `__town3d().trail`: the trail's poles and its strings as the world has them.
 - `packages/app/test/dungeon-gate.test.ts`: the dates, the days-left lines, the dress being the west gate's alone, the bake's three new
-  names, the card and the map mark; the "!"'s picture (its colors, one clear row between the bar and the dot) and its bob.
-- `e2e/dungeon-gate.spec.ts`: open, the "!" over the gate (whole, above the wall, at least 30 px tall), the tap, the card and the map's
-  wreath; shut, no "!"; Enter into the maze and its Back to the gate; shut, no
+  names, the card and the map mark; the "!"'s picture (its colors, one clear row between the bar and the dot) and its bob; the trail (an L of 10 to 15 walked squares to the door, its poles on the lines between walked squares and clear of the
+  lamps, tables, statues and pieces, its pictures in the dressed town's list alone, each string from a pole to the next).
+- `e2e/dungeon-gate.spec.ts`: open, the trail's poles and strings in the world, the "!" over the gate (whole, above the wall, at least 30 px tall), the tap, the card and the map's
+  wreath; shut, no trail and no "!"; Enter into the maze and its Back to the gate; shut, no
   card and no wreath.
 
 ## Still to do

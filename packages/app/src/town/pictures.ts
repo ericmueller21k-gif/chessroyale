@@ -31,6 +31,7 @@ import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
 import { BIRDIE_TOWN } from "../characters/birdie-figure.ts";
 import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
 import { lotArt, streetBoxes, twinCh, type BoxInst } from "./boxes.ts";
+import { TRAIL_ART, TRAIL_LINES } from "./candy-trail.ts";
 import type { GateDress } from "./dungeon-gate.ts";
 import { districtAt } from "./districts.ts";
 import { COMMON } from "./manifest.ts";
@@ -303,6 +304,8 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   const hedgesAt = new Set(art.boxes.filter((b) => b.tile).map(boxAt));
   for (const c of art.hedgeTops) for (const d of hedgesAt.size ? hedgesAt : [COMMON]) frames(c, d);
   art.props.forEach((c, i) => frames(c, propAt(i)));
+  // (Dec 20) The candy-cane trail to the west gate, with its dress (candy-trail.ts): its pole and its string of lights, wherever a pole stands.
+  if (art.dress) for (const c of TRAIL_CACHES) for (const line of TRAIL_LINES) for (const [x, y] of line) frames(c, districtAt(x, y));
   art.houses.forEach((c, i) => frames(c, placeAt(i)));
   art.bosses.forEach((c, i) => frames(c, placeAt(art.places.findIndex((h) => h.id === art.figures[i]))));
   // (Phase 4, job C: a place's face, read by a 2D context wherever you stand (its chip, the large map, its card), is `common`'s: in
@@ -317,6 +320,9 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   });
   return out;
 }
+
+/** The candy-cane trail's pictures (candy-trail.ts), one cache each: listed only with the gate's holiday dress (`townWants`). */
+const TRAIL_CACHES: readonly ArtCache[] = TRAIL_ART.map((ch) => ({ ch }));
 
 /** A sheet's animations, in its rows' order (scripts/bake-sidekicks.ts). */
 export const SHEET_ANIMS = ["idle", "walk", "sit", "wave"] as const;
