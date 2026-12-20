@@ -74,10 +74,10 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   the view's `powers.santa` (`NetBossPowers.santa`). The intro is longer by the scene (`openingSceneMs`, the fourth argument of `bossIntroTimeline`, on
   the solo clock, the server's and the screen's), 5.5 s.
 - **The scene** (`dungeon/holiday/SantaMissing.tsx`, on `SANTA_MISSING`'s clock), after his card and before "START!". First, for
-  1.85 s, nothing happens but this: the board shows the pawn's square empty and marked (`.sm-empty`: an amber outline and fill and a
-  faint pawn in the board's own art, breathing), and he looks one way and the other and asks where his piece went. Then he swings his
+  1.85 s, nothing happens but this: the board shows the pawn's square empty, with nothing drawn on it (Eric, Dec 20: "There should be just no
+  piece there until he throws a piece on"; an amber mark and a faint breathing pawn there read as a flashing piece), and he looks one way and the other and asks where his piece went. Then he swings his
   bag round, reaches in, holds the piece up and throws it; it flies from his raised mitten to that square (`SANTA_HELD`, measured on
-  his figure where it stands as the throw starts), the mark goes and the board shows the piece; he says it looks right to him. A match
+  his figure where it stands as the throw starts), and the board shows the piece; he says it looks right to him. A match
   joined with no intro shows the position as it is.
 - **Nothing of his covers the board in the scene** (Eric, Dec 20). He plays it where he stands (`InPlace`, `pm-stay`), never stepped up
   onto the board as a cast stands a boss on a phone: that was what covered his back ranks in Eric's play. On a phone he stays in his bar.
@@ -148,8 +148,8 @@ dungeon runs (docs/rules/eric.md, "Keep the frame rate"). His attack reuses his 
 once a battle (`prewarmKingAttack`), as for every boss.
 
 The missing piece adds no per-frame work. The rules run once, before the first move. The two bag animations are his kit's, so the
-battle draws them ahead with the rest. The flying piece is one element with the board's own piece art, moved by one CSS animation;
-the mark is one more, breathing by its opacity. His hand and his step back are measured once each, as they first draw. The board's
+battle draws them ahead with the rest. The flying piece is one element with the board's own piece art, moved by one CSS animation.
+His hand and his step back are measured once each, as they first draw. The board's
 position changes once, as the piece lands.
 
 Naughty and nice adds no per-frame work either. The hats are two small still drawings inside their pawns' own elements, with no
@@ -188,8 +188,8 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
   gets on or off, the riders' order for both sides, the board under the ride, the hats during it, the picture's key changing
   only at a beat, his kit's pose and lines for it, and what the near side hides (from the drawings' own pixels: his bottom
   stays behind the rim through his whole settle, and a hop meets its seat on the rim).
-- `e2e/santa.spec.ts`: the scene on a phone and a computer, in order (the marked square for over 1.5 s before his bag), the position
-  after it, nothing of his figure's drawn pixels or his words over the board in any frame, the mark on its square, and the two hats;
+- `e2e/santa.spec.ts`: the scene on a phone and a computer, in order (the empty square for over 1.5 s before his bag), the position
+  after it, nothing of his figure's drawn pixels or his words over the board in any frame, nothing on the pawn's square before the landing, and the two hats;
   the ride by the admins' trigger (the sleigh and team, Santa aboard, riders in the air and seated, both passes, the new
   position). `e2e/perf.spec.ts`: the ride on a slowed phone (`@perf`).
   `e2e/sawyer.spec.ts` measures the dock's line with every other refusal at 320 px.

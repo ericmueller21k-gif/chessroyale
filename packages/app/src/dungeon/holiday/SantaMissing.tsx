@@ -1,7 +1,8 @@
 /**
  * Santa's missing piece, the scene in his intro after his card and before "START!" (Eric's brief, Dec 17; Dec 20: "He's supposed to
- * replace the pawn with it"). One of his own pawns, a random one, is missing as the match begins. First the board shows its square empty
- * and marked while he looks about and asks where it went; then he swings his bag round, reaches in, pulls out a knight or a bishop and
+ * replace the pawn with it"). One of his own pawns, a random one, is missing as the match begins. First the board shows its square empty,
+ * with nothing on it (Eric, Dec 20: "There should be just no piece there until he throws a piece on"), while he looks about and asks
+ * where it went; then he swings his bag round, reaches in, pulls out a knight or a bishop and
  * throws it onto that square, and says it looks right to him. The rules picked the pawn and the piece before the first move
  * (packages/chess/src/bosses/santa.ts, `missingPiece`); this only shows it, on its clock (SANTA_MISSING), from `since`.
  *
@@ -10,8 +11,8 @@
  * them (Eric, Dec 20: "he was kind of like blocking it when he fetched his other piece"). The piece flies from his hand there.
  *
  * The frame rate: nothing here is drawn or measured per frame. His bag animation is one of his kit's (characters/santa.ts), drawn
- * ahead with the rest of them when his battle shows (BossCharacter); his hand is measured once, as the piece is first drawn; the mark
- * and the flying piece are one element each, moved by one CSS animation (santa-missing.css); his lines go to his voice once each.
+ * ahead with the rest of them when his battle shows (BossCharacter); his hand is measured once, as the piece is first drawn; the
+ * flying piece is one element, moved by one CSS animation (santa-missing.css); his lines go to his voice once each.
  */
 import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SANTA_MISSING, pieceAt, withoutPiece } from "@chessroyale/chess";
@@ -22,7 +23,7 @@ import { SANTA, SANTA_HELD } from "../../characters/santa.ts";
 import { bodyOf } from "../../characters/stand.ts";
 import { figurePoint } from "../../components/BossCharacter.tsx";
 import { squareXY } from "../../components/GodKing.tsx";
-import { InPlace, flightFrom, hash, onComputer, onSquare } from "../../components/PowerParts.tsx";
+import { InPlace, flightFrom, hash, onComputer } from "../../components/PowerParts.tsx";
 import type { BossView } from "../../game.ts";
 import { CRITICAL, bossVoice, typeMs } from "../../speech.tsx";
 import { SANTA_MISSING_LINES } from "./santa-lines.ts";
@@ -132,8 +133,8 @@ export function boardBeforeLanding(fen: string, m: Missing, his: "w" | "b"): str
 const WORD = { n: "knight", b: "bishop" } as const;
 
 /**
- * The scene, from `since`: his bag animation where he stands (InPlace), the missing pawn's square marked until the piece lands on it,
- * the piece flying from his hand to that square, and his two lines.
+ * The scene, from `since`: his bag animation where he stands (InPlace), the missing pawn's square left empty until the piece lands on
+ * it, the piece flying from his hand to that square, and his two lines.
  */
 export function SantaMissing({ boss, since, now, orientation }: { boss: BossView; since: number; now: number; orientation: "white" | "black" }) {
   const m = boss.missing;
@@ -170,11 +171,6 @@ export function SantaMissing({ boss, since, now, orientation }: { boss: BossView
   return (
     <div ref={root} class="power-moment pm-stay pm-missing" data-piece={m.piece} data-square={m.square} data-stage={stage}>
       <InPlace runKey={`${sceneKey(boss, m)}:cast`} anims={[m.piece === "n" ? "missingKnight" : "missingBishop"]} since={since} boss={boss.name} />
-      {t < SANTA_MISSING.landAt && (
-        <span class="sm-empty hb-pieces" data-square={m.square} style={onSquare(m.square, orientation, turn)}>
-          <piece class={`${his} pawn`} />
-        </span>
-      )}
       {flying && <Thrown at={since + SANTA_MISSING.throwAt} to={squareXY(m.square, orientation, turn)} piece={`${his} ${WORD[m.piece]}`} />}
     </div>
   );
