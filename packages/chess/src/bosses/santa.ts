@@ -2,11 +2,10 @@
  * Santa, the holiday dungeon's boss (BOSS_ROSTER "santa"; Eric's brief, Dec 17: docs/briefs/holiday-dungeon.md): his rules.
  *
  * **His opening, the missing piece.** The battle starts from the starting position with one of his own pawns gone (any of
- * the eight, by the battle's seed). Before move 1 he pulls a knight or a bishop (even odds) out of his bag and throws it onto an empty
- * square picked at random, his missing pawn's square included (Eric: "Just make it randomly, it'll be funnier that way"). Many squares
- * lose him the piece at once, and that is the joke. The square only has to pass the guards every drop passes (tiger.ts `hoopsGuard`,
- * the engine's own limits: `landRefused`): the new piece never gives check, neither side is left with a mate in one, and the engine
- * plays the position. He adds no other limit: where a balloon never lands on a square you attack (`landCheck`), his piece may.
+ * the eight, by the battle's seed). Before move 1 he pulls a knight or a bishop (even odds) out of his bag and throws it onto the missing
+ * pawn's own square (Eric, Dec 20, replacing his Dec 17 random square). The square has to pass the guards every drop passes (tiger.ts
+ * `hoopsGuard`, the engine's own limits: `landRefused`): the new piece never gives check, neither side is left with a mate in one, and
+ * the engine plays the position. Where a pawn's square fails them, the seed picks another of his pawns.
  *
  * **His passive, naughty and nice.** Two of his pawns wear hats from the start, picked by the battle's seed from the pawns he has left
  * (so never the missing one): his naughty pawn a black cap, his nice pawn a red hat (`santa`: each one's square now). While his naughty
@@ -76,26 +75,26 @@ const SQUARES: readonly string[] = [...FILES].flatMap((f) => [1, 2, 3, 4, 5, 6, 
 
 /**
  * His opening on `fen` (a starting position, either side to move), for the battle's `seed`, `his` side: one of his pawns gone, and a
- * knight or a bishop on the first empty square, in the seed's order, that passes the guards. Null: he has no pawn, or no square passes
- * (no starting position: the battle then starts as any other).
+ * knight or a bishop on that pawn's own square (Eric, Dec 20: "He's supposed to replace the pawn with it"). The pawn is the first of
+ * his pawns, in the seed's order, whose square passes the guards with the piece on it. Null: he has no pawn, or no pawn's square
+ * passes (no starting position: the battle then starts as any other).
  */
 export function missingPiece(fen: string, his: Side, seed: number): MissingPiece | null {
+  const piece = powerRoll(seed, "missing", "piece") < 0.5 ? "n" : "b";
+  // (His pawns in the seed's order. The first is the pawn the seed picked before Dec 20, so a battle that kept its pawn keeps it.)
   const pawns = SQUARES.filter((sq) => {
     const p = pieceAt(fen, sq);
     return p?.type === "p" && p.color === his;
   });
   if (!pawns.length) return null;
-  const pawn = pawns[Math.floor(powerRoll(seed, "missing", "pawn") * pawns.length)]!;
-  const piece = powerRoll(seed, "missing", "piece") < 0.5 ? "n" : "b";
-  const bare = withoutPiece(fen, pawn);
-  if (landRefused(bare, piece, his)) return null;
-  // (Every empty square, his pawn's own among them, in the seed's order.)
-  const order = SQUARES.filter((sq) => !pieceAt(bare, sq))
-    .map((sq) => [powerRoll(seed, "missing", "square", sq), sq] as const)
-    .sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
-  for (const [, square] of order) {
-    const after = withPiece(bare, square, { color: his, type: piece });
-    if (hoopsGuard(after, [])) return { pawn, piece, square, fen: after };
+  const first = Math.floor(powerRoll(seed, "missing", "pawn") * pawns.length);
+  const order = [pawns[first]!, ...pawns.filter((_, i) => i !== first).map((sq) => [powerRoll(seed, "missing", "pawn", sq), sq] as const)
+    .sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).map(([, sq]) => sq)];
+  for (const pawn of order) {
+    const bare = withoutPiece(fen, pawn);
+    if (landRefused(bare, piece, his)) return null;
+    const after = withPiece(bare, pawn, { color: his, type: piece });
+    if (hoopsGuard(after, [])) return { pawn, piece, square: pawn, fen: after };
   }
   return null;
 }
