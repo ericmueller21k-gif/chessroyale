@@ -63,6 +63,12 @@ export interface MinionDef {
   sheet?: string;
   /** A side boss off the way to the goal (the golden present's guard). */
   side?: boolean;
+  /**
+   * The id of the minion it stands beside and fights with (Eric, Dec 17 and Dec 20: "a pair of guys that appear and you play 2"): either
+   * one seeing you stops your walk, both walk up, and the fight is a two-board match, one board each. Winning beats both; losing beats
+   * neither (state.ts `settle`). Each names the other.
+   */
+  pair?: string;
   /** Its fight's own music (a key in themes.json: Santa's `santa`); none, the maze's (`MazeData.music`), carried on from the maze. */
   theme?: string;
   /**
@@ -135,6 +141,15 @@ export function stormAt(p: Place, r: number): number {
   const span = stormSpan(p);
   return span ? stormOf(span, r) : 0;
 }
+/**
+ * The minions a fight with `m` is against: `m` alone, or `m` and the minion it stands beside (`MinionDef.pair`), in the place's order
+ * (north first, then west first), so the pair's names and boards always come in the same order.
+ */
+export function groupOf(p: Place, m: Pick<MinionDef, "id" | "pair">): Minion[] {
+  return p.minions.filter((x) => x.id === m.id || (!!m.pair && x.id === m.pair));
+}
+/** The fight's name in a sentence: "Jingle", or a pair's "Cocoa and Nutmeg". */
+export const groupName = (g: readonly Pick<MinionDef, "name">[]): string => g.map((m) => m.name).join(" and ");
 /** The place's boss (`MinionDef.boss`), or null. */
 export const bossIn = (p: Place): Minion | null => p.minions.find((m) => m.boss) ?? null;
 /**
@@ -365,4 +380,42 @@ export function stopOf(piece: Piece, from: Tile, to: Tile, p: Place, b: Board): 
     if (m) return { at: way[i]!, minion: m, walk: way.slice(0, i + 1) };
   }
   return { at: way[way.length - 1] ?? from, minion: null, walk: way };
+}
+
+/**
+ * The tiles a minion walks to come up beside the tile you stopped on: to the tile next to you nearest it, one beside you in your row
+ * first (so the camera, looking north, shows you side by side), one tile at a time, four ways, never through your tile. A minion already
+ * next to you (one of the four ways) stays where it is. `avoid`: tiles taken (the other of a pair: `walkUps`).
+ */
+export function walkUp(p: Place, m: Tile, at: Tile, avoid: readonly Tile[] = []): Tile[] {
+  if (Math.abs(m.c - at.c) + Math.abs(m.r - at.r) === 1) return [];
+  const near: Tile[] = [];
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      const t = { c: at.c + dc, r: at.r + dr };
+      if ((dc || dr) && walkable(p, t.c, t.r) && !avoid.some((x) => same(x, t))) near.push(t);
+    }
+  const cost = (t: Tile) => (t.r === at.r ? 0 : 100) + Math.abs(t.c - m.c) + Math.abs(t.r - m.r);
+  const goal = near.sort((a, b) => cost(a) - cost(b))[0] ?? m;
+  const out: Tile[] = [];
+  let c = m.c;
+  let r = m.r;
+  while (c !== goal.c || r !== goal.r) {
+    const nr = r + Math.sign(goal.r - r);
+    // (Down the column first, but across first where that step would land on you.)
+    if (r !== goal.r && (c !== at.c || nr !== at.r)) r = nr;
+    else if (c !== goal.c) c += Math.sign(goal.c - c);
+    else r = nr;
+    out.push({ c, r });
+  }
+  return out;
+}
+/** A minion's or a pair's walks up to you (`walkUp`), together: each to its own tile beside you, never onto the other's. */
+export function walkUps(p: Place, group: readonly Tile[], at: Tile): Tile[][] {
+  const taken: Tile[] = [];
+  return group.map((m) => {
+    const w = walkUp(p, m, at, [...taken, ...group.filter((x) => x !== m)]);
+    taken.push(w[w.length - 1] ?? m);
+    return w;
+  });
 }

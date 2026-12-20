@@ -34,6 +34,8 @@ export interface TwoBoardOpponent {
    * dungeon's minion) has no powers at all. docs/decisions/2026-12-17-two-boards.md, call 4.
    */
   powers?: boolean;
+  /** The name its board shows (a dungeon's minion: its own, as "Cocoa"); none, the boss's roster name. */
+  name?: string;
 }
 
 /** How a board ended, from your side. */
@@ -59,6 +61,13 @@ export interface TwoBoardOptions {
   onResult?: (r: TwoBoardResult) => void;
   /** Leaving the result (its Back button), for the caller to take the player where it wants (default: home). */
   onLeave?: () => void;
+  /**
+   * Try again on the result (default on). Off, the result's one button is Back, as a dungeon fight's result has no Play again (Eric,
+   * Dec 19): the next try is the dungeon's.
+   */
+  again?: boolean;
+  /** The result's Back button's words (default "Back"; the dungeon's "Back to the dungeon"). */
+  backText?: string;
   /**
    * Match challenges, as startSolo's (docs/areas/match-challenges.md): three by a seed or by ids (the first required), counted over both
    * boards. The seed's pick is made once, so Try again keeps the same three.
@@ -173,6 +182,11 @@ export class TwoBoardMatch {
     this.charges = null;
     for (const b of this.boards) b.start();
     this.update();
+  }
+
+  /** Board `i`'s opponent's name: its own (`TwoBoardOpponent.name`), else its boss's. */
+  nameOf(i: number): string {
+    return this.options.opponents[i]?.name ?? this.boards[i]?.view?.boss?.name ?? "The boss";
   }
 
   /** Try again: every board from the start, your clock full again. */

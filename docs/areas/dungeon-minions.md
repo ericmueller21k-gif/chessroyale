@@ -41,7 +41,7 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
 - `scripts/bake-dungeon-minions.ts` (`npx tsx`): bakes each minion's `idle`, `walk` and `spot` into `minions/<id>.png` (under 3 KB
   each) and `minions/sheets.ts` (sizes, each frame's time, a hash of the frames). Run it again after a change to a minion's drawing.
 - **In the maze** (`docs/areas/dungeon-tokens.md`): Jingle and Holly are gingerbread men, Tinsel a little snowman, Sprout a little
-  reindeer. Each stands, sees you and walks up as its own figure, and its fight is a match against its own kind.
+  reindeer, and the pair fought on two boards, Cocoa and Nutmeg, a little snowman and a little reindeer. Each stands, sees you and walks up as its own figure, and its fight is a match against its own kind.
 - The abominable snowman's map figure is its own work (PR #1504); he has no battle kit, so a match shows his icon.
 
 ## What a frame costs

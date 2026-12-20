@@ -87,9 +87,9 @@ function dockLine(tb: TwoBoardMatch, games: GameView[], waiting: boolean[]) {
   if (mine.length === 2) return <strong>{L.bothBoards}</strong>;
   if (mine.length === 1) return <strong>{L.oneBoard(mine[0]!)}</strong>;
   // (A board not waiting and not over: its boss is thinking, or your move there is going in.)
-  const thinking = games.flatMap((g, i) => (!tb.outcomes[i] && !waiting[i] && g.phase.kind !== "loading" && !(g.phase.kind === "boss" && g.phase.intro) ? [g] : []));
+  const thinking = games.flatMap((g, i) => (!tb.outcomes[i] && !waiting[i] && g.phase.kind !== "loading" && !(g.phase.kind === "boss" && g.phase.intro) ? [i] : []));
   if (thinking.length === 2) return (<><Dots /> <strong>{L.bothThinking}</strong></>);
-  if (thinking.length === 1) return (<><Dots /> <strong>{L.oneThinking(thinking[0]!.boss?.name ?? "The boss")}</strong></>);
+  if (thinking.length === 1) return (<><Dots /> <strong>{L.oneThinking(tb.nameOf(thinking[0]!))}</strong></>);
   return games.some((g) => g.phase.kind === "loading" || (g.phase.kind === "boss" && g.phase.intro)) ? <strong>{L.starting}</strong> : null;
 }
 
@@ -191,7 +191,7 @@ function BoardRow({ tb, i, game, size, waiting }: { tb: TwoBoardMatch; i: number
     <div class={`tb-row${glow ? " tb-glow" : ""}${outcome ? ` tb-${outcome}` : ""}${waiting ? " tb-waiting" : ""}`} data-board={i}>
       <div class="tb-who">
         {boss && <BossFace boss={boss} class="tb-face" live />}
-        <strong class="tb-name">{boss?.name ?? ""}</strong>
+        <strong class="tb-name">{boss ? tb.nameOf(i) : ""}</strong>
         <span class="tb-state">{state}</span>
       </div>
       <div class="tb-board" style={{ width: `${size}px`, height: `${size}px` }}>
@@ -225,20 +225,22 @@ function BoardRow({ tb, i, game, size, waiting }: { tb: TwoBoardMatch; i: number
   );
 }
 
-/** The result, over the boards: what happened, Try again and Back. */
+/** The result, over the boards: what happened, Try again (unless its caller has none: `again`) and Back. */
 function ResultCard({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: () => void }) {
   const r = tb.result!;
-  const name = r.board !== null ? (tb.boards[r.board]?.view?.boss?.name ?? "The boss") : "";
+  const name = r.board !== null ? tb.nameOf(r.board) : "";
   const line = r.won ? L.resultWon : r.end === "time" ? L.resultTime : r.end === "left" ? L.resultLeft : r.end === "draw" ? L.resultDraw(name) : L.resultLost(name);
   return (
     <div class={`tb-result${r.won ? " won" : " lost"}`} role="alert">
       <strong class="tb-result-line">{line}</strong>
       <div class="tb-result-buttons">
-        <button type="button" class="btn btn-primary" onClick={() => tb.again()}>
-          {L.again}
-        </button>
-        <button type="button" class="btn btn-secondary" onClick={onLeave}>
-          {L.back}
+        {tb.options.again !== false && (
+          <button type="button" class="btn btn-primary" onClick={() => tb.again()}>
+            {L.again}
+          </button>
+        )}
+        <button type="button" class={`btn ${tb.options.again !== false ? "btn-secondary" : "btn-primary"}`} onClick={onLeave}>
+          {tb.options.backText ?? L.back}
         </button>
       </div>
     </div>

@@ -394,3 +394,40 @@ test("the token maze: on your ride, its idle standing and its move cycling as yo
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
   await expect.poll(async () => (await state(page)).figure.anim).toBe("idle");
 });
+
+test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight is a two-board match; left, it's a loss back in the maze", async ({ page }) => {
+  test.setTimeout(120_000);
+  // (Eric, Dec 20: "a pair of guys that appear and you play 2". A run with Sprout beaten, standing west of where he stood, kept as the
+  // device keeps a run.)
+  await page.goto("/dungeon-tokens?allpieces");
+  await page.evaluate(() => {
+    const run = { at: { c: 15, r: 21 }, beaten: ["jingle", "tinsel", "sprout"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+  });
+  await page.reload();
+  const root = page.locator(".dt-root");
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  // The rook east along the corridor: Cocoa, looking south from (17, 22), stops it on (17, 21).
+  await move(page, "rook", 17, 21);
+  const s = await state(page);
+  expect(s.stage).toBe("fight");
+  expect(s.fight).toMatchObject({ minion: "cocoa", from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" });
+  await expect(page.getByTestId("dt-line")).toHaveText("Cocoa and Nutmeg spotted you! If you lose, you use your extra life.");
+  // Their fight: under the minions' wipe, a two-board match, each board named for its minion.
+  await expect(page.locator('.boss-wipe[data-boss="dungeon-minion"]')).toBeAttached({ timeout: 10_000 });
+  await expect(page.locator(".tb-name")).toHaveText(["Cocoa", "Nutmeg"], { timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  // Left (two taps), it's lost; its one way out is back to the maze (no Try again, as a minion's result has no Play again).
+  const leave = page.locator(".tb-leave");
+  await leave.click();
+  await leave.click();
+  await expect(page.locator(".tb-result-line")).toHaveText("You left the match.");
+  await expect(page.locator(".tb-result-buttons .btn")).toHaveText(["Back to the dungeon"]);
+  await page.getByRole("button", { name: "Back to the dungeon" }).click();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  // (A life spent, back where the move started, the pair still there.)
+  expect(await state(page)).toMatchObject({ you: { c: 15, r: 21 }, fight: null, beaten: ["jingle", "tinsel", "sprout"], lives: 0 });
+  await expect(page.getByTestId("dt-line")).toContainText("Cocoa and Nutmeg won this time");
+});

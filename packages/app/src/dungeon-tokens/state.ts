@@ -4,7 +4,7 @@
  */
 import { hasKingAttack } from "@chessroyale/chess";
 import { DUNGEON_TOKENS, bossDef, dungeonOnly, mulberry32 } from "@chessroyale/core";
-import { DIRS, isGoal, lastDirOf, reachable, same, stopOf, type Dir, type MazeData, type Minion, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import { DIRS, groupOf, isGoal, lastDirOf, reachable, same, stopOf, type Dir, type MazeData, type Minion, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
 
 /**
  * The boss a minion's fight is played against: its kind's roster id (`MinionDef.sheet`), once that kind is a minion on the roster
@@ -219,7 +219,7 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
 }
 
 /**
- * A fight's result. A win leaves you where the move stopped, the minion beaten, its tokens yours if it gives any (`MinionDef.gives`,
+ * A fight's result. A win leaves you where the move stopped, the minion beaten (a pair, both: `MinionDef.pair`), its tokens yours if it gives any (`MinionDef.gives`,
  * the first time only), and the move's way your last (`Fight.dir`). A loss (or a
  * draw, or leaving) costs a life: you're back where the move started, the token given back, and your last way as it was before the move.
  * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life"). `over`: it
@@ -231,10 +231,14 @@ export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolea
   if (won) {
     // (Its tokens are given once, the first time it's beaten: `MinionDef.gives`.)
     const first = !r.beaten.includes(f.minion);
-    const gives = (first && p.minions.find((m) => m.id === f.minion)?.gives) || {};
+    const m = p.minions.find((x) => x.id === f.minion);
+    const gives = (first && m?.gives) || {};
     let tokens = r.tokens;
     for (const k of GIVEN) if (gives[k]) tokens = spend(tokens, k, gives[k]);
-    return { run: { ...r, at: { ...f.at }, tokens, beaten: first ? [...r.beaten, f.minion] : r.beaten, fight: null, last: f.dir ?? r.last }, over: false };
+    // (A pair is beaten together: both boards of its two-board match were won. `MinionDef.pair`.)
+    const ids = m ? groupOf(p, m).map((x) => x.id) : [f.minion];
+    const beaten = [...r.beaten, ...ids.filter((id) => !r.beaten.includes(id))];
+    return { run: { ...r, at: { ...f.at }, tokens, beaten, fight: null, last: f.dir ?? r.last }, over: false };
   }
   if (r.lives <= 0) return { run: newRun(p), over: true };
   return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), lives: r.lives - 1, fight: null }, over: false };

@@ -1658,7 +1658,9 @@ export function App() {
   // The boss's music (music.ts): its theme fetched as the battle is picked (its loading step and intro), started as the battle
   // starts (the intro's end), faded out at the result or on leaving. Solo, raids and online alike: it goes by the match shown.
   // (A token dungeon fight plays the theme its ask names, through its result: the maze's own carries on from the maze and back.)
-  useLayoutEffect(() => bossMusic(musicBattle(match, dungeonReturn.current ? dungeonTheme.current : null)));
+  // (A dungeon pair's two-board match plays it too, from its start through its result.)
+  const pairTheme = twoBoards && dungeonReturn.current ? dungeonTheme.current : null;
+  useLayoutEffect(() => bossMusic(pairTheme && twoBoards ? { key: twoBoards, boss: pairTheme, theme: pairTheme, live: true } : musicBattle(match, dungeonReturn.current ? dungeonTheme.current : null)));
 
   // ?debug (a test switch): the match, the Squads clients and the 1 v 1 game on `window`, for tests and the console. (Each render, so
   // they're there once your account says you may, and a match joined before that, from a link, is too.)
@@ -2153,7 +2155,9 @@ export function App() {
     const tb = twoBoards;
     tb?.dispose();
     setTwoBoards(null);
-    if (!page) tb?.options.onLeave?.();
+    // (A dungeon pair's match left by a computer's side menu: its result goes back to the maze, as a minion's fight left that way does.)
+    if (page && dungeonReturn.current) backToDungeon({ won: !!tb?.result?.won });
+    else if (!page) tb?.options.onLeave?.();
   };
   /**
    * Into a Battle Tower party's floor (Nov 20; tower-party.ts enterPartyFloor, the floor room's walk-in done): its match room, joined
@@ -3047,6 +3051,21 @@ export function App() {
           if (seat && "limit" in seat) return backToDungeon({ won: false, none: true, say: SANTA_REFUSED_LINES[seat.limit] });
           if (seat) {
             if (!(await santaFight(seat))) return;
+          } else if (ask.pair) {
+            // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
+            // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
+            // as a minion's result has no Play again); losing, a draw, time and leaving all count as a loss there.)
+            const end: { won: boolean } = { won: false };
+            await startTwoBoards({
+              opponents: [
+                { bossId: ask.bossId, maia: ask.maia, name: ask.minion.name },
+                { bossId: ask.pair.bossId, maia: ask.pair.maia, name: ask.pair.minion.name },
+              ],
+              again: false,
+              backText: "Back to the dungeon",
+              onResult: (r) => void (end.won = r.won),
+              onLeave: () => backToDungeon({ won: end.won }),
+            });
           } else await startSolo("raid", { dungeon: ask });
           setDungeonTokens(false);
           await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
