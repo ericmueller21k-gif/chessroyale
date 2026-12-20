@@ -135,7 +135,7 @@ vi.stubGlobal("fetch", (url: string) => {
   return Promise.resolve({ ok: true, json: () => Promise.resolve(THEMES) });
 });
 
-const { bossMusic, loopPlace, musicFiles, musicLevel, musicNow, musicPlan, musicTheme, musicWanted, preloadMusic, recluseMusic, roomMusic, roomMusicHold, roomMusicLoad, roomMusicNow, setMusicOn, splashDone, splashMusic, switchPlan, heardNow, townFiles, townDecodedNow, townEntry, townFirstRun, townMusic, townMusicNow, townSoloAt, townSoloOf } = await import(
+const { bossMusic, crossfadePlan, loopPlace, passEnd, playlistOf, musicFiles, musicLevel, musicNow, musicPlan, musicTheme, musicWanted, preloadMusic, recluseMusic, roomMusic, roomMusicHold, roomMusicLoad, roomMusicNow, setMusicOn, splashDone, splashMusic, switchPlan, heardNow, townFiles, townDecodedNow, townEntry, townFirstRun, townMusic, townMusicNow, townSoloAt, townSoloOf } = await import(
   "../src/music.ts"
 );
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -1746,6 +1746,143 @@ describe("the town's own theme, with its two piano solos slotted in (Eric, Nov 1
       } finally {
         gate.solo = null;
       }
+    });
+  });
+});
+
+describe("a Battle Tower floor's playlist: its bosses' themes in turn, crossfading, round and round (Eric, Dec 20)", () => {
+  it("its themes: in the order given, each once; one themes.json lacks, or one sharing a loop already in it, left out", () => {
+    expect(playlistOf(THEMES, ["zebra", "grex", "zebra", "gingerbread", "bigboy"])).toEqual(["zebra", "grex", "bigboy"]);
+    // (Bosses sharing a theme: one theme, played on repeat.)
+    expect(playlistOf(THEMES, ["recluse-house", "recluse-beaten"])).toEqual(["recluse-house"]);
+    expect(playlistOf(null, ["grex", "zebra"])).toEqual([]);
+  });
+
+  it("a pass's end: its intro then its loop once through; past it (or within the lead), the loop's next end", () => {
+    const place = { wallAt: 1000, offset: 0.5, loopStart: 0.5, loopEnd: 100.5 };
+    expect(passEnd(place, 0)).toBe(101_000);
+    expect(passEnd(place, 98_000, 2000)).toBe(101_000);
+    expect(passEnd(place, 99_500, 2000)).toBe(201_000);
+    expect(passEnd(place, 350_000)).toBe(401_000);
+  });
+
+  it("the next theme's plan: from its top at the pass's end, both fading over crossfadeMs; a late decode, from now", () => {
+    expect(crossfadePlan(THEMES, "zebra", 50, 52)).toEqual({ plan: musicPlan(THEMES, "zebra", 52), outAt: 52, outMs: MUSIC.crossfadeMs });
+    expect(crossfadePlan(THEMES, "zebra", 53, 52)!.outAt).toBe(53);
+    expect(crossfadePlan(THEMES, "zebra", 50, 52, true)!.plan.intro).toBeNull();
+  });
+
+  describe("through a floor's battle", () => {
+    let key = 5000;
+    const floor = (playlist: string[]) => bossMusic({ key, boss: playlist[0]!, live: true, playlist });
+    /** The battle's start on Date.now()'s clock, and the theme's pass length (s): grex's 6.666667 + 113.333333, zebra's 4 + 100. */
+    let t0 = 0;
+    const GREX = 120;
+    const ZEBRA = 104;
+    /** Moves both clocks to `ms` after the battle's start (the audio clock 10 s then), running what's due. */
+    const at = async (ms: number) => {
+      ctx.currentTime = 10 + ms / 1000;
+      await vi.advanceTimersByTimeAsync(t0 + ms - Date.now());
+    };
+    const startedOf = (name: string) => ctx.sources.filter((s) => (s.buffer as { url?: string } | null)?.url === `/music/${name}.mp3`);
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+      key++;
+      ctx.currentTime = 10;
+      ctx.sources = [];
+      ctx.gains = [];
+      files.length = 0;
+      forgot.length = 0;
+      sound.muted = false;
+      sound.hidden = false;
+      setMusicOn(true);
+      t0 = Date.now();
+    });
+    afterEach(() => {
+      bossMusic(null);
+      vi.useRealTimers();
+    });
+
+    it("two bosses: the first plays one pass; the next is decoded listDecodeAheadMs before its end and crossfades in from its top at that end; then the first again", async () => {
+      floor(["grex", "zebra"]);
+      await vi.advanceTimersByTimeAsync(0);
+      const s = 10 + MUSIC.startDelayS;
+      expect(musicTheme()).toBe("grex");
+      expect(files.filter((u) => u.includes("zebra")), "not decoded yet").toEqual([]);
+      const end = s + GREX;
+      const endMs = (end - 10) * 1000;
+      await at(endMs - MUSIC.listDecodeAheadMs - 1);
+      expect(files.filter((u) => u.includes("zebra"))).toEqual([]);
+      await at(endMs - MUSIC.listDecodeAheadMs + 1);
+      expect(files.filter((u) => u.includes("zebra")), "decoded ahead").toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
+      expect(musicTheme(), "still the first until its turn").toBe("grex");
+      await at(endMs - MUSIC.switchAheadMs);
+      expect(musicTheme()).toBe("zebra");
+      const [zi, zl] = [startedOf("zebra-intro")[0]!, startedOf("zebra-loop")[0]!];
+      expect(zi.started![0]).toBeCloseTo(end, 6);
+      expect(zl.started![0]).toBeCloseTo(end + 4, 6);
+      const fadeEnd = end + MUSIC.crossfadeMs / 1000;
+      const zg = ctx.gains[1]!.gain;
+      expect(zg.calls[0]![0]).toBe("set");
+      expect(zg.calls[0]![1]).toBe(0);
+      expect(zg.calls[0]![2]).toBeCloseTo(end, 6);
+      expect(zg.lastRamp![0]).toBe(MUSIC.volume);
+      expect(zg.lastRamp![1]).toBeCloseTo(fadeEnd, 6);
+      const gg = ctx.gains[0]!.gain;
+      expect(gg.lastRamp![0]).toBe(0);
+      expect(gg.lastRamp![1]).toBeCloseTo(fadeEnd, 6);
+      for (const g of [...startedOf("grex-intro"), ...startedOf("grex-loop")]) expect(g.stoppedAt).toBeCloseTo(fadeEnd, 6);
+      // (Its fade done: the first's decoded audio let go until its turn nears again.)
+      await at(endMs + MUSIC.crossfadeMs + 300);
+      expect(forgot.filter((u) => u.includes("grex")).sort()).toEqual(["/music/grex-intro.mp3", "/music/grex-loop.mp3"]);
+      // Round again: the first back at the end of the second's pass, from its top.
+      const end2 = end + ZEBRA;
+      await at((end2 - 10) * 1000 - MUSIC.switchAheadMs);
+      expect(musicTheme()).toBe("grex");
+      expect(startedOf("grex-intro")[1]!.started![0]).toBeCloseTo(end2, 6);
+      expect(ctx.gains[1]!.gain.lastRamp![1]).toBeCloseTo(end2 + MUSIC.crossfadeMs / 1000, 6);
+    });
+
+    it("one boss (or bosses sharing a theme): that theme on repeat, nothing else decoded or started", async () => {
+      floor(["grex"]);
+      await vi.advanceTimersByTimeAsync(0);
+      await at(3 * GREX * 1000);
+      expect(musicTheme()).toBe("grex");
+      expect(ctx.sources).toHaveLength(2);
+      floor(["recluse-house", "recluse-beaten"]);
+      key++;
+      floor(["recluse-house", "recluse-beaten"]);
+      await vi.advanceTimersByTimeAsync(0);
+      const n = ctx.sources.length;
+      await at(6 * GREX * 1000);
+      expect(musicTheme()).toBe("recluse-house");
+      expect(ctx.sources).toHaveLength(n);
+    });
+
+    it("a theme that doesn't load is skipped: the next one takes its turn, on time", async () => {
+      floor(["grex", "zebra", "bigboy"]);
+      await vi.advanceTimersByTimeAsync(0);
+      const end = 10 + MUSIC.startDelayS + GREX;
+      await at((end - 10) * 1000 - MUSIC.listDecodeAheadMs + 1);
+      loadFails.add("/music/zebra-loop.mp3");
+      await at((end - 10) * 1000 - MUSIC.switchAheadMs);
+      expect(musicTheme()).toBe("bigboy");
+      expect(startedOf("zebra-loop")).toHaveLength(0);
+      expect(startedOf("bigboy-loop")[0]!.started![0]).toBeCloseTo(end, 6);
+    });
+
+    it("Music off at its turn: no turn taken, the theme carries on; the next comes at a later pass's end", async () => {
+      floor(["grex", "zebra"]);
+      await vi.advanceTimersByTimeAsync(0);
+      const endMs = (MUSIC.startDelayS + GREX) * 1000;
+      setMusicOn(false);
+      await at(endMs);
+      setMusicOn(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(musicTheme()).toBe("grex");
+      expect(startedOf("zebra-intro")).toHaveLength(0);
+      await at(endMs + 113_333.333 - MUSIC.switchAheadMs + 1);
+      expect(musicTheme()).toBe("zebra");
     });
   });
 });
