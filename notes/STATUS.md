@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 06:05Z Dec 20
+- #1582 (dock clock held at the move) merged 02c49e0 on its own green (264/0/0). Main's full run on it is being watched; the run on 6001cf0 (#1581 trail) still has watcher bbe0emyd3.
+- Eric's playtest asks, both pushed, local tests running (b3vzoeyi7), PRs to open after they pass:
+  - claude/santa-empty-square (ffbc673a3): no amber mark or ghost pawn on Santa's missing square; santa.spec checks the square is empty until landing.
+  - claude/alone-no-chat (7530a12e8): `oneSeat` (lobbySize 1, Santa's refereed match) means no chat and no ranking line; arrival spec checks.
+
 ## 05:50Z Dec 20
 - Main 9e92a5e (#1580) RED: recluse.spec.ts:92 [phone] retry-pass (held clock 1 s low: held at first redraw, not at movedAt).
 - Fix #1582 claude/dock-held-at-move (dockClockMs holds at the scoring phase's movedAt). Only fixes for this red until in.
