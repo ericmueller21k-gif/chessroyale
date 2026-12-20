@@ -497,13 +497,16 @@ const held = new WeakMap<object, { run: DockClockRun | null; ms: number | null }
  * any). A null `clock` (no move is anyone's: the Hidden Boss's phase change and phase 2's countdown) lets go of it, so phase 2's boards
  * never show what was left of phase 1's clock (Eric, Dec 6: 1:07 in the dock, 10:00 on every board).
  */
-export function dockClockMs(match: object, run: DockClockRun | null | undefined, now: number): number | null {
+export function dockClockMs(match: object, run: DockClockRun | null | undefined, now: number, movedAt?: number): number | null {
   if (run === null) return (held.delete(match), null);
   let h = held.get(match);
   if (!h) held.set(match, (h = { run: null, ms: null }));
-  // (The first look after your move went in: what was left then is what it holds.)
+  // (The first look after your move went in: it holds what was left when the move went in (`movedAt`, the scoring phase's), not at
+  // this look, which a slow device draws a few hundred ms later: the held clock read a second under what the next move started from,
+  // main e2e recluse.spec, Dec 20.)
   if (run) h.run = run;
-  const real = h.run ? clockLeft(h.run, now) : h.ms;
+  const at = !run && h.run && movedAt !== undefined ? Math.min(now, movedAt) : now;
+  const real = h.run ? clockLeft(h.run, at) : h.ms;
   if (!run && h.run) h.run = null;
   h.ms = real;
   return real;
@@ -521,7 +524,7 @@ export const DOCK_PLUS_MS = 1600;
  */
 export function DockClock({ match, boss, run, gagAt }: { match: GameView; boss: GameView["boss"]; run?: DockClockRun; gagAt?: number }) {
   const now = Date.now();
-  const real = dockClockMs(match, run, now);
+  const real = dockClockMs(match, run, now, match.phase.kind === "scoring" ? match.phase.movedAt : undefined);
   // (Dash's "Hang on" while he thinks: his gag's clock, shown only; it holds `real` all the while.)
   const gag = !run && gagAt !== undefined && real !== null && now >= gagAt && now < gagAt + hangOnTimeline().total ? now - gagAt : null;
   const ms = gag !== null ? hangOnClock(real!, gag) : real;
