@@ -439,9 +439,9 @@ export class Town3D {
     this.canvas = engine.renderer.domElement;
     this.fig = newFigure();
     // (A box's top as drawn: its block's tallest wall, extra or roof, where that's over the box's own (the Colosseum's ring and portal).
-    // A hedge or a shed takes no tap and hides nothing: you see over it.)
+    // A hedge or a shed takes no tap and hides nothing: you see over it. Nor does a block past the boxes': the candy trail's strings.)
     const tops = tw.art.boxes.map((b, bi) => Math.max(geomOf(b.box).top / pxOf(b.box), (b.box.front.h * 0.8) / pxOf(b.box), blockTop(tw.world.blocks[bi]!)));
-    this.index = new WorldIndex(tw.world, { top: (i) => tops[i]!, solid: (i) => tw.art.boxes[i]!.kind !== "hedge" && tw.art.boxes[i]!.kind !== "shed" });
+    this.index = new WorldIndex(tw.world, { top: (i) => tops[i]!, solid: (i) => !!tw.art.boxes[i] && tw.art.boxes[i].kind !== "hedge" && tw.art.boxes[i].kind !== "shed" });
     this.boxTops = this.index.tops;
     this.boxBounds = this.index.bounds;
     for (const blk of tw.world.blocks) {
