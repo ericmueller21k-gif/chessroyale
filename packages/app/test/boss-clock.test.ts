@@ -189,6 +189,16 @@ describe("the dock's clock: what it shows", () => {
     expect(dockClockMs(match, undefined, 32_000)).toBe(598_000);
     expect(dockClockMs(match, undefined, 40_000)).toBe(598_000);
   });
+  it("it holds what was left when your move went in, however late the first look after it is drawn (main's recluse.spec, Dec 20)", () => {
+    const match = {};
+    // (Your move ran from 0 with 60 s; it went in at 10.9 s (49.1 s left, shown 0:50), and the first look came 300 ms later.)
+    expect(dockClockMs(match, { startsAt: 0, deadline: 60_000 }, 10_800)).toBe(49_200);
+    expect(dockClockMs(match, undefined, 11_200, 10_900)).toBe(49_100);
+    expect(dockClockMs(match, undefined, 15_000)).toBe(49_100);
+    // (A look with no time it went in: as before, what was left at that look.)
+    expect(dockClockMs(match, { startsAt: 20_000, deadline: 79_100 }, 21_000)).toBe(58_100);
+    expect(dockClockMs(match, undefined, 22_000)).toBe(57_100);
+  });
 });
 
 describe("Dash's stall skit in solo (Eric, Nov 17: once a battle)", () => {
