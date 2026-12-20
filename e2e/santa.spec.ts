@@ -7,25 +7,29 @@ import { SANTA_MISSING_LINES } from "../packages/app/src/dungeon/holiday/santa-l
 /**
  * Santa, the holiday dungeon's boss, met alone by an admin's test link (no menu shows him until his dungeon opens): his missing
  * piece, the scene before "START!" (Eric's brief, Dec 17). One of his pawns is gone from the start; the knight or bishop that the
- * rules put on the board for him isn't shown through his card; he asks where his piece went, pulls it from his bag and throws it,
- * and it's on its square as he says it looks right, before the match begins. Then his naughty and nice: two of his pawns in their
+ * rules put on that pawn's own square (Eric, Dec 20) isn't shown through his card; the square shows empty and marked while he asks
+ * where his piece went, then he pulls it from his bag and throws it there, and it's on its square as he says it looks right, before
+ * the match begins. Nothing of his (his figure, his bag, his words) lies over the board in any frame of it (Eric, Dec 20). Then his naughty and nice: two of his pawns in their
  * hats on the first position (the rule itself, your capture of the nice pawn refused, is in the unit tests: no browser check can put a
  * capture on the board without playing a real game to it). On a phone and a computer.
  *
  * His Ultimate Sleigh Ride (Eric, Dec 18: "it's got to have reindeer ... 2 reindeer next to each other that pull it", Santa
  * "grabbing the reins of the reindeer ... as he's moving across the board"), by the admins' trigger: the second test below.
  */
-test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his bag onto its square before START!", async ({ page }) => {
+test("Santa's missing piece: a pawn of his gone, its square marked, its stand-in thrown from his bag onto it before START!", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await asAdmin(page);
   await page.goto("/?debug&clock=60&boss=santa&laststand=0");
   const watch = await watchSpans(page, {
+    // (First the pawn's square, empty and marked, while he asks; nothing else happens yet.)
+    ask: { selector: '.power-moment.pm-missing[data-stage="ask"] .sm-empty' },
+    mark: { selector: ".pm-missing .sm-empty" },
     bag: { selector: '.power-moment.pm-missing[data-stage="bag"]' },
     flight: { selector: '.pm-missing[data-stage="fly"] .pw-flight.sm-piece piece' },
     landed: { selector: '.pm-missing[data-stage="landed"]' },
-    ask: { selector: ".bc-bubble", text: inText(SANTA_MISSING_LINES.ask) },
+    asked: { selector: ".bc-bubble", text: inText(SANTA_MISSING_LINES.ask) },
     verdict: { selector: ".bc-bubble", text: inText(SANTA_MISSING_LINES.verdict) },
     start: { selector: ".fight-banner", text: /START!/ },
     // (His two hats, on their pawns through the whole intro: they popped on as play began, the director's browser check, Dec 19.)
@@ -44,6 +48,47 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
     };
     requestAnimationFrame(look);
   });
+  // (Every frame of the scene: how far his figure's drawn pixels and his words' box lie over the board, and how far the mark is off the
+  // pawn's square. His figure as drawn, read from its canvas: its box is wider than what he draws.)
+  await page.evaluate((piece) => {
+    const w = window as any;
+    const worst = (w.__overBoard = { figure: 0, words: 0, mark: 0, frames: 0 });
+    const t0 = performance.now();
+    const drawn = (cv: HTMLCanvasElement) => {
+      const r = cv.getBoundingClientRect();
+      const ctx = cv.getContext("2d");
+      if (!ctx || !r.width || getComputedStyle(cv).visibility === "hidden") return null;
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      let [x0, y0, x1, y1] = [cv.width, cv.height, -1, -1];
+      for (let y = 0; y < cv.height; y++)
+        for (let x = 0; x < cv.width; x++)
+          if (d[(y * cv.width + x) * 4 + 3]! > 20) [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+      if (x1 < 0) return null;
+      const mirrored = new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0;
+      const [kx, ky] = [r.width / cv.width, r.height / cv.height];
+      const [a, b] = mirrored ? [cv.width - 1 - x1, cv.width - 1 - x0] : [x0, x1];
+      return { left: r.left + a * kx, right: r.left + (b + 1) * kx, top: r.top + y0 * ky, bottom: r.top + (y1 + 1) * ky };
+    };
+    const over = (a: { left: number; right: number; top: number; bottom: number } | null, b: DOMRect) =>
+      a ? Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : 0;
+    const look = () => {
+      const scene = document.querySelector(".pm-missing");
+      const board = document.querySelector(piece)?.closest(".hb-board")?.getBoundingClientRect();
+      if (scene && board) {
+        worst.frames++;
+        for (const cv of document.querySelectorAll<HTMLCanvasElement>(".boss-char canvas, .pm-caster canvas")) worst.figure = Math.max(worst.figure, over(drawn(cv), board));
+        for (const b of document.querySelectorAll(".bc-bubble"))
+          if (getComputedStyle(b).visibility !== "hidden" && Number(getComputedStyle(b).opacity) > 0) worst.words = Math.max(worst.words, over(b.getBoundingClientRect(), board));
+        const mark = document.querySelector(".sm-empty")?.getBoundingClientRect();
+        const sq = scene.getAttribute("data-square")!;
+        const s = board.width / 8;
+        const [col, row] = [sq.charCodeAt(0) - 97, 8 - Number(sq[1])];
+        if (mark) worst.mark = Math.max(worst.mark, Math.abs(mark.left - (board.left + col * s)) + Math.abs(mark.top - (board.top + row * s)) + Math.abs(mark.width - s));
+      }
+      if (performance.now() - t0 < 120_000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, BOARD_SEL.piece);
   await bossAloneFromHome(page);
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
   const boss = await page.evaluate(() => (window as any).match.boss);
@@ -55,7 +100,7 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
   expect(["n", "b"]).toContain(missing.piece);
   // The rules' position: his pawn gone, the piece on its square, no check.
   const game = new Chess(boss.board.fen);
-  expect(game.get(missing.pawn as never)).toBeFalsy();
+  expect(missing.square).toBe(missing.pawn);
   expect(game.get(missing.square as never)).toMatchObject({ color: "b", type: missing.piece });
   expect(game.inCheck()).toBe(false);
   // Through his card the board shows him a pawn short and the piece not there yet: his own two knights or bishops only.
@@ -95,19 +140,32 @@ test("Santa's missing piece: a pawn of his gone, its stand-in thrown from his ba
   // screen would. Everything else is up for longer.)
   const stalls = (await frames.stalls(250)).filter(([a]) => !!at.bag && a >= at.bag.first - 50);
   const skipped = stalls.some(([a, z]) => z - a >= 400);
-  expect({ bag: !!at.bag, flight: skipped || !!at.flight, landed: !!at.landed, ask: !!at.ask, verdict: !!at.verdict, start: !!at.start }, `no frame drawn: ${JSON.stringify(stalls)}`).toEqual({ bag: true, flight: true, landed: true, ask: true, verdict: true, start: true });
+  expect({ ask: !!at.ask, bag: !!at.bag, flight: skipped || !!at.flight, landed: !!at.landed, asked: !!at.asked, verdict: !!at.verdict, start: !!at.start }, `no frame drawn: ${JSON.stringify(stalls)}`).toEqual({ ask: true, bag: true, flight: true, landed: true, asked: true, verdict: true, start: true });
+  // The marked square comes first, for well over a second before his bag (Eric, Dec 20: "it should take like more of a second"), and
+  // stays until the piece lands on it.
+  expect(at.ask!.first).toBeLessThan(at.bag!.first);
+  expect(at.bag!.first - at.ask!.first).toBeGreaterThan(1500);
+  expect(at.mark!.first).toBe(at.ask!.first);
+  expect(at.mark!.last).toBeLessThan(at.landed!.first);
   expect(at.bag!.first).toBeLessThan(at.landed!.first);
   if (at.flight) expect(at.flight.last).toBeLessThanOrEqual(at.landed!.first);
   // The lob is timed once, at the piece's first draw: a delay worked out again on a later draw restarts its clock, so the piece
   // lands early and jumps back (the review of Dec 19).
   const delays: string[] = await page.evaluate(() => (window as any).__lobDelays);
   expect(delays.length, JSON.stringify(delays)).toBeLessThanOrEqual(1);
-  expect(at.ask!.first).toBeLessThan(at.verdict!.first);
+  expect(at.asked!.first).toBeLessThan(at.bag!.first);
+  expect(at.asked!.first).toBeLessThan(at.verdict!.first);
   expect(at.landed!.first).toBeLessThanOrEqual(at.verdict!.first);
   expect(at.landed!.first).toBeLessThan(at.start!.first);
   // The hats were on before he reached into his bag, and stayed on through START!.
   expect(at.hats!.first).toBeLessThan(at.bag!.first);
   expect(at.hats!.last).toBeGreaterThan(at.start!.first);
+  // Nothing of his lies over the board in any frame of the scene: his figure and bag where he stands, and his words. The mark is on the
+  // pawn's own square, within a pixel.
+  const worst = await page.evaluate(() => (window as any).__overBoard);
+  expect(worst.frames).toBeGreaterThan(60);
+  expect({ figure: worst.figure, words: worst.words }).toEqual({ figure: 0, words: 0 });
+  expect(worst.mark).toBeLessThan(1.5);
   expect(errors).toEqual([]);
 });
 

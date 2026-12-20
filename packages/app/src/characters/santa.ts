@@ -555,10 +555,11 @@ const victory = loop(() => [f({ mouth: "thin", eyes: "cold", tail: 1 }, 200), f(
 const missing = (piece: "knight" | "bishop"): Anim =>
   once(() => {
     const B = SANTA_MISSING;
-    /** Poses sharing a beat's time evenly. */
-    const beat = (ms: number, poses: readonly Pose[]) => poses.map((p) => f(p, ms / poses.length));
+    /** Poses sharing a beat's time evenly, in whole ms that add up to the beat's (so every beat starts on its own ms). */
+    const beat = (ms: number, poses: readonly Pose[]) => poses.map((p, i) => f(p, Math.round(((i + 1) * ms) / poses.length) - Math.round((i * ms) / poses.length)));
     return [
-      ...beat(B.bagAt, [{ eyes: "wide", mouth: "o" }, { lean: -1, eyes: "wide" }, { lean: 1, eyes: "wide", arm: "beard" }]),
+      // (He looks one way and the other for it, then strokes his beard, while the board shows its square empty: SantaMissing.tsx.)
+      ...beat(B.bagAt, [{ eyes: "wide", mouth: "o" }, { lean: -1, eyes: "wide" }, { lean: 1, eyes: "wide" }, { lean: -1, eyes: "wide", tail: 1 }, { lean: 1, eyes: "wide", arm: "beard" }]),
       ...beat(B.reachAt - B.bagAt, [{ bag: "front", bob: 1, tail: 2 }, { bag: "front" }]),
       ...beat(B.pullAt - B.reachAt, [{ bag: "front", arm: "in", eyes: "blink" }, { bag: "front", arm: "in", bob: 1, lean: 1 }, { bag: "front", arm: "in", eyes: "blink", tail: 1 }, { bag: "front", arm: "in", bob: 1, eyes: "wide" }]),
       ...beat(B.throwAt - B.pullAt, [{ bag: "front", arm: "up", holds: piece, eyes: "happy", mouth: "open", bob: 1 }, { bag: "front", arm: "up", holds: piece, eyes: "happy" }]),
@@ -581,6 +582,9 @@ export const SANTA: Character = {
   boss: true,
   anims: { drive: loop(() => [f({ drive: true, mouth: "thin", eyes: "cold", tail: 2 }, 200), f({ drive: true, eyes: "cold", bob: 1, tail: 0 }, 200)]), idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, missingKnight: missing("knight"), missingBishop: missing("bishop") },
 };
+
+/** The middle of the knight or bishop he holds up in his missing piece's scene (`holds`, frame pixels): the thrown piece leaves from here. */
+export const SANTA_HELD = { x: 77.5, y: 18.5 } as const;
 
 /** The part of him a portrait shows (his face, beard and hat), in frame pixels. */
 export const SANTA_PORTRAIT = { x: 27, y: 16, w: 48, h: 48 } as const;

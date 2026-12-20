@@ -5,7 +5,7 @@ import { KIT_OPENING, fakeEngine } from "./boss-kit-lib.ts";
 
 /**
  * Santa's missing piece (bosses/santa.ts; Eric's brief, Dec 17): one of his own pawns is gone at the start, and he throws a knight or a
- * bishop from his bag onto a random empty square. The director's one limit: the new piece never gives check to your king.
+ * bishop from his bag onto that pawn's own square (Eric, Dec 20). The new piece never gives check to your king.
  */
 
 const SEEDS = Array.from({ length: 400 }, (_, i) => (i * 2654435761) >>> 0);
@@ -13,14 +13,13 @@ const SEEDS = Array.from({ length: 400 }, (_, i) => (i * 2654435761) >>> 0);
 const blackToMove = (fen: string) => fen.replace(" w ", " b ");
 
 describe("Santa's missing piece: the rules", () => {
-  it("takes one of his eight pawns and adds a knight or a bishop on a square that was empty, for every seed", () => {
+  it("takes one of his eight pawns and puts a knight or a bishop on that pawn's own square, for every seed", () => {
     for (const seed of SEEDS) {
       const m = missingPiece(START_FEN, "b", seed)!;
       expect(m, `seed ${seed}`).not.toBeNull();
       expect(m.pawn).toMatch(/^[a-h]7$/);
       expect(["n", "b"]).toContain(m.piece);
-      expect(pieceAt(withoutPiece(START_FEN, m.pawn), m.square), `seed ${seed}`).toBeFalsy();
-      expect(pieceAt(m.fen, m.pawn)).toEqual(m.square === m.pawn ? { color: "b", type: m.piece } : null);
+      expect(m.square, `seed ${seed}`).toBe(m.pawn);
       expect(pieceAt(m.fen, m.square)).toEqual({ color: "b", type: m.piece });
       // (Nothing else moved: taking the new piece off and putting the pawn back gives the starting position.)
       const undone = withoutPiece(m.fen, m.square);
@@ -47,22 +46,33 @@ describe("Santa's missing piece: the rules", () => {
     expect(pieceAt(m.fen, m.square)).toEqual({ color: "w", type: m.piece });
   });
 
-  it("is random as Eric asked: every pawn, both pieces at about even odds, squares all over the board, his pawn's own square and squares you attack among them", () => {
+  it("is random over his pawns and the two pieces: every pawn, both pieces at about even odds, always on the pawn's own square", () => {
     const all = SEEDS.map((seed) => missingPiece(START_FEN, "b", seed)!);
     expect(new Set(all.map((m) => m.pawn)).size).toBe(8);
     const knights = all.filter((m) => m.piece === "n").length;
     expect(knights).toBeGreaterThan(SEEDS.length * 0.4);
     expect(knights).toBeLessThan(SEEDS.length * 0.6);
-    expect(new Set(all.map((m) => m.square)).size).toBeGreaterThan(28);
-    expect(all.some((m) => m.square === m.pawn)).toBe(true);
-    // (The third rank: every square there is attacked by one of your pawns. He may lose the piece at once, and that is the joke.)
-    expect(all.some((m) => m.square[1] === "3")).toBe(true);
-    // (The two squares a knight checks your king from at the start are never his.)
-    expect(all.some((m) => m.piece === "n" && (m.square === "d3" || m.square === "f3"))).toBe(false);
+    expect(all.every((m) => m.square === m.pawn)).toBe(true);
+    // (Each pawn about an eighth of the time: none under half its share.)
+    for (const f of "abcdefgh") expect(all.filter((m) => m.pawn === `${f}7`).length, f).toBeGreaterThan(SEEDS.length / 16);
   });
 
   it("is the same for the same seed", () => {
     expect(missingPiece(START_FEN, "b", 12345)).toEqual(missingPiece(START_FEN, "b", 12345));
+  });
+
+  it("picks another of his pawns when the seed's pawn's square fails the guards", () => {
+    // (His only pawns are d7 and h7, and your king is on e5: a knight on d7 would check it, a bishop on d7 wouldn't, and neither piece
+    // checks it from h7. So a knight always goes to h7, and a bishop goes to either.)
+    const fen = "4k3/3p3p/8/4K3/8/8/8/8 w - - 0 1";
+    const all = SEEDS.slice(0, 60).map((seed) => missingPiece(fen, "b", seed)!);
+    for (const m of all) {
+      expect(m.square).toBe(m.pawn);
+      expect(kingAttacked(m.fen, "w")).toBe(false);
+      if (m.piece === "n") expect(m.pawn).toBe("h7");
+    }
+    expect(all.some((m) => m.piece === "n")).toBe(true);
+    expect(all.some((m) => m.piece === "b" && m.pawn === "d7")).toBe(true);
   });
 
   it("does nothing on a board where he has no pawn", () => {
@@ -96,7 +106,7 @@ describe("Santa's missing piece: his battle", () => {
       expect(board.history).toEqual([]);
       expect(board.bases?.[0]).toEqual({ ply: 0, fen: board.fen });
       expect(pieceAt(board.fen, m.square)).toEqual({ color: "b", type: m.piece });
-      if (m.square !== m.pawn) expect(pieceAt(board.fen, m.pawn)).toBeNull();
+      expect(m.square).toBe(m.pawn);
       expect(view.crowdSide).toBe("w");
       // (Nothing limits your first move: no capture of his nice pawn is on the board.)
       r.deal();

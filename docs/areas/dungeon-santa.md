@@ -5,6 +5,7 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 [dungeon-minions.md](dungeon-minions.md). What was decided:
 [2026-12-18-dungeon-santa-character.md](../decisions/2026-12-18-dungeon-santa-character.md),
 [2026-12-18-dungeon-santa-missing-piece.md](../decisions/2026-12-18-dungeon-santa-missing-piece.md),
+[2026-12-20-santa-missing-square.md](../decisions/2026-12-20-santa-missing-square.md),
 [2026-12-18-dungeon-santa-naughty-nice.md](../decisions/2026-12-18-dungeon-santa-naughty-nice.md) and
 [2026-12-18-dungeon-santa-sleigh-ride.md](../decisions/2026-12-18-dungeon-santa-sleigh-ride.md).
 
@@ -63,19 +64,25 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
   for another place. The dungeon's sleigh, its two dark-nosed reindeer and the reins are their own drawings here.
 - **The God King's Last Stand** sits out a turn on which his hats take a move of yours away, as for every boss that limits a
   turn (`boardAltered`), and comes as ever on any other turn.
-- **His missing piece** (Eric's brief, Dec 17). His match starts from the first move with one of his own pawns gone, a random one,
-  and a random knight or bishop of his on a random empty square. The rules pick all three before the first move
-  (`packages/chess/src/bosses/santa.ts`, `missingPiece`, from his opening's `setUp`), from the battle's seed, so the server and a
-  solo match agree. The square passes the guards a dropped piece passes (`landRefused`, `hoopsGuard`): neither king is in check,
-  neither side has a mate in one, the engine plays the position. Nothing else limits it: the piece may land where you can take it
-  or on his pawn's own square.
+- **His missing piece** (Eric's brief, Dec 17; the square is Eric's call of Dec 20). His match starts from the first move with one of
+  his own pawns gone, a random one, and a random knight or bishop of his on that pawn's own square. The rules pick both before the
+  first move (`packages/chess/src/bosses/santa.ts`, `missingPiece`, from his opening's `setUp`), from the battle's seed, so the server
+  and a solo match agree. The square passes the guards a dropped piece passes (`landRefused`, `hoopsGuard`): neither king is in check,
+  neither side has a mate in one, the engine plays the position. Where a pawn's square fails them, the seed picks another of his pawns
+  (from the starting position it never has to).
 - **How it reaches the screen.** The pawn, the piece and the square travel as `NetBoss.missing`; his hats' two squares travel in
   the view's `powers.santa` (`NetBossPowers.santa`). The intro is longer by the scene (`openingSceneMs`, the fourth argument of `bossIntroTimeline`, on
-  the solo clock, the server's and the screen's), 4.4 s.
-- **The scene** (`dungeon/holiday/SantaMissing.tsx`, on `SANTA_MISSING`'s clock), after his card and before "START!": the board
-  shows the piece's square empty; he asks where his piece went, swings his bag round, reaches in, holds the piece up and throws it;
-  it flies to its square and the board shows it from then; he says it looks right to him. A match joined with no intro shows the
-  position as it is. The thrown piece's animation is timed once, at its first draw (`Thrown`): the boss screen redraws every
+  the solo clock, the server's and the screen's), 5.5 s.
+- **The scene** (`dungeon/holiday/SantaMissing.tsx`, on `SANTA_MISSING`'s clock), after his card and before "START!". First, for
+  1.85 s, nothing happens but this: the board shows the pawn's square empty and marked (`.sm-empty`: an amber outline and fill and a
+  faint pawn in the board's own art, breathing), and he looks one way and the other and asks where his piece went. Then he swings his
+  bag round, reaches in, holds the piece up and throws it; it flies from his raised mitten to that square (`SANTA_HELD`, measured on
+  his figure where it stands as the throw starts), the mark goes and the board shows the piece; he says it looks right to him. A match
+  joined with no intro shows the position as it is.
+- **Nothing of his covers the board in the scene** (Eric, Dec 20). He plays it where he stands (`InPlace`, `pm-stay`), never stepped up
+  onto the board as a cast stands a boss on a phone: that was what covered his back ranks in Eric's play. On a phone he stays in his bar.
+  On a computer his bag swung round to his front reaches past his usual place, over the board's edge, so he steps back for the scene as
+  far as his drawing in it needs (`stepBack`, `--sm-back`, measured once; 22 to 49 px at the key sizes), and in again after it. The thrown piece's animation is timed once, at its first draw (`Thrown`): the boss screen redraws every
   frame, and a delay worked out again each time would restart the lob (`e2e/santa.spec.ts` reads the delay every frame).
 - **The token maze starts his match** (Dec 19): he stands at the end of its last stretch as its boss, his arrival plays and he says
   three lines of his own before the fight (`docs/areas/dungeon-tokens.md`, "Santa's arrival"). That fight is the server's refereed
@@ -141,8 +148,9 @@ dungeon runs (docs/rules/eric.md, "Keep the frame rate"). His attack reuses his 
 once a battle (`prewarmKingAttack`), as for every boss.
 
 The missing piece adds no per-frame work. The rules run once, before the first move. The two bag animations are his kit's, so the
-battle draws them ahead with the rest. The flying piece is one element with the board's own piece art, moved by one CSS animation.
-The board's position changes once, as the piece lands.
+battle draws them ahead with the rest. The flying piece is one element with the board's own piece art, moved by one CSS animation;
+the mark is one more, breathing by its opacity. His hand and his step back are measured once each, as they first draw. The board's
+position changes once, as the piece lands.
 
 Naughty and nice adds no per-frame work either. The hats are two small still drawings inside their pawns' own elements, with no
 animation and no timer. The decor's key is the two squares, so the board draws its pieces again only when a hat moves or comes
@@ -169,8 +177,9 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
 - `packages/chess/test/santa-hats.test.ts`: which pawns get the hats (300 seeds), the hats following their pawns, the rule
   (captures, en passant, promotion, the lift), how he plays the two pawns, and whole battles against a crowd that hunts them.
 - `packages/app/test/santa-hats.test.ts`: the hats' decor on the right pawns alone, its key, and the dock's line.
-- `packages/chess/test/santa.test.ts`: the missing piece's rules over 400 seeds and both colors (one pawn gone, one knight or
-  bishop on an empty square, never a check or a mate in one, random as asked), his battle's view and the intro's time.
+- `packages/chess/test/santa.test.ts`: the missing piece's rules over 400 seeds and both colors (one pawn gone, a knight or bishop
+  on its own square, never a check or a mate in one, every pawn and both pieces), another pawn when the seed's pawn's square fails the
+  guards, his battle's view and the intro's time.
 - `packages/chess/test/santa-sleigh.test.ts`: who rides and where they land (both colors, many seeds), the pick against a
   scripted engine (the band, the nearest below, the cap, nobody rides, the hop), the hats riding, the step in a whole battle.
 - `packages/server/test/santa-lobby.test.ts`: online, the ride's step is asked of the host with its candidates, and the lobby
@@ -179,7 +188,8 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
   gets on or off, the riders' order for both sides, the board under the ride, the hats during it, the picture's key changing
   only at a beat, his kit's pose and lines for it, and what the near side hides (from the drawings' own pixels: his bottom
   stays behind the rim through his whole settle, and a hop meets its seat on the rim).
-- `e2e/santa.spec.ts`: the scene on a phone and a computer, in order, the position after it, and the two hats on their pawns;
+- `e2e/santa.spec.ts`: the scene on a phone and a computer, in order (the marked square for over 1.5 s before his bag), the position
+  after it, nothing of his figure's drawn pixels or his words over the board in any frame, the mark on its square, and the two hats;
   the ride by the admins' trigger (the sleigh and team, Santa aboard, riders in the air and seated, both passes, the new
   position). `e2e/perf.spec.ts`: the ride on a slowed phone (`@perf`).
   `e2e/sawyer.spec.ts` measures the dock's line with every other refusal at 320 px.

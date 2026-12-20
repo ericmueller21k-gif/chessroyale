@@ -25,3 +25,41 @@
     rotate: 360deg;
   }
 }
+/* The missing pawn's square, marked from the scene's start until the piece lands on it (Eric, Dec 20: a player sees "he's missing a
+   pawn there" before anything else happens). One element on the square, in eighths of the board (`onSquare`): an amber outline and fill,
+   and the faint outline of his pawn in the board's own piece art, breathing. Opacity only, no color animated. (Two classes: the board's
+   `.hb-pieces` sets its own place and its pieces' size at one class, and the sheets' load order would decide a tie.) */
+.sm-empty.hb-pieces {
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--board-size, 100%) * var(--sq-x, 0) / 8);
+  top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
+  width: calc(var(--board-size, 100%) / 8);
+  height: calc(var(--board-size, 100%) / 8);
+  pointer-events: none;
+  background: rgba(245, 158, 11, 0.26);
+  box-shadow: inset 0 0 0 calc(var(--board-size, 100cqw) / 8 * 0.08) rgba(217, 119, 6, 0.95);
+}
+.sm-empty.hb-pieces piece {
+  width: 100%;
+  height: 100%;
+  animation: sm-empty 800ms ease-in-out infinite alternate;
+}
+@keyframes sm-empty {
+  from {
+    opacity: 0.42;
+  }
+  to {
+    opacity: 0.12;
+  }
+}
+/* A computer: his figure beside the board steps back from its edge for the scene, as far as his bag and throwing arm need to stay off
+   the board (`--sm-back`, measured as the scene first draws: SantaMissing.tsx `stepBack`), and steps in again after it. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .boss-char.place-side .boss-char-sprite {
+    transition: translate 260ms ease-out;
+  }
+  .screen:has(.pm-missing) .boss-char.place-side .boss-char-sprite {
+    translate: calc(-1 * var(--sm-back, 0px)) 0;
+  }
+}
