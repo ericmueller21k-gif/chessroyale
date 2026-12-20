@@ -184,6 +184,16 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   /** The big map is open (BigMap.tsx): it covers the screen, so nothing under it takes a tap. */
   const [mapOpen, setMapOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  /**
+   * A one-off event's words (a present opened, a piece picked up, a minion beaten, a free roll), popped up in the middle of the screen for
+   * `DUNGEON_TOKENS.popMs` (Eric, Dec 20). `n` keys it, so the same words twice pop twice. The line under the title meanwhile shows its
+   * standing words (docs/decisions/2026-12-20-maze-popup.md).
+   */
+  const [pop, setPop] = useState<{ text: string; n: number } | null>(null);
+  const popUp = (text: string) => {
+    setNote(null);
+    setPop((p) => ({ text, n: (p?.n ?? 0) + 1 }));
+  };
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   /** The world has drawn its first frame. */
@@ -250,9 +260,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
         /* No storage: told again next visit. */
       }
     }
-    if (rerolls) setNote("Neither lit piece could move from here, so you got a new piece for free.");
-    else if (prize) setNote(prizeLine(prize));
-    else if (got.length) setNote(gotLine(got[got.length - 1]!));
+    if (rerolls) popUp("Neither lit piece could move from here, so you got a new piece for free.");
+    // (The golden present has its own card in the middle, so its words stay in the line.)
+    else if (prize) (prize.kind === "golden" ? setNote : popUp)(prizeLine(prize));
+    else if (got.length) popUp(gotLine(got[got.length - 1]!));
     // (The pawn stays picked after its move, its new tiles glowing at once, while it has somewhere to go: Eric, Dec 19, "some may wanna
     // exhaust pawns and not keep tapping the token".)
     const keep = pickedRef.current === "pawn" && !done && prize?.kind !== "golden" && usable(next, P, "pawn");
@@ -286,7 +297,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       // (The tokens its win gave, if any are counted: `MinionDef.gives`.)
       const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
       // (The boss beaten ends the run: its card says so, `land`.)
-      setNote(f.minion === boss?.id ? null : won.length ? `You beat ${name} and won ${won.join(" and ")}. Keep going!` : `You beat ${name}. Keep going!`);
+      if (f.minion === boss?.id) setNote(null);
+      else popUp(won.length ? `You beat ${name} and won ${won.join(" and ")}. Keep going!` : `You beat ${name}. Keep going!`);
       landed(next, f.from);
       return;
     }
@@ -750,6 +762,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     setRun(r);
     setPicked(null);
     setNote(null);
+    setPop(null);
     setStage("idle");
   };
 
@@ -860,6 +873,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           </svg>
         </span>
       </div>
+      {pop && (
+        <p key={pop.n} class="dt-pop" role="status" data-testid="dt-pop" style={{ animationDuration: `${DUNGEON_TOKENS.popMs}ms` }} onAnimationEnd={() => setPop(null)}>
+          {pop.text}
+        </p>
+      )}
       {stage === "intro" && boss?.intro && sayAt && (
         <p key={said} class="dt-say" role="status" data-testid="dt-say" data-line={said + 1} style={{ left: `${sayAt.x}px`, top: `${sayAt.y}px` }} onPointerUp={sayNext}>
           {boss.intro[said]}

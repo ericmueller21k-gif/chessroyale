@@ -261,7 +261,7 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   expect((await state(page)).grabbed).toEqual(["14,7"]);
   expect((await state(page)).roll).toBe("knight");
   await expect(page.locator('[data-piece="knight"]')).toHaveClass(/dt-rolled/);
-  await expect(page.getByTestId("dt-line")).toHaveText("You picked up a knight token, and the knight is lit for your next move.");
+  await expect(page.getByTestId("dt-pop")).toHaveText("You picked up a knight token, and the knight is lit for your next move.");
   // The pawn stays picked after its move, its new tiles glowing at once: a tap on one moves it again with no tap on the token.
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
   await expect(page.locator('[data-piece="pawn"]')).toHaveAttribute("aria-pressed", "true");
@@ -393,6 +393,56 @@ test("the token maze: on your ride, its idle standing and its move cycling as yo
   }
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
   await expect.poll(async () => (await state(page)).figure.anim).toBe("idle");
+});
+
+test("the token maze: a present's words pop up in the middle of the screen, then go; the line under the title keeps its place and size", async ({ page }) => {
+  // (Eric, Dec 20: "these kind of pop-ups ... needs to be just like in the center of the screen ... a bit boxier". A run standing just
+  // north of the start room's west present, at (5, 1).)
+  await page.goto("/dungeon-tokens?allpieces");
+  await page.evaluate(() => {
+    const run = { at: { c: 5, r: 2 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+    localStorage.setItem("hunchess.tokenMaze.rollTold", "1");
+  });
+  await page.reload();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  const line = page.getByTestId("dt-line");
+  const before = (await line.boundingBox())!;
+  // (The card lives DUNGEON_TOKENS.popMs, 2.3 s, and a slow runner can take longer than that between two of the test's own reads, so
+  // the page itself records the card the moment it shows, all at once: #1580's first run read it after it had gone, Dec 20.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__pop = null;
+    const look = () => {
+      const el = document.querySelector<HTMLElement>('[data-testid="dt-pop"]');
+      const ln = document.querySelector<HTMLElement>('[data-testid="dt-line"]');
+      if (el && ln) {
+        const r = el.getBoundingClientRect();
+        const l = ln.getBoundingClientRect();
+        w.__pop = { text: el.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2, pe: getComputedStyle(el).pointerEvents, line: { x: l.x, y: l.y, width: l.width, height: l.height }, lineText: ln.textContent };
+        return;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  // (The rook, so the token goes back after its move and the line shows the same words before and after.)
+  await move(page, "rook", 5, 1);
+  await expect.poll(() => page.evaluate(() => (window as any).__pop !== null), { timeout: 10_000 }).toBe(true);
+  const seen = (await page.evaluate(() => (window as any).__pop)) as { text: string; x: number; y: number; pe: string; line: { x: number; y: number; width: number; height: number }; lineText: string };
+  expect(seen.text).toMatch(/^(The present held .+ tokens?\.|The present held a lump of coal\.|The present was a trick, .+\.|A candy-cane trap! You slid back two tiles\.)$/);
+  expect((await state(page)).opened).toEqual(["5,1"]);
+  // In the middle of the screen, never taking a tap.
+  const vw = page.viewportSize()!;
+  expect(Math.abs(seen.x - vw.width / 2)).toBeLessThan(2);
+  expect(Math.abs(seen.y - vw.height / 2)).toBeLessThan(2);
+  expect(seen.pe).toBe("none");
+  // The line under the title stays where it was, at its size, with its standing words.
+  expect(seen.line).toEqual({ x: before.x, y: before.y, width: before.width, height: before.height });
+  expect(seen.lineText).toBe("Tap a token to see where that piece can go.");
+  const pop = page.getByTestId("dt-pop");
+  // Then it goes (DUNGEON_TOKENS.popMs, 2.3 s).
+  await expect(pop).toHaveCount(0, { timeout: 5_000 });
 });
 
 test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight is a two-board match; left, it's a loss back in the maze", async ({ page }) => {
