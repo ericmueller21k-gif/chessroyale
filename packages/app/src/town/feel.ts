@@ -1011,6 +1011,11 @@ export const SHOP_FEEL = {
    */
   claw: { glideMs: 900, tall: 0.56, wide: 0.8, maxMag: 3, atY: 0.4 },
   /**
+   * The Battle Tower clerk's two lines as a climb ends (Dec 20; tower-scene.ts): the first `firstMs` after the lobby shows, each up
+   * `lineMs` plus `perCharMs` a character (as the keepers' Talk lines), `gapMs` between them.
+   */
+  clerkEnd: { firstMs: 500, lineMs: 1800, perCharMs: 45, gapMs: 400 },
+  /**
    * Rolling Dough's people (Nov 11, shops/zebra-scene.ts). A line stays up `lineMs` plus `perCharMs` a character (the longest, 58
    * characters, about 4.4 s). The guards say one now and then (`guardMs`, at random), sooner while you're beside them or by the back
    * door (`guardNearMs`). The back table's chatter: its first line `firstMs` after you come in, `lineGapMs` between lines, `exchangeGapMs`
