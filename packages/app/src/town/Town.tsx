@@ -1254,7 +1254,10 @@ export function TownScreen({
     // (Or a "take me there", Dec 17: the Item Forger's "Go there", to the town shop. The town opens on the street and you walk in at the
     // shop's door once it's drawn, as its card's "Go in" does: a kept spot doesn't open meanwhile.)
     const goShop = !(tower || seat || stand || back) && takeGoTo() === "shop";
-    const spotIn = tower || seat || stand || back || goShop ? null : readSpot(spotKeyNow(), canStartIn);
+    // (`?clerkend=22`, admins testing, Dec 20: the town opens in the tower's lobby, the clerk summing up a climb that ended on floor 22.)
+    const clerkEnd = testSwitchesAllowed() ? Number(testParams().get("clerkend") ?? NaN) : NaN;
+    if (!tower && clerkEnd > 0) clerkS.current = { lines: clerkClimbLines({ floor: clerkEnd, newBest: false, top: false }), t0: null };
+    const spotIn = tower || seat || stand || back || goShop ? null : clerkEnd > 0 ? "tower" : readSpot(spotKeyNow(), canStartIn);
     const direct = !!tower || !!spotIn;
     const door = direct ? HOMES.find((h) => h.id === (spotIn ?? "tower"))?.door : undefined;
     if (direct) fadeTo(1, 0);
