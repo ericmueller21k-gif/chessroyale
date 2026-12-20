@@ -247,11 +247,11 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   // (The camera stays on you, Dec 19: a phone sees about four tiles to each side, so the room is crossed in short slides.)
   await move(page, "rook", 12, 6);
   await move(page, "rook", 14, 6);
-  // The pawn's two-step (Eric, Dec 19): the rook just moved east, so the pawn goes one tile east, (16, 6) out of reach, and two west.
-  // ((14, 8) is woods.)
+  // The pawn's two-step (Eric, Dec 19): the rook just moved east, so the pawn goes one tile east, (16, 6) out of reach, and two west
+  // and two back south (Dec 20: the pawn may step back). ((14, 8) is woods.)
   await page.locator('[data-piece="pawn"]').click();
   expect((await state(page)).last).toBe("E");
-  expect(key((await state(page)).glow)).toEqual(["12,6", "13,6", "14,7", "15,6"]);
+  expect(key((await state(page)).glow)).toEqual(["12,6", "13,6", "14,4", "14,5", "14,7", "15,6"]);
   // A piece to pick up (Eric, Dec 19): the pawn steps onto the little knight at (14, 7). It's picked up, and the knight is lit for the
   // next move. (Tokens are unlimited for now, so its count stays ∞; the unit tests count one up.)
   await page.waitForTimeout(300);
@@ -265,15 +265,15 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   // The pawn stays picked after its move, its new tiles glowing at once: a tap on one moves it again with no tap on the token.
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
   await expect(page.locator('[data-piece="pawn"]')).toHaveAttribute("aria-pressed", "true");
-  expect(key((await state(page)).glow)).toEqual(["13,7", "15,7", "16,7"]);
+  expect(key((await state(page)).glow)).toEqual(["13,7", "14,5", "14,6", "15,7", "16,7"]);
   await page.waitForTimeout(300);
   const next = await page.evaluate(() => (window as any).__dungeonTile(15, 7));
   await page.mouse.click(next.x, next.y);
   await expect.poll(async () => (await state(page)).you).toEqual({ c: 15, r: 7 });
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
-  // (It just moved east: one tile east, so (17, 7) is out of reach.)
+  // (It just moved east: one tile east, so (17, 7) is out of reach; (15, 6) back south.)
   expect((await state(page)).last).toBe("E");
-  expect(key((await state(page)).glow)).toEqual(["13,7", "14,7", "16,7"]);
+  expect(key((await state(page)).glow)).toEqual(["13,7", "14,7", "15,6", "16,7"]);
   await page.locator('[data-piece="pawn"]').click();
   await move(page, "rook", 17, 7);
   expect((await state(page)).you).toEqual({ c: 17, r: 7 });
