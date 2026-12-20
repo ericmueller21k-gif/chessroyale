@@ -497,11 +497,18 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   await page.evaluate(() => {
     const w = window as any;
     w.__after = [] as unknown[];
-    const end = performance.now() + 4000;
+    w.__afterDone = false;
+    // (Until 1.5 s after floor 11's walk-in first shows, however long the tap and the room take to get there: a fixed 4 s from here watched
+    // only 0.66 s of it on a slow runner, Dec 20.)
+    const cap = performance.now() + 20_000;
+    let walkFrom: number | null = null;
     const look = () => {
       const f = w.__towerFloor?.();
-      w.__after.push({ at: performance.now(), walkIn: f?.t ?? null, bye: f?.farewell ? f.farewell.a ?? 0 : 0 });
-      if (performance.now() < end) requestAnimationFrame(look);
+      const now = performance.now();
+      w.__after.push({ at: now, walkIn: f?.t ?? null, bye: f?.farewell ? f.farewell.a ?? 0 : 0 });
+      if (f?.t != null && walkFrom === null) walkFrom = now;
+      if (now < cap && (walkFrom === null || now < walkFrom + 1500)) requestAnimationFrame(look);
+      else w.__afterDone = true;
     };
     requestAnimationFrame(look);
   });
@@ -509,7 +516,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   await expect(notice).toHaveCount(0);
   // (Floor 11's own walk-in once it's closed.)
   await expect.poll(() => page.evaluate(() => (window as any).__towerFloor?.()?.t ?? null), { timeout: 10_000 }).not.toBeNull();
-  await page.waitForTimeout(1500);
+  await expect.poll(() => page.evaluate(() => (window as any).__afterDone), { timeout: 25_000 }).toBe(true);
   const after = (await page.evaluate(() => (window as any).__after)) as { at: number; walkIn: number | null; bye: number }[];
   // (Watched by the clock, not by a count of frames. Until Dec 9 this asked for over 30 frames, half a second at 60 a second; a room's
   // frames on CI's software GPU are about 100 ms apart since the room is drawn by the engine, and #1342's run saw 23 in the same time.)
