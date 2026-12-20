@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:35Z Dec 20
+- #1579 cup columns (CSS, light) open, subscribed. Eric's "every screen": measured tablet across, small window, laptop, desktop.
+- Helpers: candy-cane trail to the west gate (session_01JuCWRthq8NPfAyuck53Xwa, Opus high, brief candy-trail.md, branch claude/candy-trail);
+  maze pop-ups centered (session_01JuCWRroGWERdwATUDqZpTE, Opus medium, brief maze-popup.md, branch claude/maze-popup).
+
 ## 02:55Z Dec 20
 - Main 07b08b4 GREEN (full suite, 0 flaky), deployed. Red cleared. Told Eric to playtest (pawn back, pair, Santa's missing square).
 
