@@ -167,6 +167,43 @@
   color: #fff;
   pointer-events: none;
 }
+/* A one-off event's pop-up (a present opened, a piece picked up, a minion beaten, a free roll; Eric, Dec 20: "in the center of the
+   screen ... a bit boxier"): the line's look as a squarer card in the middle, above your pawn (the camera keeps it at 72% down). It
+   fades in, stays and fades out by its opacity alone (DUNGEON_TOKENS.popMs, inline), and never takes a tap. */
+.dt-pop {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: min(84vw, 360px);
+  margin: 0;
+  padding: 16px 22px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  border-radius: 6px;
+  background: rgba(22, 24, 29, 0.78);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(12, 16, 24, 0.35);
+  pointer-events: none;
+  animation: dt-pop 2300ms ease-out both;
+}
+@keyframes dt-pop {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 /* The tray: round tokens in the bottom left corner. */
 .dt-tray {
   position: absolute;

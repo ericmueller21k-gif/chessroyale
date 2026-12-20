@@ -9063,6 +9063,11 @@ export const DUNGEON_TOKENS = {
    */
   coverOutMs: 400,
   /**
+   * A one-off event's pop-up in the middle of the screen (a present opened, a piece picked up, a minion beaten, a free roll; Eric, Dec 20:
+   * "it should be in the center ... a bit boxier"): how long it shows (ms), its fade in and out included.
+   */
+  popMs: 2300,
+  /**
    * The fight: a solo boss battle against a stand-in boss from the roster until the minions are built (docs/decisions/
    * 2026-12-17-holiday-dungeon-plan.md, section 3), at each minion's Maia rating (the maze gives it).
    */
