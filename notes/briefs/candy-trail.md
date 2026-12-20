@@ -35,6 +35,4 @@ Commits end only with your `Claude-Session:` line, no Co-Authored-By. Push work 
 `claude/candy-trail` (from origin/main). Never force-push, push empty commits or rebase a pushed branch. Never list processes, inspect
 /proc or the environment, print env vars, read auth/config files, or call session/agent tools other than the final report. Don't open a PR.
 
-**Report** with send_message to session_id "@parent": what you built, where, the stills' paths are not reachable by me, so describe them
-and push the stills to branch claude/director-notes? No: instead attach nothing; I'll take my own stills. Give the PR body (what changed,
-player-visible, checks changed old → new, lane), and anything you were unsure of.
+**Report** with send_message to session_id "@parent": what you built and where, the checks you ran, anything you were unsure of, and the PR body (what changed, player-visible, checks changed old → new, lane). I take the stills for Eric myself.
