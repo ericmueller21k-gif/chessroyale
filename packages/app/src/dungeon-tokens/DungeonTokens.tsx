@@ -13,7 +13,7 @@ import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, bossIn, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { PIECES, bossIn, groupName, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkable, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
 import { bossOf, callOff, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, saveRun, settle, startMove, usable, type Prize, type Run, type Token } from "./state.ts";
 import { BigMap } from "./BigMap.tsx";
 import type { Scene, TokenWorld } from "./world.ts";
@@ -29,6 +29,12 @@ export interface FightAsk {
   theme: string;
   /** The match's challenges (claude/match-challenges' `matchChallenges` option): none until that lands. */
   matchChallenges?: unknown;
+  /**
+   * The minion `minion` stands beside, when it's one of a pair (`MinionDef.pair`; Eric, Dec 20: "a pair of guys that appear and you play
+   * 2"): the fight is a two-board match, `minion` on the top board and this one on the bottom (the pair in the place's order), each at
+   * its own Maia rating. Winning means winning both boards.
+   */
+  pair?: { minion: Minion; bossId: string; maia: number };
 }
 /** A fight's result, handed back as you come back from it (`n` tells two results apart: a new number is a new result). */
 export interface FightResult {
@@ -75,12 +81,15 @@ const TOKENS: readonly Token[] = ["pawn", "knight", "bishop", "rook", "queen"];
 const countOf = (k: Token, n: number) => `${n} ${PLURAL[k]} ${n === 1 ? "token" : "tokens"}`;
 
 type Stage = "idle" | "picked" | "moving" | "spotted" | "intro" | "fight" | "golden" | "done";
-/** What's moving now: your pawn along a walk, a minion walking up to you, or the boss's arrival where he stands. */
+/**
+ * What's moving now: your pawn along a walk, a minion (or a pair, `group`, both at once) seeing you and walking up to you, or the boss's
+ * arrival where he stands. A walk's `tiles` are each of the group's, and `n` the longest of them.
+ */
 type Anim =
   | { kind: "move"; piece: Piece; from: Tile; tiles: Tile[]; t0: number; minion: Minion | null }
-  | { kind: "spot"; minion: Minion; t0: number }
+  | { kind: "spot"; minion: Minion; group: readonly Minion[]; t0: number }
   | { kind: "boss"; minion: Minion; t0: number }
-  | { kind: "walk"; minion: Minion; tiles: Tile[]; t0: number };
+  | { kind: "walk"; minion: Minion; group: readonly Minion[]; tiles: readonly Tile[][]; n: number; t0: number };
 
 /** How near a glowing tile's middle a tap that missed every glowing tile still takes it (CSS px). */
 const TAP_SLACK = 26;
@@ -92,23 +101,40 @@ let frames = 0;
 
 /**
  * The tiles a minion walks to come up beside the tile you stopped on: to the tile next to you nearest it, one beside you in your row
- * first (so the camera, looking north, shows you side by side), one tile at a time, four ways.
+ * first (so the camera, looking north, shows you side by side), one tile at a time, four ways, never through your tile. A minion already
+ * next to you (one of the four ways) stays where it is. `avoid`: tiles taken (the other of a pair: `walkUps`).
  */
-export function walkUp(p: Place, m: Tile, at: Tile): Tile[] {
+export function walkUp(p: Place, m: Tile, at: Tile, avoid: readonly Tile[] = []): Tile[] {
+  if (Math.abs(m.c - at.c) + Math.abs(m.r - at.r) === 1) return [];
   const near: Tile[] = [];
   for (let dr = -1; dr <= 1; dr++)
-    for (let dc = -1; dc <= 1; dc++) if ((dc || dr) && walkable(p, at.c + dc, at.r + dr)) near.push({ c: at.c + dc, r: at.r + dr });
+    for (let dc = -1; dc <= 1; dc++) {
+      const t = { c: at.c + dc, r: at.r + dr };
+      if ((dc || dr) && walkable(p, t.c, t.r) && !avoid.some((x) => same(x, t))) near.push(t);
+    }
   const cost = (t: Tile) => (t.r === at.r ? 0 : 100) + Math.abs(t.c - m.c) + Math.abs(t.r - m.r);
   const goal = near.sort((a, b) => cost(a) - cost(b))[0] ?? m;
   const out: Tile[] = [];
   let c = m.c;
   let r = m.r;
   while (c !== goal.c || r !== goal.r) {
-    if (r !== goal.r) r += Math.sign(goal.r - r);
-    else c += Math.sign(goal.c - c);
+    const nr = r + Math.sign(goal.r - r);
+    // (Down the column first, but across first where that step would land on you.)
+    if (r !== goal.r && (c !== at.c || nr !== at.r)) r = nr;
+    else if (c !== goal.c) c += Math.sign(goal.c - c);
+    else r = nr;
     out.push({ c, r });
   }
   return out;
+}
+/** A minion's or a pair's walks up to you (`walkUp`), together: each to its own tile beside you, never onto the other's. */
+export function walkUps(p: Place, group: readonly Tile[], at: Tile): Tile[][] {
+  const taken: Tile[] = [];
+  return group.map((m) => {
+    const w = walkUp(p, m, at, [...taken, ...group.filter((x) => x !== m)]);
+    taken.push(w[w.length - 1] ?? m);
+    return w;
+  });
 }
 
 const boardOf = (run: Run) => ({ beaten: new Set(run.beaten) });
@@ -227,6 +253,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const glow = picked && (stage === "idle" || stage === "picked") ? reachable(picked, run.at, P, board, run.last) : [];
   glowRef.current = glow;
   const fightMinion = run.fight ? P.minions.find((m) => m.id === run.fight!.minion) ?? null : null;
+  /** Who the waiting fight is with, for the line: "Jingle", or a pair's "Cocoa and Nutmeg" (`MinionDef.pair`). */
+  const fightName = fightMinion ? groupName(groupOf(P, fightMinion)) : null;
 
   // The minimap: painted as the run changes (after a move), only what changed (minimap.ts); never in the frame loop.
   useLayoutEffect(() => {
@@ -284,7 +312,9 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     if (!result || seenResult.current === result.n || !runRef.current.fight) return;
     seenResult.current = result.n;
     const f = runRef.current.fight;
-    const name = P.minions.find((m) => m.id === f.minion)?.name ?? "The minion";
+    // (A pair's both names: "Cocoa and Nutmeg".)
+    const fm = P.minions.find((m) => m.id === f.minion);
+    const name = fm ? groupName(groupOf(P, fm)) : "The minion";
     // (No result: the meeting is called off. Two rows of the maze's line at a phone's width, never three: the director's second
     // browser check, Dec 19. "…, so nothing was lost. Walk up again when you're ready." made the line's box taller, over the minimap.)
     if (result.none) return calledOff(result.say ?? `Your match with ${name} ${result.unmet ? "couldn't start" : "had no result"}. Nothing was lost.`);
@@ -382,7 +412,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     scene.current = sceneOf(P);
     sightKey.current = null;
   }
-  const waitSpot = useRef<{ key: string; at: Tile } | null>(null);
+  /** Where the waiting fight's minions stand beside you (a pair: both), by id: worked out once a fight. */
+  const waitSpot = useRef<{ key: string; ids: readonly string[]; at: readonly Tile[] } | null>(null);
   /**
    * The blizzard on the last stretch (Eric, Dec 19: "more snow, more flurry as you go ... until like your pawn is basically invisible";
    * rules.ts `stormAt`): how hard it blows goes by the row your pawn is on. Each frame only compares it with the blow last set; when
@@ -439,13 +470,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     you.t = 0;
     const a = anim.current;
     const f = DUNGEON_TOKENS;
-    let wid: string | null = null;
-    let wx = 0;
-    let wy = 0;
-    let walking = false;
-    // (The moment it sees you: ms since, while it still stands there. And the way it walks: west, east, or as it stands.)
-    let wspot = -1;
-    let wleft: boolean | null = null;
+    // (A minion, or a pair, seeing you and walking up: drawn over their slots below. `spotMs`: the moment it saw you, ms since; `pos`:
+    // the walk's tiles walked.)
+    const met = a?.kind === "spot" || a?.kind === "walk" ? a : null;
+    let spotMs = -1;
+    let pos = 0;
     if (a?.kind === "move") {
       // (A frame's time can be a hair before the tap's: never before the start.)
       const pos = Math.min(a.tiles.length, Math.max(0, (now - a.t0) / f.stepMs));
@@ -462,30 +491,20 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       you.dr = to.r - prev.r;
       if (pos >= a.tiles.length) arrive(a, now);
     } else if (a?.kind === "spot") {
-      wid = a.minion.id;
-      wx = a.minion.c;
-      wy = a.minion.r;
-      wspot = Math.max(0, now - a.t0);
+      spotMs = Math.max(0, now - a.t0);
       if (now - a.t0 >= f.spotMs) {
-        const tiles = walkUp(P, a.minion, r.fight?.at ?? r.at);
-        anim.current = tiles.length ? { kind: "walk", minion: a.minion, tiles, t0: now } : null;
-        if (!tiles.length) {
+        // (A pair walk up together, each to its own tile beside you.)
+        const tiles = walkUps(P, a.group, r.fight?.at ?? r.at);
+        const n = tiles.reduce((x, t) => Math.max(x, t.length), 0);
+        anim.current = n ? { kind: "walk", minion: a.minion, group: a.group, tiles, n, t0: now } : null;
+        if (!n) {
           setStage("fight");
           fight();
         }
       }
     } else if (a?.kind === "walk") {
-      const pos = Math.min(a.tiles.length, Math.max(0, (now - a.t0) / f.minionStepMs));
-      const i = Math.min(a.tiles.length - 1, Math.floor(pos));
-      const prev = i === 0 ? a.minion : a.tiles[i - 1]!;
-      const to = a.tiles[i]!;
-      const u = Math.min(1, pos - i);
-      wid = a.minion.id;
-      wx = prev.c + (to.c - prev.c) * u;
-      wy = prev.r + (to.r - prev.r) * u;
-      walking = pos < a.tiles.length;
-      if (to.c !== prev.c) wleft = to.c < prev.c;
-      if (pos >= a.tiles.length) {
+      pos = Math.min(a.n, Math.max(0, (now - a.t0) / f.minionStepMs));
+      if (pos >= a.n) {
         anim.current = null;
         setStage("fight");
         fight();
@@ -506,8 +525,9 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     const fightKey = r.fight ? `${r.fight.minion}@${r.fight.at.c},${r.fight.at.r}` : "";
     if (r.fight && r.fight.minion !== boss?.id && waitSpot.current?.key !== fightKey) {
       const m = P.minions.find((x) => x.id === r.fight!.minion)!;
-      const w = walkUp(P, m, r.fight.at);
-      waitSpot.current = { key: fightKey, at: w[w.length - 1] ?? m };
+      const group = groupOf(P, m);
+      const w = walkUps(P, group, r.fight.at);
+      waitSpot.current = { key: fightKey, ids: group.map((x) => x.id), at: group.map((x, g) => w[g]![w[g]!.length - 1] ?? x) };
     }
     P.minions.forEach((m, i) => {
       const slot = sc.minions[i]!;
@@ -518,16 +538,27 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       slot.left = m.facing === "W";
       slot.x = m.c;
       slot.y = m.r;
-      if (wid === m.id) {
-        slot.x = wx;
-        slot.y = wy;
-        slot.walking = walking;
+      const g = met ? met.group.indexOf(m) : -1;
+      const wg = r.fight && !a && !m.boss && waitSpot.current ? waitSpot.current.ids.indexOf(m.id) : -1;
+      if (met && g >= 0) {
         slot.bang = true;
-        slot.spot = wspot;
-        if (wleft !== null) slot.left = wleft;
-      } else if (r.fight?.minion === m.id && !a && !m.boss && waitSpot.current) {
-        slot.x = waitSpot.current.at.c;
-        slot.y = waitSpot.current.at.r;
+        if (met.kind === "spot") slot.spot = spotMs;
+        else if (met.tiles[g]!.length) {
+          // (Its own walk, at the pair's one pace: a shorter walk ends first and it waits there.)
+          const ts = met.tiles[g]!;
+          const q = Math.min(ts.length, pos);
+          const i = Math.min(ts.length - 1, Math.floor(q));
+          const prev = i === 0 ? m : ts[i - 1]!;
+          const to = ts[i]!;
+          const u = Math.min(1, q - i);
+          slot.x = prev.c + (to.c - prev.c) * u;
+          slot.y = prev.r + (to.r - prev.r) * u;
+          slot.walking = q < ts.length;
+          if (to.c !== prev.c) slot.left = to.c < prev.c;
+        }
+      } else if (wg >= 0) {
+        slot.x = waitSpot.current!.at[wg]!.c;
+        slot.y = waitSpot.current!.at[wg]!.r;
         slot.bang = true;
         // (Waiting beside you, it looks your way.)
         if (here.c !== slot.x) slot.left = here.c < slot.x;
@@ -597,7 +628,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       setPicked(null);
       setRun(r);
       // (The boss never walks up: his arrival plays where he stands, `sceneAt`.)
-      anim.current = { kind: a.minion.boss ? "boss" : "spot", minion: a.minion, t0: now };
+      // (A pair both see you: `groupOf`, `MinionDef.pair`.)
+      anim.current = a.minion.boss ? { kind: "boss", minion: a.minion, t0: now } : { kind: "spot", minion: a.minion, group: groupOf(P, a.minion), t0: now };
       setStage("spotted");
       if (a.minion.boss) meet(a.minion);
       return;
@@ -695,7 +727,12 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
    * from refs only: the frame loop calls it.
    */
   // (Its own kind's boss, once that kind has its battle kit: state.ts `bossOf`.)
-  const askOf = (m: Minion): FightAsk => ({ minion: m, bossId: bossOf(m), maia: m.side ? Math.max(m.maia, DUNGEON_TOKENS.sideMaiaMin) : m.maia, theme: themeOf(m, P.maze) });
+  const maiaOf = (m: Minion) => (m.side ? Math.max(m.maia, DUNGEON_TOKENS.sideMaiaMin) : m.maia);
+  // (A pair's fight: the first of the two in the place's order is `minion`, the top board; the other is `pair`, the bottom one.)
+  const askOf = (spotted: Minion): FightAsk => {
+    const [m, o] = groupOf(P, spotted) as [Minion, Minion | undefined];
+    return { minion: m, bossId: bossOf(m), maia: maiaOf(m), theme: themeOf(m, P.maze), ...(o ? { pair: { minion: o, bossId: bossOf(o), maia: maiaOf(o) } } : {}) };
+  };
   const fight = () => {
     const f = runRef.current.fight;
     const m = f && P.minions.find((x) => x.id === f.minion);
@@ -802,7 +839,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           ? // (The maze's own words while he arrives, so the box is never an empty bar: who it is isn't said before he has shown himself.)
             ((stage === "intro" ? fightMinion.notes?.speaks : fightMinion.notes?.seen) ?? " ")
           : stage === "spotted" || stage === "fight"
-          ? `${fightMinion?.name ?? "A minion"} ${fightMinion?.boss ? "is ready for you." : "spotted you!"} ${run.lives > 0 ? "If you lose, you use your extra life." : "If you lose, your run starts over."}`
+          ? `${fightName ?? "A minion"} ${fightMinion?.boss ? "is ready for you." : "spotted you!"} ${run.lives > 0 ? "If you lose, you use your extra life." : "If you lose, your run starts over."}`
           : stage === "done"
             ? "You made it through the dungeon!"
             : told

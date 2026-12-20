@@ -63,6 +63,12 @@ export interface MinionDef {
   sheet?: string;
   /** A side boss off the way to the goal (the golden present's guard). */
   side?: boolean;
+  /**
+   * The id of the minion it stands beside and fights with (Eric, Dec 17 and Dec 20: "a pair of guys that appear and you play 2"): either
+   * one seeing you stops your walk, both walk up, and the fight is a two-board match, one board each. Winning beats both; losing beats
+   * neither (state.ts `settle`). Each names the other.
+   */
+  pair?: string;
   /** Its fight's own music (a key in themes.json: Santa's `santa`); none, the maze's (`MazeData.music`), carried on from the maze. */
   theme?: string;
   /**
@@ -135,6 +141,15 @@ export function stormAt(p: Place, r: number): number {
   const span = stormSpan(p);
   return span ? stormOf(span, r) : 0;
 }
+/**
+ * The minions a fight with `m` is against: `m` alone, or `m` and the minion it stands beside (`MinionDef.pair`), in the place's order
+ * (north first, then west first), so the pair's names and boards always come in the same order.
+ */
+export function groupOf(p: Place, m: Pick<MinionDef, "id" | "pair">): Minion[] {
+  return p.minions.filter((x) => x.id === m.id || (!!m.pair && x.id === m.pair));
+}
+/** The fight's name in a sentence: "Jingle", or a pair's "Cocoa and Nutmeg". */
+export const groupName = (g: readonly Pick<MinionDef, "name">[]): string => g.map((m) => m.name).join(" and ");
 /** The place's boss (`MinionDef.boss`), or null. */
 export const bossIn = (p: Place): Minion | null => p.minions.find((m) => m.boss) ?? null;
 /**
