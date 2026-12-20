@@ -59,6 +59,8 @@ export const SCENES: readonly Scene[] = [
   { id: "tower-floor", name: "Battle Tower: a floor won", view: "towerFloor" },
   { id: "tower-loss-dough", name: "Battle Tower: a floor lost, Don Dough in front", view: "towerLossDough" },
   { id: "tower-win-ginger", name: "Battle Tower: a floor won against Ginger", view: "towerWinGinger" },
+  { id: "tower-climb-over", name: "Battle Tower: a climb over on floor 22 (its summary)", view: "towerClimbOver" },
+  { id: "tower-climb-best", name: "Battle Tower: a climb over on floor 22, a new best", view: "towerClimbBest" },
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "crowd-unscored", name: "50 v 50: end page, some moves couldn't be checked (pays as a solo game)", view: "crowdUnscored" },

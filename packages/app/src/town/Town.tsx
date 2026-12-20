@@ -109,6 +109,8 @@ import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
+import type { ClerkSay } from "./shops/tower-scene.ts";
+import { clerkClimbLines, type ClimbEnd } from "../characters/tower-clerk-climb.ts";
 import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, whileShown } from "./shops/tower-floor.ts";
 import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
@@ -442,6 +444,8 @@ export function TownScreen({
   // ---- The Battle Tower (PR 11b, Eric, Nov 19): the clerk's card, the elevator, the floor room (its script: shops/tower-floor.ts).
   /** The floor room's script (the scene draws it, the town walks you), or null: not in it. */
   const floorS = useRef<FloorScript | null>(null);
+  /** The clerk's lines as a climb ends (Dec 20): set as you come back from its last floor, said once the lobby shows (`shopReady`). */
+  const clerkS = useRef<ClerkSay | null>(null);
   /** Your best floor (solo) as last read: the lobby's board. */
   const towerBest = useRef<number | null>(null);
   /** A floor's start answered with a question (its bosses resting, under way elsewhere, a run that can't be played). */
@@ -900,15 +904,24 @@ export function TownScreen({
     if (a.kind === "error") setNote(a.message);
     else if (a.kind !== "entry") setTowerAsk(a);
   };
-  /** Back from a floor's match: its result sent (once), then into the floor room on your mark (won: the elevator open), or the lobby. */
+  /**
+   * Back from a floor's match: its result sent (once), then into the floor room on your mark (won, or a life spent: the elevator open), or
+   * the lobby (a free leave, a result not sent). The climb over (Dec 20, Eric: "don't even make it have to walk down. It can just be that
+   * you appear right in front of the clerk guy"): the lobby on the square facing his counter, his card closed, and his two lines about the
+   * climb as it shows (characters/tower-clerk-climb.ts, the lobby's scene tower-scene.ts).
+   */
   const towerBack = async (b: TowerBack) => {
     doorBusy.current = true;
     opening.current = { home: "tower", challenge: false };
     roomBar.current?.say("result");
     // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; Nov 28: always, roomMusicOn.)
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
-    const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
-    const { lobby, floor } = back;
+    const back: TowerBackTo = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out", lives: 0 };
+    const { floor } = back;
+    // (The climb is over: the lobby, by the clerk, never the floor room with its elevator shut.)
+    const ended = !back.lobby && back.mode === "out";
+    const lobby = back.lobby || ended;
+    clerkS.current = ended && back.climb ? { lines: clerkClimbLines(back.climb), t0: null } : null;
     const line = lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`;
     roomBar.current?.say("room", line);
     // (The room loading from now, as the server's asked: `enterRoom` takes the same load up.)
@@ -918,7 +931,7 @@ export function TownScreen({
     const pending = lobby ? undefined : await towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
     floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
     // (The lobby: in from the elevator. The floor room: on your mark.)
-    const shown = await enterRoom("tower", lobby ? "front" : "top", lobby ? { by: "straight", line, arrived: "top" } : { by: "straight", line, floor, at: FLOOR_YOU.sq });
+    const shown = await enterRoom("tower", lobby ? "front" : "top", ended ? { by: "straight", line, atKeeper: true } : lobby ? { by: "straight", line, arrived: "top" } : { by: "straight", line, floor, at: FLOOR_YOU.sq });
     // (The room didn't load: you're on the street, in no floor room.)
     if (!shown) floorS.current = null;
     // (A result that didn't reach the server is said wherever you land: in the room, or on the street after all.)
@@ -944,32 +957,41 @@ export function TownScreen({
    * A solo floor's (or a party copy's played alone) result sent: into the floor room, the elevator open while the climb goes on (a win, or
    * a life spent: Nov 20), shut once it's over; the lobby after a free leave.
    */
-  const towerBackSolo = async (play: FloorPlay): Promise<{ lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number }> => {
+  const towerBackSolo = async (play: FloorPlay): Promise<TowerBackTo> => {
     const end = await play.settle();
     // (The lobby's sign is the SOLO best: a squad climb's result carries the squad best, which never goes there. The review of #1242, finding 2.)
     if (end.best && !end.squad) towerBest.current = end.best;
     const lobby = !!end.error || (end.outcome === "left" && !!end.free);
-    return { lobby, error: end.error ?? null, floor: play.floor, mode: end.status === "open" ? "won" : "out", lives: end.lives };
+    // (The climb over: what the clerk says of it. A new best against the solo best the floor began with; a squad climb's never.)
+    const climb: ClimbEnd | undefined = end.status === "open" ? undefined : { floor: play.floor, newBest: !end.squad && end.best > play.best, top: end.status === "top" };
+    return { lobby, error: end.error ?? null, floor: play.floor, mode: end.status === "open" ? "won" : "out", lives: end.lives, ...(climb ? { climb } : {}) };
   };
   /**
    * A party floor's match over (its room writes every copy: Nov 20): your copy read until it's written (a few seconds at most), then the
    * floor room on your mark, won (your party's START is the way up) or out; back in your party, whose plan is read again.
    */
-  const towerBackParty = async (f: TowerStripInfo & { won?: boolean }): Promise<{ lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number }> => {
+  const towerBackParty = async (f: TowerStripInfo & { won?: boolean }): Promise<TowerBackTo> => {
     void rejoinTowerParty();
+    // (The climb over, as the clerk sums it up (Dec 20): the top, played through floor 99.)
+    const climbOf = (newBest: boolean): ClimbEnd => ({ floor: f.floor, newBest, top: f.floor >= BATTLE_TOWER.floors });
     // (A friend's solo climb, nothing of yours on it (Dec 4): the floor room as the party's result leaves it, the climb on or over.)
     if (f.mine === "none") {
       const lives = f.won ? livesOf(f.lives) : livesOf(f.lives) - 1;
-      return { lobby: false, error: null, floor: f.floor, mode: lives >= 0 && f.floor < BATTLE_TOWER.floors ? "won" : "out", lives: Math.max(0, lives) };
+      const on = lives >= 0 && f.floor < BATTLE_TOWER.floors;
+      return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: Math.max(0, lives), ...(on ? {} : { climb: climbOf(false) }) };
     }
     for (let tries = 0; tries < 12; tries++) {
       const a = await towerApi.state();
       if (a.ok) {
+        const had = towerBest.current;
         towerBest.current = a.body.best.solo;
         // (Your party copy, or your solo climb the party played as its host: Dec 4.)
         const copy = a.body.runs[f.mine === "solo" ? "solo" : "party"];
         // (Your copy on past the floor: won, or a life spent (Nov 20); none open: the climb is over.)
-        if (!copy?.fight?.lobby) return { lobby: false, error: null, floor: f.floor, mode: copy && copy.floor > f.floor ? "won" : "out", lives: copy ? copy.lives : 0 };
+        if (!copy?.fight?.lobby) {
+          const on = !!copy && copy.floor > f.floor;
+          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
+        }
       }
       await later(1000);
     }
@@ -1024,6 +1046,9 @@ export function TownScreen({
     // (Inside a return point: where the next town load starts you, spot.ts. Any other building keeps none: the plaza, Eric, Dec 9.)
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
+    // (Back from a climb's last floor, in front of the clerk: he starts on his lines as the lobby shows, Dec 20.)
+    const clerk = clerkS.current;
+    if (clerk && clerk.t0 === null && at?.room.def.home === "tower" && !at.room.def.part) clerk.t0 = performance.now();
     if (byDoor.current && at) {
       byDoor.current = false;
       roomMusic(roomMusicFor(at.room.def));
@@ -1140,7 +1165,7 @@ export function TownScreen({
   const host: RoomHost = {
     youAt: () => shopCtl.current?.youAt?.() ?? null,
     pass: (to) => atDoor(() => void goThrough(to))(),
-    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn },
+    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn, clerk: () => clerkS.current },
     hidden: { client: hiddenClient, people: () => livePeople.current, keep: (sc) => void (recluse.current = sc) },
   };
   // (Tests) The tower's floor room now: its floor, mode and bosses, and how far into its walk-in (ms). Gone as the town goes (Nov 27: set
@@ -1229,7 +1254,10 @@ export function TownScreen({
     // (Or a "take me there", Dec 17: the Item Forger's "Go there", to the town shop. The town opens on the street and you walk in at the
     // shop's door once it's drawn, as its card's "Go in" does: a kept spot doesn't open meanwhile.)
     const goShop = !(tower || seat || stand || back) && takeGoTo() === "shop";
-    const spotIn = tower || seat || stand || back || goShop ? null : readSpot(spotKeyNow(), canStartIn);
+    // (`?clerkend=22`, admins testing, Dec 20: the town opens in the tower's lobby, the clerk summing up a climb that ended on floor 22.)
+    const clerkEnd = testSwitchesAllowed() ? Number(testParams().get("clerkend") ?? NaN) : NaN;
+    if (!tower && clerkEnd > 0) clerkS.current = { lines: clerkClimbLines({ floor: clerkEnd, newBest: false, top: false }), t0: null };
+    const spotIn = tower || seat || stand || back || goShop ? null : clerkEnd > 0 ? "tower" : readSpot(spotKeyNow(), canStartIn);
     const direct = !!tower || !!spotIn;
     const door = direct ? HOMES.find((h) => h.id === (spotIn ?? "tower"))?.door : undefined;
     if (direct) fadeTo(1, 0);
@@ -4452,6 +4480,8 @@ type Way =
   | { by: "pass"; arrived: RoomPart; at?: { c: number; r: number }; floor?: number; quiet?: boolean }
   | { by: "challenge" }
   | { by: "straight"; line: string; arrived?: RoomPart; at?: { c: number; r: number }; floor?: number; atKeeper?: boolean };
+/** Where a floor's result takes you back (Town.tsx `towerBack`): the lobby or the floor room, and the climb as it ended (Dec 20: the clerk's lines). */
+type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; climb?: ClimbEnd };
 /** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */
 const canStartIn = (home: string): boolean => HOMES.some((h) => h.id === home) && isReturnPoint(home);
 /** Where this account's last town spot is kept on this device (a guest's own id too). */

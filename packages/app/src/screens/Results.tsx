@@ -120,7 +120,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           ? gameWinner === team ? "win" : gameWinner ? "loss" : "draw"
           : placement === 1 ? "win" : "draw";
   // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20.)
-  const title = outAt !== null
+  const title = tower?.title
+    ? tower.title
+    : outAt !== null
     ? `Out at move ${outAt}`
     : afk
     ? "Removed for being away"

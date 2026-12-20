@@ -397,18 +397,25 @@ function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /**
 }
 
 /** A Battle Tower floor won (or lost: `won`), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
- *  server's (no request: `settle` answers at once). */
-function TowerScene({ ids = ["clown"], won = true }: { ids?: readonly string[]; won?: boolean }) {
+ *  server's (no request: `settle` answers at once). `out`: the climb's last life spent on floor 22 (Dec 20: its summary), a new best
+ *  with `newBest`. */
+function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false }: { ids?: readonly string[]; won?: boolean; out?: boolean; newBest?: boolean }) {
   const [match] = useState(() => {
-    const settings = bossSettings(ids[0]!, { towerFloor: 4, ...(ids.length > 1 ? { bossIds: ids } : {}) });
+    const n = out ? 22 : 4;
+    const settings = bossSettings(ids[0]!, { towerFloor: n, ...(ids.length > 1 ? { bossIds: ids } : {}) });
     const boss = bossAtEnd(settings, 1);
+    // (A long climb's floors won: the summary's portraits, the last 9 and the rest counted.)
+    const long = ["gingerbread", "grex", "clown", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio"];
     const floor = {
-      floor: 4,
+      floor: n,
       bosses: [...ids],
-      beaten: [["gingerbread"], ["grex"], ["gingerbread", "clown"]],
-      lives: 2,
-      best: 3,
-      settle: async () => ({ outcome: won ? "won" : "lost", floor: 4, status: "open", run: null, best: won ? 4 : 3, squad: false, lives: won ? 2 : 1, lost: [] }),
+      beaten: out ? Array.from({ length: 19 }, (_, i) => (i % 3 === 1 ? [long[i % long.length]!, long[(i + 5) % long.length]!] : [long[i % long.length]!])) : [["gingerbread"], ["grex"], ["gingerbread", "clown"]],
+      lives: out ? 0 : 2,
+      best: out ? 18 : 3,
+      settle: async () =>
+        out
+          ? { outcome: "lost", floor: n, status: "out", run: null, best: newBest ? 19 : 18, squad: false, lives: 0, lost: [9, 15, 22] }
+          : { outcome: won ? "won" : "lost", floor: 4, status: "open", run: null, best: won ? 4 : 3, squad: false, lives: won ? 2 : 1, lost: [] },
     } as unknown as FloorPlay;
     const standings = [standing({ id: "you", name: youName(), placement: 1, isYou: true, look: youLook() ?? undefined })];
     const m = sceneMatch(
@@ -561,6 +568,16 @@ export const VIEWS: Record<string, () => VNode> = {
   towerWinGinger: () => (
     <GameFrame nav={NO_NAV}>
       <TowerScene ids={["gingerbread"]} />
+    </GameFrame>
+  ),
+  towerClimbOver: () => (
+    <GameFrame nav={NO_NAV}>
+      <TowerScene ids={["grex", "hollow"]} won={false} out />
+    </GameFrame>
+  ),
+  towerClimbBest: () => (
+    <GameFrame nav={NO_NAV}>
+      <TowerScene ids={["moo"]} won={false} out newBest />
     </GameFrame>
   ),
   crowdRanked: () => (
