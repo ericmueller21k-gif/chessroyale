@@ -1089,9 +1089,21 @@
   }
 
   /* The lists' box: tabs on a laptop, both lists side by side on a wide screen. */
+  /* (Eric, Dec 20: "make the left box ... the same height as the two things next to it". The three columns' boxes share one top and one
+  bottom line: the cup's card starts where the prizes' and the rules' boxes start, under their headings (the heading's line and the
+  column's gap), and the lists' box below it runs to the bottom, as the prizes and the rules box do.) */
+  .ev-event .ev-h {
+    line-height: 14px;
+  }
+  .ev-event .ev-hero {
+    margin-top: 22px;
+  }
   .ev-event .ev-lists {
     grid-area: lists;
     min-height: 0;
+    padding: 4px;
+    border-radius: 16px;
+    border: 1px solid var(--fd-line);
   }
   .ev-event .ev-tabs {
     display: grid !important;
@@ -1259,9 +1271,18 @@
     line-height: 1.38;
     gap: 7px;
   }
+  /* (Its box runs to the column's bottom, the link to the full rules at its foot.) */
+  .ev-event .ev-rules ul {
+    border-radius: 14px 14px 0 0;
+  }
   .ev-event .ev-rules-link {
     flex: none;
-    margin-top: 0;
+    align-self: stretch;
+    margin-top: -8px;
+    padding: 0 12px 4px;
+    border-radius: 0 0 14px 14px;
+    background: var(--fd-panel);
+    text-align: left;
   }
 }
 /* A wide screen: the standings (or who's in) and the games side by side, the tabs as their two headings. */
