@@ -123,6 +123,10 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   figure's rows idle, draw and speak; `santa-swirl.png`, eight frames of one stream, drawn once a hand as two of the engine's labels,
   the second mirrored). A frame of it is a few sums; no particle system, nothing made. Numbers: `DUNGEON_TOKENS.arrival`.
   Decision: `docs/decisions/2026-12-19-dungeon-santa-arrival.md`.
+- **The line and the pop-up.** The line under the title holds the standing words (what to tap, who spotted you, a loss and what it
+  cost). One-off news (a present opened, a piece picked up, a minion beaten, a free roll) pops up instead as a card in the middle of the
+  screen (`.dt-pop`, `data-testid` "dt-pop"), for `DUNGEON_TOKENS.popMs`, then fades; it never takes a tap, and the line meanwhile shows
+  its standing words. [2026-12-20-maze-popup.md](../decisions/2026-12-20-maze-popup.md).
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
   extra life (a heart, greyed once used). Tap
   a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
