@@ -207,7 +207,8 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   expect(ys[1]! - ys[0]!, "the far rows' spacing (px)").toBeGreaterThanOrEqual(10);
   await fillWithin(page, "the queen picked");
   await page.locator('[data-piece="queen"]').click();
-  // A pawn steps up or sideways, never down: in the corridor, only up, and two tiles, since nothing has moved yet (Dec 19).
+  // A pawn steps any of the four ways (Dec 20): at the start, woods all round but north, so only up, and two tiles, since nothing has
+  // moved yet (Dec 19).
   await page.locator('[data-piece="pawn"]').click();
   expect(key((await state(page)).glow)).toEqual(["10,2", "10,3"]);
   await page.locator('[data-piece="pawn"]').click();
