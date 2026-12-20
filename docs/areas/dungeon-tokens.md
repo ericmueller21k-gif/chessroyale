@@ -142,7 +142,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   the tray's own pictures on one small page, a figure squashed by its cosine, a darker copy edge-on). Walked over at any step of a move
   (`state.ts` `grab`): +1 token, and the next roll is that piece. Picked-up pieces are kept with the run (`Run.grabbed`) and leave the
   world, the minimap and the big map.
-- **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board, last)`: a pawn one tile up the screen or sideways, never down,
+- **The moves** (`rules.ts`, pure). `reachable(piece, from, place, board, last)`: a pawn one tile any of the four ways (back too since Dec 20: Eric, never back "can lock you out of moving"),
   or two in a straight line any of those ways but `last` (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just
   move in"), both tiles open, so it jumps nothing; `last` is `Run.last`, the way your last move's last step went (`lastDirOf`: a diagonal's
   or a knight's last step), set as a move lands or its fight is won, unchanged by a lost fight or a candy-cane trap; null at a run's start, two every way. A king

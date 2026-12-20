@@ -273,8 +273,8 @@ function knightWalk(p: Place, b: Board, from: Tile, dc: number, dr: number): Til
 }
 
 /**
- * The tiles `piece` can move to from `from`, the nearest first along each way. A pawn steps one tile up the screen (north) or sideways,
- * never down (back, as a chess pawn never goes back), or two in a straight line in any of those ways but `last`, the way your last move
+ * The tiles `piece` can move to from `from`, the nearest first along each way. A pawn steps one tile any of the four ways (Eric, Dec 20:
+ * a pawn that never went back "can lock you out of moving"), or two in a straight line in any of those ways but `last`, the way your last move
  * went (Eric, Dec 19: "pawns can move 2 spaces if it's in a direction you didn't just move in"; null, no move yet: two every way); both
  * tiles must be open, so it never jumps anything. A king one tile any way, and it's never used up; a knight to the end of an L it can
  * walk; a rook, bishop or queen slides until a wall, an obstacle or a minion stops it. A diagonal step needs one of its two corners open,
@@ -300,7 +300,7 @@ export function reachable(piece: Piece, from: Tile, p: Place, b: Board, last: Di
     return out;
   }
   if (piece === "pawn") {
-    for (const d of ["N", "E", "W"] as const) {
+    for (const d of ["N", "E", "W", "S"] as const) {
       const [dc, dr] = STEP[d];
       if (!open(p, b, from.c + dc, from.r + dr)) continue;
       out.push({ c: from.c + dc, r: from.r + dr });

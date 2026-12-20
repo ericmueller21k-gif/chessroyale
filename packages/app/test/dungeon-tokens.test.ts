@@ -32,9 +32,9 @@ describe("the token maze's moves (reachable)", () => {
     expect(walkable(P, 3, 2)).toBe(false);
     expect(walkable(P, 3, 3)).toBe(true);
   });
-  it("a pawn steps up or sideways, never down", () => {
-    expect(key(reachable("pawn", { c: 2, r: 2 }, P, none, "N"))).toEqual(["1,2"]);
-    expect(key(reachable("pawn", { c: 4, r: 2 }, P, none, "N"))).toEqual(["4,3", "5,2"]);
+  it("a pawn steps any of the four ways, back too (Eric, Dec 20: never back could lock you in)", () => {
+    expect(key(reachable("pawn", { c: 2, r: 2 }, P, none, "N"))).toEqual(["1,2", "2,1"]);
+    expect(key(reachable("pawn", { c: 4, r: 2 }, P, none, "N"))).toEqual(["4,1", "4,3", "5,2"]);
   });
   it("a pawn goes two tiles in a line any way but the way you last moved (Eric, Dec 19); with no move yet, two every way", () => {
     // From (4, 1): north (4, 2), (4, 3); east (5, 1) and then woods; west (3, 1), (2, 1).
@@ -43,15 +43,15 @@ describe("the token maze's moves (reachable)", () => {
     // The way you just moved: one tile only that way, two the others.
     expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "W"))).toEqual(["3,1", "4,2", "4,3", "5,1"]);
     expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "N"))).toEqual(["2,1", "3,1", "4,2", "5,1"]);
-    // A last move south (a pawn never goes south) or east (woods two east anyway) takes nothing away.
+    // A last move south (woods south anyway) or east (woods two east anyway) takes nothing away.
     expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "S"))).toEqual(["2,1", "3,1", "4,2", "4,3", "5,1"]);
     expect(key(reachable("pawn", { c: 4, r: 1 }, P, none, "E"))).toEqual(["2,1", "3,1", "4,2", "4,3", "5,1"]);
   });
   it("a pawn's two-step never jumps woods, a fence or a minion", () => {
     // From (2, 1) north: (2, 2), then woods at (2, 3).
     expect(key(reachable("pawn", { c: 2, r: 1 }, P, none))).toEqual(["1,1", "2,2", "3,1", "4,1"]);
-    // From (2, 2) east: the fence at (3, 2) stops it, so (4, 2) behind it can't be reached.
-    expect(key(reachable("pawn", { c: 2, r: 2 }, P, none))).toEqual(["1,2"]);
+    // From (2, 2) east: the fence at (3, 2) stops it, so (4, 2) behind it can't be reached (south: one, then woods).
+    expect(key(reachable("pawn", { c: 2, r: 2 }, P, none))).toEqual(["1,2", "2,1"]);
     // From (3, 3) north: (3, 4), then the minion on (3, 5). Beaten, it no longer stands in the way.
     expect(reachable("pawn", { c: 3, r: 3 }, P, none).map((t) => `${t.c},${t.r}`)).toContain("3,4");
     expect(key(reachable("pawn", { c: 3, r: 3 }, P, none))).not.toContain("3,5");
