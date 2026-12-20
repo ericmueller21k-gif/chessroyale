@@ -4,7 +4,7 @@
  * Only the fight's result and the match's challenges are drawn here (model.ts).
  */
 import { DUNGEON_TOKENS, mulberry32 } from "@chessroyale/core";
-import { isGoal, reachable, sightOf, stopOf, walkable, type Minion, type Piece, type Place, type Tile } from "../../../app/src/dungeon-tokens/rules.ts";
+import { groupOf, isGoal, reachable, sightOf, stopOf, walkable, type Minion, type Piece, type Place, type Tile } from "../../../app/src/dungeon-tokens/rules.ts";
 import { endWalk, keyOf, land, newRun, outOfTokens, settle, spend, startMove, usable, type Run, type Token } from "../../../app/src/dungeon-tokens/state.ts";
 import type { BestLine } from "./bestline.ts";
 import { matchRewards, winChance } from "./model.ts";
@@ -263,7 +263,9 @@ export function playRun(p: Place, moves: Moves, pockets: Int16Array, o: RunOpts)
       st.fights++;
       if (mn.side) st.side++;
       const maia = mn.side ? Math.max(mn.maia, DUNGEON_TOKENS.sideMaiaMin) : mn.maia;
-      const won = o.alwaysWin || rng() < winChance(o.rating, maia);
+      // (A pair is a two-board match: both boards must be won, so each board's chance multiplies. `MinionDef.pair`.)
+      const chance = groupOf(p, mn).reduce((x, m) => x * winChance(o.rating, m.side ? Math.max(m.maia, DUNGEON_TOKENS.sideMaiaMin) : m.maia), 1);
+      const won = o.alwaysWin || rng() < chance;
       if (won) {
         const rw = matchRewards((rng() * 2 ** 32) >>> 0, o.rating - maia, rng, { mult: o.rewardMult, scale: o.challengeScale });
         let tokens = run.tokens;

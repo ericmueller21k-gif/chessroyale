@@ -9,14 +9,14 @@
  * roll is that piece): the difference in expected cost is what the detour costs.
  */
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { DIRS, isGoal, lastDirOf, walkable, type Dir, type Piece, type PickupPiece, type Place, type Tile } from "../../../app/src/dungeon-tokens/rules.ts";
+import { DIRS, groupOf, isGoal, lastDirOf, walkable, type Dir, type Piece, type PickupPiece, type Place, type Tile } from "../../../app/src/dungeon-tokens/rules.ts";
 import { SPECIALS, type Special } from "../../../app/src/dungeon-tokens/state.ts";
 import type { Moves } from "./run.ts";
 
 const LASTS: readonly (Dir | null)[] = [null, ...DIRS];
 const lastIdx = (l: Dir | null) => (l === null ? 0 : DIRS.indexOf(l) + 1);
 
-/** The main minions in the order the way to the goal meets them (the side boss left out). */
+/** The main minions in the order the way to the goal meets them (the side boss left out; a pair, fought together, once: its first). */
 export function mainOrder(p: Place): string[] {
   const n = p.w * p.d;
   const dist = new Int32Array(n).fill(-1);
@@ -31,7 +31,7 @@ export function mainOrder(p: Place): string[] {
         q.push(j);
       }
   }
-  return p.minions.filter((m) => !m.side).sort((a, b) => dist[a.r * p.w + a.c]! - dist[b.r * p.w + b.c]!).map((m) => m.id);
+  return p.minions.filter((m) => !m.side && groupOf(p, m)[0]!.id === m.id).sort((a, b) => dist[a.r * p.w + a.c]! - dist[b.r * p.w + b.c]!).map((m) => m.id);
 }
 
 /** One move from a state: the piece, the tile picked, and where it leaves you. */
@@ -88,7 +88,8 @@ export function solve(p: Place, moves: Moves, target?: Target): BestLine {
           const id = idx(i, l, s, k);
           if (!walkable(p, at.c, at.r) || isGoal(p, at)) continue;
           valid[id] = 1;
-          const beaten = order.slice(0, s);
+          // (A pair is beaten together: `groupOf`.)
+          const beaten = order.slice(0, s).flatMap((id) => groupOf(p, p.minions.find((m) => m.id === id)!).map((m) => m.id));
           const per: (Edge[] | null)[] = [];
           for (const piece of ["pawn", ...SPECIALS] as Piece[]) {
             const list: Edge[] = [];
@@ -97,7 +98,7 @@ export function solve(p: Place, moves: Moves, target?: Target): BestLine {
               if (!st.walk.length) continue;
               let ns = s;
               if (st.minion) {
-                if (st.minion.side || st.minion.id !== order[s]) continue;
+                if (st.minion.side || groupOf(p, st.minion)[0]!.id !== order[s]) continue;
                 ns = s + 1;
               }
               const last = lastDirOf(at, st.walk);

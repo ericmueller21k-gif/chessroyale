@@ -36,7 +36,8 @@ describe("the best line", () => {
     const p = placeOf(HOLIDAY_MAZE);
     const b = solve(p, new Moves(p));
     // (Santa, the boss at the end of the last stretch, is the last of them: beating him ends the run.)
-    expect(b.order).toEqual(["jingle", "tinsel", "sprout", "holly", "santa"]);
+    // (The pair, Cocoa and Nutmeg, fought together, counts once.)
+    expect(b.order).toEqual(["jingle", "tinsel", "sprout", "cocoa", "holly", "santa"]);
     expect(b.start).toBeGreaterThan(10);
     const runs = Array.from({ length: 20 }, (_, i) => playRun(p, new Moves(p), deadEnds(p), { bot: "careful", rating: 1200, seed: i + 1, policy: b, alwaysWin: true }));
     expect(runs.every((r) => r.reached && r.side === 0)).toBe(true);

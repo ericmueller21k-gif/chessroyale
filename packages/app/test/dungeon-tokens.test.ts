@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
-import { lastDirOf, placeOf, reachable, sightOf, stopOf, walkOf, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
+import { groupName, groupOf, lastDirOf, placeOf, reachable, seenBy, sightOf, stopOf, walkOf, walkUps, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
 import { SPECIALS, canSpend, endWalk, grab, land, loadRun, newRun, openPresent, rollAfter, settle, spend, startMove, themeOf, tread, usable } from "../src/dungeon-tokens/state.ts";
 
 /**
@@ -150,12 +150,73 @@ describe("the Holiday Dungeon's maze", () => {
   it("the goal can be reached once the minions are beaten", () => {
     expect(walkFrom(H, new Set()).has(goal)).toBe(true);
   });
-  it("no way to the goal gets around a minion, and none to the golden present around the snowman", () => {
+  it("no way to the goal gets around a minion (or a pair), and none to the golden present around the snowman", () => {
     for (const m of H.minions) {
-      const block = new Set([...sightOf(m, H), m].map((t) => `${t.c},${t.r}`));
+      // (A pair is met and beaten together: its two tiles and both sights. `groupOf`.)
+      const block = new Set(groupOf(H, m).flatMap((x) => [...sightOf(x, H), x]).map((t) => `${t.c},${t.r}`));
       const s = walkFrom(H, block);
       if (m.side) expect(s.has(`${H.golden!.c},${H.golden!.r}`), m.id).toBe(false);
       else expect(s.has(goal), m.id).toBe(false);
+    }
+  });
+  it("the pair, Cocoa and Nutmeg, stand side by side between Sprout and Holly at Maia 900, and the way to the goal passes their sight", () => {
+    const by = (id: string) => H.minions.find((m) => m.id === id)!;
+    const [cocoa, nutmeg] = [by("cocoa"), by("nutmeg")];
+    expect([cocoa.pair, nutmeg.pair]).toEqual(["nutmeg", "cocoa"]);
+    expect(groupOf(H, nutmeg).map((m) => m.id)).toEqual(["cocoa", "nutmeg"]);
+    expect(groupName(groupOf(H, cocoa))).toBe("Cocoa and Nutmeg");
+    expect(groupOf(H, by("holly")).map((m) => m.id)).toEqual(["holly"]);
+    expect([cocoa.maia, nutmeg.maia, cocoa.side, nutmeg.side]).toEqual([900, 900, undefined, undefined]);
+    // (Side by side, both looking down the corridor, each seeing its own column.)
+    expect(nutmeg.r).toBe(cocoa.r);
+    expect(Math.abs(nutmeg.c - cocoa.c)).toBe(1);
+    expect(sightOf(cocoa, H).length).toBeGreaterThan(0);
+    expect(sightOf(nutmeg, H).length).toBeGreaterThan(0);
+    // (Between Sprout and Holly: past Sprout's sight nothing of theirs is reached, and past theirs nothing of Holly's.)
+    const keys = (ms: readonly { c: number; r: number }[]) => ms.map((t) => `${t.c},${t.r}`);
+    const past = (ids: string[]) => walkFrom(H, new Set(keys(ids.flatMap((id) => [...sightOf(by(id), H), by(id)]))));
+    const pairSight = keys([...sightOf(cocoa, H), ...sightOf(nutmeg, H)]);
+    expect(pairSight.some((k) => past(["sprout"]).has(k))).toBe(false);
+    expect(pairSight.every((k) => past([]).has(k))).toBe(true);
+    expect(keys(sightOf(by("holly"), H)).some((k) => past(["cocoa", "nutmeg"]).has(k))).toBe(false);
+    // (No one else sees the tiles they see: either of them seeing you is their fight, never Holly's or Sprout's.)
+    for (const t of [...sightOf(cocoa, H), ...sightOf(nutmeg, H)]) expect(["cocoa", "nutmeg"]).toContain(seenBy(t, H, { beaten: new Set(["jingle", "tinsel", "sprout"]) })?.id);
+  });
+  it("a pair's fight: either one stops you, a win beats both, a loss beats neither", () => {
+    const cocoa = H.minions.find((m) => m.id === "cocoa")!;
+    const nutmeg = H.minions.find((m) => m.id === "nutmeg")!;
+    const beaten = ["jingle", "tinsel", "sprout"];
+    for (const m of [cocoa, nutmeg]) {
+      // (Into its column from the tile south of its sight, its far tile first.)
+      const far = sightOf(m, H)[sightOf(m, H).length - 1]!;
+      const start = { ...newRun(H, 3), at: { c: far.c, r: far.r - 1 }, beaten, lives: 1, tokens: { pawn: 3, knight: null, bishop: null, rook: null, queen: null } };
+      const mv = startMove(start, H, "pawn", far);
+      expect(mv?.walk.minion?.id, m.id).toBe(m.id);
+      const waiting = endWalk(mv!.run, H, mv!.walk).run;
+      expect(waiting.fight?.minion).toBe(m.id);
+      const won = settle(waiting, H, true).run;
+      expect([...won.beaten].sort()).toEqual([...beaten, "cocoa", "nutmeg"].sort());
+      expect(won.at).toEqual(far);
+      const lost = settle(waiting, H, false);
+      expect(lost.over).toBe(false);
+      expect(lost.run.beaten).toEqual(beaten);
+      expect(lost.run.lives).toBe(0);
+      expect(lost.run.at).toEqual(start.at);
+      expect(lost.run.tokens.pawn).toBe(3);
+      // (Beaten, neither sees you any more.)
+      expect(stopOf("pawn", start.at, far, H, { beaten: new Set(won.beaten) }).minion).toBeNull();
+    }
+  });
+  it("a pair walk up together, each to its own tile beside you, never onto you", () => {
+    const g = groupOf(H, H.minions.find((m) => m.id === "cocoa")!);
+    for (const t of [...sightOf(g[0]!, H), ...sightOf(g[1]!, H)]) {
+      const w = walkUps(H, g, t);
+      const ends = g.map((m, i) => w[i]![w[i]!.length - 1] ?? m);
+      expect(`${ends[0]!.c},${ends[0]!.r}`).not.toBe(`${ends[1]!.c},${ends[1]!.r}`);
+      for (const [i, e] of ends.entries()) {
+        expect(Math.max(Math.abs(e.c - t.c), Math.abs(e.r - t.r)), `${g[i]!.id} to ${t.c},${t.r}`).toBe(1);
+        expect(w[i]!.some((x) => x.c === t.c && x.r === t.r)).toBe(false);
+      }
     }
   });
   it("the side boss guards the golden present and plays at 1800 or higher", () => {

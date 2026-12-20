@@ -211,7 +211,7 @@ describe("how the maze draws him", () => {
     expect(frame.match(/e\.label\(l\);/g)).toHaveLength(1);
   });
   it("the screen: his arrival plays where he stands, then he speaks, then his fight starts with the boss's wipe", () => {
-    expect(screen).toMatch(/anim\.current = \{ kind: a\.minion\.boss \? "boss" : "spot", minion: a\.minion, t0: now \};/);
+    expect(screen).toMatch(/anim\.current = a\.minion\.boss \? \{ kind: "boss", minion: a\.minion, t0: now \} : \{ kind: "spot", minion: a\.minion, group: groupOf\(P, a\.minion\), t0: now \};/);
     expect(screen).toMatch(/startWipe\(m\.boss \? BOSS_WIPE : WIPE\)/);
     expect(screen).toMatch(/setStage\(a\.minion\.intro\?\.length \? "intro" : "fight"\);/);
     // (The arrival's part of a frame makes nothing.)
