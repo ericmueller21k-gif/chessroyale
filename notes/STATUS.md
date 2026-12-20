@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:21Z Dec 20
+- #1580 maze popup MERGED (9e92a5e, 58/0/0). #1581 candy trail MERGED (6001cf05f3ed9df64d903fd660ee28f375a79dca, 324/0/0). Main f83dfe1 (#1579) green.
+- Watching main's runs on 9e92a5e and 6001cf05f3ed9df64d903fd660ee28f375a79dca.
+
 ## 04:35Z Dec 20
 - #1579 cup columns (CSS, light) open, subscribed. Eric's "every screen": measured tablet across, small window, laptop, desktop.
 - Candy trail done, helper archived, PR #1581 open (stills checked; strings edge-on along the north leg, start square (22,36) where Eric stood, not true spawn (22,25)).
