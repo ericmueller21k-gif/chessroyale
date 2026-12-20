@@ -408,20 +408,39 @@ test("the token maze: a present's words pop up in the middle of the screen, then
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   const line = page.getByTestId("dt-line");
   const before = (await line.boundingBox())!;
+  // (The card lives DUNGEON_TOKENS.popMs, 2.3 s, and a slow runner can take longer than that between two of the test's own reads, so
+  // the page itself records the card the moment it shows, all at once: #1580's first run read it after it had gone, Dec 20.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__pop = null;
+    const look = () => {
+      const el = document.querySelector<HTMLElement>('[data-testid="dt-pop"]');
+      const ln = document.querySelector<HTMLElement>('[data-testid="dt-line"]');
+      if (el && ln) {
+        const r = el.getBoundingClientRect();
+        const l = ln.getBoundingClientRect();
+        w.__pop = { text: el.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2, pe: getComputedStyle(el).pointerEvents, line: { x: l.x, y: l.y, width: l.width, height: l.height }, lineText: ln.textContent };
+        return;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   // (The rook, so the token goes back after its move and the line shows the same words before and after.)
   await move(page, "rook", 5, 1);
-  const pop = page.getByTestId("dt-pop");
-  await expect(pop).toHaveText(/^(The present held .+ tokens?\.|The present held a lump of coal\.|The present was a trick, .+\.|A candy-cane trap! You slid back two tiles\.)$/);
+  await expect.poll(() => page.evaluate(() => (window as any).__pop !== null), { timeout: 10_000 }).toBe(true);
+  const seen = (await page.evaluate(() => (window as any).__pop)) as { text: string; x: number; y: number; pe: string; line: { x: number; y: number; width: number; height: number }; lineText: string };
+  expect(seen.text).toMatch(/^(The present held .+ tokens?\.|The present held a lump of coal\.|The present was a trick, .+\.|A candy-cane trap! You slid back two tiles\.)$/);
   expect((await state(page)).opened).toEqual(["5,1"]);
   // In the middle of the screen, never taking a tap.
-  const box = (await pop.boundingBox())!;
   const vw = page.viewportSize()!;
-  expect(Math.abs(box.x + box.width / 2 - vw.width / 2)).toBeLessThan(2);
-  expect(Math.abs(box.y + box.height / 2 - vw.height / 2)).toBeLessThan(2);
-  expect(await pop.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  expect(Math.abs(seen.x - vw.width / 2)).toBeLessThan(2);
+  expect(Math.abs(seen.y - vw.height / 2)).toBeLessThan(2);
+  expect(seen.pe).toBe("none");
   // The line under the title stays where it was, at its size, with its standing words.
-  expect(await line.boundingBox()).toEqual(before);
-  await expect(line).toHaveText("Tap a token to see where that piece can go.");
+  expect(seen.line).toEqual({ x: before.x, y: before.y, width: before.width, height: before.height });
+  expect(seen.lineText).toBe("Tap a token to see where that piece can go.");
+  const pop = page.getByTestId("dt-pop");
   // Then it goes (DUNGEON_TOKENS.popMs, 2.3 s).
   await expect(pop).toHaveCount(0, { timeout: 5_000 });
 });
