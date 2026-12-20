@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { HOLIDAY_DUNGEON } from "@chessroyale/core";
 import { renderFrame } from "../src/characters/sprite.ts";
 import { bakeList } from "../src/town/bake.ts";
+import { TRAIL, TRAIL_BLINK_MS, TRAIL_LINES, TRAIL_POLE, TRAIL_START, TRAIL_SWAG, TRAIL_TIE } from "../src/town/candy-trail.ts";
+import { trailWorld, type TownPics } from "../src/town/world-town.ts";
 import { lotArt, streetBoxes } from "../src/town/boxes.ts";
 import { BANG_COLS, BANG_ROWS, bangLift, bangRows } from "../src/town/gate-bang.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
@@ -265,5 +267,65 @@ describe("the \"!\" over the gate while it is open (gate-bang.ts; Eric, Dec 19)"
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(6);
     }
+  });
+});
+
+describe("the candy-cane trail to the gate while the dungeon is open (Eric, Dec 20; candy-trail.ts)", () => {
+  const poles = TRAIL_LINES.flat();
+  it("is an L of 10 to 15 squares: from where Eric stood on Colosseum Row west along it to the gate's column, then straight up to the square before the gate; every square walked", () => {
+    expect(TRAIL.length).toBeGreaterThanOrEqual(10);
+    expect(TRAIL.length).toBeLessThanOrEqual(15);
+    expect(TRAIL[0]).toEqual(TRAIL_START);
+    expect(TRAIL.at(-1)).toEqual(DUNGEON_PLACE!.door);
+    const turn = TRAIL.findIndex((s) => s.c === DUNGEON_PLACE!.door.c);
+    TRAIL.forEach((s, i) => {
+      if (i) expect(Math.abs(s.c - TRAIL[i - 1]!.c) + Math.abs(s.r - TRAIL[i - 1]!.r), "one step at a time").toBe(1);
+      if (i <= turn) expect(s.r, "the leg along the row").toBe(TRAIL_START.r);
+      else expect([s.c, s.r > TRAIL[i - 1]!.r], "then straight up").toEqual([DUNGEON_PLACE!.door.c, true]);
+      expect(walkable(s.c, s.r), `(${s.c}, ${s.r}) walked`).toBe(true);
+    });
+  });
+  it("its poles stand on both edges, on the lines between squares, never where anyone stands, every square they touch walked, and clear of the lamps, tables, statues and pieces", () => {
+    expect(TRAIL_LINES).toHaveLength(2);
+    for (const [x, y] of poles) {
+      expect(Math.abs((x % 1) - 0.5) < 1e-9 || Math.abs((y % 1) - 0.5) < 1e-9, `(${x}, ${y}) on a line between squares`).toBe(true);
+      for (const c of new Set([Math.floor(x + 0.01), Math.ceil(x - 0.01)]))
+        for (const r of new Set([Math.floor(y + 0.01), Math.ceil(y - 0.01)])) expect(walkable(c, r), `(${x}, ${y}) touches (${c}, ${r}), walked`).toBe(true);
+      for (const p of PROPS) if (["lamp", "table", "statue", "piece"].includes(p.kind)) expect(Math.hypot(p.x - x, p.y - y), `(${x}, ${y}) clear of the ${p.kind} at (${p.c}, ${p.r})`).toBeGreaterThanOrEqual(1);
+      expect(onDungeonGate(Math.round(x), Math.round(y)), "not on the gate's wall").toBe(false);
+    }
+    // (About two squares apart: the strings' picture is stretched at most a little.)
+    for (const line of TRAIL_LINES) for (let k = 1; k < line.length; k++) expect(Math.hypot(line[k]![0] - line[k - 1]![0], line[k]![1] - line[k - 1]![1])).toBeGreaterThanOrEqual(1.5);
+  });
+  it("is in the dressed town's list alone: its pole and its string's two frames, which blink slowly (only the bulbs' colors change)", () => {
+    const names = (dress: "holiday" | null) => townWants(makeTownArt(undefined, undefined, dress)).map((w) => w.name).filter((n) => n.startsWith("candy-trail"));
+    expect(names(null)).toEqual([]);
+    expect([...new Set(names("holiday"))].sort()).toEqual([`${TRAIL_POLE.id}#0`, `${TRAIL_SWAG.id}#0`, `${TRAIL_SWAG.id}#1`].sort());
+    const [da, db] = [0, 1].map((k) => renderFrame(TRAIL_SWAG, TRAIL_SWAG.anims.idle!.frames[k]!).data);
+    expect(TRAIL_SWAG.anims.idle!.frames.map((f) => f.ms)).toEqual([TRAIL_BLINK_MS, TRAIL_BLINK_MS]);
+    expect(TRAIL_BLINK_MS).toBeGreaterThan(640);
+    let differ = 0;
+    for (let i = 3; i < da!.length; i += 4) {
+      expect(da![i]! > 0, "the same drawing").toBe(db![i]! > 0);
+      if (da![i - 3] !== db![i - 3] || da![i - 2] !== db![i - 2] || da![i - 1] !== db![i - 1]) differ++;
+    }
+    expect(differ).toBeGreaterThan(0);
+  });
+  it("in the world: a pole at each point, a string from each pole to the next, as tall as the strings' picture (its wire tied at the pole's shaft top), never solid", () => {
+    const pic = { page: 0, x: 0, y: 0, w: 1, h: 1 };
+    const gaps = { pictures: [] as string[], roofs: [] as string[] };
+    const t = trailWorld({ manifest: { anims: { [TRAIL_SWAG.id]: [TRAIL_BLINK_MS, TRAIL_BLINK_MS] } }, pic: () => pic } as unknown as TownPics, gaps);
+    expect(gaps.pictures).toEqual([]);
+    expect(t.sprites.map((s) => [s.x, s.y])).toEqual(poles);
+    expect(t.blocks).toHaveLength(poles.length - TRAIL_LINES.length);
+    for (const b of t.blocks) {
+      expect(b.fill).toBe(false);
+      expect(b.walls.every((w) => w === null)).toBe(true);
+      expect(b.extras![0]!.frames?.pics).toHaveLength(2);
+      expect(b.extras![0]!.h).toBeCloseTo(TRAIL_SWAG.h / 37);
+    }
+    // The pole's shaft top (its first striped row of the shaft, up from its foot) is where the string is tied.
+    expect(TRAIL_POLE.foot[1] - 7).toBeGreaterThanOrEqual(TRAIL_TIE);
+    expect(TRAIL_POLE.foot[1] - 7 - TRAIL_TIE).toBeLessThanOrEqual(2);
   });
 });

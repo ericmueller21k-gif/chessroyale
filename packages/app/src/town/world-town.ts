@@ -361,6 +361,8 @@ export interface TownWorld {
   world: WorldData;
   art: TownArt;
   gaps: TownWorldGaps;
+  /** (Dec 20) The candy trail as the world has it (`trailWorld`): where each pole stands, and how many strings hang between them. */
+  trail: { poles: P2[]; strings: number };
 }
 
 /** The town as a world: its ground, its boxes as blocks, its props as sprites. */
@@ -372,12 +374,10 @@ export function townWorld(pics: TownPics, art: TownArt = makeTownArt(), tone: To
   const blocks = litWindows(made, TOWN_FEEL.litWindows, (b) => homes.has(b.id));
   const sprites = propSprites(art, pics, gaps);
   // (The trail's strings after every box's block, so a box's block keeps its box's index: engine3d.ts reads them side by side.)
-  if (art.dress) {
-    const trail = trailWorld(pics, gaps);
-    blocks.push(...trail.blocks);
-    sprites.push(...trail.sprites);
-  }
-  return { world: { ground: townGround(), blocks, sprites, chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps };
+  const trail = art.dress ? trailWorld(pics, gaps) : { sprites: [], blocks: [] };
+  blocks.push(...trail.blocks);
+  sprites.push(...trail.sprites);
+  return { world: { ground: townGround(), blocks, sprites, chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps, trail: { poles: trail.sprites.map((t) => [t.x, t.y] as const), strings: trail.blocks.length } };
 }
 
 // ---- Loading the pages.

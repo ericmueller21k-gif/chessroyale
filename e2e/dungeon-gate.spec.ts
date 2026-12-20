@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { TRAIL_LINES } from "../packages/app/src/town/candy-trail.ts";
 import { DUNGEON_PLACE, onDungeonGate } from "../packages/app/src/town/world.ts";
 import { tapInTown, test, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
 
@@ -45,6 +46,9 @@ function watchErrors(page: Page) {
   return errors;
 }
 
+/** The candy trail to the gate (candy-trail.ts) as the world engine was given it: its poles' places and its strings; null: no engine. */
+const trail = (p: Page) => p.evaluate(() => (window as unknown as { __town3d?: () => { trail: { poles: [number, number][]; strings: number }; gaps: { pictures: string[] } } | null }).__town3d?.() ?? null).then((s) => (s ? { ...s.trail, gaps: s.gaps.pictures.filter((n) => n.startsWith("candy-trail")) } : null));
+
 const door = DUNGEON_PLACE!.door;
 // (`__townAt("dungeon")`: the west gate's tap point. Named here, not in helpers.ts's `TownThing`: a change to that file runs every spec.)
 const GATE = "dungeon" as TownThing;
@@ -87,11 +91,14 @@ const gateBang = (p: Page) =>
     return l ? { x: cv.left + l.x, y: cv.top + l.y, h: l.h, alpha: l.alpha } : null;
   });
 
-test("the dungeon open: a \"!\" floats over the west gate; a tap on the gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\" and Enter); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
+test("the dungeon open: the candy trail's poles and strings stand in the world; a \"!\" floats over the west gate; a tap on the gate walks you to the square in front of its arch and opens its card (\"Holiday Dungeon\" and Enter); the large map marks the gate with a wreath and a tap on it walks you there", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+
+  // The candy trail to the gate (Eric, Dec 20): every pole of both its lines in the world, a string between each two, every picture found.
+  expect(await trail(page), "the candy trail's poles and strings").toEqual({ poles: TRAIL_LINES.flat(), strings: TRAIL_LINES.flat().length - TRAIL_LINES.length, gaps: [] });
 
   // The wall's squares, looked at from the plaza, are the gate's: a tap on one would open its card (the points the shut test taps).
   await glide(page, [door.c, door.r]);
@@ -198,11 +205,12 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });
 
-test("the dungeon shut: the west gate is a wall as before (no \"!\" over it, a tap on it opens no card) and the large map has no wreath", async ({ page }) => {
+test("the dungeon shut: no candy trail; the west gate is a wall as before (no \"!\" over it, a tap on it opens no card) and the large map has no wreath", async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day&dungeon=0");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  expect(await trail(page), "no candy trail").toEqual({ poles: [], strings: 0, gaps: [] });
 
   await page.locator(".tm-small").click();
   await expect(page.getByRole("dialog", { name: "Map of the town" })).toBeVisible();
