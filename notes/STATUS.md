@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 2026-12-20 00:32Z
+- Eric's Santa playtest: (1) no pair of minions (Dec 17 design's two-board fights never moved into the token maze), (2) puzzle wall dropped: Eric OK with that, (3) Santa's missing piece landed on e4: Eric now wants it on the missing pawn's square (changes his Dec 17 'random square'), and the scene clearer with Santa never covering the board.
+- Helpers (two Opus at high, the cap): session_01JuCWRsyFoQHLEgDCoHDFwU (claude/santa-missing-square, brief notes/briefs/santa-missing-square.md); session_01JuCWRvnF63k6v1rRKRmYHB (claude/maze-pair, brief notes/briefs/maze-pair.md: one pair between Sprout and Holly, 900 each, two-board match).
+
 ## 2026-12-20 00:20Z
 - Main green on 40c0a1b6 (#1574 maze camera), deployed. Everything Eric asked for Dec 19 is live. Nothing in flight; no helpers.
 
