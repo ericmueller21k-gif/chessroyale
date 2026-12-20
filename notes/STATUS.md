@@ -1878,6 +1878,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 ## 01:55Z Dec 20
 - Main 98729405 (#1575) green. Main 97a392f (#1576+#1577) RED: stranger.spec.ts:272 [phone] retry-pass (walk-in watched 659 ms < 1000; fixed 4 s watch). Deployed OK.
+- Eric is playtesting the dungeon again: tell him when main's full run on 07b08b4 is green.
 - Fix #1578 claude/stranger-watch MERGED 02:22Z (07b08b43b455937228263a95f7b713bef8b94bb4, own run 51/0/0); watching main. Only fixes for this red merge until it's in.
 
 ## 01:15Z Dec 20
@@ -1885,7 +1886,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - #1576 Santa missing square MERGED 01:21Z (996d754, own run 208/0/0); quick review helper session_01JuCWRvBvqjJDWhcMAUXe7J running. Stills checked (phone, computer).
 - #1577 maze pair (Cocoa + Nutmeg, two boards, Maia 900) MERGED 01:23Z (own run 271/0/0), main merged in. Stills checked.
 - Helpers maze-pair and santa-missing archived. #1576 review: no findings; nits for the queue: Santa's mark pulse and step-back ignore reduced motion; santa.ts:96 landRefused could move above the loop.
-- Flags for Eric: the pair at 900 each lowers a 1200 player's reach-Santa chance ~87% -> ~72% (est.); Santa's verdict line "Oh, I don't have time to fix that." stays (Eric, Dec 20: it fits a pawn swapped for a piece); balance sim gives 0% on today's maze (queue).
+- Eric Dec 20: the pair stays at 900 ("900 is good"); was flagged: the pair at 900 each lowers a 1200 player's reach-Santa chance ~87% -> ~72% (est.); Santa's verdict line "Oh, I don't have time to fix that." stays (Eric, Dec 20: it fits a pawn swapped for a piece); balance sim gives 0% on today's maze (queue).
 
 ## 2026-12-20 00:32Z
 - Eric's Santa playtest: (1) no pair of minions (Dec 17 design's two-board fights never moved into the token maze), (2) puzzle wall dropped: Eric OK with that, (3) Santa's missing piece landed on e4: Eric now wants it on the missing pawn's square (changes his Dec 17 'random square'), and the scene clearer with Santa never covering the board.
