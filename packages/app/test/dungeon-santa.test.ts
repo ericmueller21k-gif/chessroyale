@@ -4,7 +4,7 @@ import { BOSS_ROSTER, adminFirstBosses, chooseBoss, dungeonOnly, guestBosses, hi
 import { pickLine, type Beat } from "../src/characters/boss-beats.ts";
 import { BOSS_KITS } from "../src/characters/kits.ts";
 import { EFFECTS } from "../src/characters/power-art.ts";
-import { SANTA, SANTA_ATTACK, SANTA_PORTRAIT } from "../src/characters/santa.ts";
+import { SANTA, SANTA_ATTACK, SANTA_HELD, SANTA_PORTRAIT } from "../src/characters/santa.ts";
 import { animLength, frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { KING_MIDDLE } from "../src/components/KingAttack.tsx";
 import { SANTA_CHANCE, SANTA_GOODBYES, SANTA_LINES, SANTA_MISSING_LINES } from "../src/dungeon/holiday/santa-lines.ts";
@@ -371,6 +371,21 @@ describe("Santa's missing piece, the scene before START!", () => {
     expect(held.length).toBeGreaterThanOrEqual(2);
     expect(held[0]).toBe(SANTA_MISSING.pullAt);
     for (const t of held) expect(t >= SANTA_MISSING.pullAt && t < SANTA_MISSING.throwAt, String(t)).toBe(true);
+    // (The thrown piece leaves from the piece he held up, SANTA_HELD: inside the pixels where the knight's frame and the bishop's differ.)
+    const i = at.indexOf(SANTA_MISSING.pullAt);
+    const a = renderFrame(SANTA, knight.frames[i]!).data;
+    const b = renderFrame(SANTA, bishop.frames[i]!).data;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let k = 0; k < a.length; k += 4)
+      if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2] || a[k + 3] !== b[k + 3]) {
+        xs.push((k / 4) % SANTA.w);
+        ys.push(Math.floor(k / 4 / SANTA.w));
+      }
+    expect(SANTA_HELD.x).toBeGreaterThanOrEqual(Math.min(...xs));
+    expect(SANTA_HELD.x).toBeLessThanOrEqual(Math.max(...xs));
+    expect(SANTA_HELD.y).toBeGreaterThanOrEqual(Math.min(...ys));
+    expect(SANTA_HELD.y).toBeLessThanOrEqual(Math.max(...ys));
   });
 
   it("has four things to ask and four to say after, each part in two rows, none said elsewhere", () => {

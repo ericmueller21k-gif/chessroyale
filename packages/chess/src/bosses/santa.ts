@@ -51,7 +51,9 @@ import { hoopsGuard, landRefused } from "./tiger.ts";
 /**
  * His missing piece in the intro (after his card, before "START!"), beat by beat in ms from its start (the app's MissingPiece draws
  * it; his `missingKnight` and `missingBishop` animations are cut to the same beats):
- *   askAt      he looks about and asks where his piece went.
+ *   (from 0)   the missing pawn's square is empty and marked on the board, until the piece lands on it.
+ *   askAt      he looks about and asks where his piece went. Nothing else happens until `bagAt` (Eric, Dec 20: "it should take like
+ *              more of a second to be like, oh, where's my ... it looks like I'm missing a piece").
  *   bagAt      he swings his bag round to his front.
  *   reachAt    his arm goes into the bag, and he rummages.
  *   pullAt     he pulls a knight or a bishop out and holds it up.
@@ -60,7 +62,7 @@ import { hoopsGuard, landRefused } from "./tiger.ts";
  *   verdictAt  he looks it over and says it will do.
  *   ms         the scene's whole length: the intro is that much longer for him (bossIntroTimeline).
  */
-export const SANTA_MISSING = { askAt: 150, bagAt: 900, reachAt: 1300, pullAt: 2300, throwAt: 2900, flyMs: 520, landAt: 3420, verdictAt: 3600, ms: 4400 } as const;
+export const SANTA_MISSING = { askAt: 150, bagAt: 2000, reachAt: 2400, pullAt: 3400, throwAt: 4000, flyMs: 520, landAt: 4520, verdictAt: 4700, ms: 5500 } as const;
 
 /** What his opening did: the pawn of his that's gone, the piece he threw and its square, and the position after. */
 export interface MissingPiece {
