@@ -1878,7 +1878,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 ## 01:55Z Dec 20
 - Main 98729405 (#1575) green. Main 97a392f (#1576+#1577) RED: stranger.spec.ts:272 [phone] retry-pass (walk-in watched 659 ms < 1000; fixed 4 s watch). Deployed OK.
-- Fix #1578 claude/stranger-watch (watch until 1.5 s after walk-in starts). Only fixes for this red merge until it's in.
+- Fix #1578 claude/stranger-watch MERGED 02:22Z (07b08b43b455937228263a95f7b713bef8b94bb4, own run 51/0/0); watching main. Only fixes for this red merge until it's in.
 
 ## 01:15Z Dec 20
 - #1575 pawn-back merged (9872940, own run 54/0/0). Watch main.
