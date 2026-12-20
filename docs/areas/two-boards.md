@@ -1,13 +1,14 @@
 # The two-board match
 
-You play several opponents at once, each on its own board (two for now). It is the Holiday Dungeon's rounds 3 and 6, and later other
-dungeons'. It's a kit that anything starts with one call, not part of the dungeon. Eric's design: `docs/briefs/holiday-dungeon.md`
+You play several opponents at once, each on its own board (two for now). The token maze's pair, Cocoa and Nutmeg, is fought with it
+([dungeon-tokens.md](dungeon-tokens.md), "The pair"), and later other dungeons' may be. It's a kit that anything starts with one call, not part of the dungeon. Eric's design: `docs/briefs/holiday-dungeon.md`
 section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../decisions/2026-12-17-two-boards.md).
 
 ## How it works today
 
-- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave?, matchChallenges?, onChallenges? })` (`packages/app/src/two-boards.ts`). `opponents`
-  is `[{ bossId, maia, powers? }, …]`, top board first; two is the only count the layout holds (`TWO_BOARDS.boards`; the coordinator
+- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave?, again?, backText?, matchChallenges?, onChallenges? })` (`packages/app/src/two-boards.ts`). `opponents`
+  is `[{ bossId, maia, powers?, name? }, …]`, top board first (`name`: the name its board, the dock's line and the result show, else the
+  boss's; `nameOf`); two is the only count the layout holds (`TWO_BOARDS.boards`; the coordinator
   throws on another). The app (`App.tsx`, `startTwoBoards`, registered with `onTwoBoards`) takes the screen at once; `onResult` gets
   `{ won, end: "won" | "lost" | "draw" | "time" | "left", board, boards }` when it's over, `onLeave` runs when the player leaves its
   result (default: home).
@@ -31,7 +32,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     is greyed ("Already struck.") only when no board can take a strike.
   - **The result.** Win every board to win. The match ends the moment one board is lost or drawn (a draw is a loss:
     `TWO_BOARDS.drawLoses`) or your clock runs out; every board stops then. A won board stays on screen, dimmed and marked, while you
-    finish the other. Try again (`again`) restarts every board with a full clock and charges. Leave (two taps in the top line) is a
+    finish the other. Try again (`again`) restarts every board with a full clock and charges; with the option `again: false` the result
+    has no Try again, and its one button is Back, worded by `backText` (the maze's pair: "Back to the dungeon"). Leave (two taps in the top line) is a
     loss. On a computer, the side menu leaves too (`twoBoardsNav` in `App.tsx`): mid-match its confirm says "It counts as a loss.",
     then `leave()` (onResult gets `end: "left"`) and the page asked for, which takes the place of `onLeave`.
   - **Match challenges** (as `startSolo`'s; `match-challenges.md`): one tracker a round (`challenges`), counted over both boards, ended by

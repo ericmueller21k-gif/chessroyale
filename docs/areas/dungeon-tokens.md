@@ -20,7 +20,8 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
   meeting; an answer to a meeting that's over (restarted, left, or its fight begun) is dropped.
 - `onFight(ask: FightAsk): void | Promise<void>`: a minion stopped you and walked up beside you (there's no card). `ask.minion` is the minion (`id`, `name`, `maia`, `sheet`, `side`);
   `ask.bossId` the roster boss to fight (the minion's own kind, see below) and `ask.maia` the Maia rating to play at (a side boss is raised to `DUNGEON_TOKENS.sideMaiaMin`);
-  `ask.matchChallenges` is left for claude/match-challenges; `ask.theme` the music (see Music). The maze calls it under the bosses'
+  `ask.matchChallenges` is left for claude/match-challenges; `ask.theme` the music (see Music); `ask.pair`, for a pair's fight (see The pair
+  below), the second minion with its own `bossId` and `maia` (`ask.minion` is then the first of the two). The maze calls it under the bosses'
   default wipe, once the wipe covers the screen, and takes the wipe off when the returned promise settles. So the host keeps the maze
   shown until the battle is set, and resolves once the battle has drawn (App.tsx: `await startSolo(...)`, then `setDungeonTokens(false)`,
   then two frames). Nothing else (home) is ever drawn between them.
@@ -54,9 +55,22 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
   present, a capital letter a minion. Dead ends hold a present, nothing, or a trap. The way to the goal passes all four minions and the
-  golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
+  pair, and the golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
   Holly stays at Maia 1200 (Eric, Dec 19). The Snowman's planned side quest (a wall he rattles, broken with one of each boss token from your account; a
   3-minute match with his own powers and fair-play checks) is in `docs/decisions/2026-12-19-holly-and-the-snowman.md`.
+- **The pair** (Eric, Dec 20: "a pair of guys that appear and you play 2"; his Dec 17 design's "two minions at once (two boards)"):
+  Cocoa (a little snowman, `K`) and Nutmeg (a little reindeer, `M`) stand side by side at (17, 22) and (18, 22), in the corridor north of
+  Sprout and out of Holly's sight, both looking south two tiles down their own column (the corridor is two wide there). Each names the
+  other (`MinionDef.pair`; `rules.ts` `groupOf`, `groupName`). Either one seeing you stops your walk; both show the "!" and walk up
+  together, each to its own tile beside you (`walkUps`; one already next to you stays put, and no walk-up passes through your tile).
+  Their fight is a two-board match ([two-boards.md](two-boards.md)) at its default clock, Cocoa on the top board and Nutmeg on the
+  bottom, both at Maia 900 with no powers, each board showing its minion's name. The line reads "Cocoa and Nutmeg spotted you! ...".
+  Winning both boards beats both (`settle`: the fight's group goes into `beaten`), on the map and the minimap too; a lost or drawn board,
+  time or leaving is a loss as against one minion (a life, the token back, the pair still there). App.tsx starts it with
+  `startTwoBoards` (`again: false`, so its result's one button is "Back to the dungeon"), hands the result back as a minion's, and the
+  maze's theme carries through it as through a minion's fight. A computer's side menu leaving it counts as a loss too. The balance sim
+  counts the pair as one fight whose win chance is both boards' multiplied.
+  [2026-12-20-maze-pair.md](../decisions/2026-12-20-maze-pair.md).
 - **The last stretch** (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa
   was beat ... it loads in a part of the map that otherwise doesn't normally load yet"; `maze.ts` `last`, `rules.ts` `MazeData.last`).
   The maze's 17 northmost rows: from Holly the path runs straight north, 20 tiles, to the goal at the door of Santa's workshop (`w`
@@ -218,6 +232,12 @@ match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maz
 
 - `packages/sim/test/dungeon.test.ts`: the best line's search on a corridor worked by hand (1.376 tokens), the Holiday maze's minions in
   order, and the sim's runs going through the real rules (an empty tray, presents by the swept odds, a seed replays).
+- `packages/app/test/dungeon-tokens.test.ts`, the pair: side by side between Sprout and Holly at Maia 900, every way to the goal through
+  their sight (with none of Holly's or Sprout's), either one stopping a walk, a win beating both and a loss neither, and their walk-up
+  (each to its own tile beside you, never through you). The "no way around a minion" check blocks a pair's two tiles and sights together.
+- `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match with the
+  boards named Cocoa and Nutmeg, and leaving it shows only "Back to the dungeon", which puts you back where the move started with the
+  extra life spent.
 - `packages/app/test/dungeon-tokens.test.ts`: a move's steps (`startMove`, `endWalk`, `land`; with `outOfTokens: "over"` an empty tray
   starts over), `stuck: "held"`, every piece's tiles, the pawn's two-step (every way at the start, one tile the way you
   last moved, never over woods, a fence or a minion, the stop rule and ice on the walk), a move's way, the trail and the last way kept
