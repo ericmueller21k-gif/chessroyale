@@ -1878,7 +1878,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 ## 04:35Z Dec 20
 - #1579 cup columns (CSS, light) open, subscribed. Eric's "every screen": measured tablet across, small window, laptop, desktop.
-- Helpers: candy-cane trail to the west gate (session_01JuCWRthq8NPfAyuck53Xwa, Opus high, brief candy-trail.md, branch claude/candy-trail);
+- Candy trail done, helper archived, PR #1581 open (stills checked; strings edge-on along the north leg, start square (22,36) where Eric stood, not true spawn (22,25)).
+- #1580 popup: CI failed (test read the 2.3 s card after it had gone); fixed in e36e77e, re-running.
+- #1579 MERGED (f83dfe1, 106/0/0); watching main.
   maze pop-ups centered: done, helper archived, PR #1580 open (stills checked, phone + computer).
 
 ## 02:55Z Dec 20
