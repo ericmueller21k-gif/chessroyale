@@ -45,7 +45,7 @@ import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
-import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, type FloorEntry } from "./tower.ts";
+import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
@@ -3698,10 +3698,12 @@ function musicBattle(match: AnyMatch | null, dungeon: string | null = null): Mus
     const r = birdieMusic(boss);
     return r && { key: match, boss: boss.id, live, ...r };
   }
-  // (A Battle Tower floor: one of its bosses' themes, picked as it starts and kept for the whole match, whoever is to move; Nov 19.)
-  if (match.tower) {
-    const theme = match.tower.music(themeKnown());
-    return theme ? { key: match, boss: theme, live } : null;
+  // (A Battle Tower floor: its bosses' themes in turn, crossfading, round and round (Eric, Dec 20), from the one picked as it starts and
+  // kept (Nov 19), then the others in board order; whoever is to move. A party floor's the same, its first kept for its match.)
+  const floor = match.tower ?? (match instanceof NetMatch ? match.towerParty : null);
+  if (floor) {
+    const first = match.tower ? match.tower.music(themeKnown()) : partyFloorTheme((match as NetMatch).code, floor.bosses, themeKnown());
+    return first ? { key: match, boss: first, live, playlist: [first, ...floor.bosses] } : null;
   }
   return { key: match, boss: boss.id, live };
 }

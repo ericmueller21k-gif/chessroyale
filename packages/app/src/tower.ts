@@ -416,6 +416,29 @@ export function recentFloorThemes(): string[] {
     return [];
   }
 }
+const PARTY_MUSIC_KEY = "brc.tower.partyMusic";
+/**
+ * A party floor's first theme (Dec 20): picked as a solo floor's is (pickFloorTheme, noted with the device's recent ones) and kept for
+ * its match (`code`) in this tab, so a reload rejoins with the same. `has`: null while themes.json isn't read yet (none yet).
+ */
+export function partyFloorTheme(code: string, bosses: readonly string[], has: ((id: string) => boolean) | null): string | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PARTY_MUSIC_KEY) ?? "null") as { code?: unknown; theme?: unknown } | null;
+    if (v?.code === code && typeof v.theme === "string") return v.theme;
+  } catch {
+    // (None kept: picked again.)
+  }
+  if (!has) return null;
+  const pick = pickFloorTheme(bosses, recentFloorThemes(), has);
+  if (!pick) return null;
+  try {
+    sessionStorage.setItem(PARTY_MUSIC_KEY, JSON.stringify({ code, theme: pick }));
+  } catch {
+    // (No storage: a reload may pick another.)
+  }
+  noteFloorTheme(pick);
+  return pick;
+}
 function noteFloorTheme(theme: string): void {
   try {
     localStorage.setItem(MUSIC_KEY, JSON.stringify([...recentFloorThemes().filter((t) => t !== theme), theme].slice(-MUSIC.towerRecent)));
