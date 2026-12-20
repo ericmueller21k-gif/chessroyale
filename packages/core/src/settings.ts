@@ -8151,8 +8151,12 @@ export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
  * many floors before it on this device (Eric, Nov 19: "it doesn't reuse the same one for, 5 or 6 rounds"; app tower.ts pickFloorTheme).
+ * That pick is the first theme of the floor's playlist (Eric, Dec 20: "just stack them next to each other with like a fade in and fade
+ * out to the next one on repeat"; app music.ts MusicBattle.playlist): each theme plays one pass to its end, then the next takes over.
+ * `crossfadeMs`: the next fades in from that end over this long while the one before fades out. `listDecodeAheadMs`: the next theme is
+ * decoded this long before its turn (its bytes are fetched as the one before starts), so a slow decode never holds the music up.
  */
-export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000, carryWaitMs: 4000 } as const;
+export const MUSIC = { towerRecent: 5, crossfadeMs: 2500, listDecodeAheadMs: 15000, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000, carryWaitMs: 4000 } as const;
 
 /**
  * Chess Town's own music (Eric, Nov 14-15: "a song where people literally are like, I want to turn this song on while I'm in the chess
