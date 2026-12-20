@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:15Z Dec 20
+- #1575 pawn-back merged (9872940, own run 54/0/0). Watch main.
+- #1576 Santa missing square (boss lane) open; quick review helper session_01JuCWRvBvqjJDWhcMAUXe7J running. Stills checked (phone, computer).
+- #1577 maze pair (Cocoa + Nutmeg, two boards, Maia 900) open, main merged in. Stills checked.
+- Helpers maze-pair and santa-missing archived.
+- Flags for Eric: the pair at 900 each lowers a 1200 player's reach-Santa chance ~87% -> ~72% (est.); Santa's verdict line "Oh, I don't have time to fix that." kept as his; balance sim gives 0% on today's maze (queue).
+
 ## 2026-12-20 00:32Z
 - Eric's Santa playtest: (1) no pair of minions (Dec 17 design's two-board fights never moved into the token maze), (2) puzzle wall dropped: Eric OK with that, (3) Santa's missing piece landed on e4: Eric now wants it on the missing pawn's square (changes his Dec 17 'random square'), and the scene clearer with Santa never covering the board.
 - Helpers (two Opus at high, the cap): session_01JuCWRsyFoQHLEgDCoHDFwU (claude/santa-missing-square, brief notes/briefs/santa-missing-square.md); session_01JuCWRvnF63k6v1rRKRmYHB (claude/maze-pair, brief notes/briefs/maze-pair.md: one pair between Sprout and Holly, 900 each, two-board match).
