@@ -568,6 +568,12 @@ export interface GameView {
  */
 export const bossAlone = (m: Pick<GameView, "settings" | "totalPlayers">) => !!m.settings.raid && m.totalPlayers === 1;
 
+/**
+ * A match of one seat (Santa's refereed match, a lobby of one: packages/server/src/santa-match.ts): nobody else is in it, nor ever can be,
+ * so it has no chat and no word on ranking (Eric, Dec 20, on Santa's result: "Is this chat supposed to be above the back to dungeon?").
+ */
+export const oneSeat = (m: Pick<GameView, "settings">) => m.settings.lobbySize === 1;
+
 /** A Boss Battle party's battle: you and your teammates from the Boss Battle screen (not a tower party's floor, not the Hidden Boss's room). */
 export const bossTeam = (m: Pick<GameView, "settings" | "party" | "towerParty" | "hiddenRoom">) => !!m.settings.raid && !!m.party && !m.towerParty && !m.hiddenRoom;
 

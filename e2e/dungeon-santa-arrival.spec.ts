@@ -165,12 +165,19 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   await expect(page).toHaveURL(new RegExp(`/lobby/${seat.lobby}`), { timeout: 20_000 });
   await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
+  // (A match of one seat: no chat in it, nobody else is there. Eric, Dec 20: "Is this chat supposed to be above the back to dungeon?")
+  await expect(page.locator(".qchat")).toHaveCount(0);
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
   const back = page.getByRole("button", { name: "Back to the dungeon" });
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
-  if (await back.isVisible()) await back.click();
+  if (await back.isVisible()) {
+    // (Its result: no chat and no word on ranking above its one button.)
+    await expect(page.locator(".qchat")).toHaveCount(0);
+    await expect(page.locator(".results-unranked")).toHaveCount(0);
+    await back.click();
+  }
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
   // A loss to him costs what a minion's does: the extra life, and you're back where the move started, in the blizzard again.

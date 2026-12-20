@@ -4,7 +4,7 @@ import { CHAT_TYPED, GLOBAL_CHAT, QUICK_CHAT, chatSay, chatSays, type ChatSay } 
 import { account, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
 import type { ChatLine, MatchChat } from "../chat.ts";
 import { chatBlockText } from "../chat-mod.ts";
-import { isCrowdFifty, type GameView } from "../game.ts";
+import { isCrowdFifty, oneSeat, type GameView } from "../game.ts";
 import { foldUnderBoard, onPrefsChange, showUnderBoard, underBoardView, type UnderBoardView } from "../prefs.ts";
 import { openProfile } from "../profile-nav.ts";
 import { MiniTower } from "./MiniTower.tsx";
@@ -45,8 +45,8 @@ export function useMedia(query: string): boolean {
   return on;
 }
 
-/** The chat of a match, if it's on (online Crowd and boss raids; from the lobby before the match). */
-export const chatOf = (match: GameView): MatchChat | null => (match.chat?.enabled ? match.chat : null);
+/** The chat of a match, if it's on (online Crowd and boss raids; from the lobby before the match). None in a match of one seat. */
+export const chatOf = (match: GameView): MatchChat | null => (match.chat?.enabled && !oneSeat(match) ? match.chat : null);
 
 /**
  * Who's who in a chat: names (from the lobby or the match, never from a message), which one is you, and each

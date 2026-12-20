@@ -198,3 +198,5 @@ search and loads no Maia network for his moves or the scores.
 - The God King's turns aren't in the fair record, as in every boss battle.
 - A deep re-check that flags a win later doesn't take a granted crate back.
 - A resident's flagged win is held with no case raised (fair play never opens one for a resident).
+
+Its screens have no chat and its result no line on ranking: a lobby of one seat has nobody else in it (`oneSeat`, game.ts; Eric, Dec 20).
