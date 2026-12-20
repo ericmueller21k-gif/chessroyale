@@ -19,9 +19,10 @@ import { SPEECH } from "@chessroyale/core";
 import { BoardTurn } from "../../board-view.ts";
 import { notTwice } from "../../characters/said.ts";
 import { SANTA, SANTA_HELD } from "../../characters/santa.ts";
+import { bodyOf } from "../../characters/stand.ts";
 import { figurePoint } from "../../components/BossCharacter.tsx";
 import { squareXY } from "../../components/GodKing.tsx";
-import { InPlace, flightFrom, hash, onSquare } from "../../components/PowerParts.tsx";
+import { InPlace, flightFrom, hash, onComputer, onSquare } from "../../components/PowerParts.tsx";
 import type { BossView } from "../../game.ts";
 import { CRITICAL, bossVoice, typeMs } from "../../speech.tsx";
 import { SANTA_MISSING_LINES } from "./santa-lines.ts";
@@ -43,6 +44,40 @@ function handOnBoard(root: Element | null): { x: number; y: number } | null {
     return { x: (800 * (at.x - b.left)) / b.width, y: (800 * (at.y - b.top)) / b.width };
   }
   return null;
+}
+
+/** How far across his frame his drawing reaches in the scene (frame px, every frame of both bag animations). Measured once. */
+let sceneReach: { x0: number; x1: number } | null = null;
+function reachInScene(): { x0: number; x1: number } {
+  if (!sceneReach) {
+    let [x0, x1] = [SANTA.w, -1];
+    for (const a of ["missingKnight", "missingBishop"])
+      for (const f of SANTA.anims[a]!.frames) {
+        const b = bodyOf(SANTA, f);
+        [x0, x1] = [Math.min(x0, b.x0), Math.max(x1, b.x1)];
+      }
+    sceneReach = { x0, x1: x1 + 1 };
+  }
+  return sceneReach;
+}
+/** The gap kept between his drawing and the board's edge while he steps back (px). */
+const SIDE_GAP = 4;
+
+/**
+ * How far his figure beside a computer's board steps back from it for the scene (px, 0: none), so that nothing he draws in it (his bag
+ * swung round to his front, his throwing arm) lies over the board or the eval bar beside it. At rest his place may lie a little over the
+ * board's edge (Eric, Nov 4: fine for a boss's moves), but this scene must leave the board clear (Eric, Dec 20). Measured once, as the
+ * scene first draws, from his figure as it stands.
+ */
+function stepBack(screen: Element | null): number {
+  const sprite = screen?.querySelector<HTMLElement>(".boss-char.place-side .boss-char-sprite");
+  const wrap = screen?.querySelector(".board-row .board-wrap")?.getBoundingClientRect();
+  if (!sprite || !wrap?.width || sprite.getBoundingClientRect().width < 1) return 0;
+  const bar = screen!.querySelector(".board-row > .eval-bar")?.getBoundingClientRect();
+  const edge = Math.min(wrap.left, bar?.width ? bar.left : Infinity);
+  const { x0, x1 } = reachInScene();
+  const right = Math.max(figurePoint(sprite, SANTA, x0, 0).x, figurePoint(sprite, SANTA, x1, 0).x);
+  return Math.max(0, Math.ceil(right + SIDE_GAP - edge));
 }
 
 /**
@@ -118,14 +153,28 @@ export function SantaMissing({ boss, since, now, orientation }: { boss: BossView
     bossVoice.say(verdict, `${key}:verdict`, CRITICAL, Date.now(), then ? PART_HOLD_MS : undefined);
     if (then) bossVoice.sayKept(then, `${key}:then`, CRITICAL);
   }, [landed]);
+  // (On a computer he steps back from the board's edge for the scene, if his bag would reach over it: styles.css reads `--sm-back`.)
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!m || !onComputer()) return;
+    const screen = root.current?.closest<HTMLElement>(".screen");
+    const back = stepBack(screen ?? null);
+    if (!screen || !back) return;
+    screen.style.setProperty("--sm-back", `${back}px`);
+    return () => screen.style.removeProperty("--sm-back");
+  }, [!!m]);
   if (!m) return null;
   const his = boss.crowdSide === "w" ? "black" : "white";
   const flying = t >= SANTA_MISSING.throwAt && t < SANTA_MISSING.landAt;
   const stage = t < SANTA_MISSING.bagAt ? "ask" : t < SANTA_MISSING.throwAt ? "bag" : flying ? "fly" : "landed";
   return (
-    <div class="power-moment pm-stay pm-missing" data-piece={m.piece} data-square={m.square} data-stage={stage}>
+    <div ref={root} class="power-moment pm-stay pm-missing" data-piece={m.piece} data-square={m.square} data-stage={stage}>
       <InPlace runKey={`${sceneKey(boss, m)}:cast`} anims={[m.piece === "n" ? "missingKnight" : "missingBishop"]} since={since} boss={boss.name} />
-      {t < SANTA_MISSING.landAt && <span class="sm-empty" data-square={m.square} style={onSquare(m.square, orientation, turn)} />}
+      {t < SANTA_MISSING.landAt && (
+        <span class="sm-empty hb-pieces" data-square={m.square} style={onSquare(m.square, orientation, turn)}>
+          <piece class={`${his} pawn`} />
+        </span>
+      )}
       {flying && <Thrown at={since + SANTA_MISSING.throwAt} to={squareXY(m.square, orientation, turn)} piece={`${his} ${WORD[m.piece]}`} />}
     </div>
   );
