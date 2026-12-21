@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:40Z Dec 21
+- #1587 Snowman: helper 3 done and archived. Review S1/S2/N1-N5 fixed; typecheck fix pushed (head dda20ff10). Full CI run going. PR body updated.
+- Still waiting: Eric's OK on the banners.test.ts guard edit. Merge only on green, 0 flaky, plus that OK.
+- Next after merge: queue 2, the dungeon balance sim fix and re-run (fresh Opus helper).
+
 ## 04:00Z Dec 21
 - #1587 review done (archived): no blockers; S1 (reveal holds eat the 3:00, so most wins get held for review), S2 (his late move after 0:00), N1-N5. Fix helper session_01JuCWRsoNy3DsGtjZkfFFzd (Opus xhigh, brief snowman-review-fixes.md). Then a delta read by me, CI, Eric's banners OK, merge.
 
