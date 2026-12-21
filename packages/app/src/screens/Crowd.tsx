@@ -655,7 +655,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
         {mine.king !== undefined && (mine.kingCalls ?? 0) > 0 && (
           <div class={`poll-row king-row${landed && mine.king ? " win" : ""}`}>
             <span class="poll-move">
-              <Glyph id="crown" /> {championName().split(" ").pop()}
+              <Glyph id="crown" /> King
             </span>
             <span class="poll-bar">
               <i style={{ width: `${Math.min(100, (100 * (mine.kingCalls ?? 0) * grow) / Math.max(1, voters))}%` }} />
