@@ -363,7 +363,16 @@ test("the start (Eric, Dec 13): the vote's result, the countdown, and your lines
     if (two) expect(r.rows, `line ${i + 1} on one line`).toBe(1);
     if (two) expect(r.px, `line ${i + 1}'s words at least 12 px`).toBeGreaterThanOrEqual(12);
   });
-  for (const z of await a.locator(".vote-zone").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))) for (const r of boxes) expect(r.y).toBeGreaterThanOrEqual(z - 1);
+  // (Each zone's box as laid out, before its flash: the winning zone's `zone-win` scales it to 1.06 three times in 1.5 s, and at the peak
+  // its edge passes a pixel under the top of the first row of lines, drawn behind the buttons as its glow is. Read mid-flash, its bounding
+  // box failed this check on #1587's run, Dec 21.)
+  const zones = await a.locator(".vote-zone").evaluateAll((els) =>
+    els.map((e) => {
+      const s = getComputedStyle(e);
+      return e.parentElement!.getBoundingClientRect().top + parseFloat(s.top) + parseFloat(s.height);
+    }),
+  );
+  for (const z of zones) for (const r of boxes) expect(r.y, "clear of the zones").toBeGreaterThanOrEqual(z - 1);
   // A real tap: Ann's pawn says it, on her board and on Bo's; it's in both chats too; her buttons wait (QUICK_CHAT's gap).
   await lines.filter({ hasText: "Good luck!" }).tap();
   const said = a.locator(".vote-me .dv-sx-say");
@@ -840,15 +849,13 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   await a.locator(".dv-st-you .dv-st-pawn").evaluate((e) => e.setAttribute("data-kept", "1"));
   const spans = await watchSpans(a, { versus: { selector: ".dv-st-them .dv-st-name", text: /^Bo Stage$/ }, board: { selector: ".dv-vote" } });
 
+  // Bo's page, watched from its first frame: himself on the left and Ann on the right (read after the fact, the versus moment, 2.5 s, was
+  // once gone on a slow runner: main 3fba12e3, desktop; and on #1587's phone run his page never drew it, the search sent before the stage
+  // had loaded: docs/decisions/2026-12-21-duel-search-after-stage.md).
+  const bo = await watchSpans(b, { you: { selector: ".dv-st-you .dv-st-name", text: /^Bo Stage$/ }, them: { selector: ".dv-st-them .dv-st-name", text: /^Ann Stage$/ } }, { fromNextLoad: true });
   await b.goto(`/1v1?nolanding&pool=${pool}`);
-  // Found: Bo's pawn on the right platform, his name and rank under it, "VS" between; nothing else on the stage moved. And Bo sees the
-  // same from his side, himself on the left and Ann on the right, read at once: the stage holds only the versus moment (2.5 s), and
-  // read after Ann's checks below it was once gone on a slow runner (main 3fba12e3, desktop).
-  await Promise.all([
-    expect(stage.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 }),
-    expect(b.locator(".dv-st-you .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 }),
-    expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Stage", { timeout: 20_000 }),
-  ]);
+  // Found: Bo's pawn on the right platform, his name and rank under it, "VS" between; nothing else on the stage moved.
+  await expect(stage.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 });
   await expect(stage.locator(".dv-st-them .dv-st-pawn .avatar")).toBeVisible();
   await expect(stage.locator(".dv-st-them .dv-st-rank")).toHaveText("Placement 0/5");
   await expect(stage.locator(".dv-st-vs")).toHaveText("VS");
@@ -867,6 +874,13 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   expect(held).toBeGreaterThan(RANKED_1V1.versusMs - 1000);
   expect(held).toBeLessThan(RANKED_1V1.versusMs + 500);
   expect(s.board!.first).toBeGreaterThan(s.versus!.last);
+  // Bo saw the same, from his side, for the whole versus moment too: his own search stage first, then Ann arriving on the right.
+  await expect(b.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
+  const his = await bo.spans();
+  expect(his.you, "Bo's name on his stage").not.toBeNull();
+  expect(his.them, "Ann's name on Bo's stage").not.toBeNull();
+  expect(his.you!.first, "his search stage before she arrives").toBeLessThan(his.them!.first);
+  expect(his.them!.last - his.them!.first, "the versus moment on Bo's page").toBeGreaterThan(RANKED_1V1.versusMs - 1000);
 });
 
 test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on someone's rank and then it shows the list of rankings\"): an emblem by both names, its box there in placements too; a tap opens Ranks with that rank marked; ✕ and Escape close it", async ({ browser }) => {
