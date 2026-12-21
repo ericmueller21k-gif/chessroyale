@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:55Z Dec 21
+- **#1609** (claude/flake-friend-bots): main's red, a real bug (a lost friends request left "Loading…" for good). Merges before everything else.
+- **#1610** (claude/santa-run-token, full-e2e): reviewer session_01JuCWRryg588uKt5NFwCwXe, read-only; findings go to the author in one push.
+- Helpers: champion-fx session_01JuCWRvyjQjLGL8mQLRMPT6, storm-wizard-2 session_01JuCWRrPGNaBz8VbGfop7Zi.
+- Goose's mockup checked and sent to Eric (stills/champion-goose 0e3c5086); his lines still to come.
+- #1605's e2e run at a8d184e9 canceled by the director (its unit tests were already red; the next push runs again).
+
 ## 23:50Z Dec 21
 - **Eric: every champion gets his own everything** (moves, sounds, lines, board effects); only the timings, sizes and line lengths stay shared. Two gaps found:
   the board effects are the God King's bolt and slashes for all, and the Storm Wizard has the God King's name, lines and sounds.
