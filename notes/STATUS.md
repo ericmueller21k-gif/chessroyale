@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 21:45Z Dec 21
+- #1599 dungeon-save-nits MERGED a651f6e3 (own run 1569/0/0; delta3 0 Blocker, Should pre-existing). Main watcher running. a2d00375 (#1600) main green 1569/0/0.
+- Ninja helper session_01JuCWRuE9mP6kTtv3L9kAX5 working (mockup sent to Eric).
+- NEXT xhigh: dungeon-save-followups.md (SENT_KEPT 4->60, base 8->64, two-tab nits, two tabs + another device). Then coin-shop equip race + #1597 N2/N3; Santa N7.
+
 ## 21:05Z Dec 21
 - #1600 Champions part 1 (registry + Storm Wizard, testers-only) MERGED a2d00375 (own run 1569/0/0); main watcher b4xw2nide. Helper archived.
 - Ninja helper session_01JuCWRuE9mP6kTtv3L9kAX5 (Opus high, champions-2.md).
