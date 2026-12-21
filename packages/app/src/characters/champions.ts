@@ -3,9 +3,9 @@
  * King is everyone's; another takes his place as a look only: his powers, timings, sizes and places stay the God King's.
  *
  * To add one: draw him in a file of his own (storm-wizard.ts is the pattern: `likeKing` gives each frame the King's time and cue, the
- * file draws the pose), then a row here, a row in champion-voices.ts (his name; his lines and sounds, or null for the King's) and his
- * files in e2e/areas.json ("the God King"). The build stops on a missing row, and test/champions.test.ts holds him to the contract: the
- * King's animations, timings, box and sizes.
+ * file draws the pose), with his ten chromas in its `looks` (champion-chromas.ts), then a row here, a row in champion-voices.ts (his name;
+ * his lines and sounds, or null for the King's) and his files in e2e/areas.json ("the God King"). The build stops on a missing row, and
+ * test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes, and all ten chromas.
  */
 import { championId, retireChampion } from "../champion-on.ts";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";

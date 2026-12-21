@@ -27,7 +27,7 @@ async function intoBattle(page: Page) {
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
-for (const [champion, name] of [["storm-wizard", "God King"], ["ninja", "Ninja"]] as const)
+for (const [champion, name, chroma] of [["storm-wizard", "God King", ""], ["ninja", "Ninja", "pearl"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -39,11 +39,14 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await settled(page);
   const his = (await king.boundingBox())!;
   await expect(figure).toHaveCount(1);
-  await expect(page.locator("[data-champion]")).toHaveCount(0);
-  await page.goto(`/?debug&laststand=0&boss=gingerbread&clock=60&champion=${champion}`);
+  await expect(page.locator("[data-champion], [data-chroma]")).toHaveCount(0);
+  await page.goto(`/?debug&laststand=0&boss=gingerbread&clock=60&champion=${champion}&chroma=${chroma}`);
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
+  // (His chroma, in the crowd's color; without one, his own look.)
+  await expect(page.locator("[data-chroma]")).toHaveCount(chroma ? 1 : 0);
+  if (chroma) await expect(figure).toHaveAttribute("data-chroma", new RegExp(`^${chroma}(-black)?$`));
   await settled(page);
   const box = (await king.boundingBox())!;
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - his[k]), k).toBeLessThan(1);

@@ -15,8 +15,8 @@ import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
-import { championId, setChampion } from "../champion-on.ts";
-import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
+import { championChroma, championId, setChampion, setChampionChroma } from "../champion-on.ts";
+import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
 import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
 import { Fit } from "../components/Fit.tsx";
@@ -27,7 +27,7 @@ import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
-import { BATTLE_TOWER, COUNTRY_CODES, GUEST_LINES, cleanCountry, flagEmoji } from "@chessroyale/core";
+import { BATTLE_TOWER, CHROMAS, COUNTRY_CODES, GUEST_LINES, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { Glyph } from "../components/Glyph.tsx";
@@ -145,34 +145,63 @@ function ThemeChoice() {
 
 /**
  * The champion who fights beside you in a boss battle (admins; Eric, Dec 21; characters/champions.ts): the God King or another, on this
- * device only, from the next boss battle on.
+ * device only, from the next boss battle on. Under him, his chroma (core `CHROMAS`): grayed for the God King, who has none.
  */
 function ChampionChoice() {
   const [on, setOn] = useState(championId);
+  const [chroma, setChroma] = useState(championChroma);
+  const none = on === DEFAULT_CHAMPION;
   return (
-    <div class="tower-jump">
-      <span class="fd-toggle-text">
-        <strong>Champion</strong>
-        <span>Who fights beside you in a boss battle, on this device.</span>
-      </span>
-      <div class="fd-seg" role="radiogroup" aria-label="Champion">
-        {(Object.keys(CHAMPION_VOICES) as ChampionId[]).map((id) => (
-          <button
-            type="button"
-            role="radio"
-            key={id}
-            aria-checked={on === id}
-            class={on === id ? "on" : ""}
-            onClick={() => {
-              setChampion(id);
-              setOn(championId());
-            }}
-          >
-            {CHAMPION_VOICES[id].title}
-          </button>
-        ))}
+    <>
+      <div class="tower-jump">
+        <span class="fd-toggle-text">
+          <strong>Champion</strong>
+          <span>Who fights beside you in a boss battle, on this device.</span>
+        </span>
+        <div class="fd-seg" role="radiogroup" aria-label="Champion">
+          {(Object.keys(CHAMPION_VOICES) as ChampionId[]).map((id) => (
+            <button
+              type="button"
+              role="radio"
+              key={id}
+              aria-checked={on === id}
+              class={on === id ? "on" : ""}
+              onClick={() => {
+                setChampion(id);
+                setOn(championId());
+                setChroma(championChroma());
+              }}
+            >
+              {CHAMPION_VOICES[id].title}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+      <div class="tower-jump">
+        <span class="fd-toggle-text">
+          <strong>Chroma</strong>
+          <span>Your champion's colors, on this device. The God King has only his own.</span>
+        </span>
+        <div class="fd-seg" role="radiogroup" aria-label="Chroma">
+          {[null, ...CHROMAS].map((c) => (
+            <button
+              type="button"
+              role="radio"
+              key={c?.id ?? "own"}
+              disabled={none}
+              aria-checked={chroma === (c?.id ?? null)}
+              class={chroma === (c?.id ?? null) ? "on" : ""}
+              onClick={() => {
+                setChampionChroma(c?.id ?? null);
+                setChroma(championChroma());
+              }}
+            >
+              {c?.name ?? "His own"}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }
 
