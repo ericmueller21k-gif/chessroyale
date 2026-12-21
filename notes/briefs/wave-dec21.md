@@ -9,6 +9,9 @@ one before. Model claude-opus-5-6, effort high.
    Never push to the branch you start from; push only your own.
 2. **Primary and secondary.** The chromas helper is renaming each chroma's White and Black looks to primary and secondary, picked by the player and
    not by the side. Until that's in main, draw both looks as `chromaLooks` asks today and label them Primary and Secondary on your sheets.
+   **Twelve chromas, not ten** (Eric, Dec 21): Royal (2%) and Stained Glass (1%) are coming from claude/chromas-two-more, built in the shared code. Your
+   `chromaLooks` picks them up by itself: keep cloth, trim, cloak and wraps on keys of their own, never type "ten" or an odd, and redo your
+   chroma sheet once they're in main.
 3. **One owner for each shared thing; nobody else builds it.** The chromas and the swap: champion-chromas. She/her in texts: champions-7 (God Queen).
    The shop's Champions tab and the preview: champion-tab. The opening: champion-reveal. Buying, owning, wearing: champion-shop.
    Need a change to shared code (`champion-on.ts`, `champions.ts`'s functions, `GodKing.tsx`, the contract test's rules)? Ask the director first.

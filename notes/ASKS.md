@@ -47,6 +47,7 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Dec 13 · Birdie's Train too often and too strong: less often (every 5th → 7th), sometimes an empty line, never a piece that can't get off the line (Eric's pinned queen) · queued (brief `birdie-train-softer.md`, Opus xhigh)
 - Dec 13 · A hard black shadow under the Stranger as he walks in from the tower's elevator; no boss may draw that layer anywhere · queued (brief `stranger-black-shadow.md`, Opus high)
 - Dec 21 · Ten chromas for every champion, crate color odds · building (`champion-chromas.md`)
+- Dec 21 · Two more chromas: one at 2% and a super rare 1% with several colors, odds taken from the top end · Royal and Stained Glass (`chromas-two-more.md`)
 - Dec 21 · A chroma's two colors are "primary" and "secondary", tap to swap, whatever side you play · in the chromas PR, then the tab, the shop and the locker
 - Dec 21 · Send him the Baboon's and the Goose's mockups when they come; both on 5.6 · when each starts
 - Dec 21 · The shop's Champions tab: all on display with their names, a move now and then, tap one for a preview with his abilities, "Loading champions", "Show odds" · queued after the chromas (`champion-tab.md`)

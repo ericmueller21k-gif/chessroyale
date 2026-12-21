@@ -409,5 +409,6 @@ Paste into every helper brief, under "Before you start":
 
 - **KEEP THE 40 MACHINES BUSY (Eric, Dec 21, "it should always be known"; first said Dec 17):** GitHub Pro runs 40 jobs at once. "make sure 40 machines are
   always being put to use." So: draft PRs open as soon as a branch works end to end, many tested side by side. The repo is public only because
-  the same compute on a private one costs "thousands a month that I don't have"; he'd like it private, perhaps on our own test machines (cost asked of the
-  launch check, Dec 21). *(mine: at each merge or report, count the busy machines; idle ones with work waiting is a mistake to fix.)*
+  GitHub gives a public repo its test time free: about $3,000 a month on his billing page (Eric, Dec 21), which he can't pay. **Going private is
+  settled for now: don't research it, price it or raise it** ("don't mess with anything ... we've already looked at the numbers in a previous chat"). When he
+  does go private we'll need "a different unique solution for running tests". *(mine: at each merge or report, count the busy machines; idle ones with work waiting is a mistake to fix.)*
