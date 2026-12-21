@@ -14,8 +14,8 @@ import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, bossIn, byWall, groupName, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, clearRun, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
-import { dungeonSave, playerId, stampDevice, yours } from "./server-save.ts";
+import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
+import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
@@ -139,7 +139,8 @@ function prizeLine(p: Prize): string {
 
 /**
  * The line when the server holds a run saved on another device that this one can't take, because you've played since you came in (the
- * answer came after the wait): nothing goes up from here this visit (#1522's delta review, S2). The next visit takes it.
+ * answer came after the wait), or another tab picked it up meanwhile: nothing goes up from here this visit (#1522's delta review, S2).
+ * The next visit has it.
  */
 const SAVED_ELSEWHERE = "Your run was saved on another device. Leave and come back in to pick it up.";
 /** The line when you pick up a piece on a tile (Dec 19). */
@@ -195,8 +196,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const played = useRef(false);
   const setRun = (r: Run) => {
     runRef.current = r;
-    saveRun(P, r);
-    stampDevice(P, me);
+    // (Not kept once another tab has picked up a run saved on another device: this tab's is older, and the line says so.)
+    if (!sync.current!.changed(r)) setElsewhere(true);
     played.current = true;
     setRunState(r);
   };
@@ -472,7 +473,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       setStage(r.done ? "done" : "idle");
       setNote("We picked up your saved run.");
     });
-    const leave = () => save.leave(runRef.current);
+    // (A page the browser may show again (`persisted`, for Back) is only hidden too.)
+    const leave = (e?: PageTransitionEvent) => save.leave(runRef.current, !!e?.persisted);
     // (A phone put in the background and closed later by the system often fires neither `pagehide` nor this screen's closing.)
     // (You may come back to it and play on, so that one is given up as a checkpoint is, and can't hold back the rest of the visit.)
     const hidden = () => document.visibilityState === "hidden" && save.leave(runRef.current, true);
@@ -960,7 +962,6 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     asked.current = false;
     setWon(null);
     anim.current = null;
-    clearRun(P);
     const r = newRun(P, testSeed());
     setRun(r);
     checkpoint();

@@ -9172,6 +9172,13 @@ export const DUNGEON_TOKENS = {
    * itself has no limit: it goes with `keepalive` as the page closes. A leave sent because the page was only hidden has it too.
    */
   saveSendMs: 10_000,
+  /**
+   * The saves a device remembers sending with no answer, at most: the server may hold any of them, so a run played on offline still knows
+   * its own copy. Above the checkpoints of a whole run (about 25), hidden pages too. With the copy last agreed on it stays within `saveBaseMax`.
+   */
+  saveSentKept: 60,
+  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 4 values, under D1's 100 a statement. */
+  saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
   /** How long your pawn takes to walk one tile (ms). */
