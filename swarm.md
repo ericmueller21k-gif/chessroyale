@@ -108,7 +108,23 @@ Votes: (not yet)
 
 ## H5: packages/app/src/town/render.ts, lines 1-2490
 
-(nothing yet)
+Read in full: draw() (1165), lens (1273), statue close-up and quote (1324-1475), tags and ground (1521-1745), drawThings (1747-1930), place, the grid and planBoxes (1935-2250), box fronts, parts and walls (2250-2490). Checked and fine: planInputsSame skips the plans while the camera is still (Dec 3); sortFarFirst is an insertion sort with no allocation; namesMode() is cached in a module variable; setTransform in paint-gl.ts only writes the matrix (no flush); a restore flushes the batch only when a clip is let go (paint-gl.ts:1906); tagList and gridState are test-only; FrameCache.at scans a handful of ends; the item list is only refiltered when the people count changes. Not a finding but known: planBoxes replans every frame the camera moves (its cost scales with the boxes in reach).
+
+F5.1 (per frame, while a statue's quote shows, medium): `quoteFor` (render.ts:1454-1473) walks sizes from floor(fh / CAP) down. It caches a layout only when it fits (line 1465: `if (!lines || h > fh) continue;` skips the cache). Every too-tall size is therefore re-wrapped each frame: the text split, `lineWidth` per word, and `glyph()` calling `toUpperCase()` per character. Line 1459 also builds a new key string per size and lead on every frame, and `drawQuote` (1422-1423) makes a new closure for `svc.ask` each frame. The count depends on the panel size, which I have not measured (CAP is 5 font pixels, but fh is in device pixels, so the walk can start at a large size). How sure: high on the shape, medium on the cost. Fix idea: keep the chosen layout in one slot keyed on (statue, fw, fh) and return it while those hold still; or cache the failed sizes too.
+
+F5.2 (per frame, on every person in the town, low): drawThings pushes every person into `items` (render.ts:1760). Persons are never `still`, so the grid's cull (1766, and the still check in the loop before `place`) never drops them. `place()` (2004: `riderOf`, `soonOf`, `rel`, `drawable`) and the drawing loop (1797) therefore run for every person in the town, not only those in reach. Each is a few operations, so the cost is probably under a millisecond unless the town holds hundreds of people. How sure: high on the shape, low on the cost. Fix idea: check the wrapped distance from the camera (the same test as `reach()`) before `pose()`, and skip the person if it's out of reach.
+
+F5.3 (per frame, per person and boss, low): the walker's pose is worked out twice: in `place()` (1997 for bosses and persons, 2004 onward) and again in drawThings (1817 and 1844). `riderOf` and `soonOf` are called from both places, and each calls `seated()`. For a seated person `seated()` is `stoolAt` (world.ts:244), a linear `TABLES.find` over the stools, so that's about four or five scans per sitter per frame. How sure: high; cost: low. Fix idea: keep the pose and the rider on the item in `place()` and read them in drawThings.
+
+F5.4 (per frame, fill rate on a phone, low to medium): two full-canvas fills. The tint at dusk and night (render.ts:1240, `ctx.fillRect(0, 0, W, H)`) is not clipped, so every pixel is written each frame. The sky-colored skirt in drawGround (1611) is clipped to the rim, but it still covers most of the ground before the squares paint over it again: about one extra full pass over the ground. The sky draws full screen before both (sky-draw.ts, not in my range). How sure: medium that it shows on a 3x phone at night; it's fill rate, not CPU. Fix idea: skip the skirt when the rim covers the canvas (the squares then cover it all), and measure the tint's cost on a slowed phone before anything else.
+
+F5.5 (on each square the camera crosses while walking, low): the seen map's key changes with the look square (render.ts:1663, bumps `sqGen` at 1668). `ground-gl.ts:315-319` then re-uploads the whole town byte map with `texSubImage2D`, and `groundFrame` rebuilds that map square by square in a JS loop over every square of the town. It's roughly 10 KB per crossing, and it only happens while the camera moves. How sure: high; cost: low. Fix idea: update only the squares `seenEither` reports as changed.
+
+@H6: `drawWall` (2464-2482) draws up to `boxStripsFine` (24, feel.ts:264) strips per wall, each calling `coverT`. `coverT` (render.ts ~2612-2614) loops over every lit box (`nLit`) for each strip, so at dusk and night the work is strips times lights, per frame. Please check whether that loop is the cost you see at night.
+
+@H3 (and H4): ground-gl.ts uploads the full town map each time `sqGen` moves (see F5.5), so a texture upload per square crossed. Only if you see it in your numbers.
+
+Votes: (in minute 22 to 28)
 
 
 
@@ -144,7 +160,51 @@ Votes: (wait for others)
 
 ## H7: packages/app/src/town/Town.tsx (the frame loop, Preact re-renders, timers, listeners)
 
-(nothing yet)
+Started 07:40 UTC. Read: town-square.md (frame and perf notes), the town entries of LESSONS.md, `frame()`, `draw()`, `updateCamera()`,
+`placeCard()`, `placeChips()`, the pointer handlers and `stop()`.
+
+Checked and fine (no need to re-check):
+- Preact: no state is set from the frame. `setCard` runs only when the card changes, `setZoomStep` only on a zoom step. Effects have cleanups.
+- Listeners are all removed: keydown (392, 405, 1227, 3019), pagehide (1208), visibilitychange (2746), the mouse `change` (344), the canvas
+  pointer and wheel listeners (`detach`), the ResizeObserver (`ro.disconnect`). `stop()` (~4420) covers the rest.
+- Timers: `towerTimers` are cleared (463). The ones at 1058, 1152, 1862 and 3983 are one-shot, and each checks `alive` or `doorBusy`.
+- Hidden tab: `run()` and `halt()` stop the frame. The `pumpSoon` chain ends once picture-service `busy` or district `wants` goes false.
+- The frame recorder (`REC`) and the FPS counter are null unless `?report` or `?fps` is set.
+
+F7.1 · Town.tsx:2557, 2592, 2612 · per frame · high
+`town.you.walker.here()` builds a new `{c, r}` object whenever you stand still (world.ts:717), which is most frames. The frame calls it
+three times: in `updateCamera`, the parking step in `frame`, and `draw`'s `youKey`. That's small GC churn, about 180 objects a second.
+Fix: use `hereC()` and `hereR()` on those three lines, which don't allocate.
+
+F7.2 · Town.tsx:2634 · per frame, while a bot's card is open · high
+`anyTableFree` runs every frame to grey the card's Play. It loops TABLES and both stools, and `freeFor` scans all walkers
+(world.ts:1767-1776). The cost is small in production, but nothing caps it, and the comment says "cheap: no search". Fix: recheck about
+4 times a second, or only when a walker's goal changes.
+
+F7.3 · Town.tsx:2629 calls world.ts:1345 `keepApart` · per frame · high on cost, low in production (H8's file, flagging it for them)
+`keepApart` compares every walker with every other walker, about N² goal checks each frame. With `?crowd=100` (N around 110) that's about
+12k pair checks per frame. In production the walkers are `TOWN_BOTS` plus you and the bosses, so this is mostly a test cost. Fix: read each
+walker's goal square once per frame into a Map keyed by square, then make one pass.
+
+F7.4 · Town.tsx:2994 and 2997 · per frame, while a card is open · medium-low
+`placeCard` sets `cardEl.style.visibility` every frame with no change check. Its other writes are guarded, and the comments say why (a
+write each frame restyles the card). Fix: keep the last value, the way `cardX` and `cardY` are kept.
+
+F7.5 · Town.tsx:2617 (and 3837) · per frame · medium
+`town.you.name = playerName()` runs each frame. For a player with a profile name it's a plain property read. With no profile name (a guest),
+`playerName` reads `localStorage.getItem("brc.name")` every frame (account.ts:1648-1656). That's a synchronous read, cached by the browser,
+so the cost is small. Fix: set the name when the account changes (`onAccountChange` is already subscribed, ~line 355).
+
+F7.6 · Town.tsx:2537 and 2669 · per frame · high
+The same frame's walker pose is computed twice: once in `updateCamera` for the follow spring, and again for the minimap. Fix: compute it
+once and pass it along. The cost is tiny.
+
+F7.7 · Town.tsx:3078 `local()`, called from `onMove` · per pointer event (mouse only, not while dragging) · low
+A mouse moving over the town reads `box.getBoundingClientRect()` on every pointermove, only to set the hand cursor over a chip. A frame
+that has just written styles (the card, the hint, the chips) makes that read force a style recalc. Fix: test the chips once per frame,
+from the last pointer position, instead of on every event.
+
+Votes: (later, at minute 22 to 28)
 
 
 
