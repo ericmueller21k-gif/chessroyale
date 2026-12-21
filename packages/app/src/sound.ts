@@ -2389,16 +2389,22 @@ export function warmCrateSounds(tier?: string): void {
   warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
+/** A champion's opening's sounds (champion-open/timeline.ts `openCues`), made ahead the same way, and the champion's own. */
+export function warmChampionOpen(names: readonly string[], id: ChampionId): void {
+  warmMade(names.map((n): BossSound => ["crate", n]));
+  warmChampion(id);
+}
+
 /**
  * Resolves once the opening's first sounds (the whirr, the flaps, the rest) are made, or after `capMs` (a slow worker), whichever is
  * first; at once without sound. The strip waits on it with the server's answer, so none of them is made on its frames.
  */
-export function crateSoundsReady(capMs: number): Promise<void> {
+export function crateSoundsReady(capMs: number, names: readonly string[] = CRATE_SOUNDS): Promise<void> {
   const t0 = nowMs();
   return new Promise((done) => {
     const look = () => {
       const c = ctx;
-      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || CRATE_SOUNDS.every((n) => cached(["crate", n], c.sampleRate))) done();
+      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || names.every((n) => cached(["crate", n], c.sampleRate))) done();
       else setTimeout(look, 40);
     };
     look();
@@ -2533,9 +2539,10 @@ const KING_CUES: Partial<Record<SoundName, ChampionCue>> = {
 };
 /**
  * Plays a sound of the God King's own moments: the champion's in its place if he has his own, else (or if it fails) the God King's.
+ * `id`: a champion shown by himself (his opening), not the one on.
  * (His moments only: the Stranger's shout and the vote's slash are the same files, played with `play`.)
  */
-export const playKing = (name: SoundName) => playChampion(championId(), name);
+export const playKing = (name: SoundName, id: ChampionId = championId()) => playChampion(id, name);
 /** The same for any champion, on or not: the shop's preview of him (champion-tab/). */
 export function playChampion(id: ChampionId, name: SoundName) {
   const cue = KING_CUES[name];
