@@ -700,7 +700,7 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
     return { fen, first, worst };
   };
 
-  it("two judges agree; the engine server re-checks the pick above the first line with it (the anchor); unanswered, two devices do; and with no answer from them either, the pick above it is the best", async () => {
+  it("two judges agree; the engine server re-checks the pick above the first line with it (the anchor); unanswered, the pick above it is the best", async () => {
     const L = setup({ server: true });
     const { first, worst } = start(L);
     for (const id of L.judgesOf()) await answerWith(L, id, inflated);
@@ -709,12 +709,8 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
     expect(L.serverAsks).toHaveLength(1);
     expect(L.serverAsks[0]!.moves[0]).toBe(first);
     expect(L.serverAsks[0]!.moves).toContain(worst);
-    // The server can't answer: two devices are asked for the same search. They don't either: the judges' numbers stand, the pick above
-    // the first line the best.
-    const moves = [...L.serverAsks[0]!.moves];
-    L.core.serverScored(L.serverAsks.splice(0)[0]!.id, null);
-    expect(L.rechecks.map((a) => a.job.again)).toEqual([moves, moves]);
-    L.advance(JUDGES.deepWaitMs + JUDGES.refereeWaitMs);
+    // The server can't answer: the judges' numbers stand, the pick above the first line the best.
+    L.serve(true);
     expect(L.core.record.phase).toBe("reveal");
     const rev = L.last("p1", "reveal")!;
     expect(rev.bestMove).toBe(worst);
@@ -730,12 +726,12 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
       // (A real person's phone locked as the round is judged (the review's M1): still in the match, so still checked.)
       if (people.includes("p3 away")) L.core.disconnect("p3");
       for (const id of L.judgesOf()) await answerWith(L, id, inflated);
-      // (With a person here, the close call goes to the engine server as ever. Down here, or never asked with residents alone, the devices
-      // re-check it themselves: the first line is the best.)
+      // (With a person here, the close call goes to the engine server as ever: down here, so the pick above the first line is the
+      // best. With residents alone, the devices re-check it themselves, as with no engine server: the first line is.)
       expect(L.serverAsks, people.join()).toHaveLength(people.length ? 1 : 0);
       if (people.length) L.serve(true);
       expect(L.core.record.phase).toBe("reveal");
-      expect(L.last("p1", "reveal")!.bestMove, people.join()).toBe(first);
+      expect(L.last("p1", "reveal")!.bestMove, people.join()).toBe(people.length ? worst : first);
     }
   });
 

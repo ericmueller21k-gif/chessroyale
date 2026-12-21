@@ -168,12 +168,11 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   **engine server**: native Stockfish 17.1 (full network) in a Cloudflare Container (`engine/Dockerfile`, `engine/server.mjs`,
   class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). In solo, a device whose
   re-check the server refuses or doesn't answer re-checks it itself. In a lobby the host is told to leave re-checks to the server
-  (`serverRecheck`, net.ts `hostScore`). **When the server can't** (Dec 21, [decision](../decisions/2026-12-21-host-recheck.md); before, they
-  stood on the quick numbers): two of the lobby's devices search a settled job's close calls again (`lobby.ts` `deviceCheck`: a `judge` job
-  `<job>~check` with `again`), computers before phones (`pairClassMin` still holds), and only numbers both give alike count. If they differ
-  or one is late, a third is asked once; a number no two give leaves the quick one. Refused for the day: asked at once until the day is over
-  (`JudgesRecord.rechecksSpent`). Silent: asked beside it after 5.5 s, so the round still ends by the server's own 14 s, and its answer wins if
-  it comes. A host scoring alone re-checks its own (`hostRecheckFailed`). Server searches are capped per day by
+  (`serverRecheck`, net.ts `hostScore`). **When the server can't** (Dec 21, [decision](../decisions/2026-12-21-host-recheck.md)), two of the
+  lobby's devices do (`lobby.ts` `deviceCheck`), computers first: only numbers both give alike count, and a third is asked once. Over budget:
+  at once, for the day (`rechecksSpent`). Silent: after 5.5 s, so the round ends by the server's own 14 s, and its answer wins. **A re-check
+  nobody can check later never moves a score** (`checksKept`, `replayCheck`): the pair's numbers are replayed by the audits' rule, and with no
+  queue, a friends' lobby or one device left, the quick numbers stand. A host scoring alone (unvouched) re-checks its own. Server searches are capped per day by
   `ENGINE_DAILY_SEARCHES` (3000), counted in D1 (`engine_usage`); `ENGINE_OFF=1` turns the server off (local, e2e).
   Residents alone (Nov 25; `lobby.ts` `residentsOnly`): a Crowd, raid or Classic lobby whose people are all residents never asks it, as
   with `ENGINE_OFF`: no re-checks, verdicts, audits or lone checks (the devices re-check close calls themselves, and the host isn't told
@@ -208,8 +207,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   moving it to Stockfish 19 (built from the browsers' stockfish.js source) is recommended (DECISIONS.md, "The engine
   server's own Stockfish, checked in CI").
 - **Deep checks on players' computers** (`JUDGES.deepOnDevices`) are built and ship **off**: the browsers' lite network
-  is less accurate than the server's (`reports/deep-accuracy.md`), and fairness comes first (the switch is for devices before the server;
-  when the server can't, they re-check whatever it says, above). A device whose re-check
+  is less accurate than the server's (`reports/deep-accuracy.md`), and fairness comes first. A device whose re-check
   leaves out only the picks above the first line (an older app's pattern) is never blamed, which a device could copy
   to dodge blame: revisit before turning this on. Follow-up (the online audit, Dec 3): it's about 25 references in `lobby.ts` for a
   switch that's off, and its `capable()` still reads a device's reported speed; finish it (measured speed, the audit) or take it out.
@@ -412,7 +410,7 @@ live audits, 6,000 at launch, two engines on `standard-3`), the money ones waiti
   and an outage, and the judges' requests' groups and wait: `npx tsx packages/sim/scripts/judge-marks.ts [seeds]` (about 5 minutes a seed).
   The host's replays against the engine server, and honest devices against native 17.1: `packages/sim/scripts/judge-replay-parity.ts`
   (record, score, summary: about 10 minutes per 150 jobs on 3 cores; `reports/judge-replay-parity.md`).
-- Close calls when the engine server can't: `device-recheck.test.ts` (up, over budget, silent, too few devices, a liar, junk, late),
+- Close calls when the engine server can't: `device-recheck.test.ts` (up, over budget, silent, too few devices, a liar, two liars alike and their replay, junk, late),
   `lobby-do-judges.test.ts` (the host alone); the cuts: `deep-accuracy.ts phones`, then `judge-cuts.ts 600`.
 - The best move (a pick above the first line): `packages/chess/test/best-move.test.ts` (solo, the lobby's numbers, a
   judge's board, the re-check's targets and anchor, other re-checked picks, the exchange check, the God King with and

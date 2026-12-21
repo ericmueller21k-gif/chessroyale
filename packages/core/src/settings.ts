@@ -6275,7 +6275,8 @@ export const ENGINE_SERVER = {
  * Verify after for the judges' checks (Dec 4; docs/decisions/2026-12-04-judge-verify-after.md): once the day's checks are spent
  * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
  * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
- * node count (scripts/residents/replay.ts). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
+ * node count (scripts/residents/replay.ts). Two devices' re-check of close calls the engine server couldn't make goes there too, by the
+ * same rule (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
  * account (recordJudgeStrikes), and nothing else.
  */
 export const JUDGE_REPLAY = {

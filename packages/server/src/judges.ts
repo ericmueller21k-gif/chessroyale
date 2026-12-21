@@ -111,10 +111,9 @@ export interface DeviceCheck {
   third?: true;
   /** When it ends whatever has come: never past the time the engine server itself would have had. */
   until: number;
-  /** The judge whose answer alone scored the job, with nobody left to check it: its re-check alone counts, as its quick numbers do. */
-  alone?: true;
-  /** Over: the numbers used (null: none, the quick numbers stand). */
+  /** Over: the numbers used (null: none, the quick numbers stand), and the two devices that gave them alike. */
   found?: MoveScore[] | null;
+  by?: string[];
 }
 
 /** The end of a device check's id: the job's, then this. */
@@ -400,8 +399,11 @@ export function serveNodes(boards: number): number {
 export interface JudgeReplay {
   /** The match's id and the job's: "<code>:<lobby created>:<job id>". */
   id: string;
-  /** An audit of two devices' agreed numbers (both accounts struck), or one device's answer used alone (its account). */
-  kind: "audit" | "lone";
+  /**
+   * An audit of two devices' agreed numbers (both accounts struck), one device's answer used alone (its account), or two devices' re-check
+   * of close calls (both; `board` has those moves alone, as they scored them: lobby.ts replayCheck).
+   */
+  kind: "audit" | "lone" | "recheck";
   /** The match, as its own strikes name it (lobby-do.ts writeResult: "<code>:<created>"). */
   match: string;
   /** The judges' accounts a failed replay strikes. */

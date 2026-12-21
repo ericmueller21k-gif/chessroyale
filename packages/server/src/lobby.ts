@@ -5377,7 +5377,11 @@ export class LobbyCore {
    * as often as with the server (docs/decisions/2026-12-21-host-recheck.md). Two devices drawn as judges are (drawJudges: by measured
    * speed, never two of one account, not this round's pair while others can), computers before phones where the lobby has enough of them
    * that two accounts claiming to be computers can't make themselves the pair (JUDGES.pairClassMin, pairClassShare). Only numbers two
-   * devices give alike are used (weighCheck), so no device alone moves anyone's score. Over by `until` at the latest.
+   * devices give alike are used (weighCheck), so no device alone moves anyone's score: with one device left, the quick numbers stand (its
+   * own re-check would be compared with nothing, where its quick numbers are: `late`, verifyAfter). Over by `until` at the latest.
+   *
+   * **A re-check nobody can check later never moves a score** (checksKept): in a public match the devices need accounts, and the pair's
+   * numbers go on the replay queue as audits do (replayCheck).
    */
   private deviceCheck(t: JudgeTask, until: number) {
     if (t.check || !t.done) return;
@@ -5386,17 +5390,11 @@ export class LobbyCore {
     const id = `${t.job.id}${CHECK_ID}`;
     const { deepWaitMs } = this.jcfg;
     const check: DeviceCheck = (t.check = { job: { ...t.job, id, again: moves }, asked: [], waiting: [], answers: {}, thirdAt: now + deepWaitMs, until: Math.min(until, now + this.deviceCheckMs) });
-    if (!moves.length || now >= until) return void (check.found = null);
+    if (!moves.length || now >= until || !this.checksKept) return void (check.found = null);
     // (Never a device that had the job and hasn't answered it: it would hold up the re-check as it did the job.)
     const silent = t.tried.filter((j) => !(j in t.reports));
-    let pair = this.drawCheckers(2, silent);
-    // (One judge's answer alone scored the job, and there aren't two devices to ask: its own re-check, as good as its quick numbers.)
-    const own = t.done.how === "single" ? t.judges[0] : undefined;
-    if (pair.length < 2) {
-      pair = own && this.human(own)?.connected && this.mayJudge(own) ? [own] : [];
-      Object.assign(check, { alone: true, third: true, until: Math.min(check.until, check.thirdAt) });
-    }
-    if (!pair.length) return void (check.found = null);
+    const pair = this.drawCheckers(2, silent);
+    if (pair.length < 2) return void (check.found = null);
     const { recheckLoss, recheckMax, recheckCutLoss, recheckCutMax } = this.settings;
     check.job.recheck = { recheckLoss, recheckMax, recheckCutLoss, recheckCutMax, recheckNodes: this.checkNodes(pair) };
     this.jr.stats.deepJobs++;
@@ -5408,11 +5406,34 @@ export class LobbyCore {
     return this.jcfg.deepWaitMs + this.jcfg.refereeWaitMs;
   }
 
-  /** Devices for a re-check, computers first (deviceCheck), never one of `not`. */
+  /**
+   * The devices' re-checks can be used here: a public match's can be replayed after (LobbyIO.replay), or there's no engine server set up
+   * at all (local runs, residents alone), where the devices always re-checked and nothing is checked by anyone. A friends' lobby has no
+   * audits, so nobody would look at one: its quick numbers stand.
+   */
+  private get checksKept(): boolean {
+    return this.auditsDue ? !!this.io.replay : !this.serverSetUp;
+  }
+
+  /**
+   * Two devices' re-check that scored a job, by the audits' own rule (auditDrawn: JUDGES.auditShare, and every job of a pair already seen
+   * together), on the replay queue, whether the day's searches are spent or the engine server is only silent. What's kept is what they
+   * said of the moves they searched, nothing of the quick judges' numbers, so each is struck for its own alone.
+   */
+  private replayCheck(t: JudgeTask, c: DeviceCheck) {
+    if (!this.auditsDue || !c.by || !c.found || !this.auditDrawn(c.by)) return;
+    const best = c.found.reduce((a, b) => (b.expected > a.expected ? b : a));
+    const moves = c.found.map((m) => m.move);
+    const board: JudgedBoard = { bestMove: best.move, bestExpected: best.expected, expectedAfter: Object.fromEntries(c.found.map((m) => [m.move, m.expected])), botPicks: [], botPowerUps: [], replies: {}, mates: {}, rechecked: moves };
+    this.verifyAfter("recheck", c.job, c.by, board, moves);
+  }
+
+  /** Devices for a re-check, computers first (deviceCheck), never one of `not`; in a public match, with an account to strike (replayCheck). */
   private drawCheckers(count: number, not: readonly string[]): string[] {
     const load = new Map<string, number>();
     for (const t of Object.values(this.r.judges?.tasks ?? {})) for (const j of t.check?.waiting ?? []) load.set(j, (load.get(j) ?? 0) + 1);
-    return drawJudges(() => this.jrng(), this.judgeDevices(), count, this.jcfg, load, new Set(not), "computer", this.apart);
+    const devices = this.judgeDevices().filter((d) => !this.auditsDue || this.r.accounts?.[d.id]);
+    return drawJudges(() => this.jrng(), devices, count, this.jcfg, load, new Set(not), "computer", this.apart);
   }
 
   /**
@@ -5461,9 +5482,10 @@ export class LobbyCore {
     if (!c || c.found !== undefined) return;
     const ids = Object.keys(c.answers);
     const alike = (a: string, b: string) => c.answers[a]!.every((m, i) => Math.abs(m.expected - c.answers[b]![i]!.expected) <= this.jcfg.tolerance);
-    const pair = c.alone ? ids : ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => alike(a, b)).map((b) => [a, b]))[0];
+    const pair = ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => alike(a, b)).map((b) => [a, b]))[0];
     if (pair?.length) {
       c.found = c.answers[pair[0]!]!;
+      c.by = pair;
       this.jr.stats.deepAgreed++;
       for (const id of ids) if (!pair.includes(id) && !alike(id, pair[0]!)) this.strike(id, `re-check on ${t.job.id} differed from two others`);
       return;
@@ -5475,7 +5497,7 @@ export class LobbyCore {
       if (!next.length) c.waiting = [];
       this.sendCheck(c, next);
     }
-    if (c.waiting.length && ids.length + c.waiting.length >= (c.alone ? 1 : 2)) return;
+    if (c.waiting.length && ids.length + c.waiting.length >= 2) return;
     c.found = null;
     if (ids.length >= 2) this.jr.stats.deepDisagreed++;
     console.log(`judges: no two devices' re-checks of ${t.job.id} in ${this.r.code} alike (${ids.length} of ${c.asked.length} answered): the quick numbers stand`);
@@ -5486,7 +5508,9 @@ export class LobbyCore {
     const c = t.check;
     if (!c || c.found === undefined || t.server || !t.done) return;
     t.check = undefined;
-    if (c.found) this.deepen(t, c.job.again!, c.found);
+    if (!c.found) return;
+    this.deepen(t, c.job.again!, c.found);
+    this.replayCheck(t, c);
   }
 
   /** A device's re-check of a job's close calls (deviceCheck, or deep checks). */

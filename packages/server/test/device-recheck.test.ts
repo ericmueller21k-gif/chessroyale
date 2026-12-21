@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, JUDGES } from "@chessroyale/core";
 import type { MoveScore } from "@chessroyale/chess";
+import { createGuest, ensureSchema } from "../src/accounts.ts";
+import { queueReplay, replayList, replayVerdict } from "../src/judge-replays.ts";
 import { ringMatch, truth } from "./judges-ring.ts";
+import { memoryDb } from "./memory-db.ts";
 import type { DeviceAsk } from "./engine-fake.ts";
 
 /**
@@ -13,7 +16,7 @@ import type { DeviceAsk } from "./engine-fake.ts";
 const quietly = { auditShare: 0, pairAudits: Infinity };
 type Match = ReturnType<typeof ringMatch>;
 const match = (o: Partial<Parameters<typeof ringMatch>[0]> = {}): Match =>
-  ringMatch({ k: 4, byHand: true, timed: true, pick: (best, id) => best[7 + Number(id.slice(1)) % 4]!, ...o, judges: { ...quietly, ...o.judges } });
+  ringMatch({ k: 4, byHand: true, timed: true, replay: true, pick: (best, id) => best[7 + Number(id.slice(1)) % 4]!, ...o, judges: { ...quietly, ...o.judges } });
 
 /** The move the deep search sees differently: the last one asked. It says 0.05 more than the quick one did. */
 const turn = (a: Pick<DeviceAsk, "job">) => a.job.again!.at(-1)!;
@@ -25,6 +28,16 @@ const strikes = (L: Match) => Object.fromEntries(Object.entries(L.core.record.ju
 /** What the round was scored with for the move the deep search sees differently, less the quick number. */
 const shift = (L: Match, a: DeviceAsk) => L.last("p1", "reveal")!.expectedAfter[turn(a)]! - truth(a.job.fen, turn(a));
 const DEEP = 0.05;
+/** The round's one job, as its judges have it. */
+const jobOf = (L: Match) => Object.values(L.core.record.judges!.tasks!)[0]!.job;
+/** On until the devices are asked to re-check (`refused`: the engine server refusing all it's asked, else silent), or the round is over. */
+const untilAsked = (L: Match, refused = true) => {
+  for (let i = 0; i < 60 && !L.rechecks.length && phase(L) === "scoring"; i++) {
+    if (refused) L.serve("refused");
+    if (!L.rechecks.length) L.advance(500);
+  }
+  return L.rechecks.splice(0);
+};
 
 describe("close calls the engine server can't re-check go to players' devices", () => {
   it("the server up: its numbers, as ever, and no device is asked", async () => {
@@ -222,22 +235,94 @@ describe("close calls the engine server can't re-check go to players' devices", 
     }
   });
 
-  it("one judge's answer alone scored the job (its partner silent, the server's day spent): two others re-check it; with nobody else, its own re-check alone, as its quick numbers were", async () => {
-    for (const k of [4, 2]) {
-      const L = match({ k });
-      const [job] = await L.judgeNext((judges) => [judges[1]!]);
-      // (The lone check refused, then the partner's window over: the answer is used alone.)
-      for (let i = 0; i < 40 && !L.rechecks.length && phase(L) === "scoring"; i++) {
-        L.serve("refused");
-        L.advance(500);
-      }
-      const asks = L.rechecks.splice(0);
-      expect(asks).toHaveLength(k === 4 ? 2 : 1);
-      expect(asks.map((a) => a.id)).not.toContain(job!.judges[1]);
-      if (k === 2) expect(asks[0]!.id).toBe(job!.judges[0]);
-      for (const a of asks) answer(L, a);
+  /** A round judged by one device alone (its partner silent), the server's day spent, on to the devices' re-check of it (or its end). */
+  const judgedAlone = async (o: Partial<Parameters<typeof ringMatch>[0]>) => {
+    const L = match(o);
+    const [job] = await L.judgeNext((judges) => [judges[1]!]);
+    const { fen, picks } = jobOf(L);
+    // (The lone check refused, then the partner's window over: the answer is used alone.)
+    return { L, job: job!, fen, picks, asks: untilAsked(L) };
+  };
+
+  it("one judge's answer alone scored the job (its partner silent, the server's day spent): two others re-check it", async () => {
+    const { L, job, asks } = await judgedAlone({ k: 4 });
+    expect(asks).toHaveLength(2);
+    expect(asks.map((a) => a.id)).not.toContain(job.judges[1]);
+    for (const a of asks) answer(L, a);
+    expect(phase(L)).toBe("reveal");
+    expect(shift(L, asks[0]!)).toBeCloseTo(DEEP, 9);
+  });
+
+  it("one device left: honest quick numbers, then a lie in its own re-check, moves nothing (it was never asked): what scored the round is what's kept for its replay", async () => {
+    const { L, job, fen, picks, asks } = await judgedAlone({ k: 2, judges: { auditShare: 1 } });
+    // (Before: asked for its own re-check, which counted alone while the replay and the late comparison kept its quick numbers.)
+    for (const a of asks) answer(L, a, deep(a, 0.25));
+    for (const m of picks) L.core.message(job.judges[0]!, { t: "judgedDeep", key: L.core.record.round!.key, id: `${job.id}~check`, deep: [{ move: m, expected: 1 }] });
+    expect(phase(L)).toBe("reveal");
+    expect(asks).toEqual([]);
+    expect(L.replays.map((r) => r.kind)).toEqual(["lone"]);
+    const used = L.last("p1", "reveal")!.expectedAfter;
+    for (const m of picks) {
+      expect(used[m]).toBeCloseTo(truth(fen, m), 9);
+      expect(L.replays[0]!.board.expectedAfter[m]).toBe(used[m]);
+    }
+  });
+
+  it("two accounts working together, honest until a re-check and alike in a lie there: it's on the replay queue as they said it, over budget or silent, and strikes both; an honest pair's strikes nobody", async () => {
+    for (const out of ["refused", "silent"] as const) for (const lies of [true, false]) {
+      const L = match({ k: 2, judges: { auditShare: 1 } });
+      await L.judgeNext();
+      const asks = untilAsked(L, out === "refused");
+      expect(asks).toHaveLength(2);
+      // (The lie: the best of the moves asked thrown away, the one that turns the best by far.)
+      const best = (a: DeviceAsk) => a.job.again!.reduce((x, y) => (truth(a.job.fen, y) > truth(a.job.fen, x) ? y : x));
+      const said = (a: DeviceAsk) => (lies ? a.job.again!.map((move) => ({ move, expected: move === best(a) ? 0 : 1 })) : deep(a));
+      for (const a of asks) answer(L, a, said(a));
+      while (phase(L) === "scoring") L.advance(500);
+      const [kept, ...more] = L.replays.filter((r) => r.kind === "recheck");
+      expect(more).toEqual([]);
+      expect(kept!.board.expectedAfter).toEqual(Object.fromEntries(said(asks[0]!).map((m) => [m.move, m.expected])));
+      expect(kept!.moves).toEqual(asks[0]!.job.again);
+      expect([...kept!.accounts].sort()).toEqual(["u1", "u2"]);
+      expect(L.core.record.unaudited?.[asks[0]!.id]).toBeUndefined();
+      // Replayed on the residents' host with the engine server's own numbers.
+      const { sql } = memoryDb();
+      await ensureSchema(sql);
+      const accounts = [(await createGuest(sql, 1, "Ann")).user.id, (await createGuest(sql, 1, "Bo")).user.id];
+      await queueReplay(sql, { ...kept!, accounts }, 1);
+      const [ask] = (await replayList(sql, 10, 2)).jobs;
+      const verdict = await replayVerdict(sql, { id: ask!.id, answers: ask!.searches.map((q) => q.moves.map((move) => ({ move, expected: truth(ask!.fen, move) }))) }, 3);
+      expect(verdict, `${out} ${lies}`).toMatchObject({ ok: true, struck: lies ? 2 : 0 });
+      const notes = await sql.all<{ reason: string }>("SELECT reason FROM fairplay_log WHERE by = 'judges'");
+      expect(notes).toHaveLength(lies ? 2 : 0);
+      for (const n of notes) expect(n.reason).toContain("its re-check of close calls on");
+    }
+  });
+
+  it("replayed by the audits' own rule: every job of a pair already seen together, JUDGES.auditShare of the rest", async () => {
+    const queued = async (judges: object) => {
+      const L = match({ k: 4, judges });
+      await L.judgeNext();
+      for (const a of untilAsked(L)) answer(L, a);
       expect(phase(L)).toBe("reveal");
-      expect(shift(L, asks[0]!)).toBeCloseTo(DEEP, 9);
+      return L.replays.filter((r) => r.kind === "recheck").length;
+    };
+    expect(await queued({ auditShare: 0, pairAudits: Infinity })).toBe(0);
+    expect(await queued({ auditShare: 0, pairAudits: 1 })).toBe(1);
+    expect(await queued({ auditShare: 1, pairAudits: Infinity })).toBe(1);
+  });
+
+  it("a re-check nobody could check later is never made, and the quick numbers stand: no replay queue, a friends' lobby, or fewer than two devices with an account", async () => {
+    for (const why of ["no queue", "friends", "accounts"] as const) {
+      const L = match(why === "no queue" ? { replay: false } : {});
+      if (why === "friends") L.core.record.auto = undefined;
+      if (why === "accounts") for (const id of ["p2", "p3", "p4"]) delete L.core.record.accounts![id];
+      await L.judgeNext();
+      const { fen, picks } = jobOf(L);
+      L.serve("refused");
+      expect(L.rechecks, why).toEqual([]);
+      expect(phase(L), why).toBe("reveal");
+      for (const m of picks) expect(L.last("p1", "reveal")!.expectedAfter[m]).toBeCloseTo(truth(fen, m), 9);
     }
   });
 
