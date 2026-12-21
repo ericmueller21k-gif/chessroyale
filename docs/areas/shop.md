@@ -182,11 +182,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   in the capture phase too. Its opener owns it: when that screen goes, so does the layer.
 - **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
   the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen". Back from Stripe's page (`/shop?paid=…`, PR 8) the shop opens with it showing how the payment went.
-- **The Champions tab** (Dec 21; [2026-12-21-champion-tab.md](../decisions/2026-12-21-champion-tab.md); `champion-tab/`, a chunk of its own): one random
-  champion in a random color (`SHOP.champion`, greyed until buying is built), "Show odds" (worked out from `CHAMPION_VOICES` and `CHROMAS`: `odds.ts`), and every
-  champion but the God King standing in his idle, one at a time doing a move. A new champion shows up from his rows alone. A tap opens his preview: his six moves
-  (`moves.ts`, put together from his battle animations and sounds) and "Swap colors". It shows once every picture is drawn; one loop (`figures.ts`) moves only the
-  figures on screen and rests under a window or on a hidden page. Test: `e2e/champion-tab.spec.ts`.
+- **The Champions tab** (Dec 21; [2026-12-21-champion-tab.md](../decisions/2026-12-21-champion-tab.md); `champion-tab/`, a chunk of its own): one random champion in a random color
+  (`SHOP.champion`, greyed until buying is built), "Show odds" (`odds.ts`, from `CHAMPION_VOICES` and `CHROMAS`), and every champion but the God King standing idle, one at a time doing a
+  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds) and "Swap colors". It shows once every
+  picture is drawn; one loop (`figures.ts`) moves only the figures on screen and rests under a window or on a hidden page. Test: `e2e/champion-tab.spec.ts`.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on
   the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crates and crate keys with coins." Then the **special
