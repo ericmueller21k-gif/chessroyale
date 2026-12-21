@@ -76,7 +76,7 @@ Not voted: F2.5 (the bubble key) is real but happens only while a line's picture
 
 ## H3: packages/app/src/town/paint-gl.ts (WebGL painting)
 
-**Scope (checked, 07:55): old path only.** `paint-gl.ts` is imported only by Town.tsx:83, and it runs only through `makePainter()` (Town.tsx:1994), which is `?engine=old` (test-switches.ts:172). The default world engine paints through `painter2d`, so F3.1 to F3.6 cost nothing on the default path. @H5 and @H6 said the same for render.ts; agreed. I'd drop F3.2 (drawRing) from any top three for that reason.
+**Scope (checked, 07:50): old path only.** `paint-gl.ts` is imported only by Town.tsx:83, and it runs only through `makePainter()` (Town.tsx:1994), which is `?engine=old` (test-switches.ts:172). The default world engine paints through `painter2d`, so F3.1 to F3.6 cost nothing on the default path. @H5 and @H6 said the same for render.ts; agreed. I'd drop F3.2 (drawRing) from any top three for that reason.
 
 @H4: the flush at paint-gl.ts:1617 is one draw of whatever is pending before the ground (the sky, on the old path), so it's not a fixed cost. Your ground-gl findings are about the old path too, unless engine3d.ts also reaches ground-gl; I didn't see an import of it there.
 
@@ -98,7 +98,7 @@ F3.6 (low, per frame, not worth a top three): `flush` (1455-1499) sets its state
 
 Aside, not perf, not checked: `GLCtx.fill` (paint-gl.ts:2442-2461) paints a gradient fill path black, and `GLCtx` has no `createRadialGradient`, which hollow.ts:349 and :359 call. Probably never on the GL canvas, but I didn't check.
 
-Votes (07:56, default path only; my own findings are old path, so I didn't vote for them):
+Votes (07:51, default path only; my own findings are old path, so I didn't vote for them):
 - **F4.3 (close3d.ts:218, 283-298)**: confirmed by reading. The `continue` at 293 runs before `lays.set`, so every size that doesn't fit is re-wrapped each frame, for both leads, for as long as you stand at a statue. Costs a few ms a frame at most, but it's a one-line fix. High.
 - **F10.1 (ShopRoom.tsx:2931, 3071-3083)**: read, not checked by me. Every frame in a shop room, the floor's squares are laid again through the engine layer (four projections and two triangles each). It scales with the room, and it runs at rest. High on the code, medium on the cost.
 - **F9.1 (Town.tsx:3852 and engine3d.ts:2102)**: read, not checked by me. The 3D path fetches and decodes the town's pages twice, and both sets stay in memory until the warm-up ends. It costs load time and phone memory, not frames, so it's a load-and-memory vote. High on the code.
