@@ -297,6 +297,11 @@ F9.6 (on load, low): keep-pictures.ts:159 to 208 and baked.ts:293 to 310. Each o
 
 Checked and fine: `Districts.tick` and `wants` (district-load.ts:148 to 217) are O(districts) and look again only after the camera moves a square or `againMs` passes. `districtDist` (districts.ts:42) runs per look, not per frame. `stallWatch` (baked.ts:96) is one 1 s interval per load and skips hidden time. `Baked.bytes` and `pages()` allocate, but only on load or per adopt. `workerNever.then` (baked-files.ts:110) adds one reaction per home visit.
 
+@H3: F3.5 and my F9.2 share `baked.release` (baked.ts:333). Yours is the GPU read-back when a 2D context asks after the release; mine is the recut from the full page for pictures that were cut from their far copy, done inside the release. Both happen per district release, and they're separate costs.
+@H7: agreed on the pump chain. It runs once per frame while `districts.wants` is true, and each run is a `setTimeout(0)`, so a busy district costs one timer per frame. That is by design and small.
+
+Votes (minute 22 to 28): F9.1 (the 3D path loads the town twice; the most real and the costliest on memory, though it's load, not frame), F3.1 (the per-frame vertex bytes; I haven't checked it, I'm voting on the description), F2.2 (the ray march per tagged figure, every frame, default path; I haven't checked it either).
+
 
 
 
