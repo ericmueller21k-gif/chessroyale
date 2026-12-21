@@ -40,27 +40,39 @@ export interface Cell {
   bot: BotName;
   rating: number;
   n: number;
+  /** The share of runs that reach Santa (his sight stops a walk and his fight starts), and its interval. */
   reached: number;
   ci: [number, number];
+  /** The share that beat him too (the run done), and its interval. */
+  beat: number;
+  beatCi: [number, number];
   ends: Record<RunStats["end"], number>;
+  /** Tokens held as Santa's fight starts (the runs that reach him). */
   left: [number, number];
   /** The share of runs reaching Santa with 3 tokens or fewer left. */
   tight: number;
+  /** Moves to Santa (the runs that reach him), and in all (every run). */
   moves: [number, number];
+  movesAll: number;
   lost: number;
+  /** Fights lost a run, by the fight's first minion (a pair's first; `RunStats.lostBy`). */
+  lostBy: Record<string, number>;
   side: number;
   deadEnds: number;
   /** Runs with a stuck roll (any), and stuck moves a run. */
   stuckRuns: number;
   stuckMoves: number;
   brokeMoves: number;
-  income: { start: number; presents: number; presentLoss: number; pickups: number; matches: number };
+  income: { start: number; presents: number; presentLoss: number; pickups: number; matches: number; gifts: number };
+  /** Tokens spent before the last stretch opened (Holly beaten), the runs that reach Santa. */
+  spentToLast: number;
   spent: Record<Piece, number>;
 }
 
 export function runCell(s: Scenario, bot: BotName, rating: number, n: number, seed0 = 1): Cell {
   return withKnobs(s.knobs, () => {
     const p = placeOf(s.maze);
+    // (The wall of ice stands, as for an account that hasn't broken it.)
     const moves = new Moves(p);
     const pockets = deadEnds(p);
     const runs: RunStats[] = [];
@@ -70,6 +82,9 @@ export function runCell(s: Scenario, bot: BotName, rating: number, n: number, se
     const ends = { goal: 0, fights: 0, tokens: 0, wander: 0 } as Record<RunStats["end"], number>;
     for (const r of runs) ends[r.end]++;
     for (const k of Object.keys(ends) as RunStats["end"][]) ends[k] /= n;
+    const beat = runs.filter((r) => r.end === "goal").length;
+    const lostBy: Record<string, number> = {};
+    for (const r of runs) for (const [k, v] of Object.entries(r.lostBy)) lostBy[k] = (lostBy[k] ?? 0) + v / n;
     return {
       scenario: s.id,
       bot,
@@ -77,17 +92,22 @@ export function runCell(s: Scenario, bot: BotName, rating: number, n: number, se
       n,
       reached: ok.length / n,
       ci: wilson(ok.length, n),
+      beat: beat / n,
+      beatCi: wilson(beat, n),
       ends,
       left: meanCi(ok.map((r) => r.left)),
       tight: ok.filter((r) => r.left <= 3).length / Math.max(1, ok.length),
-      moves: meanCi(runs.map((r) => r.moves)),
+      moves: meanCi(ok.map((r) => r.movesToSanta)),
+      movesAll: avg((r) => r.moves),
       lost: avg((r) => r.lost),
+      lostBy,
       side: avg((r) => r.side),
       deadEnds: avg((r) => r.deadEnds),
       stuckRuns: runs.filter((r) => r.stuckMoves > 0).length / n,
       stuckMoves: avg((r) => r.stuckMoves),
       brokeMoves: avg((r) => r.brokeMoves),
-      income: { start: avg((r) => r.start), presents: avg((r) => r.presents), presentLoss: avg((r) => r.presentLoss), pickups: avg((r) => r.pickups), matches: avg((r) => r.matches) },
+      income: { start: avg((r) => r.start), presents: avg((r) => r.presents), presentLoss: avg((r) => r.presentLoss), pickups: avg((r) => r.pickups), matches: avg((r) => r.matches), gifts: avg((r) => r.gifts) },
+      spentToLast: avg((r) => r.spentToLast, ok),
       spent: { pawn: avg((r) => r.spent.pawn), knight: avg((r) => r.spent.knight), bishop: avg((r) => r.spent.bishop), rook: avg((r) => r.spent.rook), queen: avg((r) => r.spent.queen), king: avg((r) => r.spent.king) },
     };
   });
