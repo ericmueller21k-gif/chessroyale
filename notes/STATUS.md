@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:50Z Dec 22
+- claude/silly-tips at 92508a81: (b) is built in the voice itself and read; one more push asked (his own teaching lines get plain words too, every line measured as a test, the
+  noise dropped where both don't fit). Then: PR, layout watch, and it merges after #1604 and #1606.
+
 ## 00:46Z Dec 22
 - #1605 (champion-shop) is at 9f0bf625: `no_trade` on champions is in; the capsule helper (session_01JuCWRrpXu9XCDQUn3tNfoD) was told to build on it.
 
