@@ -500,6 +500,7 @@ describe("one Origin check for every request that changes something (Dec 3)", ()
     ["POST", "/api/admin/friend-bots"],
     ["POST", "/api/admin/test-ladder"],
     ["POST", "/api/admin/test-ladder/reset"],
+    ["POST", "/api/admin/santa-unlock"],
     ["POST", "/api/admin/payments/refund"],
     ["POST", "/admin/fairplay/case/someone"],
     ["POST", "/admin/payments/account/someone"],
@@ -771,6 +772,9 @@ describe("every admin page and admin API refuses an admin's session older than A
     ["GET", "/api/admin/test-ladder", "json"],
     ["POST", "/api/admin/test-ladder", "json"],
     ["POST", "/api/admin/test-ladder/reset", "json"],
+    // (Santa unlocked for testing, Dec 21: as the test ladder's switch. Sent `{}`, a fresh admin's is answered 400.)
+    ["GET", "/api/admin/santa-unlock", "json"],
+    ["POST", "/api/admin/santa-unlock", "json"],
   ];
   const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
 
