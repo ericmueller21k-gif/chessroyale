@@ -107,7 +107,7 @@ const MADE: Record<ChampionCue, Made> = {
     make: (rate, len) => {
       const beats = [0, 0.117, 0.236, 0.354];
       const pip = squeak(rate, (t) => 1020 + 90 * Math.floor(t / 0.118), (t) => {
-        const a = t - beats.findLast((b) => t >= b)!;
+        const a = t - Math.max(...beats.filter((b) => t >= b));
         return a > 0.062 ? 0 : Math.sin((Math.PI * a) / 0.062) ** 0.7;
       }, 2);
       return finish(rate, len, mix(at(0.5, pip), ...beats.map((b) => at(0.65, hop(b, 95, 0)))));
