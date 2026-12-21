@@ -3,6 +3,8 @@
  * sash never vanishes on red cloth. A palette change only (sprite.ts `looks`), in two colorings the player swaps between, whichever
  * side they play: primary, and secondary (darker). Skin, eyes, beards, weapons' sparks and the board's effects stay the champion's own.
  *
+ * Stained Glass alone has a cloth of several colors, in panes: stained-glass.ts lays them.
+ *
  * Each color is shaded from one hex in OKLab (even steps of lightness to the eye); a color that turns muddy that way is hand-picked.
  */
 import { CHROMAS, type ChampionColors, type ChromaId } from "@chessroyale/core";
@@ -65,7 +67,12 @@ interface Mix {
   cloak?: string;
   cloth: readonly [Ramp, Ramp];
   wraps?: string;
+  /** Stained Glass: the cloth in panes of these five, and the lines between them. `[primary, secondary]`. (`cloth` is for what has no panes.) */
+  panes?: readonly [readonly Ramp[], readonly Ramp[]];
+  lead?: readonly [Ramp, Ramp];
 }
+const JEWELS = ["#0f9f5c", "#f2741a", "#8a3fd0", "#d01c3c", "#2158dc"].map((c) => ramp(c)); // emerald, amber, amethyst, ruby, sapphire
+const NIGHT = ["#0a5637", "#a0430f", "#4a2180", "#7a1128", "#17338a"].map((c) => ramp(c));
 const hexOf = Object.fromEntries(CHROMAS.map((c) => [c.id, c])) as Record<ChromaId, (typeof CHROMAS)[number]>;
 const two = (id: ChromaId): string => hexOf[id].hex2!;
 const MIXES: Readonly<Record<ChromaId, Mix>> = {
@@ -79,6 +86,14 @@ const MIXES: Readonly<Record<ChromaId, Mix>> = {
   oceanic: { trim: two("oceanic"), cloth: [ramp(hexOf.oceanic.hex, { lit: two("oceanic") }), ramp("#0a5263", { lit: two("oceanic") })] },
   pearl: { trim: ["#a583dc", two("pearl")], cloak: two("pearl"), cloth: [["#ffffff", hexOf.pearl.hex, two("pearl"), "#a898c8"], ["#a08799", "#6d5468", "#50394c", "#352533"]], wraps: "#c9b2ee" },
   inferno: { trim: ["#ff8420", "#c22a14"], cloth: [["#ff8a2c", "#3d2325", hexOf.inferno.hex, "#140b0d"], ["#a62c14", "#231416", "#170c0e", "#0c0607"]] },
+  royal: { trim: ["#f5bd3e", "#a9812e"], cloak: "#b3162f", cloth: [["#8b4bd6", hexOf.royal.hex, "#42147a", "#2a0b54"], ["#472668", "#26123f", "#190b2b", "#0f061c"]], wraps: "#c2243c" },
+  "stained-glass": {
+    trim: ["#f6c548", "#b9c3d6"],
+    cloak: "#4a1a5c",
+    cloth: [JEWELS[4]!, NIGHT[4]!],
+    panes: [JEWELS, NIGHT],
+    lead: [["#fff0b8", "#ffd766", "#e6b13c", "#b98427"], ["#e6ecf6", "#b9c3d6", "#8f9ab0", "#69748a"]],
+  },
 };
 
 function paintOf(id: ChromaId, colors: ChampionColors): ChromaPaint {
@@ -94,6 +109,26 @@ function paintOf(id: ChromaId, colors: ChampionColors): ChromaPaint {
 /** A chroma's look's name in a champion's `looks`. */
 export const chromaLook = (id: ChromaId, colors: ChampionColors): string => `${id}-${colors}`;
 
-/** Every chroma's two looks for a champion: `dress` says which of his palette's keys take which color. */
+/**
+ * Every chroma's two looks for a champion: `dress` says which of his palette's keys take which color. Stained Glass dresses him once more
+ * for each pane and for the lines, and keeps what changed, his cloth's keys, under the pane's number (stained-glass.ts).
+ */
 export const chromaLooks = (dress: (paint: ChromaPaint) => Readonly<Record<string, string>>): Record<string, Readonly<Record<string, string>>> =>
-  Object.fromEntries(CHROMAS.flatMap(({ id }) => (["primary", "secondary"] as const).map((colors) => [chromaLook(id, colors), dress(paintOf(id, colors))])));
+  Object.fromEntries(
+    CHROMAS.flatMap(({ id }) =>
+      (["primary", "secondary"] as const).map((colors, i) => {
+        const paint = paintOf(id, colors);
+        const look = { ...dress(paint) };
+        const { panes, lead } = MIXES[id];
+        if (panes && lead) {
+          const none = dress({ ...paint, cloth: ["", "", "", ""] });
+          const cloth = Object.keys(none).filter((k) => none[k] === "");
+          [...panes[i]!, lead[i]!].forEach((ramp, p) => {
+            const glass = dress({ ...paint, cloth: ramp });
+            for (const k of cloth) look[`${k}${p}`] = glass[k]!;
+          });
+        }
+        return [chromaLook(id, colors), look];
+      }),
+    ),
+  );
