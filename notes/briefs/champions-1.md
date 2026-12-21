@@ -8,6 +8,15 @@ in theory, we can test it by literally just swapping the bare minimum, can keep 
 sprite. And then we can adjust the sounds and maybe lines. The code should be done in a way where we should be able to seamlessly add new
 guys, if it's not already built like that"
 
+**Eric, Dec 21 (on the plan): "Yes we essentially want for now then to be able to be swapped out with essentially no chance it breaks
+anything".** So, above all:
+- With the God King on (everyone's default), the game is **pixel- and timing-identical** to main: a test that draws every God King anim
+  frame through the new path and compares it with main's drawing (same pixels), and every existing god-king/boss spec passes unchanged.
+  No check edited.
+- A champion can't break a battle: the contract test (above) gates it, and a champion that fails to load or draw falls back to the God
+  King silently, never a blank dock or a thrown error.
+- The swap touches only what's drawn: no rules, timings, protocol, server, stored data or sizes change. Keep the diff as small as that allows.
+
 Director's calls (record them in one decision note, docs/decisions/2026-12-21-champions.md):
 - **Name:** they're **Champions** (the area page already calls him "the crowd's champion"). The God King is the default champion, free,
   always owned. Only the figure changes: his name in menus/banners, lines, sounds, powers, menu, crowns and timings stay the God King's for
