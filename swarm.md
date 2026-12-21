@@ -344,8 +344,72 @@ Fix idea: key the picture by its size and the tail's offset only, and place it w
 not 1/8 of a pixel). The shape then stays put while it moves, and `made` changes only when the words, size or DPR change. If the eighth
 of a pixel matters for the text's look, keep it for the text only (the pen already caches each line's words, pen.ts:1635-1660).
 
-Votes: (later)
+**F10.4 — ShopRoom.tsx:2109-2145 (`signWords`, a shop sign's words, e.g. Boingo's price sign). Per frame, per sign.** Every frame
+for every sign piece on screen: `g.font = ...` (2117, a template string and a font parse), then `g.measureText(t)` per line (2123,
+and 2140 for the body lines). The pen's `measureText` (pen.ts:1630) is a real 2D text measure on its own canvas, not cached, so each
+line is shaped again every frame. The pen's `fillText` then builds a key string with two `toFixed` calls per line per frame (pen.ts
+~1640) to find its cached picture. Per frame; the width only depends on the font and the words, so it could be cached by
+`${size}|${text}`. Cost: small (one to three lines per sign, a sign or two in a room). Confidence: high on the per-frame call; low-medium on impact.
+Fix idea: keep each sign's measured widths in a small Map keyed by its font and words, or compute the scale when the view's size changes.
 
+**F10.5 — challenge.ts:2098-2135 (`introAt`) and 2035-2060 (`darkAt`), called from ShopRoom.tsx:1114 (`stepIntro`). Per frame, for the whole
+time a challenge is on its marks.** `stepIntro` runs every frame from the moment both players are on their marks until the battle takes
+the screen: `introAt` is recomputed each frame and `introDone` only fires `onDone` (ShopRoom.tsx:1135). Per call: `beats.find` (2099),
+`hopStart` -> `stepAt` -> another `find`, a 13-field `base` object (2101), and for Hollow the `darkAt` path re-derives constants that
+depend only on the intro: `drainAt(feel)` (challenge.ts:1254, four `.map` arrays, every call), `sum(a.gutter)`, `sum(a.tree)`, `sum(M.settle)`,
+`d.lanterns.map(...)` with a closure and an object per lantern (2041), `d.strand.filter` (2050), `d.lanterns.reduce` and several
+`frameAt` scans. Per frame: a few dozen small allocations and constant recomputation, while the intro plays. Confidence: high on the
+per-frame work (certain from the code), low on impact (tens of microseconds, GC churn at most).
+Fix idea: compute `drainAt(feel)`, the sums and the beat times once when the intro is loaded (they depend only on the art and the feel),
+and let `introAt` read them. Stop calling `stepIntro`'s `introAt` once the intro's last beat has passed (it still matters for the battle's
+lines and cues, so keep only the cue and attack parts).
+
+**F10.6 — ShopRoom.tsx:2620-2690 (`castOver`, `drawCast`). Per frame, for intros as data (`ca`: Timber, Smudgy, Big Boy and the rest of
+the `intros/` files).** `castNow()` runs up to three times a frame (`draw`'s `castOver()` at ~3133, `drawCast(true)`, `drawCast(false)`).
+`castOver` calls `Object.entries(ca.data.props).some(...)` every time (2622). `drawCast` calls `Object.entries(ca.data.props)` (2641),
+builds `atTable` as a new object (2639), and for each prop with `at` maps a new array with `placeOf` (2679). All per frame. Confidence high
+(the allocations are certain); impact low (a few props per room, a few hundred bytes a frame). Fix idea: read the props' list and their
+`at` places once at load (they are fixed by the intro's data), and keep one `atTable` per room.
+
+**F10.7 — intro.ts:791-870 (`paintTable`, the intro's own table and board). Per frame while the table is up in an intro (the walk-in's
+table and the boss's board on the table, `drawCast` and `drawCenter`).** Per call: 81 `proj()` checks for the grid (809), a `quad` closure
+(813), three quads, then the 64 squares as two path fills of 32 polygons each (830-850: `beginPath`, `moveTo`/`lineTo` x 4, `fill`). The
+pen's `fill` on a path it doesn't keep (`subs`) runs `triangulate(sub.pts)` again for every sub every time (pen.ts:1451-1470), so the
+board is triangulated 64 times a frame. Per frame. Confidence: high on the per-frame work and the triangulation; medium on impact (it's a
+fixed cost for the length of the intro, which may matter on a phone; please measure with `?report` before we spend on it). The same
+per-frame shape is in ShopRoom's `drawFlat` for animated plans (ShopRoom.tsx:2806-2810: an animated plan such as Puddles' pond runs
+`flat()` over its own squares every frame, the same as F10.1 for the floor).
+Fix idea: draw the board's squares as one picture per (layout, palette, view zoom) and keep it while the view rests (the same key as
+`keepBack`), and pass the squares to the pen as kept paths (`pen` already has `kept` paths: its triangles are worked out once).
+
+**F10.8 — low, all per frame.** (a) ShopRoom.tsx:2939-2943 (`drawPanels`, store rooms: `drawBack2d` runs it every frame, 2894/2906):
+loops over every piece in `ups` and projects it (`upTop`) to find the ceiling's top, each frame, though it only changes with the view.
+(b) ShopRoom.tsx:3198 and 3265: the square's key string (`h.c` and `h.r` joined with a comma) built twice a frame (the end of `draw` and at the top of `stepCards`);
+a string each, for the same square. (c) ShopRoom.tsx:3150-3151: `Object.assign(fxd, {...})` makes a literal each frame, and
+`roomFx.figures?.(now) ?? []` makes a fresh empty array each frame when a scene has no figures. (d) ShopRoom.tsx:1835: `cued.forEach`
+makes a closure per frame in `stepSounds` (only for rooms with cued sounds). Each is a few bytes of garbage, no layout or GPU work.
+Fix idea for (a): cache the ceiling's top with the view's key (`bgNow`) and recompute it only when the view moves.
+
+**F10.9 — low, per event, once per door: ShopRoom.tsx:2179-2190 (`onDoorPx`).** The first pointer move or tap over a door's picture reads
+the whole picture back with `getImageData` (2185) and keeps it in `doorPx`. A readback from an accelerated canvas stalls the thread
+until the GPU is done; it happens once per door per page, so it is one hitch on the first hover or tap, not a per-frame cost. Fix: read
+the mask at load, with the picture (the room's frames already load then).
+
+**Checked, fine (so nobody "fixes" these):**
+- `placeCard` (ShopRoom.tsx:3284-3330): the layout reads (`offsetWidth`, `getBoundingClientRect`) happen once while the card is open
+  (`cardW` is NaN until read); the per-frame part only writes `transform` and `--ax` when they change.
+- The room's loop halts while hidden or while a crate opens (`run`, `halt`, `visibilitychange`, `onOpeningUp`), and every listener it adds
+  is removed in `stop()` (ShopRoom.tsx:3879-3890). `ro.disconnect()` too.
+- The 2D back's counters (`drawCounter`) and tags (`tag`, cached by kind, text and DPR), glows (`glow`, `tint` cached by color) and bubble
+  wraps (`wrapped`) are kept; the only per-frame part is the draw call.
+- `keysWalk` / `keys.start` (arrows.ts:160-190): work only while a key is held and the walker is still; `anyHeld` is three lookups.
+- `testSwitchesAllowed` (test-switches.ts:15) is cheap (`account()` returns the module's state); the test hooks run only with the switches on.
+- intro.ts `toCanvas`, `trimmed`, `litFrames`, `emisFrames` and the art loaders run once per intro on load (under the loading card
+  via `load-slice.ts`), not in a frame. `startDark` (Hollow) is one CSS element that fades by opacity: nothing per frame.
+- ShopRoom's Preact state (`card`, `busy`, `got`, `passTo`) is set on change only (`setCard` returns early when nothing changed); the
+  component doesn't re-render per frame.
+
+Votes: (later)
 
 
 
