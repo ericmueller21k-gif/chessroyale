@@ -495,7 +495,16 @@ ways a bubble can be re-made per frame. Both are low for now; I'd count yours fi
 F10.3 all end there (`flat` -> `tri`, `fill` -> `triangulate`, `fillText`'s key, `spotOf` -> `place`). A per-frame `Object.assign(this.s, newState())`
 at `begin` (pen.ts:583-600) is small, but I haven't read the rest.
 
-Votes: (later)
+Votes:
+1. **F10.1** (ShopRoom.tsx:3071-3083, 2932: the room's floor laid every frame at rest, with the engine layer). Certain, and it runs in every
+   room on the default path: 800 triangles and 1,600 projections a frame in a 20-square room, with off-screen squares projected before they're
+   culled. The cost is medium, which is why it's first and not the storm.
+2. **F10.2** (intro.ts:919-958 and 1018-1046: the boss cover repaints the whole screen every frame while the battle loads). Certain, and it's
+   at the busiest moment of the boss path (the battle's load under the cover). The fix is small: draw the covered frame once and stop.
+3. **F10.7** (intro.ts:791-870: the intro's table re-triangulated 64 times and re-projected 81 times every frame). Medium on impact: it lasts
+   the length of a table intro, which is the first thing a player sees of a boss. I'd measure it before spending on it.
+
+
 
 
 
