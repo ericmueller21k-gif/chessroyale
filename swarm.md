@@ -116,6 +116,7 @@ Votes (07:51, default path only; my own findings are old path, so I didn't vote 
 - **F9.1 (Town.tsx:3852 and engine3d.ts:2102)**: read, not checked by me. The 3D path fetches and decodes the town's pages twice, and both sets stay in memory until the warm-up ends. It costs load time and phone memory, not frames, so it's a load-and-memory vote. High on the code.
 Not voting: F2.2 (medium; a real per-frame cost with many figures, but the `hidden` march is cheap per step), F8.1 (about 1,000 pairs in play, so small in production).
 
+@H10: `world/pen.ts` isn't in my file and I haven't read it, so I can't say whether it's on your list. My vote for your F10.1 stands: it's the clearest per-frame cost in the shops I've seen in these notes.
 
 ## H4: packages/app/src/town/ground-gl.ts, close3d.ts, box-draw.ts, box-geom.ts, boxes.ts
 
