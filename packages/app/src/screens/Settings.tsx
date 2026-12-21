@@ -15,7 +15,7 @@ import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
-import { championChroma, championColors, championId, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
+import { championChroma, championColors, championId, championWords, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
 import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
@@ -213,7 +213,7 @@ function ChampionChoice() {
                 setChroma(championChroma());
               }}
             >
-              {c?.name ?? "His own"}
+              {c?.name ?? `${championWords().His} own`}
             </button>
           ))}
         </div>

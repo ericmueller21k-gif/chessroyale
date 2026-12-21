@@ -8,7 +8,7 @@ import { account } from "../account.ts";
 import { aloneFrame, bossAlone, bossTeam, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
-import { championName } from "../champion-on.ts";
+import { championName, championWords } from "../champion-on.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
@@ -853,7 +853,7 @@ const GodKingUnit = memo(function GodKingUnit({
           playKing("kingCant");
           setNopeAt(Date.now());
         }}
-        aria-label={ready ? `${championName()}: tap to summon him` : spent ? `${championName()}: no charges left` : championName()}
+        aria-label={ready ? `${championName()}: tap to summon ${championWords().him}` : spent ? `${championName()}: no charges left` : championName()}
       >
         <GodKingSprite
           side={side}

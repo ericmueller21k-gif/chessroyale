@@ -3,7 +3,7 @@
  * every screen, so "top" and "bottom" name them.
  */
 
-import { championName } from "./champion-on.ts";
+import { championName, championWords } from "./champion-on.ts";
 
 const BOARD_WORD = ["top", "bottom"] as const;
 
@@ -27,9 +27,13 @@ export const TWO_BOARD_LINES = {
   bothThinking: "Both bosses are thinking…",
   oneThinking: (name: string) => `${name} is thinking…`,
   starting: "The boards are getting ready…",
-  /** The God King's board pick, while the boards he can act on glow (short enough for a 360 px phone's dock beside the clock). */
-  pickMove: "Tap the board he plays on.",
-  pickStrike: "Tap the board he strikes.",
+  /** The champion's board pick, while the boards he or she can act on glow (short enough for a 360 px phone's dock beside the clock). */
+  get pickMove() {
+    return `Tap the board ${championWords().he} plays on.`;
+  },
+  get pickStrike() {
+    return `Tap the board ${championWords().he} strikes.`;
+  },
   /** A board where he plays, or takes your move back. */
   kingPlays: (san: string) => `The ${championName()} plays ${san}.`,
   kingSaves: () => `The ${championName()} took your move back.`,

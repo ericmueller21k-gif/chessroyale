@@ -27,7 +27,7 @@ async function intoBattle(page: Page) {
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
-for (const [champion, name, chroma] of [["storm-wizard", "God King", ""], ["ninja", "Ninja", "pearl"]] as const)
+for (const [champion, name, chroma, them] of [["storm-wizard", "God King", "", "him"], ["ninja", "Ninja", "pearl", "him"], ["god-queen", "God Queen", "inferno", "her"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -49,6 +49,7 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await settled(page);
   const box = (await king.boundingBox())!;
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - his[k]), k).toBeLessThan(1);
+  await expect(page.locator(".boss-dock .gk-unit-btn")).toHaveAttribute("aria-label", `${name}: tap to summon ${them}`);
   await page.evaluate(() => (window as any).match.callKing(true));
   await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".king-cut .kc-label")).toHaveText(name);
