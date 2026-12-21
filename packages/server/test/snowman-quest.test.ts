@@ -224,7 +224,7 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
       newLobbyRecord("SNOWY", now, overrides, refereedParty(SNOWMAN, "u0", "pass0", now)),
       {
         now: () => now,
-        send: (id, msg) => void (id === "p1" && inbox.push(msg)),
+        send: (id, msg) => void (id === "p1" && inbox.push({ ...msg, now } as ServerMessage)),
         phase2Search: (req: Phase2SearchRequest) => void (searches.push(req), asked.push(req)),
         warmEngine: () => {},
         phase2NoResult: () => {},

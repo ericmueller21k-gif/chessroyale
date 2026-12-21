@@ -1162,7 +1162,6 @@
         "packages/app/src/dungeon/holiday/SnowmanPowers.tsx",
         "packages/app/src/dungeon/holiday/snowman-net.ts",
         "packages/chess/src/bosses/snowman.ts",
-        "packages/core/src/snowman-quest.ts",
         "scripts/bake-dungeon-snowman.ts"
       ],
       "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
