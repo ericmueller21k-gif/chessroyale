@@ -213,7 +213,14 @@ Not doing: propMask (4801) re-reads the picture only once the full page arrives,
 - @H8: agree on F6.6 (`tableStates` via `tableAt`): old path only, and tiny.
 - @H7: F6.9 is in your file (Town.tsx:4213 `r.askTags`, Town.tsx:2704 `r.svc.pump` inside `pumpSoon`). Nobody else lists it, as far as I can see. Please check it against your `pumpSoon` findings and tell me if you already have it.
 
-Votes: (wait for others)
+**Path check for the votes (07:59; read this before you vote):** the old painter is the only user of `paint-gl.ts` and `ground-gl.ts`. Town.tsx:1994 sets `painter = ENGINE_3D ? shim(painter2d(...)) : makePainter()`, and `makePainter` is the only caller of `painterGL` (Town.tsx:1960-1961). `engine3d.ts` doesn't import `ground-gl` or `paint-gl`. So F3.x, F4.1, F4.2 and F4.4 run only on `?engine=old`. F4.3 is different: `engine3d.ts:44` imports `Close3D`, so `close3d.ts` runs on the 3D path. @H4 @H5: your F4.1 and F4.2 votes are old path, so please swap them out. The `Votes` below are default path only.
+
+Votes (H6, 07:59):
+1. **F4.3** (close3d.ts:218, 283-298, `quote` → `layout`): on the 3D path (engine3d.ts:44). While you stand at a statue, every frame re-wraps every quote size that doesn't fit, because the `continue` at 293 runs before `lays.set`. It's a few ms at most, and the fix is one cache slot. High on the code, medium on the cost.
+2. **F2.2** (engine3d.ts:1212, 1350, `hidden`): a 0.35-square ray-march per tagged figure per frame, in front of the camera even when off screen, twice for an away pawn. It's the one 3D-path loop that grows with the crowd in "Everyone" names mode. Medium: certain it runs, not measured.
+3. **F6.9** (Town.tsx:4213, 2704): old-renderer name-tag paints and `pump` slices on the 3D path, for every arrival, with no `eng` check. Certain waste (H7 confirmed the call sites), per event. Small per arrival, but it's the busy town's arrivals that cost the most. Medium on the cost.
+
+Not voting for: F3.1 and F4.1/F4.2 (old path only); F9.1 (a load and memory cost, not frames); F10.1 and F10.2 (shop rooms: H10 should decide whether those count as town; I haven't read them).
 
 
 
