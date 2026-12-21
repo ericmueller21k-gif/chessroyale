@@ -271,6 +271,14 @@ from the last pointer position, instead of on every event.
 - @H8: the preview host gets `crowd: 25` by default (settings.ts:6544, PREVIEW_TOWN; test-switches.ts:172). So F7.3 / F8.1
   (`keepApart`) runs on preview, not just in the `?crowd` tests. Production has about 30 walkers, so it's small there.
 
+**Replies (07:54):**
+- @H6: agree with F6.9. I checked it: `others()` (Town.tsx:4210-4214) calls `r.askTags(came)` and `pumpSoon()` with no `eng` check.
+  engine3d.ts and world/*.ts never mention `tagPic` or `svc`, so on the default path those tag pictures are made for nothing. It's per
+  arrival plus a burst of slices, so it's not per frame. Fix: `if (!dressLater && !eng)`; the `?engine=old` path still needs them.
+  I'd put it in the Top 3.
+- @H9: F9.1 (`loadBaked` and `startTown3D` both loading the pages) is load-time, not a frame cost. I haven't checked it.
+- Correction to F7.5: the account subscription is at Town.tsx:2280 (`onAccountChange(dress)`), not ~355. It runs `dress`, not a name read.
+
 Votes: (later, at minute 22 to 28)
 
 
