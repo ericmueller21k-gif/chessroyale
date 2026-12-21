@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
-import { loadRun, newRun, runFrom, saveRun, type Run } from "../src/dungeon-tokens/state.ts";
+import { loadRun, newRun, runFrom, saveRun, wallAs, type Run } from "../src/dungeon-tokens/state.ts";
 import { DUNGEON_LIMITS, DUNGEON_SCHEMA, dungeonRun, dungeonRunOf, saveDungeonRun } from "../../server/src/dungeon.ts";
 import { memoryDb } from "../../server/test/memory-db.ts";
 import { Checkpoints, SENT_KEPT, dungeonSave, forServer, readKept, stampDevice, stamped, weigh, yours, type Kept, type Stamped } from "../src/dungeon-tokens/server-save.ts";
+import * as thisPage from "../src/dungeon-tokens/server-save.ts";
 
 /** Who's playing, for the sender's own checks (server-save.ts): the account's id (null: none known), and a guest where sign-in is set up. */
 const who = vi.hoisted(() => ({ id: "ann" as string | null, limited: false }));
@@ -52,7 +53,7 @@ describe("which copy is taken as you come in (weigh)", () => {
     expect(weigh(kept(), true, server(150))).toBe("take");
     expect(weigh(kept({ base: null }), true, server(50))).toBe("take");
   });
-  it("no run of yours here (none, another account's or a guest's) takes the server's; so does a run kept before the records", () => {
+  it("no run of yours here (none, another account's, a guest's, or one with no record) takes the server's", () => {
     expect(weigh(null, false, server(5))).toBe("take");
     expect(weigh(kept({ user: "ben" }), false, server(5))).toBe("take");
     expect(weigh(null, true, server(5))).toBe("take");
@@ -167,21 +168,31 @@ describe("the checkpoints' sender (Checkpoints)", () => {
     ]);
   });
 
-  it("leaving sends at once, whatever is on its way, and drops a run waiting; once is enough", async () => {
+  it("leaving sends at once when nothing is on its way, else right after its answer, never two at once; it drops a run waiting, and once is enough (delta review, nit 1)", async () => {
     const s = server();
     const c = opened(s.send);
-    c.save(at(r, 1));
-    await tick();
+    // (Nothing on its way: its request starts before leave returns, as a page closing runs nothing after.)
+    c.leave(at(r, 1));
+    expect(s.sent).toEqual([{ savedAt: 1, leaving: true }]);
+    await s.answer();
     c.save(at(r, 2));
-    c.leave(at(r, 3));
-    c.leave(at(r, 3));
+    await tick();
+    c.save(at(r, 3));
+    c.leave(at(r, 4));
+    c.leave(at(r, 4));
+    expect(s.sent.map((x) => x.savedAt)).toEqual([1, 2]);
+    expect(s.open()).toBe(1);
+    await s.answer();
     expect(s.sent).toEqual([
-      { savedAt: 1, leaving: false },
-      { savedAt: 3, leaving: true },
+      { savedAt: 1, leaving: true },
+      { savedAt: 2, leaving: false },
+      { savedAt: 4, leaving: true },
     ]);
+    expect(s.open()).toBe(1);
     await s.answer();
-    await s.answer();
-    expect(s.sent).toHaveLength(2);
+    c.leave(at(r, 4));
+    await tick();
+    expect(s.sent).toHaveLength(3);
   });
 
   it("a send that throws is quiet", async () => {
@@ -195,9 +206,11 @@ describe("the checkpoints' sender (Checkpoints)", () => {
 });
 
 describe("this device's run and its record", () => {
-  it("a run is yours when you played it here, or it was kept before the records; another account's or a guest's isn't (S2)", () => {
+  it("a run is yours when you played it here; another account's, a guest's, or one with no record isn't (S2; delta review, nit 3)", () => {
     expect(yours(P, "ann")).toBe(false);
     saveRun(P, newRun(P));
+    expect(yours(P, "ann")).toBe(false);
+    stampDevice(P, "ann");
     expect(yours(P, "ann")).toBe(true);
     stampDevice(P, "ben");
     expect([yours(P, "ann"), yours(P, "ben")]).toEqual([false, true]);
@@ -215,8 +228,12 @@ describe("this device's run and its record", () => {
     // (A page loaded again: the module starts over, its own latest stamp forgotten.)
     vi.resetModules();
     const again = await import("../src/dungeon-tokens/server-save.ts");
-    expect(again.stampDevice(P, "ann")).toBe(ahead + 1);
-    expect(again.readKept(P)).toMatchObject({ user: "ann", t: ahead + 1, base: ahead });
+    // (Above it by a step of up to a second, drawn at random: delta review, nit 2.)
+    const t = again.stampDevice(P, "ann");
+    expect(t).toBeGreaterThan(ahead);
+    expect(t).toBeLessThanOrEqual(ahead + 1000);
+    expect(again.readKept(P)).toMatchObject({ user: "ann", t, base: ahead });
+    expect(again.stampDevice(P, "ann")).toBeGreaterThan(t);
   });
 
   it("with no storage, the record is kept for this page, so the run is still sent (nit 7)", async () => {
@@ -305,6 +322,9 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     for (const q of DUNGEON_SCHEMA) await sql.run(q);
     const posts: { user: string; savedAt: number; base: number[] }[] = [];
     let offline = false;
+    /** While on, a save's answer waits (the server has saved it) until `answers` lets it go: answers in any order. */
+    let holding = false;
+    const answers: (() => void)[] = [];
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
       if (offline) throw new TypeError("offline");
       const user = who.id!;
@@ -312,16 +332,27 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
       const body = JSON.parse(String(init!.body)) as { savedAt: number; base: number[] };
       posts.push({ user, savedAt: body.savedAt, base: body.base });
       const a = await saveDungeonRun(sql, user, body);
+      if (holding) await new Promise<void>((go) => answers.push(go));
       return Response.json(a.body, { status: a.status });
     });
-    return { posts, held: () => dungeonRun(sql, who.id!, HOLIDAY_MAZE.id), offline: (v: boolean) => void (offline = v) };
+    return {
+      posts,
+      held: () => dungeonRun(sql, who.id!, HOLIDAY_MAZE.id),
+      offline: (v: boolean) => void (offline = v),
+      hold: (v: boolean) => void (holding = v),
+      answers,
+      /** A copy saved from another device (a run, its stamp, the copies it grew from). */
+      put: (run: Run, savedAt: number, base: number[] = []) => saveDungeonRun(sql, who.id!, { dungeon: HOLIDAY_MAZE.id, run: forServer(run), savedAt, base }),
+    };
   }
   /**
    * The maze opened on this device, as the screen does it (DungeonTokens.tsx): its run when it's yours, else a new one; the server asked,
    * and its copy taken unless you've played already (`played`: moved before the answer, the wait run out). A move stamps the run, and
-   * `checkpoint` and `leave` send it as the screen's do.
+   * `checkpoint` and `leave` send it as the screen's do. `wall`: the account's wall of ice as the host learns it, before the answer:
+   * the run follows it as the screen's `follow` does. `page`: the sender's module as a page has it (another device's: its own).
    */
-  async function visit(played?: Run) {
+  async function visit(played?: Run, wall?: boolean, page: typeof thisPage = thisPage) {
+    const { dungeonSave, stampDevice, yours } = page;
     const me = who.id;
     const mine = yours(P, me);
     const save = dungeonSave(P, me);
@@ -331,6 +362,10 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
       saveRun(P, r);
       stampDevice(P, me);
     };
+    if (wall !== undefined && wallAs(run, wall) !== run) {
+      run = wallAs(run, wall);
+      save.followed(run);
+    }
     if (played) move(played);
     const server = await save.fetch();
     const how = save.arrive(server, mine);
@@ -436,6 +471,100 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     who.id = "ben";
     const back = await visit();
     expect([back.how, back.run().beaten]).toEqual(["keep", ["jingle"]]);
+  });
+
+  it("delta review S1: following the account's wall over another account's run on a shared tablet writes nothing; its player's deep run stays theirs", async () => {
+    const c = await cloud();
+    who.id = "ben";
+    const ben = await visit();
+    ben.move(deep);
+    ben.leave();
+    await settle();
+    // (Cara signs in on the tablet; her account has broken the wall of ice. The maze starts her a new run (the tablet's isn't hers), which
+    // follows her wall; her ask fails, so nothing of hers is taken or written.)
+    who.id = "cara";
+    c.offline(true);
+    const cara = await visit(undefined, true);
+    expect([cara.how, cara.run().beaten, cara.run().wallDown]).toEqual(["none", [], true]);
+    cara.leave();
+    await settle();
+    c.offline(false);
+    // Ben comes back: his deep run on the tablet, and still on the server after his next move.
+    who.id = "ben";
+    const back = await visit();
+    expect([back.how, back.run().beaten, !!back.run().wallDown]).toEqual(["keep", deep.beaten, false]);
+    back.move({ ...back.run(), at: { c: 10, r: 2 } });
+    back.leave();
+    await settle();
+    expect((await c.held()).run).toMatchObject({ beaten: deep.beaten, at: { c: 10, r: 2 } });
+    // (Her own run, once she plays: the wall followed is written with it, and the next follow over it is kept.)
+    who.id = "cara";
+    const again = await visit(undefined, true);
+    again.move({ ...again.run(), at: { c: 10, r: 2 } });
+    expect(loadRun(P).wallDown).toBe(true);
+  });
+
+  it("delta review nit 1: an answer that comes late never lowers the copy agreed on, so the next save still names the server's", async () => {
+    const c = await cloud();
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    a.checkpoint();
+    await settle();
+    // (Leaving for a fight: its answer is slow. Back from it, the next visit's save lands and is answered first.)
+    a.move({ ...a.run(), at: { c: 10, r: 2 } });
+    c.hold(true);
+    a.leave();
+    await settle();
+    const b = await visit();
+    expect(b.how).toBe("keep");
+    b.move({ ...b.run(), beaten: ["jingle", "tinsel"] });
+    b.checkpoint();
+    await settle();
+    c.hold(false);
+    c.answers[1]!();
+    await settle();
+    c.answers[0]!();
+    await settle();
+    b.move({ ...b.run(), beaten: ["jingle", "tinsel", "sprout"] });
+    b.leave();
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel", "sprout"]);
+  });
+
+  it("delta review nit 2: two devices playing on from a copy stamped ahead of their clocks; the one refused for a stamp the server holds from the other takes that copy next", async () => {
+    const c = await cloud();
+    const phone = device();
+    const tablet = device();
+    // (Each device's page: its own latest stamp.)
+    vi.resetModules();
+    const onPhone = await import("../src/dungeon-tokens/server-save.ts");
+    vi.resetModules();
+    const onTablet = await import("../src/dungeon-tokens/server-save.ts");
+    // (A copy saved by a device whose clock runs an hour ahead. Both devices take it; the steps drawn alike, so they stamp alike.)
+    const ahead = Date.now() + 3_600_000;
+    await c.put({ ...newRun(P), beaten: ["jingle"] }, ahead);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    on(phone);
+    const a = await visit(undefined, undefined, onPhone);
+    on(tablet);
+    const b = await visit(undefined, undefined, onTablet);
+    expect([a.how, b.how]).toEqual(["take", "take"]);
+    on(phone);
+    a.move({ ...a.run(), beaten: ["jingle", "tinsel"] });
+    a.leave();
+    await settle();
+    on(tablet);
+    b.move({ ...b.run(), at: { c: 10, r: 2 } });
+    expect(c.posts.map((x) => x.savedAt)).toEqual([ahead + 1]);
+    b.checkpoint();
+    await settle();
+    expect(c.posts.map((x) => x.savedAt)).toEqual([ahead + 1, ahead + 1]);
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel"]);
+    // (Refused: named again, so its next visit doesn't keep the phone's copy as its own, and its next save can't replace it.)
+    expect(onTablet.readKept(P)?.t).not.toBe(ahead + 1);
+    const b2 = await visit(undefined, undefined, onTablet);
+    expect([b2.how, b2.run().beaten]).toEqual(["take", ["jingle", "tinsel"]]);
+    vi.restoreAllMocks();
   });
 
   it("S2: a guest's run where sign-in is set up is never sent, nor carried into the account that signs in", async () => {

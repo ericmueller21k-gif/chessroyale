@@ -131,6 +131,11 @@ function prizeLine(p: Prize): string {
   return "You found the golden present!";
 }
 
+/**
+ * The line when the server holds a run saved on another device that this one can't take, because you've played since you came in (the
+ * answer came after the wait): nothing goes up from here this visit (#1522's delta review, S2). The next visit takes it.
+ */
+const SAVED_ELSEWHERE = "Your run was saved on another device. Leave the dungeon and come back to pick it up.";
 /** The line when you pick up a piece on a tile (Dec 19). */
 const gotLine = (p: PickupPiece) => `You picked up a ${PLURAL[p]} token, and the ${PLURAL[p]} is lit for your next move.`;
 /** The roll's explanation, shown in the line until your first move on this device (Dec 19). */
@@ -191,11 +196,12 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   };
   /**
    * The run following the server's word for the account (the wall of ice), kept here but not played: neither stamped nor counted as played,
-   * so it never goes up as a newer copy, nor stops the server's copy being taken (server-save.ts `stamped`).
+   * so it never goes up as a newer copy, nor stops the server's copy being taken (server-save.ts `stamped`). Written on the device only
+   * over a run of yours (`followed`): over another account's, it would go up into theirs as they came back (#1522's delta review, S1).
    */
   const follow = (r: Run) => {
     runRef.current = r;
-    saveRun(P, r);
+    sync.current!.followed(r);
     setRunState(r);
   };
   /** A checkpoint: the run goes to the server (never on a move: server-save.ts). */
@@ -246,16 +252,23 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
    * first frame is drawn (Eric, Dec 19: "never have random shit flashing between screens"). Null: no cover.
    */
   const [cover, setCover] = useState<"on" | "out" | null>(() => (result && run.fight ? "on" : null));
+  /**
+   * Waiting for the server's answer as you come in (#1522's review, S1): the tokens, Start over and a waiting fight's restart stay greyed
+   * in place until it answers, or for `DUNGEON_TOKENS.saveWaitMs` at most, so nothing is played on a run the account's saved one would
+   * have replaced. A fight's result waits for it too, under the cover (the settle below).
+   */
+  const [asking, setAsking] = useState(sync.current.asks);
   useEffect(() => {
-    if (!drawn || cover !== "on") return;
+    if (!drawn || asking || cover !== "on") return;
     setCover("out");
     const t = setTimeout(() => setCover(null), DUNGEON_TOKENS.coverOutMs);
     return () => clearTimeout(t);
-  }, [drawn]);
-  // (A fight waiting as the maze opens with no result for it (the page loaded again meanwhile): it starts again once the maze is drawn.)
+  }, [drawn, asking]);
+  // (A fight waiting as the maze opens with no result for it (the page loaded again meanwhile): it starts again once the maze is drawn
+  // and the server has answered.)
   useEffect(() => {
-    if (drawn && stageRef.current === "fight" && !anim.current) fight();
-  }, [drawn]);
+    if (drawn && !asking && stageRef.current === "fight" && !anim.current) fight();
+  }, [drawn, asking]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
   const minimap = useRef<Minimap | null>(null);
@@ -370,7 +383,18 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     toFight.current = false;
     setNote(say);
   };
+  const resultRef = useRef(result);
+  resultRef.current = result;
+  /**
+   * Settles the fight's result, once. Back from a fight while the server is asked, it waits for the answer (or the wait running out):
+   * settled first, it would count as play, and a copy saved meanwhile on another device could never be taken, so a run played from fight
+   * to fight would never go up (#1522's delta review, S2). The answer that takes the copy drops it.
+   */
   useLayoutEffect(() => {
+    if (!asking) settleResult();
+  }, [result?.n]);
+  function settleResult() {
+    const result = resultRef.current;
     if (!result || seenResult.current === result.n || !runRef.current.fight) return;
     seenResult.current = result.n;
     const f = runRef.current.fight;
@@ -396,32 +420,33 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     checkpoint();
     setStage("idle");
     setNote(over ? `${name} won again, so your run starts over from the beginning.` : `${name} won this time. That cost your extra life. You're back where your move started, with your token back.`);
-  }, [result?.n]);
+  }
 
-  /**
-   * Waiting for the server's answer as you come in (#1522's review, S1): the tokens stay greyed in place until it answers, or for
-   * `DUNGEON_TOKENS.saveWaitMs` at most, so no move is played on a run the account's saved one would have replaced.
-   */
-  const [asking, setAsking] = useState(sync.current.asks);
   // The server's copy, asked for once as you come in, and weighed against this device's run (server-save.ts `weigh`). Taken only before
-  // you've played this visit, so the run is never swapped under you; when it can't be, nothing goes up this visit and the next visit takes
-  // it. Leaving (this screen closing, the page hidden or closed) sends the run as it stands.
+  // you've played this visit, so the run is never swapped under you; a fight's result waits for it, and is dropped for the copy. When it
+  // can't be taken (it came after the wait, and you'd played), nothing goes up this visit and the line says so. Leaving (this screen
+  // closing, the page hidden or closed) sends the run as it stands.
   useEffect(() => {
     let alive = true;
     const save = sync.current!;
-    const late = setTimeout(() => setAsking(false), DUNGEON_TOKENS.saveWaitMs);
+    const late = setTimeout(() => {
+      setAsking(false);
+      settleResult();
+    }, DUNGEON_TOKENS.saveWaitMs);
     void save.fetch().then((server) => {
       if (!alive) return;
       clearTimeout(late);
       setAsking(false);
-      if (save.arrive(server, mine) !== "take") return;
+      if (save.arrive(server, mine) !== "take") return settleResult();
       const s = stageRef.current;
       // (Nor once a waiting fight has started again under its wipe (the maze's playtest, Dec 19): its result must find its own run.)
-      if (played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done")) return;
+      if (played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done")) return setNote(SAVED_ELSEWHERE);
       // (Checked against the whole maze, as this device's own run is; the wall of ice as the server says it is for the account, when that's
       // known: the run follows it, as it does on this device.)
       const taken = runFrom(whole, server!.run);
-      if (!taken) return;
+      if (!taken) return settleResult();
+      // (A fight's result waiting is for this device's run, which the copy replaces.)
+      if (resultRef.current) seenResult.current = resultRef.current.n;
       const broken = wallRef.current?.broken;
       const r = typeof broken === "boolean" ? wallAs(taken, broken) : taken;
       runRef.current = r;
@@ -990,7 +1015,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           Back
         </button>
         <span class="dt-title">Holiday Dungeon</span>
-        <button type="button" class="dt-btn" onClick={restart}>
+        <button type="button" class="dt-btn" disabled={asking} onClick={restart}>
           Start over
         </button>
       </header>
@@ -1078,7 +1103,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
               <span data-testid="dt-prize">{won}</span>
             </p>
           )}
-          <button type="button" class="dt-go" onClick={restart}>
+          <button type="button" class="dt-go" disabled={asking} onClick={restart}>
             Start over
           </button>
         </div>
