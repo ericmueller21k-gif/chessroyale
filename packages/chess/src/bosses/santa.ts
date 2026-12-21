@@ -222,7 +222,7 @@ export const SLEIGH_RIDE = {
 } as const;
 
 /** His moments' lengths (boss-timing.ts POWER_FX). */
-export const SANTA_FX = { sleigh: SLEIGH_RIDE.total } as const;
+export const SANTA_FX = { sleigh: SLEIGH_RIDE.total, hats: 0 } as const;
 
 /** One ride he could take: the position after it (him to move) and who rode where, in the order they hop on. */
 export interface RideCandidate {
@@ -738,6 +738,11 @@ export const SANTA: BossRules = {
   },
   // (Naughty and nice has no moment of its own each turn: the hats and their rule are his state from the opening on.)
   passive: () => {},
+  // (Its one event, `hats`, as the first turn begins, once the opening gave him two: a record that the passive is on, which shows nothing
+  // new and takes no time (SANTA_FX), since the hats are on from his intro's first frame. Dec 21: boss-smoke's PASSIVE_EVENTS reads it.)
+  everyTurn(next, t) {
+    if (t.turn === 1 && next.santa?.naughty && next.santa.nice) t.events.push({ kind: "hats", turn: t.turn });
+  },
   layer: (boss) => hatMarks(boss.powers?.santa),
   stopReason: (boss, fen, m) => santaStop(boss.powers?.santa, fen, m),
   // (A turn the rule takes a capture away from the crowd doesn't count for fair play. With no position given: as if it did.)

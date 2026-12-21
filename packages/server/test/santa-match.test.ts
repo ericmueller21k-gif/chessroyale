@@ -986,9 +986,9 @@ describe("the review page: a person decides a held crate on the player's case", 
     expect(page).toContain('value="claus:grant">Grant the Claus Crate</button>');
     expect(page).toContain('value="claus:void">Close without the crate</button>');
     // (A decision needs its reason, as every other on this page.)
-    expect(await decideHold(maya.id, "claus:grant", "ok")).not.toContain("Claus Crate granted.");
+    expect(await decideHold(maya.id, "claus:grant", "ok")).not.toContain("Claus Crate granted; Santa unlocked in Boss Battle.");
     expect(await crates(sql, maya.id)).toBe(0);
-    expect(await decideHold(maya.id, "claus:grant", "watched the match: clean play")).toContain("Claus Crate granted.");
+    expect(await decideHold(maya.id, "claus:grant", "watched the match: clean play")).toContain("Claus Crate granted; Santa unlocked in Boss Battle.");
     expect(await crates(sql, maya.id)).toBe(1);
     expect(await clausHoldOf(sql, maya.id)).toMatchObject({ status: "granted", decided_by: "admin:eric@example.com" });
     const after = await (await call(`/admin/fairplay/case/${maya.id}`))!.text();

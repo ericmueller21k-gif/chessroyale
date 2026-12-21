@@ -343,7 +343,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
  * route answers it, staleAdmin's 401 and its "sign in again" line, which Settings shows under the greyed switch; until Dec 13 it was
  * "Not found", so the switch greyed with no word why). Null for anyone else (answered "Not found", as every admin route).
  */
-async function asker(request: Request, env: TestLadderEnv, sql: Sql, now: number): Promise<User | "stale" | null> {
+export async function asker(request: Request, env: TestLadderEnv, sql: Sql, now: number): Promise<User | "stale" | null> {
   if (e2eSqlAllowed(env.E2E_SQL, request.headers.get("x-e2e-sql"))) {
     const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
     return user && isAdmin(env, user) ? user : null;

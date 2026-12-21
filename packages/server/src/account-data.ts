@@ -193,7 +193,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The Battle Tower (tower.ts, Nov 19): your climbs (each one's kind, the floor it's on or ended on, how it ended, the bosses of
     // every floor dealt, when it began and last changed, when a floor under way began, the last floor result your device sent), your best floor of each kind and
-    // the bosses you unlocked by beating them there (Nov 27), with when, and each boss's farewell you've seen in the floor
+    // the bosses you unlocked (by beating them there, Nov 27, or Santa by his Holiday Dungeon match, Dec 21), with when, and each boss's farewell you've seen in the floor
     // room, with when (`farewellSeen`, Nov 29). Never a
     // run's seed or the bosses still to deal: they're the game's dealing, not about you (and would show the floors to come). The shop
     // (Dec 5, tower-shop.ts): your tickets (the wallet's too, above), the items you carry, how many floors its counter has re-rolled for and

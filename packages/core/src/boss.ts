@@ -151,11 +151,13 @@ export interface BossDef {
   /** Its bar says "LVL ???" (Eric, Oct 23: Fischer's level is not 100, it's unknown): the Hidden Boss. */
   levelUnknown?: true;
   /**
-   * Unlocked by winning one of his own Battle Tower floors (BATTLE_TOWER.bossFloors; the Stranger, Eric Nov 27: "Beat him in the
-   * tower"): never met at random, never in the tower's deal (his floors are his alone), never in a raid's random pick; on the Boss
-   * Battle picker a locked card until you've beaten him on one (the server's `boss_unlocks`: core floorUnlocks), then picked like any other (`canPick`).
+   * Unlocked by a win, then met in Boss Battle like any other: never at random, never in a raid's random pick; on the Boss Battle picker
+   * a locked card until the account's unlocks name him (the server's `boss_unlocks`), then picked like any other (`canPick`). How he's won:
+   * - "tower": one of his own Battle Tower floors (BATTLE_TOWER.bossFloors; the Stranger, Eric Nov 27: "Beat him in the tower"), never in
+   *   the tower's deal (his floors are his alone); core floorUnlocks.
+   * - "dungeon": his dungeon's refereed match (Santa, Dec 21: the settle that grants the Claus Crate writes it; server santa-match.ts).
    */
-  unlock?: "tower";
+  unlock?: "tower" | "dungeon";
   /**
    * A dungeon's minion (the holiday dungeon's gingerbread man, little snowman and little reindeer; Eric's brief, Dec 17): a small
    * opponent with a character and no powers at all (`powers` null: no meter, no banner, no power moment), met only where a dungeon
@@ -164,9 +166,11 @@ export interface BossDef {
    */
   minion?: true;
   /**
-   * A dungeon's own boss (the holiday dungeon's Santa; Eric's brief, Dec 17): a boss with powers who is met only where his dungeon
-   * starts his match by id (`chooseBoss`'s `wanted`), as its minions are. Never chosen at random, never on a menu, in the tower's
-   * deal, a raid, a town home or the dice (`isPlayable` leaves him out, and every list players pick from is built on it).
+   * A dungeon's own boss (the holiday dungeon's Santa; Eric's brief, Dec 17): a boss with powers who is met where his dungeon starts
+   * his match by id (`chooseBoss`'s `wanted`), as its minions are. Never chosen at random, never in the tower's deal, a town home or the
+   * dice (`isPlayable` leaves him out, and every list players pick from is built on it, except the Boss Battle picker's cards for a boss
+   * marked `unlock`). One also marked `unlock` (Santa, Dec 21) is
+   * a locked card on the Boss Battle picker until his dungeon match is won, then met there like any other (`unlockReady`, `canPick`).
    */
   dungeon?: true;
 }
@@ -326,10 +330,11 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // His powers (Dec 21; bosses/snowman.ts): Snowball, one of your pieces frozen for a turn every few turns; Avalanche, from the rage
   // meter, your pieces in a 3 x 3 frozen for a turn. With them he's his dungeon's own boss as Santa is (`dungeon`), behind his wall.
   { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: "Abominable Snowman", offset: 0, powers: { passive: "snowball", ultimate: "avalanche" }, dungeon: true, the: true },
-  // The holiday dungeon's boss (Eric's brief, Dec 17): met only where the dungeon starts his match by id (`dungeon`). His passive is
+  // The holiday dungeon's boss (Eric's brief, Dec 17): met where the dungeon starts his match by id (`dungeon`). His passive is
   // naughty and nice (two of his pawns in hats; bosses/santa.ts); his ultimate is the Ultimate Sleigh Ride (at the start of his turn,
-  // from the rage meter: his sleigh carries two of his pawns and one other piece into your half; the same file).
-  { id: "santa", name: "Santa", icon: "🎅", kit: "Santa", offset: 0, powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true },
+  // from the rage meter: his sleigh carries two of his pawns and one other piece into your half; the same file). Once an account has
+  // won his refereed match he's in its Boss Battle too (`unlock` "dungeon"; Eric, Dec 19: "later a playable unlock"; Dec 21).
+  { id: "santa", name: "Santa", icon: "🎅", kit: "Santa", offset: 0, powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true, unlock: "dungeon" },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },
   { id: "knight", name: "The Black Knight", icon: "🐴", kit: null, offset: 0, powers: null },
@@ -344,7 +349,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
 /** The one rule for choosing a boss: it has a complete character and its powers, and isn't hidden from players. */
 export const isPlayable = (b: BossDef | null | undefined): b is BossDef => !!b && b.kit !== null && b.powers !== null && !b.adminOnly && !adminFirst(b) && !b.unlock && !b.dungeon;
 /**
- * A boss unlocked by a win (`unlock`: the Stranger) that's ready to meet: his powers and his character (`unfinished`: a test's, his
+ * A boss unlocked by a win (`unlock`: the Stranger, Santa) that's ready to meet: his powers and his character (`unfinished`: a test's, his
  * powers alone, with placeholders), never hidden. Never at random; on the picker locked until the account's unlocks name him. While
  * he's in the game for admins first (BOSS_ADMIN_FIRST, Nov 27: until his ult lands), ready only for an admin (`admin`) or a test's
  * (`unfinished`): for anyone else his tower floors deal as any other and his card isn't on the picker, as before his art.
@@ -377,7 +382,10 @@ export const adminPlayable = (b: BossDef | null | undefined): b is BossDef => !!
 export const isMinion = (b: BossDef | null | undefined): b is BossDef => !!b && !!b.minion;
 /** A dungeon's own boss (`dungeon`: Santa), met only where his dungeon starts his match by id. */
 export const isDungeonBoss = (b: BossDef | null | undefined): b is BossDef => !!b && !!b.dungeon;
-/** Met only in a dungeon, by id: one of its minions, or its own boss. No list players pick from, and no random pick, has one. */
+/**
+ * Met only in a dungeon, by id: one of its minions, or its own boss. No random pick has one, and no list players pick from, except the
+ * Boss Battle picker's cards for a dungeon boss also marked `unlock` (Santa, Dec 21: `unlockBosses`).
+ */
 export const dungeonOnly = (b: BossDef | null | undefined): b is BossDef => isMinion(b) || isDungeonBoss(b);
 /** Every minion, in the roster's order. */
 export const minions = (roster: readonly BossDef[] = BOSS_ROSTER): BossDef[] => roster.filter(isMinion);
@@ -2076,8 +2084,11 @@ export type PowerEventKind =
   | "stack"
   | "topple"
   | "bounce"
-  // Santa's Ultimate Sleigh Ride (Dec 18): at the start of his turn, before his move (what it moved: `ride`).
+  // Santa's Ultimate Sleigh Ride (Dec 18): at the start of his turn, before his move (what it moved: `ride`). His naughty and nice's hats
+  // (Dec 21), as the first turn begins: a record that his passive is on (the hats are in his state from the opening), shown by nothing
+  // new and taking no time; boss-smoke's PASSIVE_EVENTS reads it.
   | "sleigh"
+  | "hats"
   // The Abominable Snowman's (Dec 21; chess bosses/snowman.ts), each as a crowd turn begins: his Snowball (`square`, the piece frozen
   // for that turn) and his Avalanche (`square`, the piece whose 3 x 3 it froze; `squares`, the crowd's pieces frozen; neither: it missed).
   | "snowball"

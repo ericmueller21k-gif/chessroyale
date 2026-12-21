@@ -7,8 +7,9 @@
  *
  * Frame 116 x 108, his foot at [48, 102], about 82 px to the top of his hat (the God King's size, wider). A boss battle's moments
  * (boss-beats.ts), with no powers yet (his powers come in their own PRs):
- * - `idle`, `thinking` (a hand in his beard), `smug`, `rattled` and `victory` loop; `entrance` (he lands, snow thrown up round his
- *   boots), `move`, `capture`, `hurt`, `check` and `defeat` play once (his defeat holds its last frame: slumped, his hat over his eyes).
+ * - `idle`, `thinking` (a hand in his beard), `smug`, `rattled` and `victoryLoop` loop; `entrance` (he lands, snow thrown up round his
+ *   boots), `move`, `capture`, `hurt`, `check`, `defeat` and `victory` play once (his defeat holds its last frame: slumped, his hat over his
+ *   eyes; his victory goes on in `victoryLoop`). Two frames have a cue (Dec 21): his victory's first (`toll`) and his defeat's thump (`slump`).
  * - His missing piece, before move 1 (`missingKnight`, `missingBishop`): he swings the bag round, pulls a chess piece out and throws it.
  * - His attack on a king (`SANTA_ATTACK`, at the end): presents from his bag, one a beat.
  *
@@ -539,18 +540,21 @@ const defeat = once(() => [
   f({ lean: -2, eyes: "wide", mouth: "o", tail: 3 }, 160),
   f({ lean: 2, eyes: "wide", mouth: "o", tail: 1 }, 160),
   f({ squash: 3, eyes: "blink", mouth: "o", hatDrop: 2 }, 140),
-  f({ squash: 6, eyes: "blink", mouth: "o", hatDrop: 5 }, 160, { specks: puff(0), shake: [0, 2] }),
+  f({ squash: 6, eyes: "blink", mouth: "o", hatDrop: 5 }, 160, { specks: puff(0), shake: [0, 2], cue: "slump" }),
   f({ squash: 6, eyes: "blink", hatDrop: 8, bob: 1 }, 200, { specks: puff(1) }),
   f({ squash: 6, eyes: "blink", hatDrop: 8 }, 900),
 ]);
-// He wins: no cheer. A thin, closed smile and a breath, his eyes still on you.
-const victory = loop(() => [f({ mouth: "thin", eyes: "cold", tail: 1 }, 200), f({ mouth: "thin", eyes: "cold", bob: 1 }, 160), f({ mouth: "thin", eyes: "cold", tail: 1 }, 200), f({ mouth: "thin", eyes: "cold", bob: 1 }, 160)]);
+// He wins: no cheer. A thin, closed smile and a breath, his eyes still on you. Once with his bell's toll (Dec 21: `toll`, his kit's
+// sound), then the same frames on in `victoryLoop`, silent (his kit's `loops`), so the toll is heard once.
+const won = (cue?: string) => [f({ mouth: "thin", eyes: "cold", tail: 1 }, 200, cue ? { cue } : {}), f({ mouth: "thin", eyes: "cold", bob: 1 }, 160), f({ mouth: "thin", eyes: "cold", tail: 1 }, 200), f({ mouth: "thin", eyes: "cold", bob: 1 }, 160)];
+const victory = once(() => won("toll"));
+const victoryLoop = loop(() => won());
 
 /**
  * His missing piece in the intro (chess bosses/santa.ts, SANTA_MISSING: the board's own clock; this is his part, cut to the same
  * beats): he looks about for it, swings his bag round to his front, rummages, pulls out the knight or the bishop and holds it up, throws
  * it (at SANTA_MISSING.throwAt), watches it land, and is pleased with it. One animation for each piece he may pull out. No frame has a
- * cue: he is silent until his sounds come (santa-kit.ts), and the scene's clock (SantaMissing.tsx) is the rules', not a cue's.
+ * cue: the scene's clock (SantaMissing.tsx) is the rules', not a cue's.
  */
 const missing = (piece: "knight" | "bishop"): Anim =>
   once(() => {
@@ -580,7 +584,7 @@ export const SANTA: Character = {
   parts: K.parts,
   // (Drawn in a match as a boss is: the page draws no ground shadow under him. sprite.ts `boss`.)
   boss: true,
-  anims: { drive: loop(() => [f({ drive: true, mouth: "thin", eyes: "cold", tail: 2 }, 200), f({ drive: true, eyes: "cold", bob: 1, tail: 0 }, 200)]), idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, missingKnight: missing("knight"), missingBishop: missing("bishop") },
+  anims: { drive: loop(() => [f({ drive: true, mouth: "thin", eyes: "cold", tail: 2 }, 200), f({ drive: true, eyes: "cold", bob: 1, tail: 0 }, 200)]), idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, victoryLoop, missingKnight: missing("knight"), missingBishop: missing("bishop") },
 };
 
 /** The middle of the knight or bishop he holds up in his missing piece's scene (`holds`, frame pixels): the thrown piece leaves from here. */

@@ -33,11 +33,13 @@ const PASSIVE_EVENTS: Partial<Record<PowerId, PowerEventKind[]>> = {
   lockon: ["lockOn"],
   train: ["trainSignal"],
   frostfire: ["frostfire"],
+  // (Santa's hats, as the first turn begins: Dec 21, his card in Boss Battle once his dungeon match is won.)
+  naughtynice: ["hats"],
 };
 
 // (A boss in the game for admins first, Timber and Dash, is checked too: the test plays as an admin.)
 // (Admins-first bosses too, but not an admin-only one: the Hidden Boss joined admins first for his town building, Nov 13; e2e/recluse.spec.ts covers him.)
-// (And a boss unlocked by a win, the Stranger: `?boss=` meets him as his won floor would.)
+// (And a boss unlocked by a win, the Stranger and Santa: `?boss=` meets him as his won floor or dungeon match would.)
 const PLAYABLE = BOSS_ROSTER.filter((b) => (adminFirst(b) && !b.adminOnly) || isPlayable(b) || unlockReady(b));
 /**
  * A boss whose ultimate needs a position the usual start doesn't give: his own test switch's start instead of his

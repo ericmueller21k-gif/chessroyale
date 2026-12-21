@@ -334,7 +334,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     its default opening moves) and `soundlab` (its choice is Settings' Reveal sound).
   - **Testers' options** (Settings → Testing, admins): practice mode counts only where the switches do (`practiceOn` in
     `prefs.ts`); online the lobby takes a `hello`'s practice only from an admin's socket or where TEST_SWITCHES is "1"
-    (`lobby-do.ts`; `lobby-do-practice.test.ts`). The eval bar is off for everyone since Nov 1 (`evalBarOn()` is false).
+    (`lobby-do.ts`; `lobby-do-practice.test.ts`). The eval bar is off for everyone since Nov 1 (`evalBarOn()` is false). "Santa unlocked"
+    (Dec 21) writes or removes the admin's own Santa unlock (`santa-unlock.ts`; never the Claus Crate).
   - **Admins only already:** "Trigger ultimate (testing)" (online the lobby checks too), "Engine move", the boss brain
     picker (`brain`), the Hidden Boss in Boss alone (from the hidden `/bosses` picker since Oct 16: his tile on the Boss
     raid screen is locked for everyone). Squads' test lobbies and controls: admins or `SQUADS_TEST`. One of every item in

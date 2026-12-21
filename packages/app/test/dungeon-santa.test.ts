@@ -8,6 +8,8 @@ import { SANTA, SANTA_ATTACK, SANTA_HELD, SANTA_PORTRAIT } from "../src/characte
 import { animLength, frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { KING_MIDDLE } from "../src/components/KingAttack.tsx";
 import { SANTA_CHANCE, SANTA_GOODBYES, SANTA_LINES, SANTA_MISSING_LINES } from "../src/dungeon/holiday/santa-lines.ts";
+import { SANTA_SOUNDS, santaSound } from "../src/dungeon/holiday/santa-sounds.ts";
+import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 import { askHoldMs, boardBeforeLanding, missingInAir, missingLines } from "../src/dungeon/holiday/SantaMissing.tsx";
 import { typeMs } from "../src/speech.tsx";
 import { SPEECH } from "@chessroyale/core";
@@ -28,14 +30,16 @@ const starts = (a: Anim) => {
 
 describe("Santa on the roster", () => {
   const boss = BOSS_ROSTER.find((b) => b.id === "santa")!;
-  it("is met only where the dungeon asks for him by id, his dungeon's own boss with his two powers, and is on the server's list of attackers", () => {
-    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true });
-    // (His dungeon's boss, no minion: he has powers. Neither is on a menu, a tile, a tower floor or a random pick.)
+  it("is met where the dungeon asks for him by id, his dungeon's own boss with his two powers, and is on the server's list of attackers", () => {
+    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true, unlock: "dungeon" });
+    // (His dungeon's boss, no minion: he has powers. On no menu, tower floor or random pick; on the Boss Battle picker only as his card,
+    // locked until his dungeon match is won (Dec 21).)
     expect(isMinion(boss)).toBe(false);
     expect(isDungeonBoss(boss) && dungeonOnly(boss)).toBe(true);
     expect(isPlayable(boss)).toBe(false);
     expect(chooseBoss(0.5, "santa")).toBe(boss);
-    for (const list of [playableBosses(), menuBosses({ admin: true, raid: false }), hiddenBosses(), adminFirstBosses(), unlockBosses(BOSS_ROSTER, true, true), tokenBosses()]) expect(list).not.toContain(boss);
+    for (const list of [playableBosses(), menuBosses({ admin: true, raid: false }), hiddenBosses(), adminFirstBosses(), tokenBosses()]) expect(list).not.toContain(boss);
+    expect(unlockBosses()).toContain(boss);
     expect(towerPool(undefined, BOSS_ROSTER, { unfinished: true, admin: true })).not.toContain("santa");
     expect(guestBosses()).not.toContain("santa");
     expect(KING_ATTACKERS).toContain("santa");
@@ -44,12 +48,42 @@ describe("Santa on the roster", () => {
   });
 });
 
+describe("Santa's sounds (Dec 21: his victory and defeat were silent)", () => {
+  it("his own pack: his bell's toll once as he wins, his slump as he's beaten, each under a move's loudness", () => {
+    expect(kit.sounds).toEqual({ toll: "santaToll", slump: "santaSlump" });
+    expect(kit.loops).toEqual({ victory: "victoryLoop" });
+    const cues = (n: string) => SANTA.anims[n]!.frames.map((f) => f.cue ?? null).filter(Boolean);
+    expect([cues("victory"), cues("victoryLoop"), cues("defeat")]).toEqual([["toll"], [], ["slump"]]);
+    // (No other frame of his sounds: the missing piece's scene keeps its own clock.)
+    for (const [n, a] of Object.entries(SANTA.anims)) if (n !== "victory" && n !== "defeat") expect(a.frames.some((f) => f.cue), n).toBe(false);
+    // (The loop goes on from the same frames: nothing moves as the toll's pass ends.)
+    expect(SANTA.anims.victoryLoop!.frames.map((f) => f.ms)).toEqual(SANTA.anims.victory!.frames.map((f) => f.ms));
+    for (const rate of [24000, 44100, 48000])
+      for (const name of SANTA_SOUNDS) {
+        const s = santaSound(name, rate);
+        let peak = 0;
+        let sum = 0;
+        for (const v of s) {
+          expect(Number.isFinite(v)).toBe(true);
+          peak = Math.max(peak, Math.abs(v));
+          sum += v * v;
+        }
+        expect(peak, name).toBeLessThan(MOVE_PEAK / 2);
+        const db = 10 * Math.log10(sum / s.length);
+        expect(db, name).toBeLessThan(MOVE_MEAN_DB - 2);
+        expect(db, name).toBeGreaterThan(MOVE_MEAN_DB - 9);
+        expect(s.length / rate, name).toBeLessThan(1.6);
+      }
+  });
+});
+
 describe("Santa's figure", () => {
   it("has every animation a boss battle plays, each made on first use, the loops looping and the rest playing once", () => {
     // (`drive`: his pose at the reins of his sleigh, for his Ultimate Sleigh Ride: santa-sleigh.test.ts.)
-    const loops = ["idle", "thinking", "smug", "rattled", "victory", "drive"];
+    // (His victory plays once with his bell's toll, then goes on silent in `victoryLoop`, his kit's loop for it: Dec 21.)
+    const loops = ["idle", "thinking", "smug", "rattled", "victoryLoop", "drive"];
     // (His missing piece's two, one for the knight and one for the bishop he pulls from his bag: below.)
-    const once = ["entrance", "move", "capture", "hurt", "check", "defeat", "missingKnight", "missingBishop"];
+    const once = ["entrance", "move", "capture", "hurt", "check", "defeat", "victory", "missingKnight", "missingBishop"];
     expect(Object.keys(SANTA.anims).sort()).toEqual([...loops, ...once].sort());
     for (const n of loops) expect(SANTA.anims[n]!.loop, n).toBe(true);
     for (const n of once) expect(SANTA.anims[n]!.loop, n).toBe(false);

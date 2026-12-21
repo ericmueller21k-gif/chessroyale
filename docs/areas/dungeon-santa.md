@@ -12,9 +12,10 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 ## How it works today
 
 - **On the roster he is his dungeon's own boss.** His entry (`packages/core/src/boss.ts`, id `santa`) has his two powers
-  (`naughtynice`, `sleighride`) and `dungeon: true` in place of a minion's flag. `dungeonOnly` (a minion or a dungeon's boss) is
-  what every list reads as "met only where a dungeon asks for him by id": no menu, no tile, no random pick, no tower floor, no
-  token, no dice face. `chooseBoss` returns him when a match asks for him by id.
+  (`naughtynice`, `sleighride`) and `dungeon: true` in place of a minion's flag: no menu (but Boss Battle's card, below), no random pick, no tower floor, no
+  token, no dice face. `chooseBoss` returns him when a match asks for him by id. Since Dec 21 he's also `unlock: "dungeon"`: a card on
+  the Boss Battle select, dark until his refereed match is won, then an ordinary boss there, solo and online, with no crate
+  ([santa-match.md](santa-match.md), "Santa in Boss Battle").
 - **Naughty and nice** (Eric's brief, Dec 17). Two of his pawns wear hats from the first position: a black Santa cap on his
   naughty pawn, a red Santa hat on his nice pawn, each with a little face. They're on from his intro's first frame, through
   his card, his missing piece's scene and START! (`santaIntroDecor`, `screens/Boss.tsx` `introHats`), each following its pawn
@@ -114,7 +115,8 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 - **His attack on a king**: he drops in beside the king with his bag swung round to his front and throws a present from it on each
   of the ten beats (`KING_ATTACK`). Each bursts on the king's square (`giftHit`). He stands a square and a half off, and only the
   presents reach the king. His id is on `KING_ATTACKERS`, so the server waits for the attack at his mate.
-- **Silent for now**: `sounds: {}`, no cue on any frame. His sound pack is its own change.
+- **His sounds** (Dec 21; `dungeon/holiday/santa-sounds.ts`, his own pack): `santaToll` once as he wins (`victory`, then its silent
+  `victoryLoop`), `santaSlump` as he's beaten, `santaBells` on the select. No other frame has a cue.
 
 ## Files
 
@@ -194,12 +196,13 @@ that much on top of its usual 15 s for the step (`lobby.ts` `stepSearchMs`). Not
   position). `e2e/perf.spec.ts`: the ride on a slowed phone (`@perf`).
   `e2e/sawyer.spec.ts` measures the dock's line with every other refusal at 320 px.
 - The roster-wide app tests cover his kit (lines' counts and widths, portraits, the bar's size, facing, his place at all 64
-  squares), and `e2e/boss-side.spec.ts` stands him beside the board at every key size.
+  squares), and `e2e/boss-side.spec.ts` stands him beside the board at every key size. `e2e/boss-smoke.spec.ts` plays him (Dec 21:
+  his `hats` event as the first turn begins, a record that shows nothing and takes no time; his ride by the admins' trigger).
 
 ## Open
 
 - The ride in his server-refereed match is the engine server's pick, among the same candidates and by the same rule as a
   device's ([santa-match.md](santa-match.md), "His Ultimate Sleigh Ride"). The band is the number to tune once he has been played.
 - A line of his for the refused capture and one for the naughty pawn falling: drafts go to Eric; the dock's line is the hint today.
-- His sounds, and what's left of his server-refereed match ([santa-match.md](santa-match.md), "Open").
+- The rest of his sounds (his entrance, captures, the ride), and what's left of his refereed match ([santa-match.md](santa-match.md), "Open").
 - His lines are drafts for Eric, the scene's fourth question and fourth verdict among them.
