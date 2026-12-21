@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:44Z Dec 22
+- **#1611 (account-smalls): independent review clean at 2248c342, no findings.** Merge on green with 0 flaky, once main is green. Reviewer archived.
+- #1614's head is 5d6caf2d (one CSS line since the reviewed db9d7f89); its delta review is still running.
+
 ## 00:40Z Dec 22
 - **Eric picked (b) for the silly champions** (garble, then plain words under it), on the condition that nothing is cut off or pushed at any size. claude/silly-tips measures every
   teaching line at every size, and where one doesn't fit, only the plain words show.
