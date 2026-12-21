@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:20Z Dec 22
+- **Capsule built:** claude/champion-capsule 33e87d07 (body: notes/pr-body-champion-capsule.md; full-e2e). It holds shop, tab and reveal, so its PR opens after #1606, #1615 and #1605.
+  Its server part is in review now (session_01JuCWRvT9PiepLf1cgQqYuG, the shop's reviewer). Two small screen fixes sent (title in one row, the notice's last sentence).
+- **#1615 (reveal) at 5dfd8347;** next push also takes the skip fix (a skip replayed the picture from the start) with a check that fails on it.
+- **Reina:** effects on the board checked, very good. Her helper adds `FxAt.board?` to the slot as a commit of its own: cherry-pick it onto the champions' base. "You called him" must say "her":
+  every line about a champion must take the pronoun from his or her row.
+
 ## 02:14Z Dec 22
 - **#1617 (arrival load, claude/arrival-load 2b403f5e, full-e2e) opened;** review running (session_01JuCWRrcgkzVLYtsucUasPf). /api/me 37 trips → 3. It clashes with champion-shop and the capsule
   in account.ts/accounts.ts, so it goes in before them if clean. **For Eric:** a staging run to prove 1,000 at once (about 12 cents by the helper's count). Next job after it: the session
