@@ -597,7 +597,8 @@ test("the Abominable Snowman's clock (a 20 s test clock): your move goes straigh
   // (Every frame of the freeze: its ice against your pieces on the board, square for square (the review of #1587, N3); and every frame's
   // phase, for the move below.)
   await page.evaluate(() => {
-    const c = ((window as unknown as { __ice: { frames: number; whole: number; ice: number; kinds: string[] } }).__ice = { frames: 0, whole: 0, ice: 0, kinds: [] });
+    const c: { frames: number; whole: number; ice: number; kinds: string[] } = { frames: 0, whole: 0, ice: 0, kinds: [] };
+    (window as unknown as { __ice: typeof c }).__ice = c;
     const end = performance.now() + 120_000;
     const frame = () => {
       const kind = (window as any).match?.phase?.kind as string | undefined;
