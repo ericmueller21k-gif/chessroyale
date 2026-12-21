@@ -26,3 +26,7 @@ Branch `claude/hide-puzzles`. Lane: targeted (a stored setting and loading logic
 ## Tests
 - Typecheck, app unit tests (288 files) and `scenes.test.ts` pass. Local e2e (phone): the new test and "nobody to play (Dec 17)" pass.
 - Key-size sheets (unchecked and checked, light and dark), looked at cell by cell: branch `stills/hide-puzzles`, commit 70d43f77b.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRt6zNrKuoCDwsASsZL
