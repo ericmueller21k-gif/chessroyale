@@ -54,7 +54,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 18px 0;
+  gap: 4px 0;
 }
 .ct-champion {
   display: grid;
@@ -80,17 +80,17 @@
 .ct-champion:hover strong {
   text-decoration: underline;
 }
-/* (Room for him standing; a weapon raised goes over his name for a moment.) */
+/* (Room for his whole frame, so no move of any champion reaches a name: his own is under his feet, the row above's over his frame.) */
 .ct-figure {
   position: relative;
   display: block;
   width: 100%;
-  height: calc(74px * var(--ct-s, 1.6));
+  height: calc(104px * var(--ct-s, 1.6));
 }
 .ct-figure canvas,
 .ct-stage canvas {
   position: absolute;
-  bottom: calc(-2px * var(--ct-s, 1.6));
+  bottom: 0;
   left: calc(50% - 64px * var(--ct-s, 1.6));
   width: calc(108px * var(--ct-s, 1.6));
   height: calc(104px * var(--ct-s, 1.6));
@@ -118,7 +118,7 @@
 .ct-odds dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 22px;
+  gap: 2px 14px;
   margin: 0;
   font-size: 14px;
   line-height: 1.4;
@@ -127,6 +127,9 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+.ct-odds dt {
+  white-space: nowrap;
 }
 .ct-odds dd {
   margin: 0;

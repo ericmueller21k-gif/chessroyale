@@ -35,8 +35,15 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   const before = await boxes();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
+  // No move of any champion can reach a name, his own or a neighbor's: the whole frame each is drawn on stays clear of them all.
+  const covered = await page.locator(".champions-tab").evaluate((tab) => {
+    const [figures, names] = ["canvas", "strong"].map((s) => [...tab.querySelectorAll(`.ct-champion ${s}`)].map((e) => e.getBoundingClientRect()));
+    return figures!.flatMap((f) => names!.filter((n) => f.left < n.right && n.left < f.right && f.top < n.bottom - 0.5 && n.top < f.bottom - 0.5)).length;
+  });
+  expect(covered).toBe(0);
+
   // The buy: its price, greyed.
-  await expect(page.getByRole("button", { name: `${SHOP.champion} coins. Buying opens soon` })).toBeDisabled();
+  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins. Buying opens soon` })).toBeDisabled();
 
   // Now and then one of them does a move, one at a time.
   const moving = () => cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).filter((c) => c.dataset.move).length);

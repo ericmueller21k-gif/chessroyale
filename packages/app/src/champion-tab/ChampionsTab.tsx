@@ -1,6 +1,6 @@
 /**
  * The shop's Champions tab (Eric, Dec 21: "they're kind of like on display"; docs/decisions/2026-12-21-champion-tab.md): one random
- * champion to buy across the top with its odds, and every champion standing under his name. Now and then one of them does a move. A tap
+ * champion to buy across the top with its odds, and every champion standing over his name. Now and then one of them does a move. A tap
  * on one opens his preview: he stands large, with a button for each thing he does and one to swap his two colors.
  *
  * A chunk of its own, with the champions' drawings (Shop.tsx loads it as the tab opens). It shows once every picture the display uses is
@@ -120,9 +120,9 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       <section class="ct-buy" aria-label="One random champion">
         <h2>One random champion</h2>
         <p>in a random color</p>
-        <button type="button" class="shop-price" disabled aria-label={`${SHOP.champion} coins. Buying opens soon`}>
+        <button type="button" class="shop-price" disabled aria-label={`${SHOP.champions.price} coins. Buying opens soon`}>
           <Coin />
-          <b>{SHOP.champion}</b>
+          <b>{SHOP.champions.price}</b>
         </button>
         <span class="ct-soon">Buying opens soon</span>
         <button type="button" class="ct-odds-open" onClick={() => show("odds")}>
@@ -132,10 +132,10 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       <div class="ct-row">
         {ids.map((id) => (
           <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview the ${CHAMPION_VOICES[id].title}`} onClick={() => show(id)}>
-            <strong>{CHAMPION_VOICES[id].title}</strong>
             <span class="ct-figure">
               <canvas width={W} height={H} aria-hidden="true" />
             </span>
+            <strong>{CHAMPION_VOICES[id].title}</strong>
           </button>
         ))}
       </div>
