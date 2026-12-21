@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:46Z Dec 22
+- **#1615 (the opening) at 222dd5bb:** Stained Glass in five jewel lights, Royal, a 1 s stall fixed at its cause, base 8a681152f merged in. Stills checked, clip and stills sent to Eric.
+  Merges after #1606 and the layout watch's check of 222dd5bb (told).
+
 ## 01:40Z Dec 22
 - claude/boss-banter at 40314d52: built; PR waits for its clip, stills and 8-size sheet (body ready: notes/pr-body-boss-banter.md, boss lane), then the layout watch.
 - claude/storm-wizard-2 at ec45786e: his own storm and `cant` are in; waits for American lines, line-fit, sheets, clips.
