@@ -1892,8 +1892,9 @@ running helper its own session id ("report to <new id> from now on") as its firs
 - #1601 the Ninja (champions-2.md), helper session_01JuCWRuE9mP6kTtv3L9kAX5 waits on CI (it holds the PR's GitHub events). Open ask:
   prove his longest lines fit whole once typed (sheet-battle showed cut bubbles, probably the typewriter mid-line). Merge on green 0 flaky.
   Eric still to listen to his sounds (stills/champion-ninja: stills/sounds/shout.wav first). Bosses' "your majesty" lines left as is.
-- dungeon-save-followups.md, helper session_01JuCWRtoTD8A6WEZfuSYS5q (xhigh, full lane): not yet reported. Open its PR with
-  full-e2e, then a short delta review (fresh xhigh), merge.
+- dungeon-save-followups.md, helper session_01JuCWRtoTD8A6WEZfuSYS5q (xhigh, full lane): PR #1602 open with full-e2e (head abf34150),
+  helper waits on CI. Then a short delta review (fresh xhigh; look at `took`, which replaces #1599's grew/left, and the 3 extras the
+  helper lists in the PR body), merge.
 **Queue:** champions-3.md (Baboon, after #1601 merges) -> champions-4.md (Goose, after the Baboon). Both `line: "silly"`.
 Then: coin-shop equip race (accounts.ts ~2230, read-then-write; from #1597's delta review N1) + #1597 N2/N3 + drop STALE_BOARD_ROWS
 later; Santa N7 "now available in Boss Battle" notice; champions shop part (a `champion` slot bought with coins, full lane, xhigh).
