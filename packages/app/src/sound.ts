@@ -30,6 +30,7 @@ import { zebraSound, type ZebraSound } from "./characters/zebra-sounds.ts";
 import { chandySound, type ChandySound } from "./characters/chandy-sounds.ts";
 import { birdieSound, type BirdieSound } from "./characters/birdie-sounds.ts";
 import { strangerSound, type StrangerSound } from "./characters/stranger-sounds.ts";
+import { santaSound, type SantaSound } from "./dungeon/holiday/santa-sounds.ts";
 import { clawSound, type ClawSound } from "./claw/sounds.ts";
 import { ticketSound } from "./tickets-sounds.ts";
 import { menuSound, type MenuSound } from "./menu-sounds.ts";
@@ -537,6 +538,7 @@ const zebraBoss = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, c
 const chandyBoss = (name: ChandySound) => (t: number) => buffer(chandySound(name, ctx!.sampleRate), t);
 const birdieBoss = (name: BirdieSound) => (t: number) => buffer(birdieSound(name, ctx!.sampleRate), t);
 const strangerBoss = (name: StrangerSound) => (t: number) => buffer(strangerSound(name, ctx!.sampleRate), t);
+const santaBoss = (name: SantaSound) => (t: number) => buffer(santaSound(name, ctx!.sampleRate), t);
 const zebraRoom = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, ctx!.sampleRate), t);
 /** Timber's build sound picks one of these each time (Eric, Nov 2: "interchangeable between the tap, the whack, and the knock"). */
 export const TIMBER_BUILD = ["timberTap", "timberWhack", "timberKnock"] as const satisfies readonly SoundName[];
@@ -1183,6 +1185,10 @@ export type SoundName =
   | "strangerBladeHeavy"
   | "strangerBladeShatter"
   | "strangerWellFade"
+  // Santa, the holiday dungeon's boss (Dec 21): synthesized, see dungeon/holiday/santa-sounds.ts.
+  | "santaBells"
+  | "santaToll"
+  | "santaSlump"
   // Birdie, Eric's young mourning dove on his toy diesel (a raid boss): synthesized, see characters/birdie-sounds.ts.
   | "birdieHello"
   | "birdieTsip"
@@ -1687,6 +1693,9 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   strangerWellPulse: strangerBoss("wellPulse"),
   strangerWellSqueeze: strangerBoss("wellSqueeze"),
   strangerWellFade: strangerBoss("wellFade"),
+  santaBells: santaBoss("bells"),
+  santaToll: santaBoss("toll"),
+  santaSlump: santaBoss("slump"),
   strangerCycloneSpin: strangerBoss("cycloneSpin"),
   strangerCycloneCrackle: strangerBoss("cycloneCrackle"),
   strangerCycloneSplit: strangerBoss("cycloneSplit"),
@@ -2108,6 +2117,9 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   strangerWellPulse: [["stranger", "wellPulse"]],
   strangerWellSqueeze: [["stranger", "wellSqueeze"]],
   strangerWellFade: [["stranger", "wellFade"]],
+  santaBells: [["santa", "bells"]],
+  santaToll: [["santa", "toll"]],
+  santaSlump: [["santa", "slump"]],
   strangerCycloneSpin: [["stranger", "cycloneSpin"]],
   strangerCycloneCrackle: [["stranger", "cycloneCrackle"]],
   strangerCycloneSplit: [["stranger", "cycloneSplit"]],

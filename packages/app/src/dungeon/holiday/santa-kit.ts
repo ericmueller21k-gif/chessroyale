@@ -3,8 +3,9 @@
  * His figure, his lines and his portrait; his powers each add their own part in their own change (Eric's brief, Dec 17: "until a
  * power is described he plays without it"). His Ultimate Sleigh Ride added its warning and his pose at the reins (Dec 18).
  *
- * - No sounds yet: no frame of his has a cue, so `sounds` is empty (he never borrows another boss's sound: boss-sounds-own.test.ts).
- *   His own pack comes in its own change.
+ * - His sounds are his own pack (santa-sounds.ts; Dec 21, for his Boss Battle; he never borrows another boss's: boss-sounds-own.test.ts):
+ *   his bell's toll as he wins (once: his victory, then its silent `victoryLoop`) and his slump as he's beaten. His select sound is the
+ *   pack's `bells` (characters/boss-select.ts).
  * - His attack on a king (the God King's save, his mate, the loss screen) is his own: presents from his bag, one a beat, each bursting
  *   on the king's square (santa-effects.ts). His `strike` moment is his capture's laugh.
  * - His art is made the first time a frame of it is read (`lazyAnim`), and kept: nothing is built again while a match or the dungeon runs.
@@ -24,7 +25,8 @@ export const HOLIDAY_SANTA_KIT: Readonly<Record<string, BossKit>> = {
     ch: SANTA,
     // (His Sleigh Ride: its warning where he stands; the ride itself is his pose at the reins, drawn in his sleigh: SantaSleigh.tsx.)
     anims: { strike: "capture", ultimateWarn: "check", ultimate: "drive" },
-    sounds: {},
+    sounds: { toll: "santaToll", slump: "santaSlump" },
+    loops: { victory: "victoryLoop" },
     lines: SANTA_LINES,
     chance: SANTA_CHANCE,
     portrait: { ...SANTA_PORTRAIT, anim: "idle", frame: 0 },

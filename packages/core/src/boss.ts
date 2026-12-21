@@ -2080,8 +2080,11 @@ export type PowerEventKind =
   | "stack"
   | "topple"
   | "bounce"
-  // Santa's Ultimate Sleigh Ride (Dec 18): at the start of his turn, before his move (what it moved: `ride`).
+  // Santa's Ultimate Sleigh Ride (Dec 18): at the start of his turn, before his move (what it moved: `ride`). His naughty and nice's hats
+  // (Dec 21), as the first turn begins: a record that his passive is on (the hats are in his state from the opening), shown by nothing
+  // new and taking no time; boss-smoke's PASSIVE_EVENTS reads it.
   | "sleigh"
+  | "hats"
   // The Abominable Snowman's (Dec 21; chess bosses/snowman.ts), each as a crowd turn begins: his Snowball (`square`, the piece frozen
   // for that turn) and his Avalanche (`square`, the piece whose 3 x 3 it froze; `squares`, the crowd's pieces frozen; neither: it missed).
   | "snowball"

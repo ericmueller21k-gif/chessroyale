@@ -27,6 +27,7 @@ import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
 import { BATTLE_TOWER, COUNTRY_CODES, GUEST_LINES, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
+import { refreshUnlocks } from "../unlocks.ts";
 import { Glyph } from "../components/Glyph.tsx";
 import { focusMode, setFocusMode } from "../scoresheets/focus.ts";
 
@@ -263,6 +264,44 @@ function TestLadder() {
       <button type="button" class="fd-btn small" disabled={!on || busy} onClick={() => void act("/api/admin/test-ladder/reset", {}, () => "Your 1 v 1 rank is back to the start.")}>
         Reset my 1 v 1 rank
       </button>
+      <p class="fd-note test-ladder-line" role="status">
+        {line}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Santa in Boss Battle for testing (admins; Dec 21, server santa-unlock.ts): on, your account has him unlocked as if you'd won his
+ * dungeon match (his card on the Boss Battle screen opens); off locks him again. The Claus Crate is never given: only a win does that.
+ * Greyed until the server has said where it stands, as the test ladder's switch.
+ */
+function SantaUnlock() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [line, setLine] = useState("");
+  useEffect(() => {
+    void testLadderAsk("/api/admin/santa-unlock").then((a) => {
+      setOn(a?.on ?? null);
+      if (typeof a?.on !== "boolean") setLine(a?.message ?? "That didn't work. Try again.");
+    });
+  }, []);
+  const set = async (v: boolean) => {
+    setBusy(true);
+    setLine("");
+    const a = await testLadderAsk("/api/admin/santa-unlock", { on: v });
+    setBusy(false);
+    if (typeof a?.on === "boolean") {
+      setOn(a.on);
+      setLine(a.on ? "Santa is unlocked in Boss Battle." : "Santa is locked again.");
+      refreshUnlocks();
+    } else setLine(a?.message ?? "That didn't work. Try again.");
+  };
+  return (
+    <div class="test-ladder">
+      <Toggle title="Santa unlocked" checked={!!on} disabled={on === null || busy} onChange={(v) => void set(v)}>
+        Santa is in Boss Battle for your account, as if you had beaten him in the Holiday Dungeon. It never gives you the Claus Crate.
+      </Toggle>
       <p class="fd-note test-ladder-line" role="status">
         {line}
       </p>
@@ -604,6 +643,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           </Toggle>
           <TowerFloorJump />
           <TestLadder />
+          <SantaUnlock />
           <SoundReport />
           {/* (The sizes page, Dec 13: every screen at every key size, one admin tool among these. sizes/SizesPage.tsx.) */}
           <a class="fd-row-link" href="/sizes" data-testid="sizes-link">

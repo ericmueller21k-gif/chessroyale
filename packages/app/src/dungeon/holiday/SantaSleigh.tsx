@@ -340,6 +340,8 @@ export const SANTA_UI = {
       own: (boss) => !!boss.powers?.ride && boss.powers.ride.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "sleigh"),
       view: sleighMoment,
     },
+    // (His hats as the first turn begins, Dec 21: nothing new to show, the hats being on since his intro; no animation, line or dock.)
+    hats: { order: 0, view: () => null },
   },
   // (The board before the ride, less the riders in the air or aboard, then each on its new square as it lands; the eval bar keeps the
   // position before it until they all have.)

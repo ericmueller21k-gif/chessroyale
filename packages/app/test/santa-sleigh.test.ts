@@ -260,7 +260,8 @@ describe("nothing is rebuilt between beats (Eric, Dec 18: no redraws of what has
     const steps = SANTA_UI.warm();
     expect(steps.length).toBeGreaterThanOrEqual(3);
     expect(bossUi({ id: "santa" })).toBe(SANTA_UI);
-    expect(bossMomentKinds("santa")).toEqual(["sleigh"]);
+    // (And his hats' record as the first turn begins, Dec 21: no art, nothing to draw ahead.)
+    expect(bossMomentKinds("santa")).toEqual(["sleigh", "hats"]);
     expect(ownKind("sleigh")).toBe(true);
     expect(momentLineAt({ kind: "sleigh" })).toBe(R.boardAt);
     expect(src).toMatch(/prewarmSprite\(SANTA, SANTA\.anims\.drive\?\.frames \?\? \[\], look, \(\) => prewarmSprite\(SLEIGH, all\(SLEIGH\), undefined, \(\) => prewarmSprite\(TEAM, all\(TEAM\), undefined, \(\) => prewarmSprite\(REINS, all\(REINS\)\)\)\)\);/);
