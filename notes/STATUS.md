@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 08:32Z Dec 21
+- MERGED #1591 Santa playable (20d5e57a1; own run 1545/0/0). Main watcher bk3b8zny1. Follow-up: N7 unlock notice.
+- Next after the Fable town review reports: queue 4, the polish batch (and the town fixes Fable rates worth doing).
+
 ## 08:28Z Dec 21
 - Town swarm done: 65 findings, Top 3 by H1 at 08:08 (F4.3 statue quote re-wrap per frame; F10.1 shop floor laid per frame; F6.9 old tag pictures on 3D path per arrival). H1's send_message hung on a permission prompt (Haiku sessions: send_message may need approval; next swarm: have H1 only write the file). All 10 archived. Cost ~$8 total (Haiku). Fable reviewer session_01JuCWRsMTkG1rTCUWVpUh4E (brief review-town-swarm.md).
 - #1591 full CI on 6f0726276 running.
