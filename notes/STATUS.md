@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 15:12Z Dec 21
+- #1596 bundle drop opened (claude/bundle-drop 1f217fa9; mockup + GIF sent to Eric; key sizes OK; @perf p95 16.8 ms at 4x). Helper waiting on CI.
+- #1595 hide puzzles: red ranked-1v1:1032 (head row 272 > 270 at 320 px); helper fixing.
+- Main run on f3ef0ab3 (#1594) watcher bs6wbyt8h. NEXT xhigh (alone, after these two): boards-trade-equipped, then dungeon-save-nits; Santa N7.
+
 ## 14:46Z Dec 21
 - MERGED #1594 back one step (f3ef0ab3; own run 471/0/0; Eric's rule in eric.md + guard; helper archived). Left: reload with a crate page open leaves a dead step; a profile inside "Requests sent and blocked" backs to Friends.
 - #1595 hide puzzles opened (claude/hide-puzzles 37b79c42; stills sent to Eric; kept on the device, told Eric). Helper session_01JuCWRt6zNrKuoCDwsASsZL waiting on CI.
