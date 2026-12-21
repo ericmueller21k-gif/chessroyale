@@ -976,6 +976,24 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     expect((await c.held()).run?.beaten).toEqual(["jingle", "sprout"]);
   });
 
+  it("two tabs on a device with no run yet: the second picks up the first one's own save, which is no other device's, and the first still saves", async () => {
+    const c = await cloud();
+    // (The second tab opens before the first one's first move, and its ask is read after that move's save.)
+    const b = dungeonSave(P, "ann");
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    a.checkpoint();
+    await settle();
+    const server = await b.fetch();
+    expect(b.arrive(server, false)).toBe("take");
+    saveRun(P, runFrom(P, server!.run)!);
+    b.took(server!.savedAt!);
+    expect(a.move({ ...a.run(), beaten: ["jingle", "tinsel"] })).toBe(true);
+    a.checkpoint();
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel"]);
+  });
+
   it("two tabs and another device: once one tab has picked up the other device's run, the older tab neither sends its own nor writes it on the device", async () => {
     const c = await cloud();
     const phone = device();
@@ -1049,6 +1067,8 @@ describe("any order of play over a bad network", () => {
   const [first, many] = (process.env.DUNGEON_ORDERS ?? "160:150").split(":").map(Number) as [number, number];
   let clock = 2_000_000_000_000;
   let random: () => number;
+  /** The clock of the device in use: even on the first device, odd on the second, so no two copies are named alike. */
+  let now: () => number;
 
   /** One order on `tabs.length` devices, each with that many tabs: what it did wrong (nothing: right). */
   async function order(sql: ReturnType<typeof memoryDb>["sql"], pages: (typeof thisPage)[][], seed: number, tabs: number[]): Promise<string[]> {
@@ -1076,8 +1096,7 @@ describe("any order of play over a bad network", () => {
       on(t.on.store);
       return t;
     };
-    // (Even on the first device, odd on the second, so no two copies are named alike.)
-    vi.spyOn(Date, "now").mockImplementation(() => clock + (tab.on.n ? 1 + skew : 0));
+    now = () => clock + (tab.on.n ? 1 + skew : 0);
     let asks: Ask[] = [];
     vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => new Promise((ok, fail) => (tab.on.down ? fail(new TypeError("offline")) : void asks.push({ by: tab, body: init?.body ? JSON.parse(String(init.body)) : null, gone: false, ok, fail }))));
     const flush = async () => {
@@ -1088,9 +1107,9 @@ describe("any order of play over a bad network", () => {
       const was = (await held()).run;
       const a = await saveDungeonRun(sql, me, body);
       expect(a.status).toBe(200);
-      const now = (await held()).run!;
+      const is = (await held()).run!;
       // (Two tabs of one device may replace each other's play: the tab played last wins.)
-      if (was?.beaten.some((m) => !now.beaten.includes(m) && (tabs[by.n] === 1 || !m.startsWith(`d${by.n}`)))) wrong.add("a save replaced a copy whose play it doesn't hold");
+      if (was?.beaten.some((m) => !is.beaten.includes(m) && (tabs[by.n] === 1 || !m.startsWith(`d${by.n}`)))) wrong.add("a save replaced a copy whose play it doesn't hold");
       return a.body;
     };
     /** A request's next step: it reaches the server, then its answer gets back. (One given up, or a closed page's, only lands.) */
@@ -1225,6 +1244,7 @@ describe("any order of play over a bad network", () => {
       }
     vi.spyOn(AbortSignal, "timeout").mockImplementation(() => new AbortController().signal);
     vi.spyOn(Math, "random").mockImplementation(() => random());
+    vi.spyOn(Date, "now").mockImplementation(() => now());
     const { sql } = memoryDb();
     for (const q of DUNGEON_SCHEMA) await sql.run(q);
     const bad: string[] = [];
