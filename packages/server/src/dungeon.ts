@@ -83,8 +83,8 @@ export const DUNGEON_LIMITS = {
   run: 8192,
   /** The request's body, in bytes. */
   body: 16_384,
-  /** The copies a save names as grown from (`base`): the device's last agreed with the server, and the few it sent since unanswered. */
-  base: 8,
+  /** The copies a save names as grown from (`base`): the device's last agreed with the server, and those it sent since unanswered. */
+  base: DUNGEON_TOKENS.saveBaseMax,
 } as const;
 
 const TOKENS = ["pawn", "knight", "bishop", "rook", "queen"] as const;

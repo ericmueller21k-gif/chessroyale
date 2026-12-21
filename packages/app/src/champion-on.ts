@@ -1,6 +1,6 @@
-import { isChroma, type ChromaId } from "@chessroyale/core";
+import { isChroma, type ChampionColors, type ChromaId } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId, type ChampionVoice } from "./characters/champion-voices.ts";
-import { CHAMPION_ASKED, CHROMA_ASKED, testSwitchesAllowed } from "./test-switches.ts";
+import { CHAMPION_ASKED, CHROMA_ASKED, COLORS_ASKED, testSwitchesAllowed } from "./test-switches.ts";
 
 /**
  * Which champion this player sees in the God King's place (characters/champions.ts): a look on their own screen, nobody else's.
@@ -54,6 +54,29 @@ export function setChampionChroma(id: ChromaId | null) {
   keptChroma = knownChroma(id);
   try {
     localStorage.setItem(CHROMA_KEY, keptChroma ?? "");
+  } catch {
+    // Not important.
+  }
+}
+
+/**
+ * Which of his look's two colorings shows, his own look's or his chroma's: the player's choice, whichever side they play (Eric, Dec 21),
+ * kept and asked for (`?colors=secondary`) as the champion is. The God King has none: his armor follows the side.
+ */
+const COLORS_KEY = "hunchess.test.championColors";
+const knownColors = (v: string | null | undefined): ChampionColors | null => (v === "primary" || v === "secondary" ? v : null);
+let keptColors = ((): ChampionColors | null => {
+  try {
+    return knownColors(globalThis.localStorage?.getItem(COLORS_KEY));
+  } catch {
+    return null;
+  }
+})();
+export const championColors = (): ChampionColors => (championId() === DEFAULT_CHAMPION ? "primary" : (knownColors(COLORS_ASKED) ?? keptColors ?? "primary"));
+export function setChampionColors(v: ChampionColors) {
+  keptColors = v;
+  try {
+    localStorage.setItem(COLORS_KEY, v);
   } catch {
     // Not important.
   }
