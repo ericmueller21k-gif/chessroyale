@@ -241,7 +241,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   map), dropping fields it doesn't know. So a field added to `Run` must be added to the server's check too, or it's lost on the way
   (the maze's second playtest's six fields and the wall's `wallDown` are there, each optional; a unit test sends a whole run through the
   check and fails on a field that doesn't come back). Runs are sized by the whole maze (`Place.full`, its last stretch included); a copy
-  kept before the stretch loads with those rows unseen (state.ts `sized`), and a taken copy that opens it builds the world again under the cover.
+  kept before the stretch loads with those rows unseen (state.ts `sized`), and a taken copy that opens it builds the world again on a new canvas
+  (a disposed world gives its WebGL context up for good), under the cover.
 - **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
   host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent).
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
@@ -294,8 +295,10 @@ Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-b
   the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens (unlimited by default;
   switched on, they count down), lives, presents.
 - `packages/app/test/dungeon-save.test.ts`: which copy is taken as you come in, the run sent without its fight, every field of a run
-  coming back from the server's check as it was sent (a copy kept before the newer fields still loads), the checkpoints' sender
-  (one at a time, the latest winning, leaving at once), the stamps, and that no move, tap or frame sends anything.
+  coming back from the server's check as it was sent (a copy kept before the newer fields or the last stretch still loads), the checkpoints'
+  sender (one at a time, the latest winning, leaving at once), the stamps (none for the wall followed), a guest sending nothing, and that no
+  move, tap or frame sends anything. `e2e/dungeon-save.spec.ts`: up as you leave, picked up on a device with none, a guest's never sent, and
+  a copy that opens the last stretch built again on a new canvas.
 - `packages/server/test/dungeon.test.ts`: every field's check (the newer ones optional), unknown fields dropped, the size cap, newest wins, a future `savedAt` held,
   each account and maze its own, guests refused, the download and Delete account. `account-data.test.ts` pins the table.
 - `e2e/dungeon-tokens.spec.ts` (phone and computer): the roll from `?seed=6` (the rook lit, then the knight after a move; only the pawn
