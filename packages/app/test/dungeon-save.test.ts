@@ -1135,7 +1135,7 @@ describe("any order of play over a bad network", () => {
   type Ask = { by: Tab; body: Record<string, unknown> | null; answer?: unknown; gone: boolean; ok: (a: Response) => void; fail: (e: Error) => void };
   const visitOf = (save: ReturnType<typeof dungeonSave>, run: Run) => ({ save, run, asking: true, played: false, up: true, sends: false });
   const fresh = newRun(P, 6);
-  const [first, many] = (process.env.DUNGEON_ORDERS ?? "160:150").split(":").map(Number) as [number, number];
+  const [first, many] = (process.env.DUNGEON_ORDERS ?? "160:680").split(":").map(Number) as [number, number];
   let clock = 2_000_000_000_000;
   let random: () => number;
   /** The clock of the device in use: even on the first device, odd on the second. */
@@ -1232,7 +1232,8 @@ describe("any order of play over a bad network", () => {
         v.run = runFrom(P, server!.run)!;
         saveRun(P, v.run);
         v.save.took(server!.savedAt!);
-        // (With no other device, a copy taken is never what must be kept: it can only be an older one of this device's own.)
+        // (With no other device, the copy is one of this device's own, so the play on the device must all be in it.)
+        if (alone && t.on.last.some((m) => !v.run.beaten.includes(m))) wrong.add("an older copy written over the device's newer play");
         if (!alone) t.on.last = v.run.beaten;
       });
     };

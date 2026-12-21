@@ -441,7 +441,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     setRun(next);
     checkpoint();
     setStage("idle");
-    setNote(over ? `${name} won and you had no extra lives left, so your run starts over from the beginning.` : lostLine(name, next.lives));
+    setNote(over ? `${name} beat you with no extra lives left, so your run starts over.` : lostLine(name, next.lives));
   }
 
   // The server's copy, asked for once as you come in, and weighed against this device's run (server-save.ts `weigh`). Taken only before
