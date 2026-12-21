@@ -14606,6 +14606,10 @@ a.fd-row-link {
   color: var(--fd-gold-ink);
   font-weight: 800;
 }
+.fd-seg button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 /* Settings → Sound: the Move, Capture and Reveal sound pickers (each option a radio, with its own ▶). */
 .ps-picker {
   display: flex;
@@ -30061,6 +30065,19 @@ body.mo-on .mm-scrim {
 .tower-jump-row input {
   flex: 1;
   min-width: 0;
+}
+/* (The chroma's words, and its Swap colors button at one size whichever coloring it names.) */
+.chroma-head {
+  display: flex;
+}
+.chroma-head .fd-btn {
+  flex: none;
+  width: 124px;
+}
+.chroma-head small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
 }
 .tower-jump-line {
   min-height: 1.4em;

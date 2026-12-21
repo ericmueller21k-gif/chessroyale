@@ -4,11 +4,12 @@
  * in the God King's frame (god-king.ts: 60 x 60, his feet at the bottom center) and to his size.
  *
  * He plays the God King's beats: every animation has his frames' times and cues (`likeKing`), each drawn in the wizard's
- * own pose. His bolt leaves the crystal. The `black` look recolors his robes and hat only.
+ * own pose. His bolt leaves the crystal. The `black` look, his own secondary colors, recolors his robes and hat only.
  */
 import { canvas, edge, inEllipse, line, poly, shade, toGrid } from "./paint.ts";
 import { lieDown, partSize, partsOnUse, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type ArmPose, type GodKingAnim, type KingBeat } from "./god-king.ts";
+import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
 export const STORM_WIZARD_PALETTE = {
@@ -543,7 +544,8 @@ export const STORM_WIZARD: Character = {
   foot: GOD_KING.foot,
   palette: STORM_WIZARD_PALETTE,
   halo: "#26314f",
-  looks: { black: STORM_WIZARD_BLACK },
+  // A chroma: his robes and hat in its color, their silver in its partner's, his cloak in its deep one.
+  looks: { black: STORM_WIZARD_BLACK, ...chromaLooks(({ cloth: [a, b, c, d], trim: [y, g, G, h], cloak: [p, P, q] }) => ({ a, b, c, d, y, g, G, h, p, P, q })) },
   parts: PARTS,
   anims: ANIMS,
 };
