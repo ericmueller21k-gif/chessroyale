@@ -267,6 +267,8 @@ const paintFolded = (tilt: number, ruffled: boolean) =>
     const top = -1.5 - 4 * Math.sqrt(Math.min(1, t * 5)) * (1 - t) ** 0.5;
     const low = 6.2 * Math.min(1, t * 4) ** 0.6 * (1 - t) ** 0.75 - 1.5 * t;
     if (v < top - (ruffled && Math.floor(u + 30) % 4 < 2 ? 1.6 : 0) || v > low) return null;
+    // (The ruffled tufts in the wing feathers' color: as cloth, they'd move Stained Glass's panes, stained-glass.ts.)
+    if (v < top) return "p";
     if (t < 0.45 || v < top + 1.6) return (Math.floor(u + 30) + Math.floor(v + 20)) % 5 === 0 ? "c" : v < 0 ? "a" : "b";
     const row = Math.floor((v + 20 + t * 3) / 2);
     return Math.abs((v + 20 + t * 3) / 2 - row) < 0.4 ? "q" : t > 0.85 ? "P" : row % 2 ? "p" : "P";
