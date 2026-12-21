@@ -16,7 +16,7 @@ import { likeKing } from "./champion-frames.ts";
 
 export const GOOSE_PALETTE = {
   k: "#15121a", // outline
-  a: "#ffffff", // feathers, light to dark (the black look swaps these and the wings')
+  a: "#ffffff", // feathers, light to dark (his secondary colors, the `black` look, swap these and the wings')
   b: "#e3e8f1",
   c: "#b3bdd0",
   d: "#7f8aa3",
@@ -665,7 +665,7 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   }, (i) => (i === 0 ? 1 : i === 4 ? 4 : 2)),
   // His portraits: goggles down, wings up, mid-honk; and battle-worn, a lens cracked and his feathers on end.
   portrait: like("portrait", () => draw({ ...DEFY, tilt: 26, head: [22, 13], tip: 10, open: 40, wing: { a: 35 }, far: { a: -40 }, lift: 6, phase: 2 })),
-  portraitHurt: like("portraitHurt", () => draw({ ...READY, y: 1, worn: 3, head: [22, 15], tip: -8, goggles: "askew", cracked: true, eyes: "hurt", ruffled: true, open: 10, lift: -5, phase: 3 }, feathers([28, 16], 3, 0.6, 20, 5))),
+  portraitHurt: like("portraitHurt", () => draw({ ...READY, y: -7, x: 3, tilt: 28, worn: 3, head: [16, 12], tip: -8, bow: 14, goggles: "askew", cracked: true, eyes: "hurt", ruffled: true, open: 10, wing: { a: 25, size: 0.85 }, lift: -5, phase: 3 }, feathers([34, 12], 3, 0.6, 14, 5))),
 };
 
 export const GOOSE: Character = {
