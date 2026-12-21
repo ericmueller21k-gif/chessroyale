@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:15Z Dec 21
+- Champions tab mockup SENT to Eric (stills/champion-tab). Fix asked: a raised staff covers the name above. The price is `SHOP.champions.price` in both branches.
+- champion-shop: OK'd `setAccountChampion` + `forgetTestChampion` in champion-on.ts, with tests.
+- #1604 `unit` RED at c62ce454: lazy-art-paint (chromas shaded at load). Its helper makes the looks lazy; then tell everyone on the base to merge it.
+- Eric asked where the GitHub usage comes from. Measured with tools/actions-usage.py (samples up to 25 runs of each kind): Nov 22 to Dec 21, about 549,000
+  job-minutes, all Linux: browser tests 87% (PRs 46%, main 29%, cancelled PR runs 12%), check 8%, sims about 4%. Free while public. Nothing to change.
+
 ## 23:05Z Dec 21
 - Launch check in (notes/launch-check-2026-12-21.md; helper archived). Started: arrival-load session_01JuCWRtSMDN5yVzVMAWULK4 (claude/arrival-load, FULL),
   restore + checks session_01JuCWRuC6yzR9JuPW6JvZEF (claude/restore-and-checks, light), Santa's run token session_01JuCWRtjNtqBcmVseJPcCVR
