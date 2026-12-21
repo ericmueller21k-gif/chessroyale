@@ -12,8 +12,8 @@ of his own (`bigSnowHit`), because a test forbids an attack showing another boss
   piece are frozen for one turn. This is Ginger's Super Freeze pick.
 
 Both reuse Ginger's ice: the ice bolt, the ice on a piece and the Super Freeze block. The only new art is two poses (`throw`, `roar`)
-made from his own parts. Neither power asks an engine, so his refereed match stays on the server's word. A frozen turn is skipped by fair
-play, as Ginger's is.
+made from his own parts. Neither power asks an engine, so his refereed match stays on the server's word. A frozen turn counts for fair
+play unless his freeze held the engine's best move (the clock note).
 
 **Roster:** with powers he is his dungeon's own boss (`dungeon`), like Santa, and no longer a minion.
 

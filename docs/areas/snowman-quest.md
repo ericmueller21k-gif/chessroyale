@@ -18,8 +18,9 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
     one every turn.
   - **Avalanche** (ultimate, warned a turn ahead, at most 2 a battle): your pieces in the 3 x 3 round your most crowded piece are frozen
     for that turn (Ginger's Super Freeze pick, `chooseSuperFreeze`, `superHeld`).
-  - Both ride on the held pieces' one rule: the judge, the bots and the God King play only the moves left, and a frozen turn is a
-    "bossPower" skip for fair play. Neither asks an engine, so his refereed match stays on the server's word.
+  - Both ride on the held pieces' one rule: the judge, the bots and the God King play only the moves left. A frozen turn counts for fair
+    play unless his freeze held the engine's best move of every legal move, or left you one move (`heldOnly`, the runner's
+    `heldTurnCounts`); then it's a "bossPower" skip. Neither asks an engine, so his refereed match stays on the server's word.
   - On screen (`dungeon/holiday/SnowmanPowers.tsx`): SNOWBALL! and AVALANCHE!, his `throw` and `roar`, Ginger's ice bolt, ice on a piece
     and Super Freeze block. Beats: `SNOWMAN_BEATS`.
 - **His wall of ice** (the maze's `=`, `MazeData.wall`): at the mouth of a dead end north of the corridor past Tinsel, off the way to
@@ -49,7 +50,12 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
   stopping; no increment, no move clock. Its end is in the boss's state (`clockEndsAt`, the runner's `startMatchClock`), and the bank only
   mirrors what's left (`syncMatchClock`), so the bank's rules lose the battle on time. Online the server's clock decides (lobby.ts, "The
   battle's one clock"): at 0:00 during his turn the battle ends then, his late move never played; a move of yours already in is played
-  first. The dock shows it the whole match (BossDock `matchClockRun`). Test switch `?snowclock=N` (5 to 180 s) on the maze's address.
+  first. His move landing after 0:00 is never played, even before the alarm comes (`playBoss` checks the clock). The dock shows it the
+  whole match (BossDock `matchClockRun`). Test switch `?snowclock=N` (5 to 180 s) on the maze's address.
+- **His match flows as solo's Boss alone** (lobby.ts `flowsAlone`: one seat on the one clock): no reveal hold (the reveal's `flow`: the app
+  stays on your board, the God King's word said as solo's), his move shown for `BOSS_MOVE_ALONE_MS` (0.45 s) unless it took your queen.
+  The God King's move for you, his Last Stand and his powers' moments still show. Measured on the server's lobby with an instant engine:
+  about 30 of your moves (118 s of thinking) at 4 s a move, 43 (85 s) at 2 s; with 1 s searches, 26 and 35. Before: 16 and 20.
 - **His scene at 0:00** (`dungeon/holiday/SnowmanTimeUp.tsx`, `SNOWMAN_BEATS.timeUp`, BossRules `timeUpMs` 5.5 s, the `boss` phase's
   `timeUp`): Ginger's blizzard sweeps the board, every piece of yours ices over at once, he says one of his four time-out lines, the ice
   cracks and shatters (the Stranger's ice shatter) and the pieces go; then the results, lost on time. Online and on the device alike.
@@ -60,6 +66,7 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
 - **GET `/api/dungeon/snowman`**: `{ wall, cost, have, taken?, prize, signedIn }` (`cost`: 5; `have`: boss tokens held; `taken`: what the
   break took, once broken), asked each time the maze shows.
 - **POST `/api/dungeon/snowman/wall`**: `{ wall: "broken", taken }`; 409 with `have` under 5; 401 with no account (a guest can't break it).
+  Once it's broken, it answers what the break took, read alone, with no ledger write.
 
 ## Files
 
@@ -83,25 +90,30 @@ Ginger's drawings, made on first use. The requests are a few a visit, never in a
 
 ## Tests
 
-- `packages/chess/test/snowman.test.ts`: both powers, the held pieces, fair play's skip, the test switch, their moments' lengths. The
+- `packages/chess/test/snowman.test.ts`: both powers, the held pieces, fair play's skip (a frozen turn counts unless the best was frozen,
+  not every move was scored, or one move was left), the test switch, their moments' lengths. The
   boss kit (`boss-kit.test.ts`), the parity test and the king-save audit cover him as every boss with powers.
 - `packages/server/test/snowman-quest.test.ts`: the wall (5 at random from what's held, under 5 spends nothing, spent once, a replay
   answers what it took, two taps spend once, a token gone mid-break picks again, the ledger agrees), its routes, his match's start (no
   account, the wall standing, his settings, his limits), his refereed lobby with his powers vouched, his clock (one end through his turns,
-  run out on your turn or during his, his scene then the results, the King's strike stops nothing), the golden present (once, held,
-  released, voided) and the account's data.
+  run out on your turn or during his, his move after 0:00 never played even before the alarm, his scene then the results, the King's
+  strike stops nothing), his match's flow (no reveal hold, his move shown briefly, about 30 moves at 4 s), the golden present (once,
+  held, released, voided) and the account's data.
 - `packages/app/test/dungeon-snowman.test.ts`: his clock on the device (one end, run out on your turn or while he thinks, his late move
   never played, the scene then the loss) and his scene's order, board and lines.
 - `packages/app/test/dungeon-tokens.test.ts`: the wall in the maze (in front of him, off Santa's way, blocking moves and sight, broken).
   `dungeon-minion-sheets.test.ts`: his baked sheet in the maze, his height against the minions. The balance sim plays the maze with
   the wall standing, as an account that hasn't broken it (`Moves.wall`).
 - `e2e/dungeon-tokens.spec.ts`: by the wall with no tokens (the card's words, the greyed button, him wild), with 7 (broken, 5 spent at
-  random and named in the pop-up, his refereed lobby), a resign back in front of the broken wall; and his clock on a 10 s test clock (on
-  screen, then the scene in order and the loss on time).
+  random and named in the pop-up, his refereed lobby), a resign back in front of the broken wall; and his clock on a 20 s test clock (a
+  move of yours straight to his reply with no reveal on any frame, the clock on screen and running down, then the scene in order, every
+  frame of the freeze one ice on each of your pieces, and the loss on time).
 
 ## Open
 
-- Numbers are estimates, not sim-tested: the snowball every 3 turns, the avalanche's rage speed, 3 + 2.
+- Numbers are estimates, not sim-tested: the snowball every 3 turns, the avalanche's rage speed.
+- His time budget was measured with a stand-in engine server (at once, or 1 s a search); the real one's search times on his match aren't
+  measured yet.
 - No browser check plays his Snowball or Avalanche on screen (the unit tests and the kit cover the rules).
 - Like Santa's, his match can be started without walking the maze (the wall's cost bounds it).
 - His sounds: none yet. His scene uses the sounds of the effects it borrows (Ginger's sweep and ice, the Stranger's shatter).

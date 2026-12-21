@@ -4,16 +4,17 @@ Eric, Dec 21: "You have to beat the snowman in 3 minutes, it's a timer that neve
 he freezes all your pieces left at once in a blizzard and says an epic line about frozen forever or something, then they all crack and
 shatter and you lose".
 
-**One clock** (`Settings.bossMatchClockSeconds`; `SNOWMAN_MATCH.clockSeconds`, 180). It starts with the first turn after his entrance
-and runs through both sides' turns, the God King's strike included. His old 3 + 2 bank is gone: no increment, no move clock. The bank only
-mirrors what the clock has left, so its own rules lose the battle on time. Its end is kept in the battle's state, so a reload keeps it.
+**One clock** (`SNOWMAN_MATCH.clockSeconds`, 180) from the first turn after his entrance, through both sides' turns. No increment, no
+move clock.
 
-**The server's clock decides.** At 0:00 during his turn the lobby ends the battle then, and his late move is never played. A move of
-yours already in is played first (a mate still wins).
+**The server's clock decides.** At 0:00 the battle ends wherever it is, then his blizzard's scene. His move landing after 0:00 is never
+played, even before the alarm comes. A move of yours already in is played first.
 
-**The scene** (`SNOWMAN_BEATS.timeUp`, 5.5 s, then the results): Ginger's blizzard sweeps the board, every piece of yours ices over at
-once, he says one of four lines, the ice cracks and shatters (the Stranger's ice shatter) and the pieces go. Nothing new is drawn.
+**His time is yours (my call, the review of #1587):** the review measured 16 moves at 4 s each, most of the clock spent on reveals. His
+one-seat match now flows as solo's Boss alone: no reveal hold, his move shown for 0.45 s. Measured with an instant engine: 30 moves
+(118 s of thinking) at 4 s a move, 43 at 2 s; with 1 s searches, 26 and 35.
 
-**The device fight** keeps both and still wins nothing.
+**Fair play:** a frozen turn counts unless his freeze held the engine's best move or left one move. That is fairer than a lower
+`minCounted`, which would clear a win with no strength evidence.
 
-**Testing:** `?snowclock=N` (5 to 180 s) on the maze's address, where the test switches are on.
+**The device fight** keeps all this and wins nothing. Test switch: `?snowclock=N`.

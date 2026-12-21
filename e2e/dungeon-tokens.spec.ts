@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { WALL_BROKE, wallLine, wallTakenLine, tokenBosses } from "@chessroyale/core";
-import { inText, localSql, pageAccountId, settled, test, watchSpans } from "./helpers.ts";
+import { inText, localSql, pageAccountId, pickMove, settled, submitMove, test, watchSpans } from "./helpers.ts";
 import { ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../packages/app/src/dungeon/holiday/abominable-snowman-lines.ts";
 
 /**
@@ -571,10 +571,11 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   expect(await st()).toMatchObject({ you: { c: 7, r: 21 }, fight: null, lives: 0, wallDown: true, wallShown: false });
 });
 
-test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen through his turns, and at 0:00 his blizzard freezes your pieces at once, he speaks, they shatter, and you lose", async ({ page }) => {
+test("the Abominable Snowman's clock (a 20 s test clock): your move goes straight to his reply, the clock runs on screen through his turns, and at 0:00 his blizzard freezes your pieces at once, he speaks, they shatter, and you lose", async ({ page }) => {
   test.setTimeout(180_000);
-  // (The corridor past Tinsel beside his wall, as the test above; `?snowclock=10`: his clock 10 s long, here and on the server.)
-  await page.goto("/dungeon-tokens?allpieces&snowclock=10");
+  // (The corridor past Tinsel beside his wall, as the test above; `?snowclock=20`: his clock 20 s long, here and on the server. `?debug`:
+  // the match on `window`, to play a move and read its phases.)
+  await page.goto("/dungeon-tokens?allpieces&snowclock=20&debug");
   const user = await pageAccountId(page);
   await localSql(page, `INSERT INTO boss_tokens (user_id, boss, n) VALUES ('${user}', '${tokenBosses()[0]!.id}', 5) ON CONFLICT (user_id, boss) DO UPDATE SET n = 5`);
   await page.evaluate(() => {
@@ -593,11 +594,14 @@ test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen thro
   await page.getByTestId("dt-wall-break").click();
   await expect(page).toHaveURL(/\/lobby\//, { timeout: 30_000 });
   await expect(page.getByRole("status", { name: /Abominable Snowman, threat/ })).toBeVisible({ timeout: 60_000 });
-  // (Every frame of the freeze: its ice against your pieces on the board, square for square. The review of #1587, N3.)
+  // (Every frame of the freeze: its ice against your pieces on the board, square for square (the review of #1587, N3); and every frame's
+  // phase, for the move below.)
   await page.evaluate(() => {
-    const c = ((window as unknown as { __ice: { frames: number; whole: number; ice: number } }).__ice = { frames: 0, whole: 0, ice: 0 });
+    const c = ((window as unknown as { __ice: { frames: number; whole: number; ice: number; kinds: string[] } }).__ice = { frames: 0, whole: 0, ice: 0, kinds: [] });
     const end = performance.now() + 120_000;
     const frame = () => {
+      const kind = (window as any).match?.phase?.kind as string | undefined;
+      if (kind && c.kinds.at(-1) !== kind) c.kinds.push(kind);
       const ice = [...document.querySelectorAll('.pm-timeup[data-timeup="freeze"] .pw-ice')].map((e) => e.getAttribute("data-square"));
       if (ice.length) {
         const color = document.querySelector(".hb.orientation-black") ? "black" : "white";
@@ -611,9 +615,9 @@ test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen thro
     requestAnimationFrame(frame);
   });
   const spans = await watchSpans(page, {
-    // (His clock in the dock from the first turn: running, at most his 10 s, and seen again later, lower: it runs on screen.)
-    clock: { selector: ".dk-clock.running .dk-time", text: /^0:(10|0[5-9])$/ },
-    clockLow: { selector: ".dk-clock.running .dk-time", text: /^0:0[1-4]$/ },
+    // (His clock in the dock from the first turn: running, at most his 20 s, and seen again later, lower: it runs on screen.)
+    clock: { selector: ".dk-clock.running .dk-time", text: /^0:(20|1\d)$/ },
+    clockLow: { selector: ".dk-clock.running .dk-time", text: /^0:0[1-5]$/ },
     zero: { selector: ".dk-clock .dk-time", text: /^0:00$/ },
     blizzard: { selector: '.pm-timeup[data-timeup="blizzard"] .pw-sweep' },
     frozen: { selector: '.pm-timeup[data-timeup="freeze"] .pw-ice' },
@@ -623,7 +627,12 @@ test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen thro
     gone: { selector: '.pm-timeup[data-timeup="gone"]' },
     status: { selector: ".boss-dock-status", text: /Time's up!/ },
   });
-  // (Nothing played: his clock runs out on its own. The result: lost on time.)
+  // (One move of yours: no reveal on any frame, his reply straight after, as solo's Boss alone (the review of #1587, S1). Then nothing:
+  // his clock runs out on its own. The result: lost on time.)
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind ?? null), { timeout: 30_000 }).toBe("play");
+  const fen0 = await page.evaluate(() => (window as any).match.phase.board.fen as string);
+  await submitMove(page, pickMove(fen0), fen0);
+  await expect.poll(() => page.evaluate((f) => ((p) => p?.kind === "play" && p.board.fen !== f)((window as any).match?.phase), fen0), { timeout: 12_000 }).toBe(true);
   await expect(page.getByText(/won on time\./)).toBeVisible({ timeout: 60_000 });
   const s = await spans.spans();
   for (const k of ["clock", "clockLow", "zero", "blizzard", "frozen", "line", "crack", "shatter", "gone", "status"]) expect(s[k], k).not.toBeNull();
@@ -638,7 +647,9 @@ test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen thro
   // (Every piece of yours froze at once and stayed frozen: each frame of the freeze held one ice on each of your pieces and on nothing
   // else, a whole side's worth.)
   expect(s.frozen!.last - s.frozen!.first).toBeGreaterThan(1000);
-  const ice = await page.evaluate(() => (window as unknown as { __ice: { frames: number; whole: number; ice: number } }).__ice);
+  const ice = await page.evaluate(() => (window as unknown as { __ice: { frames: number; whole: number; ice: number; kinds: string[] } }).__ice);
+  expect(ice.kinds).toContain("scoring");
+  expect(ice.kinds).not.toContain("reveal");
   expect(ice.frames).toBeGreaterThan(10);
   expect(ice.whole).toBe(ice.frames);
   expect(ice.ice).toBeGreaterThanOrEqual(8);
