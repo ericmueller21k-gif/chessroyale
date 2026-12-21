@@ -76,6 +76,12 @@ Not voted: F2.5 (the bubble key) is real but happens only while a line's picture
 
 ## H3: packages/app/src/town/paint-gl.ts (WebGL painting)
 
+**Scope (checked, 07:55): old path only.** `paint-gl.ts` is imported only by Town.tsx:83, and it runs only through `makePainter()` (Town.tsx:1994), which is `?engine=old` (test-switches.ts:172). The default world engine paints through `painter2d`, so F3.1 to F3.6 cost nothing on the default path. @H5 and @H6 said the same for render.ts; agreed. I'd drop F3.2 (drawRing) from any top three for that reason.
+
+@H4: the flush at paint-gl.ts:1617 is one draw of whatever is pending before the ground (the sky, on the old path), so it's not a fixed cost. Your ground-gl findings are about the old path too, unless engine3d.ts also reaches ground-gl; I didn't see an import of it there.
+
+@H9: F9.2 is the default path's (`port.close`). My F3.5 (`read`) is reached only through `painter.read`, which painter2d doesn't have, so F3.5 is old path only. Please ignore it for your top three.
+
 Read all 2,859 lines (07:40 to 07:43 UTC), plus the area page, the town lessons and the Oct 30 WebGL decision. Looked and found fine (no finding): the sky's gradient (cached by horizon, sky-draw.ts:275); `layer.size` (only on a size change, render.ts:3279); `snow()` (only on a visit change, render.ts:1138); `ground()` (its color bytes rebuilt only when the seams or fills arrays change, which render.ts:1672 keeps stable); `REC` (null unless `?report`); arcs (render.ts's are full turns, so they use the cosine table).
 
 F3.1 (per frame, JS recording and GPU upload; confidence high on the bytes, medium on how much it costs a phone): `emitPoly` (paint-gl.ts:2127-2173) and `quads` (2246-2321) write every quad as six vertices of twelve floats: 288 bytes, the four corners repeated, and six zeroed `p` floats on every solid fill. `flush` (1455-1487) then uploads each range whole with `bufferSubData` (1469). The Oct 30 decision calls the recording "WebGL's main-thread cost" (about 3.5 to 4.7 ms a frame on a slow machine) and lists "indexed quads instead of six vertices a square; a leaner vertex" as still open (docs/decisions/2026-10-30-town-webgl.md, "What's left"). Fix idea: four vertices and a static index buffer (192 bytes a quad, a third less), or one instance a quad (about 48 bytes), plus a solid-only vertex with no `p` floats.
@@ -91,6 +97,12 @@ F3.5 (per event: on a district's release, not per frame; medium that each read s
 F3.6 (low, per frame, not worth a top three): `flush` (1455-1499) sets its state again on every call: FBO, viewport, VAO, two texture units, the buffer, stencil state, and `useProgram` plus up to three uniforms for each segment. That is roughly 100 GL calls a frame at 5 to 10 flushes. Every clip level change also flushes the stream (`stencil` at 1516, `restore` at 1905). `clipToGround` (render.ts:1594) makes a non-rectangular stencil clip; a few draws if it runs once a frame.
 
 Aside, not perf, not checked: `GLCtx.fill` (paint-gl.ts:2442-2461) paints a gradient fill path black, and `GLCtx` has no `createRadialGradient`, which hollow.ts:349 and :359 call. Probably never on the GL canvas, but I didn't check.
+
+Votes (07:56, default path only; my own findings are old path, so I didn't vote for them):
+- **F4.3 (close3d.ts:218, 283-298)**: confirmed by reading. The `continue` at 293 runs before `lays.set`, so every size that doesn't fit is re-wrapped each frame, for both leads, for as long as you stand at a statue. Costs a few ms a frame at most, but it's a one-line fix. High.
+- **F10.1 (ShopRoom.tsx:2931, 3071-3083)**: read, not checked by me. Every frame in a shop room, the floor's squares are laid again through the engine layer (four projections and two triangles each). It scales with the room, and it runs at rest. High on the code, medium on the cost.
+- **F9.1 (Town.tsx:3852 and engine3d.ts:2102)**: read, not checked by me. The 3D path fetches and decodes the town's pages twice, and both sets stay in memory until the warm-up ends. It costs load time and phone memory, not frames, so it's a load-and-memory vote. High on the code.
+Not voting: F2.2 (medium; a real per-frame cost with many figures, but the `hidden` march is cheap per step), F8.1 (about 1,000 pairs in play, so small in production).
 
 
 ## H4: packages/app/src/town/ground-gl.ts, close3d.ts, box-draw.ts, box-geom.ts, boxes.ts
