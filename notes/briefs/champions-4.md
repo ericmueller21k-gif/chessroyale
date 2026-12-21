@@ -24,6 +24,9 @@ Do, by the recipe (one file + one registry line):
 3. **His lines are quacks only** (Eric: "just quacks, no words"): every `KING_LINES` key, same count per key, each within 25% of the God
    King's matching line's length, made of "Quack", "QUACK!", "Quack quack?", "Quaaack…" and the like, the mood carried by caps and
    punctuation. No other words. His name where the God King's shows: "Goose" ("The Goose has fallen").
+   **His ten chromas** (Eric, Dec 21: "add 10 chromas to each champion"): read notes/briefs/champion-chromas.md. Build his cloth or coat
+   and his trim as their own palette keys. If claude/champion-chromas has merged, add his ten in this PR (the contract test asks for them) and
+   put them on the mockup sheet; if it hasn't yet, merge main again before you report and add them then.
 4. The contract test passes for him (`line: "silly"`); the God King stays pixel- and timing-identical; the other champions unchanged.
 5. Mockup first: GIFs beside the God King and the other champions, his sounds as .wav (plus all-in-order.wav), lines.md, pushed to
    `stills/champion-goose`; report to the director, then carry on. Then every mode he appears in x every key size, with him on. @perf once.
@@ -31,3 +34,9 @@ Do, by the recipe (one file + one registry line):
 Prove: typecheck, app unit tests touched, the god-king/boss e2e specs, `node scripts/impact.mjs --diff`. Lane: targeted. Push; PR body
 to notes/pr-body-champion-goose.md on claude/director-notes; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with
 send_message. About 2 hours.
+
+Eric, Dec 21, on the two colors of each chroma: "I don't think what color you plan [play] matters [...] when you do have a chroma like that, you
+can alternate between, like, we'll just call it like primary and like secondary color, and you can just like tap to swap it or something".
+So his own look and each chroma have a primary and a secondary palette, chosen by the player and never by the side he plays. Label his sheets so.
+Eric wants to see the mockup (GIFs, sounds, chroma sheet) as soon as it's up: report it to the director the moment it's pushed, then carry on.
+Before you push his lines, run notes/tools/line-fit.mjs (if it's there): the Ninja had one word spill out of his bubble at 900 x 700.

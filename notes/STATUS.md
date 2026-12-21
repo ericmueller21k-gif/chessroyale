@@ -1876,6 +1876,45 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:25Z Dec 21
+- ERIC: chromas' two colors = primary / secondary, tap to swap, not tied to the side. Sent to the chromas helper; in every champion brief.
+- Ninja lines: 164 of 165 fit; "everywhere," spills at 900x700. Fix fcf2dd8f sits on the re-created branch claude/champion-ninja (NO PR; main untouched).
+  His helper is measuring the God King's lines too (godKing.ts:127 has the same word) and saving notes/tools/line-fit.mjs. Then: one small PR
+  from a fresh branch with all the line fixes, then delete claude/champion-ninja and archive the helper.
+- No 5.5 comparison: Eric said keep going as is.
+
+## 23:15Z Dec 21
+- ERIC: "Send me the goose and the baboon like mock-ups when they come", and he'd rather they run on 5.6. Start both with model claude-opus-5-6;
+  send him each mockup the moment it's up (GIFs, sounds, the ten chromas).
+- Chroma sheets (Ninja, Storm Wizard) sent to Eric; director checked both. #1603 MERGED b5caff33 (41/0/0); main watcher running.
+- #1602 reviewer still working; e2e running.
+
+## 23:05Z Dec 21
+- ERIC (voice): move the 4 presents, yes; Holly NOT to 900; a second extra life, yes if small -> dungeon-easier.md. Champions: no picking, one button,
+  random champion (even) in a random color (crate odds), rerolls what you have; a Champions tab with all on display, preview, "Show odds",
+  "Loading champions" -> champion-tab.md, champion-shop.md (rewritten; replaces "pick one, bought once").
+- QUEUE, two Opus at once: slot 1 chromas -> champion-tab -> champion-shop. Slot 2 (after the #1602 reviewer) Baboon -> dungeon-easier ->
+  champion-reveal (ERIC: the big hollow pawn lifted off like a serving dish's lid) -> Goose. champion-shop needs the tab and the reveal.
+- Still open with Eric: the Ninja's sounds; fresh Squads/50v50 play-throughs (he didn't answer; my plan: after the champions).
+  Later idea: the Storm Wizard still uses the God King's name, lines and sounds in battle; give him his own before he's sold.
+
+## 22:55Z Dec 21
+- #1601 the Ninja MERGED 910c4be8 (own run 446/0/0). Main watcher running. His helper finishes the bubble-fit proof (every line, every key size).
+- Chromas helper session_01JuCWRv8AsecmnqCYs29j9y (Opus high). #1602 reviewer session_01JuCWRus9VGAhEBctggzbu2 (xhigh, started before the new rule).
+- #1603 (CLAUDE.md, Opus at high): CI running; merge on green.
+- NEXT: the Baboon (champions-3.md) as soon as the #1602 reviewer reports (two Opus at once).
+
+## 22:45Z Dec 21
+- ERIC: ten chromas per champion, a random one with the buy, crate color odds. Briefs champion-chromas.md (starting now, from the Ninja's branch;
+  Opus high) then champion-shop.md (full lane). Calls: crate's nine colors + Inferno 0.5%; own look always kept; none for the God King; 500 coins; no returns.
+- QUEUE: chromas -> Baboon (when a slot frees and #1601 is in) -> Goose -> champion-shop (after chromas). Two Opus at once.
+- Sent Eric the Ninja pack; waiting: his sounds, Holly/2nd life (I suggest 1200 + 2nd life), 4 far presents (I suggest moving), fresh play-throughs.
+
+## 22:35Z Dec 21
+- ERIC: "Moving forward all work goes on 5.6 high too" -> RULES.md (end). CLAUDE.md to follow in a light PR (branch claude/gallant-hamilton-laoi45).
+- ERIC: "Send me whatever I need to review here": sending the Ninja (GIF, poses, sounds), Holly/2nd life, far presents, fresh play-throughs.
+  Hide-puzzles per device is a call already made and live, not a question.
+
 ## 22:30Z Dec 21
 - #1602 dungeon-save-followups open (abf34150, full-e2e, CI running). Review starting (Opus xhigh, brief delta-review-dungeon-save-followups.md).
   Its author session_01JuCWRtoTD8A6WEZfuSYS5q waits on CI. Merge on green 0 flaky + review clean.
