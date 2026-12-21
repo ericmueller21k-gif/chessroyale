@@ -14,7 +14,7 @@ describe("a champion's opening", () => {
     }
   });
 
-  it("a rarer color never has a smaller light, and the ten span the tiers", () => {
+  it("a rarer color never has a smaller light, and the colors span the tiers", () => {
     const byChance = [...CHROMAS].sort((a, b) => b.weight - a.weight).map((c) => TIER_POWER[chromaTier(c.id)]);
     expect(byChance).toEqual([...byChance].sort((a, b) => a - b));
     expect(new Set(CHROMAS.map((c) => chromaTier(c.id))).size).toBe(TIERS.filter((t) => t.id !== "transcendent").length);
