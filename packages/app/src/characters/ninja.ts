@@ -471,7 +471,8 @@ const FLASH: Record<string, string> = { a: "#ffffff", b: "#ffd9d2", c: "#ff9e8f"
 type Drawn = Omit<Frame, "ms" | "cue">;
 function draw(p: Pose, extra: readonly Speck[] = []): Drawn {
   const { layers, specks } = figure(p);
-  return { layers, specks: [...specks, ...extra], pal: p.hit ? FLASH : {} };
+  // (Nothing flies off under the ground.)
+  return { layers, specks: [...specks, ...extra].filter(([, Y]) => Y < OY + SIZE), pal: p.hit ? FLASH : {} };
 }
 /** The same picture turned `quarters` (counterclockwise) about a point of his drawing space: a somersault, a fall. */
 function turned(d: Drawn, quarters: number, [cx, cy]: Pt, [dx, dy]: Pt = [0, 0], keep: (part: string) => boolean = () => true): Drawn {
@@ -591,7 +592,7 @@ function idleFrame(i: number, k: number): Drawn {
   // The twirl, up beside his head: three turns, his hand coming round with it.
   const t = (i - 9) * 2 + k;
   const up = t === 0 || t === 15 ? 0.5 : 1;
-  const wrist: Pt = [13 + [0, -0.5, 0, 0.5][t % 4]!, 28 - 15 * up + [0.5, 0, -0.5, 0][t % 4]!];
+  const wrist: Pt = [14 + [0, -0.5, 0, 0.5][t % 4]!, 28 - 15 * up + [0.5, 0, -0.5, 0][t % 4]!];
   return draw({ ...base, armR: [[14, 36 - 11 * up], wrist], held: -14 * (2 - up), free: 184 + t * 67.5, swing: t ? 70 : 0, lift: 3 });
 }
 /** The whirl over his head: `turn` in degrees. */
@@ -677,7 +678,7 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   // He kicks himself up off his back, lands low, and whirls the nunchucks over his head.
   rise: like("rise", (_, i, k) => {
     if (i === 0) return fallenFrame(0);
-    if (i === 1) return k ? draw({ ...TUCKED, y: 3, nod: [0, 0], tears: 1, lift: -6 }) : turned(draw({ ...TUCKED, tears: 1 }), 1, [30, 34], [0, 3]);
+    if (i === 1) return k ? draw({ ...TUCKED, y: 3, nod: [0, 0], tears: 1, lift: -6 }) : turned(draw({ ...TUCKED, tears: 1, held: 8, free: -4 }), 1, [30, 34], [0, 3]);
     if (i === 2) return draw({ ...LANDED, y: k ? 7 : 10, tears: 1 }, smoke(0.5 + k * 0.35, 8));
     if (i === 3) return draw({ ...WIND, y: 5 - k * 2, held: 240 + k * 45, free: 262 + k * 50, armR: k ? [[11, 30], [6, 22]] : [[13, 34], [8, 35]], swing: 90 });
     return draw(whirl(k * 120, { eyes: "wide", phase: k * 2 }), k ? [] : star([12, -9], 7, 20));
