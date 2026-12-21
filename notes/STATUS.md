@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 22:30Z Dec 21
+- #1602 dungeon-save-followups open (abf34150, full-e2e, CI running). Review starting (Opus xhigh, brief delta-review-dungeon-save-followups.md).
+  Its author session_01JuCWRtoTD8A6WEZfuSYS5q waits on CI. Merge on green 0 flaky + review clean.
+- #1601 Ninja: check green, e2e running.
+
 ## 22:25Z Dec 21 — NEW DIRECTOR: session_01JuCWRvS8s1R844zXALBNfq (newest entries go here, above the handoff)
 - Took over from session_01JuCWRsjucXVmvWfxQAC7Dn. Both running helpers (Ninja, dungeon-save-followups) told to report here. env.sh and
   briefs champions-3/4 now name this session. The two bloat-sweep schedules move to this session (old ones turned off).
