@@ -5,48 +5,48 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 
 ## Open
 
-- Dec 11 · Sharpen the core modes first (50 v 50, Squads, 1 v 1: "we're like 90% of the way there ... some polish"). START: the 50 v 50 knock-out's visuals ("just like a cheap little like knocking sound with like a gavel"); logic stays, only the look of eliminations changes. Director sends Eric a video of today's cut, then Eric directs · in progress
-- Dec 11 · Ranked 1 v 1 test ladder: on Eric's own account only (not every admin), queue 1 v 1 against the server's bots and a "Win" button, so he can climb and feel matchmaking, the end screen and the rank display; the backend marks these as tests so fair play never flags them · queued (full lane: accounts, ranked, fair play; xhigh)
+- Dec 11 · Sharpen the core modes first (50 v 50, Squads, 1 v 1: "we're like 90% of the way there ... some polish"). START: the 50 v 50 knock-out's visuals ("just like a cheap little like knocking sound with like a gavel"); logic stays, only the look of eliminations changes. Director sends Eric a video of today's cut, then Eric directs · in progress · **CHECKED Dec 21: the knock-out is done, #1378 (Eric: "The cut is slick yea, good to go")**
+- Dec 11 · Ranked 1 v 1 test ladder: on Eric's own account only (not every admin), queue 1 v 1 against the server's bots and a "Win" button, so he can climb and feel matchmaking, the end screen and the rank display; the backend marks these as tests so fair play never flags them · queued (full lane: accounts, ranked, fair play; xhigh) · **CHECKED Dec 21: done, #1376, #1387**
 - Dec 11 · Rank-up moment on the end screen (League-style): after XP and coins, the rest dims, your rank emblem transitions to the new one on promotion (e.g. Gold 3 -> Gold 2), each rank's emblem its own animation; also testable at any rank (ties to the test ladder) · merged #1440 (Dec 16)
-- Dec 11 · The Stranger: a third move (he appears at tower levels 10 and 20 and gets a new move at 20) · queued, not now ("I don't feel like doing that right now")
+- Dec 11 · The Stranger: a third move (he appears at tower levels 10 and 20 and gets a new move at 20) · queued, not now ("I don't feel like doing that right now") · **CHECKED Dec 21: done, #1351, #1401, #1408, #1411**
 - Dec 11 · Upright tablet keeps the phone layout, bigger; sideways tablet the laptop's (Eric confirmed: no action) · closed
 - Nov 10 · Auto chess against people (unranked, in match history) and a landing page for it · waiting on Eric: still wanted? Never built
 - Nov 11 · Landing page sound toggle · waiting on Eric: still wanted? Unverified: the reel it was for was replaced by gameplay clips (#1225)
 - Nov 26 · Beta bots: "HunBot" tag, join after 15 s (50 v 50, Squads) / 30 s (ranked 1 v 1), disclosed beta banner · waiting on Eric: the 6 calls sent Nov 26 (band words, ~$7/mo Maia server, landing band, no opt-out, post-season HunBots, fair-play skip). Not built: no "HunBot" in the code · design `beta-bots-design.md`
 - Nov 26 · Payments go live (Stripe) · waiting on Eric: his setup list (ERIC-SETUP.md "Still his"). Code side merged: #1136 coin screen, #1142 refunds/chargebacks, #1151 admin tab, #1153 public pages, #1160 coin pop-up; `PAYMENTS.live` still off
-- Nov 27 · Big Boy says his line only after the block toss ("wait to have him say something until after he throws it") · unverified: queued in brief `tower-entrances-bigboy-line.md` (the Stranger's half shipped in #1029); no PR found for Big Boy's half
-- Nov 27 · Items that move in Chess Town, next batch: crown flames, parrot, tommy gun, confetti · unverified: first batch live (#1022); no PR found for the next
-- Nov 28 · Town shop inside: a board keeper selling board skins (one per rank, Gold and up, "just the color", plus a few basic), a scrollable list with a preview playing an opening, loaded only when you enter; Apple-style display tables; more keepers later (God King items, seasonal) · queued · the building is live (#1165); brief `town-shop-build.md`
+- Nov 27 · Big Boy says his line only after the block toss ("wait to have him say something until after he throws it") · unverified: queued in brief `tower-entrances-bigboy-line.md` (the Stranger's half shipped in #1029); no PR found for Big Boy's half · **CHECKED Dec 21: done, #1374**
+- Nov 27 · Items that move in Chess Town, next batch: crown flames, parrot, tommy gun, confetti · unverified: first batch live (#1022); no PR found for the next · **CHECKED Dec 21: not done: `TOWN_ITEM_FRAMES` (settings.ts) has no crown, parrot, tommy gun or confetti; small**
+- Nov 28 · Town shop inside: a board keeper selling board skins (one per rank, Gold and up, "just the color", plus a few basic), a scrollable list with a preview playing an opening, loaded only when you enter; Apple-style display tables; more keepers later (God King items, seasonal) · queued · the building is live (#1165); brief `town-shop-build.md` · **CHECKED Dec 21: done, #1379, #1381, #1386, #1461**
 - Nov 28 · Nameplates in your rank's colors in a game ("I don't even see my name") · idea, later (Eric: usage). Mockup first
 - Nov 28 · God King chromas, one per rank, more later · idea, later
-- Nov 28 · Boss dungeons (win against minions, then the boss) · idea, "way down the road"; no work
+- Nov 28 · Boss dungeons (win against minions, then the boss) · idea, "way down the road"; no work · **CHECKED Dec 21: overtaken by the Holiday Dungeon (built, admins only)**
 - Nov 28 · Star Rider with some weapons: they sink into the star · noted only (Eric: "You don't need to do anything with it now")
-- Nov 28 · "the interaction chat between the bosses" (did it get more lines?) · unverified: only the power tips exchange (#917) found
-- Dec 2 · Languages ("we haven't added languages yet ... start with the few main languages") · IN PROGRESS Dec 18 (core + es, pt-BR, fr, de, ru helpers; brief notes/briefs/languages.md). Dec 17: Eric agrees to wait until the text settles; standing rule set: every language fits the English box (#1446)
+- Nov 28 · "the interaction chat between the bosses" (did it get more lines?) · unverified: only the power tips exchange (#917) found · **CHECKED Dec 21: not done: the lines exist and nothing shows them (`tower-banter.ts` is imported only by its test); half a day**
+- Dec 2 · Languages ("we haven't added languages yet ... start with the few main languages") · IN PROGRESS Dec 18 (core + es, pt-BR, fr, de, ru helpers; brief notes/briefs/languages.md). Dec 17: Eric agrees to wait until the text settles; standing rule set: every language fits the English box (#1446) · **CHECKED Dec 21: done, #1515, #1528, #1529, #1530, #1531, #1537, #1539**
 - Dec 3 · Chat reports judged by a model: a cheap model flags lines, a stronger one decides, mutes by count (1 day, 30, 90, 180, indefinite), Discord + admin log · waiting on Eric: the API key as a Worker secret ("I'll make it later"). The report itself is live (#1220)
 - Dec 3 · Battle Tower and the Hidden Boss's games played and recorded on the server, with better pay · queued, parked by Eric Dec 10: "for now until we have real players and a proven game, keep it on the device"
 - Dec 3 · Tower prizes · waiting on Eric: "5 tower prizes I'll need another look"
-- Dec 4 · Swap every stock emoji for our own ("We don't use any default emojis in our actual game") · queued: inventory started Dec 4; stock emoji still in the code (e.g. 🏆 solo.ts, 🤖 SquadsParts.tsx, 🐞💡💬 Problems.tsx). Chat and the tower menu done (#1228, #1349)
-- Dec 4 · Phone dims while waiting for bots (keep the screen awake in queues and matches) · queued Dec 4 (screen wake lock); not built
-- Dec 4 · Audit: per screen, its containers listed, and none moves as the game goes on, at every key size ("things should not be shifting around") · queued Dec 4; no report found. The Squads clock line fix itself is live (#1240)
-- Dec 6 · The Battle Tower's sign changes text size as you walk; draw it on the banner so it scales with the building · unverified: noted Dec 6 as a follow-up; the 3D town (#1333) may have fixed it
-- Dec 10 · Tower shop "clearly not random": the same 3 items after selling and buying back 8 times · unverified: no record or fix found
-- Dec 10 · Tower result: "Victory" and "Floor cleared" look off-center · unverified: #1349 reworked the tickets part only
+- Dec 4 · Swap every stock emoji for our own ("We don't use any default emojis in our actual game") · queued: inventory started Dec 4; stock emoji still in the code (e.g. 🏆 solo.ts, 🤖 SquadsParts.tsx, 🐞💡💬 Problems.tsx). Chat and the tower menu done (#1228, #1349) · **CHECKED Dec 21: done, #1364, #1434; chat-emoji.test.ts guards it**
+- Dec 4 · Phone dims while waiting for bots (keep the screen awake in queues and matches) · queued Dec 4 (screen wake lock); not built · **CHECKED Dec 21: done, #1363, #1434**
+- Dec 4 · Audit: per screen, its containers listed, and none moves as the game goes on, at every key size ("things should not be shifting around") · queued Dec 4; no report found. The Squads clock line fix itself is live (#1240) · **CHECKED Dec 21: done, #1366, #1372, #1375**
+- Dec 6 · The Battle Tower's sign changes text size as you walk; draw it on the banner so it scales with the building · unverified: noted Dec 6 as a follow-up; the 3D town (#1333) may have fixed it · **CHECKED Dec 21: done, fixed by #1333, measured in #1374**
+- Dec 10 · Tower shop "clearly not random": the same 3 items after selling and buying back 8 times · unverified: no record or fix found · **CHECKED Dec 21: done, #1361 (more items from the start)**
+- Dec 10 · Tower result: "Victory" and "Floor cleared" look off-center · unverified: #1349 reworked the tickets part only · **CHECKED Dec 21: done, fixed by #1349, measured at 8 sizes in #1374**
 - Dec 10 · Another tower boss; the penguin clerk as the strongest challenger · ideas, set aside by Eric
-- Dec 10 · The Stranger's Gravity Well line · waiting on Eric: the line in the game is a placeholder (#1351)
-- Dec 10 · Tower floors with several bosses · waiting on Eric: should their figures react to every move, capture and check like a lone boss, or idle between casts? Unlock more tower items early?
-- Dec 11 · Delete branch `claude/geometry-tolerances` · waiting on Eric (GitHub's Branches page; our session can't)
+- Dec 10 · The Stranger's Gravity Well line · waiting on Eric: the line in the game is a placeholder (#1351) · **CHECKED Dec 21: three lines of ours are in the game (stranger-lines.ts), marked placeholders until Eric keeps or changes them**
+- Dec 10 · Tower floors with several bosses · waiting on Eric: should their figures react to every move, capture and check like a lone boss, or idle between casts? Unlock more tower items early? · **CHECKED Dec 21: the item half is answered by #1361; the figures' half still waits on Eric**
+- Dec 11 · Delete branch `claude/geometry-tolerances` · waiting on Eric (GitHub's Branches page; our session can't) · **CHECKED Dec 21: still there Dec 21**
 
-- Dec 13 · The Hidden Boss's child grows slower: 2 more of his moves per size (everyPlies 4 → 6) · #1398, CI
-- Dec 13 · Every boss moment has several lines (ults and powers 4+, others 3+), a standing rule · #1399, CI; a no-repeat follow-up after
-- Dec 13 · The Hidden Boss phase 2 hearts drain live (top to bottom while it's your move; gone at empty, mid-turn) · queued (brief `recluse-heart-drain.md`, Opus high, after Cyclone)
-- Dec 13 · A measuring stick for the Hidden Boss: a row per fight (challengers' ratings, how far they got, who won), an admin view, to tune his strength · queued (brief `recluse-stats.md`, Opus xhigh, full lane)
-- Dec 13 · The God King's Last Stand card the width of the end screen's other boxes, every size; a standing rule · building (Haiku, `end-card-width.md`)
-- Dec 13 · Shop & crates over the town on a computer hides the side menu and chat (#1384's backdrop) · building (Haiku, `shop-bg-sides.md`)
+- Dec 13 · The Hidden Boss's child grows slower: 2 more of his moves per size (everyPlies 4 → 6) · #1398, CI · **CHECKED Dec 21: done, #1398, #1428**
+- Dec 13 · Every boss moment has several lines (ults and powers 4+, others 3+), a standing rule · #1399, CI; a no-repeat follow-up after · **CHECKED Dec 21: done, #1399, #1509**
+- Dec 13 · The Hidden Boss phase 2 hearts drain live (top to bottom while it's your move; gone at empty, mid-turn) · queued (brief `recluse-heart-drain.md`, Opus high, after Cyclone) · **CHECKED Dec 21: done, #1404**
+- Dec 13 · A measuring stick for the Hidden Boss: a row per fight (challengers' ratings, how far they got, who won), an admin view, to tune his strength · queued (brief `recluse-stats.md`, Opus xhigh, full lane) · **CHECKED Dec 21: done, #1414**
+- Dec 13 · The God King's Last Stand card the width of the end screen's other boxes, every size; a standing rule · building (Haiku, `end-card-width.md`) · **CHECKED Dec 21: done, #1402**
+- Dec 13 · Shop & crates over the town on a computer hides the side menu and chat (#1384's backdrop) · building (Haiku, `shop-bg-sides.md`) · **CHECKED Dec 21: done, #1403, #1423**
 - Dec 13 · Weekly Cup page redo for a computer (LATER, Eric: "add this to a small list for later... we just need to note it"): no scroll, use the width; a much bigger STARTS IN countdown; prizes drawn as piles of cash; the rules as a tall column on the right, up against the chat; the rest of the width the cup itself. Check the phone too ("I don't know how it looks"). Mockup first · DONE Dec 14: #1424 (431f9408)
-- Dec 13 · Birdie's Train too often and too strong: less often (every 5th → 7th), sometimes an empty line, never a piece that can't get off the line (Eric's pinned queen) · queued (brief `birdie-train-softer.md`, Opus xhigh)
-- Dec 13 · A hard black shadow under the Stranger as he walks in from the tower's elevator; no boss may draw that layer anywhere · queued (brief `stranger-black-shadow.md`, Opus high)
-- Dec 21 · Ten chromas for every champion, crate color odds · building (`champion-chromas.md`)
+- Dec 13 · Birdie's Train too often and too strong: less often (every 5th → 7th), sometimes an empty line, never a piece that can't get off the line (Eric's pinned queen) · queued (brief `birdie-train-softer.md`, Opus xhigh) · **CHECKED Dec 21: done, #1409**
+- Dec 13 · A hard black shadow under the Stranger as he walks in from the tower's elevator; no boss may draw that layer anywhere · queued (brief `stranger-black-shadow.md`, Opus high) · **CHECKED Dec 21: done, #1406**
+- Dec 21 · Ten chromas for every champion, crate color odds · building (`champion-chromas.md`) · **CHECKED Dec 21: PR #1604 open**
 - Dec 21 · Two more chromas: one at 2% and a super rare 1% with several colors, odds taken from the top end · Royal and Stained Glass (`chromas-two-more.md`)
 - Dec 21 · A chroma's two colors are "primary" and "secondary", tap to swap, whatever side you play · in the chromas PR, then the tab, the shop and the locker
 - Dec 21 · Send him the Baboon's and the Goose's mockups when they come; both on 5.6 · when each starts
@@ -58,7 +58,7 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Dec 21 · An anime heroine, chess themed, with a queen's-crown wand; "if you're confident, just run with it" · queued as Reina, a pawn that promoted (`champions-6.md`); three looks to him first
 - Dec 21 · The God Queen, the God King as a woman ("we can basically just turn him into a female") · queued before Reina (`champions-7.md`)
 - Dec 21 · Holiday Dungeon: a second extra life, four deep presents moved; Holly stays at 1200 · queued after #1602 (`dungeon-easier.md`)
-- Dec 21 · Every helper on 5.6 at high · #1603
+- Dec 21 · Every helper on 5.6 at high · #1603 · **CHECKED Dec 21: done, merged**
 
 ## Waiting on Eric
 
@@ -202,8 +202,8 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
   we take no gain from a reselling." Director proposed (chat, 00:20): a trade-in floor (any bought item back for a share of its
   coins, any time), numbered limited editions (#37 of 500, retired for good), items that grow with use (a win counter, looks
   that level up). Eric then (00:30): he meant players selling off-site for money with us not involved: brief
-  notes/briefs/friend-trades.md (parked until he says go).
+  notes/briefs/friend-trades.md (parked until he says go). **CHECKED Dec 21: built, #1438, #1439, #1448, off (`TRADES.enabled` false).**
 - Dec 14: Item trackers (Eric: "huge brain idea"): count pawns/knights/etc. captured; Transcendent items and riders get a small chance
-  of one; the shop sells trackers to put on an item you own. Brief notes/briefs/item-trackers.md (design + mockups first).
+  of one; the shop sells trackers to put on an item you own. Brief notes/briefs/item-trackers.md (design + mockups first). **CHECKED Dec 21: done as Scoresheets, #1441 to #1445, off (`TRACKERS.enabled` false).**
 - Dec 14: Boingo (the Clown) second ultimate: an arcade-style stacking tower on the board (freeze, pieces off, blue lit rows, tap to
-  stop, shrinking and faster, results by height). Brief notes/briefs/boingo-stack.md. Queue: after birdie-train-softer.
+  stop, shrinking and faster, results by height). Brief notes/briefs/boingo-stack.md. Queue: after birdie-train-softer. **CHECKED Dec 21: done, #1413, #1435.**
