@@ -22,6 +22,7 @@ import {
   tradePulse,
   type TradeCtx,
 } from "../src/trades.ts";
+import { equipLocker, lockerState } from "../src/locker.ts";
 import { memoryDb } from "./memory-db.ts";
 
 const T0 = 1_800_000_000_000;
@@ -69,6 +70,31 @@ async function readyTrade(sql: Sql, a: string, b: string, give: string[], get: s
   if (!o.ok) throw new Error(o.message);
   return { id: t.trade.id, version: await bothReady(sql, a, b, t.trade.id, now) };
 }
+
+/** A trade that went through: open, the offer, both Ready, both confirm at `now`. */
+async function doneTrade(sql: Sql, a: string, b: string, give: string[], get: string[], now = T0) {
+  const t = await readyTrade(sql, a, b, give, get, now);
+  await confirmTrade(sql, a, t.id, { version: t.version }, ctx(now));
+  expect(await confirmTrade(sql, b, t.id, { version: t.version }, ctx(now))).toMatchObject({ ok: true, done: true });
+  return t;
+}
+/** `sql`, but the first read starting `read` runs `then` (a trade landing, say) after it answers, before its caller goes on. */
+function landingAfter(sql: Sql, read: string, then: () => Promise<unknown>): Sql {
+  let armed = true;
+  return {
+    ...sql,
+    async first<T>(q: string, ...p: unknown[]) {
+      const r = await sql.first<T>(q, ...p);
+      if (armed && q.startsWith(read)) {
+        armed = false;
+        await then();
+      }
+      return r;
+    },
+  };
+}
+/** The copy-ownership read both equips make before their write (accounts.ts equipItem, locker.ts equipLocker). */
+const OWNS_READ = "SELECT def FROM items WHERE id = ? AND user_id = ?";
 
 describe("a trade (Dec 16)", () => {
   it("both ways: the offer, both Ready, the final list, both confirm; every copy moves in one op, taken off if worn, and the ledger agrees", async () => {
@@ -580,13 +606,6 @@ describe("the review of #1438 (L1, L2, L3, L5, N2)", () => {
 describe("reversing a trade (Dec 17)", () => {
   const ERIC = "admin:eric@example.com";
   const why = { reason: "Ann's account was stolen; she emailed support" };
-  /** A trade that went through: open, the offer, both Ready, both confirm at `now`. */
-  async function doneTrade(sql: Sql, a: string, b: string, give: string[], get: string[], now = T0) {
-    const t = await readyTrade(sql, a, b, give, get, now);
-    await confirmTrade(sql, a, t.id, { version: t.version }, ctx(now));
-    expect(await confirmTrade(sql, b, t.id, { version: t.version }, ctx(now))).toMatchObject({ ok: true, done: true });
-    return t;
-  }
   const logOf = (sql: Sql, user: string) =>
     sql.all<{ at: number; by: string; action: string; detail: string; reason: string | null }>("SELECT at, by, action, detail, reason FROM payments_log WHERE user_id = ? ORDER BY id", user);
   /** What "Download my data" gives `user` of the admins' actions. */
@@ -937,12 +956,6 @@ describe("a crate board on your boards (Dec 21)", () => {
   /** What "Download my data" lists as on `user`'s shop slots. */
   const downloadedEquipped = async (sql: Sql, user: string, now: number) =>
     ((await accountDownload(sql, (await getUser(sql, user))!, now)) as { shop: { equipped: { slot: string; item_id: string }[] } }).shop.equipped;
-  async function doneTrade(sql: Sql, a: string, b: string, give: string[], now: number) {
-    const t = await readyTrade(sql, a, b, give, [], now);
-    await confirmTrade(sql, a, t.id, { version: t.version }, ctx(now));
-    expect(await confirmTrade(sql, b, t.id, { version: t.version }, ctx(now))).toMatchObject({ ok: true, done: true });
-    return t;
-  }
 
   it("traded away, it goes off its giver's boards and out of their download; traded back, it stays off; reversed or deleted, off too", async () => {
     const { sql, ids } = await world();
@@ -953,13 +966,13 @@ describe("a crate board on your boards (Dec 21)", () => {
     expect((await equipItem(sql, ann, board)).ok).toBe(true);
     expect(await downloadedEquipped(sql, ann, T0)).toEqual([{ slot: "board", item_id: board }]);
     // Ann gives it to Bo: her row goes in the trade's own batch.
-    await doneTrade(sql, ann, bo, [board], T0);
+    await doneTrade(sql, ann, bo, [board], [], T0);
     expect([await owner(sql, board), await boardRow(sql, ann)]).toEqual([bo, null]);
     expect((await shopState(sql, ann)).board).toBeNull();
     expect(await downloadedEquipped(sql, ann, T0 + 1)).toEqual([]);
     // Bo wears it, then gives it back: off Bo's boards, and not on Ann's until she puts it on.
     expect((await equipItem(sql, bo, board)).ok).toBe(true);
-    const back = await doneTrade(sql, bo, ann, [board], T0 + wait);
+    const back = await doneTrade(sql, bo, ann, [board], [], T0 + wait);
     expect([await owner(sql, board), await boardRow(sql, bo), await boardRow(sql, ann)]).toEqual([ann, null, null]);
     expect((await shopState(sql, ann)).board).toBeNull();
     // Ann wears it; the trade back is reversed: it goes to Bo, off Ann's boards.
@@ -973,6 +986,38 @@ describe("a crate board on your boards (Dec 21)", () => {
     for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u)).toEqual([]);
   });
 
+  it("a swap with both boards worn: both rows go in the one batch; swapped back, neither comes on", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const x = await copy(sql, ann, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const y = await copy(sql, bo, "christmas-board", T0 - 20 * DAY, "claus-1");
+    expect((await equipItem(sql, ann, x)).ok).toBe(true);
+    expect((await equipItem(sql, bo, y)).ok).toBe(true);
+    await doneTrade(sql, ann, bo, [x], [y], T0);
+    expect([await owner(sql, x), await owner(sql, y), await boardRow(sql, ann), await boardRow(sql, bo)]).toEqual([bo, ann, null, null]);
+    await doneTrade(sql, bo, ann, [x], [y], T0 + (TRADES.receivedDays + 1) * DAY);
+    expect([await owner(sql, x), await owner(sql, y), await boardRow(sql, ann), await boardRow(sql, bo)]).toEqual([ann, bo, null, null]);
+    expect([(await shopState(sql, ann)).board, (await shopState(sql, bo)).board]).toEqual([null, null]);
+  });
+
+  it("put on as it's traded away (the review of #1597, S1): the trade lands between the equip's read and its write, so no row names Bo's copy", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const board = await copy(sql, ann, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const t = await readyTrade(sql, ann, bo, [board], [], T0);
+    await confirmTrade(sql, ann, t.id, { version: t.version }, ctx(T0));
+    // Ann's tap reads her copy; Bo's confirm lands before her write: refused as a copy that isn't hers.
+    const racing = landingAfter(sql, OWNS_READ, async () => expect(await confirmTrade(sql, bo, t.id, { version: t.version }, ctx(T0))).toMatchObject({ ok: true, done: true }));
+    expect(await equipItem(racing, ann, board)).toMatchObject({ ok: false });
+    expect([await owner(sql, board), await boardRow(sql, ann)]).toEqual([bo, null]);
+    expect(await downloadedEquipped(sql, ann, T0 + 1)).toEqual([]);
+    // Traded back, it stays off.
+    await doneTrade(sql, bo, ann, [board], [], T0 + (TRADES.receivedDays + 1) * DAY);
+    expect([await boardRow(sql, ann), (await shopState(sql, ann)).board]).toEqual([null, null]);
+  });
+
   it("a trade takes only the moved copy's row: the receiver's own board and an untouched giver's stay on", async () => {
     const { sql, ids } = await world();
     const [ann, bo] = ids as [string, string];
@@ -982,7 +1027,7 @@ describe("a crate board on your boards (Dec 21)", () => {
     const bos = await copy(sql, bo, "christmas-board", T0 - 20 * DAY, "claus-1");
     expect((await equipItem(sql, ann, mine)).ok).toBe(true);
     expect((await equipItem(sql, bo, bos)).ok).toBe(true);
-    await doneTrade(sql, ann, bo, [given], T0);
+    await doneTrade(sql, ann, bo, [given], [], T0);
     expect([await boardRow(sql, ann), await boardRow(sql, bo)]).toEqual([mine, bos]);
     // (By the givers' keys: a search of the table, never a scan of every account's rows.)
     const m = memoryDb();
@@ -1015,5 +1060,23 @@ describe("a crate board on your boards (Dec 21)", () => {
     await sql.run("UPDATE meta SET value = 'older' WHERE key = 'schema'");
     await ensureSchema(sql, {});
     expect(await rows()).toEqual(["admin:christmas-board", "board-walnut", held].sort());
+  });
+});
+
+describe("a copy put on as it's traded away (Dec 21)", () => {
+  it("a worn slot: the trade lands between the equip's read and its write, so no row names Bo's copy; traded back, it isn't worn", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann, "santa-hat");
+    const t = await readyTrade(sql, ann, bo, [hat], [], T0);
+    await confirmTrade(sql, ann, t.id, { version: t.version }, ctx(T0));
+    const racing = landingAfter(sql, OWNS_READ, async () => expect(await confirmTrade(sql, bo, t.id, { version: t.version }, ctx(T0))).toMatchObject({ ok: true, done: true }));
+    expect(await equipLocker(racing, ann, "head", hat)).toEqual({ ok: false, message: "That isn't yours." });
+    expect([await owner(sql, hat), await sql.first("SELECT 1 FROM equipped_items WHERE item_id = ?", hat)]).toEqual([bo, null]);
+    await doneTrade(sql, bo, ann, [hat], [], T0 + (TRADES.receivedDays + 1) * DAY);
+    expect((await lockerState(sql, ann)).equipped).toEqual({});
+    // (Not racing, it goes on as before.)
+    expect(await equipLocker(sql, ann, "head", hat)).toMatchObject({ ok: true, locker: { equipped: { head: hat } } });
   });
 });

@@ -65,7 +65,7 @@ import {
   cleanCountry,
   shownFlag,
 } from "@chessroyale/core";
-import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
+import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
@@ -2223,10 +2223,8 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item && typeof itemId === "string") {
     const def = isAdminCopy(itemId) ? (admin ? adminCopyDef(itemId)?.id : undefined) : (await sql.first<{ def: string }>("SELECT def FROM items WHERE id = ? AND user_id = ?", itemId, userId))?.def;
-    if (crateBoardOf(def)) {
-      await sql.run("INSERT INTO equipped (user_id, slot, item_id) VALUES (?, 'board', ?) ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id", userId, itemId);
-      return { ok: true, shop: await shopState(sql, userId, admin) };
-    }
+    // (Not written, the copy traded or deleted since the read: answered as any copy that isn't yours. Dec 21.)
+    if (crateBoardOf(def) && (await wearCopy(sql, "equipped", userId, "board", itemId))) return { ok: true, shop: await shopState(sql, userId, admin) };
   }
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId, admin);

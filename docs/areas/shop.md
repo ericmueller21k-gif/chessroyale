@@ -118,7 +118,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
   deleted is off). A trade, a reversal or a locker delete takes the row with the copy, in the same batch, scoped to the giver (ledger.ts
   `moveCopiesStatements`, `deleteItems`; Dec 21), so a copy traded back comes back off; rows left before then go at the schema run
-  (`STALE_BOARD_ROWS` in `AFTER_COLUMNS`). While your account loads, the locker opens at once with its frame, tabs and the
+  (`STALE_BOARD_ROWS` in `AFTER_COLUMNS`, until a later PR drops it). Putting a copy on (a board or a worn slot) checks it's yours in the
+  statement that writes the row (locker.ts `wearCopy`), so a trade landing mid-equip leaves none. While your account loads, the locker opens at once with its frame, tabs and the
   Boards tab's free three (`LockerLoading`, Dec 21); the other tabs show the loading view until it comes. A free board picked then is kept and saved once it loads, so the load never puts the account's board back (`boardWanted` in `account.ts`: every board save goes one at a time, the latest pick last, and shows until its own answer; Dec 21). Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
   "board"), never hidden by an outfit. The one so far: **Santa's Board** (the Christmas Board until Eric named it, Dec 19; item id still
   `christmas-board`; Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
