@@ -3,10 +3,10 @@
 Two test leftovers. No game code changes and nothing players see.
 
 **Idle towns** (the cause behind five slow CI failures, Dec 7-8): three or four towns drawing on one software GPU made each step take
-seconds. Town-chat, town-chat-box and town-ranked each held the idle ones with their own copy. Now `e2e/helpers.ts` does it for all:
+seconds. Town-chat and town-ranked each held the idle ones with their own copy. Now `e2e/helpers.ts` does it for all:
 - `anotherPlayer(browser)` opens another player; `enterTown(page, url)` opens a town with the others held while it loads, and another
   player's stays held after. `soloTown(page)` or `townLetGo(page)` lets go the town a test drives or reads.
-- Used by town-chat, town-chat-box, town-chat-history, town-afk and town-ranked. Two town-afk tests let Bo's town go, as they read what
+- Used by town-chat, town-chat-history, town-afk and town-ranked (town-chat-box had an unused copy). Two town-afk tests let Bo's town go, as they read what
   his frames draw. `tower-party.spec.ts` stays as it is: its players stand in the tower's room, where the street doesn't draw.
 
 **Alfil:** a new test: he casts Tusks, the crowd takes a marked pawn (`tusksCasts` 1), he casts again (2), and a third never comes though
