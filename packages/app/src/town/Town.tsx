@@ -4208,9 +4208,10 @@ function startTown(
       // (The world engine's tags of whoever left let go too.)
       eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => o.name)));
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags. Not while the street sleeps, `dressLater`: its
-      // load makes everyone's, under its card.)
+      // load makes everyone's, under its card. Not on the world engine's path, Dec 21: it makes its own tags, engine3d.ts, and the old
+      // renderer's are never drawn there; the pump still runs, for the chips' faces and your dressed pawn.)
       if (!dressLater) {
-        r.askTags(came);
+        if (!eng) r.askTags(came);
         pumpSoon();
       }
       for (const p of dressed) {

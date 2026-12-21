@@ -92,9 +92,10 @@ export function missingPiece(fen: string, his: Side, seed: number): MissingPiece
   const first = Math.floor(powerRoll(seed, "missing", "pawn") * pawns.length);
   const order = [pawns[first]!, ...pawns.filter((_, i) => i !== first).map((sq) => [powerRoll(seed, "missing", "pawn", sq), sq] as const)
     .sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).map(([, sq]) => sq)];
+  // (The count of his pieces is the same whichever pawn goes, so whether he can have the piece is asked once.)
+  if (landRefused(withoutPiece(fen, order[0]!), piece, his)) return null;
   for (const pawn of order) {
     const bare = withoutPiece(fen, pawn);
-    if (landRefused(bare, piece, his)) return null;
     const after = withPiece(bare, pawn, { color: his, type: piece });
     if (hoopsGuard(after, [])) return { pawn, piece, square: pawn, fen: after };
   }
