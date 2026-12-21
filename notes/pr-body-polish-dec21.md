@@ -11,7 +11,7 @@
 The maze's cards cover the minimap on phones; at 320 px the bar is one line and the heart shows whole. Santa's scene is calmer with reduced motion. The locker's free boards can be picked before the account answers. No new text.
 
 ## Checks (old → new)
-- Added: `e2e/board-colors.spec.ts` "the locker's free boards show while the account is still loading, and pick at once". No check changed or removed; no guard test touched.
+- Added: `e2e/board-colors.spec.ts` "the locker's free boards show while the account is still loading, and pick at once". `e2e/town-afk.spec.ts:126` ("Ann's tag made in Bo's town", not a guard) keeps its text; what it reads changed: `__townHere().pics` counted only the old renderer's tag pictures → now those plus the engine's own tags for that person (the old count stays 0 for newcomers on the 3D path). Its "let go as she leaves" checks (pics 0) now cover the engine's tag too. No other check changed or removed; no guard test touched.
 
 ## Tests
 Typecheck; `packages/chess/test/santa.test.ts` (13/13); the new board-colors check locally (phone). Key-size sheets on `stills/polish-dec21` (commit 4efb45c00): every key size plus 320×640, the end card and the maze at rest, and 320 before/after.
