@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:45Z Dec 21
+- Draft PRs open: #1604 chromas, #1605 champion-shop (full-e2e), #1606 Champions tab, #1607 Royal + Stained Glass, #1608 restore + checks + link previews.
+  Merge order: main's flake fix first if main is still red, then #1604, #1608, #1607, #1606, the champions, the reveal, #1605, the capsule.
+- #1606 still owes: `SHOP.champions.price`, names clear of raised weapons, the odds window with twelve colors. All its key sizes checked by me; #1607's too.
+- **Residents stay at launch** (director's call, notes/residents-at-launch.md): their host runs fair play's replays and the 1 v 1 deep checks, about $52 a month as
+  today. The launch PR changes launch-flags.test.ts to refuse only the test accounts' token.
+- Silly tips: session_01JuCWRuZJCLx5SFr5X5fYJU. Capsule: session_01JuCWRrpXu9XCDQUn3tNfoD.
+
 ## 23:37Z Dec 21
 - Baboon: lines measured, all fit at all 8 sizes. Known gap: the power tips and the Freeze line are English in his bubble (the Goose too). Own job:
   silly-tips.md, branch claude/silly-tips; it lands before either silly champion goes on sale.
