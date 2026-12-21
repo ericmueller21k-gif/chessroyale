@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:20Z Dec 21
+- BASE is now f9a9a33a (claude/gallant-hamilton-laoi45): + the chromas' load fix (043712a66). champions, lazy-art-paint, test-switches and the app typecheck pass here.
+- Mockups SENT to Eric: Baboon, Bunny, Reina (full), God Queen, Royal + Stained Glass. Waiting on: Goose, the reveal.
+- God Queen: eyes being redone (gold without pupils read as cheek marks). Null cue = the God King's own sound: OK'd for her alone.
+- Bunny owns the new chroma check in champions.test.ts (same side, only the recolored pixels, floor 0.09); put it on the base when its sha arrives.
+- champion-shop: draft PR open, full-e2e (server part first). Tab, reveal and the rest still to come on it.
+
 ## 23:15Z Dec 21
 - Champions tab mockup SENT to Eric (stills/champion-tab). Fix asked: a raised staff covers the name above. The price is `SHOP.champions.price` in both branches.
 - champion-shop: OK'd `setAccountChampion` + `forgetTestChampion` in champion-on.ts, with tests.
