@@ -183,15 +183,17 @@
 /* Him: his foot point (54, 101 of his 108 × 104 picture) on the base's middle. */
 .cho-champ {
   position: absolute;
-  left: 50%;
-  top: 488px;
+  left: 0;
+  right: 0;
+  top: 80px;
+  height: 440px;
   z-index: 4;
   opacity: 0;
 }
 .cho-champ canvas {
   position: absolute;
-  left: calc(var(--px) * -54);
-  top: calc(var(--px) * -101);
+  left: calc(50% + var(--px) * -54);
+  top: calc(408px + var(--px) * -101);
   width: calc(var(--px) * 108);
   height: calc(var(--px) * 104);
   image-rendering: pixelated;
@@ -203,7 +205,7 @@
   width: 170px;
   height: 120px;
   margin-left: -85px;
-  z-index: 5;
+  z-index: 3;
   opacity: 0;
   background: color-mix(in srgb, var(--tier) 22%, #e9e7f2);
   -webkit-mask: var(--m-round) center / 100% 100% no-repeat;

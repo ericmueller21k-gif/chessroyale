@@ -101,7 +101,10 @@ await Promise.all(
         await page.close();
       };
       const wav = join(out, `${name}.webm`);
-      const from = await sound(pick, wav);
+      // (The recorder runs a little behind the clock: the first knock, 650 ms in (timeline.ts stir1At), sets the sound exactly.)
+      const about = await sound(pick, wav);
+      const pcm = new Float32Array(new Uint8Array(execFileSync("ffmpeg", ["-loglevel", "error", "-ss", String(about + 0.3), "-i", wav, "-ac", "1", "-ar", "8000", "-f", "f32le", "-"], { maxBuffer: 1 << 28 })).buffer);
+      const from = about + 0.3 + pcm.findIndex((v) => Math.abs(v) > 0.02) / 8000 - 0.65;
       await Promise.all([0, 1, 2].map(third));
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "30", "-i", join(dir, "%04d.jpg"), "-ss", String(Math.max(0, from)), "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", String(LENGTH), "-movflags", "+faststart", join(out, `${name}.mp4`)]);
       rmSync(wav);

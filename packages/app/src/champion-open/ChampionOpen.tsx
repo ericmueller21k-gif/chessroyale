@@ -338,6 +338,9 @@ function Stone({ id }: { id: "base" | "lid" }) {
   );
 }
 
+/** The lid's rim, from the top of his box (champion-open.css `.cho-champ`, 80 px down the stage; the rim is 473 px down it). */
+const CHAMP_RIM = 393;
+
 /** Every animation of the opening, in ms from its first frame (timeline.ts OPEN). */
 function build(root: HTMLElement, power: number, big: boolean, reduced: boolean): Animation[] {
   const out: Animation[] = [];
@@ -382,19 +385,18 @@ function build(root: HTMLElement, power: number, big: boolean, reduced: boolean)
   at($(".cho-leak"), [{ opacity: 1 }, { opacity: 0 }], O.looseAt + 40, 300, { fill: "forwards" });
 
   // The pull: it strains up a little, slips back, then comes loose, up and away, its hollow turning toward you as it goes over your eyes.
-  const rise = -(root.offsetHeight + 420);
-  at(
-    $(".cho-lid"),
-    [
-      { transform: "none", easing: "ease-out" },
-      { transform: "translateY(-9px) rotate(-1deg)", offset: 0.16, easing: "ease-in" },
-      { transform: "translateY(0) scale(1.012, 0.988)", offset: 0.27, easing: "cubic-bezier(.5,0,.75,.6)" },
-      { transform: "translateY(-150px) rotate(-2deg)", offset: 0.62, easing: "cubic-bezier(.3,.3,.7,1)" },
-      { transform: `translateY(${rise}px) rotate(-9deg)` },
-    ],
-    O.liftAt,
-    O.goneAt - O.liftAt,
-  );
+  const rise = root.offsetHeight + 420;
+  // (`up`: how far it is off the base, in px. What's under it is cut off at its rim, so nothing of him shows past its sides.)
+  const pull = (of: (up: number, turn: number) => Keyframe): Keyframe[] => [
+    { ...of(0, 0), easing: "ease-out" },
+    { ...of(9, -1), offset: 0.16, easing: "ease-in" },
+    { ...of(0, 0), offset: 0.27, easing: "cubic-bezier(.5,0,.75,.6)" },
+    { ...of(150, -2), offset: 0.62, easing: "cubic-bezier(.3,.3,.7,1)" },
+    of(rise, -9),
+  ];
+  const pullMs = O.goneAt - O.liftAt;
+  at($(".cho-lid"), pull((up, turn) => ({ transform: `translateY(${-up}px) rotate(${turn}deg)` })), O.liftAt, pullMs);
+  at($(".cho-champ"), pull((up) => ({ clipPath: `inset(${CHAMP_RIM - up}px 0 0 0)` })), O.liftAt, pullMs);
   at($(".cho-hollow"), [{ opacity: 0, transform: "scaleY(0.3)" }, { opacity: 1, transform: "scaleY(1)", offset: 0.5 }, { opacity: 1, transform: "scaleY(1.7)" }], O.looseAt + 60, 380);
   // He's there from the moment it's loose, behind it.
   at($(".cho-champ"), [{ opacity: 0 }, { opacity: 1 }], O.looseAt, 40);
