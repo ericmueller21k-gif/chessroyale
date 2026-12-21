@@ -1,0 +1,31 @@
+# Brief: Champions, part 3: the Baboon (Dec 21)
+
+Fresh helper, after the Ninja (champions-2.md) has merged. Opus, effort high (drawing, animation, synthesized sounds). New branch
+`claude/champion-baboon` from main. `notes/briefs/rules-common.md` holds. Read champions-1.md and champions-2.md (Eric's words, the
+no-breakage rule), docs/areas/god-king.md ("Adding a champion"), the champions decision note, LESSONS.md.
+
+Eric, Dec 21: "Let's add a baboon that goes fucking ape shit no pun intended, doesn't actually use English just gibberish"
+
+Do, by the recipe (one file + one registry line; if he needs more, fix the recipe, not around it):
+1. **The Baboon**: a wild, wiry baboon with a red-and-blue face, bared fangs, a shaggy mane and a pink rear (keep it tasteful, it's a
+   pixel figure), in the house style, 60x60, feet bottom center, top-left light; the black look darkens his fur (both colors, Eric's rule).
+   **He goes ape**: every animation is his own and frantic, at the God King's exact timing and cue frames: idle (bouncing in place,
+   scratching, a sudden hop and chest-thump now and then), the summon/command beats (leaping up, both fists hammering down: the bolt leaves
+   from his raised fist at the frame and spot the God King's sword tip does), the strike (a flurry of wild swipes and a two-fist slam on the
+   slashes' beats), the Last Stand (screaming, flailing, pounding the ground as the blows land), falling over, the "can't" (an annoyed
+   shrug and a head-scratch shake). Big motion and squash-and-stretch, but he stays inside the box the dock sizes the God King by.
+2. **His sounds**: synthesized like `god-king-sounds.ts` (no samples), same cue names and lengths, loudness matched: hoots, screeches,
+   chest thumps, a fast "ooh-ooh-AAH" rise for the shout, ground pounds, a grumpy two-note "can't".
+3. **His lines are gibberish, never English** (Eric): every `KING_LINES` key, same count per key, each within 25% of the God King's
+   matching line's length, made of monkey sounds only ("Ooh ooh!", "HOO-HAA!", "Eek eek eek!", "Aaah-ah-ah!", "Hrrk."), varied so they
+   don't all read the same, with the mood of the God King's line carried by punctuation and caps (a warning sounds urgent, a win
+   triumphant). No real words, no names. (docs/rules/writing.md applies to English text; for him only American spelling of any sound
+   and no tag-on fragments.) His name where the God King's shows: "Baboon" ("The Baboon has fallen").
+4. The contract test passes for him; the God King's path stays pixel- and timing-identical; the Wizard and the Ninja unchanged.
+5. Mockup first: a GIF of each anim beside the God King, the Wizard and the Ninja, his sounds as .wav (plus all-in-order.wav), and
+   lines.md beside the God King's, pushed to `stills/champion-baboon`; report to the director, then carry on. Then every mode he appears
+   in x every key size, as before, with him on. @perf once.
+
+Prove: typecheck, app unit tests touched, the god-king/boss e2e specs, `node scripts/impact.mjs --diff`. Lane: targeted. Push; PR body
+to notes/pr-body-champion-baboon.md on claude/director-notes; report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) with
+send_message. About 2 hours.
