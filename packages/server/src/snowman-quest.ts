@@ -68,6 +68,9 @@ export async function breakSnowmanWall(
   now: number,
   random: () => number = serverRandom,
 ): Promise<{ wall: "broken" | "had"; taken: string[] } | { wall: "short"; have: number } | { wall: "gone" }> {
+  // (Broken already: what it took, read alone, with no ledger write. The review of #1587, N5.)
+  const before = await wallTaken(sql, userId);
+  if (before) return { wall: "had", taken: before };
   const me = await ledgerAccount(sql, userId);
   if (!me) return { wall: "gone" };
   const op = keyFor(opKeys.snowmanWall, me);

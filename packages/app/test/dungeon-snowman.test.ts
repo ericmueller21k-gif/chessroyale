@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, SNOWMAN_MATCH, matchClockSettings, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, SNOWMAN_MATCH, WALL_UNKNOWN, matchClockSettings, type Settings } from "@chessroyale/core";
 import { SNOWMAN, SNOWMAN_BEATS, legalMoves, type UciEngine } from "@chessroyale/chess";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
 import { piecesOf, timeUpFen, timeUpLine, timeUpParts } from "../src/dungeon/holiday/SnowmanTimeUp.tsx";
@@ -10,7 +10,8 @@ import { animsMade, frameKeys, renderFrame } from "../src/characters/sprite.ts";
 import type { Beat } from "../src/characters/boss-beats.ts";
 import { ABOMINABLE_SNOWMAN as ch, ABOMINABLE_SNOWMAN_BOSS as boss } from "../src/dungeon/holiday/abominable-snowman.ts";
 import { ABOMINABLE_SNOWMAN_KIT as kit } from "../src/dungeon/holiday/abominable-snowman-kit.ts";
-import { ABOMINABLE_SNOWMAN_GOODBYES, ABOMINABLE_SNOWMAN_LINES, ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../src/dungeon/holiday/abominable-snowman-lines.ts";
+import { ABOMINABLE_SNOWMAN_BATTLE_LINES, ABOMINABLE_SNOWMAN_GOODBYES, ABOMINABLE_SNOWMAN_LINES, ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../src/dungeon/holiday/abominable-snowman-lines.ts";
+import { wallSay } from "../src/dungeon/holiday/snowman-net.ts";
 import { ABOMINABLE_SNOWMAN_SHEET as sheet } from "../src/dungeon/holiday/abominable-snowman-sheet.ts";
 import { barFit, extentOf, momentOk, restExtent, restOk } from "./bar-fit.ts";
 
@@ -109,6 +110,12 @@ describe("the Abominable Snowman in his match", () => {
     }
     return rows;
   };
+
+  it("never says the present is yours as he's beaten (a device's or a held win grants nothing), and his wall's card says nothing untrue before a try", () => {
+    expect(ABOMINABLE_SNOWMAN_BATTLE_LINES.defeat!.every((l) => !/present/i.test(l) && rowsOf(l) <= 2)).toBe(true);
+    // (The server not reached: no try has failed yet. The review of #1587, N1 and N4.)
+    expect(wallSay(null)).toBe(WALL_UNKNOWN);
+  });
 
   it("is the map's figure with a battle's moments and without the map's own", () => {
     // (His id in a match is his roster id, as every kit's figure's: boss-kits.test.ts. The map's figure keeps its own.)

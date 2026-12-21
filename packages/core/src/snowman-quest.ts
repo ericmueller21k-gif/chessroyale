@@ -68,5 +68,7 @@ export const WALL_NOTE = "The Abominable Snowman is behind this wall of ice.";
 export const WALL_SIGN_IN = "Sign in to break this wall.";
 export const WALL_SHORT = `You need ${SNOWMAN_WALL.tokens} boss tokens to break this wall.`;
 export const WALL_NOT_BROKEN = "The wall couldn't be broken. Try again.";
+/** The card's line when the server can't say where the wall is (no answer yet, or none): nothing has been tried. */
+export const WALL_UNKNOWN = "The wall can't be broken right now. Try again soon.";
 /** The pop-up as it breaks (with wallTakenLine after it). */
 export const WALL_BROKE = "You broke the wall of ice!";

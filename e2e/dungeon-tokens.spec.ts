@@ -593,9 +593,27 @@ test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen thro
   await page.getByTestId("dt-wall-break").click();
   await expect(page).toHaveURL(/\/lobby\//, { timeout: 30_000 });
   await expect(page.getByRole("status", { name: /Abominable Snowman, threat/ })).toBeVisible({ timeout: 60_000 });
+  // (Every frame of the freeze: its ice against your pieces on the board, square for square. The review of #1587, N3.)
+  await page.evaluate(() => {
+    const c = ((window as unknown as { __ice: { frames: number; whole: number; ice: number } }).__ice = { frames: 0, whole: 0, ice: 0 });
+    const end = performance.now() + 120_000;
+    const frame = () => {
+      const ice = [...document.querySelectorAll('.pm-timeup[data-timeup="freeze"] .pw-ice')].map((e) => e.getAttribute("data-square"));
+      if (ice.length) {
+        const color = document.querySelector(".hb.orientation-black") ? "black" : "white";
+        const mine = [...document.querySelectorAll(`.hb-board piece.${color}:not(.fading)`)].map((e) => e.getAttribute("data-square"));
+        c.frames++;
+        c.ice = Math.max(c.ice, ice.length);
+        if (ice.length === mine.length && mine.every((sq) => ice.includes(sq))) c.whole++;
+      }
+      if (performance.now() < end) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
   const spans = await watchSpans(page, {
-    // (His clock in the dock from the first turn: running, at most his 10 s.)
-    clock: { selector: ".dk-clock.running .dk-time", text: /^0:(10|0\d)$/ },
+    // (His clock in the dock from the first turn: running, at most his 10 s, and seen again later, lower: it runs on screen.)
+    clock: { selector: ".dk-clock.running .dk-time", text: /^0:(10|0[5-9])$/ },
+    clockLow: { selector: ".dk-clock.running .dk-time", text: /^0:0[1-4]$/ },
     zero: { selector: ".dk-clock .dk-time", text: /^0:00$/ },
     blizzard: { selector: '.pm-timeup[data-timeup="blizzard"] .pw-sweep' },
     frozen: { selector: '.pm-timeup[data-timeup="freeze"] .pw-ice' },
@@ -608,7 +626,8 @@ test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen thro
   // (Nothing played: his clock runs out on its own. The result: lost on time.)
   await expect(page.getByText(/won on time\./)).toBeVisible({ timeout: 60_000 });
   const s = await spans.spans();
-  for (const k of ["clock", "zero", "blizzard", "frozen", "line", "crack", "shatter", "gone", "status"]) expect(s[k], k).not.toBeNull();
+  for (const k of ["clock", "clockLow", "zero", "blizzard", "frozen", "line", "crack", "shatter", "gone", "status"]) expect(s[k], k).not.toBeNull();
+  expect(s.clock!.first).toBeLessThan(s.clockLow!.first);
   // (In order: the clock at 0:00, then the blizzard, every piece frozen, his line, the crack, the shatter, the pieces gone.)
   expect(s.zero!.first).toBeLessThanOrEqual(s.blizzard!.first + 100);
   expect(s.blizzard!.first).toBeLessThan(s.frozen!.first);
@@ -616,6 +635,11 @@ test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen thro
   expect(s.line!.first).toBeLessThan(s.crack!.first);
   expect(s.crack!.first).toBeLessThan(s.shatter!.first);
   expect(s.shatter!.first).toBeLessThanOrEqual(s.gone!.first);
-  // (Every piece of yours froze at once: the frozen frames held one ice per piece, a whole side's worth.)
+  // (Every piece of yours froze at once and stayed frozen: each frame of the freeze held one ice on each of your pieces and on nothing
+  // else, a whole side's worth.)
   expect(s.frozen!.last - s.frozen!.first).toBeGreaterThan(1000);
+  const ice = await page.evaluate(() => (window as unknown as { __ice: { frames: number; whole: number; ice: number } }).__ice);
+  expect(ice.frames).toBeGreaterThan(10);
+  expect(ice.whole).toBe(ice.frames);
+  expect(ice.ice).toBeGreaterThanOrEqual(8);
 });

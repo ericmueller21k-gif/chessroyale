@@ -1,4 +1,4 @@
-import { WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, wallCost, wallLine } from "@chessroyale/core";
+import { WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, WALL_UNKNOWN, wallCost, wallLine } from "@chessroyale/core";
 import { api } from "../../account.ts";
 import { testSwitchesAllowed } from "../../test-switches.ts";
 
@@ -42,8 +42,11 @@ export async function snowmanQuestNow(): Promise<SnowmanQuest | null> {
   }
 }
 
-/** What the wall's card says for this quest (core wallLine: "Breaking it costs 5 boss tokens. You have 3."), or why it can't be broken here. */
-export const wallSay = (q: SnowmanQuest | null): string => (!q ? WALL_NOT_BROKEN : !q.signedIn ? WALL_SIGN_IN : wallLine(q.have));
+/**
+ * What the wall's card says for this quest (core wallLine: "Breaking it costs 5 boss tokens. You have 3."), or why it can't be broken
+ * here. No quest (the server not reached): WALL_UNKNOWN, true before any try (the review of #1587, N1).
+ */
+export const wallSay = (q: SnowmanQuest | null): string => (!q ? WALL_UNKNOWN : !q.signedIn ? WALL_SIGN_IN : wallLine(q.have));
 /** You may break it now: signed in, standing, and holding as many boss tokens as it costs. */
 export const wallCan = (q: SnowmanQuest | null): boolean => !!q && q.signedIn && q.wall === "standing" && q.have >= q.cost;
 

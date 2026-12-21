@@ -35,7 +35,8 @@ export const ABOMINABLE_SNOWMAN_BATTLE_LINES: Partial<Record<Beat, readonly stri
   thinking: ["Quiet. I'm thinking.", "Give me a minute.", "I think slowly, but well."],
   smug: ["I'm bigger and better!", "You can't get past me.", "I haven't lost all winter!"],
   rattled: ["My fur is standing up!", "This wasn't the plan!", "Don't tell Santa!"],
-  defeat: ["You earned the present.", "I need a long nap now.", "Good game, little pawn."],
+  // (Said on every win: a device's and a held one too, so none says the present is yours. The review of #1587, N4.)
+  defeat: ["You got past me this time.", "I need a long nap now.", "Good game, little pawn."],
   victory: ["The present stays here!", "Nobody gets past me!", "Try again next winter!"],
   strike: ["I caught your king!", "Your king met my foot!", "That was one big stomp!"],
   // (His powers, Dec 21: the Snowball, the Avalanche's warning, the Avalanche.)

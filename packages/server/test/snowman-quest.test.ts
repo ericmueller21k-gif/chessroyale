@@ -116,8 +116,10 @@ describe("his wall: 5 boss tokens picked at random, spent once", () => {
     expect(await snowmanWallBroken(sql, user.id)).toBe(true);
     expect(await wallTaken(sql, user.id)).toEqual(taken);
     expect(await ledgerMismatches(sql, user.id)).toEqual([]);
-    // Again (a retry, another device): nothing more is spent, and it says what the break took.
+    // Again (a retry, another device): nothing more is spent, and it says what the break took, read alone with nothing written.
+    const writes = [vi.spyOn(sql, "run"), vi.spyOn(sql, "batch")];
     expect(await breakSnowmanWall(sql, user.id, T0 + 1, mulberry32(99))).toEqual({ wall: "had", taken });
+    for (const w of writes) (expect(w).not.toHaveBeenCalled(), w.mockRestore());
     expect(await tokens(sql, user.id)).toEqual(after);
     // (And with fewer than 5 left by then: still what it took, never "short".)
     await sql.run("UPDATE boss_tokens SET n = 0 WHERE user_id = ?", user.id);
