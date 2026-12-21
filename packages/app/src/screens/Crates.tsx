@@ -2071,7 +2071,8 @@ function BoardsTab() {
       never: boardNeverTrades({}),
       pick: () => {
         setBoardColors(id);
-        if (boardOn()) {
+        // (Your account still loading: the pick is kept and saved once it loads, so its board never comes back over the pick.)
+        if (boardOn() || !account().profile) {
           setAccountBoard(null);
           void putOnBoard(null).catch(back);
         }
