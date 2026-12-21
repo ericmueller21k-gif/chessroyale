@@ -20,7 +20,7 @@ import { renderFrame, type Frame } from "../characters/sprite.ts";
 import { OpenLayer, animator, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { maskVars } from "../crate-open/masks.ts";
 import { TIER_POWER, isBig } from "../crate-open/timeline.ts";
-import { crateSoundsReady, playCrateCues, playKing, warmChampionOpen } from "../sound.ts";
+import { playCrateCues, playKing, warmChampionOpen } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
 import { OPEN, SHOW, chanceText, chromaLight, chromaTier, openCues } from "./timeline.ts";
 
@@ -121,10 +121,8 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
   // Everything first: his frames, the fonts and the sounds. Then the pawn shows, and two frames on it starts.
   useEffect(() => {
     let here = true;
-    const cues = openCues(chroma);
-    const names = cues.map((c) => c.sound);
-    warmChampionOpen(names, champion);
-    void Promise.all([fig.warm(), document.fonts?.ready, still === undefined ? crateSoundsReady(4000, names) : null]).then(() => {
+    const names = openCues(chroma).map((c) => c.sound);
+    void Promise.all([fig.warm(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
       if (!here) return;
       const first = fig.at(0, reduced);
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
