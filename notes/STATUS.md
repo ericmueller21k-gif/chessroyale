@@ -1877,7 +1877,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 ## 16:18Z Dec 21
-- Main green: 1d4344a4 (#1595) 1566/0/0; 09ee2cba (#1596) 1567/0/0.
+- Main green: 1d4344a4 (#1595) 1566/0/0; 09ee2cba (#1596) still running (watcher bvpnewr91).
 - #1597 board-trade-equipped: own full run green 1567/0/0 on 163f39bd. Author archived. Independent review: session_01JuCWRrqvFPTDLknCNtJxCC (read-only, xhigh). Then a fresh fix helper if needed, delta review, merge.
 - Then dungeon-save-nits; Santa N7.
 
