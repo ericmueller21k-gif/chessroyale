@@ -330,8 +330,9 @@ runs four `P()` projections (flat, ShopRoom.tsx:1800-1801) and two `tri()` calls
 Why it matters: the comment at ShopRoom.tsx:1850 says this was "the most costly drawing of a room's frame" on the 2D path
 (Nov 11, 20 fps against 60 with the floor skipped). The engine batches draw calls, so the win is smaller there, but the CPU side (the
 projections and vertex writes) is still redone every frame. Confidence: high that it runs per frame; medium on size (I didn't measure
-it. Room `n` runs from about 10 to 28 squares (babur-art.ts:930 is one such), so the floor is up to about 1,500 triangles a frame; check with
-`?report` on a phone before we call it a top cost).
+it. A room's side is 20 squares by default (`makeRoom`, room.ts:121), so the floor is 400 squares: about 800 triangles and 1,600
+projections a frame. With `B = 1` every square is projected even when it's off screen; `flat` culls only after the four projections
+(ShopRoom.tsx:1800-1811). Check with `?report` on a phone before we call it a top cost.)
 Fix idea: when the view is the same as the last frame's (`sameBg(bgNow, bgLast)`), reuse a picture of the floor. Draw the back once
 with the 2D path into an offscreen canvas and send that as one textured quad through `pen.drawImage` while the view rests (the same
 trick as `keepBack`, but the copy is made from the 2D canvas, not from the engine's canvas, which has no context).
@@ -354,8 +355,10 @@ eighths of a pixel (lines 73-74). While the anchor moves (the camera's spring se
 hop), the key changes about every frame, so each frame does `document.createElement("canvas")`, `paint()` with `shadowBlur` on the
 2D canvas (lines 46-63), and a new spot in the engine's texture page (pen.ts `spotOf` -> `place`, then `texSubImage2D`, pen.ts:527-540).
 Spots on shared pages aren't freed until the page resets after `PAGES_MOST` pages (pen.ts:115), so this also fills texture memory
-quickly. Per frame, while a line is up and its anchor moves. Confidence: medium (it depends on how long the anchor moves while a line
-shows; I read the code path, I didn't trace a run). Cost: a shadow-blurred paint plus a texture upload each frame.
+quickly. Per frame, while a line is up and its anchor moves. Confidence: low. Revised after reading the beats: the challenge's `line` step
+comes early (introBeats, challenge.ts:1280-1290 for Folio; the default beats start with `face`), the framing is fixed once the walk-in
+ends, and the boss's hop starts after the line. So the anchor may hold still while the line shows, and this may never fire. Cost if it
+does: a shadow-blurred paint plus a texture upload each frame. A trace with `?report` during a line would settle it.
 Fix idea: key the picture by its size and the tail's offset only, and place it with a whole-pixel offset (`Math.round` the box's corner,
 not 1/8 of a pixel). The shape then stays put while it moves, and `made` changes only when the words, size or DPR change. If the eighth
 of a pixel matters for the text's look, keep it for the text only (the pen already caches each line's words, pen.ts:1635-1660).
