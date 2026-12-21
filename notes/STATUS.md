@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 13:58Z Dec 21
+- Flake board-colors:284 = REAL bug from #1592 (a free board picked while the account loads was undone by the load, unsaved). Fix: PR #1593 (claude/board-colors-flake 5f2b0f36c; account.ts boardWanted, one save at a time, latest last; unit + e2e). Director read the diff. CI running (account.ts = whole suite). Merge on green 0 flaky.
+- Briefs ready (xhigh, one at a time, after #1593's helper ends): boards-trade-equipped.md (full lane + review), dungeon-save-nits.md (full lane + short delta). Then Santa N7 notice.
+
 ## 14:05Z Dec 21
 - Main GREEN on 5be371c9 (#1522 dungeon save) 1561/0/0. Flake helper session_01JuCWRuTRUVHgwbU4pamhdu running.
 
