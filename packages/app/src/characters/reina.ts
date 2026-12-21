@@ -568,15 +568,15 @@ function draw(p: Pose, extra: readonly Speck[] = [], behind: readonly Layer[] = 
 
 /** Standing by: her weight on one leg, a hand on her hip, the wand held up beside her. */
 const STAND: Pose = { armR: [[18, 26], [12, 22]], armL: [[43, 25], [36.5, 29.5]], legR: [[27, 46], [26, 57]], legL: [[34.5, 46], [37, 57]], wand: -8 };
-/** Off the ground, the wand held high: her hair and skirt lifted by the light under her. */
+/** Off the ground, the wand held high: her hair and skirt lifted by the light under her. (Low enough that her head clears a phone's clock, as the God King's does.) */
 const FLOAT: Pose = {
   x: -2,
-  y: -8,
-  armR: [[17, 13], [14, 2]],
+  y: -1,
+  armR: [[16, 11], [13.5, -2]],
   armL: [[45, 23], [50, 17]],
   openL: true,
-  legR: [[27, 38], [28, 49]],
-  legL: [[34, 38], [29, 45]],
+  legR: [[27, 43], [28, 55]],
+  legL: [[34, 42], [30, 50]],
   air: "both",
   wand: 0,
   blow: [6, 18],
@@ -607,7 +607,7 @@ function idleFrame(i: number, k: number): Drawn {
 }
 /** The wand held high, its crown's lines standing out straight, then slantwise. */
 const raisedFrame = (n: number, p: Partial<Pose> = {}, r = 7): Drawn => {
-  const pose: Pose = { ...FLOAT, y: -8 + [0, 0, 1, 1][n % 4]!, phase: n, eyes: "wide", ...p };
+  const pose: Pose = { ...FLOAT, y: FLOAT.y! + [0, 0, 1, 1][n % 4]!, phase: n, eyes: "wide", ...p };
   const c = endAt(pose);
   return draw(pose, [...rays([c[0], c[1] + 4], 6, r + (n % 2), n % 2 ? QUEEN.slice(4) : QUEEN.slice(0, 4)), ...glints([28, 54], 5, 13, (n % 4) / 4, n >> 2)]);
 };
@@ -670,7 +670,7 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
     return draw({ ...STAND, eyes: "glad", blow: [0, 6], flare: 1 }, glints([30, 28], 8, 36, 0.9, 2));
   }, (i) => (i < 2 ? 2 : 1)),
   // A dip, and up off the ground with the wand high.
-  raise: like("raise", (_, i, k) => [draw({ ...STAND, y: 5, armR: [[16, 27], [10, 31]], armL: [[43, 26], [46, 32]], openL: true, legR: [[25, 48], [26, 57]], legL: [[36, 48], [36, 57]], wand: -60, blow: [0, 10], flare: 2 }), raisedFrame(0, { y: -5, blow: [0, -6], legR: [[27, 41], [28, 53]], legL: [[34, 41], [31, 50]] }, 11), raisedFrame(k + 1, { blow: [2, 6 + k * 6] }, 13 - k * 3)][i]!, (i) => (i === 2 ? 2 : 1)),
+  raise: like("raise", (_, i, k) => [draw({ ...STAND, y: 5, armR: [[16, 27], [10, 31]], armL: [[43, 26], [46, 32]], openL: true, legR: [[25, 48], [26, 57]], legL: [[36, 48], [36, 57]], wand: -60, blow: [0, 10], flare: 2 }), raisedFrame(0, { y: 1, blow: [0, -6], legR: [[27, 41], [28, 53]], legL: [[34, 41], [31, 50]] }, 11), raisedFrame(k + 1, { blow: [2, 6 + k * 6] }, 13 - k * 3)][i]!, (i) => (i === 2 ? 2 : 1)),
   raised: like("raised", (_, i, k) => raisedFrame(i * 2 + k), () => 2),
   point: like("point", (_, i, k) => {
     if (i === 0) return draw(WIND, rays(endAt(WIND), 2, 5));
