@@ -221,9 +221,9 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
 });
 
 /**
- * A round the host scores (fewer than two devices can judge), its close calls left to the engine server, which can't: the host re-checks
- * them itself, and is told to from then on (lobby-do.ts hostRechecked; docs/decisions/2026-12-21-host-recheck.md). Before, they stood on
- * its quick numbers. The host's own re-check is told apart by its number for its pick: OWN more than the quick one.
+ * A round the host scores (fewer than two devices can judge), its close calls left to the engine server, which can't: the round stands on
+ * the host's numbers in hand, and a host fast enough does its own re-check from the next round (lobby.ts hostUnchecked;
+ * docs/decisions/2026-12-21-host-recheck.md). The host's own is told apart by its number for its pick: OWN more than the quick one.
  */
 describe("the host's close calls when the engine server can't re-check them", () => {
   const OWN = 0.05;
@@ -270,47 +270,37 @@ describe("the host's close calls when the engine server can't re-check them", ()
     return { L, ws, asks, scores, toHers, shift };
   };
 
-  it("refused for the day's budget: asked for the round again at once, her own re-check included; from the next round she does it from the start", async () => {
-    const { L, ws, asks, scores, toHers, shift } = await play("daySpent");
-    const req = await toHers();
-    expect(req.serverRecheck).toBe(true);
-    const n = asks().length;
-    await L.send(ws, scores(req));
-    // (Her quick numbers score nothing: the same round again.)
-    expect(L.rec().phase).toBe("scoring");
-    expect(asks()).toHaveLength(n + 1);
-    const again = asks().at(-1)!;
-    expect(again).toMatchObject({ key: req.key, jobs: req.jobs });
-    expect(again.serverRecheck).toBeUndefined();
-    await L.send(ws, scores(again));
-    expect(L.rec().phase).not.toBe("scoring");
-    expect(shift()(req.jobs[0]!.fen)).toBeCloseTo(OWN, 9);
-    expect((await toHers()).serverRecheck).toBeUndefined();
-  });
-
-  it("silent: asked beside it after 5.5 s; her own re-check scores the round once the server's 12 s are over; an answer from the server still comes first", async () => {
-    for (const hang of [Infinity, 8_000]) {
-      const { L, ws, asks, scores, toHers, shift } = await play("healthy");
+  it("over budget or silent: the round is scored at once on the numbers in hand, the host never asked for it twice; it does its own from the next round if it's fast enough, never a slow or unmeasured phone", async () => {
+    for (const how of ["refused", "silent"] as const) for (const nps of [600_000, 150_000, undefined]) {
+      const { L, ws, asks, scores, toHers, shift } = await play(how === "refused" ? "daySpent" : "healthy");
+      if (nps) await L.send(ws, { t: "speed", nps });
       const req = await toHers();
-      searched.hang = hang;
+      expect(req.serverRecheck).toBe(true);
+      searched.hang = how === "silent" ? Infinity : 0;
       const n = asks().length;
       const first = L.lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify(scores(req)));
-      await vi.advanceTimersByTimeAsync(5_400);
-      expect(asks()).toHaveLength(n);
-      await vi.advanceTimersByTimeAsync(200);
-      expect(asks()).toHaveLength(n + 1);
-      const again = asks().at(-1)!;
-      expect(again.serverRecheck).toBeUndefined();
-      await L.lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify(scores(again)));
-      expect(L.rec().phase).toBe("scoring");
-      await vi.advanceTimersByTimeAsync(6_500);
+      // (Silent: the server's own 12 s a request, as ever.)
+      if (how === "silent") await vi.advanceTimersByTimeAsync(12_100);
       await first;
       await L.settle();
-      expect(L.rec().phase).not.toBe("scoring");
-      expect(shift()(req.jobs[0]!.fen)).toBeCloseTo(hang === Infinity ? OWN : 0, 9);
+      expect(asks(), `${how} ${nps}`).toHaveLength(n);
+      expect(L.rec().phase, `${how} ${nps}`).not.toBe("scoring");
+      expect(shift()(req.jobs[0]!.fen)).toBeCloseTo(0, 9);
       searched.hang = 0;
-      // (No answer: the server rests, and the host does its own. It answered: as ever.)
-      expect((await toHers()).serverRecheck).toBe(hang === Infinity ? undefined : true);
+      const next = await toHers();
+      expect(next.serverRecheck, `${how} ${nps}`).toBe(nps === 600_000 ? undefined : true);
+      await L.send(ws, scores(next));
+      expect(shift()(next.jobs[0]!.fen)).toBeCloseTo(nps === 600_000 ? OWN : 0, 9);
+    }
+  });
+
+  it("the server up: its re-check, as ever, and the host is never asked for its own", async () => {
+    const { L, ws, scores, toHers, shift } = await play("healthy");
+    for (let i = 0; i < 2; i++) {
+      const req = await toHers();
+      expect(req.serverRecheck).toBe(true);
+      await L.send(ws, scores(req));
+      expect(shift()(req.jobs[0]!.fen)).toBeCloseTo(0, 9);
     }
   });
 });

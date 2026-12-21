@@ -4,7 +4,7 @@ import { legalMoves, runJudgeJob, sanLineToUci, verdictBots, verdictMoves, type 
 import { LobbyCore, newLobbyRecord, unauditedFor, type ServerScoreRequest } from "../src/lobby.ts";
 import { drawJudges, measuredNps, type JudgeCandidate } from "../src/judges.ts";
 import { ringMatch } from "./judges-ring.ts";
-import { clockedAsks, deviceRechecks, serveAll } from "./engine-fake.ts";
+import { clockedAsks, serveAll } from "./engine-fake.ts";
 
 /**
  * The outside review of Dec 3, issues 2 and 3 (its probe, `probe-colluding-judges`, made a test). Two reports that match exactly were the
@@ -49,13 +49,10 @@ function pairMatch(judges: Partial<JudgeConfig> = {}, auto = true, judgeSeed = 3
   // (The engine server on a clock: the container's one queue, a request's 12 s from when it's sent; engine-fake.ts.)
   const server = clockedAsks(() => now, (t) => advance(Math.max(0, t - now)));
   const serverAsks = server.asks;
-  // (The devices' re-checks when the engine server can't make them: honest, answered as the harness steps on.)
-  const rechecks = deviceRechecks(truth);
-  const flush = () => rechecks.flush(core);
   const make = (seed: number) =>
     new LobbyCore(
       newLobbyRecord("JUDGE", now),
-      { now: () => now, send: (id, msg) => void (rechecks.caught(id, msg) || inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg])), judges: { ...JUDGES, ...judges }, judgeRng: mulberry32(judgeSeed), serverEngine: true, serverScore: server.ask },
+      { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]), judges: { ...JUDGES, ...judges }, judgeRng: mulberry32(judgeSeed), serverEngine: true, serverScore: server.ask },
       library,
       mulberry32(seed),
       { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }), stageRounds: [], roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0 },
@@ -95,14 +92,12 @@ function pairMatch(judges: Partial<JudgeConfig> = {}, auto = true, judgeSeed = 3
         core.message(id, { t: "judged", key: m.key, id: job.id, report: lie ? lie(worst)(report) : report });
       }
     }
-    flush();
     const best = Math.max(...legalMoves(fen).map((m) => truth(fen, m)));
     return { fen, worst, trueLoss: (best - truth(fen, worst)) * 100 };
   };
   /** The engine server answers what it was asked, with the honest engine's numbers. */
   const serve = () => {
     serveAll(core, serverAsks, truth, "honest", server.clock);
-    flush();
   };
   const advance = (ms: number) => {
     now += ms;
@@ -118,14 +113,13 @@ function pairMatch(judges: Partial<JudgeConfig> = {}, auto = true, judgeSeed = 3
           const mine = last(id, "judge")!;
           for (const job of mine.jobs as JudgeJob[]) core.message(id, { t: "judged", key: mine.key, id: job.id, report: await runJudgeJob(honest, job) });
         }
-        flush();
         return;
       }
       advance(500);
     }
     throw new Error("no next job");
   };
-  return { get core() { return core; }, last, round, serve, serverAsks, flush, advance, judgeNext };
+  return { get core() { return core; }, last, round, serve, serverAsks, advance, judgeNext };
 }
 
 describe("the audit: two accounts that agree in a public 50 v 50 (the outside review of Dec 3, issue 2)", () => {
@@ -165,7 +159,6 @@ describe("the audit: two accounts that agree in a public 50 v 50 (the outside re
     const M = pairMatch({ auditShare: 1 });
     await M.round();
     for (const req of M.serverAsks.splice(0)) M.core.serverScored(req.id, null);
-    M.flush();
     // (The engine server rests after a failure (JUDGES.serverRestMs): no re-check of close calls is asked of it.)
     expect(M.serverAsks).toEqual([]);
     expect(M.core.record.phase).toBe("reveal");

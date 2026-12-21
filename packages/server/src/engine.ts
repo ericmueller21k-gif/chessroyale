@@ -352,7 +352,7 @@ export function serverEngine(env: EngineEnv, nodes = SERVER_RECHECK_NODES, refus
 /**
  * Re-checks one board's close calls on the server. With several boards (Classic) the budget per board shrinks, so the whole round
  * still takes a few seconds. The server can't: the host's numbers come back as they were, and `failed` hears why (`refused`: the day's
- * budget is spent; else no answer), so the host re-checks them itself (lobby-do.ts hostRechecked).
+ * budget is spent; else no answer), so a fast host does its own from the next round (lobby.ts hostUnchecked).
  */
 export async function serverRecheck(
   env: EngineEnv,

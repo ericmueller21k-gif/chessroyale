@@ -999,10 +999,7 @@ export type ServerMessage = { now: number } & (
    * with `referee` is a second opinion after two judges disagreed (it doesn't hold up the round).
    */
   | { t: "judge"; key: string; jobs: JudgeJob[] }
-  /**
-   * `serverRecheck`: the engine server re-checks the close calls, so the host skips its own re-check. Sent again without it for the same
-   * round when the server can't: the host scores the round again, its own re-check included.
-   */
+  /** `serverRecheck`: the engine server re-checks the close calls, so the host skips its own re-check. */
   | { t: "scoreRequest"; key: string; jobs: ScoreJob[]; serverRecheck?: boolean }
   /**
    * To the host at the start of a round: every board, so it can search them while players think (and the boards after Sawyer's Saw

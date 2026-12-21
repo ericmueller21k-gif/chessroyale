@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, JUDGES } from "@chessroyale/core";
-import type { MoveScore } from "@chessroyale/chess";
+import { legalMoves, type MoveScore } from "@chessroyale/chess";
 import { createGuest, ensureSchema } from "../src/accounts.ts";
 import { queueReplay, replayList, replayVerdict } from "../src/judge-replays.ts";
 import { ringMatch, truth } from "./judges-ring.ts";
@@ -9,14 +9,15 @@ import type { DeviceAsk } from "./engine-fake.ts";
 
 /**
  * Close calls the engine server can't re-check go to players' devices (lobby.ts deviceCheck; docs/decisions/2026-12-21-host-recheck.md).
- * Before, they stood on the quick numbers. A public 50 v 50 with no audits, so the engine server is asked for re-checks alone, everyone
- * picking a move that loses enough to be a close call. `deep` is what an honest deep search says: the quick search's number for every move
+ * Before, they stood on the quick numbers. A public 50 v 50 with no audits, so the engine server is asked for re-checks alone. Someone
+ * whose device never judges picks a move that loses enough to be a close call, and the judges pick nothing, so none has a stake in it. `deep` is what an honest deep search says: the quick search's number for every move
  * but one (`turn`), so the numbers a round used show whether its re-check counted.
  */
 const quietly = { auditShare: 0, pairAudits: Infinity };
 type Match = ReturnType<typeof ringMatch>;
 const match = (o: Partial<Parameters<typeof ringMatch>[0]> = {}): Match =>
-  ringMatch({ k: 4, byHand: true, timed: true, replay: true, pick: (best, id) => best[7 + Number(id.slice(1)) % 4]!, ...o, judges: { ...quietly, ...o.judges } });
+  // (p1 to pk judge; the bystanders are the ids after.)
+  ringMatch({ k: 4, bystanders: 1, byHand: true, timed: true, replay: true, pick: (best, id) => (Number(id.slice(1)) > (o.k ?? 4) ? best[7]! : ""), ...o, judges: { ...quietly, ...o.judges } });
 
 /** The move the deep search sees differently: the last one asked. It says 0.05 more than the quick one did. */
 const turn = (a: Pick<DeviceAsk, "job">) => a.job.again!.at(-1)!;
@@ -87,7 +88,7 @@ describe("close calls the engine server can't re-check go to players' devices", 
     expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["recheck"]);
   });
 
-  it("silent: devices are asked beside it in time to end inside its own 14 s; its answer still comes first; with none, theirs scores the round, and the next goes to them at once", async () => {
+  it("silent: devices are asked beside it in time to end inside its own 14 s; its answer still comes first; with none, theirs scores the round and is replayed after, and the next goes to them at once", async () => {
     const beside = 14_000 - JUDGES.deepWaitMs - JUDGES.refereeWaitMs;
     for (const comes of [true, false]) {
       const L = match();
@@ -115,6 +116,7 @@ describe("close calls the engine server can't re-check go to players' devices", 
       expect(phase(L)).toBe("reveal");
       expect(shift(L, asks[0]!)).toBeCloseTo(DEEP, 9);
       expect(L.core.record.judges!.restUntil).toBeGreaterThan(L.now);
+      expect(L.replays.map((x) => x.kind)).toEqual(["recheck"]);
       // The rest: no server to wait for, the devices asked as soon as the job is settled.
       for (let i = 0; i < 20 && !L.rechecks.length; i++) await L.judgeNext();
       expect(L.rechecks).toHaveLength(2);
@@ -151,8 +153,11 @@ describe("close calls the engine server can't re-check go to players' devices", 
     L.advance(at + 14_000 - L.now);
     expect(phase(L)).toBe("reveal");
     expect(shift(L, asks[0]!)).toBeCloseTo(DEEP, 9);
-    // (The audit itself is owed as ever.)
-    expect(Object.keys(L.core.record.judges!.owed!)).toHaveLength(1);
+    // (The audit itself is owed as ever, with the quick pair's own numbers; the re-check is replayed under its own id, and owes nothing.)
+    const owed = Object.values(L.core.record.judges!.owed!);
+    expect(owed).toHaveLength(1);
+    expect(owed[0]!.board.expectedAfter[turn(asks[0]!)]).toBeCloseTo(truth(asks[0]!.job.fen, turn(asks[0]!)), 9);
+    expect(L.replays.map((x) => x.id.endsWith("~check"))).toEqual([true]);
   });
 
   it("too few devices: with two, one that lies, drops out or stays silent leaves the quick numbers, never the other's alone, and nobody can be blamed", async () => {
@@ -176,31 +181,30 @@ describe("close calls the engine server can't re-check go to players' devices", 
     }
   });
 
-  it("a device that lies about a re-check: a third settles it, two alike score the round, and the liar is struck", async () => {
-    for (const liar of [0, 1]) {
+  it("a device that lies about a re-check: a third settles it and two alike score the round. The odd one out isn't struck, so two accounts alike in a lie can't strike an honest device with one", async () => {
+    for (const lying of [[0], [1], [0, 2], [1, 2]]) {
       const L = match();
       await L.judgeNext();
       L.serve("refused");
       const asks = L.rechecks.splice(0);
-      for (const [i, a] of asks.entries()) answer(L, a, deep(a, i === liar ? 0.2 : 0));
+      const said = (i: number) => (lying.includes(i) ? 0.2 : 0);
+      for (const [i, a] of asks.entries()) answer(L, a, deep(a, said(i)));
       expect(phase(L)).toBe("scoring");
       const [third] = L.rechecks.splice(0) as [DeviceAsk];
       expect(asks.map((a) => a.id)).not.toContain(third.id);
       expect(third.job).toEqual(asks[0]!.job);
-      answer(L, third);
+      answer(L, third, deep(third, said(2)));
       expect(phase(L)).toBe("reveal");
-      expect(shift(L, third)).toBeCloseTo(DEEP, 9);
-      expect(strikes(L)).toEqual({ [asks[liar]!.id]: 1 });
+      expect(shift(L, third)).toBeCloseTo(DEEP + said(2), 9);
+      expect(strikes(L)).toEqual({});
+      // (The replay answers for the two whose numbers were used, never the third.)
+      const by = [...asks, third].filter((_, i) => said(i) === said(2)).map((a) => a.id.replace("p", "u"));
+      expect(L.replays.map((x) => [...x.accounts].sort())).toEqual([by.sort()]);
     }
   });
 
-  it("junk for a re-check is a strike, a list with a move missing is not; either way a third device is asked. One nobody asked is ignored", async () => {
-    for (const [bad, struck] of [
-      [(a: DeviceAsk) => deep(a).map((m) => ({ ...m, expected: 7 })), true],
-      [(a: DeviceAsk) => [...deep(a), deep(a)[0]!], true],
-      [(a: DeviceAsk) => deep(a).slice(1), false],
-      [() => [], false],
-    ] as const) {
+  it("junk for a re-check, or a list with a move missing, counts for nothing and strikes nobody: a third device is asked. One nobody asked is ignored", async () => {
+    for (const bad of [(a: DeviceAsk) => deep(a).map((m) => ({ ...m, expected: 7 })), (a: DeviceAsk) => [...deep(a), deep(a)[0]!], (a: DeviceAsk) => deep(a).slice(1), () => []]) {
       const L = match();
       await L.judgeNext();
       L.serve("refused");
@@ -209,13 +213,64 @@ describe("close calls the engine server can't re-check go to players' devices", 
       answer(L, { ...a, id: other });
       answer(L, a, bad(a));
       answer(L, a);
-      expect(strikes(L)).toEqual(struck ? { [a.id]: 1 } : {});
       const [third] = L.rechecks.splice(0) as [DeviceAsk];
       answer(L, b);
       expect(phase(L)).toBe("scoring");
       answer(L, third);
       expect(phase(L)).toBe("reveal");
       expect(shift(L, b)).toBeCloseTo(DEEP, 9);
+      expect(strikes(L)).toEqual({});
+    }
+  });
+
+  it("nobody re-checks a move he has a stake in, the third included: a device whose own pick is among them is never asked; fewer than two left, the quick numbers stand", async () => {
+    // (p1 picks a close call, or the best move, which is searched with them; with p2 to p4 free, those are asked, the third too.)
+    for (const own of [7, 0]) for (const free of [3, 1]) {
+      const L = match({ k: 1 + free, bystanders: 6, pick: (best, id) => (id === "p1" ? best[own]! : Number(id.slice(1)) > 1 + free ? best[7]! : "") });
+      await L.judgeNext();
+      const { fen, picks } = jobOf(L);
+      const flagged = L.serverAsks[0]!.moves;
+      expect(flagged).toContain(picks.sort((a, b) => truth(fen, a) - truth(fen, b))[0]);
+      expect(flagged[0]).toBe(legalMoves(fen).sort((a, b) => truth(fen, b) - truth(fen, a))[0]);
+      L.serve("refused");
+      const asks = L.rechecks.splice(0);
+      if (free === 1) {
+        expect(asks).toEqual([]);
+        expect(phase(L)).toBe("reveal");
+        for (const m of flagged) expect(L.last("p1", "reveal")!.expectedAfter[m] ?? truth(fen, m)).toBeCloseTo(truth(fen, m), 9);
+        continue;
+      }
+      answer(L, asks[0]!);
+      answer(L, asks[1]!, deep(asks[1]!, 0.2));
+      asks.push(...L.rechecks.splice(0));
+      expect(asks.map((a) => a.id).sort()).toEqual(["p2", "p3", "p4"]);
+      // ("My pick was the best", from someone never asked: ignored.)
+      answer(L, { ...asks[0]!, id: "p1" }, asks[0]!.job.again!.map((move) => ({ move, expected: move === picks[0] ? 1 : 0 })));
+      expect(phase(L)).toBe("scoring");
+      answer(L, asks[2]!);
+      expect(shift(L, asks[0]!)).toBeCloseTo(DEEP, 9);
+    }
+  });
+
+  it("no round waits for a re-check past its own 15 s: devices that stay silent, whenever the job settles and whatever the server does", async () => {
+    for (const settled of [0, 5_000, 9_000, 13_000]) for (const refused of [true, false]) {
+      const L = match();
+      const t0 = L.now;
+      let judges: string[] = [];
+      while (!judges.length) judges = (await L.judgeNext((j) => (settled ? j : [])))[0]!.judges;
+      const at = Object.values(L.core.record.judges!.tasks!)[0]!.sentAt;
+      expect(at).toBeGreaterThanOrEqual(t0);
+      if (settled) {
+        L.advance(at + settled - L.now);
+        for (const id of judges) await L.answerLate(id);
+      }
+      const served = L.now;
+      if (refused) L.serve("refused");
+      while (phase(L) === "scoring") L.advance(100);
+      // (Refused: over by the round's 15 s. A silent server: by its own 14 s from when it was asked, as before.)
+      expect(L.now - at, `${settled} ${refused}`).toBeLessThanOrEqual(refused ? 15_000 : Math.max(15_000, served - at + 14_000));
+      expect(L.rechecks.length > 0, `${settled} ${refused}`).toBe(refused ? settled <= 9_000 : settled <= 5_000);
+      expect(strikes(L)).toEqual({});
     }
   });
 
@@ -244,13 +299,10 @@ describe("close calls the engine server can't re-check go to players' devices", 
     return { L, job: job!, fen, picks, asks: untilAsked(L) };
   };
 
-  it("one judge's answer alone scored the job (its partner silent, the server's day spent): two others re-check it", async () => {
-    const { L, job, asks } = await judgedAlone({ k: 4 });
-    expect(asks).toHaveLength(2);
-    expect(asks.map((a) => a.id)).not.toContain(job.judges[1]);
-    for (const a of asks) answer(L, a);
+  it("one judge's answer alone scored the job (its partner silent, the server's day spent): the round has had its time, so nobody re-checks it", async () => {
+    const { L, asks } = await judgedAlone({ k: 4 });
+    expect(asks).toEqual([]);
     expect(phase(L)).toBe("reveal");
-    expect(shift(L, asks[0]!)).toBeCloseTo(DEEP, 9);
   });
 
   it("one device left: honest quick numbers, then a lie in its own re-check, moves nothing (it was never asked): what scored the round is what's kept for its replay", async () => {
@@ -299,17 +351,16 @@ describe("close calls the engine server can't re-check go to players' devices", 
     }
   });
 
-  it("replayed by the audits' own rule: every job of a pair already seen together, JUDGES.auditShare of the rest", async () => {
-    const queued = async (judges: object) => {
-      const L = match({ k: 4, judges });
+  it("every re-check used is replayed, whatever the audits' share; one that isn't used (two that differ, a third too late) is not", async () => {
+    for (const alike of [true, false]) {
+      const L = match();
       await L.judgeNext();
-      for (const a of untilAsked(L)) answer(L, a);
-      expect(phase(L)).toBe("reveal");
-      return L.replays.filter((r) => r.kind === "recheck").length;
-    };
-    expect(await queued({ auditShare: 0, pairAudits: Infinity })).toBe(0);
-    expect(await queued({ auditShare: 0, pairAudits: 1 })).toBe(1);
-    expect(await queued({ auditShare: 1, pairAudits: Infinity })).toBe(1);
+      const [a, b] = untilAsked(L) as [DeviceAsk, DeviceAsk];
+      answer(L, a);
+      answer(L, b, deep(b, alike ? 0 : 0.2));
+      while (phase(L) === "scoring") L.advance(500);
+      expect(L.replays.map((x) => x.kind)).toEqual(alike ? ["recheck"] : []);
+    }
   });
 
   it("a re-check nobody could check later is never made, and the quick numbers stand: no replay queue, a friends' lobby, or fewer than two devices with an account", async () => {
@@ -332,7 +383,7 @@ describe("close calls the engine server can't re-check go to players' devices", 
       for (let seed = 1; seed <= rounds; seed++) {
         const L = match({ k, computers, judgeSeed: seed });
         // (Each measured at 1.2M nodes/s: 250k nodes in about 208 ms.)
-        for (const d of Object.values(L.core.record.judges!.devices)) d.ms = [208];
+        for (const d of Object.values(L.core.record.judges!.devices)) Object.assign(d, { ms: [208], nps: 1_200_000 });
         await L.judgeNext();
         L.serve("refused");
         pairs.push({ ids: L.rechecks.map((a) => a.id), nodes: L.rechecks[0]!.job.recheck!.recheckNodes });
@@ -340,13 +391,26 @@ describe("close calls the engine server can't re-check go to players' devices", 
       return pairs;
     };
     const isComputer = (n: number) => (id: string) => Number(id.slice(1)) <= n;
-    for (const p of await draws(12, 5, 8)) {
+    for (const p of await draws(11, 5, 8)) {
       expect(p.ids.filter(isComputer(5))).toHaveLength(2);
       expect(p.nodes).toBe(JUDGES.deepNodes);
     }
-    const claimed = await draws(12, 2, 12);
+    const claimed = await draws(11, 2, 12);
     expect(claimed.filter((p) => p.ids.every(isComputer(2))).length).toBeLessThan(4);
     // (A phone in the pair: the game's own re-check at most.)
     for (const p of claimed) if (!p.ids.every(isComputer(2))) expect(p.nodes).toBe(DEFAULT_SETTINGS.recheckNodes);
+  });
+
+  it("the depth goes by the slower of a device's two speeds: answers ready before the job came read as millions of nodes a second", async () => {
+    const nodes = async (ms: number, nps: number) => {
+      const L = match();
+      for (const d of Object.values(L.core.record.judges!.devices)) Object.assign(d, { ms: [ms], nps });
+      await L.judgeNext();
+      L.serve("refused");
+      return L.rechecks[0]!.job.recheck!.recheckNodes;
+    };
+    // (250k nodes in 80 ms, from a phone that said 200k a second; and one that claims 3M a second but takes a second over its jobs.)
+    expect(await nodes(80, 200_000)).toBe(500_000);
+    expect(await nodes(1_000, 3_000_000)).toBe(600_000);
   });
 });

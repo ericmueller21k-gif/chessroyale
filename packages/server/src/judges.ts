@@ -109,7 +109,7 @@ export interface DeviceCheck {
   /** With no two alike by then, one more device is asked; `third`: it has been (or there was none). */
   thirdAt: number;
   third?: true;
-  /** When it ends whatever has come: never past the time the engine server itself would have had. */
+  /** When it ends whatever has come: never past the round's own 15 s. */
   until: number;
   /** Over: the numbers used (null: none, the quick numbers stand), and the two devices that gave them alike. */
   found?: MoveScore[] | null;
