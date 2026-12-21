@@ -743,6 +743,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   what the frame loop draws is written in one place, the drawn scene, each frame. Never keep a ref beside it to the same object and then
   give the ref a new object (`ref.current = {...}`): the loop and the drawing part ways for good. A test of a camera or anything drawn
   reads where the thing is drawn on the screen, not the state that's meant to drive it.
+- **One dropped request never leaves a screen on "Loading…"** (Dec 21, [story](../docs/history/lessons.md#the-friends-page-stayed-on-loading-dec-21-2026)):
+  whatever a screen waits on goes through `api()` (its time limit), is asked again once by itself when it fails on the way, and then the screen says why
+  with Try again (`AccountTrouble`). A test drops the first request (`route.abort`) and fails the next ones.
 - **What starts a moment on the server's clock waits until the screen can draw it** (Dec 21, [story](../docs/history/lessons.md#the-versus-moment-ran-out-behind-the-loading-screen-dec-21-2026)):
   a request whose answer can start a timed moment (a queue's ask that meets a waiting opponent, a join) goes out once the screen that shows
   the moment has loaded (its lazy chunk: `game.preload()`), or the moment runs out behind the loading screen on a slow phone. A test of
