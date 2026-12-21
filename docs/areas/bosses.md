@@ -1201,6 +1201,8 @@ below):
   since its last drawing are looked up again (`skippedFrames` in `components/BossCharacter.tsx`, every `SKIP_STEP_MS`, the last
   `LATE_CUE_MS`) and their cues play a moment late. Before, a busy computer skipped Smudgy's 60 ms `drip` and he dripped in silence.
   The phone's cast at the corner (`SpriteAnim`) has done the same since Oct (`framesSince`). `app/test/sprite-cues.test.ts`.
+  A run in place begun before the last drawing that drawing didn't know of (a moment shown a slow frame late) is looked up from its own
+  start (`lookBackFrom`, Dec 21: Dash's pop-off lost its first smack). Each cue played is also a `bc-cue` event: tests count cues heard.
   The board's effects (`BoardEffects`: paint, fire, ice, blocks) do too since Dec 15 (`boardFrames`, the same `framesSince`). An item
   marked `whole` (only Smudgy's rook-taken drip, on this device's own clock) first drawn late plays whole from that drawing, at most
   its own `whole` ms late (the drip: `lateMs`, 630, what his think's hold leaves); never an effect the board's changes are timed under.
