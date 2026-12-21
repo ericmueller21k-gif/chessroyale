@@ -234,14 +234,16 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (a minion's or a pair's, the Abominable Snowman's or Santa's, settled the same way), a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing, the page hidden, or `pagehide`, sent with `keepalive`). Never on a move
   or from the frame loop. One request at a time, the latest run winning (`Checkpoints`), leaving too: it goes at once, or right after the answer
   of one on its way. A checkpoint is given up after `DUNGEON_TOKENS.saveSendMs`, so one whose answer never comes holds nothing back;
-  leaving has no limit, unless the page was only hidden. A failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
+  leaving has no limit, unless the page was only hidden or may be shown again (Back: `persisted`). A failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
 - **Only a run you changed here is sent** (`stamped`), and only when the server doesn't hold it as it is already. A maze opened and
   closed without a move sends nothing.
 - **A save goes in only over the copy it grew from** (#1522's review, Dec 21). `POST /api/dungeon/run {dungeon, run, savedAt, base}`:
-  `base` names the server's copies this run grew from (the one agreed on, and sends since with no answer), and the server saves only
-  when it holds one of them, or nothing. A visit's sender can outlive it (a leave queued behind a stalled checkpoint): once you've
-  left and the device's record names a copy that visit's run didn't grow from, it sends nothing (#1599's review). The visit you're in always sends, whatever
-  another tab or an older visit's leave saved from this device meanwhile. As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
+  `base` names the server's copies this run grew from (the one agreed on, and up to `DUNGEON_TOKENS.saveSentKept` sends since with no
+  answer: a whole run played offline), and the server saves only when it holds one of them, or nothing.
+- **Two tabs, or a leave still waiting as you come back in, write one record.** Between them the visit played last wins, and an older run
+  waiting is skipped once a later one went up. But once one of them takes another device's copy (`Kept.took`), a visit from before it is
+  neither sent nor written on the device (`changed` answers false), and its line reads "Your run was saved on another device. …".
+- **As you come in,** `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
   until it answers (`DUNGEON_TOKENS.saveWaitMs` at most), Start over and a fight's restart too, and a fight's result under the cover.
   `weigh` keeps this device's run when the server's copy is one it grew from or its own, or older than the one agreed on (an answer that
   crossed a save's), and takes any other ("We picked up your saved run.", a result waiting dropped). An answer after the wait, once you've played, can't be: nothing goes up, and for the rest of the visit
@@ -309,8 +311,9 @@ Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-b
 - `packages/app/test/dungeon-save.test.ts`: which copy is taken as you come in (`weigh`), the run sent without its fight, every field of a run
   coming back from the server's check as it was sent (a copy kept before the newer fields or the last stretch still loads), the checkpoints'
   sender (nothing before it's opened, one at a time, the latest winning, leaving at once, a stalled checkpoint given up, a hidden page's leave too), a kept result only for its own fight, the record (whose run, stamps rising across loads,
-  kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2; #1599's: an old visit's leave, two tabs, an answer out of date), and
-  600 random orders of play over a bad network, where no save may replace a copy whose play it doesn't hold. `e2e/dungeon-save.spec.ts`:
+  kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2; #1599's: an old visit's leave, two tabs, an answer out of date, a run played offline), and
+  600 random orders over a bad network with offline spells, on one or two devices with one or two tabs: no save may replace another device's play, your own is
+  kept, and the tab you're in never goes silent (more by hand: `DUNGEON_ORDERS=<first seed>:<how many>`). `e2e/dungeon-save.spec.ts`:
   up as you leave (a move sends nothing, an unchanged run isn't sent again), picked up on a device with none, a guest's never sent, a copy
   that opens the last stretch built again on a new canvas, the tokens waiting for the server, a fight's result settled once after a reload
   under the cover (never another fight's), and another account's run never shown.
