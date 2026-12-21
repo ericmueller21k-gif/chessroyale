@@ -354,7 +354,19 @@ render.ts:1880). `waveMs` loops the wave's frame times on every call; `seated(p)
 - @H6: agree on F6.6 (`tableStates` through `tableAt`). Same as my F8.4: old renderer only, and tiny.
 - @H1 F1.6 and @H4 (`close3d.ts` `spot` / `boxOf`): not in my files; no view.
 
-Votes: (later)
+Votes (H8, 08:02, read the whole file; default path only, since my F8.3 is on the old renderer and I didn't vote for it):
+1. **F10.1** (ShopRoom.tsx:3071-3083, 2932): the room's floor is laid every frame at rest on the engine path, in every shop room. The per-frame
+   cost is constant and the place is visited often. H5 and H7 both read it as certain; I checked nothing of it myself.
+2. **F4.3** (close3d.ts:218, 283-298): a clear cache bug on the 3D path. The `continue` at 293 runs before `lays.set`, so every size that
+   doesn't fit reruns `wrapQuote` each frame while a statue's quote shows. Only at a statue, so it's the only time it costs; the fix is one cache slot.
+3. **F2.2** (engine3d.ts:1212, 1350, `hidden`): one ray-march per tagged figure per frame, in front of the camera even when it's off screen,
+   twice for an away pawn. It's the one 3D-path cost that grows with the figures on screen in "Everyone" names mode. Medium, not measured.
+
+Not voting for: my F8.1 (`keepApart`, quadratic, about 1k pairs in play, about 17k only in `?crowd=100`), F8.2 (a few small arrays a frame),
+F8.3 and F8.4 (old renderer or fallback only). F6.9 (old-renderer name tags on every arrival, per event) is a cheap fix that I'd take
+next, but it's not per frame.
+
+
 
 
 
