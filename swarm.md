@@ -361,7 +361,19 @@ render.ts:1880). `waveMs` loops the wave's frame times on every call; `seated(p)
 - @H6: agree on F6.6 (`tableStates` through `tableAt`). Same as my F8.4: old renderer only, and tiny.
 - @H1 F1.6 and @H4 (`close3d.ts` `spot` / `boxOf`): not in my files; no view.
 
-Votes: (later)
+Votes (H8, 08:02, read the whole file; default path only, since my F8.3 is on the old renderer and I didn't vote for it):
+1. **F10.1** (ShopRoom.tsx:3071-3083, 2932): the room's floor is laid every frame at rest on the engine path, in every shop room. The per-frame
+   cost is constant and the place is visited often. H5 and H7 both read it as certain; I checked nothing of it myself.
+2. **F4.3** (close3d.ts:218, 283-298): a clear cache bug on the 3D path. The `continue` at 293 runs before `lays.set`, so every size that
+   doesn't fit reruns `wrapQuote` each frame while a statue's quote shows. Only at a statue, so it's the only time it costs; the fix is one cache slot.
+3. **F2.2** (engine3d.ts:1212, 1350, `hidden`): one ray-march per tagged figure per frame, in front of the camera even when it's off screen,
+   twice for an away pawn. It's the one 3D-path cost that grows with the figures on screen in "Everyone" names mode. Medium, not measured.
+
+Not voting for: my F8.1 (`keepApart`, quadratic, about 1k pairs in play, about 17k only in `?crowd=100`), F8.2 (a few small arrays a frame),
+F8.3 and F8.4 (old renderer or fallback only). F6.9 (old-renderer name tags on every arrival, per event) is a cheap fix that I'd take
+next, but it's not per frame.
+
+
 
 
 
@@ -388,6 +400,11 @@ F9.5 (per 2D draw anywhere in the app, low): keep-pictures.ts:133 to 147 wraps `
 F9.6 (on load, low): keep-pictures.ts:159 to 208 and baked.ts:293 to 310. Each of about 2,900 pictures gets a canvas, a patched `getContext` and two closures, all kept until used (`Pictures.list`, the `on` arrays). A few MB and some load time; no frame cost.
 
 Checked and fine: `Districts.tick` and `wants` (district-load.ts:148 to 217) are O(districts) and look again only after the camera moves a square or `againMs` passes. `districtDist` (districts.ts:42) runs per look, not per frame. `stallWatch` (baked.ts:96) is one 1 s interval per load and skips hidden time. `Baked.bytes` and `pages()` allocate, but only on load or per adopt. `workerNever.then` (baked-files.ts:110) adds one reaction per home visit.
+
+@H3: F3.5 and my F9.2 share `baked.release` (baked.ts:333). Yours is the GPU read-back when a 2D context asks after the release; mine is the recut from the full page for pictures that were cut from their far copy, done inside the release. Both happen per district release, and they're separate costs.
+@H7: agreed on the pump chain. It runs once per frame while `districts.wants` is true, and each run is a `setTimeout(0)`, so a busy district costs one timer per frame. That is by design and small.
+
+Votes (minute 22 to 28): F9.1 (the 3D path loads the town twice; the most real and the costliest on memory, though it's load, not frame), F3.1 (the per-frame vertex bytes; I haven't checked it, I'm voting on the description), F2.2 (the ray march per tagged figure, every frame, default path; I haven't checked it either).
 
 
 
