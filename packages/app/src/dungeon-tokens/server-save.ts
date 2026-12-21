@@ -48,15 +48,20 @@ export const SENT_KEPT = 4;
  * copy; "keep" this device's, saving from here; "none": the server couldn't answer (offline, a guest, an error), so this visit sends
  * nothing. This device's run is kept only when the server's copy is one it grew from (`base`, or a send of its own that landed), or its
  * very own (`t`). Any other copy was saved meanwhile from somewhere else, so it's taken, and this device's play since its base goes: the
- * server would refuse it anyway.
+ * server would refuse it anyway. An answer that's `outdated` says nothing of what the server holds now, so this device's run is kept.
  */
 export function weigh(k: Kept | null, mine: boolean, server: ServerCopy | null): "take" | "keep" | "none" {
   if (!server) return "none";
   const s = server.savedAt;
   if (server.run === null || server.run === undefined || s === null) return "keep";
   if (!mine || !k) return "take";
-  return s === k.t || s === k.base || k.sent.includes(s) ? "keep" : "take";
+  return s === k.t || s === k.base || k.sent.includes(s) || outdated(k, s) ? "keep" : "take";
 }
+/**
+ * The copy in an answer is older than the one this device agreed on: the server's stamps only rise, so it was read before this device's
+ * last save landed, and came after that save's own answer (#1599's second review, nit 1).
+ */
+const outdated = (k: Kept, savedAt: number): boolean => k.base !== null && savedAt < k.base;
 
 /**
  * The run as the server keeps it: never with a fight waiting for its result (that's played on this device). A run waiting on a fight goes
@@ -238,20 +243,22 @@ export function dungeonSave(p: Place, me: string | null) {
   const named = (k: Kept) => [...new Set([...(k.base === null ? [] : [k.base]), ...k.sent])];
   /**
    * The stamps this visit's run grew from: the device's run as the maze opened (its own stamp too: the last visit may still be sending it)
-   * and this visit's sends, or only the server's copy once it's taken. A visit's sender lives on after it (a leave queued behind a
-   * checkpoint), so the device's record may be a later visit's by the time it sends. Once the record names a copy that isn't one of these,
-   * this visit's run is an older one, and it sends nothing: the later visit sends. Sent anyway, it would name that copy as its base and
-   * replace another device's newer run (#1599's review).
+   * and this visit's sends and the copies they named, or only the server's copy once it's taken. A visit's sender lives on after it (a
+   * leave queued behind a checkpoint), so the device's record may be a later visit's by the time it sends. Once you've `left` and the
+   * record names a copy that isn't one of these, this visit's run is an older one, and it sends nothing. Sent anyway, it would name that
+   * copy as its base and replace another device's newer run (#1599's review). The visit you're in sends whatever the record names: another
+   * tab, or an older visit's leave landing late, may have saved from this device meanwhile (its second review).
    */
   const was = readKept(p);
   let grew = new Set<number>(was && was.user === me ? [was.t, ...named(was)] : []);
-  const follows = (k: Kept | null): k is Kept => !!k && k.user === me && named(k).every((t) => grew.has(t));
+  let left = false;
+  const follows = (k: Kept | null): k is Kept => !!k && k.user === me && (!left || named(k).every((t) => grew.has(t)));
   const points = new Checkpoints(async (s, leaving, hidden) => {
     const k = readKept(p);
     if (!ours() || !follows(k)) return false;
     // (This one joins them, as it may land without an answer.)
     const base = named(k);
-    grew.add(s.savedAt);
+    for (const t of [...base, s.savedAt]) grew.add(t);
     writeKept(p, { ...k, sent: [...k.sent.filter((x) => x !== s.savedAt), s.savedAt].slice(-SENT_KEPT) });
     const res = await fetch(PATH, {
       method: "POST",
@@ -291,6 +298,8 @@ export function dungeonSave(p: Place, me: string | null) {
     leave: (run: Run, hidden = false) => {
       const s = !stale ? stamped(p, me, run) : null;
       if (s) points.leave(s, hidden);
+      // (After it: a leave that goes at once is this visit's own, and one that has to wait is held to `grew`.)
+      if (!hidden) left = true;
     },
     /** The server's copy, or null (a guest, offline, an error). */
     async fetch(): Promise<ServerCopy | null> {
@@ -314,8 +323,8 @@ export function dungeonSave(p: Place, me: string | null) {
       if (how !== "keep" || !ours()) return how;
       const k = readKept(p);
       const s = server!.savedAt;
-      // (Nothing on the server yet: no copy agreed on, but a send of this device's may still land after this answer, so it's kept.)
-      if (mine && k && k.user === me) writeKept(p, s === null ? { ...k, base: null } : { ...k, base: s, sent: k.sent.filter((x) => x > s) });
+      // (Nothing on the server yet, or an answer out of date: the record stays as it is. A send of this device's may still land after it.)
+      if (mine && k && k.user === me && s !== null && !outdated(k, s)) writeKept(p, { ...k, base: s, sent: k.sent.filter((x) => x > s) });
       points.open();
       return how;
     },

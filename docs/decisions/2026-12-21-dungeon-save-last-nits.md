@@ -10,5 +10,6 @@ The calls:
   was only hidden: you may play on.
 - A result names who the fight was against and settles only that fight.
 - An old visit's leave, held behind a stalled checkpoint, isn't sent once a later visit took another copy or saved: it could replace
-  another device's newer run.
+  another device's newer run. The visit you're in always sends, so two tabs or a late leave can't stop it saving.
+- An answer older than the copy this device agreed on is out of date (it crossed a save's answer), so this device keeps its run.
 - "Your run was saved on another device…" stays in the line for the visit, above every other line.
