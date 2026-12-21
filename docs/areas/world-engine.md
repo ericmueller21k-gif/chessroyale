@@ -177,7 +177,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   same framing (render.ts `lens`'s numbers: the statue magnified to fill `closeTop`..`closeBottom`, above or beside the buttons), handed
   to the lens through `setView`'s `mag` and shift (`engine3d.ts aim`). The finer close-up drawing (made on the loading screen by the old
   renderer's picture service, `Renderer.closeDrawing`) crossfades in over `closeSwap`; figures and their tags nearer than the statue
-  fade (`closeNearFade`); no chip lies over it; the quote is written on the panel line by line as labels. Statues take taps
+  fade (`closeNearFade`); no chip lies over it; the quote is written on the panel line by line as labels (its layout kept for the last panel size, so a size it fits only smaller isn't wrapped again each frame, Dec 21). Statues take taps
   (`pick`, `tapPoint`). The finer drawing still comes from the old renderer's code: it moves with the leftovers when that code goes.
   Tests: `e2e/town.spec.ts` "the bronze/marble statue …" and "walking up to a statue zooms in on it with the world engine …".
 - **The preview's town** (Eric, Dec 7; `settings.ts PREVIEW_TOWN`, `test-switches.ts previewHost`): only on chessroyale-preview on
