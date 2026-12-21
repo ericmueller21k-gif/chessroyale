@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:00Z Dec 22
+- **#1607 (Royal 2%, Stained Glass 1%) MERGED** at b5c8b906 (489 passed, 0 flaky) → **main 67802a58**; its watcher runs. Main 69782aa7's run never started (all 40 machines on PRs); this one covers both.
+- **The champions' base is now 9f37e1ec1** (main 67802a58 in it, the two conflicts resolved; 39 unit tests, typecheck clean). All champion helpers, shop, tab, reveal, capsule told.
+  #1606 and #1615 each push once more (they conflicted in god-king.md); the odds window needs twelve rows.
+- **#1612 (host re-check) at 1dc2e722:** the eight decisions built; second look asked of the reviewer (session_01JuCWRt28C4U4v62QQiZAuN). Question that decides it: is two
+  devices agreeing on a lie under 60 points worse than on main? If it opens a new way to cheat, keep main's.
+- The two-more-chromas helper: last job, a sheet of the new champions in both colors (stills/chromas-two-more), then archive.
+
 ## 01:54Z Dec 22
 - **#1614 (dungeon easier) final at cbe999e8:** both review fixes read by the director; old and new seeds pass (54/54 each). Body updated. **Merge on green with 0 flaky**, then #1610 merges main and pushes once.
 - Queue, after #1614 and #1610: a rare save bug on main too (a stamp sent twice with the ice wall changing between, one answer lost, out of order: the next visit loses play since;
