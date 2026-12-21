@@ -5481,6 +5481,8 @@ export const SHOP = {
    * discounted price beside them (`shopPrice` in shop.ts); the beta's discount ends when real money turns on.
    */
   prices: { key: 100, hunchess: 50, gift: 75, beta: 75, spring: 75, boss: 200, bundle: 400 },
+  /** One random champion in a random color (Dec 21; the shop's Champions tab): its price in coins, a placeholder until it's on sale. */
+  champion: 500,
   /**
    * The God King effects' prices in coins, by item id (Holy Light, the starter, is free). Nov 18: 400-600 became 300-400 (the
    * payments design's table 8; each old price p is now p / 2 + 100: 400 → 300, 500 → 350, 600 → 400).
