@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:16Z Dec 22
+- Welcome Champion Capsule: the mockup (stills/champion-capsule ae3178b4) is checked and with Eric. Opens at level 5, like the Welcome Crate; told him. Two text fixes sent;
+  the server part is being built on claude/champion-capsule.
+
 ## 01:12Z Dec 22
 - **#1612 (host-recheck): not to merge at d9f89748 either.** Review: a pair can still lie by up to 60 points unseen. Decided (sent to its author): no checker with a pick of his
   own among the re-checked moves; no strikes from a re-check; every used one replayed under its own id; waits counted from `sentAt`, never past 15 s; `alone` and `again` gone.
