@@ -208,13 +208,6 @@ export function saveRun(p: Place, r: Run): void {
     /* No storage: the run lasts this visit. */
   }
 }
-export function clearRun(p: Place): void {
-  try {
-    localStorage.removeItem(storeKey(p));
-  } catch {
-    /* Nothing kept. */
-  }
-}
 
 /** The run with every tile within `DUNGEON_TOKENS.reveal` of `t` seen. */
 export function reveal(r: Run, p: Place, t: Tile): Run {
