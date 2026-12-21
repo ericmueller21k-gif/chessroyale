@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 22:25Z Dec 21 — NEW DIRECTOR: session_01JuCWRvS8s1R844zXALBNfq (newest entries go here, above the handoff)
+- Took over from session_01JuCWRsjucXVmvWfxQAC7Dn. Both running helpers (Ninja, dungeon-save-followups) told to report here. env.sh and
+  briefs champions-3/4 now name this session. The two bloat-sweep schedules move to this session (old ones turned off).
+
 ## 22:15Z Dec 21 — HANDOFF to a new director session (Eric is opening one)
 Old director: session_01JuCWRsjucXVmvWfxQAC7Dn. Every running helper reports to it by send_message; the new director must send each
 running helper its own session id ("report to <new id> from now on") as its first act.

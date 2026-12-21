@@ -29,5 +29,5 @@ Do, by the recipe (one file + one registry line):
    `stills/champion-goose`; report to the director, then carry on. Then every mode he appears in x every key size, with him on. @perf once.
 
 Prove: typecheck, app unit tests touched, the god-king/boss e2e specs, `node scripts/impact.mjs --diff`. Lane: targeted. Push; PR body
-to notes/pr-body-champion-goose.md on claude/director-notes; report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) with
+to notes/pr-body-champion-goose.md on claude/director-notes; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with
 send_message. About 2 hours.

@@ -2,5 +2,5 @@
 # A new director edits DIRECTOR_SESSION here (HANDOFF.md section 2, step 6); the rest works in any container.
 REPO=${REPO:-/home/user/chessroyale}
 S=${S:-/tmp/claude-0/director}; mkdir -p "$S"
-DIRECTOR_SESSION=${DIRECTOR_SESSION:-session_01JuCWRsjucXVmvWfxQAC7Dn}
+DIRECTOR_SESSION=${DIRECTOR_SESSION:-session_01JuCWRvS8s1R844zXALBNfq}
 TOOLS=$(cd "$(dirname "$0")" 2>/dev/null && pwd)

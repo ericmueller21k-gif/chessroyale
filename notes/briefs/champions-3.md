@@ -35,5 +35,5 @@ Do, by the recipe (one file + one registry line; if he needs more, fix the recip
    in x every key size, as before, with him on. @perf once.
 
 Prove: typecheck, app unit tests touched, the god-king/boss e2e specs, `node scripts/impact.mjs --diff`. Lane: targeted. Push; PR body
-to notes/pr-body-champion-baboon.md on claude/director-notes; report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) with
+to notes/pr-body-champion-baboon.md on claude/director-notes; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with
 send_message. About 2 hours.
