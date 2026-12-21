@@ -39,8 +39,8 @@ import { godKingSound } from "./characters/god-king-sounds.ts";
 import type { MadeSound } from "./characters/god-king-made.ts";
 import { captureWorkerError } from "./problems.ts";
 import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
-import { championId, championVoice } from "./champion-on.ts";
-import { championSound, type ChampionCue } from "./characters/champion-voices.ts";
+import { championId } from "./champion-on.ts";
+import { CHAMPION_VOICES, championSound, type ChampionCue, type ChampionId } from "./characters/champion-voices.ts";
 import { soundCache } from "./characters/synth.ts";
 import { CASTLE_SOUND, MOVE_SOUNDS, CAPTURE_SOUNDS, defaultPieceSound, onPieceSoundChange, pieceSound, pieceSoundOption, type PieceSoundKind } from "./piece-sounds.ts";
 
@@ -2389,16 +2389,22 @@ export function warmCrateSounds(tier?: string): void {
   warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
+/** A champion's opening's sounds (champion-open/timeline.ts `openCues`), made ahead the same way, and the champion's own. */
+export function warmChampionOpen(names: readonly string[], id: ChampionId): void {
+  warmMade(names.map((n): BossSound => ["crate", n]));
+  warmChampion(id);
+}
+
 /**
  * Resolves once the opening's first sounds (the whirr, the flaps, the rest) are made, or after `capMs` (a slow worker), whichever is
  * first; at once without sound. The strip waits on it with the server's answer, so none of them is made on its frames.
  */
-export function crateSoundsReady(capMs: number): Promise<void> {
+export function crateSoundsReady(capMs: number, names: readonly string[] = CRATE_SOUNDS): Promise<void> {
   const t0 = nowMs();
   return new Promise((done) => {
     const look = () => {
       const c = ctx;
-      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || CRATE_SOUNDS.every((n) => cached(["crate", n], c.sampleRate))) done();
+      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || names.every((n) => cached(["crate", n], c.sampleRate))) done();
       else setTimeout(look, 40);
     };
     look();
@@ -2533,15 +2539,16 @@ const KING_CUES: Partial<Record<SoundName, ChampionCue>> = {
 };
 /**
  * Plays a sound of the God King's own moments: the champion's in its place if he has his own, else (or if it fails) the God King's.
+ * `id`: a champion shown by himself (his opening), not the one on.
  * (His moments only: the Stranger's shout and the vote's slash are the same files, played with `play`.)
  */
-export function playKing(name: SoundName) {
+export function playKing(name: SoundName, id: ChampionId = championId()) {
   const cue = KING_CUES[name];
-  if (!cue || !championVoice().sounds) return play(name);
+  if (!cue || !CHAMPION_VOICES[id].sounds) return play(name);
   play(name, undefined, (t) => {
     let data: Float32Array;
     try {
-      data = championSound(`${championId()}:${cue}`, ctx!.sampleRate);
+      data = championSound(`${id}:${cue}`, ctx!.sampleRate);
     } catch {
       return SOUNDS[name](t);
     }
@@ -2549,8 +2556,8 @@ export function playKing(name: SoundName) {
   });
 }
 /** A champion's own sounds made ahead, as the God King's are (warmSounds); nothing to do for one with the God King's. */
-export function warmChampion() {
-  if (championVoice().sounds) warmMade(Object.values(KING_CUES).map((cue): BossSound => ["champion", `${championId()}:${cue}`]));
+export function warmChampion(id: ChampionId = championId()) {
+  if (CHAMPION_VOICES[id].sounds) warmMade(Object.values(KING_CUES).map((cue): BossSound => ["champion", `${id}:${cue}`]));
 }
 
 // ---- The sound report (Eric, Nov 3: on his computer the sound died after fast clicks on the bosses, and a test browser can't make
