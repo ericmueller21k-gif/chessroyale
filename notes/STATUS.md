@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 14:23Z Dec 21
+- MERGED #1593 board pick wins over the load (5a375855; own run 1563/0/0; helper archived). Main watcher bb2xm3p3r.
+- Running (2 high): back-one-step session_01JuCWRt5supPywtMXwR7n1E; hide-puzzles session_01JuCWRt6zNrKuoCDwsASsZL. NEXT high slot: bundle-drop.md (mockup first). Then xhigh: boards-trade-equipped, dungeon-save-nits; Santa N7.
+
 ## 14:20Z Dec 21
 - ERIC two asks: (1) bundle buy: the 3 real crates drop into a stack in the crate-opening style, keys beside, words under; start only when fully loaded, no dropped frames (brief bundle-drop.md, Opus high, mockup first). (2) 1v1 search puzzles: "[ ] Hide puzzles" top right (replaces Retry), stays checked, puzzles don't load when checked, no spam; Retry → text + icon at the board's bottom right, flush (brief hide-puzzles.md, Opus high). Both start as the #1593 flake helper and back-one-step free the two high slots; ahead of the xhigh jobs (trade equipped, dungeon-save nits, Santa N7).
 
