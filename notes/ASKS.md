@@ -53,6 +53,8 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Dec 21 · One button buys a random champion in a random color; one you have in that color rolls again ("Maybe we'll open it up later") · queued after the tab (`champion-shop.md`, full lane)
 - Dec 21 · Opening a champion: a big hollow pawn lifted off its base like a serving dish's lid, cool light, then he moves and makes his noise · queued (`champion-reveal.md`)
 - Dec 21 · Champions: Storm Wizard (testers, #1600), the Ninja (testers, #1601), the Baboon, the Goose (`champions-3.md`, `-4.md`) · in progress
+- Dec 21 · The Bunny, a normal-looking bunny who throws colored eggs from his basket; white or black fur, the chroma is the accent · queued (`champions-5.md`)
+- Dec 21 · An anime heroine, chess themed, with a queen's-crown wand; "if you're confident, just run with it" · queued as Reina, a pawn that promoted (`champions-6.md`); three looks to him first
 - Dec 21 · Holiday Dungeon: a second extra life, four deep presents moved; Holly stays at 1200 · queued after #1602 (`dungeon-easier.md`)
 - Dec 21 · Every helper on 5.6 at high · #1603
 
