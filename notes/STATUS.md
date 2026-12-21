@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 10:57Z Dec 21
+- #1522 review (archived): 0 Blocker / 2 Should / 8 Nits (notes/review-dungeon-save.md). No cheating path. S1 a move before the GET answers replaces the account's deep run; S2 device run not tied to an account (shared device; Delete account sweep misses hunchess.tokenMaze.). Fix helper session_01JuCWRs2sou6hMDWzbCUrfR (Opus xhigh, brief dungeon-save-fixes.md). Then delta re-review, merge on green.
+
 ## 10:47Z Dec 21
 - #1522 dungeon-save: helper done + archived; own CI GREEN on bca59332 (1553/0/0, full-e2e). PR body updated. Calls: decision 2026-12-21-dungeon-save-snowman-santa.md. Reviewer session_01JuCWRvgWpFwVbwf7HuhdL9 (Opus xhigh, read-only, brief review-dungeon-save.md). Merge after review (fix round + delta if needed).
 
