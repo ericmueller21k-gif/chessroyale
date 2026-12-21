@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:50Z Dec 21
+- **Eric: every champion gets his own everything** (moves, sounds, lines, board effects); only the timings, sizes and line lengths stay shared. Two gaps found:
+  the board effects are the God King's bolt and slashes for all, and the Storm Wizard has the God King's name, lines and sounds.
+  champion-fx.md (the slot, then the Ninja's; claude/champion-fx) and storm-wizard-2.md (claude/storm-wizard-2). Each champion's helper adds his own effects
+  once the slot is on the base. The champions' PRs don't wait for it: effects may come in a follow-up.
+- The shop's God King effects stay the God King's; a champion's effects take his chroma's colors (director's call).
+
 ## 23:45Z Dec 21
 - Draft PRs open: #1604 chromas, #1605 champion-shop (full-e2e), #1606 Champions tab, #1607 Royal + Stained Glass, #1608 restore + checks + link previews.
   Merge order: main's flake fix first if main is still red, then #1604, #1608, #1607, #1606, the champions, the reveal, #1605, the capsule.
