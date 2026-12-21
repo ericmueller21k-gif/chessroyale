@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:05Z Dec 21
+- Launch check in (notes/launch-check-2026-12-21.md; helper archived). Started: arrival-load session_01JuCWRtSMDN5yVzVMAWULK4 (claude/arrival-load, FULL),
+  restore + checks session_01JuCWRuC6yzR9JuPW6JvZEF (claude/restore-and-checks, light), Santa's run token session_01JuCWRtjNtqBcmVseJPcCVR
+  (claude/santa-run-token, FULL).
+- ASKED ERIC: $1-3 for a staging load test + restore drill once arrival-load is in (no helper touches staging until his yes); an invited beta (testers' emails in
+  the Access policy, up to 50 free, nothing to build); his launch list (P.O. box, Turnstile keys, uptime monitor, budget alerts, a test mail to support@).
+- Residents at launch: waiting for the restore-and-checks report, then my call.
+
 ## 23:03Z Dec 21
 - **MAIN RED** on 910c4be8 (run 50915148203: 1572/0/1 flaky, friends.spec:252 "friend bots", desktop). Fix: session_01JuCWRtni4mNutA3j1iRyG5
   (claude/flake-friend-bots, then claude/test-leftovers). Only that fix merges until main is green (c9292c56's run is going).
