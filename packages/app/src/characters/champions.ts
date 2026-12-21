@@ -9,6 +9,7 @@
  */
 import { championChroma, championColors, championId, retireChampion } from "../champion-on.ts";
 import { BUNNY, BUNNY_PORTRAIT, BUNNY_TIP } from "./bunny.ts";
+import { BUNNY_FX } from "./bunny-fx.tsx";
 import { chromaLook } from "./champion-chromas.ts";
 import { KING_FX, type ChampionFx, type FxAt } from "./champion-fx.tsx";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
@@ -37,7 +38,7 @@ export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
   "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT },
   ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT },
-  bunny: { id: "bunny", ch: BUNNY, tip: BUNNY_TIP, portrait: BUNNY_PORTRAIT },
+  bunny: { id: "bunny", ch: BUNNY, tip: BUNNY_TIP, portrait: BUNNY_PORTRAIT, fx: BUNNY_FX },
 };
 
 export const championOn = (): Champion => CHAMPIONS[championId()];

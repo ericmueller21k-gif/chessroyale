@@ -10,7 +10,7 @@
  */
 import type { ChampionColors } from "@chessroyale/core";
 import { canvas, ellipse, shade, toGrid } from "./paint.ts";
-import { lieDown, type Character, type Frame, type Grid, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Grid, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
@@ -195,7 +195,7 @@ const shadow = (): Part => {
 
 // ---- His eggs and the basket.
 
-type EggKind = 0 | 1 | 2 | 3;
+export type EggKind = 0 | 1 | 2 | 3;
 /** Each egg's keys (light, itself, dark, its pattern) and where the pattern goes. */
 const EGGS: readonly { keys: string; on: (x: number, y: number) => boolean }[] = [
   { keys: "1234", on: (_, y) => y === 3 || y === 6 },
@@ -204,7 +204,7 @@ const EGGS: readonly { keys: string; on: (x: number, y: number) => boolean }[] =
   { keys: "yYzZ", on: (x, y) => y === 4 || ((y === 2 || y === 6) && x % 2 === 1) },
 ];
 const EGG_HALF = [1.5, 2.5, 3, 3.5, 3.5, 3.5, 3.5, 3, 2];
-const eggGrid = (kind: EggKind): Grid => {
+export const eggGrid = (kind: EggKind): Grid => {
   const { keys, on } = EGGS[kind]!;
   return EGG_HALF.map((h, y) =>
     Array.from({ length: 7 }, (_, x) => {
@@ -216,7 +216,7 @@ const eggGrid = (kind: EggKind): Grid => {
   );
 };
 /** A broken egg on the ground: its lower half, jagged. */
-const shellGrid = (kind: EggKind): Grid => {
+export const shellGrid = (kind: EggKind): Grid => {
   const [a, b, c, p] = EGGS[kind]!.keys;
   return [`${a}.${b}.${b}.${c}`, `${a}${b}${b}${b}${b}${c}${c}`, `${p}${p}${p}${p}${p}${p}${p}`, `.${b}${b}${b}${c}${c}.`];
 };
@@ -436,6 +436,8 @@ function splat([cx, cy]: Pt, r: number, kind: EggKind, seed: number, fade = 0): 
   }
   return out;
 }
+/** The same about (0, 0), for the board (bunny-fx.tsx). */
+export const paintSplat = (r: number, kind: EggKind, seed: number, fade: number): Speck[] => splat([0, 0], r, kind, seed, fade).map(([x, y, k]) => [x - OX, y - OY, k]);
 /** Sparkles of an egg's color flying out from a point. */
 const sparkle = ([x, y]: Pt, n: number, d: number, seed: number): Speck[] =>
   Array.from({ length: n }, (_, j) => {
@@ -683,7 +685,18 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
 /** Sitting, his feet out before him. */
 const SITTING: Pose = { y: 8, squat: true, armR: [[16, 42], [25, 45]], armL: [[44, 42], [35, 45]], legR: [[20, 54], [13, 54]], legL: [[40, 54], [47, 54]], air: "both", basket: null };
 
-const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
+/** Tapped with no charges left: he looks through his basket, shakes his head, and stands by again (400 ms, champions.ts). */
+const cant = lazyAnim(() => ({
+  loop: false,
+  frames: [
+    { ms: 90, ...draw({ ...READY, lean: 1, nod: [3, 2], eyes: "down", ears: EARS.one, armR: [[23, 47], [36, 42]] }) },
+    ...[-3, 3, -3].map((x) => ({ ms: 75, ...draw({ ...READY, nod: [x, 1], eyes: "shut" as const, sad: true, ears: x < 0 ? ([-4, 40, 16, 60] as const) : ([-16, -60, 4, -40] as const) }) })),
+    { ms: 85, ...draw({ ...READY, nod: [0, 1], sad: true, ears: EARS.one }) },
+  ],
+}));
+
+const ANIMS: Record<GodKingAnim | "cant", Anim> = {
+  cant,
   idle: like("idle", (_, i, k) => idleFrame(i, k), (i) => (i >= 13 && i <= 21 ? 2 : 1)),
   // He lands in a squash, his eggs jumping out of the basket and back in as he stands up.
   appear: like("appear", (_, i) => [

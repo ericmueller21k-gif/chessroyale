@@ -140,15 +140,15 @@ const MADE: Record<ChampionCue, Made> = {
     length: 0.32,
     make: (rate, len) => finish(rate, len, squeak(rate, glide([[0, 700], [0.05, 820], [0.1, 1320], [0.18, 1400], [0.32, 1000]]), env([[0, -26], [0.03, -7], [0.07, -5], [0.1, 0], [0.18, -1], [0.24, -9], [0.32, -36]]), 51, 0.25)),
   },
-  // The throw: the egg leaves his paw with a pop and the air rushes after it.
-  bolt: { drive: 2.5, length: 0.325, make: (rate, len) => finish(rate, len, mix(at(0.8, hop(0.002, 210, 0.9)), at(1.7, whoosh(rate, 0, 0.3, 900, 3800, 61, 0.25)))) },
+  // The throw: the egg leaves his paw with a pop, the air rushes after it, and it bursts on the square (bunny-fx.tsx).
+  bolt: { drive: 2.5, length: 0.325, make: (rate, len) => finish(rate, len, mix(at(0.8, hop(0.002, 210, 0.9)), at(1.7, whoosh(rate, 0, 0.21, 900, 3800, 61, 0.35)), at(0.7, crack(0.195, 62, 6, 0.03)), at(1.2, splat(rate, 0.2, 0.12, 63)))) },
   // The boss is hit: shell, then splat.
   hit: { drive: 7, length: 0.114, make: (rate, len) => finish(rate, len, mix(at(0.8, crack(0, 71, 6, 0.03)), at(1.2, splat(rate, 0.004, 0.11, 72, 7000)), at(0.6, hop(0, 150, 0)))) },
   // One throw of his strike: a whoosh, a crack and a splat.
   slash: {
     drive: 2.5,
     length: 0.408,
-    make: (rate, len) => finish(rate, len, mix(at(1.3, whoosh(rate, 0, 0.13, 1400, 4600, 81, 0.6)), at(0.75, crack(0.1, 82, 8)), at(1.3, splat(rate, 0.105, 0.3, 83)), at(0.45, hop(0.1, 130, 0)))),
+    make: (rate, len) => finish(rate, len, mix(at(1.3, whoosh(rate, 0, 0.09, 1400, 4600, 81, 0.6)), at(0.75, crack(0.06, 82, 8)), at(1.3, splat(rate, 0.065, 0.32, 83)), at(0.45, hop(0.06, 130, 0)))),
   },
   // His banner: an egg spinning up into the air, and caught again with a soft pat and a bright little squeak.
   cutIn: {
@@ -232,7 +232,7 @@ const MADE: Record<ChampionCue, Made> = {
  * matches the God King's sound for the same cue, at the level the game plays his.
  */
 const PEAK: Record<ChampionCue, number> = {
-  cant: 0.103, warn: 0.269, summon: 0.519, appear: 0.27, shout: 0.36, bolt: 0.723, hit: 0.906, slash: 0.743, cutIn: 0.821, leave: 0.376,
+  cant: 0.103, warn: 0.269, summon: 0.519, appear: 0.27, shout: 0.36, bolt: 0.683, hit: 0.906, slash: 0.757, cutIn: 0.821, leave: 0.376,
   lastLeap: 0.482, lastCrash: 0.986, lastSlashes: 0.959, lastGrunt1: 0.442, lastGrunt2: 0.403, lastGroan: 0.596,
 };
 
