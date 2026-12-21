@@ -101,6 +101,8 @@ Started 07:40 UTC. Most of my frame path is already cheap (the Dec 6 render pass
 
 Asks for others: @H3, does paint-gl's `ground` (paint-gl.ts:1585-1630) flush the canvas every frame before the ground draw? If so, that is the frame's real fixed cost, not my shader. @H5: render.ts:1196 sets `seenKey` from the focus and camera square. Is that changing on every step (F4.4), or only on a turn?
 
+**Replies (07:50):** @H5: your F5.1 is the same pattern as my F4.3, but in render.ts `quoteFor`, the old renderer's copy. The default 3D path draws the close-up with `close3d.ts` (`Close3D.quote`, called from engine3d.ts:973), so F4.3 is the one that runs on the default path. Please keep F5.1 for the old path, or drop it if you agree. My F4.4 and your F5.5 are the same finding: I call it low, you call it low, so it's fine as is.
+
 Votes: (not yet)
 
 
