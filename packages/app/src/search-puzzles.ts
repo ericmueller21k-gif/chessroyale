@@ -1,5 +1,6 @@
 import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves, sideToMove } from "@chessroyale/chess";
+import LIST_URL from "./search-puzzles.json?url";
 
 /**
  * The puzzles on the 1 v 1 search (Eric, Dec 17; components/SearchPuzzle.tsx draws them). 100 from the Lichess puzzle database
@@ -21,10 +22,13 @@ export interface Puzzle {
 }
 
 let loading: Promise<readonly Puzzle[]> | null = null;
-/** The puzzles (`search-puzzles.json`, its own chunk), fetched once on first call. */
+/** The puzzles (`search-puzzles.json`, a file of its own), fetched once, on the first call. */
 export function loadPuzzles(): Promise<readonly Puzzle[]> {
-  loading ??= import("./search-puzzles.json").then((m) => m.default as readonly Puzzle[]);
-  // (A failed fetch can be tried again next time.)
+  loading ??= fetch(LIST_URL).then((r) => {
+    if (!r.ok) throw new Error(`puzzles: ${r.status}`);
+    return r.json() as Promise<readonly Puzzle[]>;
+  });
+  // (A failed fetch is tried again next time.)
   loading.catch(() => (loading = null));
   return loading;
 }
