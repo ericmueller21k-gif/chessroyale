@@ -34,6 +34,7 @@ CONTENTS
    - Babur
    - Folio
    - The Stranger
+   - Santa
    - Hidden Boss
    - Still to come
 5. The God King
@@ -427,7 +428,7 @@ The meter fills to 100:
 - 5.56 for every point of material the boss loses (a pawn is 1, a knight or bishop 3, a rook 5, a queen 9): taking his queen fills 50% of it,
 - 25 each time the God King strikes the boss (his strike).
 
-Each boss's meter fills at its own speed (everything above times it): Ginger ×1.2, Boingo the Clown ×1.8, Grex ×1.2, Hollow ×1, Big Boy ×1, Sawyer ×1.3, Alfil ×1.2, Chub & Chirp ×1, Smudgy ×1, Moo & Moon ×1, Puddles ×1.2, Babur ×1.3, Folio ×1.3, The Stranger ×2.5. The ones whose ultimates last longer fill faster, so each gets about two in a typical battle (Grex about one and a half: his barrage lasts longest). These rates are estimates, and may be tuned as real battles come in.
+Each boss's meter fills at its own speed (everything above times it): Ginger ×1.2, Boingo the Clown ×1.8, Grex ×1.2, Hollow ×1, Big Boy ×1, Sawyer ×1.3, Alfil ×1.2, Chub & Chirp ×1, Smudgy ×1, Moo & Moon ×1, Puddles ×1.2, Babur ×1.3, Folio ×1.3, The Stranger ×2.5, Santa ×1. The ones whose ultimates last longer fill faster, so each gets about two in a typical battle (Grex about one and a half: his barrage lasts longest). These rates are estimates, and may be tuned as real battles come in.
 
     rage a crowd move = 4 + 4 × the crowd's lead, where the lead = (expected score − 0.5) / 0.25, from 0 to 1
 
@@ -591,6 +592,15 @@ Plays from the game so far. His powers are why he plays 250 under the usual stre
 - Gravity Well (his ultimate on floors 20, 40, 60 and 80, and in Boss Battle once you've won floor 20): when his meter is full, he warns you; after your next move, before his, the well pulls 6 to 10 pieces of both sides from the board's two outer rings up to 2 squares toward the middle, onto empty squares. Kings never move, nothing is captured, no pawn reaches the first or last rank, and neither king is left in check; a rook pulled off its corner can no longer castle. Of 48 such positions, the engine on a player's device picks one that is 0.3 to 1.5 pawns better for him than before, the one that moves the most pieces first (it looks properly at the 6 most promising, and at 6 more if none of those is in range). If none is in that range it takes the nearest below it, never one that is better for you, and with no engine nothing moves.
 - Soul Blade (his ultimate on floors 20, 30, 40, 50, 60, 70, 80 and 90, and in Boss Battle once you've won floor 30): when his meter is full and he has a bishop or a knight and you a rook, he warns you; after your next move, before his, one of his bishops (a knight only if no bishop can go) and one of your rooks leave the board, then he plays his move. The engine on a player's device picks the pair best for him: his piece whose loss costs him least with your rook whose loss costs you most. The server takes only a pair on its own list, and with no engine answer it takes the first on that list: his piece with the fewest moves and your rook that reaches the most squares. A pair never leaves either king in check, a dead draw, a promotion handed to him, or him without a move; a rook taken off its corner takes its castling with it. While no pair fits (his king in check, say) it waits a turn, and it's skipped once no pair ever can (above). His piece no longer counts toward his meter, and your next move is judged on the board it leaves.
 
+Santa
+-----
+
+Plays from the starting position, one of his pawns gone (below). He plays at the usual strength. Locked at first: he's the Holiday Dungeon's boss, at the end of its maze. Win his match there, the one the server referees (Maia 1800, the engine server playing his moves and scoring yours), and he's yours to pick in Boss Battle from then on: the same settle that grants the Claus Crate unlocks him (a held win, once a person releases it). A fight on the device when the server is away unlocks nothing. A guest can't pick him. In Boss Battle he's an ordinary boss: your difficulty sets his strength, there's no maze and no crate, and online (a party, a raid) he plays as any boss.
+
+- His missing piece (before move 1): one of his pawns is gone, a random one, and a random knight or bishop of his stands on its square. In his intro he looks for it, pulls the piece from his bag and throws it there. The square is one where neither king is in check and neither side has a mate in one.
+- Naughty and nice (passive): two of his pawns wear hats from the start, a black cap on his naughty pawn and a red hat on his nice pawn. While his naughty pawn is on the board you can't capture his nice pawn (en passant counts), unless that would leave you no move at all. A hat follows its pawn and comes off when the pawn promotes. He guards his naughty pawn (the best line within 1 pawn of his best that leaves it safe) and pushes his nice pawn when a push is within 0.4 of a pawn of his best. A turn on which the rule takes a capture away from you doesn't count for fair play.
+- The Ultimate Sleigh Ride (ultimate, from his rage meter, warned a turn ahead): at the start of his turn, after your move and before his, two of his pawns and one other piece (never his king, nor his naughty or nice pawn) ride his sleigh to empty squares in your half: each on a quiet square, a pawn on his fifth rank (his sixth 25% of the time). Of 48 such rides, the engine picks the one whose gain for him is nearest 100 centipawns between 60 and 150 (with none there, the nearest below, down to one that costs him 60); his edge after it never passes 250. If no ride is small enough nobody rides; with no engine answer the riders each hop one rank forward. In his dungeon match the engine server makes the pick.
+
 Hidden Boss
 -----------
 
@@ -604,7 +614,7 @@ Met in Chess Town: up the stairs of his walk-up to the top floor, where up to 4 
 Still to come
 -------------
 
-9 more bosses are waiting for their art and powers: The Pawn Golem, The Bone Archer, The Black Knight, The Storm Witch, The Tower Tyrant, The Frost Dragon, The Grandmaster Wraith, The Demon Lord, The Engine Eternal.
+12 more bosses are waiting for their art and powers: Gingerbread Man, Little Snowman, Little Reindeer, The Pawn Golem, The Bone Archer, The Black Knight, The Storm Witch, The Tower Tyrant, The Frost Dragon, The Grandmaster Wraith, The Demon Lord, The Engine Eternal.
 
 
 5. THE GOD KING
@@ -749,7 +759,7 @@ The Mythic Crate. The rarest crate opens with a crate key like the others, and e
 
 The Spring Crate. Its items come from no other crate: the Mythic Crate, the Forge Crate and the Welcome Crate leave them out. The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%.
 
-The Claus Crate. It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: 2 Legendary items, 35% each; 2 Mythic items, 10% each; and its own prize, Santa's Sleigh, a Mythic ride in no other crate, 10%. Its other items are Gift-Wrap Tube, Candy Cane, Fire & Ice Crown and Candy Cane Sled, in the ordinary colors. An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (`TRADES.lockedCrates`): its row, its page and its reveal say "Not tradeable".
+The Claus Crate. It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: 2 Legendary items, 32.5% each; 2 Mythic items, 10% each; and its own prizes, Mythic and in no other crate: Santa's Sleigh 10% and Santa's Board 5%. Its other items are Gift-Wrap Tube, Candy Cane, Fire & Ice Crown and Candy Cane Sled, in the ordinary colors. Beating Santa also lets the board keeper sell you his three winter boards (Peppermint, Snow and Cranberry, at a basic board's price; core `WINTER_BOARDS`, Dec 19): until then they show greyed in his list with "Complete the Holiday Dungeon to unlock", and the server refuses them (`clausCrateWon`). An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (`TRADES.lockedCrates`) but Santa's Board (`TRADES.lockedCratesExcept`, Eric, Dec 19), which trades like any crate item. Its row and page say "Only Santa's Board can be traded" (`crateTradeLine`), and the reveal of any other item says "Not tradeable".
 
 Bonus crates. Opening a series or boss crate: 25% chance of a bonus crate, one of 14 crates chosen evenly (about 7.1% each, so about 1.8% of openings for each), with its key if it needs one. The Welcome Crate and crates of bosses not yet released aren't in it. Opening a bonus crate never gives another. The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 

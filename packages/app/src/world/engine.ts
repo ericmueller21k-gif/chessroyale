@@ -710,9 +710,17 @@ uniform float uTime;
 uniform vec3 uBox;
 uniform vec4 uFall;
 uniform vec3 uSize;
+uniform float uShow;
 varying float vA;
 ${PLACE}
 void main() {
+  // (Only a share of the flakes shows, each by its own seed: a storm builds as the share rises, with no flake made again.)
+  if (fract(aSeed.w * 97.0 + aSeed.x) > uShow) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    vA = 0.0;
+    return;
+  }
   vec3 p = aSeed.xyz * uBox;
   float sp = mix(uFall.x, uFall.y, aSeed.w);
   p.z -= uTime * sp;
@@ -1893,12 +1901,19 @@ export class Engine {
       name: "snow",
       vertexShader: SNOW_VS,
       fragmentShader: SNOW_FS,
-      uniforms: { ...this.placed(), uTime: { value: 0 }, uBox: { value: new THREE.Vector3(18, 18, 9) }, uFall: { value: new THREE.Vector4(fall[0], fall[1], 0.12, 0.15) }, uSize: { value: new THREE.Vector3(1, 1, 4) }, uColor: { value: c } },
+      uniforms: { ...this.placed(), uShow: { value: 1 }, uTime: { value: 0 }, uBox: { value: new THREE.Vector3(18, 18, 9) }, uFall: { value: new THREE.Vector4(fall[0], fall[1], 0.12, 0.15) }, uSize: { value: new THREE.Vector3(1, 1, 4) }, uColor: { value: c } },
       transparent: true,
       depthWrite: false,
     });
     this.snow = new THREE.Points(geo, mat);
     this.add(this.snow, ORDER.snow);
+  }
+  /**
+   * How much of the snowfall shows: `share` (0 to 1) of the flakes `setSnow` made, which starts at all of them. One number on the
+   * snow's material, so a storm can build or ease (the token maze's blizzard) with nothing made again.
+   */
+  snowShow(share: number): void {
+    if (this.snow) (this.snow.material as THREE.ShaderMaterial).uniforms.uShow!.value = Math.min(1, Math.max(0, share));
   }
   /**
    * The stars for this box (made again only when it changes): each its place (CSS px from the top left), its size (px), how bright
@@ -1952,6 +1967,10 @@ export class Engine {
   /** (Tests) How many flakes fall. */
   get flakes(): number {
     return this.snow ? this.snow.geometry.getAttribute("aSeed").count : 0;
+  }
+  /** (Tests) The share of them that shows (`snowShow`). */
+  get snowShare(): number {
+    return this.snow ? ((this.snow.material as THREE.ShaderMaterial).uniforms.uShow!.value as number) : 0;
   }
 
   /** Where the ground wraps: `x` in the copy of the world nearest the focus. */

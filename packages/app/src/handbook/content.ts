@@ -43,6 +43,7 @@ import {
   offerPrice,
   bonusOddsLine,
   fischerOdds,
+  isPrize,
   itemDef,
   itemColor,
   BOSS_CRATES,
@@ -401,7 +402,7 @@ He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax,
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
-${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.${b.id === "stranger" ? " From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real.\n  - From floor 20 he also brings two ultimates each battle, one after the other. On floor 20 it's Gravity Well, which pulls pieces toward the middle, and then Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - From floor 30 Soul Blade comes first, and then his storm or Gravity Well.\n  - In Boss Battle he brings an ultimate for each of his floors you've won: his storm for floor 10, Gravity Well for floor 20 and Soul Blade for floor 30. He uses each one once a battle, in a random order." : ""}`).join("\n")}
+${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday Dungeon" : "the Battle Tower"} to unlock him.${b.id === "stranger" ? " From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real.\n  - From floor 20 he also brings two ultimates each battle, one after the other. On floor 20 it's Gravity Well, which pulls pieces toward the middle, and then Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - From floor 30 Soul Blade comes first, and then his storm or Gravity Well.\n  - In Boss Battle he brings an ultimate for each of his floors you've won: his storm for floor 10, Gravity Well for floor 20 and Soul Blade for floor 30. He uses each one once a battle, in a random order." : ""}`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
 Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb. When it ends, they're gone. The first time you visit him in a climb that has won a floor, he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started. He buys and sells only while you're on a climb. His counter shows three items, and new ones come in after every floor. When you buy one, he puts a new item in its place. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
@@ -479,10 +480,10 @@ function crates(src: HandbookSources): HandbookSection {
   const my = src.mythicCrate;
   const myOdds = fischerOdds(my);
   const myTier = (t: string) => {
-    const items = myOdds.filter((x) => x.item !== my.prize?.item && itemDef(x.item)?.tier === t);
+    const items = myOdds.filter((x) => !isPrize(my, x.item) && itemDef(x.item)?.tier === t);
     return items.length ? `${n(items.length, `${name(t)} item`)}, ${pct(items[0]!.weight / 100, 1)} each` : "";
   };
-  const prize = my.prize ? (myOdds.find((x) => x.item === my.prize!.item)?.weight ?? 0) / 100 : 0;
+  const prize = (myOdds.find((x) => isPrize(my, x.item))?.weight ?? 0) / 100;
   const mythic = [myTier("legendary"), myTier("mythic"), prize ? `its own Mythic prize, ${pct(prize, 1)}` : ""].filter(Boolean).join("; ");
   return {
     id: "crates",

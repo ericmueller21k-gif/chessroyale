@@ -523,7 +523,9 @@ test.describe(() => {
       });
       const ready = () => expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
       // The baked files, loaded: this town's alone, its sidekicks' frames among them (a file a sidekick), none painted on the device.
-      await page.goto("/town?engine=old&sky=day");
+      // (The plain west gate, `dungeon=0`: the build's list is the plain town's; the gate's holiday dress, open wherever the test switches
+      // are since Dec 19, is a few pictures beside it, put in place only when the dungeon is open.)
+      await page.goto("/town?engine=old&sky=day&dungeon=0");
       await ready();
       const paint = await page.evaluate(() => (window as unknown as P).__townPaint());
       expect(paint.pictures, "the town loaded the build's baked pictures, and let their decoded files go once uploaded").toMatchObject({ baked: true, open: false });
@@ -550,7 +552,7 @@ test.describe(() => {
       const files = [...new Set(pngs)];
       Object.assign(fail, { name: files[3]!, times: 1 });
       pngs.length = 0;
-      await page.goto("/town?engine=old&sky=day");
+      await page.goto("/town?engine=old&sky=day&dungeon=0");
       await ready();
       expect(pngs.filter((n) => n === fail.name).length, "the file that failed once: asked for twice").toBe(2);
       expect((await page.evaluate(() => (window as unknown as P).__townPaint())).pictures.baked).toBe(true);
@@ -559,7 +561,7 @@ test.describe(() => {
       // never a half town (and nothing is painted here instead, as until phase 1c).
       Object.assign(fail, { name: files[5]!, times: Infinity });
       pngs.length = 0;
-      await page.goto("/town?engine=old&sky=day");
+      await page.goto("/town?engine=old&sky=day&dungeon=0");
       const box = page.locator(".town-broken");
       await expect(box).toBeVisible({ timeout: 30_000 });
       await expect(box).toHaveText(/^The town didn't load\. Please retry\.\s*Retry$/);

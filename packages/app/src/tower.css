@@ -816,6 +816,73 @@
 .tw-result .btn:disabled {
   opacity: 0.5;
 }
+/* A climb's summary as it ends (Dec 20, TowerResult.tsx TowerClimb): a card the end screen's width (--es-col, as every box there: Eric,
+   Dec 13), its two numbers big in the headline's pixel type, the bosses' portraits under them, "New best!" in a row kept either way. Every
+   row a fixed height, so nothing moves as the server's word comes. */
+.tw-climb {
+  box-sizing: border-box;
+  width: min(var(--es-col, 340px), 100%);
+  margin: 0 auto 6px;
+  padding: 8px 12px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.tw-climb-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.tw-climb-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+.tw-climb-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.tw-climb-stat b {
+  font: 26px/1 "Press Start 2P", ui-monospace, monospace;
+  color: var(--fd-text, var(--text));
+}
+.tw-climb-stat span {
+  font-size: 12px;
+  color: var(--muted, var(--fd-sub));
+}
+.tw-climb-bosses {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+}
+.tw-climb-bosses .tw-beaten {
+  gap: 3px;
+}
+.tw-climb-bosses .tw-face {
+  width: 28px;
+  height: 28px;
+}
+.tw-climb-none {
+  font-size: 12px;
+  color: var(--muted, var(--fd-sub));
+}
+.tw-climb-best {
+  margin: 0;
+  height: 16px;
+  font: 11px/16px "Press Start 2P", ui-monospace, monospace;
+  color: #e79a0c;
+  text-transform: uppercase;
+}
 /* "◀ BACK TO THE TOWER" (Eric, Dec 10, mockup D): the gold arcade button, as wide as the cards above it, its words in the headline's pixel
    type. A gold object's colors on light and dark alike. A little more room above it than between the cards (the gap and 6 px). */
 .tw-result .btn.tw-back {

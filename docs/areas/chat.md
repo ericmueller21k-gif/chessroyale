@@ -24,7 +24,7 @@ Lane: `social`.
   the button holds the post-game lines in their place ("GG", "Well played", "Thanks!", "Rematch?"; `QUICK_CHAT.postGameLines`, Dec 4). Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
   relays only known lines the sender owns, within the limits; names come from the lobby or the account, never from the
   message. What players can abuse is how they use the lines (spam, taunts), their name and their icon: see
-  Moderation below. Squads has no chat. Ranked 1 v 1 has the match's quick chat, one channel for its two players
+  Moderation below. Squads has no chat, nor does a match of one seat (Santa's refereed match: `oneSeat`, game.ts; Dec 20). Ranked 1 v 1 has the match's quick chat, one channel for its two players
   (no teams), with mute by account and the chat ban read as each player connects ([ranked.md](ranked.md)); typed as everywhere
   (Nov 25: its bridge dropped the typed text, fixed), and a typer is told when the other player won't see the line ("Bo hasn't
   turned on typed chat, so they won't see this." / "Bo has chat off, so they won't see this."; never for a mute).
@@ -201,7 +201,9 @@ What can offend is what a player types, their name and their drawn icon.
   match"). In a match the server also stops sending their lines to that device (`chatPrefs`), and sends their recent
   lines again when they're unmuted. Blocking (friends) counts as muted (`MatchChat.hidden`). A name's open menu and a
   chat's open options are the match chat's (`MatchChat.menuFor`, `optionsOpen`), not the panel's: each phase's screen
-  draws its own panel, and they stay open when the round moves on (Oct 16, `2026-10-16-flaky-e2e-batch-4.md`).
+  draws its own panel, and they stay open when the round moves on (Oct 16, `2026-10-16-flaky-e2e-batch-4.md`). So, since Dec 19, is
+  the rest of what's open: a phone's chat tab popover (`MatchChat.pick`) and the field's quick lines, emoji picker and half-typed words
+  (`MatchChat.typeBar`): they closed, and the words went, at each turn (`2026-12-19-chat-open-across-screens.md`).
 - **Reporting** is fair play's report on a player's profile ("Offensive name or icon", [fairplay.md](fairplay.md)),
   reached from their name in a chat (Profile). It opens a watch case on fair play's review page. Its "Something they typed in chat"
   (Dec 3, `chat-report.ts`; greyed for a guest or a young device) keeps their last `typedLines` typed lines of `typedWindowMs`, the

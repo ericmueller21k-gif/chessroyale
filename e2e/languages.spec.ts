@@ -24,9 +24,13 @@ const LANGS = readdirSync(I18N)
   .map((f) => f.replace(/\.json$/, ""));
 const EN = JSON.parse(readFileSync(`${I18N}en.json`, "utf8")) as Record<string, string>;
 
-/** The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the Handbook. */
-const SCREENS = [
-  { path: "/settings", ready: ".fd-settings h1" },
+/**
+ * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the
+ * Handbook. `settled`: what shows once its late parts are in, where it has any (Settings' account, email and friends sections wait on the
+ * server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
+ */
+const SCREENS: { path: string; ready: string; settled?: string }[] = [
+  { path: "/settings", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]" },
   { path: "/handbook", ready: ".fd-faq .faq-toc" },
 ];
 
@@ -85,8 +89,10 @@ function measure(page: Page): Promise<Box[]> {
   });
 }
 
-async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path, ready }: (typeof SCREENS)[number], lang: string): Promise<Box[]> {
-  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1 });
+async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path, ready, settled }: (typeof SCREENS)[number], lang: string): Promise<Box[]> {
+  // (Reduced motion holds every loop on its first frame, so English and the translation are measured at the same frame: the rank emblems'
+  // loops step along their row, and a strip one 48 px frame further on read as a box reaching out by 240 px against English's 192. Dec 19.)
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1, reducedMotion: "reduce" });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem("hunchess.tutorial.dismissed", "1");
@@ -102,7 +108,15 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     await expect(page.locator(ready)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     // The screen's late parts are in before measuring (Dec 18: Settings' account and email sections wait on the server's answers, and a
-    // capture taken before them failed "the same elements as English" now and then): the same element count three reads in a row.
+    // capture taken before them failed "the same elements as English" now and then). Where the screen marks them in (`settled`, Dec 19),
+    // that mark: a quiet count could settle before a slow answer came (main ee2671c7). Then, as before, the same element count three reads
+    // in a row.
+    // (Dec 19, main ffeb4d3c: the friends section came after the account's mark, so the mark waits for the friends list too. A page whose
+    // account or friends list failed to load is missing sections, so it's never compared: that fails here, naming why.)
+    if (settled) {
+      await expect(page.locator(settled)).toBeAttached({ timeout: 15_000 });
+      await expect(page.locator(settled), `${lang} ${path} ${size.name}: the account and friends list loaded`).toHaveAttribute("data-settled", "1");
+    }
     let last = -1;
     let same = 0;
     await expect

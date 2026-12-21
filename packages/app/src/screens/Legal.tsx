@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 18, 2026";
+export const UPDATED = "December 21, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -186,7 +186,7 @@ export function Privacy() {
       />
       <Item
         title="Your locker and rewards"
-        what={<p>Your items, coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them.</p>}
+        what={<p>Your items, coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
         kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
       />
@@ -220,15 +220,22 @@ export function Privacy() {
       />
       <Item
         title="The Battle Tower"
-        what={<p>Your climbs and whether each one is a solo or a squad climb, your best solo and squad floors, the bosses you've unlocked, and whether you turned off the heads-up about squad climbs. A party's climb names the players who climbed it with you. Your tickets and each time you earned or spent them, the item you carry, and how many floors the seal's shop has changed its items for.</p>}
-        why="so you can carry on a climb on any device and keep what you've unlocked and earned."
+        what={<p>Your climbs and whether each one is a solo or a squad climb, your best solo and squad floors, and whether you turned off the heads-up about squad climbs. A party's climb names the players who climbed it with you. Your tickets and each time you earned or spent them, the item you carry, and how many floors the seal's shop has changed its items for.</p>}
+        why="so you can carry on a climb on any device and keep what you've earned."
         kept="a climb until you start your next one, and the rest until you delete your account, which also takes your name off other players' copies of a party's climb."
       />
       <Item
         title="The Holiday Dungeon"
-        what={<p>How far you've got in the dungeon: where you stand, the minions you've beaten, your tokens and extra life, the presents you've opened and the part of the map you've seen.</p>}
-        why="so you can carry on in the dungeon on any device."
-        kept="until you delete your account."
+        what={
+          <p>
+            When each match you start against Santa or the Abominable Snowman began and ended. If the prize for a win (the Claus Crate or the
+            golden present) waits for a person to check the match, we keep which match it was, when, and what they decided. When you're signed
+            in, we also keep your run through the maze so it follows you to another device: where you stand, the minions you've beaten, your
+            tokens and extra life, the presents you've opened, the pieces you've picked up and the part of the map you've seen.
+          </p>
+        }
+        why="to limit how many of these matches you can play in a day, because our server plays the boss's side of each one, to give each prize only for a fair win, and so you can carry on with your run on any device."
+        kept="each match for about a day, and a prize's check and your maze run until you delete your account."
       />
       <Item
         title="Chat"

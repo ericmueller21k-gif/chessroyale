@@ -1,6 +1,6 @@
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, isShiny, ownColors, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot } from "@chessroyale/core";
+import { CHRISTMAS_LIGHTS, PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, crateBoardOf, isShiny, ownColors, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import { LINE, Region, Sparkle, darken, isLight, lighten, lw, mirror, usePaint as paintIn, type Finish, type Paint } from "./item-paint.tsx";
 
 import { HIDE_ALL, type RiderDraft } from "./rides/kit.ts";
@@ -1693,7 +1693,46 @@ function EasterBunnyHood({ p, side }: { p: Paint; side: "w" | "b" }) {
   );
 }
 
+/**
+ * Santa's Board (Dec 19, the Christmas Board until Eric named it; core CRATE_BOARDS): a small board of its red and green squares in its band of tiny lights, in the real
+ * board's colors (its squares, its frame's bulbs). A board isn't worn, and its look never changes with its roll.
+ */
+function ChristmasBoard() {
+  const b = crateBoardOf("christmas-board")!;
+  const L = CHRISTMAS_LIGHTS;
+  // (Four by four squares of 18 from 14 to 86, in a band of lights 6 wide round them.)
+  const sq = 18;
+  const o = 14;
+  const along = [20, 33, 46, 59, 72, 85].map((v) => v - 2.5);
+  const bulb = (x: number, y: number, turn: number, i: number) => {
+    const c = L.bulbs[i % L.bulbs.length]!;
+    return (
+      <g key={`${x},${y}`} transform={`translate(${x} ${y}) rotate(${turn})`}>
+        <circle cy={-0.6} r={3.2} fill={c} opacity={0.25} />
+        <ellipse cy={-0.6} rx={1.9} ry={2.6} fill={c} stroke="#000" stroke-opacity={0.35} stroke-width={0.3} />
+        <ellipse cx={-0.6} cy={-1.4} rx={0.5} ry={0.9} fill="#fff" opacity={0.7} />
+        <rect x={-1.1} y={1.6} width={2.2} height={1.5} rx={0.4} fill={L.socket} />
+      </g>
+    );
+  };
+  return (
+    <g>
+      <rect x={8} y={8} width={84} height={84} rx={3} fill={L.band} />
+      <rect x={11} y={11} width={78} height={78} rx={2} fill="none" stroke={L.wire} stroke-width={0.8} />
+      {Array.from({ length: 16 }, (_, k) => (
+        <rect key={k} x={o + (k % 4) * sq} y={o + Math.floor(k / 4) * sq} width={sq} height={sq} fill={((k % 4) + Math.floor(k / 4)) % 2 === 0 ? b.light : b.dark} />
+      ))}
+      {along.map((v, i) => bulb(v, 11, 0, i))}
+      {along.map((v, i) => bulb(89, v, 90, i + 1))}
+      {along.map((v, i) => bulb(v, 89, 180, i + 2))}
+      {along.map((v, i) => bulb(11, v, -90, i + 3))}
+    </g>
+  );
+}
+
 const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => ComponentChildren> = {
+  // A crate board (Dec 19): the board itself.
+  "christmas-board": ChristmasBoard,
   // Spring Crate #1 (Dec 17): the Easter and spring items.
   "bunny-ears": BunnyEars,
   "bunny-nose": BunnyNose,
@@ -1778,6 +1817,7 @@ const SHINE_BOX: Record<string, [number, number, number, number]> = {
 
 /** Where each item sits on the pawn's square, to frame it alone (a card, the strip): x, y, w, h. */
 const FRAMES: Record<string, [number, number, number, number]> = {
+  "christmas-board": [8, 8, 84, 84],
   "bunny-ears": [36, -8, 28, 35],
   "bunny-nose": [36, 26, 28, 13],
   tulip: [62, 18, 36, 80],
@@ -2225,7 +2265,7 @@ function RidingAvatar({ id, c, mount, side, rider, live }: { id: string; c: Ride
 export function Avatar({ look: equipped, side = "w", ride = false, outlined = false, live = false }: { look?: ItemLook; side?: "w" | "b"; ride?: boolean; outlined?: boolean; live?: boolean }) {
   // (An outfit, Nov 10: only it and any eyewear show; it's drawn round the pawn everywhere, with or without `ride`: core's shownLook.)
   const look = shownLook(equipped);
-  const at = (slot: ItemSlot) => look?.[slot];
+  const at = (slot: WornSlot) => look?.[slot];
   const skin = at("skin");
   // Worn items in drawing order (face, head, then a weapon; a face item tagged "above" goes over a hat: goggles, shades;
   // crates.ts's `faceLayer`), split by layer: behind the piece or in front of it.

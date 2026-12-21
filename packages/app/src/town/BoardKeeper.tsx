@@ -1,18 +1,19 @@
 /**
  * The board keeper's list (the town shop, Dec 12; the mockup Eric approved Nov 28): his card, in the middle of the room, a list of his
- * twelve boards (core's BOARD_SKINS: the seven rank boards, then the five basics), each with its colors, its name, a line and one button:
- * its price to buy, "Put on" for one you own, "✓ On" (greyed) for the one on your boards. A rank board you haven't reached is greyed with
- * "Reach <Rank> to buy"; short of coins, greyed with how many more you need; a guest, greyed with "Make a free account to buy". Your coins
- * at its top right.
+ * fifteen boards (core's BOARD_SKINS: the seven rank boards, the five basics, then since Dec 19 the three winter boards), each with its
+ * colors, its name, a line and one button: its price to buy, "Put on" for one you own, "✓ On" (greyed) for the one on your boards. A rank
+ * board you haven't reached is greyed with "Reach <Rank> to buy"; a winter board, until you've beaten Santa, greyed with "Complete the
+ * Holiday Dungeon to unlock" (Eric, Dec 19); short of coins, greyed with how many more you need; a guest, greyed with "Make a free account
+ * to buy". Your coins at its top right.
  *
  * Buying asks first ("Buy the Walnut board for 150 coins?"), then says it's yours, with Put on (Eric, Dec 12: "what it should look like
  * when you actually purchase"): both over the list, the list's size kept. A tap on a board's colors or name opens its preview over the
  * list: the Italian on a loop on the game's own board (BoardPreview.tsx, a chunk of its own, "Loading preview…" in its place while it
- * loads). The server checks everything again: its price, the rank, the coins (accounts.ts buyItem).
+ * loads). The server checks everything again: its price, the rank, the win against Santa, the coins (accounts.ts buyItem).
  */
 import { useEffect, useState } from "preact/hooks";
 import { BOARD_SKINS, boardFrame, boardItemId, boardPrice, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
-import { account, boardOn, buyBoard, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
+import { account, beatSantaOf, boardOn, buyBoard, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
 import { Coin } from "../components/Coin.tsx";
 import { chunk } from "../stale.ts";
 import "./board-keeper.css";
@@ -26,21 +27,26 @@ export interface BoardRow {
   board: BoardSkin;
   item: string;
   price: number;
-  /** "buy", "on" (Put on), "worn" (✓ On), or greyed: "rank", "short", "guest". */
-  state: "buy" | "on" | "worn" | "rank" | "short" | "guest";
+  /** "buy", "on" (Put on), "worn" (✓ On), or greyed: "rank" (a rank not reached), "dungeon" (a winter board, Santa not beaten), "short", "guest". */
+  state: "buy" | "on" | "worn" | "rank" | "dungeon" | "short" | "guest";
   line: string;
 }
-/** Each board's row, from what the account holds (`coins`, `owned`, the board `worn`, the best rank ever `peak`, a `guest`). */
-export function boardRows(a: { coins: number; owned: readonly string[]; worn: string | null; peak: string | null; guest: boolean }): BoardRow[] {
+/**
+ * Each board's row, from what the account holds (`coins`, `owned`, the board `worn`, the best rank ever `peak`, whether it has beaten Santa
+ * `santa`, a `guest`).
+ */
+export function boardRows(a: { coins: number; owned: readonly string[]; worn: string | null; peak: string | null; santa: boolean; guest: boolean }): BoardRow[] {
   return BOARD_SKINS.map((board) => {
     const item = boardItemId(board.id);
     const price = boardPrice(board);
     const base = { board, item, price };
     if (a.owned.includes(item)) return a.worn === item ? { ...base, state: "worn", line: "On your board" } : { ...base, state: "on", line: "Yours" };
+    // (A winter board says how to unlock it to a guest too: the dungeon comes before the account's buy.)
+    if (board.unlock === "santa" && !a.santa) return { ...base, state: "dungeon", line: reachLine(board) };
     if (a.guest) return { ...base, state: "guest", line: "Make a free account to buy" };
-    if (!canBuyBoard(board, a.peak)) return { ...base, state: "rank", line: reachLine(board) };
+    if (!canBuyBoard(board, a)) return { ...base, state: "rank", line: reachLine(board) };
     if (a.coins < price) return { ...base, state: "short", line: `You need ${price - a.coins} more coins` };
-    return { ...base, state: "buy", line: board.rank ? `${board.rank}'s colors` : "A basic board" };
+    return { ...base, state: "buy", line: board.rank ? `${board.rank}'s colors` : board.unlock ? "A winter board" : "A basic board" };
   });
 }
 
@@ -56,7 +62,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
   useEffect(() => onAccountChange(() => changed((n) => n + 1)), []);
   const shop = account().profile?.shop;
   const coins = shop?.coins ?? 0;
-  const rows = boardRows({ coins, owned: shop?.owned ?? [], worn: boardOn(), peak: peakTierOf(), guest: !account().profile || limitedGuest() });
+  const rows = boardRows({ coins, owned: shop?.owned ?? [], worn: boardOn(), peak: peakTierOf(), santa: beatSantaOf(), guest: !account().profile || limitedGuest() });
   /** The buy asked about, the one just bought, the board previewed (by its id). */
   const [ask, setAsk] = useState<string | null>(null);
   const [got, setGot] = useState<string | null>(null);

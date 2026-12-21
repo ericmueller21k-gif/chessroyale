@@ -8,6 +8,8 @@
  * decision file); an approved set replaces a boss's list here, in one edit.
  */
 import { MINION_GOODBYES } from "../dungeon/holiday/lines.ts";
+import { SANTA_GOODBYES } from "../dungeon/holiday/santa-lines.ts";
+import { ABOMINABLE_SNOWMAN_GOODBYES } from "../dungeon/holiday/abominable-snowman-lines.ts";
 import { noteSaid, unsaid } from "./said.ts";
 import type { SoundName } from "../sound.ts";
 
@@ -53,6 +55,8 @@ export const SELECT_SOUND: Readonly<Record<string, SoundName>> = {
   birdie: "birdieHello",
   // The Hidden Boss: his low, ominous hum (the stare).
   recluse: "recluseHum",
+  // Santa (Dec 21, his card once his dungeon match is won): a few low sleigh bells shaken slowly (his own: santa-sounds.ts).
+  santa: "santaBells",
 };
 
 /**
@@ -102,6 +106,8 @@ export const SELECT_LINES: Readonly<Record<string, readonly string[]>> = {
   birdie: ["All aboard!", "Next stop: checkmate!", "Tickets, please!"],
   // The Hidden Boss (Eric's own first line; never named on screen): the two in turn.
   recluse: ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."],
+  // Santa (Dec 21): his own lines that read right outside a match, his entrance's two and his smug look's two (santa-lines.ts).
+  santa: ["Nobody asked you to come here.", "Sit down. This won't take long.", "You are on the naughty list.", "I have beaten better players."],
 };
 
 /** The boss whose lines go in turn rather than at random (the Hidden Boss's two). */
@@ -222,6 +228,8 @@ export const SELECT_FRAMING: Readonly<Record<string, Framing>> = {
   // (His crown and white hair in the tile, his coat's shoulders below; his card on an admin's picker until he's live, Nov 27.)
   stranger: { neck: [64, 39], span: 58, at: 0.5 },
   recluse: { neck: [33, 47], span: 61, at: 0.5 },
+  // (Santa, Dec 21: his hat, face and beard in the tile, his belt's buckle below; his card once his dungeon match is won.)
+  santa: { neck: [50, 52], span: 60, at: 0.52 },
 };
 
 /**
@@ -259,6 +267,8 @@ export const SELECT_TINT: Readonly<Record<string, string>> = {
   birdie: "#4a60a8",
   // (His fire sword's deep ember: apart from his indigo coat, his white hair and his ice.)
   stranger: "#bf3216",
+  // (His mittens' green: across the wheel from his red suit, and dark enough for his white fur and beard.)
+  santa: "#2f8f5b",
 };
 
 /**
@@ -292,6 +302,8 @@ export const GOODBYE_LINES: Readonly<Record<string, readonly string[]>> = {
   stranger: ["Good game. I'll keep looking for the strongest.", "Good game. I'll keep searching for the strong.", "Farewell. Your world isn't finished with me."],
   // (The holiday dungeon's minions, Dec 17: said as you walk on after its match. dungeon/holiday/lines.ts.)
   ...MINION_GOODBYES,
+  "abominable-snowman": ABOMINABLE_SNOWMAN_GOODBYES,
+  ...SANTA_GOODBYES,
 };
 
 /** A town goodbye for `id`, picked by `key` (the same on every device): never a line for another boss. */
@@ -332,6 +344,8 @@ export const SAY_AT: Readonly<Record<string, { x: number; y: number }>> = {
   chandy: { x: 0.5, y: 0.47 },
   // (Birdie, Nov 23: his beak, left of his head, estimated from his art.)
   birdie: { x: 0.25, y: 0.42 },
+  // (Santa, Dec 21: his mouth under his mustache, from his art: characters/santa.ts, his head's middle and the beard's mouth.)
+  santa: { x: 0.46, y: 0.45 },
 };
 
 /** A boss not in SAY_AT: a face about a third of the way down, in the middle. */

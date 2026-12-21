@@ -14,6 +14,7 @@
  */
 import { TOWN_D, TOWN_W } from "./camera.ts";
 import { STREET_BUILDINGS, STREET_COLISEUM, STREET_GROUND, STREET_GROUND_KEY, STREET_HOMES, STREET_LOTS, STREET_PARK } from "./street.ts";
+import { DUNGEON_GATE } from "./dungeon-gate.ts";
 
 /** A box in the town's box's pixels (the chips and the test hooks' tap points keep off it). */
 export interface MapRect {
@@ -44,6 +45,12 @@ export const MAP_BAND = { c0: STREET_COLISEUM.c0, w: STREET_COLISEUM.size, sq: 1
  * drawn as a home's block and marked on the large map with the bar's shop bag. Null in a town without it.
  */
 export const MAP_SHOP = STREET_BUILDINGS.find((l) => l.look?.store && !l.copy) ?? null;
+
+/**
+ * The Holiday Dungeon's gate's lot (Dec 18; dungeon-gate.ts): the west gate, marked on the large map with a wreath while the dungeon is
+ * open (TownMap's `dungeon`). Null in a plan without it. The map's picture itself is the same every day: the mark is an icon over it.
+ */
+export const MAP_DUNGEON = STREET_BUILDINGS.find((l) => l.name === DUNGEON_GATE && !l.copy) ?? null;
 
 /** The map's size in squares: the town's width, and its body's rows with the band over them. */
 export const MAP_W = TOWN_W;
@@ -146,6 +153,11 @@ export function parkPoint(s: number, out: { x: number; y: number }): void {
 export function shopPoint(s: number, out: { x: number; y: number }): void {
   if (!MAP_SHOP) return void ((out.x = -1), (out.y = -1));
   mapPoint(MAP_SHOP.at!.x, MAP_SHOP.r0 + (MAP_SHOP.d - 1) / 2, s, out);
+}
+/** Where the dungeon's gate's middle is, on a map at scale `s` (north of the body's top row: held on the body's top edge, `mapPoint`). */
+export function dungeonPoint(s: number, out: { x: number; y: number }): void {
+  if (!MAP_DUNGEON) return void ((out.x = -1), (out.y = -1));
+  mapPoint(MAP_DUNGEON.at?.x ?? MAP_DUNGEON.c0 + (MAP_DUNGEON.w - 1) / 2, MAP_DUNGEON.r0, s, out);
 }
 export function colosseumPoint(s: number, out: { x: number; y: number }): void {
   out.x = (MAP_BAND.c0 + MAP_BAND.w / 2) * s;

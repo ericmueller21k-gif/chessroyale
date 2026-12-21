@@ -1,6 +1,6 @@
-import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
+import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, matchClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
-import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
+import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, openingSceneMs, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
@@ -168,7 +168,7 @@ export class SoloMatch implements GameView {
     // keeps the raid's clock and strikes.
     // Against Hollow, Boss alone plays his ten bulbs instead of points (Eric, Nov 5: `hollowBulbs`, solo only).
     this.engines = engines.map((e) => whileOn(e, () => this.stopped));
-    if (baseSettings.raid && !raidBots) this.baseSettings = { ...baseSettings, ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, ...(baseSettings.bossAloneClock ? bossClockSettings(baseSettings) : {}) };
+    if (baseSettings.raid && !raidBots) this.baseSettings = { ...baseSettings, ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, ...(baseSettings.bossMatchClockSeconds ? matchClockSettings(baseSettings.bossMatchClockSeconds) : baseSettings.bossAloneClock ? bossClockSettings(baseSettings) : {}) };
     // (Match challenges, Dec 18: a boss battle's three, named by its settings so a resumed battle keeps them.)
     if (baseSettings.raid && baseSettings.matchChallenges?.length) {
       this.challenges = new ChallengeTracker(baseSettings.matchChallenges);
@@ -449,6 +449,8 @@ export class SoloMatch implements GameView {
     this.awayWatch = null;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.matchClock) clearTimeout(this.matchClock);
+    this.matchClock = null;
     if (this.revealTimer) clearTimeout(this.revealTimer);
     this.revealTimer = null;
     if (this.stackAuto) clearTimeout(this.stackAuto);
@@ -637,6 +639,8 @@ export class SoloMatch implements GameView {
   private goneAway() {
     const keeper = this.keeper;
     if (keeper && !this.stopped && this.moment()) return this.keep(true);
+    // (The battle's one clock never stops, away or not (the Abominable Snowman's): kept as it stands, your turn's clock left running.)
+    if (keeper && !this.stopped && this.phase.kind === "play" && this.runner?.matchClockEndsAt() != null) return this.keep(true);
     if (!keeper || this.stopped || this.phase.kind !== "play" || this.awayAt) return;
     this.awayAt = Date.now();
     if (this.timer) clearTimeout(this.timer);
@@ -1029,7 +1033,7 @@ export class SoloMatch implements GameView {
   /** The boss's intro (bossIntroTimeline), then the battle. `afterLoading`: the loading step was on screen. */
   private bossIntro(afterLoading = false) {
     const powers = this.runner.state.boss?.powers;
-    const introMs = bossIntroTimeline(this.runner.boards.get(this.runner.state.boards[0]!)!.history.length, !!powers?.claimed, !!powers?.snack).total;
+    const introMs = bossIntroTimeline(this.runner.boards.get(this.runner.state.boards[0]!)!.history.length, !!powers?.claimed, !!powers?.snack, openingSceneMs(powers)).total;
     this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + introMs, intro: true, ...(afterLoading ? { afterLoading } : {}) });
     this.timer = setTimeout(() => this.nextRound(), introMs);
   }
@@ -1827,7 +1831,7 @@ export class SoloMatch implements GameView {
     // move shows; as the server holds the host's move.)
     const beforeShow = async (ms: number) => {
       await new Promise((r) => setTimeout(r, Math.max(0, thinkEnd - Date.now())));
-      if (this.stopped) return;
+      if (this.stopped || this.clockOut) return;
       this.set({ kind: "boss", boss: this.bossSnapshot(), until: 0, thinking: true });
       await new Promise((r) => setTimeout(r, ms));
     };
@@ -1838,7 +1842,8 @@ export class SoloMatch implements GameView {
       if (this.stopped) return;
     }
     await Promise.all([this.runner.playBoss(this.engines[0], beforeShow), new Promise((r) => setTimeout(r, Math.max(0, thinkEnd - Date.now())))]);
-    if (this.stopped) return;
+    // (His clock ran out while he thought: the battle ended there, matchClockOut.)
+    if (this.stopped || this.clockOut) return;
     // As the turn passes to you, any power that comes with it (a freeze, a pie, the warning, the blizzard) plays out
     // before your clock starts.
     // (At a mate, the boss's attack on your king, if it has one: the result waits for it.)
@@ -1861,6 +1866,38 @@ export class SoloMatch implements GameView {
     if (!v || v.id !== "pig" || !p || v.result || p.ultAt !== null || !soon) return void this.runner.showdownScout?.stop();
     this.runner.showdownScout ??= new ShowdownScout(() => ownEngine());
     this.runner.showdownScout.scout(v.board.fen, [3, 2]);
+  }
+
+  /**
+   * The battle's one clock (Settings.bossMatchClockSeconds; the Abominable Snowman's fight on the device, Eric, Dec 21: "a timer that
+   * never stops running"): started as the battle's first turn after his entrance begins (the runner's startMatchClock: kept with the
+   * battle, so a kept battle's rejoin carries it on), the bank set to what it has left as each turn begins, and woken at its end.
+   */
+  private matchClock: ReturnType<typeof setTimeout> | null = null;
+  /** The battle was lost on time at its one clock's end during his turn: his move still to come is never shown (bossTurn). */
+  private clockOut = false;
+  private armMatchClock() {
+    const now = Date.now();
+    const end = this.runner.startMatchClock(now);
+    this.runner.syncMatchClock(now);
+    if (end === null || this.matchClock || this.runner.boss?.result) return;
+    this.matchClock = setTimeout(() => this.matchClockOut(), Math.max(0, end - now));
+  }
+  /**
+   * The battle's one clock has run out. On your turn its own timer ends it (the turn's deadline is the clock's end), and a move of yours
+   * being scored is played first; during his turn (his thinking, his move, a moment of his: phase `boss`) the battle ends now, his move
+   * still to come never played (the runner's applyBossMove), and his scene plays (playRound).
+   */
+  private matchClockOut() {
+    this.matchClock = null;
+    if (this.stopped || !this.runner?.boss || this.runner.boss.result || this.phase.kind !== "boss") return;
+    const end = this.runner.matchClockEndsAt();
+    if (end !== null && Date.now() < end) return void (this.matchClock = setTimeout(() => this.matchClockOut(), end - Date.now()));
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.clockOut = true;
+    this.runner.syncMatchClock(Date.now());
+    this.nextRound();
   }
 
   /** After a crowd move in the boss battle: the boss strikes when it's due. */
@@ -2117,6 +2154,9 @@ export class SoloMatch implements GameView {
         this.bossIntroDone = true;
         return this.startBrain((afterLoading) => this.bossIntro(afterLoading));
       }
+      // (The battle's one clock, if it has one (the Abominable Snowman's): started as the first turn after his entrance begins, the bank
+      // set to what it has left, so a clock run out ends the battle here, lost on time.)
+      this.armMatchClock();
       if (this.runner.stageComplete()) {
         // (A power won it at the start of his turn, Birdie's train on your king: its ride plays as he "thinks", then the result. Once.
         // When it began is kept with the game (birdieAt, as bossTurn's: `moment`), so a reload in the hold carries the ride on from there
@@ -2160,6 +2200,14 @@ export class SoloMatch implements GameView {
           this.timer = setTimeout(next, phase2 ? fallMs + hold : fallMs);
           return;
         }
+        // (Lost on time against a boss with a scene for it, the Abominable Snowman's blizzard: the board holds while it plays, then the
+        // result, as online.)
+        const timeUpMs = this.runner.bossTimedOut ? bossRules(this.runner.boss)?.timeUpMs : undefined;
+        if (timeUpMs) {
+          this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + timeUpMs, timeUp: true });
+          this.timer = setTimeout(() => this.finish(), timeUpMs);
+          return;
+        }
         return this.finish();
       }
       // (A rejoin kept on the crowd's move, its reveal shown: the boss's strike due after it comes first, as it would have.)
@@ -2197,7 +2245,8 @@ export class SoloMatch implements GameView {
     this.startLive(Date.now() + intro, this.runner.botThinkTimes());
     const board = this.runner.boardOf(HUMAN)!;
     // (Rejoined on your turn: the time you'd used on it, as used; your move kept as it was accepted, at its own time (I2).)
-    const used = r ? (r.pending ? r.pending.thinkMs : (r.turnMs ?? 0)) : 0;
+    // (On the battle's one clock, none: the bank is already what the clock has left, away time and all.)
+    const used = r ? (r.pending ? r.pending.thinkMs : this.runner.matchClockEndsAt() !== null ? 0 : (r.turnMs ?? 0)) : 0;
     const spent = !!r && !r.pending && !!r.powerUp;
     this.playStartedAt = Date.now() + intro - used;
     this.hint = null;
@@ -2382,6 +2431,9 @@ export class SoloMatch implements GameView {
     // (A boss battle kept on the device: kept with your move in by the next update (its reveal, or his thinking), so a reload before his
     // reply never takes it back; his reply is then played on the rejoin, at its round's start.)
     if (inFinal) return this.showFinalMove(report);
+    // (On the battle's one clock (the Abominable Snowman's), run out on this turn: no move to show, straight to the end and his scene, at
+    // the clock's end as online.)
+    if (this.runner.matchClockEndsAt() !== null && this.runner.bossOutOfTime()) return this.afterReveal();
     if (this.alone && !mine.king && move !== null) {
       // Alone, your move is already on the board: no reveal, straight to the boss's reply. Only a Last Stand stops
       // the game (and the clock): it plays out, then you pick again. (Out of time, the reveal shows the move made.)

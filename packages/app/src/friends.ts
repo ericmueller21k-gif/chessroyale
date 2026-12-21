@@ -22,6 +22,14 @@ const emit = () => listeners.forEach((l) => l());
 
 export const friendsState = () => state;
 export const friendsStatus = () => status;
+/**
+ * The list's first load for this account: "waiting" until its answer (none to wait for where a guest must sign in), "failed" when none
+ * came (offline, a server error; the list stays as it was), else "done". Settings' `data-settled` waits on it: FriendSettings draws its
+ * section only once the list is here, so a capture taken before would miss it (e2e/languages.spec.ts on main ffeb4d3c, Dec 19).
+ */
+export type FriendsLoad = "waiting" | "failed" | "done";
+let load: FriendsLoad = "waiting";
+export const friendsLoad = () => load;
 
 /** Hears every change to the friends lists (a block among them: the town's chat drops that player's lines). */
 export function onFriendsChange(fn: () => void): () => void {
@@ -197,11 +205,13 @@ export async function loadFriends(): Promise<void> {
     const res = await fetch("/api/friends", { credentials: "same-origin" });
     if (since !== acted) again = true;
     else if (res.ok && asked === forAccount) {
+      load = "done";
       takeAnswer((await res.json()) as FriendsAnswer);
       loadedAt = Date.now();
-    }
+    } else if (asked === forAccount) failedLoad();
   } catch {
     // Offline, or no server (local dev): the list stays as it was.
+    if (asked === forAccount) failedLoad();
   } finally {
     inFlight = false;
     if (again) {
@@ -209,6 +219,13 @@ export async function loadFriends(): Promise<void> {
       void loadFriends();
     }
   }
+}
+
+/** A load that brought no list: the first one's answer is that it failed (a later one's keeps the list it had). */
+function failedLoad() {
+  if (load !== "waiting") return;
+  load = "failed";
+  emit();
 }
 
 /** Who's online among your friends, into the list (its refresh while it's on screen: lighter than the whole list). */
@@ -250,6 +267,7 @@ function syncAccount() {
   toast = null;
   accepted = [];
   status = key && mustSignInToPlayOnline() ? "signIn" : "unknown";
+  load = key && status === "signIn" ? "done" : "waiting";
   emit();
   if (key && status === "unknown") void loadFriends();
 }

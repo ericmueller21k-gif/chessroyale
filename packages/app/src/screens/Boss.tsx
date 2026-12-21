@@ -1,7 +1,7 @@
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
-import { KING_ATTACK, MOO_BEATS, SNACK, bossIntroTimeline, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
+import { KING_ATTACK, MOO_BEATS, SNACK, SNOWMAN_BEATS, bossIntroTimeline, openingSceneMs, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
 import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, ItemBoard, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
 import { CHANDY_FIRE_AT, DashHangOn, DodgeLayer, LightsDock, LightsOutLayer, RushLayer, SHOWDOWN_KING_AT, SnackTime, ZEBRA_BEATS, dodgeDock, dodgeFen, fireLine, hangOnAt, kingBlocked, lightsStatus, noteMooMoments, rushBoard, rushDock, snackPawnShown, zebraGold } from "../components/BossPowers.tsx";
 import { BossMoment } from "../components/BossEffect.tsx";
@@ -25,7 +25,10 @@ import { seenKey, useStillKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
-import { BossDock, Dots } from "../components/BossDock.tsx";
+import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
+import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
+import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
+import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
 import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats } from "../components/BossCharacter.tsx";
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
@@ -36,6 +39,7 @@ import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { Timed } from "../components/Timed.tsx";
 
 /** The Crowd's boss final as it starts: how many face the boss (crowdFinalists: the top 4), as a word. */
 const NUMBER_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -111,14 +115,15 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
   return (
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)
-    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px` }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
+    // (A long name's column may be wider on a phone, where the bar has room: kits.ts barNameRoom.)
+    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
       {char && <BossCharacter match={match!} place="bar" />}
       <span class={`boss-icon${char ? " boss-icon-face" : ""}`} aria-hidden="true">
         <BossFace boss={boss} live />
       </span>
       <span class="boss-main">
         <span class="boss-name">
-          <strong>{boss.name}</strong>
+          <BarName name={boss.name} />
           <BossLevel boss={boss} />
           {meters && (
             <>
@@ -142,6 +147,36 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
       </span>
     </div>
   );
+}
+
+/**
+ * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone: Dec 21, "Abominable
+ * S…" on the smallest) gets a smaller font, half a pixel at a time, only until it fits, down to 70% of its own. Measured as it shows and
+ * once a window's resize settles, never per frame; a name that fits is never touched.
+ */
+function BarName({ name }: { name: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === "undefined") return;
+    const fit = () => {
+      el.style.fontSize = "";
+      const own = parseFloat(getComputedStyle(el).fontSize);
+      for (let size = own; el.scrollWidth > el.clientWidth + 0.5 && size > own * 0.7; ) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    let t = 0;
+    const settle = () => {
+      clearTimeout(t);
+      t = window.setTimeout(fit, 150);
+    };
+    window.addEventListener("resize", settle);
+    return () => (clearTimeout(t), window.removeEventListener("resize", settle));
+  }, [name]);
+  return <strong ref={ref}>{name}</strong>;
 }
 
 /** The lone bar's status at its top right ("Strikes in 3 moves", "58 moves left", the result); a Battle Tower floor's card has it too (TowerBar). */
@@ -185,13 +220,13 @@ export function BossLevel({ boss }: { boss: BossView }) {
   const since = levelSince(`${boss.name}:${boss.startMove}`, mark);
   return (
     // (Its own element for each direction, and each new level up: a lift or a slash plays as it begins, then stays as a color.)
-    <span key={mark} class={`boss-level${dir ? ` lv-${dir}` : ""}${dir === "up" && boss.powers?.fullMoon ? " lv-aura" : ""}`} data-level={lv ?? "unknown"} style={dir ? { animationDelay: `${since - Date.now()}ms` } : undefined}>
+    <Timed key={mark} class={`boss-level${dir ? ` lv-${dir}` : ""}${dir === "up" && boss.powers?.fullMoon ? " lv-aura" : ""}`} data-level={lv === null ? "unknown" : String(lv)} at={dir ? since : null}>
       <span class="lv-text" aria-hidden="true">
         LVL {lv ?? "???"}
       </span>
       {dir && <i class="lv-mark" aria-hidden="true" />}
       <span class="lv-sr">{lv === null ? "Level unknown" : `Level ${lv}`}</span>
-    </span>
+    </Timed>
   );
 }
 
@@ -241,7 +276,7 @@ function ClaimDark({ boss, since, now }: { boss: BossView; since: number; now: n
  * the boss striking down the crowd's worst recent mover, with a flash and the
  * victim's name crossed out.
  */
-export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, loading, afterLoading, lights, rush, dodge, stack, fall }: { match: GameView; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean }) {
+export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, loading, afterLoading, lights, rush, dodge, stack, fall, timeUp }: { match: GameView; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean; timeUp?: boolean }) {
   const now = useFrameNow();
   const layout = useBossLayout();
   // (Hollow's Lights out comes before his move, Dash's Scramble Rush after it: as far as the rest of the screen goes, nothing new
@@ -262,7 +297,10 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const snacker = partOf(boss, "bigboy");
   const claimed = !!intro && !!claimer.powers?.claimed;
   const snack = intro && snacker.powers?.snack ? snacker.powers.snack : null;
-  const tl = useMemo(() => bossIntroTimeline(history.length, claimed, !!snack), [history.length, claimed, !!snack]);
+  // (Santa's missing piece: he pulls a knight or a bishop from his bag and throws it onto the board then, dungeon/holiday/SantaMissing.tsx.)
+  const missing = intro && boss.missing ? boss.missing : null;
+  const sceneMs = openingSceneMs(missing ? { missing } : null);
+  const tl = useMemo(() => bossIntroTimeline(history.length, claimed, !!snack, sceneMs), [history.length, claimed, !!snack, sceneMs]);
   // (Solo, the loading step before the intro, while the boss's brain loads: the intro's first frame, held, under its
   // own card. The intro then starts afresh: App mounts it anew.)
   const t = loading ? 0 : now - mountedAt;
@@ -270,12 +308,19 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const bases = boss.board.bases;
   const snackAt = mountedAt + tl.claimAt;
   const pawnBack = !!snack && snackPawnShown(snackAt, now);
+  // (Santa's piece is in the air until it lands: the board shows its square empty until then, the held first frame too.)
+  const inAir = !!missing && missingInAir(t - tl.claimAt);
   const introFen = useMemo(() => {
     const f = intro ? fenAtPly(history, plies, bases) : boss.board.fen;
+    if (inAir) return boardBeforeLanding(f, missing!, boss.crowdSide === "w" ? "b" : "w");
     // (Big Boy's snack: the pawn is on the board until he grabs it.)
     return pawnBack ? withPiece(f, snack!, { color: boss.crowdSide, type: "p" }) : f;
-  }, [intro, plies, boss.board.fen, pawnBack]);
+  }, [intro, plies, boss.board.fen, pawnBack, inAir]);
   const introLast = intro ? (plies > 0 ? history[plies - 1]! : null) : boss.board.lastMove;
+  // (Santa's two hats are on their pawns through his whole intro, each following its pawn through the replay: they were first drawn
+  // as play began, and popped onto bare pawns. dungeon/holiday/SantaHats.tsx. Built again only when a hatted pawn moves.)
+  const hatter = intro ? partOf(boss, "santa") : null;
+  const introHats = useMemo(() => santaIntroDecor(hatter, history, plies), [!!hatter, plies, hatter?.powers?.santa?.naughty, hatter?.powers?.santa?.nice]);
   const showCard = intro && !loading && t < tl.replayAt;
   // The Hidden Boss: the God King's own opening line for this fight (Eric's "I sense a tremendous power within this
   // foe.") as "START!" comes, while nothing else is being said, so it's always heard; it's his intro, so the first move
@@ -302,12 +347,13 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // (While he thinks, only each boss's own moments at the start of his turn (BossUi.turnMoments: Alfil's pieces coming down early, Moo's
   // Full Moon, Birdie's train and fall...): turnMomentsOf.)
   const moments = useMemo(() => {
-    if (intro || victim || fall) return [];
+    // (Lost on time, his scene (the Abominable Snowman's blizzard): nothing of the last turn plays again under it.)
+    if (intro || victim || fall || timeUp) return [];
     if (mating) return mateMomentsOf(boss, until);
     // (A floor of several: each boss's own, from his own part of the view, named his for its banner and words: audit 2, finding 1.)
     if (thinking) return lights || rush || dodge || stacking ? [] : turnMomentsOf(boss);
     return momentsOf(boss, until);
-  }, [boss.board.fen, boss.powers?.events.length, until, thinking, intro, victim, mating, fall]);
+  }, [boss.board.fen, boss.powers?.events.length, until, thinking, intro, victim, mating, fall, timeUp]);
   // (Moo's daze: he's drawn powered up until its `calm`, noted from the moment's start.)
   noteMooMoments(own("moo"), moments);
   const moment = momentAt(moments, now);
@@ -318,7 +364,8 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // last move isn't news.)
   // (The Stranger's Gravity Well, Dec 10, his Cyclone, Dec 13, and his Soul Blade, Dec 14: the same. Boingo's tower's verdict too, Dec 14:
   // the piece it takes isn't a blunder of his, nor a move of his for the God King to call.)
-  const bounce = moments.find((m) => m.kind === "bounce" || m.kind === "hop" || m.kind === "pawnBounce" || m.kind === "gravity" || m.kind === "cyclone" || m.kind === "soulblade" || m.kind === "stackResult") ?? null;
+  // (Santa's Ultimate Sleigh Ride, Dec 18: the same, before his move.)
+  const bounce = moments.find((m) => m.kind === "bounce" || m.kind === "hop" || m.kind === "pawnBounce" || m.kind === "gravity" || m.kind === "cyclone" || m.kind === "soulblade" || m.kind === "stackResult" || m.kind === "sleigh") ?? null;
   // Boingo's funhouse and its later steps: the board as it was until its spin, the spin, then the new angle. In the
   // funhouse's own screen, the crowd's move he plays for it lands at its beat (FUNHOUSE.moveAt).
   const fun = funhouseView(moments, now, own("clown").powers, bossKit(own("clown").name));
@@ -435,7 +482,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // pre-move meanwhile, only shows those waiting.)
   const gagAt = thinking && !intro && !victim ? hangOnAt(moments, now) : undefined;
   // (Dash's Scramble Rush: his sweep, your placements, then the position as it was: the game's never changed.)
-  const boardFen = dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (top?.fen ?? fenShown);
+  // (Lost on time, his scene: it began `timeUpMs` before `until`, and your pieces go as they shatter: SnowmanTimeUp.tsx.)
+  const timeUpAt = timeUp ? until - SNOWMAN_BEATS.timeUp.total : 0;
+  const boardFen = timeUp ? timeUpFen(fenShown, boss.crowdSide, now - timeUpAt) : dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (top?.fen ?? fenShown);
   const rushLines = rush ? rushDock(boss, rush, now) : dodge ? dodgeDock(boss, dodge, now) : stack ? stackDock(own("clown"), stack, now) : null;
   const evalFen = top?.evalFen ?? fenShown;
   // (The board jolts: Big Boy's landings and crash, Sawyer's board saw, Alfil's Slam; BossUi.jolt.)
@@ -460,7 +509,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // The dock's words change with the match and with these, read from the clock (a new word read from the clock goes in
   // this list): it's drawn again when one of them changes, not every frame (Lights out's prompt, every frame).
   const snacking = !!snack && t >= tl.claimAt + SNACK.grabAt && t < tl.bannerAt;
-  const momentLine = moment ? dockLine(moment) : null;
+  // (With the moment's own clock: a line that's only true from one of its beats on, Santa's ride. A string, so the dock below is drawn
+  // again only when it changes.)
+  const momentLine = moment ? dockLine(moment, now - moment.at) : null;
   // (The Dice Block (Dec 6): "Rolling the Dice Block…" while its roll is weighed and tumbles, then what came of it: DiceBlock.tsx.)
   const diceLine = diceDockLine(boss, moment);
   // (A turn of his with no move to show: Alfil's fusion was his move.)
@@ -477,6 +528,8 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         wide={!!lights && !lightsStart}
         panel={layout.strip ? <BossPanel match={match} hushLast={hush} /> : undefined}
         gagAt={gagAt}
+        // (The battle's one clock (the Abominable Snowman's) runs on through his turn too; any other clock holds where your move left it.)
+        clock={matchClockRun(boss)}
         status={
           lights && !lightsStart ? (
             // (Lights out: the round's prompt, whole, for the whole round, and the crowd's meter.)
@@ -504,6 +557,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : intro ? (
                 <strong>{boss.raid ? (alone ? "You vs the boss." : "All of you vs the boss.") : finalistsLine()}</strong>
+              ) : timeUp ? (
+                // (Lost on time: his blizzard freezes and shatters your pieces before the result.)
+                <strong>Time's up!</strong>
               ) : fall ? (
                 // (Beaten, the Hidden Boss collapses and mumbles before the result.)
                 <>
@@ -588,7 +644,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         <div class={`board-row${fun.spin === "half" ? " pw-flipping" : fun.spin ? ` pw-turning-${fun.spin}` : ""}`}>
           {bossSide}
           <EvalBar fen={evalFen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
-          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? undefined : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!stack || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
+          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? introHats : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!stack || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
             {/* (A floor of several: every boss's marks, each from his own part of the view with his own moments: audit 2, finding 1.) */}
             {!intro && partsOf(boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} moments={sideOf(boss) ? moments.filter((m) => !m.boss || m.boss === b.id) : moments} now={now} fen={boardFen} />)}
             {!intro && <ItemBoard boss={boss} orientation={orientation} moments={moments} now={now} />}
@@ -598,12 +654,14 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {lights && <LightsOutLayer boss={claimer} lights={lights} now={now} orientation={orientation} graceMs={match.settings.lateGraceMs} onTap={(sq) => match.lightsTap(sq)} />}
             {wipPower() && <WipPreview fen={fenShown} orientation={orientation} crowd={boss.crowdSide} />}
             <PowerMoment boss={boss} moment={moment} now={now} orientation={orientation} side={boss.crowdSide} />
+            {timeUp && <SnowmanTimeUp fen={fenShown} side={boss.crowdSide} at={timeUpAt} now={now} orientation={orientation} />}
             {/* (Dash's "Hang on" on the board's middle, his whole routine there: a portal on the page's top layer.) */}
             {gagAt !== undefined && <DashHangOn key={gagAt} at={gagAt} />}
             {mateKing && <KingAttack boss={mover} square={mateKing} orientation={orientation} startAt={attackAt} now={now} seed={`mate:${boss.board.fen}`} king={boss.crowdSide} />}
             <FireBurn burnt={burnt} since={burnAt} now={now} orientation={orientation} />
             {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={claimer} since={mountedAt + tl.claimAt} now={now} />}
             {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={snacker} since={snackAt} now={now} orientation={orientation} />}
+            {missing && t >= tl.claimAt && t < tl.bannerAt && <SantaMissing boss={boss} since={mountedAt + tl.claimAt} now={now} orientation={orientation} />}
             {intro && t >= tl.bannerAt && <FightBanner text="START!" sound="bannerStart" ms={tl.total - tl.bannerAt} />}
             {/* (The queen banners are silent: Eric, Oct 11, the gasp sounded wrong; it was deleted on Dec 3.) */}
             {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="QUEEN SLAIN!" sub={`You take ${bossInText(boss.name)}'s queen`} ms={bossBannerMs()} />}

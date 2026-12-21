@@ -58,6 +58,8 @@ import type { BossView } from "../game.ts";
 import { mapFrames, type Character } from "./sprite.ts";
 import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, RECLUSE_ATTACK, STRANGER_ATTACK } from "./king-strikes.ts";
 import { HOLIDAY_MINION_KITS } from "../dungeon/holiday/kits.ts";
+import { HOLIDAY_SANTA_KIT } from "../dungeon/holiday/santa-kit.ts";
+import { HOLIDAY_SNOWMAN_KIT } from "../dungeon/holiday/abominable-snowman-kit.ts";
 import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
@@ -201,6 +203,11 @@ export interface BossKit extends BeatLines {
    * Undefined: 0.
    */
   barName?: number;
+  /**
+   * The name column's widest, px, in a phone's bar, for a long name (the Abominable Snowman's: it needs about 164 px at 15 px): where the bar
+   * has room, the column grows to it; where it doesn't, the name's font shrinks until it fits (Boss.tsx BarName). Undefined: 130.
+   */
+  barNameRoom?: number;
   /**
    * Where the name column's text and meters end, px under a phone bar's top, for a figure whose rest frames may reach past the column under
    * them, through the bar's empty band (Chandy's rifle held out, tipped at the board: Eric, Nov 18, his name "moved too far to the right").
@@ -1427,6 +1434,10 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // The holiday dungeon's minions (dungeon/holiday/kits.ts): a figure, lines, a portrait and its own small attack on a king each, no powers.
   ...HOLIDAY_MINION_KITS,
+  // (The holiday dungeon's mini boss, the Abominable Snowman, Dec 21: dungeon/holiday/abominable-snowman-kit.ts.)
+  ...HOLIDAY_SNOWMAN_KIT,
+  // (The holiday dungeon's boss, Dec 18: dungeon/holiday/santa-kit.ts.)
+  ...HOLIDAY_SANTA_KIT,
 };
 
 /**

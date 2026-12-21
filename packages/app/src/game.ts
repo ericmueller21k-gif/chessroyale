@@ -294,7 +294,7 @@ export type Phase =
    * the loading step before the intro, while the boss's Maia brain loads (maia-gate.ts): the intro's first frame, held;
    * `afterLoading`: the intro that follows it. `toPhase2` (with `fall`): the Hidden Boss beaten, his phase change next (solo).
    */
-  | { kind: "boss"; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean; toPhase2?: boolean }
+  | { kind: "boss"; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean; toPhase2?: boolean; /** Lost on time against a boss with a scene for it (BossRules.timeUpMs: the Abominable Snowman's blizzard), playing until `until`. */ timeUp?: boolean }
   /**
    * The Hidden Boss's phase change (`at`: when it began; PHASE_CHANGE in recluse-phase2.ts): the book's slam, the board
    * split into four, his revive, the Chess960 shuffle; `splitAt`: when the board cracks into four, Date.now()'s clock, where his
@@ -567,6 +567,12 @@ export interface GameView {
  * count, no place in a crowd of one, no crowd table.
  */
 export const bossAlone = (m: Pick<GameView, "settings" | "totalPlayers">) => !!m.settings.raid && m.totalPlayers === 1;
+
+/**
+ * A match of one seat (Santa's refereed match, a lobby of one: packages/server/src/santa-match.ts): nobody else is in it, nor ever can be,
+ * so it has no chat and no word on ranking (Eric, Dec 20, on Santa's result: "Is this chat supposed to be above the back to dungeon?").
+ */
+export const oneSeat = (m: Pick<GameView, "settings">) => m.settings.lobbySize === 1;
 
 /** A Boss Battle party's battle: you and your teammates from the Boss Battle screen (not a tower party's floor, not the Hidden Boss's room). */
 export const bossTeam = (m: Pick<GameView, "settings" | "party" | "towerParty" | "hiddenRoom">) => !!m.settings.raid && !!m.party && !m.towerParty && !m.hiddenRoom;

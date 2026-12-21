@@ -20,6 +20,7 @@ import { homeBox, type HomeId as ArtHomeId } from "./home-boxes.ts";
 import { STREET_LOTS, type StreetLot } from "./street.ts";
 import { lookalike } from "./lookalike.ts";
 import { wallArt } from "./wall.ts";
+import { DUNGEON_GATE, type GateDress } from "./dungeon-gate.ts";
 import { PORTAL_BOX, ringBox } from "./houses/coliseum-ring.ts";
 import { homePx, type Facing } from "./rows.ts";
 import { RING_PX, WALL_H } from "./houses/coliseum-shape.ts";
@@ -201,15 +202,19 @@ export function twinBox(box: TownBox, copy = 0): TownBox {
   if (!all) twinBoxes.set(box, (all = []));
   return (all[copy] ??= { ...box, id: `${box.id}@${copy + 1}`, front: twinCh(box.front, copy), left: twinSide(box.left, copy), right: twinSide(box.right, copy), ...(box.back ? { back: twinSide(box.back, copy) } : {}), ...(box.rear ? { rear: twinSide(box.rear, copy) } : {}) });
 }
-/** A lot's building as a box: a home's, an everyday design's, or a row's look-alike (round 4), drawn the street town's bigger size. */
-export function lotArt(l: StreetLot): TownBox {
-  return twinBox(lotBox(l), l.copy);
+/**
+ * A lot's building as a box: a home's, an everyday design's, or a row's look-alike (round 4), drawn the street town's bigger size.
+ * `dress` (Dec 18: dungeon-gate.ts): the west gate's holiday dress, while the Holiday Dungeon is open; every other lot is as it is.
+ * (Asked by its name alone: a caller's `lots.map(lotArt)` hands it an index, which dresses nothing.)
+ */
+export function lotArt(l: StreetLot, dress: GateDress = null): TownBox {
+  return twinBox(lotBox(l, dress === "holiday" ? dress : null), l.copy);
 }
-function lotBox(l: StreetLot): TownBox {
+function lotBox(l: StreetLot, dress: GateDress): TownBox {
   // (A home: drawn bigger again where the street town asks, round 6: rows.ts homePx.)
   if (l.kind === "home" || l.twin) return big(withRear(homeBox(l.id as ArtHomeId)), homePx(l.id as ArtHomeId));
   if (l.look) return big(lookalike(l.look));
-  if (l.wall) return wallArt(l.wall);
+  if (l.wall) return wallArt(dress && l.name === DUNGEON_GATE && !l.copy ? { ...l.wall, dress } : l.wall);
   if (l.ring !== undefined) return ringBox(l.ring);
   if (l.kind === "portal") return PORTAL_BOX;
   return big(building(l.id as never, l.w, l.v));
@@ -259,14 +264,14 @@ const gameHome = (id: string): HomeId => (id === "blitz" ? "dash" : id) as HomeI
  * Every box in the street town: the lots (homes and everyday buildings, as the plan has them), then the sheds and the hedges among
  * `props` (world.ts PROPS, by index). Their sides a neighbour covers are marked.
  */
-export function streetBoxes(props: readonly { kind: string; x: number; y: number; v: number; copy?: number }[]): BoxInst[] {
+export function streetBoxes(props: readonly { kind: string; x: number; y: number; v: number; copy?: number }[], dress: GateDress = null): BoxInst[] {
   const out: BoxInst[] = [];
   const add = (kind: BoxKind, box: TownBox, facing: Facing, cx: number, cy: number, extra: Partial<BoxInst>) => {
     const p = place(facing, cx, cy, box.front.w, pxOf(box));
     out.push({ i: out.length, kind, box, facing, ...p, fx: 0, fy: 0, home: null, lot: -1, prop: -1, hideL: false, hideR: false, tile: null, props: [], ...extra });
   };
   STREET_LOTS.forEach((l, lot) => {
-    const box = lotArt(l);
+    const box = lotArt(l, dress);
     // (Its front line: the lot's front edge plus the box's inset; its picture centered on the lot. A row's look-alike: where the row put it.
     // A stretch of the Colosseum's ring: facing out from the oval, its front's middle where the ring has it.)
     if (l.dir && l.at) {

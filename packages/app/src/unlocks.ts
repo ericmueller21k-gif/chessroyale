@@ -5,8 +5,8 @@ import { testParams } from "./test-switches.ts";
 
 /**
  * The bosses this account has unlocked (the Stranger, Eric Nov 27: "you have to beat him to unlock him"), as the server keeps them (GET
- * /api/tower's `unlocked`: a floor of his own won with him on it, solo or party), never stored on this device: the server checks it
- * again for a raid's or a party's pick.
+ * /api/tower's `unlocked`: a floor of his own won with him on it, solo or party; Santa's refereed match won, Dec 21), never stored on this
+ * device: the server checks it again for a raid's or a party's pick.
  * Empty until the server answers (his card shows locked meanwhile: nothing shifts, it only unlocks).
  */
 let known: readonly string[] = [];
@@ -74,8 +74,12 @@ export function useUnlocks(): readonly string[] {
   return known;
 }
 
-/** A locked card's line: how to unlock him (his first own floor; beating him on a later one of his unlocks him too). */
+/**
+ * A locked card's line: how to unlock him. A tower boss: his first own floor (beating him on a later one of his unlocks him too). Santa:
+ * his dungeon (his refereed match there; the same words as his winter boards' "Complete the Holiday Dungeon to unlock").
+ */
 export const unlockLine = (id: string): string => {
+  if (bossDef(id)?.unlock === "dungeon") return "Beat him in the Holiday Dungeon";
   const floor = unlockFloor(id);
   return floor ? `Beat him on Battle Tower floor ${floor}` : "";
 };

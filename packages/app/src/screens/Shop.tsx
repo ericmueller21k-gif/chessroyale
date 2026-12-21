@@ -23,7 +23,9 @@ import { isPaused, useServerStatus } from "../status.ts";
  * them. Your choices are saved to your account.
  */
 export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void; initial?: "shop" | "crates" | "locker" | "chat"; onHandbook?: (section: string) => void }) {
-  const { profile, config } = useAccount();
+  const { profile, config, failed } = useAccount();
+  // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
+  const loadingAccount = !profile && !failed && (!config || config.accounts);
   useServerStatus();
   // (A profile's locked quick chat line opens it on the chat packs.)
   // The tabs the shop shows: the God King's effects only with GOD_KING_SHOP, the chat packs only with CHAT_PACKS_SHOP (settings.ts).
@@ -95,8 +97,8 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
         <p class="shop-note">{pausedLine("shop")}</p>
       ) : config?.accounts && profile && area === "crates" ? (
         <CratesPanel />
-      ) : config?.accounts && profile && area === "locker" ? (
-        <LockerPanel onShop={() => setArea("shop")} />
+      ) : area === "locker" && ((config?.accounts && profile) || loadingAccount) ? (
+        <LockerPanel onShop={() => setArea("shop")} loading={!profile} />
       ) : (
         <>
       {!shop ? (

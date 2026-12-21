@@ -1,4 +1,4 @@
-import { BOARD_SKINS, DEFAULT_PAWN_COLOR, SQUADS_LOBBY, boardVars, pawnColorOf, type PawnColor } from "@chessroyale/core";
+import { BOARD_SKINS, CRATE_BOARDS, DEFAULT_PAWN_COLOR, SQUADS_LOBBY, boardVars, pawnColorOf, type PawnColor } from "@chessroyale/core";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
 /** Small per-device preferences. */
@@ -86,7 +86,7 @@ export function setCrowdTrail(on: boolean) {
 }
 
 /**
- * Settings → Board, "Board colors" (Eric, Oct 18): the dark squares of every board this device draws. Only this device:
+ * Board colors (Eric, Oct 18; the locker's Boards tab since Dec 19, Settings before): the dark squares of every board this device draws. Only this device:
  * it's never sent anywhere, and other players see their own. Remembered in localStorage; the page carries it as
  * `<html data-board-colors>`, and the stylesheet's colors hang off that (styles.css, "Board colors"), so a pick shows at
  * once on every board with nothing redrawn.
@@ -114,8 +114,8 @@ export function boardColors(): BoardColors {
 }
 
 /**
- * The board keeper's board on your account (the town shop, Dec 12: a skin's id, "walnut"), or null: this device's free pick. Set from the
- * account as it loads and changes (main.tsx); it wins over the device's pick while it's on.
+ * The board on your account (the town shop's board keeper's, Dec 12: a skin's id, "walnut"; or a crate board's, Dec 19: "christmas"), or
+ * null: this device's free pick. Set from the account as it loads and changes (main.tsx); it wins over the device's pick while it's on.
  */
 let accountBoard: string | null = null;
 /** The board colors every board draws now: the account's board keeper's board, or this device's free pick. */
@@ -128,14 +128,15 @@ export function setAccountBoard(skin: string | null) {
 }
 
 /**
- * The board keeper's boards' colors (core's BOARD_SKINS, boardVars) as the stylesheet's rules, one `[data-board-colors="<id>"]` each, put
- * on the page once: every board, and every preview that carries the attribute, colors itself from them as from the free three.
+ * The board keeper's boards' colors (core's BOARD_SKINS, boardVars) and the crate boards' (CRATE_BOARDS, Dec 19: their own frames) as the
+ * stylesheet's rules, one `[data-board-colors="<id>"]` each, put on the page once: every board, and every preview that carries the
+ * attribute, colors itself from them as from the free three.
  */
 function installBoardSkins() {
   if (typeof document === "undefined" || !document.head || document.getElementById("board-skins")) return;
   const style = document.createElement("style");
   style.id = "board-skins";
-  style.textContent = BOARD_SKINS.map((b) => `[data-board-colors="${b.id}"]{${Object.entries(boardVars(b)).map(([k, v]) => `${k}:${v}`).join(";")}}`).join("\n");
+  style.textContent = [...BOARD_SKINS, ...CRATE_BOARDS].map((b) => `[data-board-colors="${b.id}"]{${Object.entries(boardVars(b)).map(([k, v]) => `${k}:${v}`).join(";")}}`).join("\n");
   document.head.append(style);
 }
 

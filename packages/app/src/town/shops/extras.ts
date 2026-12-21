@@ -14,6 +14,7 @@ import type { LoadedRoom } from "./ShopRoom.tsx";
 import type { ShopDef } from "./shops.ts";
 import type { LivePawn, RecluseScene } from "./recluse-scene.ts";
 import type { FloorScript } from "./tower-floor-scene.ts";
+import type { ClerkSay } from "./tower-scene.ts";
 
 /**
  * What the town's screen gives a room's extras: where you stand, the way through a door, and the state the screen keeps for the two
@@ -36,6 +37,8 @@ export interface RoomHost {
     go: (kind: RunKind) => void;
     /** His farewell is under way in the floor room: its ways out wait, greyed. */
     byeOn: () => boolean;
+    /** The clerk's lines as a climb ends (Dec 20), as you land in the lobby; null: none. */
+    clerk: () => ClerkSay | null;
   };
   /** The Hidden Boss's room, as the town's screen keeps it. */
   hidden: {

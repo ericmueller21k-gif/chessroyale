@@ -1,3 +1,4 @@
+import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { memo } from "preact/compat";
@@ -9,6 +10,7 @@ import {
   MYTHIC_CRATE,
   CLAUS_CRATE,
   neverTrades,
+  crateTradeLine,
   FISCHER,
   CARROT_COLORS,
   EXCLUSIVE_COLORS,
@@ -76,6 +78,11 @@ import {
   FORGE_CRATE_ID,
   FORGE_CRATE_NAME,
   crateEtchingOddsLine,
+  BOARD_SKINS,
+  CRATE_BOARDS,
+  boardItemId,
+  boardNeverTrades,
+  crateBoardOf,
   type BonusRoll,
   type BossCrateDef,
   type CrateDef,
@@ -84,12 +91,15 @@ import {
   type ItemInstance,
   type ItemLook,
   type ItemSlot,
+  type WornSlot,
   type ItemStack,
   type LockerCopy,
   type PawnColor,
   type PresentTier,
 } from "@chessroyale/core";
-import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
+import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
+import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
+import { t } from "../i18n/index.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
 import { Avatar, BetaCrateArt, ClausCrateArt, EggBoxArt, ForgeCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SpringCrateArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
@@ -142,8 +152,8 @@ const HUNCHESS_FINISH_NAME = "HunChess gold & black";
  * "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show; on the Forge Crate's copy; and on any crate whose
  * items never trade (core neverTrades: the Claus Crate's, Dec 18), on its row, its page and its reveal.
  */
-export function NotTradeable() {
-  return <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>;
+export function NotTradeable({ line = WELCOME_TEXT.notTradeable }: { line?: string }) {
+  return <span class="not-tradeable">{line}</span>;
 }
 
 // ---------------- Crates ----------------
@@ -409,9 +419,10 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
         <span class="crate-row-blurb">{c.blurb}</span>
         <span class="crate-row-held">{/* (How many are bonus ones, "You have 2 (1 bonus)", here since Dec 2: the crate's page no longer says how many you have.) */}
           {`${n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""}` : "You have none"} · ${c.keyless ? "No key needed" : `${c.items.length} items`}`}</span>
+        {/* (Its line says which items trade all the same, if any: the Claus Crate's Santa's Board, Dec 19. core crateTradeLine.) */}
         {neverTrades(c.id) && (
           <span>
-            <NotTradeable />
+            <NotTradeable line={crateTradeLine(c)} />
           </span>
         )}
       </span>
@@ -906,7 +917,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
         <CrateName name={crate.name} />
       </h2>
       {/* (A crate whose items never trade, under its name as on the Welcome Crate's page: the Claus Crate's, Dec 18.) */}
-      {neverTrades(crate.id) && <NotTradeable />}
+      {neverTrades(crate.id) && <NotTradeable line={crateTradeLine(crate)} />}
       {/* (Greyed with its reason when it can't open: shown, not hidden. Its name is its label; the reason describes it.) */}
       <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} aria-label={label} aria-describedby={why ? "crate-open-why" : undefined} onClick={startOpen}>
         <span class="crate-open-label">{label}</span>
@@ -1548,8 +1559,9 @@ export function CrateOpening({
   }, [strips]);
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
-  // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18.)
-  const noTrade = neverTrades(crate.id);
+  // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18. Not on an item that trades all the same: the
+  // Claus Crate's Santa's Board, Dec 19.)
+  const noTrade = neverTrades(crate.id, result?.item.def);
   const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />;
   const one = strips?.one ?? decoys;
   return (
@@ -1743,17 +1755,19 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
       {/* (The Forge Crate's copy, Dec 17: where it's from and what it's for, in place of the item's own line.) */}
       <span class="reveal-desc">{forge ? FORGE_CRATE_LINE : d.description}</span>
       <div class={`reveal-actions${quiet ? " quiet" : ""}`} inert={quiet}>
+        {/* (A board, Dec 19, isn't worn: it goes on your boards, as the board keeper's "Put on".) */}
         <button
           type="button"
           class="ff-button small"
           disabled={worn}
           onClick={unlessQuiet(() => {
             onWear?.();
-            void equipLockerItem(d.slot, item.id).then(() => setWorn(true));
+            const slot = d.slot;
+            void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setWorn(true));
             play("menuSelect");
           })}
         >
-          {worn ? "Wearing it" : "▶ Wear"}
+          {d.slot === "board" ? (worn ? "✓ On" : "▶ Put on") : worn ? "Wearing it" : "▶ Wear"}
         </button>
         {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done.) */}
         {!forge && (
@@ -1771,9 +1785,28 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
 
 // ---------------- Locker ----------------
 
-type LockerTab = ItemSlot | "all";
-const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapon", "ride"];
-const tabName = (t: LockerTab) => (t === "all" ? "All" : SLOT_NAMES[t]);
+/** The locker while your account loads: its preview window (empty), its tabs and, on Boards, the free three (BoardsTab). */
+function LockerLoading({ tab, setTab }: { tab: LockerTab; setTab: (t: LockerTab) => void }) {
+  return (
+    <div class="locker" aria-busy="true">
+      <div class="ff-window locker-preview">
+        <span class="locker-avatar" />
+      </div>
+      <div class="shop-tabs locker-tabs" role="tablist">
+        {LOCKER_TABS.map((t) => (
+          <button type="button" role="tab" key={t} aria-selected={tab === t} class={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+            {tabName(t)}
+          </button>
+        ))}
+      </div>
+      {tab === "boards" ? <BoardsTab /> : <PageLoading />}
+    </div>
+  );
+}
+/** A locker tab: All, a worn slot's, or Boards (Dec 19: the board picker, BoardsTab). */
+type LockerTab = WornSlot | "all" | "boards";
+const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapon", "ride", "boards"];
+const tabName = (t: LockerTab) => (t === "all" ? "All" : t === "boards" ? "Boards" : SLOT_NAMES[t]);
 const topOf = (s: ItemStack) => s.items[0]!;
 
 /**
@@ -1816,7 +1849,7 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
  * (core/admin-copies.ts) carries an "Admin" tag, wears like any item and can't be deleted (there's nothing stored).
  * The preview is one pawn in your default color (W or B, bottom right: pawn-color.ts; Eric, Nov 7).
  */
-export function LockerPanel({ onShop }: { onShop?: () => void }) {
+export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?: boolean }) {
   const { profile, lookSave } = useAccount();
   const [tab, setTab] = useState<LockerTab>("all");
   const [deleting, setDeleting] = useState<ItemStack | null>(null);
@@ -1824,6 +1857,9 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
   const locker = profile?.locker;
   const shop = profile?.shop;
   const pawn = myPawnColor();
+  // (Your account still loading (the review of #1569, nit 3): the locker's frame and tabs at once, the same size, and the Boards tab's free
+  // three, this device's own pick, so a board can be picked before the account answers. The rest waits on the loading view.)
+  if (!locker && loading) return <LockerLoading tab={tab} setTab={setTab} />;
   if (!locker) return <p class="muted">Your locker needs your account.</p>;
   const top = topOf;
   // (The Outfit slot is secret, Eric, Nov 10: its tab shows only once you own an outfit; his exception to "nothing hidden".)
@@ -1834,8 +1870,8 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
   const fromShop = GOD_KING_SHOP ? SHOP_ITEMS.filter((i) => wornFromLocker(i) && shop?.owned.includes(i.id)) : [];
   const shopTab = tab === "all" && GOD_KING_SHOP;
   const wornIn = (s: ItemStack) => {
-    const slot = itemDef(top(s).def)!.slot;
-    return s.items.some((i) => i.id === locker.equipped[slot]);
+    const id = wornOf(locker, itemDef(top(s).def)!.slot);
+    return s.items.some((i) => i.id === id);
   };
   return (
     <div class="locker">
@@ -1862,6 +1898,7 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
           ))}
         </div>
       </div>
+      {/* (Boards, Dec 19: the eighth place holds the secret Outfit tab once you own an outfit, so nothing moves when it comes.) */}
       <div class={`shop-tabs locker-tabs${outfits ? " with-outfit" : ""}`} role="tablist">
         {(outfits ? [...LOCKER_TABS, "outfit" as const] : LOCKER_TABS).map((t) => (
           <button type="button" role="tab" key={t} aria-selected={tab === t} class={tab === t ? "on" : ""} onClick={() => setTab(t)}>
@@ -1869,8 +1906,9 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
           </button>
         ))}
       </div>
-      {!stacks.length && <p class="muted">No crate items here yet. Open a crate!</p>}
-      {stacks.length > 0 && (
+      {tab === "boards" && <BoardsTab />}
+      {tab !== "boards" && !stacks.length && <p class="muted">No crate items here yet. Open a crate!</p>}
+      {tab !== "boards" && stacks.length > 0 && (
         <div class="locker-grid">
           {stacks.map((s) => {
             const it = top(s);
@@ -1892,8 +1930,11 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                   label={`${itemName(it)}${covered ? ", hidden by your outfit" : ""}, ${hc ? `HunChess gold and black, not tradeable` : `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%${never ? ", not tradeable" : ""}`}${s.items.length > 1 ? `, ${s.items.length} of them` : ""}${etched[it.id]?.length ? ", with a scoresheet" : ""}. ${admin ? "Admin copy." : "Hold to delete."}`}
                   onTap={() => {
                     play("menuSelect");
-                    // (Shown at once; a failed save puts the last look back and the line says so: account.ts.)
-                    equipLockerItem(d.slot, worn ? null : it.id).catch(() => undefined);
+                    // (Shown at once; a failed save puts the last look back and the line says so: account.ts. A board, Dec 19, goes on your
+                    // boards instead, or comes off them.)
+                    const slot = d.slot;
+                    if (slot === "board") void putCrateBoard(worn ? null : it.id).catch(() => undefined);
+                    else equipLockerItem(slot, worn ? null : it.id).catch(() => undefined);
                   }}
                   onHold={
                     admin
@@ -1922,7 +1963,7 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                     </>
                   )}
                   {never && <span class="locker-never"><NotTradeable /></span>}
-                  {worn && <span class="locker-worn">Worn</span>}
+                  {worn && <span class="locker-worn">{d.slot === "board" ? "On" : "Worn"}</span>}
                   {covered && <span class="locker-covered">Hidden by your outfit</span>}
                   {s.items.length > 1 && <span class="locker-count">×{s.items.length}</span>}
                   {admin && <span class="locker-admin">Admin</span>}
@@ -1976,7 +2017,119 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
         </>
       )}
       {peek}
-      {deleting && <DeleteDialog stack={deleting} wornId={locker.equipped[itemDef(top(deleting).def)!.slot]} onClose={() => setDeleting(null)} />}
+      {deleting && <DeleteDialog stack={deleting} wornId={wornOf(locker, itemDef(top(deleting).def)!.slot)} onClose={() => setDeleting(null)} />}
+    </div>
+  );
+}
+
+/** The copy in a slot now: a worn slot's (the locker's), or a board's (the copy on your boards, Dec 19: the shop's `board`). */
+function wornOf(locker: { equipped: Partial<Record<WornSlot, string>> }, slot: ItemSlot): string | undefined {
+  return slot === "board" ? (boardOn() ?? undefined) : locker.equipped[slot];
+}
+
+/**
+ * Puts a crate board's copy on your boards (Dec 19), or (null) takes the board on them off, back to your device's free colors. Every board
+ * changes at once; a failed save puts the account's board back.
+ */
+function putCrateBoard(copy: string | null): Promise<void> {
+  setAccountBoard(copy ? (crateBoardOf(account().profile?.locker?.items.find((i) => i.id === copy)?.def)?.id ?? null) : null);
+  return putOnBoard(copy).catch((e: unknown) => {
+    setAccountBoard(accountBoardColors());
+    throw e;
+  });
+}
+
+/** The free three's names (Dec 12: "Gold" became "Classic Gold", beside the board keeper's Gold Board). */
+const FREE_BOARD_NAMES = (): Record<BoardColors, string> => ({ classic: t("settings.boardClassic"), green: t("settings.boardGreen"), gold: t("settings.boardGold") });
+
+/** A square of a board preview's four by four, by column and row from its top left. */
+const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%, ${row * 100}%)` });
+
+/**
+ * The locker's Boards tab (Eric, Dec 19: "remove it from the settings and put it in your locker as one of the clickable things that says
+ * ... boards"; Settings' board list before): small boards side by side, each a few squares in its own colors with the last move, a piece,
+ * its dots and a capture ring (the stylesheet colors each from its own `data-board-colors`), so you see how it will look. Always the free
+ * three (this device's pick, never sent anywhere), then every board you own: the board keeper's in his list's order, then your crate
+ * boards (one each, however many copies). Tap one and every board changes at once; a bought or crate board is saved on your account, and
+ * a free one tapped takes it off. Only you see your choice. "Not tradeable" under every board that never trades (core boardNeverTrades:
+ * the free three and the keeper's); a crate board trades as its copy does, so nothing shows under it.
+ */
+function BoardsTab() {
+  const { profile } = useAccount();
+  // (A free pick changes only this device's prefs, not the account: drawn again on either.)
+  const [, redraw] = useState(0);
+  useEffect(() => onPrefsChange(() => redraw((n) => n + 1)), []);
+  const owned = profile?.shop?.owned ?? [];
+  const copies = profile?.locker?.items ?? [];
+  const on = boardOn();
+  const chosen = boardColorsShown();
+  const back = () => setAccountBoard(accountBoardColors());
+  const choices: { id: string; label: string; never: boolean; pick: () => void }[] = [
+    ...BOARD_COLORS.map((id) => ({
+      id: id as string,
+      label: FREE_BOARD_NAMES()[id],
+      never: boardNeverTrades({}),
+      pick: () => {
+        setBoardColors(id);
+        if (boardOn()) {
+          setAccountBoard(null);
+          void putOnBoard(null).catch(back);
+        }
+      },
+    })),
+    ...BOARD_SKINS.filter((b) => owned.includes(boardItemId(b.id))).map((b) => ({
+      id: b.id,
+      label: b.name,
+      never: boardNeverTrades({}),
+      pick: () => {
+        setAccountBoard(b.id);
+        void putOnBoard(boardItemId(b.id)).catch(back);
+      },
+    })),
+    ...CRATE_BOARDS.flatMap((b) => {
+      const mine = copies.filter((i) => i.def === b.def);
+      // (The copy on your boards, else the first: the board looks the same whichever copy it is.)
+      const copy = mine.find((i) => i.id === on) ?? mine[0];
+      if (!copy) return [];
+      return [{ id: b.id, label: b.name, never: isAdminCopy(copy.id) || boardNeverTrades({ copy }), pick: () => void putCrateBoard(copy.id).catch(() => undefined) }];
+    }),
+  ];
+  return (
+    <div class="locker-boards">
+      <p class="muted small">Pick the board you play on. Only you see your choice.</p>
+      <div class="bcol-list" role="radiogroup" aria-label="Boards">
+        {choices.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={chosen === c.id}
+            aria-label={c.label}
+            data-board-colors={c.id}
+            class={`bcol-opt${chosen === c.id ? " on" : ""}`}
+            onClick={() => {
+              play("menuSelect");
+              c.pick();
+            }}
+          >
+            <span class="bcol-preview hb-pieces" aria-hidden="true">
+              <i class="bcol-sq bcol-last" style={at(2, 3)} />
+              <i class="bcol-sq bcol-last" style={at(2, 2)} />
+              <i class="bcol-sq bcol-sel" style={at(1, 2)} />
+              <i class="bcol-sq bcol-dot" style={at(0, 0)} />
+              <i class="bcol-sq bcol-dot" style={at(2, 0)} />
+              <i class="bcol-sq bcol-dot" style={at(3, 1)} />
+              <i class="bcol-sq bcol-ring" style={at(3, 3)} />
+              <piece class="pawn black" style={at(3, 3)} />
+              <piece class="pawn white" style={at(2, 2)} />
+              <piece class="knight white" style={at(1, 2)} />
+            </span>
+            <strong>{c.label}</strong>
+            {/* (Its place is always there, so every board's box is the same height.) */}
+            <span class="bcol-trade">{c.never ? <NotTradeable /> : null}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -2045,7 +2198,7 @@ function HoldButton({
   );
 }
 
-export type PeekItem = NonNullable<ItemLook[ItemSlot]>;
+export type PeekItem = NonNullable<ItemLook[WornSlot]>;
 
 /** The preview pop-up and its opener, for a screen with item tiles (Nov 27). */
 function usePeek() {
@@ -2085,7 +2238,8 @@ export function ItemPreview({ item, onClose, etchings }: { item: PeekItem; onClo
     <div class="locker-dialog-back" onClick={onClose}>
       <div class="ff-window locker-dialog item-preview" role="dialog" aria-modal="true" aria-labelledby="item-preview-title" style={{ "--tier": t.color }} onClick={(e) => e.stopPropagation()}>
         <span class={`item-preview-stage${frameClass(d.tier)}`} data-tier={d.tier}>
-          <Avatar look={{ [d.slot]: item }} side={sideOfPawn(myPawnColor())} ride outlined live />
+          {/* (A board, Dec 19: the board itself; it's never worn.) */}
+          {d.slot === "board" ? <ItemArt def={item.def} finish={item} live /> : <Avatar look={{ [d.slot]: item }} side={sideOfPawn(myPawnColor())} ride outlined live />}
         </span>
         <strong id="item-preview-title">{itemName(item)}</strong>
         <span class="small item-preview-tier">
@@ -2126,7 +2280,8 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
     setError(null);
     try {
       await deleteLockerItems(ids);
-      if (keep && wornId && ids.includes(wornId)) await equipLockerItem(d.slot, keep.id);
+      const slot = d.slot;
+      if (keep && wornId && ids.includes(wornId)) await (slot === "board" ? putCrateBoard(keep.id) : equipLockerItem(slot, keep.id));
       play("menuClose");
       onClose();
     } catch (e) {

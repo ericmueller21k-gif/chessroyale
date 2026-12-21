@@ -276,11 +276,22 @@ export class Close3D {
     for (const cv of this.field.values()) this.engine.forget(cv);
     this.arts.clear();
     this.field.clear();
+    this.last = null;
     this.shown = false;
   }
 
+  /** The last panel size asked and its answer (null too), so a size whose biggest pieces don't fit isn't wrapped again each frame. */
+  private last: { i: number; fw: number; fh: number; lay: QuoteLay | null } | null = null;
+
   /** The quote laid out for a panel fw x fh device pixels (render.ts `quoteFor`): the biggest whole size whose wrapped lines fit. */
   private layout(i: number, fw: number, fh: number): QuoteLay | null {
+    const m = this.last;
+    if (m && m.i === i && m.fw === fw && m.fh === fh) return m.lay;
+    const lay = this.fit(i, fw, fh);
+    this.last = { i, fw, fh, lay };
+    return lay;
+  }
+  private fit(i: number, fw: number, fh: number): QuoteLay | null {
     const st = STATUES[i]!;
     for (let s = Math.floor(fh / CAP); s >= 1; s--) {
       const e = Math.max(1, Math.round(s / 3));

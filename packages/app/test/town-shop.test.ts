@@ -47,8 +47,8 @@ describe("the town shop's room", () => {
 describe("the board keeper's list", () => {
   const row = (rows: ReturnType<typeof boardRows>, id: string) => rows.find((r) => r.board.id === id)!;
 
-  it("his twelve boards, the seven rank boards first; each its price from the settings (basic 150, rank 400 for now)", () => {
-    const rows = boardRows({ coins: 0, owned: [], worn: null, peak: null, guest: false });
+  it("his fifteen boards, the seven rank boards first, the three winter boards last (Dec 19); each its price from the settings (basic 150, rank 400 for now)", () => {
+    const rows = boardRows({ coins: 0, owned: [], worn: null, peak: null, santa: false, guest: false });
     expect(rows.map((r) => r.board.name)).toEqual([
       "Gold Board",
       "Paragon Board",
@@ -62,28 +62,51 @@ describe("the board keeper's list", () => {
       "Lagoon",
       "Blossom",
       "Graphite",
+      "Peppermint",
+      "Snow",
+      "Cranberry",
     ]);
-    expect(rows.map((r) => r.price)).toEqual([...Array(7).fill(SHOP.boards.rank), ...Array(5).fill(SHOP.boards.basic)]);
+    expect(rows.map((r) => r.price)).toEqual([...Array(7).fill(SHOP.boards.rank), ...Array(8).fill(SHOP.boards.basic)]);
   });
 
   it("each row's state and line: buy, short of coins, a rank not reached, yours (Put on), on your board (✓ On), a guest", () => {
-    const rows = boardRows({ coins: 420, owned: [boardItemId("walnut"), boardItemId("slate")], worn: boardItemId("slate"), peak: "Paragon", guest: false });
+    const rows = boardRows({ coins: 420, owned: [boardItemId("walnut"), boardItemId("slate")], worn: boardItemId("slate"), peak: "Paragon", santa: false, guest: false });
     expect(row(rows, "gold-board")).toMatchObject({ state: "buy", line: "Gold's colors" });
     expect(row(rows, "paragon-board")).toMatchObject({ state: "buy" });
     expect(row(rows, "illustrious-board")).toMatchObject({ state: "rank", line: "Reach Illustrious to buy" });
     expect(row(rows, "walnut")).toMatchObject({ state: "on", line: "Yours" });
     expect(row(rows, "slate")).toMatchObject({ state: "worn", line: "On your board" });
     expect(row(rows, "lagoon")).toMatchObject({ state: "buy", line: "A basic board" });
-    const poor = boardRows({ coins: 40, owned: [], worn: null, peak: null, guest: false });
+    const poor = boardRows({ coins: 40, owned: [], worn: null, peak: null, santa: false, guest: false });
     expect(row(poor, "walnut")).toMatchObject({ state: "short", line: `You need ${SHOP.boards.basic - 40} more coins` });
-    const guest = boardRows({ coins: 0, owned: [], worn: null, peak: null, guest: true });
-    expect(guest.every((r) => r.state === "guest" && r.line === "Make a free account to buy")).toBe(true);
+    const guest = boardRows({ coins: 0, owned: [], worn: null, peak: null, santa: false, guest: true });
+    expect(guest.filter((r) => !r.board.unlock).every((r) => r.state === "guest" && r.line === "Make a free account to buy")).toBe(true);
   });
 
-  it("each board's colors are its stylesheet colors: its two squares, its own last move, its ink at 0.5 for the dots, its frame a blend of its two colors", () => {
+  it("the winter boards (Dec 19): greyed with how to unlock them until you've beaten Santa, whatever your rank or coins; then as any basic board", () => {
+    const winter = ["peppermint", "snow", "cranberry"];
+    const LOCKED = { state: "dungeon", line: "Complete the Holiday Dungeon to unlock" };
+    for (const a of [
+      { coins: 5000, owned: [], worn: null, peak: "Transcendent", santa: false, guest: false },
+      { coins: 0, owned: [], worn: null, peak: null, santa: false, guest: true },
+    ])
+      for (const id of winter) expect(row(boardRows(a), id), id).toMatchObject(LOCKED);
+    const open = boardRows({ coins: 420, owned: [boardItemId("snow")], worn: null, peak: null, santa: true, guest: false });
+    expect(row(open, "peppermint")).toMatchObject({ state: "buy", line: "A winter board", price: SHOP.boards.basic });
+    expect(row(open, "snow")).toMatchObject({ state: "on", line: "Yours" });
+    expect(row(boardRows({ coins: 40, owned: [], worn: null, peak: null, santa: true, guest: false }), "cranberry")).toMatchObject({ state: "short" });
+    expect(row(boardRows({ coins: 0, owned: [], worn: null, peak: null, santa: true, guest: true }), "cranberry")).toMatchObject({ state: "guest" });
+  });
+
+  it("each board's colors are its stylesheet colors: its two squares, its own last move, its ink at 0.5 for the dots, its frame a blend of its two colors (a winter board's, its lights)", () => {
     for (const b of BOARD_SKINS) {
       const v = boardVars(b);
       expect([v["--sq-light"], v["--sq-dark"], v["--sq-last"], v["--sq-dot"]]).toEqual([b.light, b.dark, b.last, `rgba(${b.ink}, 0.5)`]);
+      // (The winter boards' frame is the lights, Dec 19: core crates.test.ts, "the board keeper's winter boards".)
+      if (b.edge) {
+        expect(v["--sq-edge"]).toBe(b.edge.image);
+        continue;
+      }
       // Its frame: a soft blend of its own two colors going around it (Eric, Dec 12): dark at the corners, mostly light between.
       expect(v["--sq-edge"]).toMatch(new RegExp(`^conic-gradient\\(from 45deg, ${b.dark}, (#[0-9a-f]{6}), ${b.dark}, \\1, ${b.dark}\\)$`));
     }

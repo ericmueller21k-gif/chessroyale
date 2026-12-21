@@ -311,6 +311,12 @@ export const TOWN_FEEL = {
   /** A home's floating name: how far over its roof it floats (px), and the step it drops by to keep off the buildings behind. */
   nameOverRoof: 6,
   nameDropStep: 3,
+  /**
+   * The "!" over the west gate while the Holiday Dungeon is open (gate-bang.ts; Eric, Dec 19): its height in squares at the gate (held
+   * between `min` and `max` px, so it reads from across the plaza and never swamps the gate up close), how far over the gate's top its
+   * foot floats (px), how high it bobs (a share of its height) and one bob, up and back down (ms).
+   */
+  gateBang: { squares: 1.2, min: 40, max: 72, over: 6, bob: 0.12, bobMs: 1800 },
   /** Zoomed out: the camera's height x (1 + this). */
   zoomOutHeight: 0.75,
   /** Zoomed out: how far back x (1 + this). */
@@ -1004,6 +1010,11 @@ export const SHOP_FEEL = {
    * controls docked at the bottom.
    */
   claw: { glideMs: 900, tall: 0.56, wide: 0.8, maxMag: 3, atY: 0.4 },
+  /**
+   * The Battle Tower clerk's two lines as a climb ends (Dec 20; tower-scene.ts): the first `firstMs` after the lobby shows, each up
+   * `lineMs` plus `perCharMs` a character (as the keepers' Talk lines), `gapMs` between them.
+   */
+  clerkEnd: { firstMs: 500, lineMs: 1800, perCharMs: 45, gapMs: 400 },
   /**
    * Rolling Dough's people (Nov 11, shops/zebra-scene.ts). A line stays up `lineMs` plus `perCharMs` a character (the longest, 58
    * characters, about 4.4 s). The guards say one now and then (`guardMs`, at random), sooner while you're beside them or by the back

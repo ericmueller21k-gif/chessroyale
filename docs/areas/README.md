@@ -19,6 +19,7 @@ and `docs/history/`.
 | The two-board match: several opponents at once, each on its own board (the Holiday Dungeon's two-minion rounds); the start call, the shared clock, the God King's board pick | [two-boards.md](two-boards.md) | the director, `god-king` (the God King's pick) |
 | The Battle Tower (designed, not built): climb up to 99 floors against 1 to 3 bosses at once, alone or a party of 4, saved between floors; and the shared board layer | [battle-tower.md](battle-tower.md) | the director, `god-king` (rules) |
 | The town square (/town, Chess Town's button on home): the world where players walk and meet the bosses at their homes (slice 1: the world, five homes, bots) | [town-square.md](town-square.md) | the director |
+| The Holiday Dungeon's gate in Chess Town: the west gate dressed while the dungeon is open, its card (the name, days left, Enter) and the map's mark | [dungeon-gate.md](dungeon-gate.md) | the director |
 | The world engine: how the town and its rooms are drawn (Three.js, the lens, the lightmap, the pen; the old renderer behind `?engine=old`; the frame report, the load and the bake) | [world-engine.md](world-engine.md) | the director |
 | The token maze, the dungeon's movement (/dungeon-tokens, admins only for now): spend piece tokens to move through a maze; a minion's sight line stops you for a fight; its API for the dungeon's screen | [dungeon-tokens.md](dungeon-tokens.md) | the director |
 | Inside the Colosseum (/colosseum, the town card's "Look inside (preview)"): the arena in WebGL 2, its views, bots playing on its floor | [colosseum.md](colosseum.md) | the director |
@@ -32,7 +33,10 @@ and `docs/history/`.
 | The engine and the judge (scoring, many judges, the engine server) | [engine.md](engine.md) | `engine` |
 | Fair play | [fairplay.md](fairplay.md) | `fairplay` |
 | Ops: hosting, deploy, capacity, limits | [ops.md](ops.md) | `ops` |
-| The holiday dungeon's minions: bosses with no powers, met only in the dungeon (their roster entries, art, lines and kits) | [dungeon-minions.md](dungeon-minions.md) | the director |
+| The holiday dungeon's minions: bosses with no powers, met only in the dungeon (their roster entries, art, lines and kits; the Abominable Snowman's art and kit, his powers on his own page) | [dungeon-minions.md](dungeon-minions.md) | the director |
+| Santa, the holiday dungeon's boss: his roster entry, art, lines, kit and attack, and his missing piece (no roster powers yet) | [dungeon-santa.md](dungeon-santa.md) | the director |
+| Santa's match refereed on the server, and the Claus Crate it grants or holds | [santa-match.md](santa-match.md) | the director |
+| The Abominable Snowman's side quest: his powers, his wall of ice (5 boss tokens at random), his refereed match on one 3-minute clock and the golden present | [snowman-quest.md](snowman-quest.md) | the director |
 | Screen containers: what each match screen and the front door hold, where, per size class, and what the Dec 11 audit found moving | [screen-containers.md](screen-containers.md) | the director |
 
 Rules for every area: `CLAUDE.md` and `.claude/LESSONS.md`. Every tunable is in `packages/core/src/settings.ts`.

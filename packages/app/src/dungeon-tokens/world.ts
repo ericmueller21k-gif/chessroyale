@@ -6,7 +6,7 @@
  * (DungeonTokens.tsx) hands it what stands where.
  */
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { newPt, newView, proj, setHeading, setView, type CamPair } from "../town/camera.ts";
+import { newPt, newView, proj, setHeading, setView, type CamPair, type Pt, type View } from "../town/camera.ts";
 import { TOWN_FEEL } from "../town/feel.ts";
 import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
@@ -14,8 +14,10 @@ import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
 import type { YouFigure } from "../town/you-figure.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
+import { ABOMINABLE_SNOWMAN_SHEET } from "../dungeon/holiday/abominable-snowman-sheet.ts";
+import { SANTA_MAZE_SHEET, SANTA_SWIRL_SHEET } from "../dungeon/holiday/santa-maze-sheet.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
-import { Kind, isGoal, kindAt, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import { Kind, bossIn, isGoal, kindAt, walkable, type PickupPiece, type Place, type Tile } from "./rules.ts";
 import wn from "../board/pieces/hunchess/wn.svg?url";
 import wb from "../board/pieces/hunchess/wb.svg?url";
 import wr from "../board/pieces/hunchess/wr.svg?url";
@@ -48,6 +50,14 @@ export interface MinionSheet {
   walkMs: number;
   /** Drawn facing our right: mirrored when it looks or walks west (a front-on figure never is). */
   right: boolean;
+  /** How many times a minion's height it stands (the boss; none: 1). */
+  tall?: number;
+  /**
+   * (The boss) Rows of its own beyond idle, by name (`Scene`'s `act`): each its row on the sheet, its frames' times and a loop's whole
+   * time. And where its two hands are in a frame (pixels), for the snow drawn into them.
+   */
+  acts?: Readonly<Record<string, { row: number; ms: readonly number[]; loopMs: number }>>;
+  hands?: readonly (readonly [number, number])[];
 }
 /** A baked sheet's numbers (dungeon/holiday/minions/sheets.ts, abominable-snowman-sheet.ts) as the maze reads them. */
 interface Baked {
@@ -76,15 +86,50 @@ export const bakedSheet = (b: Baked, url: string, right: boolean): MinionSheet =
 });
 /** The elf's sheet (town/sidekicks/elf.png, town/sidekick-sheets.ts `elf`): a minion's whose kind has no sheet of its own here. */
 const ELF: MinionSheet = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41], top: 10, cols: 12, rows: 4, idle: Array<number>(12).fill(170), walk: Array<number>(6).fill(110), spot: null, idleMs: 12 * 170, walkMs: 6 * 110, right: false };
+/** A figure's height from its earmuffs or hat to its feet, in its sheet's pixels: the Abominable Snowman's against a minion's. */
+const tallOf = (b: Pick<Baked, "foot" | "top">) => b.foot[1] - b.top;
 /**
- * Each minion's own sheet by its `sheet` name, its kind's roster id (rules.ts `MinionDef.sheet`). A name not here plays the elf's (the
- * Abominable Snowman's waits for his own work: `bakedSheet(ABOMINABLE_SNOWMAN_SHEET, …)` goes here).
+ * Each minion's own sheet by its `sheet` name, its kind's roster id (rules.ts `MinionDef.sheet`). A name not here plays the elf's. The
+ * Abominable Snowman's (Dec 21: his baked sheet, #1504) stands his own height against the minions (`tall`: his pixels to theirs, about
+ * half again), as his art is drawn.
  */
 export const MINION_SHEETS: Readonly<Record<string, MinionSheet>> = {
   "gingerbread-man": bakedSheet(GINGERBREAD_MAN_SHEET, new URL("../dungeon/holiday/minions/gingerbread-man.png", import.meta.url).href, false),
   "little-snowman": bakedSheet(LITTLE_SNOWMAN_SHEET, new URL("../dungeon/holiday/minions/little-snowman.png", import.meta.url).href, true),
   "little-reindeer": bakedSheet(LITTLE_REINDEER_SHEET, new URL("../dungeon/holiday/minions/little-reindeer.png", import.meta.url).href, true),
+  "abominable-snowman": {
+    ...bakedSheet(ABOMINABLE_SNOWMAN_SHEET, new URL("../dungeon/holiday/abominable-snowman.png", import.meta.url).href, true),
+    tall: tallOf(ABOMINABLE_SNOWMAN_SHEET) / tallOf(LITTLE_SNOWMAN_SHEET),
+  },
 };
+/**
+ * The dungeon's boss's sheet by its `sheet` name (rules.ts `MinionDef.boss`): Santa's (dungeon/holiday/santa-maze-sheet.ts, baked by
+ * scripts/bake-dungeon-santa.ts), rows idle, draw and speak. He never walks and never startles: his arrival is his own (`Scene`'s `act`
+ * and `swirl`). Loaded once, as the place that holds him opens.
+ */
+const S = SANTA_MAZE_SHEET;
+export const BOSS_SHEETS: Readonly<Record<string, MinionSheet>> = {
+  santa: {
+    url: new URL("../dungeon/holiday/santa-maze.png", import.meta.url).href,
+    w: S.w,
+    h: S.h,
+    foot: S.foot,
+    top: S.top,
+    cols: Math.max(S.ms.idle.length, S.ms.draw.length, S.ms.speak.length),
+    rows: S.rows.length,
+    idle: S.ms.idle,
+    walk: S.ms.idle,
+    spot: null,
+    idleMs: sum(S.ms.idle),
+    walkMs: sum(S.ms.idle),
+    right: false,
+    tall: DUNGEON_TOKENS.arrival.tall,
+    acts: { draw: { row: 1, ms: S.ms.draw, loopMs: sum(S.ms.draw) }, speak: { row: 2, ms: S.ms.speak, loopMs: sum(S.ms.speak) } },
+    hands: S.hands,
+  },
+};
+/** The snow drawn into one of the boss's hands (santa-swirl.png): its frames, `cols` across, the hand at each frame's middle. */
+const SWIRL = { ...SANTA_SWIRL_SHEET, url: new URL("../dungeon/holiday/santa-swirl.png", import.meta.url).href, rows: Math.ceil(SANTA_SWIRL_SHEET.frames / SANTA_SWIRL_SHEET.cols) };
 /**
  * The frame showing `t` ms into a row of frame times: a loop goes round (`loopMs`, its whole time), anything else holds its last frame.
  * No more than a dozen numbers are read, and nothing is made.
@@ -96,7 +141,9 @@ export function frameAt(ms: readonly number[], t: number, loopMs: number): numbe
 }
 /** The figures at the town's sizes (town/feel.ts): your pawn's box `youSquares`, a sidekick `sidekickSquares` from its idle's top to its feet. */
 const PAWN_SQ = TOWN_FEEL.youSquares;
-const heightOf = (s: MinionSheet) => (TOWN_FEEL.sidekickSquares * s.h) / (s.foot[1] - s.top);
+/** (`drawYou`) The move-frame ends a figure on foot shows (it has none: one hop a tile). */
+const NO_ENDS: readonly number[] = [];
+export const heightOf = (s: MinionSheet) => (TOWN_FEEL.sidekickSquares * (s.tall ?? 1) * s.h) / (s.foot[1] - s.top);
 
 /** A tile's own random number, 0 to 1, the same every time (where the trees stand). */
 const hash = (c: number, r: number): number => (((Math.imul(c + 101, 73856093) ^ Math.imul(r + 37, 19349663)) >>> 0) % 1000) / 1000;
@@ -126,7 +173,87 @@ function treeOf(ahead: number, h: number): (typeof ART)[keyof typeof ART] {
   return TALL[Math.floor(h * TALL.length) % TALL.length]!;
 }
 
+/** How wide Santa's workshop stands, in tiles (its picture is three tiles of pixels). */
+const WORKSHOP_W = 3.6;
 const sprite = (x: number, y: number, pic: (typeof ART)[keyof typeof ART], cut: boolean): Sprite => ({ x, y, w: pic.w / ART_PX, h: pic.h / ART_PX, ax: 0.5, ay: 1 - 0.5 / pic.h, pic, cut });
+
+/** A tree, drift or cane of the forest standing on world tile (x, y), its picture's foot at (jx, jy): a drift lies at its tile's far edge. */
+type Pic = (typeof ART)[keyof typeof ART];
+const treeAt = (x: number, y: number, jx: number, jy: number, pic: Pic): Sprite & { tile: { x: number; y: number } } =>
+  pic === ART.snowbank ? { ...sprite(x, y + 0.2, pic, true), w: 1.1, h: 0.4, tile: { x, y } } : { ...sprite(pic === ART.cane ? x : jx, pic === ART.cane ? y : jy, pic, true), tile: { x, y } };
+/**
+ * Each tree's picture a size down (`clearNear`): tall to middling, to low, to a small pine, to a drift. A drift and a candy cane stay
+ * (knee-high, they lie on the ground in front of a path by design: `treeOf`).
+ */
+export const LOWER = new Map<Pic, Pic>([
+  [ART.spruceA, ART.spruceMid],
+  [ART.spruceB, ART.spruceMid],
+  [ART.spruceC, ART.spruceMid],
+  [ART.spruceMid, ART.spruceLow],
+  [ART.spruceLow, ART.smallPine],
+  [ART.smallPine, ART.snowbank],
+]);
+/** How near a tile of the path is kept clear of the trees, round any tile you can stand on (tiles; Eric, Dec 19: "I can barely see where I'm going now"). */
+export const CLEAR_NEAR = 3;
+/**
+ * Boxes whose cameras `clearNear` looks through: a phone's (the camera numbers' `tall`), a computer's (`wide`) and one between, as
+ * `setView` blends them by the box's shape (town/feel.ts `aspectTall` 0.6 to `aspectWide` 1.4).
+ */
+const CLEAR_BOXES = [
+  [600, 1000],
+  [1000, 1000],
+  [1400, 1000],
+] as const;
+
+/**
+ * Does tree `s` (world coordinates, as `worldOf` makes it) cover tile `at`, with the camera `v` on `you`: the tile's middle, or a quarter
+ * of a tile either side of it across, inside the tree's picture (drawn upright at its foot's size, lens.ts `upright`, its crown narrowing
+ * to its tip as art.ts `spruce`'s outline does at its widest), the tree nearer the camera than the tile and not left out (`CUT_BACK`).
+ * `t` and `f`: points to work in.
+ */
+export function covers(v: View, s: Sprite, you: Tile, at: Tile, t: Pt, f: Pt): boolean {
+  const sy = s.y - OY - you.r;
+  if (sy < -CUT_BACK || !proj(v, at.c - you.c, at.r - you.r, 0, t) || !proj(v, s.x - OX - you.c, sy, 0, f) || f.depth >= t.depth) return false;
+  const up = (f.y - t.y) / (f.k * s.h);
+  if (up < 0 || up > 1) return false;
+  const half = (s.w / 2) * (0.1 + 0.9 * Math.pow(1 - up, 0.85)) * f.k;
+  return Math.abs(t.x - f.x) < half + t.k / 4;
+}
+
+/**
+ * The forest kept off the path near you (Eric, Dec 19, his pawn at the bend onto the ice: "How am I supposed to see what's going on
+ * here?"): from every tile you can stand on, with the camera on it (`viewOf`) in each of `CLEAR_BOXES`, a tree that covers a tile of the
+ * path within `CLEAR_NEAR` of you (`covers`) is made a size lower (`LOWER`) until it covers none. Most of the forest stays tall: the
+ * ones lowered stand beside a corridor or a room's corner, where you look past them. Once, as the world is made; `woods` in place.
+ */
+function clearNear(p: Place, woods: (Sprite | undefined)[], w: number): void {
+  const t = newPt();
+  const f = newPt();
+  const cams: CamPair = { tall: { ...DUNGEON_TOKENS.cam.tall }, wide: { ...DUNGEON_TOKENS.cam.wide } };
+  const open: Tile[] = [];
+  for (let r = 0; r < p.d; r++) for (let c = 0; c < p.w; c++) if (walkable(p, c, r)) open.push({ c, r });
+  const n = CLEAR_NEAR;
+  for (const [W, H] of CLEAR_BOXES) {
+    const v = newView();
+    viewOf(v, W, H, cams);
+    for (const you of open)
+      for (const at of open) {
+        const dc = at.c - you.c;
+        const dr = at.r - you.r;
+        if (dc * dc + dr * dr > n * n || (dc === 0 && dr === 0)) continue;
+        // (A tree that can cover it stands between the camera's cut and the tile, and no further across than a tree's width past them.)
+        for (let r = Math.ceil(you.r - CUT_BACK) - 1; r < at.r + 1; r++)
+          for (let c = Math.min(you.c, at.c) - 2; c <= Math.max(you.c, at.c) + 2; c++) {
+            const i = (r + OY) * w + c + OX;
+            let s = woods[i];
+            for (let pic = s && LOWER.get(s.pic as Pic); s && pic && covers(v, s, you, at, t, f); pic = LOWER.get(s.pic as Pic)) {
+              const { x, y } = (s as ReturnType<typeof treeAt>).tile;
+              s = woods[i] = treeAt(x, y, s.x, s.y, pic);
+            }
+          }
+      }
+  }
+}
 
 /**
  * The maze as a world: the ground's kinds (0 the forest's floor, 1 the path, 2 the goal, 3 ice), the snowbanks and fences standing on the
@@ -139,9 +266,13 @@ export function worldOf(p: Place, trees = true): WorldData {
   const d = p.d + 2 * OY;
   const kind = new Uint8Array(w * d);
   const sprites: Sprite[] = [];
-  // (Where the big tree past the goal stands.)
+  /** The forest's tree (or drift, or cane) on each of the world's tiles, by the world's row and column. */
+  const woods: (Sprite | undefined)[] = new Array(w * d);
+  // (Where the big tree past the goal stands. A goal at a building's door has the building in its place (Santa's workshop), and a place
+  // with no goal, the maze before its last stretch opens, has neither.)
+  const bigTree = p.goal.length > 0 && !p.workshop;
   const gx = p.goal.reduce((s, t) => s + t.c, 0) / Math.max(1, p.goal.length);
-  const gy = Math.max(...p.goal.map((t) => t.r));
+  const gy = bigTree ? Math.max(...p.goal.map((t) => t.r)) : -9;
   for (let r = -OY; r < p.d + OY; r++)
     for (let c = -OX; c < p.w + OX; c++) {
       const i = (r + OY) * w + (c + OX);
@@ -162,16 +293,20 @@ export function worldOf(p: Place, trees = true): WorldData {
       const ahead = pathAhead(p, c, r, 4);
       // (A snow drift, or now and then a candy cane, right in front of a path.)
       if (ahead === 1) {
-        sprites.push(h > 0.85 ? sprite(x, y, ART.cane, true) : { ...sprite(x, y + 0.2, ART.snowbank, true), w: 1.1, h: 0.4 });
+        woods[i] = treeAt(x, y, x, y, h > 0.85 ? ART.cane : ART.snowbank);
         continue;
       }
       // (A tree beside a path keeps to its tile, so it never leans over the path; deeper in, the rows are staggered.)
       const near = ahead <= 4 || pathNear(p, c, r, 1) === 1;
       const jx = x + (hash(r, c) - 0.5) * (near ? 0.1 : 0.4);
       const jy = y + (h - 0.5) * (near ? 0.1 : 0.35);
-      sprites.push(sprite(jx, jy, treeOf(ahead, h), true));
+      woods[i] = treeAt(x, y, jx, jy, treeOf(ahead, h));
     }
-  sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
+  if (trees) clearNear(p, woods, w);
+  for (const t of woods) if (t) sprites.push(t);
+  if (bigTree) sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
+  // (Santa's workshop: one picture standing on its tiles' middle, a little bigger than its pixels so it reads past the fog's start.)
+  if (p.workshop) sprites.push({ ...sprite(p.workshop.c + OX, p.workshop.r + OY + 0.3, ART.workshop, false), w: WORKSHOP_W, h: (WORKSHOP_W * ART.workshop.h) / ART.workshop.w });
   // (Nearest the camera first: it always looks north, so a tree behind a nearer one fails the depth test before it's shaded.)
   sprites.sort((a, b) => a.y - b.y);
   return {
@@ -194,18 +329,6 @@ export function worldOf(p: Place, trees = true): WorldData {
     chunk: 8,
     fillColor: 0x808080,
   };
-}
-
-/** The tree (a sprite marked `cut`) standing on each of the world's tiles, by the world's row and column, for `TokenWorld.frame`. */
-export function treesOf(world: WorldData): (Sprite | undefined)[] {
-  const { w, d } = world.ground;
-  const out: (Sprite | undefined)[] = new Array(w * d);
-  for (const s of world.sprites) {
-    const c = Math.round(s.x);
-    const r = Math.round(s.y);
-    if (s.cut && c >= 0 && r >= 0 && c < w && r < d) out[r * w + c] = s;
-  }
-  return out;
 }
 
 /** How far inside its rectangle a solid middle's picture starts (texels). */
@@ -253,13 +376,21 @@ export interface Scene {
   sight: readonly Tile[];
   /** One slot a minion, in the maze's order (`show` false: beaten, not drawn). */
   /**
-   * `spot`: ms since it saw you while it still stands there (-1: not now); `left`: it looks or walks west.
+   * `spot`: ms since it saw you while it still stands there (-1: not now); `left`: it looks or walks west; `act`: a row of its own it
+   * plays (the boss's "draw" or "speak": `MinionSheet.acts`), or "" for none.
    */
-  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean; spot: number; left: boolean }[];
+  minions: readonly { x: number; y: number; walking: boolean; bang: boolean; show: boolean; spot: number; left: boolean; act: string }[];
+  /**
+   * The snow drawn into the boss's two hands (his arrival): how much of the two streams shows (0: none drawn) and their size (1: the
+   * settings' `arrival.swirl` of the screen's shorter side).
+   */
+  swirl: { a: number; k: number };
   /** One slot a present, the golden one last (`show` false: opened). */
   presents: readonly { show: boolean }[];
   /** One slot a piece to pick up, in the maze's order (`show` false: picked up). */
   pickups: readonly { show: boolean }[];
+  /** The wall of ice (`Place.wall`): drawn while it stands (`show`), on its tile, as a figure, so a broken one goes. */
+  wall: { show: boolean };
 }
 
 /**
@@ -295,10 +426,18 @@ const PICK_TURN_MS = 2400;
 export const GLOW = { half: 0.46, fill: 0xffb81c, fillA: 0.5, pulseA: 0.12, edgeW: 0.16, edge: 0xfff3b0, edgeA: 0.95 } as const;
 
 /** Trees more than this many tiles behind the camera's focus are left out (`draw`): the two rows beside you stay. */
-const CUT_BACK = 2.4;
-/** How far the camera eases from you to frame a token's glowing tiles (tiles): sideways, and back down the path. */
-const FRAME_X = 4;
-const FRAME_BACK = 5;
+export const CUT_BACK = 2.4;
+
+/**
+ * The camera for a W × H box (Eric, Dec 19: "you're always like centered ... even when you move one tile, the screen moves one tile"):
+ * the maze's camera numbers (settings `DUNGEON_TOKENS.cam`), facing north, the picture moved up or down so its focus, your pawn, stands
+ * `DUNGEON_TOKENS.youAt` of the way down the box, in the middle across, in every box. Worked out as the box changes, never a frame.
+ */
+export function viewOf(v: View, W: number, H: number, cams: CamPair): void {
+  setView(v, W, H, 0, 1, 0, 0, cams, 0);
+  setView(v, W, H, 0, 1, DUNGEON_TOKENS.youAt * H - v.fy, 0, cams, 0);
+  setHeading(v, 0);
+}
 
 /** The sky: a winter mist, from the top of the box down to the horizon (sky.ts `SKY_STOPS`), that the forest fades into with distance. */
 const MIST = [0x93a9be, 0xa9bccd, 0xbfcedb, 0xd2dde7, 0xdfe7ef];
@@ -309,7 +448,6 @@ export class TokenWorld {
   private DPR = 1;
   private readonly view = newView();
   private readonly cams: CamPair = { tall: { ...DUNGEON_TOKENS.cam.tall }, wide: { ...DUNGEON_TOKENS.cam.wide } };
-  private readonly at = newPt();
   private readonly lensSet: LensSet = { W: 0, H: 0, F: 1, cx: 0, cy: 0, h: 1, back: 0, pitch: 0, heading: 0, x: 0, y: 0, near: 0.5, far: 200, curve: 0, curveX: 0, upright: true };
   private readonly fig: FigureDraw;
   private readonly bangLabel: LabelDraw;
@@ -338,20 +476,45 @@ export class TokenWorld {
     private readonly sheets: readonly { s: MinionSheet; img: HTMLImageElement }[],
     private readonly art: HTMLCanvasElement,
     mod: typeof import("../world/engine.ts"),
-    /** The tree standing on each of the world's tiles (`treesOf`), for `frame`'s check of what a tree hides. */
-    private readonly trees: readonly (Sprite | undefined)[],
     /** The forest as drawn: every piece of every tree (`drawnOf`), for `fill`. */
     private readonly forest: readonly Sprite[],
     /** The pieces to pick up's page (`paintPickups`). */
     private readonly picks: HTMLCanvasElement,
+    /** The snow drawn into the boss's hands (santa-swirl.png), in a place that holds him; null: none. */
+    swirl: HTMLImageElement | null,
   ) {
     this.fig = mod.newFigure();
+    this.bossAt = place.minions.findIndex((m) => m.boss);
+    // (The two streams, one a hand, made once: a frame only moves and sizes them.)
+    this.streams = swirl && this.bossAt >= 0 && this.sheets[this.bossAt]!.s.hands ? [mod.newLabel(swirl), mod.newLabel(swirl)] : null;
     this.bang = paintBang(1);
     this.bangLabel = Object.assign(mod.newLabel(this.bang), { w: 30, h: 30, ax: 0.5, ay: 1 });
     // (The view ends in fog a few tiles from you, whatever the box: the camera is locked close. The forest fades into the sky's color at
     // its height on the screen, so the sky is a winter mist, pale at the horizon.)
     engine.setLight({ sky: MIST, stops: SKY_STOPS, tint: 0xffffff, tintA: 0, glow: 0, fogNear: DUNGEON_TOKENS.fogNear, fogFar: DUNGEON_TOKENS.fogFar, fogWide: 1, haze: TOWN_FEEL.hazeNear });
-    engine.setSnow(500, 0xf4f8fc, 0);
+    // (The snowfall. A place with its last stretch has the blizzard's flakes, of which the calm's share shows until it blows: `storm`.)
+    const s = DUNGEON_TOKENS.storm;
+    this.stormy = !!place.maze.last && place.d === place.full;
+    engine.setSnow(this.stormy ? s.flakes : s.calm, 0xf4f8fc, 0);
+    if (this.stormy) engine.snowShow(s.calm / s.flakes);
+  }
+  /** The boss's slot among the minions (-1: none here), and the two streams of snow drawn into his hands (null: none). */
+  private readonly bossAt: number;
+  private readonly streams: readonly [LabelDraw, LabelDraw] | null;
+  /** This place has its last stretch, so the blizzard can blow here. */
+  private readonly stormy: boolean;
+  private blow = 0;
+  /**
+   * The blizzard blowing `a` hard (0 to 1; rules.ts `stormAt`): more of the flakes show, and the fog is drawn in round your pawn by
+   * `a`'s square. Three numbers written when `a` changes (the screen calls it as you step onto a tile); nothing is made.
+   */
+  storm(a: number): void {
+    if (!this.stormy || a === this.blow) return;
+    this.blow = a;
+    const s = DUNGEON_TOKENS.storm;
+    const t = DUNGEON_TOKENS;
+    this.engine.snowShow((s.calm + (s.flakes - s.calm) * a) / s.flakes);
+    this.engine.setFog(t.fogNear + (s.fogNear - t.fogNear) * a * a, t.fogFar + (s.fogFar - t.fogFar) * a * a, 1);
   }
 
   /**
@@ -362,18 +525,20 @@ export class TokenWorld {
     const mod = await import("../world/engine.ts");
     const byUrl = new Map<string, HTMLImageElement>();
     const sheets = p.minions.map((m) => {
-      const s = (m.sheet && MINION_SHEETS[m.sheet]) || ELF;
+      const s = (m.sheet && ((m.boss && BOSS_SHEETS[m.sheet]) || MINION_SHEETS[m.sheet])) || ELF;
       let img = byUrl.get(s.url);
       if (!img) byUrl.set(s.url, (img = Object.assign(new Image(), { src: s.url })));
       return { s, img };
     });
+    // (The snow drawn into the boss's hands: loaded with his sheet, only in a place that holds him.)
+    const swirl = bossIn(p) ? Object.assign(new Image(), { src: SWIRL.url }) : null;
     const art = paintArt();
     const pages = [{ img: art, w: ART_W, h: ART_H }];
     const world = worldOf(p, trees);
     const drawn = drawnOf(world, art);
     const engine = new mod.Engine(canvas, drawn, pages);
-    const [, picks] = await Promise.all([engine.load(pages), paintPickups(), ...[...byUrl.values()].map((i) => i.decode().catch(() => undefined))]);
-    return new TokenWorld(engine, canvas, p, sheets, art, mod, treesOf(world), drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement);
+    const [, picks] = await Promise.all([engine.load(pages), paintPickups(), ...[...byUrl.values(), ...(swirl ? [swirl] : [])].map((i) => i.decode().catch(() => undefined))]);
+    return new TokenWorld(engine, canvas, p, sheets, art, mod, drawn.sprites.filter((s) => s.cut), picks as HTMLCanvasElement, swirl?.naturalWidth ? swirl : null);
   }
 
   resize(W: number, H: number, DPR: number): void {
@@ -386,13 +551,12 @@ export class TokenWorld {
     this.H = H;
     this.DPR = DPR;
     this.engine.resize(W, H, DPR);
+    viewOf(this.view, W, H, this.cams);
   }
 
-  /** The camera on (x, y) in tiles: the maze's camera numbers (settings `DUNGEON_TOKENS.cam`), facing north. */
+  /** The camera on (x, y) in tiles (`viewOf`, set as the box changes). */
   private aim(x: number, y: number): void {
     const v = this.view;
-    setView(v, this.W, this.H, 0, 1, 0, 0, this.cams, 0);
-    setHeading(v, 0);
     const s = this.lensSet;
     s.W = this.W;
     s.H = this.H;
@@ -409,61 +573,6 @@ export class TokenWorld {
     setLens(this.engine.lens, s);
 
     this.engine.skyline = v.hy;
-  }
-
-  /**
-   * Where the camera looks while a token is picked, so its glowing tiles show with you: the spot near you (eased sideways up to
-   * `FRAME_X` tiles, or back up to `FRAME_BACK`) from which the most of `tiles` are inside the screen's safe box and not behind a tree,
-   * you always seen, the nearest to you on a tie (the camera stays locked: no zoom). Worked out once a pick, never a frame. `top` and
-   * `bottom`: CSS px at the screen's head and foot a tile must keep clear of (the line, the tray).
-   */
-  frame(you: Tile, tiles: readonly Tile[], top: number, bottom: number): { x: number; y: number } {
-    this.aim(you.c, you.r);
-    let best = { x: you.c, y: you.r, n: -1, d: Infinity };
-    for (let by = 0; by <= FRAME_BACK; by++)
-      for (let bx = -FRAME_X; bx <= FRAME_X; bx += 0.5) {
-        const x = you.c + bx;
-        const y = you.r - by;
-        if (!this.seen(you, x, y, top, bottom, 0.5)) continue;
-        let n = 0;
-        for (const t of tiles) if (this.seen(t, x, y, top, bottom, 0)) n++;
-        const d = bx * bx + by * by;
-        if (n > best.n || (n === best.n && d < best.d)) best = { x, y, n, d };
-        if (n === tiles.length && d === 0) return best;
-      }
-    return best;
-  }
-
-  /**
-   * Is tile `t` (lifted `lift` tiles: 0 its middle on the ground, 0.5 a figure's middle) on the screen inside the safe box, with the camera
-   * on (x, y), and not behind a tree the camera keeps (one standing between its focus's cut and `t`)? A tree is drawn upright at its foot's
-   * size (lens.ts `upright`), its crown narrowing to its tip; a third of a tile round the point must be clear too.
-   */
-  private seen(t: Tile, x: number, y: number, top: number, bottom: number, lift: number): boolean {
-    const v = this.view;
-    const pt = this.at;
-    if (!proj(v, t.c - x, t.r - y, 0, pt)) return false;
-    const sx = pt.x;
-    const sy = pt.y - lift * pt.k;
-    const depth = pt.depth;
-    // (A third of a tile round the point must be clear too, so the glow shows, not only its middle.)
-    const room = pt.k / 3;
-    const side = Math.min(40, this.W * 0.08);
-    if (sx < side || sx > this.W - side || sy < top || sy > this.H - bottom) return false;
-    const w = this.place.w + 2 * OX;
-    const c0 = Math.floor(Math.min(x, t.c)) - 2;
-    const c1 = Math.ceil(Math.max(x, t.c)) + 2;
-    for (let r = Math.ceil(y - CUT_BACK); r < t.r; r++)
-      for (let c = c0; c <= c1; c++) {
-        const s = c + OX >= 0 && c + OX < w ? this.trees[(r + OY) * w + c + OX] : undefined;
-        if (!s || s.y - OY < y - CUT_BACK || !proj(v, s.x - OX - x, s.y - OY - y, 0, pt) || pt.depth >= depth) continue;
-        const up = (pt.y - sy) / (pt.k * s.h);
-        if (up < 0 || up > 1) continue;
-        // (A crown's half-width that far up: art.ts `spruce`'s outline, at its widest.)
-        const half = (s.w / 2) * (0.1 + 0.9 * Math.pow(1 - up, 0.85)) * pt.k;
-        if (Math.abs(sx - pt.x) < half + room) return false;
-      }
-    return true;
   }
 
   /**
@@ -521,13 +630,17 @@ export class TokenWorld {
     // that spotted you.
     const f = this.fig;
     sc.minions.forEach((m, i) => {
-      if (!m.show) return;
+      // (One not shown is beaten, or the boss before he shows himself: of him nothing is drawn here. His "!" is the page's, over the
+      // blizzard's veil: `bossBangZ`.)
+      if (!m.show && (!m.bang || i === this.bossAt)) return;
       const { s, img } = this.sheets[i]!;
       const walk = m.walking;
       // (Its row and frame: walking, the moment it sees you (a sheet of its own), or idle.)
       const spot = !walk && m.spot >= 0 ? s.spot : null;
-      const row = walk ? 1 : spot ? 2 : 0;
-      const k = walk ? frameAt(s.walk, now, s.walkMs) : spot ? frameAt(spot, m.spot, 0) : frameAt(s.idle, now, s.idleMs);
+      // (The boss's own rows, his arms out or speaking: `MinionSheet.acts`.)
+      const act = m.act && s.acts ? s.acts[m.act] : undefined;
+      const row = act ? act.row : walk ? 1 : spot ? 2 : 0;
+      const k = act ? frameAt(act.ms, now, act.loopMs) : walk ? frameAt(s.walk, now, s.walkMs) : spot ? frameAt(spot, m.spot, 0) : frameAt(s.idle, now, s.idleMs);
       const H = heightOf(s);
       f.x = m.x + OX;
       f.y = m.y + OY;
@@ -544,9 +657,12 @@ export class TokenWorld {
       f.u1 = ((k + 1) * s.w) / sw;
       f.v0 = (row * s.h) / sh;
       f.v1 = ((row + 1) * s.h) / sh;
-      e.shadow(f.x, f.y, 0.32, 0.12, 0.25);
-      e.figure(f);
-      if (m.bang) {
+      const big = s.tall ?? 1;
+      if (m.show) {
+        e.shadow(f.x, f.y, big > 1 ? 0.3 * big : 0.32, big > 1 ? 0.1 * big : 0.12, 0.25);
+        e.figure(f);
+      }
+      if (m.bang && i !== this.bossAt) {
         const l = this.bangLabel;
         l.x = f.x;
         l.y = f.y;
@@ -576,6 +692,24 @@ export class TokenWorld {
       f.v1 = (pic.y + pic.h) / ART_H;
       e.figure(f);
     });
+    // The wall of ice while it stands (from the art's page, as a figure).
+    const wl = this.place.wall;
+    if (wl && sc.wall.show) {
+      const pic = ART.iceWall;
+      f.x = wl.c + OX;
+      f.y = wl.r + OY;
+      f.z = 0;
+      f.w = pic.w / ART_PX;
+      f.h = pic.h / ART_PX;
+      f.ax = 0.5;
+      f.ay = 1 - 0.5 / pic.h;
+      f.img = this.art;
+      f.u0 = pic.x / ART_W;
+      f.u1 = (pic.x + pic.w) / ART_W;
+      f.v0 = pic.y / ART_H;
+      f.v1 = (pic.y + pic.h) / ART_H;
+      e.figure(f);
+    }
     // The pieces to pick up, each turning slowly: squashed by the cosine of its turn, its darker side shown edge-on.
     this.place.pickups.forEach((k, i) => {
       if (!sc.pickups[i]?.show) return;
@@ -600,6 +734,33 @@ export class TokenWorld {
     });
     f.flip = false;
     this.drawYou(now, sc.you);
+    // The snow drawn into the boss's two hands: one stream a hand, the far hand's mirrored, each a label on its hand (drawn over the
+    // scene at a size on the screen, never fogged). A frame picks the stream's picture by the time and sizes it; nothing is made.
+    if (sc.swirl.a > 0 && this.streams) {
+      const { s } = this.sheets[this.bossAt]!;
+      const b = this.place.minions[this.bossAt]!;
+      const px = heightOf(s) / s.h;
+      const size = DUNGEON_TOKENS.arrival.swirl * Math.min(this.W, this.H) * sc.swirl.k;
+      const fr = Math.floor(now / SWIRL.ms) % SWIRL.frames;
+      const u = (fr % SWIRL.cols) / SWIRL.cols;
+      const v = Math.floor(fr / SWIRL.cols) / SWIRL.rows;
+      for (let i = 0; i < 2; i++) {
+        const l = this.streams[i]!;
+        const hand = s.hands![i]!;
+        l.x = b.c + OX + (hand[0] - s.foot[0]) * px;
+        l.y = b.r + OY;
+        l.z = (s.foot[1] - hand[1]) * px;
+        l.w = l.h = size;
+        l.ax = l.ay = 0.5;
+        l.alpha = sc.swirl.a;
+        // (The far hand's stream winds the other way.)
+        l.u0 = i ? u + 1 / SWIRL.cols : u;
+        l.u1 = i ? u : u + 1 / SWIRL.cols;
+        l.v0 = v;
+        l.v1 = v + 1 / SWIRL.rows;
+        e.label(l);
+      }
+    }
     e.draw(dt);
   }
 
@@ -670,7 +831,7 @@ export class TokenWorld {
     f.flip = this.facing < 0;
     this.shade(1, sq, f.z, true);
     e.figure(f);
-    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z });
+    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: NO_ENDS });
     // (An item that plays in the town: its loop's frame, a patch over the still in the same place.)
     const patch = art?.loop ? fy!.loop(now) : null;
     if (art && patch && up(patch)) {
@@ -710,8 +871,24 @@ export class TokenWorld {
     return { c: Math.round(this.gp.x) - OX, r: Math.round(this.gp.y) - OY };
   }
   /** Where tile (c, r)'s middle is on the screen (CSS px), or null: behind the camera. */
-  screenOf(c: number, r: number): { x: number; y: number } | null {
-    return this.engine.project(c + OX, r + OY, 0, this.pt) ? { x: this.pt.x, y: this.pt.y } : null;
+  screenOf(c: number, r: number, z = 0): { x: number; y: number } | null {
+    return this.engine.project(c + OX, r + OY, z, this.pt) ? { x: this.pt.x, y: this.pt.y } : null;
+  }
+  /** How tall the boss stands, his foot to the top of his hat (tiles); 0: no boss here. */
+  get bossTall(): number {
+    const s = this.bossAt >= 0 ? this.sheets[this.bossAt]!.s : null;
+    return s ? (heightOf(s) * (s.foot[1] - s.top)) / s.h : 0;
+  }
+  /**
+   * How high over his tile the boss's "!" stands (tiles), where a minion's is drawn over it. His is an element of the page, over the
+   * blizzard's veil, which washed a drawn one out to near white (the director's second browser check, Dec 19); 0: no boss here.
+   */
+  get bossBangZ(): number {
+    return this.bossAt >= 0 ? heightOf(this.sheets[this.bossAt]!.s) * 0.92 : 0;
+  }
+  /** (Tests) Whether the two streams of snow could be drawn here: the boss's picture of them loaded. */
+  get hasStreams(): boolean {
+    return !!this.streams;
   }
 
   dispose(): void {

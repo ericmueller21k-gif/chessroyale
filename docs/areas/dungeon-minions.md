@@ -7,8 +7,10 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
 
 ## How it works today
 
-- **A minion is a boss with no powers.** Four entries on the boss roster (`packages/core/src/boss.ts`) carry `minion: true` and
-  `powers: null`: `gingerbread-man`, `little-snowman`, `little-reindeer`, and the mini boss `abominable-snowman`.
+- **A minion is a boss with no powers.** Three entries on the boss roster (`packages/core/src/boss.ts`) carry `minion: true` and
+  `powers: null`: `gingerbread-man`, `little-snowman` and `little-reindeer`. The mini boss `abominable-snowman` was one until Dec 21:
+  with his powers he's his dungeon's own boss (`dungeon`), as Santa is ([snowman-quest.md](snowman-quest.md)). His art, lines and kit
+  are still in this folder's form (`dungeon/holiday/abominable-snowman*.ts`).
 - **Met only by id.** `isPlayable` needs powers, so a minion is in no menu, no random pick, no tower deal, no guest list, no unlock,
   no token drop and no dice face. `chooseBoss(roll, id)` gives a minion when its id is asked for (`isMinion`), and only then.
 - **Its match is a solo boss battle.** The caller starts a battle with the minion's id as `bossId` and its strength as
@@ -19,7 +21,7 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
   a square). The gingerbread man runs in and tags the king, the little snowman pops up and throws snowballs from a square off, the
   little reindeer trots in and charges. One small hit effect each on the king's square (`snowHit`, `crumbHit`, `hoofHit`), three
   `kingAttack` lines each, and their ids on `KING_ATTACKERS`, so the server waits for the attack at a minion's mate. Silent for now.
-  The abominable snowman needs the same when his kit joins the roster: the tests ask it of every boss with a kit.
+  The abominable snowman has his (Dec 21): ten big snowballs, each bursting on the king's square with his own `bigSnowHit`.
 - **Not on the select screen**, so it has no tile framing or tint.
 - **A test link meets one.** On an admin's Boss alone, `?boss=<its id>` asks for a minion (`chosenBoss`, `screens/Home.tsx`; the
   other test switches' gate). No player's link and no menu does. The browser checks use it to stand each minion beside the board.
@@ -40,8 +42,9 @@ changed from it: [2026-12-18-dungeon-minions.md](../decisions/2026-12-18-dungeon
 - `scripts/bake-dungeon-minions.ts` (`npx tsx`): bakes each minion's `idle`, `walk` and `spot` into `minions/<id>.png` (under 3 KB
   each) and `minions/sheets.ts` (sizes, each frame's time, a hash of the frames). Run it again after a change to a minion's drawing.
 - **In the maze** (`docs/areas/dungeon-tokens.md`): Jingle and Holly are gingerbread men, Tinsel a little snowman, Sprout a little
-  reindeer. Each stands, sees you and walks up as its own figure, and its fight is a match against its own kind.
-- The abominable snowman's map figure is its own work (PR #1504); he has no battle kit, so a match shows his icon.
+  reindeer, and the pair fought on two boards, Cocoa and Nutmeg, a little snowman and a little reindeer. Each stands, sees you and walks up as its own figure, and its fight is a match against its own kind.
+- The abominable snowman's map figure is its own work (PR #1504); his battle kit (#1517, wired Dec 21: `abominable-snowman-kit.ts`,
+  spread into `BOSS_KITS`) draws him in his match.
 
 ## What a frame costs
 

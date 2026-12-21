@@ -10,6 +10,7 @@
  * - The pictures: the build's baked pages (manifest.ts), the same files the old renderer loads. A picture is found by its name.
  */
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
+import { TRAIL_LINES, TRAIL_POLE, TRAIL_SWAG } from "./candy-trail.ts";
 import { faceLight, flatFace, geomOf, wallShade, worldNormal } from "./box-geom.ts";
 import { TOWN_D, TOWN_W, WRAP } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -331,10 +332,37 @@ function propSprites(art: TownArt, pics: TownPics, gaps: TownWorldGaps): Sprite[
   return out;
 }
 
+/**
+ * (Dec 20) The candy-cane trail to the west gate while the Holiday Dungeon is open (candy-trail.ts): a pole at each point of each line,
+ * as a sprite on its foot, and between each two a string of lights, a picture standing upright from one pole's foot to the next's (an
+ * open block of one extra, seen from both sides and with no walls: never solid, never tapped, left out on the near side as a wall is).
+ */
+export function trailWorld(pics: TownPics, gaps: TownWorldGaps): { sprites: Sprite[]; blocks: Block[] } {
+  const px = TOWN_FEEL.housePxPerSquare;
+  const pole = pics.pic(`${TRAIL_POLE.id}#0`);
+  const swag = pics.pic(`${TRAIL_SWAG.id}#0`);
+  for (const [name, pic] of [[`${TRAIL_POLE.id}#0`, pole], [`${TRAIL_SWAG.id}#0`, swag]] as const) if (!pic) gaps.pictures.push(name);
+  if (!pole || !swag) return { sprites: [], blocks: [] };
+  const ch = TRAIL_POLE;
+  const frames = framesOf(pics, TRAIL_SWAG.id);
+  const sprites: Sprite[] = [];
+  const blocks: Block[] = [];
+  TRAIL_LINES.forEach((line, li) =>
+    line.forEach((p, k) => {
+      sprites.push({ x: p[0], y: p[1], w: ch.w / px, h: ch.h / px, ax: ch.foot[0] / ch.w, ay: ch.foot[1] / ch.h, pic: pole, cut: true, px });
+      const q = line[k + 1];
+      if (q) blocks.push({ id: `trail:${li}:${k}`, foot: [p, q], height: 0, walls: [null, null], roof: [], extras: [{ pic: swag, from: p, to: q, h: TRAIL_SWAG.h / px, px, ...(frames ? { frames } : {}) }], fill: false });
+    }),
+  );
+  return { sprites, blocks };
+}
+
 export interface TownWorld {
   world: WorldData;
   art: TownArt;
   gaps: TownWorldGaps;
+  /** (Dec 20) The candy trail as the world has it (`trailWorld`): where each pole stands, and how many strings hang between them. */
+  trail: { poles: P2[]; strings: number };
 }
 
 /** The town as a world: its ground, its boxes as blocks, its props as sprites. */
@@ -344,7 +372,12 @@ export function townWorld(pics: TownPics, art: TownArt = makeTownArt(), tone: To
   // (A boss's home keeps all its own lights: `litWindows`.)
   const homes = new Set(made.filter((_, i) => art.boxes[i]!.kind === "home").map((b) => b.id));
   const blocks = litWindows(made, TOWN_FEEL.litWindows, (b) => homes.has(b.id));
-  return { world: { ground: townGround(), blocks, sprites: propSprites(art, pics, gaps), chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps };
+  const sprites = propSprites(art, pics, gaps);
+  // (The trail's strings after every box's block, so a box's block keeps its box's index: engine3d.ts reads them side by side.)
+  const trail = art.dress ? trailWorld(pics, gaps) : { sprites: [], blocks: [] };
+  blocks.push(...trail.blocks);
+  sprites.push(...trail.sprites);
+  return { world: { ground: townGround(), blocks, sprites, chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps, trail: { poles: trail.sprites.map((t) => [t.x, t.y] as const), strings: trail.blocks.length } };
 }
 
 // ---- Loading the pages.

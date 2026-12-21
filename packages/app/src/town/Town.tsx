@@ -42,9 +42,11 @@ import { UserIcon } from "../components/PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { openProfile } from "../profile-nav.ts";
 import { account, askForfeitFirst, onAccountChange, playerName } from "../account.ts";
-import { TOWN_ASKED, testParams, testSwitchesAllowed } from "../test-switches.ts";
+import { TOWN_ASKED, dungeonAsked, testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
 import { snowOn } from "./snow.ts";
+import { daysLeftLine, dungeonDaysLeft, gateDress, type GateDress } from "./dungeon-gate.ts";
+import { ClockIcon } from "../components/QuestsOverlay.tsx";
 import { keepSpot, readSpot, spotKey, takeGoTo } from "./spot.ts";
 import { play, warmSounds } from "../sound.ts";
 import { preloadMusic, roomMusic, roomMusicLoad, splashDone, splashMusic, townMusic } from "../music.ts";
@@ -76,10 +78,10 @@ import { Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, type Town3D } from "./engine3d.ts";
+import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
 import type { Engine } from "../world/engine.ts";
 import type { GlPen } from "../world/pen.ts";
 import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
@@ -95,7 +97,7 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
-import { hasLeft, newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
+import { hasLeft, newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, DUNGEON_PLACE, onDungeonGate, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
 import { afterFail, lossWatch } from "./gl-fail.ts";
 import { guestLimitMs, watchAway, watchGuest } from "./here-net.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -107,6 +109,8 @@ import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
+import type { ClerkSay } from "./shops/tower-scene.ts";
+import { clerkClimbLines, type ClimbEnd } from "../characters/tower-clerk-climb.ts";
 import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, whileShown } from "./shops/tower-floor.ts";
 import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
@@ -137,7 +141,8 @@ const CHIP_LOOK = { r: 23, ring: 3, blur: 6, shadowY: 2, tip: 41, base: 30, half
  * people), and its confirm.
  */
 export interface Card {
-  kind: "boss" | "home" | "coliseum" | "table" | "person" | "shop";
+  /** (`dungeon`, Dec 18: the west gate's card while the Holiday Dungeon is open, dungeon-gate.ts.) */
+  kind: "boss" | "home" | "coliseum" | "table" | "person" | "shop" | "dungeon";
   i: number;
   confirm: boolean;
   /** A table where two others are playing: its card offers to watch their game (Eric, Oct 27), not a seat. */
@@ -219,6 +224,7 @@ export function TownScreen({
   onWatchGame,
   searching = false,
   onColosseum,
+  onDungeon,
   seat = null,
   stand = null,
   framed = false,
@@ -267,6 +273,11 @@ export function TownScreen({
   /** The 1 v 1 search from a table is up over the town: it holds the away clock (as a challenge does) and keeps the keys from the town. */
   searching?: boolean;
   onColosseum?: () => void;
+  /**
+   * (Dec 18) The Holiday Dungeon's card's Enter (the west gate, while the dungeon is open): into the dungeon, with where you stand now
+   * (its Back puts you back there). None: Enter is greyed, "Coming soon".
+   */
+  onDungeon?: (stand: Stand | null) => void;
   seat?: string | null;
   /** Back from a boss's challenge: where you stood as you challenged it (you start there, facing the same way). */
   stand?: Stand | null;
@@ -289,6 +300,11 @@ export function TownScreen({
   // (The town's zoom step, 0 the closest: − greys at the last step and + at the first.)
   const [zoomStep, setZoomStep] = useState<number>(TOWN_FEEL.streetStartZoomedOut ? TOWN_FEEL.streetZoomStart + 1 : TOWN_FEEL.streetZoomStart);
   const [card, setCard] = useState<Card | null>(null);
+  /**
+   * (Dec 18) The west gate's dress this visit: the holidays' while the Holiday Dungeon is open (dungeon-gate.ts), decided once as the town
+   * opens. Open for admins and the test switches whatever the date (Dec 19), as the dungeon's page is (App's `dungeonAllowed`).
+   */
+  const [dress] = useState(() => gateDress(dungeonAsked(), new Date(), HOLIDAY_DUNGEON, testSwitchesAllowed()));
   // Inside a shop (Nov 2, round 1; shops/ShopRoom.tsx, loaded when you go in): the room, and its zoom (− / + switch Close and the
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each
@@ -428,6 +444,8 @@ export function TownScreen({
   // ---- The Battle Tower (PR 11b, Eric, Nov 19): the clerk's card, the elevator, the floor room (its script: shops/tower-floor.ts).
   /** The floor room's script (the scene draws it, the town walks you), or null: not in it. */
   const floorS = useRef<FloorScript | null>(null);
+  /** The clerk's lines as a climb ends (Dec 20): set as you come back from its last floor, said once the lobby shows (`shopReady`). */
+  const clerkS = useRef<ClerkSay | null>(null);
   /** Your best floor (solo) as last read: the lobby's board. */
   const towerBest = useRef<number | null>(null);
   /** A floor's start answered with a question (its bosses resting, under way elsewhere, a run that can't be played). */
@@ -886,15 +904,24 @@ export function TownScreen({
     if (a.kind === "error") setNote(a.message);
     else if (a.kind !== "entry") setTowerAsk(a);
   };
-  /** Back from a floor's match: its result sent (once), then into the floor room on your mark (won: the elevator open), or the lobby. */
+  /**
+   * Back from a floor's match: its result sent (once), then into the floor room on your mark (won, or a life spent: the elevator open), or
+   * the lobby (a free leave, a result not sent). The climb over (Dec 20, Eric: "don't even make it have to walk down. It can just be that
+   * you appear right in front of the clerk guy"): the lobby on the square facing his counter, his card closed, and his two lines about the
+   * climb as it shows (characters/tower-clerk-climb.ts, the lobby's scene tower-scene.ts).
+   */
   const towerBack = async (b: TowerBack) => {
     doorBusy.current = true;
     opening.current = { home: "tower", challenge: false };
     roomBar.current?.say("result");
     // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; Nov 28: always, roomMusicOn.)
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
-    const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
-    const { lobby, floor } = back;
+    const back: TowerBackTo = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out", lives: 0 };
+    const { floor } = back;
+    // (The climb is over: the lobby, by the clerk, never the floor room with its elevator shut.)
+    const ended = !back.lobby && back.mode === "out";
+    const lobby = back.lobby || ended;
+    clerkS.current = ended && back.climb ? { lines: clerkClimbLines(back.climb), t0: null } : null;
     const line = lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`;
     roomBar.current?.say("room", line);
     // (The room loading from now, as the server's asked: `enterRoom` takes the same load up.)
@@ -904,7 +931,7 @@ export function TownScreen({
     const pending = lobby ? undefined : await towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
     floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
     // (The lobby: in from the elevator. The floor room: on your mark.)
-    const shown = await enterRoom("tower", lobby ? "front" : "top", lobby ? { by: "straight", line, arrived: "top" } : { by: "straight", line, floor, at: FLOOR_YOU.sq });
+    const shown = await enterRoom("tower", lobby ? "front" : "top", ended ? { by: "straight", line, atKeeper: true } : lobby ? { by: "straight", line, arrived: "top" } : { by: "straight", line, floor, at: FLOOR_YOU.sq });
     // (The room didn't load: you're on the street, in no floor room.)
     if (!shown) floorS.current = null;
     // (A result that didn't reach the server is said wherever you land: in the room, or on the street after all.)
@@ -930,32 +957,41 @@ export function TownScreen({
    * A solo floor's (or a party copy's played alone) result sent: into the floor room, the elevator open while the climb goes on (a win, or
    * a life spent: Nov 20), shut once it's over; the lobby after a free leave.
    */
-  const towerBackSolo = async (play: FloorPlay): Promise<{ lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number }> => {
+  const towerBackSolo = async (play: FloorPlay): Promise<TowerBackTo> => {
     const end = await play.settle();
     // (The lobby's sign is the SOLO best: a squad climb's result carries the squad best, which never goes there. The review of #1242, finding 2.)
     if (end.best && !end.squad) towerBest.current = end.best;
     const lobby = !!end.error || (end.outcome === "left" && !!end.free);
-    return { lobby, error: end.error ?? null, floor: play.floor, mode: end.status === "open" ? "won" : "out", lives: end.lives };
+    // (The climb over: what the clerk says of it. A new best against the solo best the floor began with; a squad climb's never.)
+    const climb: ClimbEnd | undefined = end.status === "open" ? undefined : { floor: play.floor, newBest: !end.squad && end.best > play.best, top: end.status === "top" };
+    return { lobby, error: end.error ?? null, floor: play.floor, mode: end.status === "open" ? "won" : "out", lives: end.lives, ...(climb ? { climb } : {}) };
   };
   /**
    * A party floor's match over (its room writes every copy: Nov 20): your copy read until it's written (a few seconds at most), then the
    * floor room on your mark, won (your party's START is the way up) or out; back in your party, whose plan is read again.
    */
-  const towerBackParty = async (f: TowerStripInfo & { won?: boolean }): Promise<{ lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number }> => {
+  const towerBackParty = async (f: TowerStripInfo & { won?: boolean }): Promise<TowerBackTo> => {
     void rejoinTowerParty();
+    // (The climb over, as the clerk sums it up (Dec 20): the top, played through floor 99.)
+    const climbOf = (newBest: boolean): ClimbEnd => ({ floor: f.floor, newBest, top: f.floor >= BATTLE_TOWER.floors });
     // (A friend's solo climb, nothing of yours on it (Dec 4): the floor room as the party's result leaves it, the climb on or over.)
     if (f.mine === "none") {
       const lives = f.won ? livesOf(f.lives) : livesOf(f.lives) - 1;
-      return { lobby: false, error: null, floor: f.floor, mode: lives >= 0 && f.floor < BATTLE_TOWER.floors ? "won" : "out", lives: Math.max(0, lives) };
+      const on = lives >= 0 && f.floor < BATTLE_TOWER.floors;
+      return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: Math.max(0, lives), ...(on ? {} : { climb: climbOf(false) }) };
     }
     for (let tries = 0; tries < 12; tries++) {
       const a = await towerApi.state();
       if (a.ok) {
+        const had = towerBest.current;
         towerBest.current = a.body.best.solo;
         // (Your party copy, or your solo climb the party played as its host: Dec 4.)
         const copy = a.body.runs[f.mine === "solo" ? "solo" : "party"];
         // (Your copy on past the floor: won, or a life spent (Nov 20); none open: the climb is over.)
-        if (!copy?.fight?.lobby) return { lobby: false, error: null, floor: f.floor, mode: copy && copy.floor > f.floor ? "won" : "out", lives: copy ? copy.lives : 0 };
+        if (!copy?.fight?.lobby) {
+          const on = !!copy && copy.floor > f.floor;
+          return { lobby: false, error: null, floor: f.floor, mode: on ? "won" : "out", lives: copy ? copy.lives : 0, ...(on ? {} : { climb: climbOf(had !== null && a.body.best.solo > had) }) };
+        }
       }
       await later(1000);
     }
@@ -1010,6 +1046,9 @@ export function TownScreen({
     // (Inside a return point: where the next town load starts you, spot.ts. Any other building keeps none: the plaza, Eric, Dec 9.)
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
+    // (Back from a climb's last floor, in front of the clerk: he starts on his lines as the lobby shows, Dec 20.)
+    const clerk = clerkS.current;
+    if (clerk && clerk.t0 === null && at?.room.def.home === "tower" && !at.room.def.part) clerk.t0 = performance.now();
     if (byDoor.current && at) {
       byDoor.current = false;
       roomMusic(roomMusicFor(at.room.def));
@@ -1126,7 +1165,7 @@ export function TownScreen({
   const host: RoomHost = {
     youAt: () => shopCtl.current?.youAt?.() ?? null,
     pass: (to) => atDoor(() => void goThrough(to))(),
-    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn },
+    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn, clerk: () => clerkS.current },
     hidden: { client: hiddenClient, people: () => livePeople.current, keep: (sc) => void (recluse.current = sc) },
   };
   // (Tests) The tower's floor room now: its floor, mode and bosses, and how far into its walk-in (ms). Gone as the town goes (Nov 27: set
@@ -1215,7 +1254,10 @@ export function TownScreen({
     // (Or a "take me there", Dec 17: the Item Forger's "Go there", to the town shop. The town opens on the street and you walk in at the
     // shop's door once it's drawn, as its card's "Go in" does: a kept spot doesn't open meanwhile.)
     const goShop = !(tower || seat || stand || back) && takeGoTo() === "shop";
-    const spotIn = tower || seat || stand || back || goShop ? null : readSpot(spotKeyNow(), canStartIn);
+    // (`?clerkend=22`, admins testing, Dec 20: the town opens in the tower's lobby, the clerk summing up a climb that ended on floor 22.)
+    const clerkEnd = testSwitchesAllowed() ? Number(testParams().get("clerkend") ?? NaN) : NaN;
+    if (!tower && clerkEnd > 0) clerkS.current = { lines: clerkClimbLines({ floor: clerkEnd, newBest: false, top: false }), t0: null };
+    const spotIn = tower || seat || stand || back || goShop ? null : clerkEnd > 0 ? "tower" : readSpot(spotKeyNow(), canStartIn);
     const direct = !!tower || !!spotIn;
     const door = direct ? HOMES.find((h) => h.id === (spotIn ?? "tower"))?.door : undefined;
     if (direct) fadeTo(1, 0);
@@ -1245,7 +1287,7 @@ export function TownScreen({
       broken = true;
       setLoading(false);
       setBroken(why);
-    }, (a) => tableAsk.current(a), direct);
+    }, (a) => tableAsk.current(a), direct, dress);
     ctl.current = t;
     if (direct) {
       loaded = true;
@@ -1316,6 +1358,8 @@ export function TownScreen({
   // docs/decisions/2026-11-17-match-chunk-on-intent.md). Loaded only on Ranked's tap, its search over the town stood empty until they
   // were in: seconds on a busy runner (e2e town-ranked, Dec 17).
   const tableCard = card?.kind === "table";
+  /** (Dec 18) The Holiday Dungeon's card's line beside its clock: the days it has left ("42 days left"; none with no last day set). */
+  const dungeonLeft = card?.kind === "dungeon" ? daysLeftLine(dungeonDaysLeft(new Date())) : "";
   useEffect(() => {
     if (tableCard) void game.preload();
   }, [tableCard]);
@@ -1335,7 +1379,7 @@ export function TownScreen({
   // The right column's top slot (a computer's frame): where the town's tools go.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setSlot(framed ? document.getElementById(RIGHT_SLOT_TOOLS) : null), [framed]);
-  const label = card?.kind === "coliseum" ? COLISEUM_PLACE.name : card?.kind === "shop" ? "Shop" : card?.kind === "table" ? "Chess table" : person ? (bot ? botLabel(bot) : person.name) : home ? (card!.confirm ? (introOf(home.id) ? `Challenge ${home.boss}?` : "Leave the town square?") : card!.kind === "boss" ? figureName(home) : home.name) : undefined;
+  const label = card?.kind === "coliseum" ? COLISEUM_PLACE.name : card?.kind === "shop" ? "Shop" : card?.kind === "dungeon" ? HOLIDAY_DUNGEON.name : card?.kind === "table" ? "Chess table" : person ? (bot ? botLabel(bot) : person.name) : home ? (card!.confirm ? (introOf(home.id) ? `Challenge ${home.boss}?` : "Leave the town square?") : card!.kind === "boss" ? figureName(home) : home.name) : undefined;
   /** A boss with an intro: "Fight" on its confirm. You and the boss walk to its door and in (once: a challenge already going is left alone). */
   const fight = (i: number) => {
     if (flow.current !== "town" || doorBusy.current) return;
@@ -1462,7 +1506,7 @@ export function TownScreen({
           <TownChat tone={inside?.room.def.chatTone} onSignIn={onSignIn && (() => askLeave("Sign in", onSignIn))} onGoTower={(!inside && noChallenge) || (inside?.room.def.home === "tower" && !inside.room.def.part) ? goTower : undefined} />
           {/* The card: over the boss's head or the home's top, its tail pointing there (placed every frame). Dark, with a gold border
               (Eric's mockup, Oct 28); a person's is one row at one size (`town-person`). */}
-          <div class={card?.kind === "person" ? "town-card town-person" : (card?.kind === "home" && !card.confirm && home && shopOf(home.id)) || card?.kind === "shop" ? "town-card town-door" : "town-card"} ref={cardEl} role="dialog" aria-label={label} style={{ display: card ? "" : "none" }}>
+          <div class={card?.kind === "person" ? "town-card town-person" : (card?.kind === "home" && !card.confirm && home && shopOf(home.id)) || card?.kind === "shop" ? "town-card town-door" : card?.kind === "dungeon" ? "town-card town-dungeon" : "town-card"} ref={cardEl} role="dialog" aria-label={label} style={{ display: card ? "" : "none" }}>
             {/* A boss with an intro (every boss whose home has an inside, Nov 2: shops/challenge.ts): you fight it in its home, then come back here. */}
             {card && home && card.confirm && introOf(home.id) && (
               <>
@@ -1541,6 +1585,24 @@ export function TownScreen({
                 <button type="button" class="town-btn primary" onClick={() => ctl.current?.goShop((x, y) => void goIn("shop", x, y))}>
                   Go in
                 </button>
+              </>
+            )}
+            {/* The Holiday Dungeon's (Dec 18, Eric's brief: "like how the Coliseum is"; dungeon-gate.ts): its name, a clock and the days it
+                has left, and Enter: into the dungeon's maze (the app's `onDungeon`, given where the dungeon's page is allowed). Without it, Enter
+                is greyed with "Coming soon". */}
+            {card?.kind === "dungeon" && (
+              <>
+                <h2>{HOLIDAY_DUNGEON.name}</h2>
+                {dungeonLeft && (
+                  <p class="town-card-text town-dungeon-left">
+                    <ClockIcon />
+                    <span>{dungeonLeft}</span>
+                  </p>
+                )}
+                <button type="button" class="town-btn primary" disabled={!onDungeon} onClick={() => onDungeon?.(ctl.current?.standNow() ?? null)}>
+                  Enter
+                </button>
+                {!onDungeon && <div class="town-soon">Coming soon</div>}
               </>
             )}
             {/* The Colosseum's: raids with people start here (Eric's menu for them comes later); shown greyed, not hidden. */}
@@ -1656,7 +1718,7 @@ export function TownScreen({
         </div>
         {/* The street town's minimap (Nov 5): small at the top right, under the chips and cards; a tap opens it large over everything. Not
             inside a building (it's the town's). */}
-        <TownMap hidden={!!inside} faces={() => ctl.current?.mapFaces() ?? []} onHome={(id) => ctl.current?.walkHome(id)} />
+        <TownMap hidden={!!inside} faces={() => ctl.current?.mapFaces() ?? []} onHome={(id) => ctl.current?.walkHome(id)} dungeon={!!dress} />
         {/* The street town's loading screen (Nov 11): the boss's loading card's look, its bar real progress. */}
         {cardUp && (
           <div class="boss-loading town-loading" role="status" aria-live="polite">
@@ -1846,6 +1908,8 @@ function startTown(
    * The street isn't loaded (none of its pictures painted, kept or uploaded) until `wake()`, as you go out to it.
    */
   defer = false,
+  /** (Dec 18) The west gate's dress this visit (dungeon-gate.ts `gateDress`, decided once by TownScreen): its pictures, its taps and its card. */
+  gate: GateDress = null,
 ) {
   const f = TOWN_FEEL;
   /** The world's canvas (a new one if the street town's WebGL fails as it starts: a canvas keeps the first kind of context it gave). */
@@ -1939,7 +2003,7 @@ function startTown(
   const speech = town.speech;
   /** The world itself (the loader below names its share of the bar `town`). */
   const world = town;
-  const r = new Renderer(painter, town, HOMES);
+  const r = new Renderer(painter, town, HOMES, gate);
   /**
    * The world engine (Dec 6, `?engine=3d`; engine3d.ts, docs/decisions/2026-12-06-world-engine.md): once it's loaded (`loadTown`) it
    * draws the town on a canvas of its own under this one, and the old renderer draws nothing. Null: the old renderer, as ever.
@@ -2926,7 +2990,7 @@ function startTown(
       cardW = cardEl.offsetWidth;
       cardH = cardEl.offsetHeight;
     }
-    if (!(eng ?? r).anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : "home", card.i, A)) {
+    if (!(eng ?? r).anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : card.kind === "dungeon" ? "dungeon" : "home", card.i, A)) {
       cardEl.style.visibility = "hidden";
       return;
     }
@@ -3045,6 +3109,11 @@ function startTown(
       key = "shop";
       target = { kind: "square", c: door.c, r: door.r };
       c = { kind: "shop", i: 0, confirm: false };
+    } else if (hit.kind === "dungeon" || (gate && hit.kind === "square" && onDungeonGate(hit.c, hit.r))) {
+      // The Holiday Dungeon's gate while it's open (Dec 18; its picture, or its wall's squares): to the square before it, and its card.
+      key = "dungeon";
+      target = { kind: "square", ...DUNGEON_PLACE!.door };
+      c = { kind: "dungeon", i: 0, confirm: false };
     } else if (hit.kind === "table" || (hit.kind === "square" && (tableAt(hit.c, hit.r) || stoolAt(hit.c, hit.r))) || (hit.kind === "person" && hit.person.match && seated(hit.person))) {
       // A chess table (or one of its stools, or a player in a ranked game there): to its nearest free stool, to sit; and its card.
       const table = hit.kind === "table" ? hit.table : hit.kind === "person" ? seated(hit.person)! : (tableAt(hit.c, hit.r) ?? stoolAt(hit.c, hit.r))!;
@@ -3083,7 +3152,7 @@ function startTown(
     const hit = (eng ?? r).pick(x, y);
     if (hit?.kind !== "person" || !hit.person.you) return hit;
     const under = (eng ?? r).pick(x, y, true);
-    return under?.kind === "house" || under?.kind === "shop" || (under?.kind === "square" && (homeNear(under.c, under.r) || onShop(under.c, under.r))) ? under : hit;
+    return under?.kind === "house" || under?.kind === "shop" || under?.kind === "dungeon" || (under?.kind === "square" && (homeNear(under.c, under.r) || onShop(under.c, under.r))) ? under : hit;
   };
   /** Any walk of yours, a tap or the arrow keys: it stands you up, calls off a game you were walking to with a bot and a way into a shop. */
   const walkOff = () => {
@@ -3123,7 +3192,9 @@ function startTown(
         ? { kind: "coliseum", i: HOMES.length, confirm: false }
         : SHOP_PLACE && rr !== SHOP_PLACE.door.r && onShop(c, rr)
           ? { kind: "shop", i: 0, confirm: false }
-          : null;
+          : gate && onDungeonGate(c, rr)
+            ? { kind: "dungeon", i: 0, confirm: false }
+            : null;
     const key = next ? `${next.kind}:${next.i}` : "";
     if (next && key !== keysAsked && !card) setCard(next);
     keysAsked = key;
@@ -3333,9 +3404,9 @@ function startTown(
 
   // A test hook (e2e, with the test switches on: test-switches.ts): where to tap a boss, a home or the Colosseum (its gate)
   // now, in the box.
-  const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square" | "shop", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
+  const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square" | "shop" | "dungeon", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
     const out = { x: 0, y: 0 };
-    if (kind === "shop") return testSwitchesAllowed() && (eng ?? r).tapPoint("shop", 0, out) ? out : null;
+    if (kind === "shop" || kind === "dungeon") return testSwitchesAllowed() && (eng ?? r).tapPoint(kind, 0, out) ? out : null;
     if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).squareAt(id[0]!, id[1]!, out) ? out : null;
     // (Round 4: where a tap on the square reaches it, clear of whatever stands over its middle on screen.)
     if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).tapSquareAt(id[0]!, id[1]!, out) ? out : null;
@@ -3546,7 +3617,8 @@ function startTown(
         dressed: r.botArt.has(p.id) || r.riders.has(p.id),
         tag: tagged.has(i),
         // (Nov 28: how many pictures the picture service holds for them, their tags and their look: none once they've left.)
-        pics: r.picsOf(p),
+        // (On the world engine's path its own tags, Dec 21: the old renderer makes none for newcomers there.)
+        pics: r.picsOf(p) + (eng?.tagsOf(p) ?? 0),
         // (Nov 27: seated at a table (its number), and the ranked game it's in there, if any.)
         table: seated(p)?.i ?? null,
         match: p.match ?? null,
@@ -3856,7 +3928,7 @@ function startTown(
         try {
           // (An engine a room started, the town opened straight into a building: the street's world goes into it.)
           await bareMaking;
-          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line), undefined, bare);
+          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line), undefined, bare, gate);
           bare = null;
         } catch (e) {
           // (A room's engine it was given is let go with the failed start: engine3d.ts.)
@@ -4135,11 +4207,12 @@ function startTown(
       }
       r.forgetTags();
       // (The world engine's tags of whoever left let go too.)
-      eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => o.name)));
+      eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => tagWho(o))));
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags. Not while the street sleeps, `dressLater`: its
-      // load makes everyone's, under its card.)
+      // load makes everyone's, under its card. Not on the world engine's path, Dec 21: it makes its own tags, engine3d.ts, and the old
+      // renderer's are never drawn there; the pump still runs, for the chips' faces and your dressed pawn.)
       if (!dressLater) {
-        r.askTags(came);
+        if (!eng) r.askTags(came);
         pumpSoon();
       }
       for (const p of dressed) {
@@ -4332,8 +4405,9 @@ function startTown(
       const home = HOMES.find((h) => h.id === id);
       // (Eric, Nov 27: "if I click on it, it should bring me to the park": the park's middle, as a tap on it in the town walks you.)
       // (Dec 17: the shop's bag, to its door square, as a tap on its front walks you; no card here either.)
+      // (Dec 18: the Holiday Dungeon's wreath, while it's open, to the square before its gate.)
       const target: Target | null =
-        id === "park" ? { kind: "square", c: Math.round(PARK.c0 + (PARK.w - 1) / 2), r: Math.round(PARK.r1 - (PARK.d - 1) / 2) } : id === "shop" && SHOP_PLACE ? { kind: "square", ...SHOP_PLACE.door } : home ? { kind: "home", home } : null;
+        id === "park" ? { kind: "square", c: Math.round(PARK.c0 + (PARK.w - 1) / 2), r: Math.round(PARK.r1 - (PARK.d - 1) / 2) } : id === "shop" && SHOP_PLACE ? { kind: "square", ...SHOP_PLACE.door } : id === "dungeon" && gate && DUNGEON_PLACE ? { kind: "square", ...DUNGEON_PLACE.door } : home ? { kind: "home", home } : null;
       if (!target || away) return;
       const dest = destFor(town, town.you.walker, target);
       if (!dest) return;
@@ -4408,6 +4482,8 @@ type Way =
   | { by: "pass"; arrived: RoomPart; at?: { c: number; r: number }; floor?: number; quiet?: boolean }
   | { by: "challenge" }
   | { by: "straight"; line: string; arrived?: RoomPart; at?: { c: number; r: number }; floor?: number; atKeeper?: boolean };
+/** Where a floor's result takes you back (Town.tsx `towerBack`): the lobby or the floor room, and the climb as it ended (Dec 20: the clerk's lines). */
+type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; climb?: ClimbEnd };
 /** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */
 const canStartIn = (home: string): boolean => HOMES.some((h) => h.id === home) && isReturnPoint(home);
 /** Where this account's last town spot is kept on this device (a guest's own id too). */

@@ -65,16 +65,25 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     pick came within `FAIRPLAY.signals.premoveMs`, and fair play leaves only its time out of timing; any other is timed as
     before ([fairplay.md](fairplay.md)). 1 v 1 sends
     nothing new: no timing signal there, and its clock charges each move what the server measures (a premove: a round trip).
-- **Board colors** (Settings → Board, Oct 18; docs/decisions/2026-10-18-board-colors.md): Classic (the board as it always
+- **Board colors** (the locker's Boards tab since Dec 19, Settings → Board before; docs/decisions/2026-10-18-board-colors.md,
+  [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): Classic (the board as it always
   was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device (`brc.boardColors`; `boardColors()` in `prefs.ts`, never
-  sent anywhere, other players see their own). A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)) is
-  saved on your account and wins over it (`setAccountBoard`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). `<html data-board-colors>` carries it (set at start-up, `main.tsx`, and by
+  sent anywhere, other players see their own). A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)), or a
+  crate board (Dec 19: Santa's Board, core `CRATE_BOARDS`), is saved on your account and wins over it (`setAccountBoard`, from
+  `account.ts accountBoardColors`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). A board with its own frame (Santa's Board,
+  and the keeper's three winter boards since Dec 19: core `WINTER_BOARDS`, Peppermint, Snow and Cranberry, unlocked by beating Santa: shop.md)
+  draws that picture (`--sq-edge`, cut `--sq-edge-slice` from each side and its sides repeated `--sq-edge-repeat: round`: the lights), and it may
+  be wider at its sides on a small board (`--sq-edge-scale`, 1.4 for the lights so they read on a phone; never past 10 px; its top and bottom
+  keep the usual room, since a line of text sits just above the board: e2e `board-colors.spec.ts` checks the frame stays below it). The
+  lights' twinkle lies over their frame in `.hb-container::after` and `.hb::after` (`--sq-twinkle`, `--sq-twinkle-a`, `-b`; none on
+  every other board; shop.md). The edge widths (`--edge-w`, `--edge-side`) are set on `.hb` so the frame and the twinkle share them. Every board sets all its frame's variables, so
+  none takes another's from the page around it. `<html data-board-colors>` carries it (set at start-up, `main.tsx`, and by
   every pick), and `styles.css`, "Board colors", turns it into `--sq-*` variables: the squares (`--sq-dark` is the
   `.hb-board`'s ground, `--sq-light` its `::before` layer, masked to the 32 light squares: both plain CSS colors, so a
   pick shows at once on every board with nothing redrawn), the last move, the picked square, the move dots and capture
   rings, and the coordinates' two inks. **Every board that goes through `OwnBoard` follows it** (Crowd, raids, Boss alone,
   Squads, Classic, 1 v 1, votes, replays, history, the finals, the God King's moments, the mini boards, the home's live
-  window); the Settings choice's three previews (`.bcol-opt`, each carrying its own `data-board-colors`) are drawn from the
+  window); the Boards tab's previews (`.bcol-opt`, each carrying its own `data-board-colors`) are drawn from the
   same variables. Not covered: `TinyBoard`'s pixel boards (Classic's boards strip, Squads' thumbnails), which have
   always been their own muted blue-gray. **A new thing drawn over the squares is checked on all three** (in light and dark
   themes: the board's squares don't change with the theme, only what's around it); one that can't read on a scheme gets
@@ -198,7 +207,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
 | The pieces, and the base for anything drawn with them | `packages/app/src/board/pieces/` (files, license, sources), `board/pieces.css` |
 | How big each game screen makes it on a computer (by the window's height) | `packages/app/src/board-size.css` |
 | Its styles | `styles.css`, "The board" (after `.board-wrap`) |
-| Its colors (Classic, Green, Gold) and the Settings choice | `styles.css`, "Board colors" (before `.hb-board`); `prefs.ts` (`boardColors`, `setBoardColors`, `applyBoardColors`); `screens/Settings.tsx` (`BoardColorsChoice`) |
+| Its colors (Classic, Green, Gold; bought and crate boards) and the locker's Boards tab | `styles.css`, "Board colors" (before `.hb-board`); `prefs.ts` (`boardColors`, `setBoardColors`, `applyBoardColors`); `screens/Crates.tsx` (`BoardsTab`); core `boards.ts` (`BOARD_SKINS`, `CRATE_BOARDS`, `boardVars`) |
 | A turned board's squares and coordinates | `packages/app/src/board-view.ts` |
 | What overlays look up | `packages/app/src/board/dom.ts` |
 | Your arrows, squares and premoves: the logic | `board/logic.ts` ("Your own arrows and highlights", "Premoves"); kept by key in `board/yours.ts`; the switches in `prefs.ts` and `screens/Settings.tsx`; colors in `styles.css`, "Your arrows, highlights and premoves" |

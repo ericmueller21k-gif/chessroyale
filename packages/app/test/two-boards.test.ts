@@ -314,6 +314,15 @@ describe("the result", () => {
     expect(m.kingCharges).toBe(3);
   });
 
+  it("each board shows its opponent's own name when given (a dungeon pair's), else its boss's", () => {
+    const m = new TwoBoardMatch({ opponents: [{ bossId: "little-snowman", maia: 900, name: "Cocoa" }, { bossId: "grex", maia: 900 }], again: false }, (_o, i) => new FakeBoard(i));
+    m.start();
+    expect(m.nameOf(0)).toBe("Cocoa");
+    // (No name given and no game to read it from: the stand-in's.)
+    expect(m.nameOf(1)).toBe("The boss");
+    expect(m.options.again).toBe(false);
+    m.dispose();
+  });
   it("takes exactly as many opponents as the layout holds", () => {
     expect(() => new TwoBoardMatch({ opponents: [{ bossId: "grex", maia: 900 }] }, () => new FakeBoard(1))).toThrow();
   });

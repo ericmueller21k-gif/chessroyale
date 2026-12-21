@@ -1,9 +1,9 @@
-import { ASK_AGE_LINE, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, guestMayCall, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { BonusRoll, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
@@ -70,6 +70,8 @@ export interface Profile {
    * its account (the device's). Missing from an older server.
    */
   flag?: Flag;
+  /** You've beaten Santa in the Holiday Dungeon (Dec 19: your Claus Crate granted): the board keeper sells you his winter boards. Missing from an older server. */
+  beatSanta?: boolean;
 }
 
 /** Your 1 v 1 flag's settings (users.country, flag_off). */
@@ -190,7 +192,7 @@ let chatWanted: { user: string; on: boolean } | null = null;
  * any locker answer meanwhile keeps them (an earlier tap's save, a crate opened), so a tap never flicks back; `base` is the last locker
  * the server answered, put back if a save fails.
  */
-let lookWanted: { user: string; picks: Partial<Record<ItemSlot, string | null>>; base: Locker } | null = null;
+let lookWanted: { user: string; picks: Partial<Record<WornSlot, string | null>>; base: Locker } | null = null;
 /** Lockers made here with the picks on (not the server's: a profile passed on as it is shows one), so `set` never takes one for an answer. */
 const picked = new WeakSet<Locker>();
 const showPicks = (w: NonNullable<typeof lookWanted>) => {
@@ -254,6 +256,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
       // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
       ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
+      // (`limit`: which of an account's limits refused it, where a route has more than one behind a status: Santa's match, whose 429
+      // the play rate limit also answers. dungeon/holiday/santa-match-net.ts.)
+      ...(typeof (body as { limit?: unknown }).limit === "string" ? { limit: (body as { limit: string }).limit } : {}),
     });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
@@ -769,7 +774,8 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
 
 /**
  * The board keeper's boards (the town shop, Dec 12). Buys one (its price the server's own; short of coins, a 402 with its line), puts a
- * board you own on your boards, or takes it off (null: back to your device's free colors). Each answers the shop as it now is.
+ * board you own on your boards (a board keeper's item id, or since Dec 19 a crate board's copy id: the locker's Boards tab), or takes it
+ * off (null: back to your device's free colors). Each answers the shop as it now is.
  */
 export async function buyBoard(item: string): Promise<void> {
   if (!state.profile) throw new Error("Make a free account to buy.");
@@ -781,16 +787,29 @@ export async function putOnBoard(item: string | null): Promise<void> {
   const shop = item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }) }) : await api<ShopState>("/api/shop/board-off", { method: "POST" });
   set({ profile: { ...state.profile, shop } });
 }
-/** The board keeper's board on your boards now (its item id, while you own it), or null: your device's free colors. */
+/**
+ * The board on your boards now: a board keeper's (its item id, while you own it) or a crate board (Dec 19: its copy's id, while it's in your
+ * locker), or null: your device's free colors.
+ */
 export const boardOn = (): string | null => {
   const s = state.profile?.shop;
-  return s?.board && s.owned.includes(s.board) ? s.board : null;
+  if (!s?.board) return null;
+  if (s.owned.includes(s.board)) return s.board;
+  return crateBoardOf(state.profile?.locker?.items.find((i) => i.id === s.board)?.def) ? s.board : null;
+};
+/** The colors the board on your boards gives every board (prefs.ts setAccountBoard: "walnut", "christmas"), or null: your device's free pick. */
+export const accountBoardColors = (): string | null => {
+  const on = boardOn();
+  if (!on) return null;
+  return boardOfItem(on)?.id ?? crateBoardOf(state.profile?.locker?.items.find((i) => i.id === on)?.def)?.id ?? null;
 };
 /** The tier of your best rank ever in ranked 1 v 1 ("Sublime"; your profile's peak), or null: never ranked. */
 export const peakTierOf = (): string | null => {
   const peak = state.profile?.ranked1v1?.peak;
   return peak && !peak.placement ? peak.tier : null;
 };
+/** Whether you've beaten Santa (your profile's `beatSanta`: the board keeper's winter boards are for sale to you). */
+export const beatSantaOf = (): boolean => !!state.profile?.beatSanta;
 
 /** Equips a shop item you own (a God King effect). */
 export async function equipShopItem(item: string): Promise<void> {
@@ -802,7 +821,7 @@ export async function equipShopItem(item: string): Promise<void> {
 export interface Locker {
   /** Your copies; each that never trades has `noTrade` (core LockerCopy; missing from an older server). */
   items: LockerCopy[];
-  equipped: Partial<Record<ItemSlot, string>>;
+  equipped: Partial<Record<WornSlot, string>>;
   look: ItemLook;
   /** Series crates you hold, all series together (Nov 9: each opens with a crate key; an older server: null). */
   crates: number | null;
@@ -1170,10 +1189,10 @@ export async function pickBossCrate(crate: string): Promise<string> {
  * A locker with picks applied (equipLockerItem's, shown before the server answers): each slot worn with that item of yours (its look
  * as the server would give it) or emptied. A pick of an item no longer there (deleted meanwhile) is left out.
  */
-export function withPicks(locker: Locker, picks: Partial<Record<ItemSlot, string | null>>): Locker {
+export function withPicks(locker: Locker, picks: Partial<Record<WornSlot, string | null>>): Locker {
   const equipped = { ...locker.equipped };
   const look: ItemLook = { ...locker.look };
-  for (const [slot, id] of Object.entries(picks) as [ItemSlot, string | null][]) {
+  for (const [slot, id] of Object.entries(picks) as [WornSlot, string | null][]) {
     if (id === null) {
       delete equipped[slot];
       delete look[slot];
@@ -1188,7 +1207,7 @@ export function withPicks(locker: Locker, picks: Partial<Record<ItemSlot, string
 }
 
 /** Picks not sent yet (the last tap per slot), the save under way, and the timer that clears a failure's line. */
-let lookUnsent: Partial<Record<ItemSlot, string | null>> = {};
+let lookUnsent: Partial<Record<WornSlot, string | null>> = {};
 let lookSaving: Promise<void> | null = null;
 let lookFailClear: ReturnType<typeof setTimeout> | undefined;
 
@@ -1198,7 +1217,7 @@ let lookFailClear: ReturnType<typeof setTimeout> | undefined;
  * reach the database in either order); a failed save puts back the look the server last answered, `lookSave` "failed" for
  * LOCKER_SAVE.failNoteMs. The promise settles with the whole run of saves it joined (rejected if one failed).
  */
-export function equipLockerItem(slot: ItemSlot, item: string | null): Promise<void> {
+export function equipLockerItem(slot: WornSlot, item: string | null): Promise<void> {
   const p = state.profile;
   if (!p?.locker) return Promise.resolve();
   if (!lookWanted || lookWanted.user !== p.user.id) lookWanted = { user: p.user.id, picks: {}, base: p.locker };
@@ -1211,7 +1230,7 @@ export function equipLockerItem(slot: ItemSlot, item: string | null): Promise<vo
 
 async function saveLook(user: string): Promise<void> {
   try {
-    for (let next = Object.keys(lookUnsent)[0] as ItemSlot | undefined; next; next = Object.keys(lookUnsent)[0] as ItemSlot | undefined) {
+    for (let next = Object.keys(lookUnsent)[0] as WornSlot | undefined; next; next = Object.keys(lookUnsent)[0] as WornSlot | undefined) {
       const item = lookUnsent[next]!;
       delete lookUnsent[next];
       // (`keepalive`: a save outlives a page reloaded or left as it goes, Dec 5; its body is a few dozen bytes, far under the 64 KB cap.)

@@ -10,6 +10,7 @@ import { BOINGO } from "./boingo.ts";
 import { GREX } from "./grex.ts";
 import { HOLLOW } from "./hollow.ts";
 import { BIGBOY } from "./bigboy.ts";
+import { SANTA } from "./santa.ts";
 import { SAWYER } from "./sawyer.ts";
 import { PIG } from "./pig.ts";
 import { RECLUSE, RECLUSE_CHILD_RULES } from "./recluse.ts";
@@ -26,12 +27,13 @@ import { ZEBRA } from "./zebra.ts";
 import { CHANDY } from "./chandy.ts";
 import { BIRDIE } from "./birdie.ts";
 import { STRANGER } from "./stranger.ts";
+import { SNOWMAN } from "./snowman.ts";
 import { ITEM_STEP, answerItem } from "../tower-items.ts";
 import { DICE_STEP, answerDice } from "../tower-dice.ts";
 import { USE_STEP, answerUse } from "../tower-uses.ts";
 
 /** Every boss with powers, by its BOSS_ROSTER id. */
-const BOSS_RULES: ReadonlyMap<string, BossRules> = new Map([GINGER, BOINGO, GREX, HOLLOW, BIGBOY, SAWYER, PIG, RECLUSE, ALFIL, HOPPER, SMUDGY, MOO, GARDENER, TIGER, FOLIO, TIMBER, DASH, ZEBRA, CHANDY, BIRDIE, STRANGER].map((r) => [r.id, r]));
+const BOSS_RULES: ReadonlyMap<string, BossRules> = new Map([GINGER, BOINGO, GREX, HOLLOW, BIGBOY, SAWYER, PIG, RECLUSE, ALFIL, HOPPER, SMUDGY, MOO, GARDENER, TIGER, FOLIO, TIMBER, DASH, ZEBRA, CHANDY, BIRDIE, STRANGER, SANTA, SNOWMAN].map((r) => [r.id, r]));
 
 /** Every boss's rules, in the roster's order (each boss's own form: his child's rules are his). */
 export const everyBossRules = (): Iterable<BossRules> => BOSS_RULES.values();
@@ -42,7 +44,7 @@ export const bossRules = (boss: (Pick<BossState, "id"> & { form?: BossState["for
 
 /**
  * The pieces of the bosses' side a boss tracks by square now, each named: Smudgy's hidden rook, Sawyer's split halves, Alfil's Tusks pawns
- * and elephants, Don Dough's gold pieces. One list for everything that must leave them be: the boss kit's invariant 8 (sideTracked) and the
+ * and elephants, Don Dough's gold pieces, Santa's two hatted pawns. One list for everything that must leave them be: the boss kit's invariant 8 (sideTracked) and the
  * Battle Tower's rolls and items (the runner's ItemEnv.hidden: a roll never catches, moves or eats one).
  */
 export function trackedPieces(b: BossState): [string, string][] {
@@ -54,6 +56,8 @@ export function trackedPieces(b: BossState): [string, string][] {
     ...(p.tusks?.pawns ?? []).map((sq): [string, string] => ["Tusks pawn", sq]),
     ...(p.elephants ?? []).map((sq): [string, string] => ["elephant", sq]),
     ...(p.zebra?.gold ?? []).map((sq): [string, string] => ["gold piece", sq]),
+    ...(p.santa?.naughty ? [["naughty pawn", p.santa.naughty] as [string, string]] : []),
+    ...(p.santa?.nice ? [["nice pawn", p.santa.nice] as [string, string]] : []),
   ];
 }
 

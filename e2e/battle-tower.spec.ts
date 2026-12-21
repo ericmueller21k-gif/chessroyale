@@ -4,6 +4,7 @@ import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, flo
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens } from "./helpers.ts";
 import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
+import { CLERK_COME_AGAIN } from "../packages/app/src/characters/tower-clerk-climb.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
@@ -162,7 +163,7 @@ async function floorThenMatch(page: Page, n: number, bosses: number) {
   await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
 }
 
-test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as the result showed: no card), up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
+test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as the result showed: no card), up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run, in front of the clerk", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
   await page.addInitScript(cardProbe);
   await intoTower(page, "&win=1");
@@ -344,20 +345,41 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await floorThenMatch(page, 4, 3);
   await loseFloor(page, "Your run ends here: leaving now counts as a loss.");
   const out = page.locator('[data-tower-result="out"]');
-  await expect(page.getByTestId("es-line")).toHaveText("Run over on floor 4", { timeout: 30_000 });
+  // (The climb's end, Dec 20: "Climb over", the floor's line, and the climb's summary: floor 4 reached, floor 1 cleared, its boss beaten,
+  // no new best (floor 1 was already the best as floor 4 began), its row kept.)
+  await expect(page.getByTestId("es-title")).toHaveText("Climb over", { timeout: 30_000 });
+  await expect(page.getByTestId("es-line")).toHaveText("Floor 4 lost · no lives left");
+  const climb = out.getByTestId("tw-climb");
+  await expect(climb.getByTestId("tw-climb-floor")).toContainText("4");
+  await expect(climb.getByTestId("tw-climb-cleared")).toContainText("1");
+  await expect(climb.getByTestId("tw-climb-bosses").locator(".tw-face")).toHaveCount(floorBossCount(1));
   await expect(out).toContainText("Lost floors 2, 3 and 4. Best solo: floor 1", { timeout: 20_000 });
+  await expect(climb.getByTestId("tw-climb-best")).toBeHidden();
   await expect(out.getByRole("button", { name: "Back to the Battle Tower" })).toBeEnabled({ timeout: 20_000 });
   await out.scrollIntoViewIfNeeded();
   await still(page, "result-out-recap");
   await out.getByRole("button", { name: "Back to the Battle Tower" }).click();
-  // The run's over: the elevator shut (its Up greyed), down to the lobby, where the clerk offers Start again.
-  await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("out");
-  const shut = await tapRoom(page, "pass", "Elevator", "top");
-  await expect(shut.getByRole("button", { name: "Up", exact: true })).toBeDisabled();
-  await page.keyboard.press("Escape");
-  const down = await tapRoom(page, "pass", "Way down", "front");
-  await down.getByRole("button", { name: "Down to the lobby" }).click();
-  await expect(room(page)).not.toHaveAttribute("data-part", "top", { timeout: 20_000 });
+  // The run's over (Dec 20, Eric: "you appear right in front of the clerk guy"): the lobby, never the floor room, on the square facing his
+  // counter, his card closed; he names the floor you reached, then says to come again, one line after the other.
+  await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 60_000 });
+  await expect(room(page)).not.toHaveAttribute("data-part", "top");
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  expect(await room(page).getAttribute("data-you"), "on the square facing the clerk's counter").toMatch(/^[123],4$/);
+  await expect(page.getByRole("dialog", { name: "Clerk", exact: true })).toBeHidden();
+  const said: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        const line = await page.evaluate(() => (window as any).__towerClerkSay?.() ?? null);
+        if (line && said.at(-1) !== line) said.push(line);
+        return said.length;
+      },
+      { timeout: 30_000, intervals: [100] },
+    )
+    .toBe(2);
+  expect(said[0], "his first line names the floor reached").toMatch(/floor 4\b/i);
+  expect(CLERK_COME_AGAIN, "then come again").toContain(said[1]);
+  await still(page, "clerk-climb-over");
   const again = await tapRoom(page, "keeper", "Clerk");
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });

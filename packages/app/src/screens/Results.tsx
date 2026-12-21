@@ -2,7 +2,7 @@ import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { MiniBoard } from "../components/MiniBoard.tsx";
-import { elimination, isCrowdFifty, lossRows, myTeam, scoreDp, type GameView } from "../game.ts";
+import { elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
@@ -39,7 +39,7 @@ export const UNAUDITED_LINE = "Our server couldn't check your part of this match
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 
-export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home" }: { match: GameView; placement: number; winner: string; onAgain: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string }) {
+export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home" }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
@@ -120,7 +120,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           ? gameWinner === team ? "win" : gameWinner ? "loss" : "draw"
           : placement === 1 ? "win" : "draw";
   // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20.)
-  const title = outAt !== null
+  const title = tower?.title
+    ? tower.title
+    : outAt !== null
     ? `Out at move ${outAt}`
     : afk
     ? "Removed for being away"
@@ -229,12 +231,14 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             )}
           </div>
           <div class="actions">
-            <button type="button" class="btn btn-secondary" style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+            <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
               {homeText}
             </button>
-            <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} onClick={onAgain}>
-              Play again
-            </button>
+            {onAgain && (
+              <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} onClick={onAgain}>
+                Play again
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -300,10 +304,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           </p>
         )}
         {/* Whether it counted for your ranking, in words (the rule: RANKING in settings.ts). */}
-        {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays.) */}
+        {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's.) */}
         {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
         {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE}</p>}
-        {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && (
+        {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !oneSeat(match) && (
           <p class="results-unranked">
             {match.partied
               ? PARTIED_LINE
@@ -387,12 +391,12 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* (A Battle Tower floor: its own buttons, Continue or the run's end.) */}
         {tower ? <TowerResult end={tower} onBack={onHome} /> : <div class="actions">
           {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
-          <button type="button" class="btn btn-secondary" style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+          <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
             {homeText}
           </button>
           {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
           {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
-          {!podium && (
+          {!podium && onAgain && (
             <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
               Play again
             </button>

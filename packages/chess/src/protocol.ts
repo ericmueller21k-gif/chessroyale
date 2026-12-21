@@ -1,4 +1,4 @@
-import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
+import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, RideResult, SantaHats, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook, TowerItemPlay } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
@@ -278,6 +278,12 @@ export interface NetBoss {
   kills: { id: string; atMove: number }[];
   /** The move number the battle started from (a position from the game just played). */
   startMove: number;
+  /**
+   * The battle's one clock (Settings.bossMatchClockSeconds: the Abominable Snowman's match, Dec 21): when it runs out, in the sender's
+   * clock (the server's online: the app reads it in its own), once it has started. It runs through both sides' turns and never stops.
+   * Missing: no such clock, or not started yet.
+   */
+  clockEndsAt?: number;
   /** The King, the crowd's champion: charges left, the crowd moves he played, and after which he struck the boss. */
   kingCharges: number;
   kingMoves: number[];
@@ -321,6 +327,11 @@ export interface NetBoss {
   id?: string;
   /** Its powers as they stand (boss-powers.ts): the same on every screen. */
   powers?: NetBossPowers;
+  /**
+   * Santa's missing piece (bosses/santa.ts; his opening): his pawn that was gone before move 1, and the knight or bishop he threw
+   * onto `square` instead. The intro plays it.
+   */
+  missing?: { pawn: string; piece: "n" | "b"; square: string };
 }
 
 /** A boss's powers, for every screen: what to draw and which moves the crowd may play. */
@@ -567,6 +578,13 @@ export interface NetBossPowers {
    * last Gold Plate, and his opening comment.
    */
   zebra?: ZebraView | null;
+  /**
+   * Santa (missing for other bosses and from older servers; an older app ignores it): his naughty and nice pawns, each by its square
+   * now (null: that pawn is gone, or its hat is). While both stand, `allowed` leaves out every capture of his nice pawn.
+   */
+  santa?: SantaHats | null;
+  /** Santa's Ultimate Sleigh Ride (missing for other bosses and from older servers): what his last ride did, once it has (bosses/santa.ts). */
+  ride?: RideResult | null;
   /** Chandy: his locks (each with its turns left), the rifle's upgrades and unlocked moves, his move meter, this turn's effects, the queen lock's aim and shot, Dodge (online, what has been seen of it: dodgeSeen). */
   chandy?: ChandyView | null;
   /**
@@ -1057,6 +1075,11 @@ export type ServerMessage = { now: number } & (
       boss?: NetBoss;
       /** Scored by two judges (and the engine server where they disagreed): no cross-check needed. */
       judged?: true;
+      /**
+       * A battle that flows as solo's Boss alone (the Abominable Snowman's one seat on his one clock, which never stops): your move is
+       * already on your board, so no reveal shows (`until` is now) and his reply comes next. Never with the God King's move or Last Stand.
+       */
+      flow?: true;
       /** For the cross-check: the group's evaluation as the host computed it. */
       expectedAfter: Record<string, number>;
       bestExpected: number | null;
@@ -1105,6 +1128,11 @@ export type ServerMessage = { now: number } & (
       thinking?: boolean;
       intro?: boolean;
       fall?: boolean;
+      /**
+       * Lost on time against a boss with a scene for it (BossRules.timeUpMs: the Abominable Snowman's blizzard, Dec 21): it plays on the
+       * board until `until`, then the results come (an older app shows the board meanwhile).
+       */
+      timeUp?: boolean;
       rush?: NetRush;
       /** Chandy's Dodge on the server's clock (the crowd's turn waits for it): see NetDodge. */
       dodge?: NetDodge;
@@ -1237,6 +1265,12 @@ export type ServerMessage = { now: number } & (
        * swingBarred). An older app ignores it: he may take any of them, nothing breaks.
        */
       held?: string[];
+      /**
+       * Santa's hats (his ordinary move): his naughty and his nice pawn's squares, both on the board. Play his move through the
+       * steering (bossMoveFrom's `hats`: hatSteer on the top moves it searched). An older app ignores it: he plays his move
+       * unsteered, nothing breaks.
+       */
+      hats?: SantaHats;
     }
   /**
    * The boss's brain for this battle, to the host as the battle begins (on the Maia brain only): it starts loading

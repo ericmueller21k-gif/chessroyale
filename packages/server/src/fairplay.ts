@@ -44,9 +44,9 @@ const signedIn = (u: Pick<User, "email" | "google_sub">) => !!(u.email || u.goog
 
 /**
  * The automatic sources of a case change (setCase's `by`; the automated reviewer's too): never one for a resident (residents.ts). A
- * person's ("admin:…") still is.
+ * person's ("admin:…") still is. ("santa": a held Claus Crate's watch case, santa-match.ts.)
  */
-const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat", "judges"]);
+const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat", "judges", "santa", "snowman"]);
 
 /** Whether this account is a resident (users.resident; residents.ts). */
 export async function isResident(sql: Sql, userId: string): Promise<boolean> {

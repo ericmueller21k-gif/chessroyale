@@ -24,15 +24,17 @@ import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
+import type { GateDress } from "./dungeon-gate.ts";
 import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type ItemLoop, type YouArt } from "./render.ts";
 import { ZZZ_ZS, zAt, zzzGlyph, type ZAt } from "./zzz.ts";
+import { BANG_COLS, BANG_ROWS, bangGlyph, bangLift } from "./gate-bang.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { ShopPenguin, newPenguinPose, PENGUIN_BODY_PX } from "./shop-penguin.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
 import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
-import { HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
+import { DUNGEON_PLACE, HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { GlPen } from "../world/pen.ts";
@@ -328,6 +330,9 @@ export interface Looks {
   closeDrawing(i: number): HTMLCanvasElement | null;
 }
 
+/** A person's name tag as the engine keys it and `forgetTags` names it: `kind|name`. */
+export const tagWho = (p: Person): string => `${p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot"}|${p.name}`;
+
 export class Town3D {
   readonly canvas: HTMLCanvasElement;
   W = 1;
@@ -437,9 +442,9 @@ export class Town3D {
     this.canvas = engine.renderer.domElement;
     this.fig = newFigure();
     // (A box's top as drawn: its block's tallest wall, extra or roof, where that's over the box's own (the Colosseum's ring and portal).
-    // A hedge or a shed takes no tap and hides nothing: you see over it.)
+    // A hedge or a shed takes no tap and hides nothing: you see over it. Nor does a block past the boxes': the candy trail's strings.)
     const tops = tw.art.boxes.map((b, bi) => Math.max(geomOf(b.box).top / pxOf(b.box), (b.box.front.h * 0.8) / pxOf(b.box), blockTop(tw.world.blocks[bi]!)));
-    this.index = new WorldIndex(tw.world, { top: (i) => tops[i]!, solid: (i) => tw.art.boxes[i]!.kind !== "hedge" && tw.art.boxes[i]!.kind !== "shed" });
+    this.index = new WorldIndex(tw.world, { top: (i) => tops[i]!, solid: (i) => !!tw.art.boxes[i] && tw.art.boxes[i].kind !== "hedge" && tw.art.boxes[i].kind !== "shed" });
     this.boxTops = this.index.tops;
     this.boxBounds = this.index.bounds;
     for (const blk of tw.world.blocks) {
@@ -705,15 +710,25 @@ export class Town3D {
     this.warmed.delete(rd);
     this.forget(pics);
   }
-  /** The name tags of everyone who isn't here any more let go (`here`: the names of everyone in the town now). */
+  /**
+   * The name tags of everyone who isn't here any more let go (`here`: `kind|name` of everyone in the town now, `tagWho`). By kind and name
+   * (Dec 21): a player who leaves with the same name as you ("Player") has a tag of another kind, let go all the same.
+   */
   forgetTags(here: ReadonlySet<string>): void {
     for (const [k, a] of this.labelArt) {
       // (Its key: `tag|kind|name`, and `|size` for one made at its size (a screen of under 1.5 device pixels a CSS pixel). Dec 8: the size
       // was read as part of the name, so those were let go every time, and made again.)
-      if (!k.startsWith("tag|") || here.has(k.slice(k.indexOf("|", 4) + 1).replace(/\|\d+$/, ""))) continue;
+      if (!k.startsWith("tag|") || here.has(k.slice(4).replace(/\|\d+$/, ""))) continue;
       this.engine.forget(a.cv);
       this.labelArt.delete(k);
     }
+  }
+  /** (Tests, `__townHere`'s `pics`) How many name tag pictures the engine holds for `p` (at any size). */
+  tagsOf(p: Person): number {
+    const key = `tag|${tagWho(p)}`;
+    let n = 0;
+    for (const k of this.labelArt.keys()) if (k === key || (k.startsWith(`${key}|`) && /^\d+$/.test(k.slice(key.length + 1)))) n++;
+    return n;
   }
   /** (Tests) What the engine holds on the GPU: geometries, textures, shader programs, and what it keeps to let go. */
   held(): { geometries: number; textures: number; programs: number; kept: number } {
@@ -1016,14 +1031,16 @@ export class Town3D {
    * shader's `gone`, measured the same way: from the focus, across by the fog's sideways stretch, and ahead).
    */
   private pastFog(x: number, y: number): boolean {
+    return this.fogDist(x, y) >= (this.view.rim || 16);
+  }
+  /** (`pastFog`) How far (x, y) stands from the focus as the fog counts it (squares; the fog's end is the view's `rim`). */
+  private fogDist(x: number, y: number): number {
     const l = this.engine.lens;
-    const v = this.view;
     const ex = wrapFX(x - this.camX);
     const ey = y - this.camY;
     const ahead = ex * l.ahead[0]! + ey * l.ahead[1]!;
-    const across = (ex * l.right[0]! + ey * l.right[1]!) / (v.rimX || 1);
-    const rim = v.rim || 16;
-    return across * across + ahead * ahead >= rim * rim;
+    const across = (ex * l.right[0]! + ey * l.right[1]!) / (this.view.rimX || 1);
+    return Math.sqrt(across * across + ahead * ahead);
   }
   /** (`draw`) The figure's picture: one of the atlas's. */
   private figPage(pic: Pic): void {
@@ -1244,6 +1261,7 @@ export class Town3D {
       if (this.pt.x - half < 2 || this.pt.x + half > this.W - 2) continue;
       this.put(h.name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
     }
+    this.gateBang(now);
     // A boss's line, in a bubble over its head; and each boss on screen with a line coming is told its bubble is ready (world.ts).
     for (let i = 0; i < town.bosses.length; i++) {
       const b = town.bosses[i]!;
@@ -1276,6 +1294,59 @@ export class Town3D {
       this.put("", "tail", tail, d.wx, d.wy, d.hz, 1, 0, -2, 1);
     }
     this.labelsWaiting = this.waiting;
+  }
+
+  /** (`gateBang`) The west gate's box, found once (undefined: not looked for yet; null: no gate in this plan). */
+  private gateBox: TownWorld["art"]["boxes"][number] | null | undefined;
+  /**
+   * The "!" over the west gate while the Holiday Dungeon is open (gate-bang.ts; Eric, Dec 19): one crisp label over the middle of the
+   * gate's top, bobbing slowly. Sized by the gate's own size on the screen (`TOWN_FEEL.gateBang`), drawn at a whole number of device
+   * pixels a pixel of its art so it stays sharp. Not while the gate is left out on the near side or past the fog's end, and fading out
+   * over the last squares before it. A shut gate costs one comparison a frame.
+   */
+  private gateBang(now: number): void {
+    if (!this.tw.art.dress) return;
+    if (this.gateBox === undefined) this.gateBox = this.tw.art.boxes.find((o) => DUNGEON_PLACE && o.lot === DUNGEON_PLACE.lot) ?? null;
+    const b = this.gateBox;
+    if (!b) return;
+    const bb = this.boxBounds[b.i]!;
+    if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut, NEAR_WAY)) return;
+    // (Whole up to the fog's end, so it reads from across the plaza; then gone over the squares the gate melts away over, `BLOCK_PAST`.)
+    const a = clamp(((this.view.rim || 16) + BLOCK_PAST - this.fogDist(b.fx, b.fy)) / BLOCK_PAST, 0, 1);
+    if (a <= 0.02) return;
+    // (Over the gate's drawn top, as a home's name over its roof.)
+    const top = (this.pics.manifest.tops[b.box.id] ?? Math.max(geomOf(b.box).top, b.box.front.h * 0.8)) / pxOf(b.box);
+    if (!this.engine.project(b.fx, b.fy, top, this.pt)) return;
+    const f = TOWN_FEEL.gateBang;
+    // (Its height: a whole number of device pixels a pixel of its art.)
+    const d = this.DPR;
+    const n = Math.max(1, Math.round((clamp(f.squares * this.pt.k, f.min, f.max) * d) / BANG_ROWS));
+    const h = (BANG_ROWS * n) / d;
+    const l = this.lab;
+    l.img = bangGlyph();
+    l.crisp = true;
+    l.x = b.fx;
+    l.y = b.fy;
+    l.z = top;
+    l.w = (BANG_COLS * n) / d;
+    l.h = h;
+    l.ax = 0.5;
+    l.ay = 1;
+    l.dx = 0;
+    l.dy = -f.over - bangLift(now, f.bob * h);
+    l.alpha = a;
+    this.engine.label(l);
+    l.crisp = false;
+    const r = (this.labelsDrawn[this.nLabels++] ??= { text: "", kind: "", x: 0, y: 0, alpha: 0, w: 0, h: 0, size: 0, who: -1 });
+    r.who = -1;
+    r.text = "!";
+    r.kind = "gate-bang";
+    r.x = this.pt.x;
+    r.y = this.pt.y + l.dy;
+    r.alpha = a;
+    r.w = l.w;
+    r.h = h;
+    r.size = n / d;
   }
 
   /**
@@ -1465,14 +1536,14 @@ export class Town3D {
    * it, the middle first, each one this frame's `pick` confirms (nothing nearer in front). `i`: a boss's or a person's index, a table's,
    * a home's in HOMES (HOMES.length: the Colosseum), a statue's in STATUES. False: not drawn, or covered everywhere tried.
    */
-  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop" | "dungeon", i: number, out: { x: number; y: number }): boolean {
     const town = this.town;
     const is = (h: Hit | null): boolean => {
       if (!h) return false;
       if (kind === "boss") return h.kind === "boss" && h.boss === town.bosses[i];
       if (kind === "person") return h.kind === "person" && h.person === town.people[i];
       if (kind === "table") return h.kind === "table" && h.table === TABLES[i];
-      if (kind === "shop") return h.kind === "shop";
+      if (kind === "shop" || kind === "dungeon") return h.kind === kind;
       if (kind === "home") return i === HOMES.length ? h.kind === "coliseum" : h.kind === "house" && h.home === HOMES[i];
       if (kind === "statue") return h.kind === "statue" && h.statue === STATUES[i];
       return false;
@@ -1514,6 +1585,8 @@ export class Town3D {
     const which =
       kind === "shop"
         ? boxes.flatMap((b, bi) => (SHOP_PLACE && !b.home && b.lot === SHOP_PLACE.lot ? [bi] : []))
+        : kind === "dungeon"
+          ? boxes.flatMap((b, bi) => (DUNGEON_PLACE && b.lot === DUNGEON_PLACE.lot ? [bi] : []))
         : i === HOMES.length
           ? boxes.flatMap((b, bi) => (b.kind === "portal" ? [bi] : [])).concat(boxes.flatMap((b, bi) => (b.kind === "ring" ? [bi] : [])))
           : boxes.flatMap((b, bi) => (b.home === HOMES[i]?.id ? [bi] : []));
@@ -1836,6 +1909,8 @@ export class Town3D {
       const home = b.home ? HOMES.find((o) => o.id === b.home) : null;
       if (home) return { kind: "house", home };
       if (SHOP_PLACE && b.lot === SHOP_PLACE.lot) return { kind: "shop" };
+      // (The west gate while the Holiday Dungeon is open, Dec 18: its card. Any other day it's a wall: the ground under the tap.)
+      if (this.tw.art.dress && DUNGEON_PLACE && b.lot === DUNGEON_PLACE.lot) return { kind: "dungeon" };
     }
     if (!onGround) return null;
     // A chess table (its stools too): the tap within a square of its middle.
@@ -1849,7 +1924,7 @@ export class Town3D {
   }
 
   /** Where a card's tail points (render.ts `anchor`): over a boss's head, a home's roof, a table, someone's head, the shop. */
-  anchor(kind: "boss" | "home" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+  anchor(kind: "boss" | "home" | "table" | "person" | "shop" | "dungeon", i: number, out: { x: number; y: number }): boolean {
     const inside = () => out.y > 0 && out.y < this.H && out.x > 0 && out.x < this.W;
     if (kind === "person" || kind === "boss") {
       const d = kind === "boss" ? this.bossDrawn[i] : this.personDrawn[i];
@@ -1862,7 +1937,7 @@ export class Town3D {
       const pr = PROPS.find((p) => p.table === i);
       return !!pr && this.project(pr.x, pr.y, 0.9, out) && inside();
     }
-    const b = kind === "shop" ? this.tw.art.boxes.find((o) => SHOP_PLACE && !o.home && o.lot === SHOP_PLACE.lot) : this.tw.art.homeBox[i];
+    const b = kind === "shop" ? this.tw.art.boxes.find((o) => SHOP_PLACE && !o.home && o.lot === SHOP_PLACE.lot) : kind === "dungeon" ? this.tw.art.boxes.find((o) => DUNGEON_PLACE && o.lot === DUNGEON_PLACE.lot) : this.tw.art.homeBox[i];
     if (!b) return false;
     const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / pxOf(b.box);
     if (!this.project(b.fx, b.fy, top, out)) return false;
@@ -1885,6 +1960,8 @@ export class Town3D {
     own: { pages: number; pictures: number; copied: number; unplaced: number; peak: number; repacks: number; looksUp: number };
     atlasLayers: number;
     blocks: number;
+    /** (Dec 20) The candy trail as the world has it (world-town.ts `trailWorld`): its poles, and its strings. */
+    trail: TownWorld["trail"];
     waiting: { parts: number; most: number };
     skyline: number;
     roofs: ({ x: number; y: number } | null)[];
@@ -1902,7 +1979,7 @@ export class Town3D {
       return this.project(b.fx, b.fy, top * 0.9, q) ? q : null;
     });
     const people = this.personDrawn.map((d, i) => (d.on ? { x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, bot: !!this.town.people[i]?.bot } : null));
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, waiting: this.engine.waiting(), skyline: this.engine.skyline ?? 0, roofs, people, penguin: this.penguinDrawn ? { ...this.penguinPose } : null };
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, trail: this.tw.trail, waiting: this.engine.waiting(), skyline: this.engine.skyline ?? 0, roofs, people, penguin: this.penguinDrawn ? { ...this.penguinPose } : null };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {
@@ -1918,6 +1995,8 @@ export class Town3D {
   async warmUp(frame: () => void, step?: LoadStep): Promise<void> {
     await this.engine.warmUp(aFrame, step, TOWN_FEEL.loadSliceMs);
     if (this.disposed) return;
+    // (The gate's "!", on its page before the frame that first shows it, wherever you stand as the town opens.)
+    if (this.tw.art.dress) this.engine.warm(bangGlyph());
     step?.("frame", 0);
     // (Then one frame drawn, never shown, with every label it needs made in it: everyone here now has their tag before the town shows,
     // not a couple a frame after.)
@@ -2026,7 +2105,7 @@ export const engineModule = (): Promise<typeof import("../world/engine.ts")> =>
  * loading card): the town's art, its world, the engine and its pages on the GPU, its static world (`Engine.load`, a step at a time too),
  * the signs, the tables.
  */
-export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame, bare: Engine | null = null): Promise<Town3D> {
+export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame, bare: Engine | null = null, dress: GateDress = null): Promise<Town3D> {
   step("engine", 0);
   // (`?towndouble`, a test switch: the test plan's town, from its own bake, as the old renderer loads it: test-plan.ts.)
   const [manifest, mod] = await Promise.all([TOWN_DOUBLED ? bakedManifest({}, TEST_MANIFEST) : bakedManifest(), engineModule()]);
@@ -2041,7 +2120,8 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
   const look = townLook();
   try {
     step("world", 0);
-    const art = makeTownArt();
+    // (Dec 18: the west gate's dress, the holidays' while the Holiday Dungeon is open, decided once as the town page starts: dungeon-gate.ts.)
+    const art = makeTownArt(undefined, undefined, dress);
     await pause();
     step("world", 0.5);
     tw = townWorld(pics, art, pictureTones(pics, pages, art));

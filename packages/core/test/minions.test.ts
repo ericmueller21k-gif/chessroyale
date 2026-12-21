@@ -8,8 +8,10 @@ import {
   canPick,
   chooseBoss,
   dropBosses,
+  dungeonOnly,
   guestBosses,
   hiddenBosses,
+  isDungeonBoss,
   isMinion,
   isPlayable,
   menuBosses,
@@ -24,8 +26,10 @@ import {
 describe("a dungeon's minions", () => {
   const ids = minions().map((b) => b.id);
 
-  it("are the holiday dungeon's three and its mini boss, each with no powers", () => {
-    expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman"]);
+  it("are the holiday dungeon's three, each with no powers", () => {
+    // (Its boss, Santa, was one while he had no powers, until Dec 18; its mini boss, the Abominable Snowman, until Dec 21: each is a
+    // dungeon's own boss now, `dungeon`, below.)
+    expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer"]);
     for (const b of minions()) expect(b.powers, b.id).toBeNull();
     expect(BOSS_ROSTER.filter((b) => b.minion).every(isMinion)).toBe(true);
     expect(isMinion(bossDef("gingerbread"))).toBe(false);
@@ -76,8 +80,53 @@ describe("a dungeon's minions", () => {
     expect(isPlayable(chooseBoss(0.5, "little-snowman", null, BOSS_ROSTER.filter((b) => b.id !== "little-snowman")))).toBe(true);
   });
 
+  it("a dungeon's own bosses, Santa and the Abominable Snowman, have their powers and are met the same way: by id, never at random", () => {
+    expect(BOSS_ROSTER.filter(isDungeonBoss).map((b) => b.id)).toEqual(["abominable-snowman", "santa"]);
+    expect(bossDef("abominable-snowman")!.powers).toEqual({ passive: "snowball", ultimate: "avalanche" });
+    for (const id of ["abominable-snowman", "santa"]) {
+      const b = bossDef(id)!;
+      expect(isDungeonBoss(b) && dungeonOnly(b) && !isMinion(b) && !isPlayable(b), id).toBe(true);
+      for (let i = 0; i <= 200; i++) expect(chooseBoss(i / 200).id).not.toBe(id);
+      expect(chooseBoss(0.5, id)).toBe(b);
+    }
+    // (The Snowman is never picked, whatever the account has unlocked.)
+    expect(canPick(bossDef("abominable-snowman"), ["abominable-snowman"], true, true)).toBe(false);
+    const santa = bossDef("santa")!;
+    expect(santa.powers).toEqual({ passive: "naughtynice", ultimate: "sleighride" });
+    expect(isDungeonBoss(santa) && dungeonOnly(santa) && !isMinion(santa)).toBe(true);
+    expect(minions().every((b) => dungeonOnly(b) && !isDungeonBoss(b))).toBe(true);
+    expect(isDungeonBoss(bossDef("gingerbread")) || dungeonOnly(bossDef("gingerbread")) || dungeonOnly(null)).toBe(false);
+    expect(isPlayable(santa)).toBe(false);
+    // Santa once his dungeon match is won (Dec 21, `unlock` "dungeon"): a card on the Boss Battle picker, picked only by an account whose
+    // unlocks name him (the server's `boss_unlocks`), an admin's too.
+    expect(santa.unlock).toBe("dungeon");
+    expect(unlockBosses().map((b) => b.id)).toContain("santa");
+    expect(canPick(santa, ["santa"])).toBe(true);
+    expect(canPick(santa, [])).toBe(false);
+    expect(canPick(santa, ["stranger"], true, true)).toBe(false);
+    const lists: readonly string[][] = [
+      playableBosses().map((b) => b.id),
+      menuBosses({ admin: true, raid: false }).map((b) => b.id),
+      menuBosses({ admin: true, raid: true }).map((b) => b.id),
+      hiddenBosses().map((b) => b.id),
+      adminFirstBosses().map((b) => b.id),
+      towerPool(undefined, BOSS_ROSTER, { unfinished: true, admin: true }),
+      guestBosses(),
+      dropBosses().map((b) => b.id),
+      tokenBosses().map((b) => b.id),
+    ];
+    for (const list of lists) for (const id of ["abominable-snowman", "santa"]) expect(list).not.toContain(id);
+    expect(unlockBosses(BOSS_ROSTER, true, true).map((b) => b.id)).not.toContain("abominable-snowman");
+    for (let i = 0; i <= 200; i++) expect(chooseBoss(i / 200).id).not.toBe("santa");
+    expect(chooseBoss(0.5, "santa")).toBe(santa);
+    expect(chooseBoss(0.5, "santa", "santa")).toBe(santa);
+    expect(isPlayable(chooseBoss(0.5, "santa", null, BOSS_ROSTER.filter((b) => b.id !== "santa")))).toBe(true);
+  });
+
   it("take \"the\" in a sentence", () => {
     expect(bossInText("Gingerbread Man")).toBe("the Gingerbread Man");
     expect(bossInText("Little Reindeer", true)).toBe("The Little Reindeer");
+    // (Santa is a name: no "the".)
+    expect(bossInText("Santa")).toBe("Santa");
   });
 });

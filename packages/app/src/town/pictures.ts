@@ -31,6 +31,8 @@ import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
 import { BIRDIE_TOWN } from "../characters/birdie-figure.ts";
 import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
 import { lotArt, streetBoxes, twinCh, type BoxInst } from "./boxes.ts";
+import { TRAIL_ART, TRAIL_LINES } from "./candy-trail.ts";
+import type { GateDress } from "./dungeon-gate.ts";
 import { districtAt } from "./districts.ts";
 import { COMMON } from "./manifest.ts";
 import { bed, bush, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -102,12 +104,17 @@ export interface TownArt {
   readonly bosses: readonly ArtCache[];
   /** A side's or back's picture: one cache a character. */
   wall(ch: Character): ArtCache;
+  /** (Dec 18) The west gate's dress in this art (dungeon-gate.ts): none, or the holidays'. */
+  readonly dress: GateDress;
 }
 
-/** The art of the town of `homes` (this town's: world.ts HOMES), its figures out front `figures` (the town's bosses' homes, in order). */
-export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly HomeId[] = homes.filter(hasFigure).map((h) => h.id)): TownArt {
+/**
+ * The art of the town of `homes` (this town's: world.ts HOMES), its figures out front `figures` (the town's bosses' homes, in order).
+ * `dress` (Dec 18): the west gate's dress, decided once as the town loads (dungeon-gate.ts `gateDress`); both its pictures are baked.
+ */
+export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly HomeId[] = homes.filter(hasFigure).map((h) => h.id), dress: GateDress = null): TownArt {
   const places: readonly Place[] = [...homes, COLISEUM_PLACE];
-  const boxes = streetBoxes(PROPS);
+  const boxes = streetBoxes(PROPS, dress);
   const homeBox = places.map((h) => boxes.find((b) => b.home === h.id) ?? null);
   const propBox = PROPS.map((pr, i) => (pr.kind === "front" ? boxes.find((b) => b.kind !== "home" && b.lot === STREET_LOTS.indexOf(STREET_BUILDINGS[pr.lot!]!)) : boxes.find((b) => b.prop === i || b.props.includes(i))) ?? null);
   const cache = (ch: Character): ArtCache => ({ ch });
@@ -138,7 +145,7 @@ export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly Ho
     if (p.kind === "shed") return art(`shed${p.v}`, () => shed(p.v).front);
     if (p.kind === "sign") return art("sale-sign", () => SALE_SIGN);
     if (p.kind === "front") {
-      const box = lotArt(STREET_BUILDINGS[p.lot!]!);
+      const box = lotArt(STREET_BUILDINGS[p.lot!]!, dress);
       // (One cache a picture: the Colosseum's stretches share theirs.)
       return art(box.front.id, () => box.front);
     }
@@ -156,6 +163,7 @@ export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly Ho
     houses: places.map((h) => cache(artOf(h).ch)),
     bosses: figures.map((id) => cache(figureArt(id))),
     wall: (ch) => walls.get(ch) ?? walls.set(ch, cache(ch)).get(ch)!,
+    dress,
   };
 }
 
@@ -270,7 +278,7 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   });
   PROPS.forEach((pr, i) => {
     if (pr.lot !== undefined) {
-      const box = lotArt(STREET_BUILDINGS[pr.lot]!);
+      const box = lotArt(STREET_BUILDINGS[pr.lot]!, art.dress);
       if (box.lights.length) glow(art.props[i]!, propAt(i), box.front, box.lights, [], { of: "front", i });
     }
     if (pr.kind === "lamp") glow(PARK_LAMP, propAt(i), PARK_LAMP, PARK_LAMP_LIGHTS, PARK_LAMP_POOLS, { of: "lamp" });
@@ -296,6 +304,8 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   const hedgesAt = new Set(art.boxes.filter((b) => b.tile).map(boxAt));
   for (const c of art.hedgeTops) for (const d of hedgesAt.size ? hedgesAt : [COMMON]) frames(c, d);
   art.props.forEach((c, i) => frames(c, propAt(i)));
+  // (Dec 20) The candy-cane trail to the west gate, with its dress (candy-trail.ts): its pole and its string of lights, wherever a pole stands.
+  if (art.dress) for (const c of TRAIL_CACHES) for (const line of TRAIL_LINES) for (const [x, y] of line) frames(c, districtAt(x, y));
   art.houses.forEach((c, i) => frames(c, placeAt(i)));
   art.bosses.forEach((c, i) => frames(c, placeAt(art.places.findIndex((h) => h.id === art.figures[i]))));
   // (Phase 4, job C: a place's face, read by a 2D context wherever you stand (its chip, the large map, its card), is `common`'s: in
@@ -310,6 +320,9 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   });
   return out;
 }
+
+/** The candy-cane trail's pictures (candy-trail.ts), one cache each: listed only with the gate's holiday dress (`townWants`). */
+const TRAIL_CACHES: readonly ArtCache[] = TRAIL_ART.map((ch) => ({ ch }));
 
 /** A sheet's animations, in its rows' order (scripts/bake-sidekicks.ts). */
 export const SHEET_ANIMS = ["idle", "walk", "sit", "wave"] as const;

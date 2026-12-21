@@ -85,12 +85,16 @@ export interface Phase2SearchRequest {
   id: string;
   fen: string;
   boss?: true;
+  /** A refereed match's search (lobby.ts, Santa's match: his move, or a turn's scores): on its own row of the day, never refused. */
+  referee?: true;
   again?: true;
   fair?: true;
-  /** His phase 2 move: the engine server's nodes per group at his strength (hisStrength). Missing: RECLUSE_ONLINE.groupNodes. */
+  /** His phase 2 move: the engine server's nodes per group at his strength (hisStrength). A refereed Sleigh Ride's two looks: santa.rideScreenNodes and santa.rideNodes (santa-ride.ts). Missing: RECLUSE_ONLINE.groupNodes. */
   nodes?: number;
   /** His phase 2 move: its board (for the log line of each search's time). */
   board?: number;
+  /** How long the try may take (a refereed Sleigh Ride's time left before its deadline: nothing searches on for a ride that has ended; the review of #1567, N1). Missing: RECLUSE_ONLINE.searchMs. */
+  withinMs?: number;
 }
 
 /**

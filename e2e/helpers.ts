@@ -628,28 +628,30 @@ export async function engineTop(page: Page, kind: "judged" | "raw" = "judged", t
 /**
  * Starts watching the page, every frame, for a selector (and, optionally, text in it): `spans()` then says when each
  * was first and last on screen (the page's clock, ms; null: never). For what must come in order on screen, frame by
- * frame: a power's banner off the board before the power plays (docs/decisions/2026-10-16-banner-timing.md).
+ * frame: a power's banner off the board before the power plays (docs/decisions/2026-10-16-banner-timing.md). `fromNextLoad`: from the
+ * page's next load on instead of now (its first frames), for a page about to open: a moment that may come and go before a read after
+ * `goto` could start (Dec 21: the versus moment on the page that joins the 1 v 1 queue second).
  */
-export async function watchSpans(page: Page, what: Record<string, { selector: string; text?: RegExp }>) {
+export async function watchSpans(page: Page, what: Record<string, { selector: string; text?: RegExp }>, { fromNextLoad = false } = {}) {
   const tag = Math.random().toString(36).slice(2);
-  await page.evaluate(
-    ({ tag, what }) => {
-      const w = window as unknown as { __spans?: Record<string, Record<string, { first: number; last: number } | null>> };
-      const spans: Record<string, { first: number; last: number } | null> = Object.fromEntries(Object.keys(what).map((k) => [k, null]));
-      (w.__spans ??= {})[tag] = spans;
-      const end = performance.now() + 120_000;
-      const frame = () => {
-        const now = performance.now();
-        for (const [k, { selector, text }] of Object.entries(what as Record<string, { selector: string; text?: { source: string; flags: string } }>)) {
-          const on = [...document.querySelectorAll(selector)].some((e) => !text || new RegExp(text.source, text.flags).test(e.textContent ?? ""));
-          if (on) spans[k] = { first: spans[k]?.first ?? now, last: now };
-        }
-        if (now < end) requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    },
-    { tag, what: Object.fromEntries(Object.entries(what).map(([k, v]) => [k, { selector: v.selector, text: v.text ? { source: v.text.source, flags: v.text.flags } : undefined }])) as never },
-  );
+  const watch = ({ tag, what }: { tag: string; what: Record<string, { selector: string; text?: { source: string; flags: string } }> }) => {
+    const w = window as unknown as { __spans?: Record<string, Record<string, { first: number; last: number } | null>> };
+    const spans: Record<string, { first: number; last: number } | null> = Object.fromEntries(Object.keys(what).map((k) => [k, null]));
+    (w.__spans ??= {})[tag] = spans;
+    const end = performance.now() + 120_000;
+    const frame = () => {
+      const now = performance.now();
+      for (const [k, { selector, text }] of Object.entries(what)) {
+        const on = [...document.querySelectorAll(selector)].some((e) => !text || new RegExp(text.source, text.flags).test(e.textContent ?? ""));
+        if (on) spans[k] = { first: spans[k]?.first ?? now, last: now };
+      }
+      if (now < end) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  const arg = { tag, what: Object.fromEntries(Object.entries(what).map(([k, v]) => [k, { selector: v.selector, text: v.text ? { source: v.text.source, flags: v.text.flags } : undefined }])) as never };
+  if (fromNextLoad) await page.addInitScript(watch, arg);
+  else await page.evaluate(watch, arg);
   return {
     spans: () => page.evaluate((t) => (window as unknown as { __spans: Record<string, Record<string, { first: number; last: number } | null>> }).__spans[t]!, tag),
   };
@@ -846,9 +848,10 @@ export async function asAdmin(page: Page) {
       // The page is gone: nothing to answer.
     }
   });
-  // (Settings' Testing reads the test ladder's switch from the server, which answers an admin only the app knows of "Not found", as every
-  // admin route: read as off, as a new admin's, so the browser logs no failed load. A real admin's answer goes through: asServerAdmin.)
-  await page.route("**/api/admin/test-ladder", async (route) => {
+  // (Settings' Testing reads the test ladder's switch and Santa's (Dec 21) from the server, which answers an admin only the app knows of "Not
+  // found", as every admin route: read as off, as a new admin's, so the browser logs no failed load. A real admin's answer goes through:
+  // asServerAdmin.)
+  await page.route(/\/api\/admin\/(test-ladder|santa-unlock)$/, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     try {
       const res = await route.fetch();
@@ -980,6 +983,21 @@ export async function hadDailyBefore(page: Page) {
     `INSERT INTO ledger_accounts (user_id, account) VALUES ('${user}', lower(hex(randomblob(12)))) ON CONFLICT (user_id) DO NOTHING; ` +
       `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) ` +
       `SELECT 'daily:0:' || account, 0, account, 'series_crate', 'winter-1', 1, 'daily', 'e2e:before', 0, 'e2e' FROM ledger_accounts WHERE user_id = '${user}'`,
+  );
+}
+
+/**
+ * Stands this page's account as one that has beaten Santa in the Holiday Dungeon (Dec 19): its Claus Crate's grant in the ledger
+ * (server locker.ts grantClausCrate's one op, keyed by the account), which unlocks the board keeper's winter boards. Only the ledger's row:
+ * no crate to hold. Reload for the app to see it (the profile's `beatSanta`).
+ */
+export async function beatSanta(page: Page) {
+  const user = await pageAccountId(page);
+  await localSql(
+    page,
+    `INSERT INTO ledger_accounts (user_id, account) VALUES ('${user}', lower(hex(randomblob(12)))) ON CONFLICT (user_id) DO NOTHING; ` +
+      `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) ` +
+      `SELECT 'claus-crate:' || account, 0, account, 'series_crate', 'claus-1', 1, 'claus crate', 'e2e:santa', 0, 'e2e' FROM ledger_accounts WHERE user_id = '${user}'`,
   );
 }
 
@@ -1206,9 +1224,11 @@ export async function tapInTown(page: Page, kind: TownThing, id: TownId, card: L
       tapped = await townTap(page, kind, id, 20_000);
     }
     expect(tapped, `${kind} ${id} drawn and clear, the view still`).toBe(true);
-    await expect(card).toBeVisible({ timeout: 3000 });
     // (Open once you stand there. The tap walks you to it and the camera follows your walk, so a card whose home or figure leaves the
-    // screen meanwhile is hidden until it's back (Town.tsx placeCard): shop:93 read a far home's "Go in" in that gap, Nov 14.)
+    // screen meanwhile is hidden until it's back (Town.tsx placeCard): shop:93 read a far home's "Go in" in that gap, Nov 14. So the
+    // card is looked for only once you've stopped (the tap's walk is queued as the tap is handled, so `moving` is already true here):
+    // a look right after the tap failed when the hidden stretch outlasted it, as at 450 ms a step on a busy runner, and the next try
+    // then took the card, back on the screen, for another card and closed it (town-street:122, Dec 19).)
     await expect.poll(() => page.evaluate(() => (window as unknown as { __townYou?: () => { moving: boolean } | null }).__townYou?.()?.moving ?? false), { timeout: 30_000 }).toBe(false);
     await expect(card).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: opts.timeout ?? 60_000 });

@@ -1,6 +1,6 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot } from "@chessroyale/core";
+import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
 import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
@@ -307,7 +307,7 @@ export function LevelRing({ xp }: { xp: number }) {
 }
 
 /** The order worn items are listed in (a ride last, Oct 31; an outfit first, Nov 10: with one on, only it and eyewear show). */
-export const WORN_ORDER: readonly ItemSlot[] = ["outfit", "skin", "head", "face", "weapon", "ride"];
+export const WORN_ORDER: readonly WornSlot[] = ["outfit", "skin", "head", "face", "weapon", "ride"];
 
 /** The 44 px back button at the top left of a front-door page. */
 export function BackButton({ onClick, label = "Back" }: { onClick: () => void; label?: string }) {

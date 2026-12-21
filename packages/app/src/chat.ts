@@ -93,6 +93,13 @@ export class MatchChat {
    */
   menuFor: string | null = null;
   optionsOpen = false;
+  /**
+   * The rest of what's open, kept here for the same reason (Dec 19, docs/decisions/2026-12-19-chat-open-across-screens.md): a phone's
+   * chat tab popover (`pick`: the field with its lines, or the emoji), and the field's own (its quick lines, its emoji picker, the words
+   * typed so far). In the panel, they closed, and a half-typed message went, whenever the turn moved on.
+   */
+  pick: "lines" | "emoji" | null = null;
+  readonly typeBar = { quick: false, picker: false, draft: "" };
   /** Why the last typed message didn't go (the server's words: the filter, the age gate), shown a moment over the field. */
   note: string | null = null;
   /** When this device last typed (local time): one typed message every GLOBAL_CHAT.gapMs, as the server holds it. */

@@ -429,6 +429,21 @@ describe("the Hidden Boss's searches: never refused for the day's budget, counte
     expect(usage(`${day}:recluse`)).toBe(100_000);
   });
 
+  it("a refereed match's searches (Santa's, Dec 18) are never refused either, on their own row, never his nor the day's", async () => {
+    const { d1, db, usage } = await accountsDb();
+    const env = { ENGINE: {} as never, DB: d1 };
+    const day = new Date().toISOString().slice(0, 10);
+    const counts: Promise<unknown>[] = [];
+    const o = { withinMs: RECLUSE_ONLINE.searchMs, background: (p: Promise<unknown>) => void counts.push(p) };
+    db.prepare("INSERT INTO engine_usage (day, searches) VALUES (?, ?)").run(day, 3000);
+    expect(await serverAllMovesAt(env, C960, 1000, { ...o, pool: "referee" })).toHaveLength(legalMoves960(C960).length);
+    await Promise.all(counts);
+    expect(usage(`${day}:referee`)).toBe(1);
+    expect(usage(`${day}:recluse`)).toBe(0);
+    expect(usage(day)).toBe(3000);
+    expect((await engineHealth(env, Date.now())).referee).toEqual({ searches: 1 });
+  });
+
   it("his search never waits on D1's count (the delta review of #683, m1): a D1 that hangs, his groups go at once and he has his answer; the count is handed to the background", async () => {
     const hung = { prepare: () => ({ run: () => new Promise<never>(() => undefined), bind: () => ({ first: () => new Promise<never>(() => undefined) }) }) } as unknown as D1Database;
     const env = { ENGINE: {} as never, DB: hung };

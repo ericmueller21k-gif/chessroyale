@@ -118,8 +118,10 @@ import {
   liveStrip,
   tierItems,
   fischerOdds,
+  isPrize,
   MYTHIC_CRATE,
   CLAUS_CRATE,
+  SANTA_MATCH,
   itemDef,
   maiaRatingFor,
   scoreGroup,
@@ -1061,6 +1063,16 @@ Plays from the game so far. A young mourning dove in a conductor's cap, riding h
 - **The Fall** (ultimate, once a battle): his meter is the material he has lost (pawn 1, knight 3, bishop 3, rook 5, queen 9). Once he's down ${n(s.fallLost, "point")} from the start, or he's in danger (your chances at ${pct(p.dangerAt, 0)} or more after ${s.fallDangerMoves <= 1 ? "your move" : `${countWords(s.fallDangerMoves)} of your moves in a row`}), he falls off his train at the start of his turn, it runs into him, and he's **Armored Birdie** for the rest of the battle. If his train rides that same turn, the train comes first.
 - **Armored Birdie** keeps the train (the same rule, every ${n(s.armoredTrainEvery, "of your turns", "of your turns")}) and plays much stronger: ${n(s.armoredMaiaBoost, "rating point")} higher, up to the strongest human-style play we have; if he was already there (Very hard), he plays the engine's own moves, a little stronger still.`;
   },
+  // Santa (Dec 21): the holiday dungeon's boss, in Boss Battle once an account has won his refereed match there.
+  santa: (p, b) => {
+    const s = p.santa;
+    return `
+Plays from the starting position, one of his pawns gone (below). ${b.offset < 0 ? `His powers are why he plays ${Math.abs(b.offset)} under the usual strength.` : b.offset > 0 ? `He plays ${b.offset} over the usual strength.` : "He plays at the usual strength."} **Locked at first:** he's the Holiday Dungeon's boss, at the end of its maze. Win his match there, the one the server referees (Maia ${num(SANTA_MATCH.maia)}, the engine server playing his moves and scoring yours), and he's yours to pick in Boss Battle from then on: the same settle that grants the Claus Crate unlocks him (a held win, once a person releases it). A fight on the device when the server is away unlocks nothing. A guest can't pick him. In Boss Battle he's an ordinary boss: your difficulty sets his strength, there's no maze and no crate, and online (a party, a raid) he plays as any boss.
+
+- **His missing piece** (before move 1): one of his pawns is gone, a random one, and a random knight or bishop of his stands on its square. In his intro he looks for it, pulls the piece from his bag and throws it there. The square is one where neither king is in check and neither side has a mate in one.
+- **Naughty and nice** (passive): two of his pawns wear hats from the start, a black cap on his naughty pawn and a red hat on his nice pawn. While his naughty pawn is on the board you can't capture his nice pawn (en passant counts), unless that would leave you no move at all. A hat follows its pawn and comes off when the pawn promotes. He guards his naughty pawn (the best line within ${n(s.guardMargin, "pawn")} of his best that leaves it safe) and pushes his nice pawn when a push is within ${num(s.pushMargin)} of a pawn of his best. A turn on which the rule takes a capture away from you doesn't count for fair play.
+- **The Ultimate Sleigh Ride** (ultimate, from his rage meter, warned a turn ahead): at the start of his turn, after your move and before his, ${countWords(s.ridePawns)} of his pawns and ${countWords(s.ridePieces)} other piece (never his king, nor his naughty or nice pawn) ride his sleigh to empty squares in your half: each on a quiet square, a pawn on his fifth rank (his sixth ${pct(s.ridePawnDeep, 0)} of the time). Of ${s.rideCandidates} such rides, the engine picks the one whose gain for him is nearest ${s.rideTarget} centipawns between ${s.rideBand[0]} and ${s.rideBand[1]} (with none there, the nearest below, down to one that costs him ${s.rideWorst}); his edge after it never passes ${s.rideCap}. If no ride is small enough nobody rides; with no engine answer the riders each hop one rank forward. In his dungeon match the engine server makes the pick.`;
+  },
   stranger: (p, b) => {
     const s = p.stranger;
     const floors = Object.entries(BATTLE_TOWER.bossFloors)
@@ -1309,19 +1321,21 @@ function crates(src: FaqSources): FaqSection {
   // (The ones no other roll gives, from EXCLUSIVE_COLORS: the review, Dec 5, found two of four hard-coded.)
   const onlyColors = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map((id) => itemColor(id).name);
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
-  // The Mythic Crate (Nov 27) and the Claus Crate (Dec 17): each item's share of its one Transcendent spin, by tier, and its secret prize's.
+  // The Mythic Crate (Nov 27) and the Claus Crate (Dec 17): each item's share of its one Transcendent spin, by tier, and its secret prizes'
+  // (the Claus Crate's two since Dec 19: the sleigh and Santa's Board).
   const spinWords = (c: CrateDef) => {
     const odds = fischerOdds(c);
     const tier = (t: string) => {
-      const list = odds.filter((x) => x.item !== c.prize?.item && itemDef(x.item)?.tier === t);
+      const list = odds.filter((x) => !isPrize(c, x.item) && itemDef(x.item)?.tier === t);
       return list.length ? `${n(list.length, `${name(t)} item`)}, ${pct(list[0]!.weight / 100, 1)} each` : "";
     };
-    const prize = c.prize ? (odds.find((x) => x.item === c.prize!.item)?.weight ?? 0) / 100 : 0;
-    return { tiers: [tier("legendary"), tier("mythic")].filter(Boolean).join("; "), prize, prizeName: c.prize ? (itemDef(c.prize.item)?.name ?? c.prize.item) : "" };
+    const prizes = (c.prizes ?? []).map((p) => ({ name: itemDef(p.item)?.name ?? p.item, share: (odds.find((x) => x.item === p.item)?.weight ?? 0) / 100 }));
+    return { tiers: [tier("legendary"), tier("mythic")].filter(Boolean).join("; "), prize: prizes[0]?.share ?? 0, prizes };
   };
   const my = spinWords(src.mythicCrate);
   const claus = spinWords(src.clausCrate);
-  const clausItems = listOf(src.clausCrate.items.filter((id) => id !== src.clausCrate.prize?.item).map((id) => itemDef(id)?.name ?? id), "and");
+  const clausItems = listOf(src.clausCrate.items.filter((id) => !isPrize(src.clausCrate, id)).map((id) => itemDef(id)?.name ?? id), "and");
+  const clausPrizes = listOf(claus.prizes.map((p) => `${p.name} ${pct(p.share, 1)}`), "and");
   // (Crates whose items are their own, Dec 17: the Spring Crate; and its Carrot Sword's color odds, from SPRING_CRATE.carrot.)
   const onlyCrates = src.crates
     .filter((c) => c.only)
@@ -1361,7 +1375,7 @@ ${purity}
 
 **The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${my.tiers}${my.prize ? `; and its own prize, a Mythic item in no other crate, ${pct(my.prize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
 ${onlyCrates}
-**The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prize ? `; and its own prize, ${claus.prizeName}, a Mythic ride in no other crate, ${pct(claus.prize, 1)}` : ""}. Its other items are ${clausItems}, in the ordinary colors. An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`): its row, its page and its reveal say "Not tradeable".
+**The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prizes.length ? `; and its own prizes, Mythic and in no other crate: ${clausPrizes}` : ""}. Its other items are ${clausItems}, in the ordinary colors. Beating Santa also lets the board keeper sell you his three winter boards (Peppermint, Snow and Cranberry, at a basic board's price; core \`WINTER_BOARDS\`, Dec 19): until then they show greyed in his list with "Complete the Holiday Dungeon to unlock", and the server refuses them (\`clausCrateWon\`). An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`) but Santa's Board (\`TRADES.lockedCratesExcept\`, Eric, Dec 19), which trades like any crate item. Its row and page say "Only Santa's Board can be traded" (\`crateTradeLine\`), and the reveal of any other item says "Not tradeable".
 
 **Bonus crates.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 

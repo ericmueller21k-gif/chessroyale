@@ -3,18 +3,19 @@ import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { InstallCard } from "../components/InstallCard.tsx";
 import { FriendSettings } from "../components/Friends.tsx";
+import { friendsLoad, useFriends } from "../friends.ts";
 import { openReport, reportLocked } from "../components/Problems.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { account, boardOn, limitedGuest, putOnBoard, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
+import { limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
 import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
-import { BOARD_COLORS, boardColorsShown, boardMarksOn, setAccountBoard, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardColors, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn, type BoardColors } from "../prefs.ts";
+import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
 import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
 import { Fit } from "../components/Fit.tsx";
 import { clearAllPremoves } from "../board/yours.ts";
@@ -24,8 +25,9 @@ import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
-import { BATTLE_TOWER, BOARD_SKINS, COUNTRY_CODES, GUEST_LINES, boardItemId, boardOfItem, cleanCountry, flagEmoji } from "@chessroyale/core";
+import { BATTLE_TOWER, COUNTRY_CODES, GUEST_LINES, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
+import { refreshUnlocks } from "../unlocks.ts";
 import { Glyph } from "../components/Glyph.tsx";
 import { focusMode, setFocusMode } from "../scoresheets/focus.ts";
 
@@ -135,83 +137,6 @@ function ThemeChoice() {
           <Fit k={th.label} />
         </button>
       ))}
-    </div>
-  );
-}
-
-/** The board colors, as the choice names them (Eric, Oct 18): the dark squares; Classic is the board as it always was. */
-/** The free three's names (Dec 12: "Gold" became "Classic Gold", beside the board keeper's Gold Board). */
-const BOARD_COLOR_LABELS = (): Record<BoardColors, string> => ({ classic: t("settings.boardClassic"), green: t("settings.boardGreen"), gold: t("settings.boardGold") });
-
-/** A square of a preview's four by four, by column and row from its top left. */
-const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%, ${row * 100}%)` });
-
-/**
- * Board colors: small boards side by side, each a few squares in its own colors (the stylesheet colors them from
- * `data-board-colors`, as it does the real boards) with the last move, a piece, a move dot and a capture ring on them,
- * so you see how it will look. The free three, then every board you have bought from the board keeper in the town shop (Dec 12), in
- * his list's order. Tap one and every board changes at once. A free one is this device's; a bought one is saved on your account (and
- * a free one tapped takes it off). Only you see your choice.
- */
-function BoardColorsChoice() {
-  const owned = account().profile?.shop?.owned ?? [];
-  const skins = BOARD_SKINS.filter((b) => owned.includes(boardItemId(b.id)));
-  const chosen = boardColorsShown();
-  const choices: { id: string; label: string; pick: () => void }[] = [
-    ...BOARD_COLORS.map((id) => ({
-      id: id as string,
-      label: BOARD_COLOR_LABELS()[id],
-      pick: () => {
-        setBoardColors(id);
-        if (boardOn()) {
-          setAccountBoard(null);
-          void putOnBoard(null).catch(() => setAccountBoard(boardOfItem(boardOn() ?? "")?.id ?? null));
-        }
-      },
-    })),
-    ...skins.map((b) => ({
-      id: b.id,
-      label: b.name,
-      pick: () => {
-        setAccountBoard(b.id);
-        void putOnBoard(boardItemId(b.id)).catch(() => setAccountBoard(boardOfItem(boardOn() ?? "")?.id ?? null));
-      },
-    })),
-  ];
-  return (
-    <div class="ps-picker">
-      <span class="fd-toggle-text">
-        <strong>{t("settings.boardColors")}</strong>
-        <span>{t("settings.boardColorsInfo")}</span>
-      </span>
-      <div class="bcol-list" role="radiogroup" aria-label={t("settings.boardColors")}>
-        {choices.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="radio"
-            aria-checked={chosen === c.id}
-            aria-label={c.label}
-            data-board-colors={c.id}
-            class={`bcol-opt${chosen === c.id ? " on" : ""}`}
-            onClick={c.pick}
-          >
-            <span class="bcol-preview hb-pieces" aria-hidden="true">
-              <i class="bcol-sq bcol-last" style={at(2, 3)} />
-              <i class="bcol-sq bcol-last" style={at(2, 2)} />
-              <i class="bcol-sq bcol-sel" style={at(1, 2)} />
-              <i class="bcol-sq bcol-dot" style={at(0, 0)} />
-              <i class="bcol-sq bcol-dot" style={at(2, 0)} />
-              <i class="bcol-sq bcol-dot" style={at(3, 1)} />
-              <i class="bcol-sq bcol-ring" style={at(3, 3)} />
-              <piece class="pawn black" style={at(3, 3)} />
-              <piece class="pawn white" style={at(2, 2)} />
-              <piece class="knight white" style={at(1, 2)} />
-            </span>
-            <strong>{c.label}</strong>
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -346,6 +271,45 @@ function TestLadder() {
   );
 }
 
+/**
+ * Santa in Boss Battle for testing (admins; Dec 21, server santa-unlock.ts): on, your account has him unlocked as if you'd won his
+ * dungeon match (his card on the Boss Battle screen opens); off locks him again. The Claus Crate is never given: only a win does that.
+ * Greyed until the server has said where it stands, as the test ladder's switch.
+ */
+function SantaUnlock() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [line, setLine] = useState("");
+  useEffect(() => {
+    void testLadderAsk("/api/admin/santa-unlock").then((a) => {
+      setOn(a?.on ?? null);
+      if (typeof a?.on !== "boolean") setLine(a?.message ?? "That didn't work. Try again.");
+    });
+  }, []);
+  const set = async (v: boolean) => {
+    setBusy(true);
+    setLine("");
+    const a = await testLadderAsk("/api/admin/santa-unlock", { on: v });
+    setBusy(false);
+    if (typeof a?.on === "boolean") {
+      setOn(a.on);
+      setLine(a.on ? "Santa is unlocked in Boss Battle." : "Santa is locked again.");
+      refreshUnlocks();
+    } else setLine(a?.message ?? "That didn't work. Try again.");
+  };
+  return (
+    // (Its own box, not the test ladder's: `.test-ladder` holds only the ladder's switch, which ranked-1v1.spec finds by it.)
+    <div class="santa-unlock">
+      <Toggle title="Santa unlocked" checked={!!on} disabled={on === null || busy} onChange={(v) => void set(v)}>
+        Santa is in Boss Battle for your account, as if you had beaten him in the Holiday Dungeon. It never gives you the Claus Crate.
+      </Toggle>
+      <p class="fd-note santa-unlock-line" role="status">
+        {line}
+      </p>
+    </div>
+  );
+}
+
 let countries: { code: string; label: string }[] | null = null;
 /** Every country the picker offers, by name, each with its flag ("🇺🇸 United States"). */
 function countryOptions() {
@@ -421,8 +385,15 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
   const [greyed] = useState(() => vibrationGreyed(hapticWay()));
   const canVibrate = greyed === null;
   const u = profile?.user;
+  // (Tests: `data-settled` once the account's answers are in (its profile and then the friends list, or why either failed; none to wait
+  // for with accounts off), so the sections that wait on them are drawn: e2e/languages.spec.ts measures the page then, Dec 19. "1": all
+  // came; "failed": one didn't, so a section is missing or in trouble, and the page isn't the one to compare.)
+  useFriends();
+  const friends = friendsLoad();
+  const settled = !!config && (!config.accounts || !!failed || (!!profile && friends !== "waiting"));
+  const loaded = !config?.accounts || (!failed && friends === "done");
   return (
-    <div class="fd-page fd-settings">
+    <div class="fd-page fd-settings" data-settled={settled ? (loaded ? "1" : "failed") : undefined}>
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
         <h1>{t("settings.title")}</h1>
@@ -480,8 +451,8 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
       </section>
 
       <section class="fd-section">
+        {/* (The board list moved to the locker's Boards tab, Dec 19: docs/decisions/2026-12-19-boards-in-the-locker.md.) */}
         <h2 class="fd-label">{t("settings.board")}</h2>
-        <BoardColorsChoice />
         <Toggle
           title={t("settings.animations")}
           checked={anim}
@@ -673,6 +644,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           </Toggle>
           <TowerFloorJump />
           <TestLadder />
+          <SantaUnlock />
           <SoundReport />
           {/* (The sizes page, Dec 13: every screen at every key size, one admin tool among these. sizes/SizesPage.tsx.) */}
           <a class="fd-row-link" href="/sizes" data-testid="sizes-link">

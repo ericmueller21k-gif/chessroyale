@@ -58,7 +58,7 @@ describe("the kit's kingAttack", () => {
     const withAttack = Object.entries(BOSS_KITS)
       .filter(([, k]) => k.kingAttack)
       .map(([name]) => BOSS_ROSTER.find((b) => b.kit === name)!.id);
-    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "stranger", "gingerbread-man", "little-snowman", "little-reindeer"]);
+    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "stranger", "gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman", "santa"]);
     // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once; the Hidden Boss's has no attack.
     // Only the save and the loss screen.)
     expect(withAttack.filter((id) => !["chandy", "birdie", "stranger", "recluse"].includes(id))).toEqual([...KING_ATTACKERS]);
@@ -556,6 +556,10 @@ const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze
   "Little Snowman": { keys: "c" },
   // (The little reindeer's head is turned to our right, toward the king, as in all his art: his nose at his muzzle's end.)
   "Little Reindeer": { keys: "nN" },
+  // (Santa is turned to our right, toward the king, as in all his art: his eyes sit right of his head's middle.)
+  Santa: { keys: "x" },
+  // (The Abominable Snowman is turned to our right, toward the king, as in all his art: his eyes sit right of his head's middle.)
+  "Abominable Snowman": { keys: "x" },
 };
 /** Where his eyes look in a frame (the mean of his two pupils' x, in eye pixels; - toward our left), from the eye layers' own poses. */
 function gazeTurn(f: Anim["frames"][number]): number {

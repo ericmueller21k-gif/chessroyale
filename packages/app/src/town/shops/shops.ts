@@ -258,8 +258,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     prizes: [],
     roof: "store",
     chatTone: "day",
-    // (Its "Best floors" board, your best on it: tower-scene.ts. Its cards: the clerk's desk, the seal's shop, the elevator's Go up.)
-    scene: (host) => chunk(import("./tower-scene.ts")).then((m) => m.towerLobbyFx(host.tower.best)),
+    // (Its "Best floors" board, your best on it, and the clerk's lines as a climb ends: tower-scene.ts. Its cards: the clerk's desk, the
+    // seal's shop, the elevator's Go up.)
+    scene: (host) => chunk(import("./tower-scene.ts")).then((m) => m.towerLobbyFx(host.tower.best, host.tower.clerk)),
     cards: () => chunk(import("../tower-cards.tsx")).then((m) => m.TOWER_LOBBY_CARDS),
   },
   zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day", scene: () => chunk(import("./zebra-people.ts")).then((m) => m.zebraPeopleFx("front")) },

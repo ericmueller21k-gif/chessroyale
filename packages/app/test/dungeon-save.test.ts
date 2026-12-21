@@ -196,11 +196,12 @@ describe("this device's copy and its stamp", () => {
   });
 
   it("every field of a run comes back from the server's check as it was sent, the maze's newer ones too (server dungeon.ts)", () => {
-    // (A run a few moves in, as the maze after its second playtest keeps it: a trail, a last way, a lit piece, a pickup. Dec 19.)
+    // (A run a few moves in, as the maze after its second playtest keeps it: a trail, a last way, a lit piece, a pickup (Dec 19); and the
+    // Abominable Snowman's wall of ice down (Dec 21).)
     const start = newRun(P, 6);
     const pick = P.pickups[0]!;
-    const run: Run = { ...start, beaten: ["jingle"], opened: [`${P.presents[0]!.c},${P.presents[0]!.r}`], last: "N", next: "queen", grabbed: [`${pick.c},${pick.r}`], trail: start.trail.replace("0", "1") };
-    for (const k of ["trail", "last", "roll", "seed", "next", "grabbed"] as const) expect(run, k).toHaveProperty(k);
+    const run: Run = { ...start, beaten: ["jingle"], opened: [`${P.presents[0]!.c},${P.presents[0]!.r}`], last: "N", next: "queen", grabbed: [`${pick.c},${pick.r}`], trail: start.trail.replace("0", "1"), wallDown: true };
+    for (const k of ["trail", "last", "roll", "seed", "next", "grabbed", "wallDown"] as const) expect(run, k).toHaveProperty(k);
     const sent = JSON.parse(JSON.stringify(forServer(run)));
     // (A field the server's check doesn't know would be dropped here: add it there when the run gains one.)
     expect(dungeonRunOf(sent)).toEqual(sent);
@@ -215,11 +216,24 @@ describe("this device's copy and its stamp", () => {
     const { trail: _t, last: _l, roll: _r, seed: _s, next: _n, grabbed: _g, ...old } = { ...newRun(P), beaten: ["jingle"] };
     const r = runFrom(P, JSON.parse(JSON.stringify(old)))!;
     expect(r.beaten).toEqual(["jingle"]);
-    expect(r.trail).toHaveLength(P.w * P.d);
+    expect(r.trail).toHaveLength(P.w * P.full);
     expect(r.trail[r.at.r * P.w + r.at.c]).toBe("1");
     expect(r.last).toBeNull();
     expect(r.grabbed).toEqual([]);
     expect(["knight", "bishop", "rook", "queen", "king"]).toContain(r.roll);
+    // (Nor did it know the wall of ice: it stands until the account's word says otherwise, state.ts `wallAs`.)
+    expect(r.wallDown).toBeUndefined();
+  });
+
+  it("a copy the server kept before the maze's last stretch (Dec 19) still loads, the stretch's rows unseen", () => {
+    const rows = HOLIDAY_MAZE.last!.rows;
+    const run = { ...newRun(P), beaten: ["jingle"] };
+    const before = P.w * (P.full - rows);
+    const old = { ...run, seen: run.seen.slice(0, before), trail: run.trail.slice(0, before) };
+    const r = runFrom(P, dungeonRunOf(JSON.parse(JSON.stringify(old))))!;
+    expect(r.seen).toBe(run.seen);
+    expect(r.trail).toBe(run.trail);
+    expect(r.seen.slice(before)).toBe("0".repeat(P.w * rows));
   });
 });
 
@@ -243,5 +257,10 @@ describe("nothing sends on a move or from the frame loop", () => {
     expect(body("restart")).toMatch(/checkpoint\(\);/);
     expect(screen.match(/checkpoint\(\);/g)).toHaveLength(4);
     expect(screen).toMatch(/addEventListener\("pagehide", leave\)/);
+  });
+  it("the wall of ice following the account's word isn't play: never stamped, so it never goes up as a newer copy or stops the server's being taken", () => {
+    expect(body("follow")).not.toMatch(/stampDevice|played/);
+    expect(body("setRun")).toMatch(/stampDevice\(P\);\s+played\.current = true;/);
+    expect(screen).toMatch(/const r = wallAs\(runRef\.current, wall\.broken\);\s+if \(r !== runRef\.current\) follow\(r\);/);
   });
 });

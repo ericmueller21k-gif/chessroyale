@@ -148,6 +148,13 @@ export const opKeys = {
    * no request): the ledger's primary key lets it in once, whatever retries or wins come after.
    */
   clausCrate: ((a) => `claus-crate:${a}`) as OpKey,
+  /**
+   * The Abominable Snowman's wall of ice broken (Dec 21; snowman-quest.ts breakSnowmanWall): 5 boss tokens picked at random spent (a leg a
+   * boss), once per account ever. The op itself is the wall's state: broken once it's in.
+   */
+  snowmanWall: ((a) => `snowman-wall:${a}`) as OpKey,
+  /** The golden present behind him (snowman-quest.ts grantGoldenPresent): a boss crate of each live boss, once per account ever. */
+  goldenPresent: ((a) => `golden-present:${a}`) as OpKey,
 };
 
 /** One leg of an op: its ledger row, and the balance write that goes with it (written only if the op applies: `ours`). */

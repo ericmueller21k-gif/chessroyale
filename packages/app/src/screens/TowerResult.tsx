@@ -7,6 +7,7 @@ import { pixelCentered } from "../pixel-type.ts";
 import type { GameView } from "../game.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { loadTowerAhead } from "../town/tower-ahead.ts";
+import { Beaten } from "./TowerBar.tsx";
 
 /** The next floor's line: "Next: floor 9 · 2 bosses · rating 1270". */
 const nextLine = (n: number) => `Next: floor ${n} · ${floorBossCount(n)} ${floorBossCount(n) === 1 ? "boss" : "bosses"} · rating ${floorRating(n)}`;
@@ -15,8 +16,24 @@ const nextLine = (n: number) => `Next: floor ${n} · ${floorBossCount(n)} ${floo
 const shortNotWon = (outcome: FloorOutcome | "left", floor: number, lives: number) =>
   `Floor ${floor} ${outcome === "drawn" ? "drawn" : outcome === "left" ? "left" : "lost"} · ${livesLeftWords(lives)}`;
 
+/**
+ * A climb that has ended (Dec 20, Eric: "when it ends ... it looks kind of like the same"): the floor it ended on, the floors cleared and
+ * the bosses beaten on the way (this climb's, floor 1's first), and whether it set a new best (null: not known yet, the server's word to
+ * come; never for a party's climb, whose best is the server's alone).
+ */
+export interface TowerClimbView {
+  floor: number;
+  cleared: number;
+  bosses: readonly string[];
+  newBest: boolean | null;
+}
+
 /** A tower floor's end, as its end screen shows it: the headline's line and tone, the line under it, the result's state. */
 export interface TowerEndView {
+  /** The headline's title in place of "Defeat" or "Victory!": "Climb over" once the climb has ended (Dec 20). */
+  title?: string;
+  /** The climb, once it has ended (its last life spent, or the top): the end screen's summary (TowerClimb). */
+  climb?: TowerClimbView;
   /** The headline's line: "Floor 3 cleared!", "Floor 4 lost · 1 life left" (never the tower's floor count). */
   line: string;
   tone: "win" | "loss" | "draw";
@@ -108,7 +125,13 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
         ? won
           ? `Floor ${floor} cleared!`
           : shortNotWon(outcome, floor, lives)
-        : `Run over on floor ${floor}`;
+        : shortNotWon(outcome, floor, 0);
+  // (The climb over, its last life spent or the top reached (Dec 20): "Climb over" and its summary, from the floors this device knows; the
+  // new best once the server has said it, against the solo best the floor began with.)
+  const over = !free && status !== "open";
+  const climb: TowerClimbView | undefined = over
+    ? { floor, cleared: play.beaten.length + (won ? 1 : 0), bosses: [...play.beaten.flat(), ...(won ? play.bosses : [])], newBest: said ? !said.squad && said.best > play.best : null }
+    : undefined;
   const best = end ? `Best ${end.squad ? "squad" : "solo"}: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
   const sub = !end ? "Saving your run…" : (end.error ?? (status === "open" ? nextLine(free ? floor : n) : [lostWords(end.lost), best].filter(Boolean).join(". ")));
   // (The tickets' box from the match's own win, before the server answers; what it paid once it has. Boingo's towers pay on a loss or a
@@ -116,6 +139,8 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
   const tower = !left ? towerFound(match) : 0;
   const paid: TicketsPaid | undefined = won || tower ? said?.tickets : undefined;
   return {
+    ...(status === "out" && !free ? { title: "Climb over" } : {}),
+    ...(climb ? { climb } : {}),
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
     sub,
@@ -150,14 +175,16 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
       ? "Top of the tower!"
       : won
         ? `Floor ${floor} cleared!`
-        : lives >= 0
-          ? shortNotWon(outcome, floor, lives)
-          : `Climb over on floor ${floor}`;
+        : shortNotWon(outcome, floor, Math.max(0, lives));
   // (Whose climb it saves: everyone's copy, or a host's solo climb (Dec 4).)
   const tp = match.towerParty!;
   const saved = tp.mine === "solo" ? "Your climb is saved with the party's result." : tp.mine === "none" ? `${tp.host ?? "The host"}'s climb is saved with the party's result.` : "Every member's climb is saved with the party's result.";
   const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : saved;
+  // (The party's climb over (Dec 20): its summary as a solo climb's, from the floors the party's strip knows.)
+  const over = !left && (top || lives < 0);
   return {
+    ...(!left && !top && lives < 0 ? { title: "Climb over" } : {}),
+    ...(over ? { climb: { floor, cleared: tp.beaten.length + (won ? 1 : 0), bosses: [...tp.beaten.flat(), ...(won ? tp.bosses : [])], newBest: null } } : {}),
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
     sub,
@@ -212,6 +239,7 @@ export function TowerTickets({ end, go }: { end: TowerEndView; go: boolean }) {
 export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => void }) {
   return (
     <div class="tw-result" data-tower-result={end.state} data-tower-party={end.party ? "" : undefined}>
+      {end.climb && <TowerClimb climb={end.climb} />}
       {!end.stack && <p class="tw-result-sub">{end.sub}</p>}
       <div class="actions">
         <button type="button" class="btn tw-back" aria-label="Back to the Battle Tower" disabled={end.waiting} onClick={onBack}>
@@ -224,3 +252,36 @@ export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => 
     </div>
   );
 }
+
+/**
+ * A climb's summary as it ends (Dec 20, Eric: "I feel like we need like an extra screen, like or like a little bit more on the end game
+ * screen"): the floor reached and the floors cleared, big, side by side; the bosses beaten on the way, their small portraits (the last
+ * few, the rest counted: TowerBar.tsx Beaten); and "New best!" once the server has said so, its row kept either way so nothing moves.
+ * One box, the end screen's width (--es-col).
+ */
+export function TowerClimb({ climb }: { climb: TowerClimbView }) {
+  return (
+    <div class="tw-climb" data-testid="tw-climb">
+      <p class="tw-climb-title">Your climb</p>
+      <div class="tw-climb-stats">
+        <div class="tw-climb-stat" data-testid="tw-climb-floor">
+          <b style={pixelCentered(String(climb.floor))}>{climb.floor}</b>
+          <span>Floor reached</span>
+        </div>
+        <div class="tw-climb-stat" data-testid="tw-climb-cleared">
+          <b style={pixelCentered(String(climb.cleared))}>{climb.cleared}</b>
+          <span>{climb.cleared === 1 ? "Floor cleared" : "Floors cleared"}</span>
+        </div>
+      </div>
+      <div class="tw-climb-bosses" data-testid="tw-climb-bosses">
+        {climb.bosses.length ? <Beaten ids={climb.bosses} max={CLIMB_FACES} /> : <span class="tw-climb-none">No bosses beaten this climb</span>}
+      </div>
+      <p class="tw-climb-best" data-testid="tw-climb-best" style={climb.newBest ? undefined : { visibility: "hidden" }}>
+        New best!
+      </p>
+    </div>
+  );
+}
+
+/** The most bosses' portraits a climb's summary shows (the last ones; the rest counted, "+12"): one row in the box's width on a phone. */
+const CLIMB_FACES = 9;

@@ -1,5 +1,5 @@
 import { isAdminCopy } from "./admin-copies.ts";
-import { CRATE_RIDES, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, rollItemColor, type CrateRoll, type ItemSlot } from "./crates.ts";
+import { CRATE_RIDES, MYTHIC_CRATE, isHunchess, isPrize, itemDef, rollBlemish, rollItemColor, type CrateRoll, type ItemSlot, type WornSlot } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { FORGE_CRATE_ID, TRACKERS, WEEKLY_CUP } from "./settings.ts";
 import { WELCOME_CRATE_ID } from "./welcome.ts";
@@ -166,7 +166,7 @@ export interface ForgeCopy {
 }
 
 /** Why a copy can't take an etching (the forge's picker greys it with its line), the first that applies. */
-export type ForgeBlock = "admin" | "resident" | "welcome" | "cup" | "tier";
+export type ForgeBlock = "admin" | "resident" | "welcome" | "cup" | "board" | "tier";
 
 /**
  * The forge's own list of copies that never take an etching (Eric, Dec 16: "some of them are noted as like welcome items, like the riders
@@ -191,6 +191,8 @@ export function forgeBlock(def: string, copy: ForgeCopy): ForgeBlock | null {
   if (copy.resident) return "resident";
   if (isHunchess(def) || copy.crate === WELCOME_CRATE_ID) return "welcome";
   if (copy.crate === WEEKLY_CUP.chestCrate) return "cup";
+  // (A board, Dec 19: it's never worn, so an etching on it would never count anything.)
+  if (itemDef(def)?.slot === "board") return "board";
   if (!forgeableKind(def, copy.fischer)) return "tier";
   return null;
 }
@@ -241,10 +243,9 @@ export function rollCrateEtching(rng: Rng, def: string, copy: ForgeCopy): { tier
  * stays its own (director's call, Dec 17: docs/decisions/2026-12-17-item-forger-quest.md).
  */
 export function forgeCrateItems(): string[] {
-  const secret = MYTHIC_CRATE.prize?.item;
   return MYTHIC_CRATE.items.filter((def) => {
     const d = itemDef(def);
-    return !!d && def !== secret && d.slot !== "ride" && !CRATE_RIDES.includes(def) && forgeable(def, { id: "forge-crate-copy", crate: FORGE_CRATE_ID, fischer: false });
+    return !!d && !isPrize(MYTHIC_CRATE, def) && d.slot !== "ride" && !CRATE_RIDES.includes(def) && forgeable(def, { id: "forge-crate-copy", crate: FORGE_CRATE_ID, fischer: false });
   });
 }
 
@@ -501,7 +502,7 @@ export const gameCounts = (f: CountFacts): boolean => f.serverRecorded && f.agai
  * at the end stays the truth). Sent with the players' looks only where scoresheets are open to that player.
  */
 export interface WornEtching {
-  slot: ItemSlot;
+  slot: WornSlot;
   etching: string;
   tier: EtchTier;
   count: number;
@@ -511,7 +512,7 @@ export interface WornEtching {
 
 /** A pop: a worn crate etching that a move just added to, with its total now (the count it shows) and what it says ("ROOKS TAKEN"). */
 export interface EtchPop {
-  slot: ItemSlot;
+  slot: WornSlot;
   etching: string;
   tier: EtchTier;
   /** The words before the number, in capitals: the etching's name, and for a Transcendent which of its counts ("QUEEN'S GUARD CHECKS"). */
@@ -564,6 +565,7 @@ export const FORGE_LINES = {
     resident: "This item can't be forged.",
     welcome: "Welcome items can't be forged.",
     cup: "The Weekly Cup's prize can't be forged.",
+    board: "Boards can't be forged.",
     tier: "Only Legendary and Mythic items, riders and top-spin items can be forged.",
   } satisfies Record<ForgeBlock, string>,
 } as const;

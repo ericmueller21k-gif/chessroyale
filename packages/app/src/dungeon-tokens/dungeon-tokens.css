@@ -15,6 +15,98 @@
   height: 100%;
   display: block;
 }
+/* The blizzard's veil on the last stretch: a white layer over the world and under everything you tap, whitened a step at a time as
+   you walk north (DungeonTokens.tsx `blow`). Only its opacity ever changes, so the compositor fades it. */
+.dt-storm {
+  position: absolute;
+  inset: 0;
+  background: #eef3f8;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s linear;
+  will-change: opacity;
+}
+/* The boss's "!" as you reach him (DungeonTokens.tsx `placeBang`): the minions' gold round with its dark mark (art.ts `paintBang`),
+   here an element over the veil above so the blizzard's white doesn't wash it out. Its foot stands on the point the script gives
+   it by `transform`; the round inside bobs by `translate` alone. */
+.dt-bang {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.dt-bang[hidden] {
+  display: none;
+}
+.dt-bang span {
+  position: absolute;
+  left: -15px;
+  top: -30px;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 2px solid #3a2a10;
+  border-radius: 50%;
+  background: #ffd84a;
+  color: #3a2a10;
+  font: 900 20px/26px system-ui, sans-serif;
+  text-align: center;
+  animation: dt-bang-bob 0.28s ease-in-out infinite alternate;
+}
+@keyframes dt-bang-bob {
+  to {
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-bang span {
+    animation: none;
+  }
+}
+/* The boss's line as he speaks before his fight (DungeonTokens.tsx, stage "intro"): a bubble over his head, its tail down to him. A new
+   line is a new bubble (keyed), fading in by its opacity alone. A tap on it moves on. */
+.dt-say {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  transform: translate(-50%, calc(-100% - 12px));
+  width: max-content;
+  max-width: min(290px, calc(100% - 24px));
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: #fdfdfb;
+  color: #1c1f29;
+  font: 600 15px/20px system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 6px 18px rgba(12, 16, 24, 0.35);
+  cursor: pointer;
+  animation: dt-say-in 0.22s ease-out both;
+}
+.dt-say::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 0 0 4px 0;
+}
+@keyframes dt-say-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-say {
+    animation: none;
+  }
+}
 .dt-refused {
   padding: 24px;
   text-align: center;
@@ -74,6 +166,43 @@
   background: rgba(22, 24, 29, 0.72);
   color: #fff;
   pointer-events: none;
+}
+/* A one-off event's pop-up (a present opened, a piece picked up, a minion beaten, a free roll; Eric, Dec 20: "in the center of the
+   screen ... a bit boxier"): the line's look as a squarer card in the middle, above your pawn (the camera keeps it at 72% down). It
+   fades in, stays and fades out by its opacity alone (DUNGEON_TOKENS.popMs, inline), and never takes a tap. */
+.dt-pop {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: min(84vw, 360px);
+  margin: 0;
+  padding: 16px 22px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  border-radius: 6px;
+  background: rgba(22, 24, 29, 0.78);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(12, 16, 24, 0.35);
+  pointer-events: none;
+  animation: dt-pop 2300ms ease-out both;
+}
+@keyframes dt-pop {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 /* The tray: round tokens in the bottom left corner. */
 .dt-tray {
@@ -172,6 +301,13 @@
   text-align: center;
   box-shadow: var(--shadow);
 }
+/* A phone: the card as wide as the minimap's edge (8 px in), so it covers the map whole. Below 604 px a 400 px card's right edge falls inside
+   the minimap (94 px wide, 8 px in), which left a sliver of it showing beside the card. */
+@media (max-width: 603px) {
+  .dt-card {
+    width: calc(100% - 16px);
+  }
+}
 .dt-card h2 {
   margin: 0 0 4px;
   font-size: 18px;
@@ -182,6 +318,16 @@
   color: var(--muted);
   line-height: 1.35;
 }
+/* The end card's line about the prize: every line it can say stacked in one cell, only the answer seen, so the card never grows. */
+.dt-card .dt-prize {
+  display: grid;
+}
+.dt-prize > * {
+  grid-area: 1 / 1;
+}
+.dt-prize-room {
+  visibility: hidden;
+}
 .dt-go {
   min-height: 44px;
   min-width: 140px;
@@ -191,6 +337,26 @@
   color: var(--accent-text);
   font-weight: 800;
   font-size: 16px;
+}
+/* The wall of ice's card (Dec 21): its two buttons side by side at every width, "Not now" the quiet one; "Break the wall" greyed while it
+   can't be broken. */
+.dt-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.dt-row .dt-go {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 180px;
+}
+.dt-go:disabled {
+  opacity: 0.45;
+}
+.dt-go.dt-quiet {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--muted);
 }
 /* Your extra life, in the tray beside the tokens: a heart, greyed once it's used. */
 .dt-life {
@@ -210,6 +376,33 @@
 .dt-life.dt-used svg {
   fill: #6a6f7a;
   opacity: 0.6;
+}
+/* A phone under 360 px (a 320 px screen): the bar's buttons and title a little tighter so they stay on one line, and the tray's gaps and
+   heart a little smaller so the heart shows whole beside the six 44 px tokens. */
+@media (max-width: 359px) {
+  .dt-top {
+    gap: 6px;
+  }
+  .dt-btn {
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+  .dt-title {
+    font-size: 15px;
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+  .dt-tray {
+    gap: 2px;
+    padding: 4px;
+  }
+  .dt-life {
+    width: 22px;
+  }
+  .dt-life svg {
+    width: 22px;
+    height: 22px;
+  }
 }
 /* The minimap: one canvas pixel a tile, shown bigger with each pixel kept square (its fog of war is plain squares), in a window framed
    on you (the canvas moved inside it after a move). A button: a tap opens the big map (Dec 19). */

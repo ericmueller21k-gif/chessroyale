@@ -96,7 +96,7 @@ const record = (page: Page) =>
       })(),
       beams: [...document.querySelectorAll<HTMLElement>(".mo-beam")].map((e) => {
         const r = e.getBoundingClientRect();
-        return { square: e.dataset.square, phase: e.dataset.phase, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+        return { square: e.dataset.square, phase: e.dataset.phase, fall: Number(e.dataset.fall), left: r.left, right: r.right, top: r.top, bottom: r.bottom };
       }),
       phase: w.match?.phase?.kind ?? null,
       stunned: p?.stunned ?? [],
@@ -127,7 +127,7 @@ type Rec = {
   moments: string[];
   /** Whether a tap on the board's middle would land on the cinematic (its field takes taps while it's up). */
   tapCine: boolean | null;
-  beams: { square: string; phase: string; left: number; right: number; top: number; bottom: number }[];
+  beams: { square: string; phase: string; fall: number; left: number; right: number; top: number; bottom: number }[];
   phase: string | null;
   stunned: string[];
   fullMoon: { left: number } | null;
@@ -357,19 +357,18 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
   expect(flurryAt).toBeGreaterThan(0);
   const held = rec.slice(flurryAt).find((r) => r.stunned.length >= 2)!.stunned;
   expect(held.length).toBeGreaterThanOrEqual(3);
-  // (A beam began to fall between the last frame sampled without it and the first with it: `before` and `seen`. The frames are only
-  // samples, and a slow one moves a beam's first sight by its whole length (CI, Dec 9: a 130 ms frame before beam 1 left 31 ms to beam
-  // 2's), so the gap between two beams is held to what the samples allow: it can be 60 ms or more, and it can be 200 ms or less.)
+  // (Each beam's fall is set by the clock (Moo.tsx `fallAtOf`: the moment's time plus 120 ms a beam), and the page says when
+  // (`data-fall`). The sampled frames only say the order: their times move with a slow paint (CI, Dec 9 and Dec 19: a gap read as 31
+  // and as 203 ms, each passing on its retry), so the gaps are read from the beams themselves.)
   const fallStart = (sq: string) => {
     const i = rec.findIndex((r, k) => k >= flurryAt && r.beams.some((b) => b.square === sq && b.phase !== "fade"));
     expect(i, `the beam on ${sq} shows`).toBeGreaterThan(0);
-    return { before: rec[i - 1]!.t, seen: rec[i]!.t };
+    return { seen: rec[i]!.t, fall: rec[i]!.beams.find((b) => b.square === sq)!.fall };
   };
   const starts = held.map(fallStart);
   for (let i = 1; i < starts.length; i++) {
     expect(starts[i]!.seen, `beam ${i + 1} never before beam ${i}`).toBeGreaterThanOrEqual(starts[i - 1]!.seen);
-    expect(starts[i]!.seen - starts[i - 1]!.before, `beam ${i + 1} after beam ${i}, at the most`).toBeGreaterThanOrEqual(60);
-    expect(starts[i]!.before - starts[i - 1]!.seen, `beam ${i + 1} after beam ${i}, at the least`).toBeLessThanOrEqual(200);
+    expect(Math.abs(starts[i]!.fall - starts[i - 1]!.fall - 120), `beam ${i + 1} falls 120 ms after beam ${i}`).toBeLessThanOrEqual(1);
   }
   expect(rec.some((r) => r.beams.filter((b) => b.phase === "hold").length === held.length), "all held together").toBe(true);
   // Never a beam on a square the rules didn't stun.

@@ -177,7 +177,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   same framing (render.ts `lens`'s numbers: the statue magnified to fill `closeTop`..`closeBottom`, above or beside the buttons), handed
   to the lens through `setView`'s `mag` and shift (`engine3d.ts aim`). The finer close-up drawing (made on the loading screen by the old
   renderer's picture service, `Renderer.closeDrawing`) crossfades in over `closeSwap`; figures and their tags nearer than the statue
-  fade (`closeNearFade`); no chip lies over it; the quote is written on the panel line by line as labels. Statues take taps
+  fade (`closeNearFade`); no chip lies over it; the quote is written on the panel line by line as labels (its layout kept for the last panel size, so a size it fits only smaller isn't wrapped again each frame, Dec 21). Statues take taps
   (`pick`, `tapPoint`). The finer drawing still comes from the old renderer's code: it moves with the leftovers when that code goes.
   Tests: `e2e/town.spec.ts` "the bronze/marble statue …" and "walking up to a statue zooms in on it with the world engine …".
 - **The preview's town** (Eric, Dec 7; `settings.ts PREVIEW_TOWN`, `test-switches.ts previewHost`): only on chessroyale-preview on
@@ -285,7 +285,8 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   see-through pixels blended.
 - **figures**: sprites that move (players, bots, bosses). The game sets where each stands and which picture it shows, each frame.
 - **lights**: the hour's light and fog; lit windows and lamps at dusk and night.
-- **weather**: snow, one GPU particle system.
+- **weather**: snow, one GPU particle system. `setSnow` makes it (a load-time call); `snowShow(share)` shows a share of its flakes
+  with one uniform, so a storm can build with nothing made again (the token maze's blizzard, Dec 19).
 
 | File | What it is |
 | --- | --- |
@@ -480,7 +481,9 @@ pixels (`litOf`, the tests' `lightAt`) are worked out when first asked for. The 
 **Baked by the build, loaded as files (Nov 28, phase 1; decisions: [the bake](../decisions/2026-11-28-town-bake.md), [the load](../decisions/2026-11-28-town-load-baked.md), [no painting on the device](../decisions/2026-11-28-town-no-device-painting.md)):**
 the pictures' list is its own module, `town/pictures.ts` (`townWants`), and `npm run build` paints it in Node (`scripts/bake-town.ts`, `town/bake.ts`, `town/paint-jobs.ts`; by
 hand `npx tsx scripts/bake-town.ts`, which prints each file's cost) into `/town-pictures/`: a PNG a district's page (phase 4, below; until Nov 29 a page a home, a street's row, the park…) and a
-sidekick's frames (`.player` / `.admin` what one town alone draws), `manifest.<hash>.json` (`town/manifest.ts`), `order.json`. The
+sidekick's frames (`.player` / `.admin` what one town alone draws), `manifest.<hash>.json` (`town/manifest.ts`), `order.json`. (Dec 18: the bake also
+holds the west gate's holiday dress, a second pass over the dressed town's list that keeps only the names the plain one lacks, out of the loading
+order; [dungeon-gate.md](dungeon-gate.md).) The
 pages are packed as the atlas packs (`paint.ts` `ATLAS`: 2048 px, 2 px padding, a picture over 1024 px alone; `keep-pictures.ts` `packPictures`). The
 sidekicks' frames (phase 1c) are cut from their sheets (`town/sidekicks/<name>.png`, `scripts/bake-sidekicks.ts`), each a padded picture of its own,
 `sidekick:<sheet>:<animation>#<frame>`, by the sheet's name in `SIDEKICK_SHEETS` (so Rivet, whose art's id is another, shows in an admin's town).

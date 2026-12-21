@@ -25,6 +25,7 @@ import { diceRow } from "./DiceBlock.tsx";
 import { itemRows, type ItemRow } from "./TowerItemChip.tsx";
 import { TowerItemIcon } from "./TowerItemIcon.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
+import { useStartDelay } from "./Timed.tsx";
 
 /**
  * Boss battle: everything below the board, the same on every screen (your move,
@@ -308,11 +309,13 @@ export const YourPawn = memo(function YourPawn({ look, side, hopAt, seat, childr
   const [phase] = useState(() => Date.now() % BOB_MS);
   const age = Date.now() - hopAt;
   const hop = hopAt > 0 && age < HOP_MS;
+  // (Its hop from when the move went in, kept from the pawn's first drawing of it: a delay set anew at each drawing would retime it.)
+  const hopDelay = useStartDelay(hopAt);
   return (
     <div class="you-pawn" aria-hidden={children ? undefined : "true"} style={seat !== undefined ? { "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] } : undefined}>
       {seat !== undefined && <span class="pt-disc" aria-hidden="true" />}
       <span class="you-pawn-bob" aria-hidden="true" style={{ animationDelay: `-${phase}ms` }}>
-        <span key={hop ? hopAt : 0} class={`you-pawn-hop${hop ? " hop" : ""}`} style={hop ? { animationDelay: `-${age}ms` } : undefined}>
+        <span key={hop ? hopAt : 0} class={`you-pawn-hop${hop ? " hop" : ""}`} style={hop ? { animationDelay: `${hopDelay}ms` } : undefined}>
           <Avatar look={look} side={side} live />
         </span>
       </span>
@@ -481,6 +484,14 @@ function lineUpWithBoard(dock: HTMLElement, onBeside?: (beside: boolean) => void
 /** Your move's clock (BossDock's `clock`): it runs from `startsAt` to `deadline`, standing still while `frozen`. */
 export type DockClockRun = { startsAt: number; deadline: number; frozen?: { at: number; until: number } };
 
+/**
+ * The battle's one clock as the dock's run (Settings.bossMatchClockSeconds: the Abominable Snowman's, Dec 21: "a timer that never stops
+ * running"), from its start to its end, through both sides' turns and nobody's: what every boss screen shows in place of your move's
+ * clock. None: no such clock, or not started yet (his entrance).
+ */
+export const matchClockRun = (boss: { clockEndsAt?: number } | null | undefined): DockClockRun | undefined =>
+  boss?.clockEndsAt !== undefined ? { startsAt: 0, deadline: boss.clockEndsAt } : undefined;
+
 /** What's left on a running clock at `now` (ms). */
 export const clockLeft = (run: DockClockRun, now: number): number =>
   Math.max(0, run.deadline - (run.frozen && now >= run.frozen.at && now < run.frozen.until ? run.frozen.until : Math.max(now, run.startsAt)));
@@ -494,13 +505,16 @@ const held = new WeakMap<object, { run: DockClockRun | null; ms: number | null }
  * any). A null `clock` (no move is anyone's: the Hidden Boss's phase change and phase 2's countdown) lets go of it, so phase 2's boards
  * never show what was left of phase 1's clock (Eric, Dec 6: 1:07 in the dock, 10:00 on every board).
  */
-export function dockClockMs(match: object, run: DockClockRun | null | undefined, now: number): number | null {
+export function dockClockMs(match: object, run: DockClockRun | null | undefined, now: number, movedAt?: number): number | null {
   if (run === null) return (held.delete(match), null);
   let h = held.get(match);
   if (!h) held.set(match, (h = { run: null, ms: null }));
-  // (The first look after your move went in: what was left then is what it holds.)
+  // (The first look after your move went in: it holds what was left when the move went in (`movedAt`, the scoring phase's), not at
+  // this look, which a slow device draws a few hundred ms later: the held clock read a second under what the next move started from,
+  // main e2e recluse.spec, Dec 20.)
   if (run) h.run = run;
-  const real = h.run ? clockLeft(h.run, now) : h.ms;
+  const at = !run && h.run && movedAt !== undefined ? Math.min(now, movedAt) : now;
+  const real = h.run ? clockLeft(h.run, at) : h.ms;
   if (!run && h.run) h.run = null;
   h.ms = real;
   return real;
@@ -518,7 +532,7 @@ export const DOCK_PLUS_MS = 1600;
  */
 export function DockClock({ match, boss, run, gagAt }: { match: GameView; boss: GameView["boss"]; run?: DockClockRun; gagAt?: number }) {
   const now = Date.now();
-  const real = dockClockMs(match, run, now);
+  const real = dockClockMs(match, run, now, match.phase.kind === "scoring" ? match.phase.movedAt : undefined);
   // (Dash's "Hang on" while he thinks: his gag's clock, shown only; it holds `real` all the while.)
   const gag = !run && gagAt !== undefined && real !== null && now >= gagAt && now < gagAt + hangOnTimeline().total ? now - gagAt : null;
   const ms = gag !== null ? hangOnClock(real!, gag) : real;
@@ -562,7 +576,7 @@ export function DockClock({ match, boss, run, gagAt }: { match: GameView; boss: 
  */
 function ClockPlus({ inc, since, anchor }: { inc: number; since: number; anchor: { current: HTMLElement | null } }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [delay] = useState(() => Math.min(0, since - Date.now()));
+  const delay = Math.min(0, useStartDelay(since));
   useLayoutEffect(() => {
     const place = () => {
       const el = ref.current;

@@ -112,6 +112,44 @@ export function switchPlan(themes: MusicThemes | null, theme: string, now: numbe
   return plan && { plan, outAt: now, outMs };
 }
 
+/**
+ * A playlist's themes (a Battle Tower floor's, Eric Dec 20: "take whatever bosses, 2 bosses, 3 bosses, and it should create a loop of
+ * those 3 songs"): those in `list` that themes.json has and can loop, in its order, each once. A theme whose loop is one already in it
+ * (bosses sharing a theme) is left out, so a floor whose bosses share one plays it on repeat.
+ */
+export function playlistOf(themes: MusicThemes | null, list: readonly string[]): string[] {
+  const out: string[] = [];
+  const loops = new Set<string>();
+  for (const k of list) {
+    const th = themes?.themes[k];
+    if (!th || loops.has(th.loop) || !musicPlan(themes, k, 0)) continue;
+    loops.add(th.loop);
+    out.push(k);
+  }
+  return out;
+}
+
+/**
+ * When a theme's pass ends (Date.now()'s clock, ms; `place`: its loop's timing): its first pass's end (its intro, then its loop once
+ * through), or the first later one at least `leadMs` after `nowMs`.
+ */
+export function passEnd(place: LoopPlace, nowMs: number, leadMs = 0): number {
+  const len = (place.loopEnd - place.loopStart) * 1000;
+  const first = place.wallAt + (place.loopEnd - place.offset) * 1000;
+  if (!(len > 0) || first >= nowMs + leadMs) return first;
+  return first + Math.ceil((nowMs + leadMs - first) / len) * len;
+}
+
+/**
+ * A playlist's next theme taking over at `at` (the audio clock; `now` if that's past: a decode that came in late): from its top (or its
+ * loop alone, `loopOnly`), fading in over MUSIC.crossfadeMs while what's playing fades out over the same from then.
+ */
+export function crossfadePlan(themes: MusicThemes | null, theme: string, now: number, at: number, loopOnly = false): SwitchPlan | null {
+  const t = Math.max(now, at);
+  const plan = musicPlan(themes, theme, t, loopOnly);
+  return plan && { plan, outAt: t, outMs: MUSIC.crossfadeMs };
+}
+
 /** What a context has to say about when its sound is heard (AudioContext's; optional, as a fake's or an old browser's). */
 export type HeardClock = Pick<BaseAudioContext, "currentTime"> & { outputLatency?: number; getOutputTimestamp?: () => AudioTimestamp };
 /**
@@ -429,7 +467,9 @@ async function loadTheme(boss: string): Promise<Theme | null> {
  * ms): that theme's loop starts exactly then (`switchPlan`). `ahead`: themes it may switch to, fetched (not decoded) as it begins;
  * `next`: the one due next, decoded now so it's ready. `then`: the theme it switches to at a moment already known (its loop's drop,
  * `dropAt`), taken over MUSIC.switchAheadMs before its intro starts once its own theme has started (`wantNow`): scheduled ahead on
- * the audio clock, so a busy moment as it's due never starts it late (Dec 11).
+ * the audio clock, so a busy moment as it's due never starts it late (Dec 11). `playlist`: themes played in turn, round and round, from
+ * the first (its `theme`): each one pass to its end, then the next crossfades in (a Battle Tower floor's bosses' themes, Eric Dec 20;
+ * `playlistOf`, `listSchedule`). One theme in it (or none): that theme on repeat, as ever.
  */
 export interface MusicBattle {
   key: unknown;
@@ -440,8 +480,15 @@ export interface MusicBattle {
   ahead?: readonly string[];
   next?: string;
   then?: { theme: string; dropAt: number };
+  playlist?: readonly string[];
 }
-const themeOf = (b: MusicBattle) => b.theme ?? b.boss;
+/** A battle's playlist as themes.json allows it (empty before it's read, or with none). */
+const listOf = (b: MusicBattle) => (b.playlist && themesNow ? playlistOf(themesNow, b.playlist) : []);
+/** The theme a battle plays now: its playlist's whose turn it is (`listTurn`), else its own. */
+const themeOf = (b: MusicBattle) => {
+  const l = listOf(b);
+  return l.length > 1 ? l[listTurn % l.length]! : (b.theme ?? b.boss);
+};
 /**
  * Which themes themes.json lists, for a Battle Tower floor's pick (tower.ts FloorPlay.music); null while it isn't read yet (then
  * fetched, if music is wanted: the battle asks again as it renders).
@@ -466,6 +513,24 @@ let starting: { b: MusicBattle; theme: string } | null = null;
 /** When a battle's `then` is due to take over (Date.now()'s clock), and the timer that looks then (`wantNow`). */
 let thenDue: number | null = null;
 let thenTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * A playlist's state: whose turn it is (an index, round and round), the theme decoded ahead for the next turn, when the next takes over
+ * (Date.now()'s clock: the end of the pass playing), how many themes in a row didn't load (skipped, once round the list at most) and
+ * the timers for the next turn's decode and its switch.
+ */
+let listTurn = 0;
+let listNext: string | null = null;
+let listDue: number | null = null;
+let listSkips = 0;
+let listTimers: ReturnType<typeof setTimeout>[] = [];
+function clearList() {
+  for (const t of listTimers) clearTimeout(t);
+  listTimers = [];
+  listDue = null;
+  const n = listNext;
+  listNext = null;
+  if (n) setTimeout(() => forgetTheme(n), MUSIC.endFadeMs + 250);
+}
 function clearThen() {
   if (thenTimer) clearTimeout(thenTimer);
   thenTimer = null;
@@ -528,6 +593,9 @@ export function bossMusic(b: MusicBattle | null) {
   if (battle && (!b || battle.key !== b.key || battle.boss !== b.boss)) endBattle();
   if (!b) return;
   if (!battle) {
+    listTurn = 0;
+    listSkips = 0;
+    clearList();
     battle = { ...b };
     // (Its splash's music, started as the challenge's splash started, carries on: no restart at "START!".)
     if (carried?.boss === themeOf(b)) {
@@ -618,6 +686,8 @@ function maybeStart() {
   void loadTheme(theme).then((got) => {
     if (starting === tok) starting = null;
     const want = battle === b ? wantNow(b) : null;
+    // (A playlist's theme that didn't load: skipped, the next one's turn.)
+    if (!got && want?.theme === theme && wanted() && listSkip(b)) return;
     if (!got || !want || want.theme !== theme || playing?.theme === theme || !wanted()) return;
     const bus = musicBus();
     if (!bus) return;
@@ -627,11 +697,19 @@ function maybeStart() {
     // (A moment on screen, Date.now()'s clock, onto the audio clock: when it's heard.)
     const dropAt = want.dropAt === undefined ? null : heard + (want.dropAt - nowMs) / 1000;
     const from = playing;
-    const sw = switchPlan(got.themes, theme, now, !!from, dropAt, !got.intro);
+    // (A playlist's next turn: from its top at the end of the pass playing (listDue; now, if its decode came in late), crossfading.)
+    const step = !!from && listOf(b).length > 1;
+    const sw = step ? crossfadePlan(got.themes, theme, now, bus.ctx.currentTime + ((listDue ?? nowMs) - nowMs) / 1000, !got.intro) : switchPlan(got.themes, theme, now, !!from, dropAt, !got.intro);
     if (!sw) return;
     try {
       cutEnding(theme);
-      playing = { ...startPlan(bus.ctx, bus.out, sw.plan, got.intro, got.loop, level()), key: b.key, boss: b.boss, theme };
+      playing = { ...startPlan(bus.ctx, bus.out, sw.plan, got.intro, got.loop, step ? 0 : level()), key: b.key, boss: b.boss, theme };
+      if (step) {
+        const g = playing.gain.gain;
+        g.setValueAtTime(0, sw.outAt);
+        g.linearRampToValueAtTime(level(), sw.outAt + sw.outMs / 1000);
+        log(`music:list:${from.theme}>${theme}`);
+      }
       log(`music:start:${theme}${!sw.plan.intro ? ":loop" : sw.plan.intro.offset ? ":late" : ""}`);
       // (Where its loop lands on Date.now()'s clock, for the tests: the Hidden Boss's drop on his boards' split.)
       if (dropAt !== null) log(`music:drop:${theme}:${Math.round(nowMs + (sw.plan.loop.at - heard) * 1000)}`);
@@ -639,6 +717,10 @@ function maybeStart() {
       // Ignore audio errors: the battle goes on in silence.
       return;
     }
+    // (A playlist's: its next turn on the clock.)
+    listSkips = 0;
+    listNext = null;
+    listSchedule();
     // (A `then` to come: due now (its own theme just started late), switched to; else its timer set.)
     if (b.then) maybeStart();
     if (!from) return;
@@ -654,6 +736,51 @@ function maybeStart() {
   });
 }
 
+/**
+ * A playlist's next turn put on the clock as its theme plays (Eric, Dec 20: "fade in and fade out to the next one on repeat"): the next
+ * theme's bytes fetched now (one theme ahead), decoded MUSIC.listDecodeAheadMs before the pass playing ends, and its turn taken
+ * MUSIC.switchAheadMs before (maybeStart then crossfades it in at that end, on the audio clock). Music off by then: no turn taken, the
+ * same again at the next pass's end.
+ */
+function listSchedule() {
+  for (const t of listTimers) clearTimeout(t);
+  listTimers = [];
+  const b = battle;
+  const p = playing;
+  const l = b ? listOf(b) : [];
+  if (!b || !p?.place || l.length < 2 || p.theme !== themeOf(b)) return;
+  const now = Date.now();
+  const due = (listDue = passEnd(p.place, now, MUSIC.switchAheadMs));
+  const next = l[(listTurn + 1) % l.length]!;
+  if (wanted()) void fetchAhead([next]);
+  const decode = () => {
+    if (battle !== b || !wanted()) return;
+    listNext = next;
+    void loadTheme(next);
+  };
+  const turn = () => {
+    if (battle !== b) return;
+    if (!wanted() || playing?.theme !== themeOf(b)) return listSchedule();
+    listTurn++;
+    maybeStart();
+  };
+  listTimers = [setTimeout(decode, Math.max(0, due - MUSIC.listDecodeAheadMs - now)), setTimeout(turn, due - MUSIC.switchAheadMs - now)];
+}
+/**
+ * A playlist's theme that didn't load (`b`'s turn now): skipped, the next one's turn (Dec 20). Back to the theme playing, it plays on
+ * and the next is tried at its pass's end; nothing playing yet, at most once round the list. True if it was skipped.
+ */
+function listSkip(b: MusicBattle): boolean {
+  const l = listOf(b);
+  if (l.length < 2 || (!playing && listSkips >= l.length)) return false;
+  if (!playing) listSkips++;
+  log(`music:skip:${themeOf(b)}`);
+  listTurn++;
+  if (playing?.theme === themeOf(b)) listSchedule();
+  else maybeStart();
+  return true;
+}
+
 /** What a switch left playing, stopped now (over `ms`). */
 function stopLeaving(ms: number) {
   for (const q of leaving) stopPlaying(q, ms);
@@ -666,6 +793,7 @@ function endBattle() {
   battle = null;
   nextLoaded = undefined;
   clearThen();
+  clearList();
   if (next && next !== was) setTimeout(() => forgetTheme(next), MUSIC.endFadeMs + 250);
   starting = null;
   const p = playing;
@@ -695,7 +823,7 @@ function forgetTheme(boss: string) {
   // beaten theme loops his house's loop.)
   // (A splash's boss, a battle's next theme and a door's loaded theme are in use too, though nothing plays yet: a splash still decoding its
   // theme after the room's end-fade timer plays it. Review of #1302, Minor 2.)
-  const inUse = () => [battle && themeOf(battle), playing?.theme, room, carried?.boss, splashBoss, nextLoaded, loadedFor].filter((k): k is string => !!k);
+  const inUse = () => [battle && themeOf(battle), playing?.theme, room, carried?.boss, splashBoss, nextLoaded, loadedFor, listNext].filter((k): k is string => !!k);
   if (inUse().includes(boss)) return;
   void loadThemes().then((t) => {
     const th = t?.themes[boss];

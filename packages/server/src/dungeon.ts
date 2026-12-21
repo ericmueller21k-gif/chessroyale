@@ -5,8 +5,8 @@ import { jsonBody } from "./body.ts";
 /**
  * The Holiday Dungeon's saving (docs/decisions/2026-12-18-dungeon-server-save.md; docs/areas/dungeon-tokens.md, "Saving"): a signed-in
  * player's run through a token maze, kept on the server too, so it follows the account to another device. The device keeps its own copy
- * and stays the truth on that device; this copy is written at checkpoints only (a fight's result, a present opened, a piece picked up,
- * the end, a new run, leaving), never as you walk.
+ * and stays the truth on that device; this copy is written at checkpoints only (a fight's result: a minion's, the Abominable Snowman's or
+ * Santa's; a present opened, a piece picked up, the end, a new run, leaving), never as you walk.
  *
  * This is progress only. A dungeon's fights are played on the device, so a run is the device's word, as a solo tower climb's is. Nothing
  * that pays, ranks or unlocks may read this table: a reward for the dungeon is granted by its own check on the server (the golden present's
@@ -48,7 +48,7 @@ export interface DungeonRun {
   done: boolean;
   /**
    * The maze's newer fields (its second playtest, Dec 19): the tiles walked, your last move's way, the piece lit and the roll's seed, a
-   * piece picked up this move and the pieces picked up. Each is optional, so a run from an app built before them still saves (the app
+   * piece picked up this move and the pieces picked up; and the wall of ice (Dec 21, below). Each is optional, so a run from an app built before them still saves (the app
    * fills what's missing as it loads a run: state.ts `mended`); one that's sent is checked like the rest.
    */
   trail?: string;
@@ -57,9 +57,14 @@ export interface DungeonRun {
   seed?: number;
   next?: (typeof PICKED)[number] | null;
   grabbed?: string[];
+  /**
+   * The wall of ice is down (Dec 21, the Abominable Snowman's quest). Only a copy: the wall's state is the account's ledger op
+   * (snowman-quest.ts `snowmanWallBroken`), and the app's run follows that wherever it's loaded (state.ts `wallAs`). Optional as the rest.
+   */
+  wallDown?: boolean;
 }
 
-/** The bounds a run is checked against: well above the Holiday maze (21 by 31 tiles, five minions, five presents). */
+/** The bounds a run is checked against: well above the Holiday maze (21 by 48 tiles, eight minions, seven presents, six pieces to pick up). */
 export const DUNGEON_LIMITS = {
   /** A tile's column or row. */
   tile: 255,
@@ -153,6 +158,10 @@ export function dungeonRunOf(v: unknown): DungeonRun | null {
     const grabbed = listOf(r.grabbed, DUNGEON_LIMITS.grabbed, tileKey);
     if (!grabbed) return null;
     run.grabbed = grabbed;
+  }
+  if (r.wallDown !== undefined) {
+    if (typeof r.wallDown !== "boolean") return null;
+    run.wallDown = r.wallDown;
   }
   return JSON.stringify(run).length <= DUNGEON_LIMITS.run ? run : null;
 }

@@ -24,7 +24,7 @@ export const SHOP_PAWNSHOP_N = 10;
 const N = SHOP_PAWNSHOP_N;
 
 /** A board's two colors as palette keys: the light square's, the dark square's (by its place in core's BOARD_SKINS). */
-const BOARD_KEYS = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØ";
+const BOARD_KEYS = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞ";
 const boardKeys = (id: string): [string, string] => {
   const i = BOARD_SKINS.findIndex((b) => b.id === id);
   return [BOARD_KEYS[2 * i]!, BOARD_KEYS[2 * i + 1]!];
