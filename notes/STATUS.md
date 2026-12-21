@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 08:45Z Dec 21
+- Fable town review done + archived (notes/review-town-swarm.md): nothing dramatic. Do F4.3 (statue quote cache) and F6.9 (skip old tags on 3D); leave F10.1. Lesson: profile first.
+- Polish batch helper session_01JuCWRw2LfiUabKw81a8juJ (Opus high, brief polish-dec21.md, branch claude/polish-dec21): town F4.3/F6.9, Santa reduced motion + landRefused, maze end-card sliver/320 header/heart, boards nit 3; nit 4 look only. NEXT after it: #1522 maze save (full lane), Santa N7 notice, boards nit 4 if server-side.
+- Main watchers: bk3b8zny1 on 20d5e57a1.
+
 ## 08:32Z Dec 21
 - MERGED #1591 Santa playable (20d5e57a1; own run 1545/0/0). Main watcher bk3b8zny1. Follow-up: N7 unlock notice.
 - Next after the Fable town review reports: queue 4, the polish batch (and the town fixes Fable rates worth doing).
