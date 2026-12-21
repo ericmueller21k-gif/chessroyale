@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
-import { PUZZLES, autoMove, nextPuzzle, puzzleStars, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle } from "../src/search-puzzles.ts";
+import LIST from "../src/search-puzzles.json" with { type: "json" };
+import { autoMove, nextPuzzle, puzzleStars, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle } from "../src/search-puzzles.ts";
+
+const PUZZLES: readonly Puzzle[] = LIST;
 
 /**
  * The 1 v 1 search's puzzles (Eric, Dec 17; docs/decisions/2026-12-17-duel-search-puzzles.md): the other side's first move plays

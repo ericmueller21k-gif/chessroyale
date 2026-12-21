@@ -779,6 +779,53 @@ test("nobody to play (Dec 17): the row of four, a puzzle on the board (a wrong m
   await expect(a.locator(".screen.game")).toHaveCount(0);
 });
 
+test("Hide puzzles (Dec 21): checked, no puzzle loads and the board keeps its box, remembered after a reload; ten fast taps make one change and one load; Retry under the board, its tap area off every square", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  const a = await player(browser, "Hal Hider");
+  const fetched: string[] = [];
+  a.on("request", (r) => {
+    if (/search-puzzles/.test(r.url())) fetched.push(r.url());
+  });
+  await a.goto(`/1v1?nolanding&pool=${poolName()}`);
+  const pz = a.locator(".dv-pz");
+  const hide = a.getByRole("checkbox", { name: "Hide puzzles" });
+  const retry = a.getByRole("button", { name: "Retry" });
+  await expect(pz).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
+  await expect(hide).toHaveAttribute("aria-checked", "false");
+  const board = (await a.locator(".dv-pz-board").boundingBox())!;
+  // Retry sits under the board, flush right; neither tap area covers a square (the corners nearest them are the board's own).
+  const r = (await retry.boundingBox())!;
+  expect(r.y).toBeGreaterThanOrEqual(board.y + board.height);
+  expect(Math.abs(r.x + r.width - (board.x + board.width))).toBeLessThan(1);
+  const sq = board.width / 8;
+  for (const [x, y] of [[board.x + board.width - sq / 2, board.y + board.height - 2], [board.x + board.width - sq / 2, board.y + 2]]) {
+    expect(await a.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest(".dv-pz-board"), [x, y])).toBe(true);
+  }
+  // Checked: the board empty and dimmed in the same box, Retry greyed.
+  await hide.click();
+  await expect(hide).toHaveAttribute("aria-checked", "true");
+  await expect(pz).not.toHaveAttribute("data-puzzle");
+  await expect(retry).toBeDisabled();
+  expectSameBoxes((await a.locator(".dv-pz-board").boundingBox())!, board);
+  // Remembered: after a reload it's still checked and the list is never fetched.
+  fetched.length = 0;
+  await a.reload();
+  await expect(hide).toHaveAttribute("aria-checked", "true");
+  await a.waitForTimeout(1500);
+  await expect(pz).not.toHaveAttribute("data-puzzle");
+  expect(fetched).toEqual([]);
+  expectSameBoxes((await a.locator(".dv-pz-board").boundingBox())!, board);
+  // Ten fast taps: the first unchecks it and the rest are ignored; one fetch, and a puzzle plays.
+  await hide.evaluate((el: HTMLElement) => {
+    for (let i = 0; i < 10; i++) el.click();
+  });
+  await expect(pz).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
+  await expect(hide).toHaveAttribute("aria-checked", "false");
+  await expect(retry).toBeEnabled();
+  expect(fetched).toHaveLength(1);
+  expect(await a.evaluate(() => localStorage.getItem("brc.searchPuzzlesHidden"))).toBe("0");
+});
+
 test("PLAY's search fits a computer (Dec 17): the row of four in view under the whole puzzle board at 1366 × 768, 1920 × 1080 and 1700 × 1280", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   for (const viewport of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }, { width: 1700, height: 1280 }]) {

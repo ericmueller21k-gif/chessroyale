@@ -264,6 +264,28 @@ export function setPracticeOn(on: boolean) {
   listeners.forEach((l) => l());
 }
 
+const PUZZLES_HIDDEN_KEY = "brc.searchPuzzlesHidden";
+
+/**
+ * "Hide puzzles" on the 1 v 1 search's puzzle board (Eric, Dec 21; components/SearchPuzzle.tsx): checked, no puzzle loads or shows
+ * until it's unchecked. Remembered on the device (no preference follows the account yet).
+ */
+export function searchPuzzlesHidden(): boolean {
+  try {
+    return localStorage.getItem(PUZZLES_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setSearchPuzzlesHidden(hidden: boolean) {
+  try {
+    localStorage.setItem(PUZZLES_HIDDEN_KEY, hidden ? "1" : "0");
+  } catch {
+    // Not important.
+  }
+}
+
 const CHAT_OFF_KEY = "brc.chatOff";
 
 /** Quick chat off: nothing shows and nothing can be sent (remembered on the device). */

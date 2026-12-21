@@ -24566,15 +24566,17 @@ button.sq-tiny {
   gap: 6px;
   padding-bottom: clamp(14px, var(--app-h) * 0.04, 30px);
 }
-/* (Eric, Dec 17: "those puzzles are way too big": at most 76% of the width, the room's height, and 440px.) */
-.dv-pz-board {
+/* (Eric, Dec 17: "those puzzles are way too big": at most 76% of the width, the room's height, and 440px. The room's height less the
+   head's 38px over the board and Retry's 30px under it.) */
+.dv-pz-board,
+.dv-pz-foot {
   flex: none;
-  width: min(76cqw, 100cqh - 38px, 440px);
+  width: min(76cqw, 100cqh - 68px, 440px);
 }
-/* (Its line as wide as the board, and never too narrow for the stars and Retry: wider than a really small phone's board.) */
+/* (Its line as wide as the board, and never too narrow for the stars and "Hide puzzles": wider than a really small phone's board.) */
 .dv-pz-head {
   flex: none;
-  width: min(100cqw, max(min(76cqw, 100cqh - 38px, 440px), 250px));
+  width: min(100cqw, max(min(76cqw, 100cqh - 68px, 440px), 270px));
 }
 .dv-pz-head {
   display: flex;
@@ -24600,24 +24602,85 @@ button.sq-tiny {
   color: transparent;
   -webkit-text-stroke: 1.3px var(--fd-gold-text);
 }
+.dv-pz-retry:disabled {
+  cursor: default;
+}
+/* "Hide puzzles" (Eric, Dec 21: "a tiny checkbox on the top right of the board"): a small box and its words. Its tap area reaches 44px
+   tall upward (over the gap under the pawns), never down onto the board. */
+.dv-pz-hide {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dv-pz-hide::before {
+  content: "";
+  position: absolute;
+  inset: -12px 0 0 0;
+}
+.dv-pz-box {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--fd-sub);
+  border-radius: 3px;
+  display: grid;
+  place-items: center;
+}
+.dv-pz-hide[aria-checked="true"] .dv-pz-box::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid var(--fd-text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+/* Retry: under the board, its words' right edge on the board's (Eric, Dec 21: "just the text retry with the little icon … at the bottom
+   right of the board flush with the edge"). Its tap area: 44px tall from the board's bottom edge down, never over a square. */
+.dv-pz-foot {
+  display: flex;
+  justify-content: flex-end;
+  height: 24px;
+}
 .dv-pz-retry {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--fd-line);
-  border-radius: 999px;
-  background: var(--fd-panel-2);
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--fd-text);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
+.dv-pz-retry::before {
+  content: "";
+  position: absolute;
+  inset: -6px -8px -14px -12px;
+}
 .dv-pz-retry span {
   font-size: 16px;
   line-height: 1;
+}
+/* Puzzles hidden: the board in its place, empty and dimmed; the difficulty and Retry greyed. */
+.dv-pz-off .dv-pz-board,
+.dv-pz-off .dv-pz-level,
+.dv-pz-retry:disabled {
+  opacity: 0.4;
 }
 .dv-pz-board {
   position: relative;

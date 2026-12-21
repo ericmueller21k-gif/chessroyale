@@ -1,12 +1,13 @@
 import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves, sideToMove } from "@chessroyale/chess";
-import LIST from "./search-puzzles.json" with { type: "json" };
+import LIST_URL from "./search-puzzles.json?url";
 
 /**
  * The puzzles on the 1 v 1 search (Eric, Dec 17; components/SearchPuzzle.tsx draws them). 100 from the Lichess puzzle database
  * (database.lichess.org, CC0: public domain), picked by rating (about 20 for each star) and short (at most 4 of your moves).
  * In a Lichess puzzle the first move is the other side's: it plays itself, then you find the rest, and the replies play themselves.
- * Pure: the screen calls these and keeps the timing.
+ * Pure: the screen calls these and keeps the timing. The list itself loads only when a puzzle is wanted (`loadPuzzles`): a player with
+ * "Hide puzzles" checked never fetches it (Eric, Dec 21).
  */
 
 export interface Puzzle {
@@ -20,7 +21,17 @@ export interface Puzzle {
   rating: number;
 }
 
-export const PUZZLES: readonly Puzzle[] = LIST;
+let loading: Promise<readonly Puzzle[]> | null = null;
+/** The puzzles (`search-puzzles.json`, a file of its own), fetched once, on the first call. */
+export function loadPuzzles(): Promise<readonly Puzzle[]> {
+  loading ??= fetch(LIST_URL).then((r) => {
+    if (!r.ok) throw new Error(`puzzles: ${r.status}`);
+    return r.json() as Promise<readonly Puzzle[]>;
+  });
+  // (A failed fetch is tried again next time.)
+  loading.catch(() => (loading = null));
+  return loading;
+}
 
 /** A rating as 1 to 5 stars (SEARCH_PUZZLES.starsFrom). */
 export const puzzleStars = (rating: number): number => 1 + SEARCH_PUZZLES.starsFrom.filter((r) => rating >= r).length;
@@ -84,7 +95,7 @@ export function takeBack(s: PuzzleState): PuzzleState {
  * The next puzzle after `current`: at random among those not solved on this device (`solved`, their ids), never `current`; once every
  * one is solved, at random among all but `current`. `rand`: 0 to 1.
  */
-export function nextPuzzle(solved: ReadonlySet<string>, current: string | null, rand: number, list: readonly Puzzle[] = PUZZLES): Puzzle {
+export function nextPuzzle(solved: ReadonlySet<string>, current: string | null, rand: number, list: readonly Puzzle[]): Puzzle {
   const others = list.filter((p) => p.id !== current);
   const fresh = others.filter((p) => !solved.has(p.id));
   const from = fresh.length ? fresh : others.length ? others : list;
@@ -122,14 +133,14 @@ export function markSolved(id: string): void {
 
 let upNow: string | null = null;
 /** The puzzle up now (a search's board mounting again: the same one, from its start). */
-export function puzzleUpNow(): Puzzle {
-  const p = (upNow && PUZZLES.find((x) => x.id === upNow)) || nextPuzzle(solvedHere(), null, Math.random());
+export function puzzleUpNow(list: readonly Puzzle[]): Puzzle {
+  const p = (upNow && list.find((x) => x.id === upNow)) || nextPuzzle(solvedHere(), null, Math.random(), list);
   upNow = p.id;
   return p;
 }
 /** The puzzle after the one up now. */
-export function puzzleAfter(current: string): Puzzle {
-  const p = nextPuzzle(solvedHere(), current, Math.random());
+export function puzzleAfter(current: string, list: readonly Puzzle[]): Puzzle {
+  const p = nextPuzzle(solvedHere(), current, Math.random(), list);
   upNow = p.id;
   return p;
 }
