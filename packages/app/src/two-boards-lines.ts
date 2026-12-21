@@ -3,6 +3,8 @@
  * every screen, so "top" and "bottom" name them.
  */
 
+import { championName } from "./champion-on.ts";
+
 const BOARD_WORD = ["top", "bottom"] as const;
 
 /** A board's name in a sentence ("the top board"). */
@@ -29,8 +31,8 @@ export const TWO_BOARD_LINES = {
   pickMove: "Tap the board he plays on.",
   pickStrike: "Tap the board he strikes.",
   /** A board where he plays, or takes your move back. */
-  kingPlays: (san: string) => `The God King plays ${san}.`,
-  kingSaves: "The God King took your move back.",
+  kingPlays: (san: string) => `The ${championName()} plays ${san}.`,
+  kingSaves: () => `The ${championName()} took your move back.`,
   /** The leave button in the top line, and its second tap. */
   leave: "Leave",
   leaveSure: "Leave? Tap again",

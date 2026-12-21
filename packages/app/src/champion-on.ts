@@ -1,5 +1,5 @@
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId, type ChampionVoice } from "./characters/champion-voices.ts";
-import { testSwitchesAllowed } from "./test-switches.ts";
+import { CHAMPION_ASKED, testSwitchesAllowed } from "./test-switches.ts";
 
 /**
  * Which champion this player sees in the God King's place (characters/champions.ts): a look on their own screen, nobody else's.
@@ -16,8 +16,7 @@ const read = (from: () => string | null | undefined): ChampionId | null => {
     return null;
   }
 };
-/** (Read as the page opened: a match replaces the address.) */
-const asked = read(() => new URLSearchParams(globalThis.location?.search ?? "").get("champion"));
+const asked = isChampion(CHAMPION_ASKED) ? CHAMPION_ASKED : null;
 let kept = read(() => globalThis.localStorage?.getItem(KEY));
 /** Champions whose drawing or sound failed on this page: the God King stands in for the rest of it. */
 const failed = new Set<ChampionId>();

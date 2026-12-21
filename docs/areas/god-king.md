@@ -13,6 +13,10 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   Eric, Oct 25; a phone on its side: beside the row where the screen's column has room right of the board, Eric, Oct 15:
   see [bosses.md](bosses.md), "The dock under the board"), talks now and then, and can be called to act. He is
   secondary to the chess: big moments are rare and short, and there is no instruction text on screen.
+- **Champions** (Dec 21; [2026-12-21-champions.md](../decisions/2026-12-21-champions.md)): another figure can stand in his place, a look on that player's own screen: his powers, timings, sizes
+  and places stay. Everything that draws, names or sounds him asks `champion-on.ts` or `championOn()` (`characters/champions.ts`); one that throws gives way to him for the page. Testers pick one in
+  Settings, Testing (or `?champion=storm-wizard`). **To add one:** a drawing file (as `storm-wizard.ts`: `likeKing` keeps his times and cues), a row in `CHAMPIONS` and a row in `CHAMPION_VOICES`
+  (name; lines and sounds, or null for his). `test/champions.test.ts` holds each to his animations, timings, reach and line lengths, and him to main's pixels.
 - **Charges.** He has up to `kingChargesMax` (3) charges. Power-ups convert to charges (`kingPowerUpsPerCharge`).
   Tapping him opens his command menu (150 px wide at its own size, each row as Eric drew it on Dec 9: the icon and the bold name centered as
   one, the note centered under them, his commands without an icon; beside the board, twice its own size where it fits, else the largest step down that is whole in the screen, off the

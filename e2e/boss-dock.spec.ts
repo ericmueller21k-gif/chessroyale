@@ -27,6 +27,32 @@ async function intoBattle(page: Page) {
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
+test("another champion (?champion=storm-wizard) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await intoBattle(page);
+  const king = page.locator(".boss-dock .gk-canvas");
+  /** His figure as drawn: its box names the animation, and the champion when it isn't the God King. */
+  const figure = page.locator(".boss-dock [data-anim]:has(> .gk-canvas)");
+  await settled(page);
+  const his = (await king.boundingBox())!;
+  await expect(figure).toHaveCount(1);
+  await expect(page.locator("[data-champion]")).toHaveCount(0);
+  await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60&champion=storm-wizard");
+  await bossAloneFromHome(page);
+  await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
+  await expect(figure).toHaveAttribute("data-champion", "storm-wizard");
+  await settled(page);
+  const box = (await king.boundingBox())!;
+  for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - his[k]), k).toBeLessThan(1);
+  await page.evaluate(() => (window as any).match.callKing(true));
+  await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
+  await yourMove(page, { timeout: 60_000 });
+  await expect(figure).toHaveAttribute("data-champion", "storm-wizard");
+  expect(errors).toEqual([]);
+});
+
 
 type Box = { x: number; r: number; y: number; b: number };
 const boxes = (page: Page) =>

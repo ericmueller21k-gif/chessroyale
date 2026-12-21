@@ -168,7 +168,7 @@ function boardShown(game: GameView, now: number) {
   if (p.kind === "reveal") {
     const m = p.mine;
     // (His Last Stand took your move back: the position before it. His move: played.)
-    if (m.lastStand) return { fen: m.fenBefore, last: p.board.lastMove, live: false, note: L.kingSaves };
+    if (m.lastStand) return { fen: m.fenBefore, last: p.board.lastMove, live: false, note: L.kingSaves() };
     const played = m.result.playedMove;
     return { fen: played ? applyMove(m.fenBefore, played) : m.fenBefore, last: played ?? p.board.lastMove, live: false, note: m.king && played ? L.kingPlays(toSan(m.fenBefore, played)) : null };
   }
