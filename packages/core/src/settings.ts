@@ -9135,6 +9135,12 @@ export const DUNGEON_TOKENS = {
    * for any other id is refused, so an account holds one row a maze and no more. A new maze adds its id here.
    */
   saved: ["holiday"] as readonly string[],
+  /**
+   * How long the maze waits, at most, for the server's copy of your run as it opens (ms): the tokens stay greyed until it answers, so no
+   * move is played on a run the account's saved one would have replaced (the app's server-save.ts). Past it you play on: the run goes up
+   * only if the server, once it answers, holds a copy this run grew from.
+   */
+  saveWaitMs: 4_000,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
   /** How long your pawn takes to walk one tile (ms). */
