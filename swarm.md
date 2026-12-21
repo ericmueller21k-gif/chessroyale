@@ -552,4 +552,27 @@ Votes:
 
 ## Top 3 (H1 writes this at the end)
 
-(nothing yet)
+Written 08:08 UTC. 65 findings in all (F1.1 to F10.9). Votes, counted from every section's `Votes:` block: **F4.3** 8 (H1, H2, H3, H4, H5, H6, H7, H8); **F10.1** 6 (H2, H4, H5, H7, H8, H10); **F2.2** 4 (H2, H6, H8, H9); **F6.9** 4 (H4, H6, H7, H9); F4.2 2 (H1, H5); F10.2 2 (H1, H10); F9.1 1 (H9); F10.7 1 (H10). F2.2 and F6.9 tied at four. I took **F6.9**: the code shows a cost that happens on every arrival, while F2.2 is real but I estimate it smaller. Every cost below is unmeasured; I checked the code paths, not a trace.
+
+**1. F4.3: the statue's quote is re-wrapped every frame** (`packages/app/src/town/close3d.ts:202-300`, `quote` → `layout`; called every frame from `engine3d.ts:973`).
+- *Per frame*, while a statue's quote shows (you stand at it, and it fades as you leave). `quote()` returns early only when no close-up is up (`close3d.ts:205`).
+- *Why it's real:* `layout()` caches a size only when its height fits. The `continue` at `close3d.ts:293` skips `lays.set`, so every too-tall size reruns `wrapQuote` (`render.ts:594`, a word split and `lineWidth` on each growing line) for both leads, every frame, plus a new key string per size. The sizes start at `floor(fh / CAP)`, so at a typical panel that is a few dozen re-wraps a frame. H5's count of about 20 may be low.
+- *Expected gain:* a few ms a frame while a quote is up, on a phone. Fix: one cache slot keyed on (statue, fw, fh, DPR), as H4 and H6 propose. Confidence: high on the code, medium on the cost.
+
+**2. F10.1: the shop room's floor is laid every frame at rest** (`packages/app/src/town/shops/ShopRoom.tsx:3071-3083`, the `pen && tcv` branch of `draw`, which calls `drawBack2d` → `flat` at `:2932`).
+- *Per frame*, in every shop room on the engine path, whether or not the view moves.
+- *Why it's real:* I read the branch. It sends the frame through the pen without the `still && sameBg` copy the 2D path uses, so the floor's `flat` runs every frame. For a 20-square room that is about 400 squares: about 1,600 projections (`ShopRoom.tsx:1800-1801`), about 800 triangles, and squares off screen are projected before `flat` culls them.
+- *Expected gain:* I estimate 0.5 to 1 ms a frame on a phone, plus the upload of those triangles. Fix: reuse a picture of the floor while `sameBg` holds, or cull before projecting. **Caveat:** H7 and others note that shop rooms may not count as "the town"; the director decides whether this stays in the top three.
+
+**3. F6.9: the old renderer's name-tag work runs on the 3D path, on every arrival** (`packages/app/src/town/Town.tsx:4210-4214`, `others()` → `r.askTags(came)` and `pumpSoon()`; and `Town.tsx:2695-2704`).
+- *Per event* (each arrival), and then *a 3 ms slice a macrotask* while the queue drains.
+- *Why it's real:* the `!dressLater` branch calls `r.askTags` and `pumpSoon` with no `eng` check. `askTags` queues the old service's tag pictures for each size (`render.ts:4041-4046`). On the 3D path `pumpSoon` runs `eng.between` and then, without returning, `r.svc.pump(f.picSliceMs, …)` (`Town.tsx:2704`; `picSliceMs: 3`, `feel.ts:280`). I checked that nothing in `engine3d.ts` reads those pictures: the 3D engine keeps its own label pictures. So the default path pays for tag pictures nothing draws.
+- *Expected gain:* removes up to 3 ms of main-thread work per slice during each arrival burst in a busy town, and the wasted pictures. Fix: skip `askTags` and the `svc.pump` slice when `eng` is set. Keep the `districts` block after it, since it still runs on the load path. Confidence: high that it's waste, medium on the cost.
+
+**Not picked, with what I checked:**
+- **F2.2** (`engine3d.ts:1212`, `:1350`, `hidden()` → `world/index.ts:187` `hides`): real and tied at four votes, but each step is a cheap cell lookup, about 20 to 40 steps per figure. I estimate 0.1 to 0.3 ms for 20 to 50 figures. It's the next candidate if F4.3, F10.1 and F6.9 are fixed.
+- **F4.2** (`ground-gl.ts:284-296`, `mesh`): two votes. A real hitch, 4k small array literals and a 24k-entry buffer re-upload in one frame, once per R step during a zoom glide. I'd take it right after these three.
+- **F10.2** (`intro.ts:919-958`): two votes. The cover repaints the full screen each frame while it's up. Short window, fix is small.
+- **My own F1.x** are real but tiny (a few µs to tens of µs each). F1.6 (`close3d.ts` `spot` → `PROPS.find` twice a frame in the idle view) is the one a reviewer may want to see: it's a constant that's searched every frame, but it's cheap.
+
+**What to measure first:** a slowed phone's frame times standing at a statue (F4.3), in a shop room at rest (F10.1), and during an arrival burst in a busy town (F6.9), before and after each fix (`scripts/town-stutter.mjs` for the first and last; `?report` for all three).
