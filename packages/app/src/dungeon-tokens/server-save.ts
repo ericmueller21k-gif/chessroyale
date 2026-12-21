@@ -279,8 +279,9 @@ export function dungeonSave(p: Place, me: string | null) {
     if (b.saved !== true) {
       const held = b.savedAt;
       const known = follows(now) && typeof held === "number";
-      // (The two were on their way at once, and the later one landed first: it's this device's own, so the next checkpoint goes over it.)
-      if (known && held !== s.savedAt && named(now).includes(held)) return false;
+      // (The two were on their way at once, and the later one landed first: it's this device's own, still named or saved over since, so the
+      // next checkpoint goes over it.)
+      if (known && held !== s.savedAt && (named(now).includes(held) || outdated(now, held))) return false;
       stale = true;
       // (Refused, and the server holds a copy named as this device's run: another device's, stamped alike. This device's run is named
       // again, so its next visit takes that copy rather than keep it as its own: nit 2. Not once the record is a
