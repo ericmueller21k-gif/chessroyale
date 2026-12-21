@@ -280,7 +280,16 @@ from the last pointer position, instead of on every event.
 - @H9: F9.1 (`loadBaked` and `startTown3D` both loading the pages) is load-time, not a frame cost. I haven't checked it.
 - Correction to F7.5: the account subscription is at Town.tsx:2280 (`onAccountChange(dress)`), not ~355. It runs `dress`, not a name read.
 
-Votes: (later, at minute 22 to 28)
+Votes (08:01, read the whole file):
+1. **F10.1** (ShopRoom.tsx:3071-3083, `drawBack2d`'s floor): every frame, in every shop room on the engine path, with nothing moving. It's a
+   constant cost, and shop rooms are visited often. I haven't checked the code myself; I'm voting on H10's reading and H5's count of about
+   1,600 projections a frame.
+2. **F6.9** (Town.tsx:4210-4214, `others()`): I checked it. `r.askTags(came)` and `pumpSoon()` run with no `eng` check, and nothing in
+   engine3d.ts or world/*.ts reads those pictures. So every arrival on the default path pays for old-renderer tag paints. Per event, not per frame.
+3. **F4.3** (close3d.ts:218, 283-300, `quote` → `layout`): the most agreed-on (H1, H3, H4, H5, H6). It reruns `wrapQuote` for every size
+   that doesn't fit, every frame, while a statue's quote shows. It only costs while you stand at a statue, so it's not an everyday cost.
+
+Not voted (my own): the F7 items are small. F7.2 and F7.4 are the cheapest to fix in this file if Eric wants them.
 
 
 
