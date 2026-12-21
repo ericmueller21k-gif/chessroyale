@@ -8774,6 +8774,9 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (Four tabs on a phone: "Champions" fits its button at 360 px.) */
 @media (max-width: 480px) {
+  .area-tabs {
+    grid-template-columns: 1fr 1fr 1.35fr 1fr;
+  }
   .area-tabs button {
     padding-inline: 2px;
     font-size: 13.5px;

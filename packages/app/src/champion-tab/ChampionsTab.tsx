@@ -109,7 +109,6 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
   }, [open]);
   const show = (what: ChampionId | "odds") => (play("menuSelect"), setOpen(what));
   const close = () => setOpen(null);
-  const lines = (["classic", "silly"] as const).map((line) => ({ line, ids: ids.filter((id) => CHAMPION_VOICES[id].line === line) })).filter((l) => l.ids.length);
   return (
     <div class="champions-tab" ref={root}>
       <section class="ct-buy" aria-label="One random champion">
@@ -124,21 +123,16 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
           Show odds
         </button>
       </section>
-      {lines.map(({ line, ids }) => (
-        <section key={line} class="ct-line" aria-label={line === "classic" ? "Classic champions" : "Silly champions"}>
-          {lines.length > 1 && <h3>{line === "classic" ? "Classic" : "Silly"}</h3>}
-          <div class="ct-row">
-            {ids.map((id) => (
-              <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview the ${CHAMPION_VOICES[id].title}`} onClick={() => show(id)}>
-                <strong>{CHAMPION_VOICES[id].title}</strong>
-                <span class="ct-figure">
-                  <canvas width={W} height={H} aria-hidden="true" />
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div class="ct-row">
+        {ids.map((id) => (
+          <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview the ${CHAMPION_VOICES[id].title}`} onClick={() => show(id)}>
+            <strong>{CHAMPION_VOICES[id].title}</strong>
+            <span class="ct-figure">
+              <canvas width={W} height={H} aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+      </div>
       {open === "odds" ? <OddsPop onClose={close} /> : open && <Preview id={open} pictures={pictures} onClose={close} />}
     </div>
   );

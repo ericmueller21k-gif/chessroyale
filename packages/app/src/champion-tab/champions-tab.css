@@ -2,7 +2,7 @@
    feet at 64, 99). */
 .champions-tab {
   display: grid;
-  gap: 14px;
+  gap: 8px;
 }
 .ct-buy {
   display: grid;
@@ -29,6 +29,7 @@
   cursor: default;
 }
 .ct-soon {
+  line-height: 1.2;
   color: var(--muted);
   font-size: 13px;
 }
@@ -48,18 +49,12 @@
 :root[data-theme="dark"] .ct-odds-open {
   color: #8db8ff;
 }
-.ct-line h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
-  text-align: center;
-  color: var(--muted);
-}
 /* (Two a row on a phone, four on anything wider; a last row that isn't full stands in the middle.) */
 .ct-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px 0;
+  gap: 18px 0;
 }
 .ct-champion {
   display: grid;
@@ -90,7 +85,7 @@
   position: relative;
   display: block;
   width: 100%;
-  height: calc(84px * var(--ct-s, 1.6));
+  height: calc(74px * var(--ct-s, 1.6));
 }
 .ct-figure canvas,
 .ct-stage canvas {
@@ -117,7 +112,7 @@
   text-align: left;
 }
 .ct-odds h3 {
-  margin: 0 0 2px;
+  margin: 6px 0 2px;
   font-size: 15px;
 }
 .ct-odds dl {
@@ -139,6 +134,7 @@
 }
 .ct-odds p {
   font-size: 14px;
+  font-weight: 500;
 }
 
 /* The preview: his stage, his moves, then the colors and Close. */
@@ -170,6 +166,7 @@
   width: 100%;
 }
 .ct-preview .ff-button {
+  padding-inline: 4px;
   min-height: 40px;
   justify-self: stretch;
   line-height: 1.3;
