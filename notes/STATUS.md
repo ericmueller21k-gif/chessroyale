@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:00Z Dec 22
+- **claude/account-smalls** PR opened (full-e2e, after #1610 in number); its reviewer is the session titled "Review: account leftovers". Sheet checked.
+- **Live bug found in the Baboon's sheet:** on "tablet across" the God King's bolt and slashes land two squares low (`.king-command-fx` in a moved body).
+  The champion-fx helper fixes it in the slot, with a check.
+- Baboon: held for one more push (raised hands over the clock and under the bubble; every mode's sheet, Eric's rule of Dec 11), then his PR.
+
 ## 23:55Z Dec 21
 - **#1609** (claude/flake-friend-bots): main's red, a real bug (a lost friends request left "Loading…" for good). Merges before everything else.
 - **#1610** (claude/santa-run-token, full-e2e): reviewer session_01JuCWRryg588uKt5NFwCwXe, read-only; findings go to the author in one push.
