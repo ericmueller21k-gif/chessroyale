@@ -18,10 +18,13 @@
  *   --ops-key KEY      reads the server's counters (/api/ops/stats; the OPS_STATS variable) before and after
  *   --access           sends Cloudflare Access headers from CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (staging)
  *   --until S          stop the whole run after this long (default: when every player is done)
+ *   --signed-in KEY    players signed in, their accounts written straight to the local database first (KEY: the server's E2E_SQL key, so
+ *                      only ever a local server; start it with a RESEND_API_KEY of any value, so sign-in counts as set up)
  *   --procs N          split the players over N Node processes (one core each; about 1,500 players a process)
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { fork } from "node:child_process";
+import { createHash } from "node:crypto";
 import { Metrics } from "./metrics.ts";
 import { FakePlayer, type PlayerOptions } from "./player.ts";
 
@@ -70,9 +73,33 @@ async function stats(reset = false) {
   }
 }
 
+/** The players' accounts and sessions, written through the local server's own SQL route (server/src/e2e-sql.ts). */
+const sqlKey = arg("signed-in");
+if (sqlKey && !/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(base)) {
+  console.error("--signed-in writes accounts to the database: a local server only.");
+  process.exit(1);
+}
+const sessionOf = (i: number) => `load-${opts.pool}-${i}`;
+async function signUpAll() {
+  const [at, day] = [Date.now(), 86_400_000];
+  for (let from = 0; from < players; from += 100) {
+    const ids = Array.from({ length: Math.min(100, players - from) }, (_, k) => sessionOf(from + k));
+    const users = ids.map((id) => `('${id}', 'Load', '${id}@load.test', ${at - 30 * day}, ${at})`).join(", ");
+    const sessions = ids.map((id) => `('${createHash("sha256").update(id).digest("hex")}', '${id}', ${at}, ${at + day})`).join(", ");
+    const sql = `INSERT INTO users (id, name, email, created_at, last_seen) VALUES ${users}; INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ${sessions}`;
+    const res = await fetch(`${base}/api/e2e/sql`, { method: "POST", headers: { "content-type": "application/json", "x-e2e-sql": sqlKey! }, body: JSON.stringify({ sql }) });
+    if (!res.ok) throw new Error(`signing the players up: ${res.status} ${await res.text()}`);
+  }
+}
+
 const procs = Math.max(1, Number(arg("procs", "1")));
 const child = arg("child");
 const m = new Metrics();
+if (!child && sqlKey) {
+  // (The first request makes the tables.)
+  await fetch(`${base}/api/events`);
+  await signUpAll();
+}
 if (!child) await stats(true);
 const t0 = Date.now();
 let childCpuMax = 0;
@@ -111,7 +138,7 @@ for (let i = 0; i < players && (procs === 1 || child !== undefined); i++) {
   const due = t0 + (rampS * 1000 * i) / Math.max(1, players);
   const wait = due - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  runs.push(new FakePlayer(opts, m).run().catch((e) => m.error(`player crashed: ${String(e)}`)));
+  runs.push(new FakePlayer(sqlKey ? { ...opts, cookie: `hc_session=${sessionOf(i)}` } : opts, m).run().catch((e) => m.error(`player crashed: ${String(e)}`)));
 }
 const deadline = new Promise((r) => setTimeout(r, Math.max(0, untilS * 1000 - (Date.now() - t0))));
 await (untilS ? Promise.race([Promise.all(runs), deadline]) : Promise.all(runs));
