@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { BATTLE_TOWER } from "@chessroyale/core";
 import { test, tapInTown, localSql, expectSameBoxes, watchFor, BOARD_SEL, matchScreens } from "./helpers.ts";
 import { SAWYER_LINES } from "../packages/app/src/characters/sawyer.ts";
+import { TOWER_BANTER } from "../packages/app/src/characters/tower-banter.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 
@@ -166,6 +167,55 @@ test("a shared floor (audit 2, finding 1): every boss drawn from his own part: S
   said.forEach((name, i) => expect(name, `the side's move ${i + 1}`).toBe(i % 2 ? "Sawyer" : "Ginger"));
   // (The still for Eric: his cut on her turn.)
   await still(page, "shared-floor");
+});
+
+test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each other a bit\"): a shared floor opens with one's line to the other and his answer, each whole in his own bubble, the board where it was", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const desk = test.info().project.name === "desktop";
+  await intoTower(page);
+  const user = await page.evaluate(async () => {
+    await fetch("/api/tower/run", { method: "POST", body: "{}", credentials: "same-origin", headers: { "content-type": "application/json" } });
+    return (await (await fetch("/api/me", { credentials: "same-origin" })).json()).user.id as string;
+  });
+  await localSql(page, "UPDATE tower_runs SET floor = 2, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["moo"], ["clown", "tiger"]], deck: [], decks: 1 }), user);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: "Continue: floor 2" }).click();
+  await floorThenMatch(page, 2, 2);
+  const board = await page.locator(".board-wrap").first().boundingBox();
+  // Whose bubble is up, its words, and whether it's whole: on the screen, and no box around it cutting it.
+  const up = () =>
+    page.evaluate((sel) => {
+      const b = [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.getClientRects().length);
+      if (!b) return null;
+      const r = b.getBoundingClientRect();
+      const cut: string[] = r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? ["the screen"] : [];
+      for (let e = b.parentElement; e && !e.classList.contains("screen"); e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        const a = e.getBoundingClientRect();
+        if ((cs.overflowX !== "visible" || cs.overflowY !== "visible") && (r.left < a.left - 0.5 || r.right > a.right + 0.5 || r.top < a.top - 0.5 || r.bottom > a.bottom + 0.5)) cut.push(e.className);
+      }
+      return { who: b.closest("[data-boss]")!.getAttribute("data-boss")!, text: b.getAttribute("aria-label")!, cut, turn: (window as any).match.phase.kind as string };
+    }, desk ? ".tw-side .bc-bubble[aria-label]" : ".tw-bar .bc-bubble[aria-label]");
+  const pair = { clown: TOWER_BANTER.clown!.tiger!, tiger: TOWER_BANTER.tiger!.clown! } as Record<string, readonly string[]>;
+  const said: { who: string; text: string }[] = [];
+  await expect
+    .poll(
+      async () => {
+        const b = await up();
+        if (!b || !pair[b.who]?.includes(b.text) || said.at(-1)?.text === b.text) return said.length;
+        // (Settled: past its pop-in.)
+        await page.waitForTimeout(400);
+        const now = await up();
+        expect(now, `${b.who}: "${b.text}"`).toMatchObject({ who: b.who, text: b.text, cut: [], turn: "play" });
+        said.push(b);
+        await still(page, `banter-${said.length}`);
+        return said.length;
+      },
+      { timeout: 60_000, intervals: [150] },
+    )
+    .toBe(2);
+  expect(said[0]!.who, "the other boss answers").not.toBe(said[1]!.who);
+  expectSameBoxes(await page.locator(".board-wrap").first().boundingBox(), board);
 });
 
 test("a shared floor of Babur and Wrangler (Eric, Nov 20): Babur's pump in his part of the split bar, his balloon on it; Wrangler's meter empty and dimmed, no showdown in the tower", async ({ page }) => {

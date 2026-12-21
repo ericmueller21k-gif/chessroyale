@@ -3985,6 +3985,24 @@ export const POWER_TIPS = {
 } as const;
 
 /**
+ * The bosses' banter on a Battle Tower floor of several (packages/app/src/tower-banter.ts; Eric, Nov 21: "they talk amongst each other a
+ * bit"): one says a line to another, who answers. Only on your own turn, with nobody else talking and time to spare. The first exchange
+ * comes as the floor's play starts, then one every `everyMoves` of your moves, give or take `jitterMoves`, at most `perFloor` a floor.
+ */
+export const TOWER_BANTER_PACE = {
+  everyMoves: 9,
+  jitterMoves: 3,
+  perFloor: 4,
+  /** Your turn has been on this long before one starts (ms). */
+  settleMs: 1500,
+  /** The answer comes this long after the first line is gone (ms), and is dropped if it hasn't had a quiet moment within `answerWithinMs`. */
+  beatMs: 600,
+  answerWithinMs: 15_000,
+  /** An exchange starts only if it ends with at least this much of your turn's clock left (ms); the clock ticks from 10 s. */
+  clockLeftMs: 10_000,
+} as const;
+
+/**
  * The God King's chatter (packages/app/src/godKing.ts). Eric, Oct 9, 2026: he talked too much. Critical moments always
  * speak (a new danger to your queen or king, a mate threat, a queen taken either way, his own strikes and moves, his
  * Last Stand, a boss's power); everything else is paced by these numbers.

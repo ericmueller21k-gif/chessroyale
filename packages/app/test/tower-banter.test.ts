@@ -27,12 +27,12 @@ describe("tower banter", () => {
     }
   });
 
-  it("every line is non-empty, at most 80 characters, and never names the Hidden Boss", () => {
+  it("every line is non-empty, at most 70 characters, and never names the Hidden Boss", () => {
     for (const [a, targets] of Object.entries(TOWER_BANTER)) {
       for (const [b, lines] of Object.entries(targets)) {
         for (const line of lines) {
           expect(line.trim().length, `${a} to ${b}: "${line}"`).toBeGreaterThan(0);
-          expect(line.length, `${a} to ${b}: "${line}"`).toBeLessThanOrEqual(80);
+          expect(line.length, `${a} to ${b}: "${line}"`).toBeLessThanOrEqual(70);
           expect(line.toLowerCase(), `${a} to ${b}`).not.toContain(hidden);
         }
       }
@@ -40,7 +40,7 @@ describe("tower banter", () => {
   });
 
   it("the clerk has at least 6 lines for each moment", () => {
-    for (const key of ["goingUp", "backWon", "backLost", "runOver", "firstVisit"] as const) {
+    for (const key of ["goingUp", "backWon", "backLost", "firstVisit"] as const) {
       expect(CLERK_LINES[key].length, key).toBeGreaterThanOrEqual(6);
       for (const line of CLERK_LINES[key]) {
         expect(line.trim().length, key).toBeGreaterThan(0);

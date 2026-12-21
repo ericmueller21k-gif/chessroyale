@@ -18,6 +18,7 @@ import { TowerItemChip } from "../components/TowerItemChip.tsx";
 import { account } from "../account.ts";
 import type { BossView, GameView } from "../game.ts";
 import { sideOf } from "../boss-side.ts";
+import { useTowerBanter } from "../tower-banter.ts";
 import "../tower.css";
 
 /**
@@ -206,6 +207,8 @@ export const OPEN_SHARE = 0.75;
  */
 export function TowerBar({ boss, match, caster = null }: { boss: BossView; match: GameView; caster?: string | null }) {
   const side = sideOf(boss)!;
+  // (The bosses' small talk, in the bubbles below and at their figures' heads: tower-banter.ts.)
+  useTowerBanter(match);
   const computer = useMedia("(min-width: 900px) and (pointer: fine)");
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const [since] = useState(() => Date.now());
