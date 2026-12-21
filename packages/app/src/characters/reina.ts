@@ -5,7 +5,8 @@
  *
  * Only the God King's timing is hers (`likeKing`: the frames' times and cues); every move is her own. A pose is a set of joints (`Pose`),
  * and her hair and cape are painted along a curve that `blow` bends, so they stream with each move. Her magic moves as a queen does: in
- * straight and diagonal lines of light. The bolt leaves the wand's crown. The `black` look recolors her jacket, boots and cape only.
+ * straight and diagonal lines of light. The bolt leaves the wand's crown. The `black` look, her own secondary colors, recolors her
+ * jacket, boots and cape only.
  */
 import { canvas, toGrid } from "./paint.ts";
 import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
