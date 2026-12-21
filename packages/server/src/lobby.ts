@@ -5387,7 +5387,9 @@ export class LobbyCore {
     const { deepWaitMs } = this.jcfg;
     const check: DeviceCheck = (t.check = { job: { ...t.job, id, again: moves }, asked: [], waiting: [], answers: {}, thirdAt: now + deepWaitMs, until: Math.min(until, now + this.deviceCheckMs) });
     if (!moves.length || now >= until) return void (check.found = null);
-    let pair = this.drawCheckers(2);
+    // (Never a device that had the job and hasn't answered it: it would hold up the re-check as it did the job.)
+    const silent = t.tried.filter((j) => !(j in t.reports));
+    let pair = this.drawCheckers(2, silent);
     // (One judge's answer alone scored the job, and there aren't two devices to ask: its own re-check, as good as its quick numbers.)
     const own = t.done.how === "single" ? t.judges[0] : undefined;
     if (pair.length < 2) {
@@ -5406,11 +5408,11 @@ export class LobbyCore {
     return this.jcfg.deepWaitMs + this.jcfg.refereeWaitMs;
   }
 
-  /** Devices for a re-check, computers first (deviceCheck), away from those `asked` already. */
-  private drawCheckers(count: number, asked: readonly string[] = []): string[] {
+  /** Devices for a re-check, computers first (deviceCheck), never one of `not`. */
+  private drawCheckers(count: number, not: readonly string[]): string[] {
     const load = new Map<string, number>();
     for (const t of Object.values(this.r.judges?.tasks ?? {})) for (const j of t.check?.waiting ?? []) load.set(j, (load.get(j) ?? 0) + 1);
-    return drawJudges(() => this.jrng(), this.judgeDevices(), count, this.jcfg, load, new Set(asked), "computer", this.apart);
+    return drawJudges(() => this.jrng(), this.judgeDevices(), count, this.jcfg, load, new Set(not), "computer", this.apart);
   }
 
   /**
@@ -5468,7 +5470,7 @@ export class LobbyCore {
     }
     if (!c.third && (ids.length >= 2 || ids.length + c.waiting.length < 2 || this.io.now() >= c.thirdAt)) {
       c.third = true;
-      const next = this.drawCheckers(1, c.asked);
+      const next = this.drawCheckers(1, [...c.asked, ...t.tried.filter((j) => !(j in t.reports))]);
       if (!next.length && c.waiting.length) this.jr.stats.deepLate++;
       if (!next.length) c.waiting = [];
       this.sendCheck(c, next);

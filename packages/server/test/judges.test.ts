@@ -4,7 +4,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import { deepCheck, deepTargets, judgedBoard, legalMoves, runJudgeJob, runQuickJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { assignJudges, cutBubble, drawJudges, measuredNps, seedFor } from "../src/judges.ts";
-import { clockedAsks, serveAll } from "./engine-fake.ts";
+import { clockedAsks, deviceRechecks, serveAll, type DeviceAsk } from "./engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -53,12 +53,14 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
   // (The engine server on a clock: the container's one queue, a request's 12 s from when it's sent; engine-fake.ts.)
   const server = clockedAsks(() => now, (t) => advance(Math.max(0, t - now)));
   const serverAsks = server.asks;
+  // (The devices' re-checks when the engine server can't make them: honest, answered as soon as the test's step is over.)
+  const rechecks = deviceRechecks(truth);
   const make = (seed: number) =>
     new LobbyCore(
       newLobbyRecord("JUDGE", now),
       {
         now: () => now,
-        send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]),
+        send: (id, msg) => void (rechecks.caught(id, msg) || inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg])),
         judges: { ...JUDGES, ...opts.judges },
         judgeRng: mulberry32(3),
         serverEngine: !!opts.server,
@@ -87,6 +89,7 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
       const r = await runJudgeJob(honest, job);
       core.message(id, { t: "judged", key, id: job.id, report: lie ? lie(job, r) : r });
     }
+    flush();
     return jobs.length;
   };
   /**
@@ -101,10 +104,15 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
       const deep = opts.noDeep ? null : await deepCheck(honest, job, quick);
       if (deep) core.message(id, { t: "judgedDeep", key, id: job.id, deep: opts.deepLie ? opts.deepLie(deep) : deep });
     }
+    flush();
     return jobs.map((j) => j.job);
   };
   /** The engine server answers what it was asked (null: it's down), through the shared fake (engine-fake.ts: the container's rule). */
-  const serve = (down = false) => void serveAll(core, serverAsks, (fen, move) => deep(fen, [move])[0]!.expected, down ? "none" : "honest", server.clock);
+  const serve = (down = false) => {
+    serveAll(core, serverAsks, (fen, move) => deep(fen, [move])[0]!.expected, down ? "none" : "honest", server.clock);
+    flush();
+  };
+  const flush = () => rechecks.flush(core);
   /**
    * n people join (each reporting its speed unless `old`), the match starts, the first round begins. The tests want
    * every person picking in the same rounds, so the lobby's seed is one that puts them all on White (the first to
@@ -162,7 +170,7 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
     }
   };
   const judgesOf = () => Object.values(core.record.judges?.tasks ?? {})[0]?.judges ?? [];
-  return { get core() { return core; }, take, last, advance, answer, answerSplit, serve, begin, nextTurn, pickAll, judgesOf, serverAsks, inbox, get now() { return now; } };
+  return { get core() { return core; }, take, last, advance, answer, answerSplit, serve, begin, nextTurn, pickAll, judgesOf, serverAsks, rechecks: rechecks.asks, flush, inbox, get now() { return now; } };
 }
 
 describe("many judges: the lobby", () => {
@@ -255,7 +263,7 @@ describe("many judges: the lobby", () => {
     L.begin(2, [1_000_000, 300_000]);
     L.pickAll(2);
     const job = L.last("p1", "judge")!.jobs[0]!;
-    expect(job.recheck).toBeTruthy(); // no server: the devices re-check close calls themselves
+    expect(job.recheck).toBeUndefined(); // (its close calls are re-checked once it is settled: device-recheck.test.ts)
     await L.answer("p1");
     await L.answer("p2", cheat(job.picks[0]));
     expect(L.core.record.phase).toBe("reveal");
@@ -349,6 +357,7 @@ describe("many judges: the lobby", () => {
     L.advance(12_000);
     expect(L.core.record.phase).toBe("scoring");
     L.advance(3000);
+    L.flush();
     expect(L.core.record.phase).toBe("reveal");
     expect(L.core.record.judges!.stats).toMatchObject({ single: 1 });
     expect(L.core.record.unvouched).toBeUndefined();
@@ -671,6 +680,7 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
   const answerWith = async (L: ReturnType<typeof setup>, id: string, engine: EngineLike) => {
     const jobs = (L.take(id, "judge") as Extract<Msg, { t: "judge" }>[]).flatMap((m) => m.jobs.map((job) => ({ job, key: m.key })));
     for (const { job, key } of jobs) L.core.message(id, { t: "judged", key, id: job.id, report: await runJudgeJob(engine, job) });
+    L.flush();
   };
   /** The reveal never charges a pick of the best move, and no pick scores above it. */
   const consistent = (rev: Extract<Msg, { t: "reveal" }>) => {
@@ -690,7 +700,7 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
     return { fen, first, worst };
   };
 
-  it("two judges agree; the engine server re-checks the pick above the first line with it (the anchor); unanswered, the pick above it is the best", async () => {
+  it("two judges agree; the engine server re-checks the pick above the first line with it (the anchor); unanswered, two devices do; and with no answer from them either, the pick above it is the best", async () => {
     const L = setup({ server: true });
     const { first, worst } = start(L);
     for (const id of L.judgesOf()) await answerWith(L, id, inflated);
@@ -699,8 +709,12 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
     expect(L.serverAsks).toHaveLength(1);
     expect(L.serverAsks[0]!.moves[0]).toBe(first);
     expect(L.serverAsks[0]!.moves).toContain(worst);
-    // The server can't answer: the judges' numbers stand, the pick above the first line the best.
-    L.serve(true);
+    // The server can't answer: two devices are asked for the same search. They don't either: the judges' numbers stand, the pick above
+    // the first line the best.
+    const moves = [...L.serverAsks[0]!.moves];
+    L.core.serverScored(L.serverAsks.splice(0)[0]!.id, null);
+    expect(L.rechecks.map((a) => a.job.again)).toEqual([moves, moves]);
+    L.advance(JUDGES.deepWaitMs + JUDGES.refereeWaitMs);
     expect(L.core.record.phase).toBe("reveal");
     const rev = L.last("p1", "reveal")!;
     expect(rev.bestMove).toBe(worst);
@@ -716,12 +730,12 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
       // (A real person's phone locked as the round is judged (the review's M1): still in the match, so still checked.)
       if (people.includes("p3 away")) L.core.disconnect("p3");
       for (const id of L.judgesOf()) await answerWith(L, id, inflated);
-      // (With a person here, the close call goes to the engine server as ever: down here, so the pick above the first line is the
-      // best. With residents alone, the devices re-check it themselves, as with no engine server: the first line is.)
+      // (With a person here, the close call goes to the engine server as ever. Down here, or never asked with residents alone, the devices
+      // re-check it themselves: the first line is the best.)
       expect(L.serverAsks, people.join()).toHaveLength(people.length ? 1 : 0);
       if (people.length) L.serve(true);
       expect(L.core.record.phase).toBe("reveal");
-      expect(L.last("p1", "reveal")!.bestMove, people.join()).toBe(people.length ? worst : first);
+      expect(L.last("p1", "reveal")!.bestMove, people.join()).toBe(first);
     }
   });
 
@@ -790,21 +804,34 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
     expect(Object.values(strikes(L)).every((n) => n === 0)).toBe(true);
   });
 
-  it("devices that re-check (no engine server): an older app that sends no re-check (its own list came out empty) holds the round for deepWaitMs, no longer, and isn't struck", async () => {
-    const L = setup({ server: false });
-    start(L);
-    const [older, newer] = L.judgesOf() as [string, string];
-    for (const { job, key } of (L.take(older, "judge") as Extract<Msg, { t: "judge" }>[]).flatMap((m) => m.jobs.map((job) => ({ job, key: m.key })))) {
-      expect(job.recheck).toBeTruthy();
-      L.core.message(older, { t: "judged", key, id: job.id, report: await runQuickJob(inflated, job) });
+  it("devices that re-check (no engine server): an older app answers one as a whole job, and its re-check counts; one that sends none holds the round no longer than a third device's time, and isn't struck", async () => {
+    for (const sends of [true, false]) {
+      const L = setup({ server: false });
+      const { first } = start(L);
+      for (const id of L.judgesOf()) {
+        for (const { job, key } of (L.take(id, "judge") as Extract<Msg, { t: "judge" }>[]).flatMap((m) => m.jobs.map((job) => ({ job, key: m.key })))) {
+          L.core.message(id, { t: "judged", key, id: job.id, report: await runQuickJob(inflated, job) });
+        }
+      }
+      // Both are asked for the re-check; the older app knows nothing of `again`: it answers the whole job, then its own re-check of it.
+      const [older, newer] = L.rechecks.splice(0) as [DeviceAsk, DeviceAsk];
+      const { again: _again, ...whole } = older.job;
+      const quick = await runQuickJob(inflated, whole);
+      L.core.message(older.id, { t: "judged", key: older.key, id: older.job.id, report: quick });
+      if (sends) L.core.message(older.id, { t: "judgedDeep", key: older.key, id: older.job.id, deep: (await deepCheck(inflated, whole, quick))! });
+      L.core.message(newer.id, { t: "judgedDeep", key: newer.key, id: newer.job.id, deep: (await deepCheck(inflated, newer.job, undefined))! });
+      if (!sends) {
+        expect(L.core.record.phase).toBe("scoring");
+        // (A third device is here to ask, p3 or whoever didn't judge, but it says nothing either.)
+        L.advance(JUDGES.deepWaitMs);
+        L.rechecks.splice(0);
+        L.advance(JUDGES.refereeWaitMs);
+        expect(L.core.record.judges!.stats.deepLate).toBe(1);
+      } else expect(L.last("p1", "reveal")!.bestMove).toBe(first);
+      expect(L.core.record.phase).toBe("reveal");
+      consistent(L.last("p1", "reveal")!);
+      expect(Object.values(strikes(L)).every((n) => n === 0)).toBe(true);
     }
-    await answerWith(L, newer, inflated);
-    expect(L.core.record.phase).toBe("scoring");
-    L.advance(JUDGES.deepWaitMs);
-    expect(L.core.record.phase).toBe("reveal");
-    expect(L.core.record.judges!.stats.deepLate).toBe(1);
-    consistent(L.last("p1", "reveal")!);
-    expect(Object.values(strikes(L)).every((n) => n === 0)).toBe(true);
   });
 
   it("deep checks on computers with the engine server up: an older app's re-check, without the pick above the first line, is never blamed", async () => {
