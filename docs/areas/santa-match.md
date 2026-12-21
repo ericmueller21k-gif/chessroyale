@@ -124,6 +124,13 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 - **The account's data**: a hold and the last day's started matches are in the download (`account-data.ts`, the store
   `santaPrize`) and go with the account. A win saved after the account is gone settles nothing.
 
+## Santa in Boss Battle (Dec 21)
+
+- **The win that grants the crate unlocks him** (`CLAUS.unlocks`, `settleWin`, `releaseHold`): one `boss_unlocks` row (tower.ts
+  `unlockBoss`), read by `towerUnlocks` for his card and every online pick. Clean, had, or released; never held, voided or an admin's test.
+  Crates won before Dec 21: `SANTA_UNLOCK_BACKFILL` (santa-schema.ts) with the schema's step. Admins: Settings, Testing, "Santa unlocked"
+  (`/api/admin/santa-unlock`, santa-unlock.ts; never the crate). Tests: `santa-unlock.test.ts`, `e2e/boss-select.spec.ts`.
+
 ## Shared with the Abominable Snowman's match (Dec 21)
 
 His refereed match and the golden present use this code ([snowman-quest.md](snowman-quest.md)). The limits, the start and the holds
@@ -183,10 +190,6 @@ search and loads no Maia network for his moves or the scores.
 - A known gap (the director, Dec 19: acceptable for now): a page reload in the middle of his refereed match comes back to the
   match, but its result no longer goes back into the maze, which counts the meeting as left. A win that way still settles the
   crate on the server, which is what matters.
-- Before he's a playable boss outside the dungeon (the director's list, Dec 19; after the dungeon): his sounds (his victory and
-  defeat are silent), `SAY_AT`, his select lines and `SELECT_SOUND`, a passive event for `PASSIVE_EVENTS` with boss-smoke
-  coverage, his roster row in bosses.md and `BOSS_BLOCKS` in faq-content.ts, and a town intro if he's challenged outside the
-  dungeon.
 - The end card's line when the crate wasn't won says to beat him again, which today means a new run of the maze.
 - A limit's refusal stops the fight for now: a player past the day's 20 matches can't finish the maze until the oldest ages
   out. Playing him on the device there instead is one line in `App.tsx` if the director prefers it.
