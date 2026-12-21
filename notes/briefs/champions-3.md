@@ -6,6 +6,11 @@ no-breakage rule), docs/areas/god-king.md ("Adding a champion"), the champions d
 
 Eric, Dec 21: "Let's add a baboon that goes fucking ape shit no pun intended, doesn't actually use English just gibberish"
 
+**Eric, Dec 21 (next message): "A goose with a long neck and a pilot cap and goggles after him, just quacks, no words, these 2 are part of
+our silly champions line".** So give each champion a `line` in the registry (the Baboon and the Goose: `"silly"`; the God King, the
+Wizard and the Ninja: `"classic"`), for the shop to group them by later; a contract-test check that every champion names one. The Goose
+is the next helper's (champions-4.md).
+
 Do, by the recipe (one file + one registry line; if he needs more, fix the recipe, not around it):
 1. **The Baboon**: a wild, wiry baboon with a red-and-blue face, bared fangs, a shaggy mane and a pink rear (keep it tasteful, it's a
    pixel figure), in the house style, 60x60, feet bottom center, top-left light; the black look darkens his fur (both colors, Eric's rule).

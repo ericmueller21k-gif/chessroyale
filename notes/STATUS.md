@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 21:55Z Dec 21
+- Champions queue (Eric): Ninja (running) -> Baboon (champions-3.md) -> Goose (champions-4.md); Baboon + Goose are the "silly" line (`line` field). Each starts after the previous merges.
+- dungeon-save-followups helper session_01JuCWRtoTD8A6WEZfuSYS5q (xhigh).
+
 ## 21:45Z Dec 21
 - #1599 dungeon-save-nits MERGED a651f6e3 (own run 1569/0/0; delta3 0 Blocker, Should pre-existing). Main watcher running. a2d00375 (#1600) main green 1569/0/0.
 - Ninja helper session_01JuCWRuE9mP6kTtv3L9kAX5 working (mockup sent to Eric).

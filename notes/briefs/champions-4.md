@@ -1,0 +1,30 @@
+# Brief: Champions, part 4: the Goose (Dec 21)
+
+Fresh helper, after the Baboon (champions-3.md) has merged. Opus, effort high (drawing, animation, synthesized sounds). New branch
+`claude/champion-goose` from main. `notes/briefs/rules-common.md` holds. Read champions-1/2/3.md (Eric's words, the no-breakage rule, the
+`line` field), docs/areas/god-king.md ("Adding a champion"), the champions decision note, LESSONS.md.
+
+Eric, Dec 21: "A goose with a long neck and a pilot cap and goggles after him, just quacks, no words, these 2 are part of our silly
+champions line" (the Baboon and the Goose: `line: "silly"`).
+
+Do, by the recipe (one file + one registry line):
+1. **The Goose**: a white goose with a very long neck, an orange beak and feet, wearing a brown leather pilot cap with ear flaps and
+   round goggles (pushed up on the cap at rest, pulled down over his eyes for the big moves), maybe a short white scarf that flutters.
+   House style, 60x60, feet bottom center, top-left light; he keeps the God King's size against your pawn (his neck may reach the box's
+   top, never past it). The black look: a gray goose (both colors, Eric's rule). His own animations at the God King's exact timing and cue
+   frames: idle (neck bobbing and craning, a waddle step, wings ruffled), the summon/command beats (goggles down, wings spread, neck
+   thrust forward: the bolt leaves from his beak at the frame and spot the God King's sword tip does), the strike (fast neck jabs and wing
+   slaps on the slashes' beats), the Last Stand (honking wings-wide defiance, flapping against the blows), falling (a feathery flop), rise,
+   and the "can't" (an offended head-shake, goggles askew). Silly and springy, the neck doing most of the acting.
+2. **His sounds**: synthesized like `god-king-sounds.ts`, same cue names and lengths, loudness matched: quacks for everything (short,
+   long, angry, triumphant, a rapid quack-quack-QUACK for the shout), wing flaps and a goggle snap; a deflated two-note quack for "can't".
+3. **His lines are quacks only** (Eric: "just quacks, no words"): every `KING_LINES` key, same count per key, each within 25% of the God
+   King's matching line's length, made of "Quack", "QUACK!", "Quack quack?", "Quaaack…" and the like, the mood carried by caps and
+   punctuation. No other words. His name where the God King's shows: "Goose" ("The Goose has fallen").
+4. The contract test passes for him (`line: "silly"`); the God King stays pixel- and timing-identical; the other champions unchanged.
+5. Mockup first: GIFs beside the God King and the other champions, his sounds as .wav (plus all-in-order.wav), lines.md, pushed to
+   `stills/champion-goose`; report to the director, then carry on. Then every mode he appears in x every key size, with him on. @perf once.
+
+Prove: typecheck, app unit tests touched, the god-king/boss e2e specs, `node scripts/impact.mjs --diff`. Lane: targeted. Push; PR body
+to notes/pr-body-champion-goose.md on claude/director-notes; report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) with
+send_message. About 2 hours.
