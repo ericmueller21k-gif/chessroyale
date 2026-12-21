@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
 import { CHROMAS, ITEM_COLORS, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
-import { championChroma, championId, setChampion, setChampionChroma } from "../src/champion-on.ts";
+import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, oklab } from "../src/characters/champion-chromas.ts";
-import { CHAMPIONS, championOn, withChampion } from "../src/characters/champions.ts";
+import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
@@ -26,6 +26,7 @@ const cues = (a: Anim) => {
 afterEach(() => {
   setChampion(DEFAULT_CHAMPION);
   setChampionChroma(null);
+  setChampionColors("primary");
 });
 
 describe("the God King, everyone's champion, is unchanged", () => {
@@ -53,7 +54,7 @@ describe("the God King, everyone's champion, is unchanged", () => {
     expect([c.ch, c.tip, c.portrait]).toEqual([GOD_KING, KING_TIP, GOD_KING_PORTRAIT]);
     expect(c.ch).toBe(GOD_KING);
     expect(kingLines()).toBe(KING_LINES);
-    expect(CHAMPION_VOICES["god-king"]).toEqual({ title: "God King", name: "God King", lines: null, sounds: null });
+    expect(CHAMPION_VOICES["god-king"]).toEqual({ title: "God King", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null });
   });
   it("draws every frame of every animation, through the champion path, pixel for pixel as main did", () => {
     withChampion(({ ch }) => {
@@ -171,9 +172,9 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
     expect(championChroma()).toBeNull();
   });
   for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
-    it(`${CHAMPION_VOICES[id].title} has all ten, White and Black, no two alike, Black's the darker, and only colors changed`, () => {
+    it(`${CHAMPION_VOICES[id].title} has all ten, primary and secondary, no two alike, and only colors changed`, () => {
       const frame = ch.anims.idle!.frames[0]!;
-      const looks = CHROMAS.flatMap((c) => [chromaLook(c.id, "w"), chromaLook(c.id, "b")]);
+      const looks = CHROMAS.flatMap((c) => [chromaLook(c.id, "primary"), chromaLook(c.id, "secondary")]);
       const own = renderFrame(ch, frame).data;
       const drawn = looks.map((look) => {
         expect(ch.looks?.[look], look).toBeDefined();
@@ -196,7 +197,6 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
       const mean = (of: (n: number) => number) => colored.reduce((t, _, n) => t + of(n), 0) / colored.length;
       looks.forEach((a, i) => {
         for (let j = i + 1; j < looks.length; j++) expect(mean((n) => apart(colors[i]![n]!, colors[j]![n]!)), `${a} and ${looks[j]}`).toBeGreaterThan(FLOOR);
-        if (i % 2) expect(mean((n) => colors[i - 1]![n]![0]! - colors[i]![n]![0]!), `${a} is darker`).toBeGreaterThan(0.08);
       });
     });
   it("one is on when chosen with a champion, and one the game doesn't know is his own look", () => {
@@ -206,6 +206,20 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
     expect(championChroma()).toBe("opal");
     setChampionChroma("rainbow" as ChromaId);
     expect(championChroma()).toBeNull();
+  });
+  it("the player's choice of primary or secondary holds whichever side they play; the God King's armor follows the side", () => {
+    const looks = () => (["w", "b"] as const).map((side) => championLook(side, championOn().ch));
+    setChampion("ninja");
+    expect(looks()).toEqual([undefined, undefined]);
+    setChampionColors("secondary");
+    expect(looks()).toEqual(["black", "black"]);
+    setChampionChroma("opal");
+    expect(looks()).toEqual(["opal-secondary", "opal-secondary"]);
+    setChampionColors("primary");
+    expect(looks()).toEqual(["opal-primary", "opal-primary"]);
+    setChampionColors("secondary");
+    setChampion(DEFAULT_CHAMPION);
+    expect(looks()).toEqual([undefined, "black"]);
   });
 });
 

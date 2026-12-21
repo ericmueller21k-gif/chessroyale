@@ -5,7 +5,7 @@
  * Only the God King's timing is his (`likeKing`: the frames' times and cues); every move is his own (Eric, Dec 21): he crouches
  * ready and twirls the nunchucks, whirls them over his head on one leg, whips them out for the bolt, strikes in a flurry, somersaults
  * into his Last Stand, spins them as a shield against the blows, and kicks himself back up. A pose is a set of joints (`Pose`), so
- * his arms, legs and nunchucks go anywhere. The bolt leaves the free stick's end. The `black` look recolors his garb only.
+ * his arms, legs and nunchucks go anywhere. The bolt leaves the free stick's end. The `black` look, his own secondary colors, recolors his garb only.
  */
 import { canvas, ellipse, poly, shade, toGrid } from "./paint.ts";
 import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";

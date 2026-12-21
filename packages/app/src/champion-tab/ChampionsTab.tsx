@@ -7,7 +7,7 @@
  * drawn, so nothing pops in after. Its figures and their one loop: figures.ts; what each move is: moves.ts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { SHOP } from "@chessroyale/core";
+import { SHOP, type ChampionColors } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
 import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
@@ -16,7 +16,7 @@ import { Coin } from "../components/Coin.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
 import { play, warmChampion } from "../sound.ts";
-import { Figure, inSlices, Loop, Pictures, type Look } from "./figures.ts";
+import { Figure, inSlices, Loop, Pictures } from "./figures.ts";
 import { framesOf, MOVES, type MoveId } from "./moves.ts";
 import { championOdds, colorOdds, ON_SHOW } from "./odds.ts";
 import "./champions-tab.css";
@@ -178,7 +178,7 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const canvas = useRef<HTMLCanvasElement>(null);
   const him = useRef<{ figure: Figure; loop: Loop } | null>(null);
   const [playing, setPlaying] = useState<MoveId | null>(null);
-  const [look, setLook] = useState<Look>("primary");
+  const [look, setLook] = useState<ChampionColors>("primary");
   useLayoutEffect(() => {
     const el = stage.current!;
     const size = () => el.style.setProperty("--ct-s", String(crisp(Math.min(el.clientWidth / (2 * REACH), el.clientHeight / (H + 8)))));

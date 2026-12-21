@@ -2,19 +2,19 @@
  * The champions as the shop draws them (ChampionsTab.tsx): their pictures made ahead, and one loop that moves every figure on show. The
  * loop sleeps until the next picture is due, draws only the figures on screen, and stops with the page hidden or no figure to move.
  */
+import type { ChampionColors } from "@chessroyale/core";
 import type { ChampionId } from "../characters/champion-voices.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { playChampion } from "../sound.ts";
 import { beatAt, clipOf, msOf, type Beat, type Clip, type MoveId } from "./moves.ts";
 
-/** A champion's own two looks (his drawing's `looks`): the first is as he's drawn. */
-export type Look = "primary" | "secondary";
-const LOOKS: Readonly<Record<Look, string | undefined>> = { primary: undefined, secondary: "black" };
+/** A champion's own two colorings (his drawing's `looks`): the first is as he's drawn. */
+const LOOKS: Readonly<Record<ChampionColors, string | undefined>> = { primary: undefined, secondary: "black" };
 
 /** Each picture drawn once per look, kept while the tab is open. */
 export class Pictures {
-  private made: Record<Look, WeakMap<Frame, ImageData>> = { primary: new WeakMap(), secondary: new WeakMap() };
-  of(ch: Character, frame: Frame, look: Look): ImageData {
+  private made: Record<ChampionColors, WeakMap<Frame, ImageData>> = { primary: new WeakMap(), secondary: new WeakMap() };
+  of(ch: Character, frame: Frame, look: ChampionColors): ImageData {
     let img = this.made[look].get(frame);
     if (!img) {
       const r = renderFrame(ch, frame, { look: LOOKS[look] });
@@ -39,7 +39,7 @@ export function inSlices(jobs: readonly (() => void)[], sliceMs: number, done?: 
 }
 
 export class Figure {
-  look: Look = "primary";
+  look: ChampionColors = "primary";
   /** On screen (the display's cells scroll). */
   shown = true;
   private clip: Clip | null = null;

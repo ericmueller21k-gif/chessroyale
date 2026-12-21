@@ -30086,6 +30086,19 @@ body.mo-on .mm-scrim {
   flex: 1;
   min-width: 0;
 }
+/* (The chroma's words, and its Swap colors button at one size whichever coloring it names.) */
+.chroma-head {
+  display: flex;
+}
+.chroma-head .fd-btn {
+  flex: none;
+  width: 124px;
+}
+.chroma-head small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
 .tower-jump-line {
   min-height: 1.4em;
   margin: 0;
