@@ -469,8 +469,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
 /**
  * The crate boards on the boards of accounts that no longer hold their copy (Dec 21): a trade or a locker delete before then left the
  * shop's `equipped` row (slot "board") naming it, and traded back it came on again. Every board row but a board keeper's (`board-…`) and
- * an admin copy's names a copy of yours or goes, so a rerun finds none. One pass over `equipped`'s board rows, each a search of `items` by
- * its key; with the statements after the columns, so only when the schema changes.
+ * an admin copy's names a copy of yours or goes, so a rerun finds none. One pass over `equipped` (a row per account per slot worn), each
+ * board row a search of `items` by its key; with the statements after the columns, so only when the schema changes.
  */
 const STALE_BOARD_ROWS = `DELETE FROM equipped WHERE slot = 'board' AND item_id NOT LIKE '${boardItemId("")}%' AND item_id NOT LIKE '${ADMIN_COPY_PREFIX}%'
   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = equipped.item_id AND i.user_id = equipped.user_id)`;
