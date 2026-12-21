@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 10:35Z Dec 21
+- Main GREEN on 273def547 (#1592 polish) 1547/0/0. Dungeon-save helper running.
+
 ## 09:50Z Dec 21
 - MERGED #1592 polish batch (273def547; own run 694/0/0; helper archived). First run red at town-afk:126 (own cause: pics read old tags); fix also found engine forgetTags matched by name only (now kind|name, tagWho). Main watcher bu956sp4t.
 - Helper started: dungeon-save finish session_01JuCWRvbWBHer1ycxKBnTo7 (Opus xhigh, alone; brief dungeon-save-finish.md; #1522, full lane). Conflicts: areas.json, DungeonTokens.tsx, state.ts, Legal.tsx. NEXT: independent review of #1522 (xhigh), then boards nit 4 (full lane), Santa N7 notice.
