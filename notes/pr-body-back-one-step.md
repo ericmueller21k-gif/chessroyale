@@ -27,4 +27,4 @@ Decision: `docs/decisions/2026-12-21-back-one-step.md` (103 words). Area page: `
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRt5supPywtMXwR7n1E
+https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn
