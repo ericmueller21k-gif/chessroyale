@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:45Z Dec 21
+- Eric turned off Stripe Link (Dec 21). Left on payments before going live: one test refund.
+
 ## 00:40Z Dec 21
 - Eric: one Opus helper at a time, building the queue back to back (notes/briefs/queue-dec21.md); no release before Christmas, so no launch dates needed. Each job a fresh helper as its predecessor reports.
 - Job 1 running: snowman quest, session_01JuCWRugSKAMCg1wKtQ7z1U (Opus xhigh, brief snowman-quest.md, branch claude/snowman-quest, full lane). Next: balance sim.

@@ -7,4 +7,4 @@ Christmas; the dungeon still comes (no launch dates needed now).
 3. Santa as a playable boss in Boss Battle after he's beaten (the gaps).
 4. Polish batch: Santa missing-piece reduced motion + landRefused above the loop; maze minimap sliver, 320 header wrap, heart clip;
    boards nits 3/4; Duet's #1522 (maze save on the server, full lane).
-5. Later: engine/fair-play lane items; Stripe Link off + refund test (Eric's).
+5. Later: engine/fair-play lane items; Stripe refund test (Eric's; Link turned off by Eric Dec 21).
