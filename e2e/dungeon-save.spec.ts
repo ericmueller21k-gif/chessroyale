@@ -216,8 +216,9 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
   if (await back.isVisible()) await back.click();
   // Back in the maze, the result waits under the cover (`saveWaitMs`, 4 s). The page is loaded again then.
+  // (The cover is on from the maze's first render; its test hook is set in an effect after the first paint, so it's waited for.)
   await expect(page.locator(".dt-cover")).toBeVisible();
-  expect(await state(page)).toMatchObject({ fight: { minion: "jingle" }, lives: 1 });
+  await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.() ?? null)).toMatchObject({ fight: { minion: "jingle" }, lives: 1 });
   expect(JSON.parse((await kept())!)).toMatchObject({ result: { won: false } });
   await page.reload();
   // It's still settled: the extra life spent, back where the move started, and the fight isn't played again.
