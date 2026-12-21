@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:03Z Dec 21
+- **MAIN RED** on 910c4be8 (run 50915148203: 1572/0/1 flaky, friends.spec:252 "friend bots", desktop). Fix: session_01JuCWRtni4mNutA3j1iRyG5
+  (claude/flake-friend-bots, then claude/test-leftovers). Only that fix merges until main is green (c9292c56's run is going).
+- Queue check in (notes/queue-check-2026-12-21.md): 24 "open" asks were done. Started from it: boss banter session_01JuCWRrTrh7j7vgw7BPP76v
+  (claude/boss-banter, boss lane), town items session_01JuCWRumSSWACBS2kap7TP5 (claude/town-items-move), host re-check session_01JuCWRvg8FRUre8ehyCrp3K
+  (claude/host-recheck, FULL lane). Launch list still coming (item 1 there: the arrival path's database load).
+- Reina's three looks SENT to Eric; animating A unless he picks another.
+
 ## 23:02Z Dec 21
 - ERIC: two more chromas (2% and a multicolor 1%), odds from the top end -> Royal, Stained Glass: helper session_01JuCWRtHMik8PTW5pFzpxCQ, branch
   claude/chromas-two-more (from #1604's branch), chromas-two-more.md. Mockup to Eric. Merges right after #1604.
