@@ -225,17 +225,21 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 
 ## Saving
 
-- **The device first.** Every change to the run is written on the device at once, with a stamp beside it (`…<maze id>.savedAt.v1`,
-  `server-save.ts` `stampDevice`), and the maze always paints from the device's copy as you come in.
+- **The device first.** Every change to the run is written on the device at once, with a record beside it (`…<maze id>.save.v1`,
+  `server-save.ts` `Kept`: whose run it is, its stamp, the server's copies it grew from), and the maze paints from it as you come in
+  when it's yours (`yours`). Another account's run, or a guest's, is never shown or sent: the maze starts a new one. The host opens the
+  maze only once the account is known. Delete account forgets every `hunchess.` key, these among them.
 - **The server at checkpoints** (`packages/server/src/dungeon.ts`, table `dungeon_runs`, one row an account and maze): a fight's result
-  (a minion's or a pair's, the Abominable Snowman's or Santa's, settled the same way), a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing or `pagehide`, sent with `keepalive`). Never on a move
-  or from the frame loop. One request at a time, the latest run winning (`Checkpoints`); a failure is silent.
-- **Only a run this device changed is sent** (`stamped`): a run with no stamp was never changed here, so a checkpoint or leaving sends
-  nothing. Stamped as it left, a maze opened and closed without a move would go up as the newest copy and replace the account's real run.
-- **Newest wins.** `POST /api/dungeon/run {dungeon, run, savedAt}` saves only a `savedAt` above the stored one's (a future one is held to
-  the server's clock). As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once; its copy is taken only when it's newer
-  (`takeServer`: a tie keeps the device's; a device with no run, or with a run from before the stamps, takes it) and you haven't played
-  yet this visit. Taken, the line reads "We picked up your saved run."
+  (a minion's or a pair's, the Abominable Snowman's or Santa's, settled the same way), a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing, the page hidden, or `pagehide`, sent with `keepalive`). Never on a move
+  or from the frame loop. One request at a time, the latest run winning (`Checkpoints`); a failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
+- **Only a run you changed here is sent** (`stamped`), and only when the server doesn't hold it as it is already. A maze opened and
+  closed without a move sends nothing.
+- **A save goes in only over the copy it grew from** (#1522's review, Dec 21). `POST /api/dungeon/run {dungeon, run, savedAt, base}`:
+  `base` names the server's copies this run grew from (the one agreed on, and sends since with no answer), and the server saves only
+  when it holds one of them, or nothing. As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
+  until it answers (`DUNGEON_TOKENS.saveWaitMs` at most). `weigh` keeps this device's run when the server's copy is one it grew from or
+  its own, and takes any other (only before you've played: else nothing goes up that visit, and the next takes it). No answer, nothing
+  goes up that visit. Taken, the line reads "We picked up your saved run."
 - **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
   started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
   map), dropping fields it doesn't know. So a field added to `Run` must be added to the server's check too, or it's lost on the way
@@ -294,13 +298,14 @@ Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-b
   lit piece usable, the free reroll and its cap), pieces picked up (mid-walk, once, +1, the next roll lit), the four-way walk (staircase, L, ice), the stop rule for every piece,
   the Holiday maze (the goal reachable; no way around a minion; the golden present behind the snowman), tokens (unlimited by default;
   switched on, they count down), lives, presents.
-- `packages/app/test/dungeon-save.test.ts`: which copy is taken as you come in, the run sent without its fight, every field of a run
+- `packages/app/test/dungeon-save.test.ts`: which copy is taken as you come in (`weigh`), the run sent without its fight, every field of a run
   coming back from the server's check as it was sent (a copy kept before the newer fields or the last stretch still loads), the checkpoints'
-  sender (one at a time, the latest winning, leaving at once), the stamps (none for the wall followed), a guest sending nothing, and that no
-  move, tap or frame sends anything. `e2e/dungeon-save.spec.ts`: up as you leave, picked up on a device with none, a guest's never sent, and
-  a copy that opens the last stretch built again on a new canvas.
-- `packages/server/test/dungeon.test.ts`: every field's check (the newer ones optional), unknown fields dropped, the size cap, newest wins, a future `savedAt` held,
-  each account and maze its own, guests refused, the download and Delete account. `account-data.test.ts` pins the table.
+  sender (nothing before it's opened, one at a time, the latest winning, leaving at once), the record (whose run, stamps rising across loads,
+  kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2). `e2e/dungeon-save.spec.ts`:
+  up as you leave (a move sends nothing, an unchanged run isn't sent again), picked up on a device with none, a guest's never sent, a copy
+  that opens the last stretch built again on a new canvas, the tokens waiting for the server, and another account's run never shown.
+- `packages/server/test/dungeon.test.ts`: every field's check (the newer ones optional), unknown fields dropped, the size cap, a save only over the copy it grew from,
+  `savedAt` kept as sent, each account and maze its own, guests refused (the gate and the route), the saves' rate limit, the download and Delete account. `account-data.test.ts` pins the table.
 - `e2e/dungeon-tokens.spec.ts` (phone and computer): the roll from `?seed=6` (the rook lit, then the knight after a move; only the pawn
   and the lit piece enabled), then the walk with `?allpieces`: every token 44 px or more and the tray on screen, the queen's tiles up the
   corridor all on screen above the tray and at least 10 px apart, tokens glow, a tap walks you

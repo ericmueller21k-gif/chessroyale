@@ -266,7 +266,8 @@ export function dungeonSave(p: Place, me: string | null) {
       if (how !== "keep" || !ours()) return how;
       const k = readKept(p);
       const s = server!.savedAt;
-      if (mine && k && k.user === me) writeKept(p, s === null ? { ...k, base: null, sent: [] } : { ...k, base: s, sent: k.sent.filter((x) => x > s) });
+      // (Nothing on the server yet: no copy agreed on, but a send of this device's may still land after this answer, so it's kept.)
+      if (mine && k && k.user === me) writeKept(p, s === null ? { ...k, base: null } : { ...k, base: s, sent: k.sent.filter((x) => x > s) });
       points.open();
       return how;
     },
