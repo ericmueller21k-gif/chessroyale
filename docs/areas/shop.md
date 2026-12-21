@@ -432,6 +432,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     `boss_token_drops` (each drop: when, which battle; kept 30 days, the Worker's schedule clears older), `solo_battles` (the open one),
     `boss_crates` (Nov 2: each crate bought and not opened yet, its crate id and when; a new table, so older data reads as none), and
     `wallets.crate_keys`. Nothing of a guest's moves to an account it signs in to (Dec 14).
+- **The Abominable Snowman's wall** (Dec 21; [snowman-quest.md](snowman-quest.md)): breaking it spends one token of each live boss, once
+  per account, in one ledger op (`opKeys.snowmanWall`). Beating him in his refereed match grants a boss crate of every live boss, unopened,
+  once (`opKeys.goldenPresent`).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
   token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
   Its odds are in the Handbook's Crates and items (Dec 3, the money review: the terms promise every crate's odds there; `clawWinChance`).

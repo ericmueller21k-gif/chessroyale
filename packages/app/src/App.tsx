@@ -620,6 +620,7 @@ export function App() {
    */
   const [snowQuest, setSnowQuest] = useState<SnowmanQuest | null>(null);
   const showingMaze = dungeonTokens && !match;
+  const askSnowQuest = () => void snowmanQuestNow().then((q) => q && setSnowQuest(q));
   useEffect(() => {
     if (!showingMaze) return;
     let alive = true;
@@ -630,7 +631,7 @@ export function App() {
     const say = await breakWallNow();
     // (Broken: the maze knows at once. Refused: the quest is asked again, so its card says what's missing now.)
     if (!say) setSnowQuest((q) => q && { ...q, wall: "broken" });
-    else void snowmanQuestNow().then((q) => q && setSnowQuest(q));
+    else askSnowQuest();
     return say;
   };
   /**
@@ -3127,7 +3128,7 @@ export function App() {
         }}
         prize={() => santaPrizeLine(santaFought.current)}
         prizeLines={PRIZE_LINES}
-        wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest) }}
+        wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest), refresh: askSnowQuest }}
       />
     );
   if (!match && showTown) {

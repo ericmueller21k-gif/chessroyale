@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { settled, test } from "./helpers.ts";
+import { localSql, pageAccountId, settled, test } from "./helpers.ts";
 
 /**
  * The token maze (Eric, Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md): tap a token and the tiles that piece can
@@ -480,4 +480,83 @@ test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight i
   // (A life spent, back where the move started, the pair still there.)
   expect(await state(page)).toMatchObject({ you: { c: 15, r: 21 }, fight: null, beaten: ["jingle", "tinsel", "sprout"], lives: 0 });
   await expect(page.getByTestId("dt-line")).toContainText("Cocoa and Nutmeg won this time");
+});
+
+test("the Abominable Snowman's wall: he goes wild behind it, its card says what it takes, and broken, his refereed match starts", async ({ page }) => {
+  test.setTimeout(180_000);
+  type S = { stage: string; you: { c: number; r: number }; fight: { minion: string } | null; lives: number; wallShown: boolean; wild: boolean; wallDown: boolean };
+  const st = () => page.evaluate(() => (window as any).__dungeonTokens() as S);
+  // (The corridor's west end, one tile east of the tile in front of his wall; his wall at (1, 12), him at (1, 11).)
+  const open = async (at: { c: number; r: number }) => {
+    await page.goto("/dungeon-tokens?allpieces");
+    // (The page's own account, made by its first requests, before the maze asks for the quest.)
+    await pageAccountId(page);
+    await page.evaluate((a) => {
+      const run = { at: a, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+      localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+    }, at);
+    await page.reload();
+    const root = page.locator(".dt-root");
+    await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
+    return root;
+  };
+  const step = async (root: ReturnType<Page["locator"]>, to: { c: number; r: number }) => {
+    await page.locator('[data-piece="pawn"]').click();
+    await expect(root).toHaveAttribute("data-stage", "picked");
+    const at = await page.evaluate((t) => (window as any).__dungeonTile(t.c, t.r), to);
+    await page.mouse.click(at.x, at.y);
+  };
+  const card = page.getByTestId("dt-wall");
+  const breakIt = page.getByTestId("dt-wall-break");
+
+  // No tokens: its card says what it takes, its button greyed, and he goes wild behind it while you stand there.
+  let root = await open({ c: 2, r: 13 });
+  expect(await st()).toMatchObject({ wallShown: true, wild: false, wallDown: false });
+  await step(root, { c: 1, r: 13 });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await expect(card).toContainText("A wall of ice");
+  await expect(card).toContainText(/Breaking this wall takes one token from each of the \d+ bosses\. You still need tokens from \d+ of them\./);
+  await expect(breakIt).toBeDisabled();
+  await expect.poll(async () => (await st()).wild).toBe(true);
+  // (Nobody stopped you: his sight doesn't pass the wall.)
+  expect(await st()).toMatchObject({ stage: "wall", you: { c: 1, r: 13 }, fight: null });
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("dt-line")).toHaveText("The Abominable Snowman is behind this wall of ice.");
+
+  // One token of each boss on the account (as a boss raid drops them), then back to the wall.
+  const user = await pageAccountId(page);
+  const cost = ((await (await page.request.get("/api/dungeon/snowman")).json()) as { cost: string[] }).cost;
+  expect(cost.length).toBeGreaterThan(10);
+  await localSql(page, `INSERT INTO boss_tokens (user_id, boss, n) VALUES ${cost.map((b) => `('${user}', '${b}', 1)`).join(", ")} ON CONFLICT (user_id, boss) DO UPDATE SET n = 1`);
+  root = await open({ c: 2, r: 13 });
+  await step(root, { c: 1, r: 13 });
+  await expect(card).toContainText("You have one from each, so you can break it now.");
+  await expect(breakIt).toBeEnabled();
+
+  // Broken: the tokens spent on the server, the wall gone, and he sees you, walks up and his refereed match starts in its own lobby.
+  const asked = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/snowman") && r.request().method() === "POST", { timeout: 60_000 });
+  await breakIt.click();
+  await expect(page.getByTestId("dt-pop")).toHaveText("You broke the wall of ice!");
+  await expect.poll(async () => (await st()).wallDown).toBe(true);
+  expect((await st()).wallShown).toBe(false);
+  const left = await localSql<{ n: number }>(page, `SELECT SUM(n) AS n FROM boss_tokens WHERE user_id = ?`, user);
+  expect(left[0]!.n).toBe(0);
+  const seat = (await (await asked).json()) as { lobby?: string; seat?: number };
+  expect(seat.lobby).toMatch(/^[A-Z0-9]+$/);
+  await expect(page).toHaveURL(new RegExp(`/lobby/${seat.lobby}`), { timeout: 20_000 });
+  await expect(page.getByRole("status", { name: /Abominable Snowman, threat/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
+
+  // Resigned: a loss, as a minion's, and you're back in front of the broken wall.
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
+  const back = page.getByRole("button", { name: "Back to the dungeon" });
+  await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  if (await back.isVisible()) await back.click();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect.poll(async () => (await st()).stage).toBe("idle");
+  expect(await st()).toMatchObject({ you: { c: 1, r: 13 }, fight: null, lives: 0, wallDown: true, wallShown: false });
 });

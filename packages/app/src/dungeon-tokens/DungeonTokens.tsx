@@ -82,6 +82,8 @@ export interface MazeWall {
   onBreak: () => Promise<string | null>;
   /** The golden present's card's words behind him (where its prize is for the account). */
   present: string;
+  /** Ask the server again (the wall's card opening: what you hold may have changed since the maze opened). */
+  refresh?: () => void;
 }
 
 /** The bosses' default transition (town/shops/intro.ts `startWipe`), fetched as the maze opens so a fight's wipe starts at once. */
@@ -289,6 +291,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     const keep = pickedRef.current === "pawn" && !done && !atWall && prize?.kind !== "golden" && usable(next, P, "pawn");
     if (!keep) setPicked(null);
     setStage(prize?.kind === "golden" ? "golden" : done ? "done" : atWall ? "wall" : keep ? "picked" : "idle");
+    if (atWall) wallRef.current?.refresh?.();
   };
 
   /**
@@ -836,7 +839,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     const w = window as unknown as Record<string, unknown>;
     w.__dungeonTokens = () => {
       const r = runRef.current;
-      return { ready, rows: P.d, said: stageRef.current === "intro" ? said + 1 : 0, swirl: scene.current.swirl.a, act: bossAt >= 0 ? scene.current.minions[bossAt]!.act : "", bang: bossAt >= 0 && scene.current.minions[bossAt]!.bang, bossShown: bossAt >= 0 && scene.current.minions[bossAt]!.show, streams: !!worldRef.current?.hasStreams, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, cam: { ...scene.current.cam }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null };
+      return { ready, rows: P.d, said: stageRef.current === "intro" ? said + 1 : 0, swirl: scene.current.swirl.a, act: bossAt >= 0 ? scene.current.minions[bossAt]!.act : "", bang: bossAt >= 0 && scene.current.minions[bossAt]!.bang, bossShown: bossAt >= 0 && scene.current.minions[bossAt]!.show, streams: !!worldRef.current?.hasStreams, storm: Math.max(0, blown.current), flakes: Math.round((worldRef.current?.engine.flakes ?? 0) * (worldRef.current?.engine.snowShare ?? 0)), stage: stageRef.current, you: r.fight?.at ?? r.at, cam: { ...scene.current.cam }, glow: glowRef.current, beaten: r.beaten, fight: r.fight, tokens: r.tokens, lives: r.lives, opened: r.opened, seen: [...r.seen].filter((x) => x === "1").length, trail: [...r.trail].filter((x) => x === "1").length, last: r.last, roll: r.roll, grabbed: r.grabbed, figure: worldRef.current ? { ...worldRef.current.youShown } : null, wallShown: scene.current.wall.show, wild: !!P.wall && (scene.current.minions[P.minions.findIndex((m) => m.id === P.wall!.guard)]?.spot ?? -1) >= 0, wallDown: !!r.wallDown };
     };
     w.__dungeonTile = (c: number, r: number) => {
       const p = worldRef.current?.screenOf(c, r);

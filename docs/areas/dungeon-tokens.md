@@ -48,16 +48,18 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (`bakedSheet`, `frameAt`). A kind with no sheet there plays the elf's. A figure drawn facing east is mirrored when it looks or
   walks west. The "it saw you" row plays once, in the `spotMs` before the minion walks up.
 - **Its match** is `state.ts` `bossOf(minion)`: the kind itself when the roster calls it a minion and it has its own attack on a
-  king (`hasKingAttack`), and `DUNGEON_TOKENS.standIn` otherwise. So the Abominable Snowman fights as the stand-in until his kit is
-  on main, and as himself from then on with no change here.
+  king (`hasKingAttack`), and `DUNGEON_TOKENS.standIn` otherwise. The Abominable Snowman fights as himself since Dec 21 (his kit is on
+  the roster), in his refereed match when the server gives one ([snowman-quest.md](snowman-quest.md)).
 
 ## How it works
 
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
   present, a capital letter a minion. Dead ends hold a present, nothing, or a trap. The way to the goal passes all four minions and the
   pair, and the golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
-  Holly stays at Maia 1200 (Eric, Dec 19). The Snowman's planned side quest (a wall he rattles, broken with one of each boss token from your account; a
-  3-minute match with his own powers and fair-play checks) is in `docs/decisions/2026-12-19-holly-and-the-snowman.md`.
+  Holly stays at Maia 1200 (Eric, Dec 19). The Snowman waits behind his wall of ice (`=`, `MazeData.wall`, Dec 21), at the west end of the
+  long corridor: while it stands it blocks every move and his sight (`Board.wall`, `wallOn`), and next to it he goes wild and its card
+  offers to break it with one token of each boss from your account (`byWall`, stage "wall"). The run follows the account's state
+  (`Run.wallDown`; the host's `wall` prop). His side quest, its server and its prize: [snowman-quest.md](snowman-quest.md).
 - **The pair** (Eric, Dec 20: "a pair of guys that appear and you play 2"; his Dec 17 design's "two minions at once (two boards)"):
   Cocoa (a little snowman, `K`) and Nutmeg (a little reindeer, `M`) stand side by side at (17, 22) and (18, 22), in the corridor north of
   Sprout and out of Holly's sight, both looking south two tiles down their own column (the corridor is two wide there). Each names the
@@ -169,8 +171,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   opens the present there and lights the next piece. With `outOfTokens: "over"`, `land` starts the run over when no token is left (`broke`),
   and the line says so.
 - **Presents** (`state.ts` `openPresent`) open when a move ends on them: tokens of a piece, or coal, a lost token, or a candy-cane trap
-  (back two tiles along the way you came), by the weights in settings. The golden present shows "Inside is a boss crate." and grants
-  nothing yet (the decision note says how it will).
+  (back two tiles along the way you came), by the weights in settings. The golden present's card says where its prize is for the account
+  (`wall.present`): a boss crate of every boss, granted by the server on a refereed win against the Snowman ([snowman-quest.md](snowman-quest.md)).
 - **The camera** is on your pawn every frame, looking north down the path, with the maze's own numbers (`DUNGEON_TOKENS.cam`: a phone's
   and a computer's, blended by the box's shape as the town's are; Eric, Dec 18: "I don't think it should be kind of the same as the
   desktop"). It moves with every step of a walk, tile by tile at the walk's own pace, so your pawn never leaves its spot: in the middle

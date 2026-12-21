@@ -101,6 +101,7 @@
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
     "packages/server/src/santa-match.ts",
+    "packages/server/src/snowman-quest.ts",
     "packages/server/src/bosses/santa-ride.ts",
     "packages/server/src/boss-tokens.ts",
     "packages/server/src/ranked.ts",
@@ -199,8 +200,7 @@
     "e2e/perf-probe.d.ts",
     "e2e/mem-probe.js",
     "e2e/mem-probe.d.ts",
-    "packages/app/src/characters/tower-banter.ts",
-    "packages/app/src/dungeon/holiday/abominable-snowman*"
+    "packages/app/src/characters/tower-banter.ts"
   ],
   "areas": {
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
@@ -1155,6 +1155,17 @@
         "scripts/bake-dungeon-santa.ts"
       ],
       "specs": ["e2e/santa.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
+    },
+    "the Abominable Snowman, the holiday dungeon's mini boss (Dec 21: his figure, lines, kit and attack on a king; his Snowball and Avalanche; his wall of ice in the maze, his refereed match and the golden present)": {
+      "paths": [
+        "packages/app/src/dungeon/holiday/abominable-snowman*",
+        "packages/app/src/dungeon/holiday/SnowmanPowers.tsx",
+        "packages/app/src/dungeon/holiday/snowman-net.ts",
+        "packages/chess/src/bosses/snowman.ts",
+        "packages/core/src/snowman-quest.ts",
+        "scripts/bake-dungeon-snowman.ts"
+      ],
+      "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],

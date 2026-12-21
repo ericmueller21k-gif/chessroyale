@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { FAIRPLAY, SNOWMAN_MATCH, WALL_SHORT, WALL_SIGN_IN, pickableBossCrates, snowmanMatchSettings, wallBosses, type BossDef } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY, SNOWMAN_MATCH, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickableBossCrates, snowmanMatchSettings, wallBosses, type BossDef, type Settings } from "@chessroyale/core";
+import { legalMoves, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
+import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
+import { library } from "./lobby-fixture.ts";
 import { createGuest, ensureSchema, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { grantTestItems } from "../src/boss-tokens.ts";
 import { caseOf, type FairRecord } from "../src/fairplay.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import { lockerState } from "../src/locker.ts";
-import { holdOf, prizeOf, releaseHold, voidHold, type SantaLimits } from "../src/santa-match.ts";
+import { holdOf, prizeOf, refereedParty, releaseHold, voidHold, type SantaLimits } from "../src/santa-match.ts";
 import { GOLDEN_PRESENT, SNOWMAN, SNOWMAN_WALL_FIRST, breakSnowmanWall, breakWallResponse, grantGoldenPresent, settleSnowmanWin, snowmanQuestResponse, snowmanWallBroken, startSnowmanMatch } from "../src/snowman-quest.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -205,5 +209,79 @@ describe("the golden present: a boss crate of every live boss, once, or a hold f
     expect(await sql.all("SELECT * FROM snowman_prize_holds")).toEqual([]);
     expect(await sql.all("SELECT * FROM snowman_matches")).toEqual([]);
     expect(await settleSnowmanWin(sql, { userId: user.id, matchId: "lobby:BBBBB:2", at: T0 + 50, fair: clean })).toBe("gone");
+  });
+});
+
+describe("his match on the server: refereed as Santa's, his powers at work, the device asked nothing", () => {
+  /** His refereed lobby (as santa-match.test.ts's harness), every search answered at once by a stand-in engine server. */
+  function snowmanMatch() {
+    let now = 1_000_000;
+    const inbox: ServerMessage[] = [];
+    const searches: Phase2SearchRequest[] = [];
+    const asked: Phase2SearchRequest[] = [];
+    const overrides = JSON.parse(JSON.stringify(snowmanMatchSettings()));
+    const core = new LobbyCore(
+      newLobbyRecord("SNOWY", now, overrides, refereedParty(SNOWMAN, "u0", "pass0", now)),
+      {
+        now: () => now,
+        send: (id, msg) => void (id === "p1" && inbox.push(msg)),
+        phase2Search: (req: Phase2SearchRequest) => void (searches.push(req), asked.push(req)),
+        warmEngine: () => {},
+        phase2NoResult: () => {},
+      },
+      library,
+      mulberry32(11),
+      { ...DEFAULT_SETTINGS, ...overrides, boardIntroSeconds: 0 } as Settings,
+    );
+    const answer = (q: Phase2SearchRequest) => core.phase2Searched(q.id, legalMoves(q.fen).map((m, i): MoveScore => ({ move: m, expected: i === 0 ? 0.6 : 0.4 })));
+    const advance = (ms: number) => {
+      const to = now + ms;
+      const drain = () => {
+        for (let i = 0; i < 20 && searches.length; i++) for (const q of searches.splice(0)) answer(q);
+      };
+      drain();
+      while (core.nextAlarm !== null && core.nextAlarm <= to) {
+        now = Math.max(now, core.nextAlarm);
+        core.alarm();
+        drain();
+      }
+      now = to;
+    };
+    expect(core.connect(undefined, "Maya", "computer", false, 1500, undefined, "u0", null, null, false, { pass: "pass0", seat: 0 })).toMatchObject({ ok: true });
+    const runner = () => (core as unknown as { runner: MatchRunner }).runner;
+    const fen = () => runner().boards.get(runner().state.boards[0]!)!.fen;
+    const toTurn = () => {
+      for (let i = 0; i < 200 && !(core.record.phase === "play" && core.record.round && !core.record.round.picks["p1"]); i++) advance(500);
+      return core.record.phase === "play";
+    };
+    return { core, inbox, asked, advance, runner, fen, toTurn };
+  }
+
+  it("plays his moves and scores your turns from the engine server's searches alone, freezes your pieces, and stays the server's word", () => {
+    const m = snowmanMatch();
+    expect(m.toTurn()).toBe(true);
+    expect(m.runner().boss?.id).toBe(SNOWMAN_MATCH.boss);
+    expect([m.core.record.overrides?.timeBankSeconds, m.core.record.overrides?.timeIncrementSeconds]).toEqual([180, 2]);
+    const kinds = new Set<string>();
+    let frozenTurns = 0;
+    for (let t = 0; t < 16 && m.toTurn(); t++) {
+      const boss = m.runner().boss!;
+      for (const e of boss.powers?.events ?? []) kinds.add(e.kind);
+      const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+      if (allowed.length < legalMoves(m.fen()).length) frozenTurns++;
+      m.advance(2000);
+      m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: [...allowed].sort()[0]! });
+      m.advance(3000);
+    }
+    // (His Snowball came, and its turns left your frozen piece's moves out.)
+    expect(kinds.has("snowball")).toBe(true);
+    expect(frozenTurns).toBeGreaterThan(0);
+    // (Every search the referee's, and nothing asked of a device.)
+    expect(m.asked.length).toBeGreaterThan(10);
+    expect(m.asked.every((q) => q.referee === true && !q.boss)).toBe(true);
+    for (const t of ["scoreRequest", "bossBrain", "prefetch", "bossRequest"]) expect(m.inbox.filter((x) => x.t === t), t).toEqual([]);
+    expect(m.core.record.unvouched).toBeUndefined();
+    // (Your turns' fair record, the frozen turns among them as his powers' skips.)
+    expect(m.core.record.fair!["p1"]!.length).toBeGreaterThan(5);
   });
 });
