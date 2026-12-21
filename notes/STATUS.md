@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:12Z Dec 22
+- **#1606 at 225ca20e:** names now under the feet, `SHOP.champions.price`, twelve colors fit the odds. All sheets checked; merge on green, after #1604 and #1607.
+- Small fix for later: every shop window on a computer leaves the live panel's "Turn on chat" button bright above the dimming (the shop's windows open inside the
+  shop page, under the side panel's layer). Seen on main's Shop tab at 1536 x 730.
+
 ## 00:08Z Dec 22
 - **claude/host-recheck** PR opened (full-e2e) at 23cc776d; its reviewer is the session titled "Review: devices re-check close calls". Merges only after the review.
 
