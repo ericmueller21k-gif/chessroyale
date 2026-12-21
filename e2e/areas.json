@@ -391,6 +391,9 @@
         "packages/app/src/components/FightBanner.tsx",
         "packages/app/src/godKing.ts",
         "packages/app/src/characters/god-king*.ts",
+        "packages/app/src/characters/champion*.ts",
+        "packages/app/src/characters/storm-wizard.ts",
+        "packages/app/src/champion-on.ts",
         "packages/app/public/sounds/god-king/**"
       ],
       "specs": [

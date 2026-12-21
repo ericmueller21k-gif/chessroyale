@@ -1,0 +1,45 @@
+/**
+ * The champions' names, lines and sounds (champions.ts: what they are, and how to add one). Kept apart from their drawings, so the
+ * voice, the sound worker and the front door never load a figure's art.
+ */
+import type { KingCue } from "../godKing.ts";
+import type { GodKingSound } from "./god-king-sounds.ts";
+import { soundCache } from "./synth.ts";
+
+/** A champion's sounds, by the God King's cue: his made ones (god-king-sounds.ts; START! is the battle's, not his) and his three files. */
+export type ChampionCue = Exclude<GodKingSound, "start"> | keyof typeof KING_FILE_S;
+/** The God King's recorded sounds' lengths in seconds (public/sounds/god-king; his four shouts run 0.31 to 0.34). */
+export const KING_FILE_S = { shout: 0.32, slash: 0.408, leave: 0.912 } as const;
+export type ChampionSounds = Readonly<Record<ChampionCue, (rate: number) => Float32Array>>;
+export type ChampionLines = Readonly<Record<KingCue, readonly string[]>>;
+
+export interface ChampionVoice {
+  /** The champion's own name, for the testers' switch (and a shop, later). */
+  title: string;
+  /** What the battle calls him ("The <name> has fallen", his banner's label): the God King's unless he has his own. */
+  name: string;
+  /** Null: the God King's. */
+  lines: ChampionLines | null;
+  sounds: ChampionSounds | null;
+}
+
+export type ChampionId = "god-king" | "storm-wizard";
+export const DEFAULT_CHAMPION: ChampionId = "god-king";
+
+export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
+  "god-king": { title: "God King", name: "God King", lines: null, sounds: null },
+  "storm-wizard": { title: "Storm Wizard", name: "God King", lines: null, sounds: null },
+};
+export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
+
+/** A champion's sound (`<id>:<cue>`) at a sample rate, made once: on the page, or ahead in the sound worker (boss-sounds.ts `champion`). */
+export function championSound(name: string, rate: number): Float32Array {
+  const cache = soundCache("champion");
+  const key = `${name}@${rate}`;
+  let s = cache.get(key);
+  if (!s) {
+    const [id, cue] = name.split(":") as [ChampionId, ChampionCue];
+    cache.set(key, (s = CHAMPION_VOICES[id].sounds![cue](rate)));
+  }
+  return s;
+}

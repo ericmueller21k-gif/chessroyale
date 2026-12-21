@@ -18,6 +18,7 @@
  */
 
 import { KING_SPEECH } from "@chessroyale/core";
+import { championVoice } from "./champion-on.ts";
 import { applyMove, blunderCost, inCheck, legalMoves, pieceAt, queenInDanger, toSan, type BlunderCost } from "@chessroyale/chess";
 import { CRITICAL, LOW, NORMAL, Voice, type Priority, type Spoken } from "./speech.tsx";
 import { KING_VS_RECLUSE } from "./characters/recluse-lines.ts";
@@ -166,6 +167,9 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball sleeps for now.", "No ball today. Trust the board."],
 };
 
+/** The lines he says now: the champion's own (characters/champion-voices.ts), else these. */
+export const kingLines = (): Readonly<Record<KingCue, readonly string[]>> => championVoice().lines ?? KING_LINES;
+
 /**
  * Each cue's kind: critical cues always speak; remarks and small talk (`paced`) roll KING_SPEECH.chance. A `lead` always
  * speaks too, but a critical line cuts in on it.
@@ -249,7 +253,8 @@ const THROUGH_HOLD: ReadonlySet<KingCue> = new Set(["struck", "kingPlays", "last
 /** The line in his Last Stand's banner: the same on every screen for the same move. */
 export function lastStandLine(seed: string): string {
   const h = [...seed].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
-  return KING_LINES.lastStand[h % KING_LINES.lastStand.length]!;
+  const lines = kingLines().lastStand;
+  return lines[h % lines.length]!;
 }
 const turns = new Set<string>();
 
@@ -285,7 +290,7 @@ export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => 
     const chance = kind === "paced" ? Math.min(1, base + KING_SPEECH.perQuietMove * Math.max(0, quietMoves - KING_SPEECH.restMoves)) : base;
     if (rng() >= chance) return null;
   }
-  const lines = KING_LINES[cue];
+  const lines = kingLines()[cue];
   const options = lines.length > 1 ? lines.filter((l) => l !== lastLine.get(cue)) : lines;
   const text = options[Math.floor(rng() * options.length)]!;
   lastLine.set(cue, text);

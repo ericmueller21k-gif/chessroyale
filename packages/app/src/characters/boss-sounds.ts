@@ -1,6 +1,7 @@
 import { autochessSound } from "../autochess/sounds.ts";
 import { alfilSound } from "./alfil-sounds.ts";
 import { bigBoySound } from "./bigboy-sounds.ts";
+import { championSound } from "./champion-voices.ts";
 import { clownSound } from "./clown-sounds.ts";
 import { gingerSound } from "./gingerbread-sounds.ts";
 import { gardenerSound } from "./gardener-sounds.ts";
@@ -41,6 +42,8 @@ const MAKERS = {
   gardener: gardenerSound,
   ginger: gingerSound,
   godKing: godKingSound,
+  // (Another champion's own, by `<id>:<cue>`: champion-voices.ts.)
+  champion: championSound,
   grex: grexSound,
   hollow: hollowSound,
   hopper: hopperSound,

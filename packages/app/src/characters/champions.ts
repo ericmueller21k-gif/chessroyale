@@ -1,0 +1,57 @@
+/**
+ * Champions (Eric, Dec 21; docs/decisions/2026-12-21-champions.md): the figure who fights beside the crowd in a boss battle. The God
+ * King is everyone's; another takes his place as a look only: his powers, timings, sizes and places stay the God King's.
+ *
+ * To add one: draw him in a file of his own (storm-wizard.ts is the pattern: `likeKing` gives each frame the King's time and cue, the
+ * file draws the pose), then a row here and a row in champion-voices.ts (his name; his lines and sounds, or null for the King's). The
+ * build stops on a missing row, and test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes.
+ */
+import { championId, retireChampion } from "../champion-on.ts";
+import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
+import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
+import { STORM_WIZARD, STORM_WIZARD_PORTRAIT, STORM_WIZARD_TIP } from "./storm-wizard.ts";
+import type { Anim, Character } from "./sprite.ts";
+
+export interface Champion {
+  id: ChampionId;
+  /** His drawing, on the God King's frame (its size, its box and its foot point), with a `black` look. */
+  ch: Character;
+  /** Where his bolts leave from, from the top left of his square, in squares: pointing (Play move) and raised (Strike). */
+  tip: { point: readonly [number, number]; raised: readonly [number, number] };
+  /** What his banners' portrait shows, in frame pixels: the God King's portrait's size. */
+  portrait: { x: number; y: number; w: number; h: number };
+}
+
+export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
+  "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
+  "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT },
+};
+
+export const championOn = (): Champion => CHAMPIONS[championId()];
+
+type Step = Anim | (() => readonly Step[] | void);
+/** A champion's drawing-ahead steps (BossEffect.tsx artSteps), one that throws retiring him the same way; the God King's as they are. */
+export function championSteps<S extends Step>(steps: readonly S[]): S[] {
+  const { id } = championOn();
+  if (id === DEFAULT_CHAMPION) return [...steps];
+  const guard = (step: Step): Step => () => {
+    try {
+      return typeof step === "function" ? step()?.map(guard) : void step.frames;
+    } catch {
+      retireChampion(id);
+    }
+  };
+  return steps.map(guard) as S[];
+}
+
+/** Runs `draw` for the champion on. One that throws is retired for the page and the God King drawn instead, so a battle never breaks. */
+export function withChampion<T>(draw: (c: Champion) => T): T {
+  const c = championOn();
+  if (c.id === DEFAULT_CHAMPION) return draw(c);
+  try {
+    return draw(c);
+  } catch {
+    retireChampion(c.id);
+    return draw(CHAMPIONS[DEFAULT_CHAMPION]);
+  }
+}

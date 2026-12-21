@@ -1,3 +1,4 @@
+import { championName } from "../champion-on.ts";
 import { useEffect, useState } from "preact/hooks";
 import { ITEM_BEATS, landedAll } from "@chessroyale/chess";
 import { DICE_ITEM, PIECE_ITEMS, isKingItem, isPieceItem, isTowerItem, pieceItemWait, towerItem, type KingItemId, type TowerItemId } from "@chessroyale/core";
@@ -23,9 +24,9 @@ export function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: 
 }
 
 /** The Dice Block's chip until it's rolled: where you roll it. */
-export const DICE_WAIT = "Roll from the God King";
+const diceWait = () => `Roll from the ${championName()}`;
 /** A menu item's chip until it's used (v2, Dec 7): where you use it. */
-export const USE_WAIT = "Use from the God King";
+const useWait = () => `Use from the ${championName()}`;
 
 /** A row of the God King's menu under "Your items" (BossDock CommandMenu): the Dice Block's Roll, live on your turn, or an item's state. */
 export interface ItemRow {
@@ -131,8 +132,8 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   const lit = mine.map((m, k) => (m.item === DICE_ITEM ? !!m.roll : !isPieceItem(m.item) ? !!m.used : !!m.landed && (ats[k] === null || Date.now() >= ats[k]!)));
   const words = (k: number) => {
     const id = mine[k]!.item;
-    if (id === DICE_ITEM) return lit[k] ? "Rolled" : DICE_WAIT;
-    if (isKingItem(id)) return lit[k] ? "Used" : USE_WAIT;
+    if (id === DICE_ITEM) return lit[k] ? "Rolled" : diceWait();
+    if (isKingItem(id)) return lit[k] ? "Used" : useWait();
     if (!isPieceItem(id)) return "On this floor";
     if (mine[k]!.off) return "One a climb";
     return lit[k] ? "Landed" : pieceItemWait(id, boss.crowdMoves);

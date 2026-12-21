@@ -551,3 +551,5 @@ export const STORM_WIZARD: Character = {
 /** Where the crystal is, from the top-left of his square, in squares: pointed, and held up (KING_TIP). */
 const inSquares = ([x, y]: Pt): Pt => [x / SIZE, y / SIZE];
 export const STORM_WIZARD_TIP = { point: inSquares(crystalAt("point")), raised: inSquares(crystalAt("raise")) };
+/** The part of him his banners show: the staff's crystal, his hat and face, down to his beard. */
+export const STORM_WIZARD_PORTRAIT = { x: OX - 1, y: OY - 2, w: 50, h: 37 } as const;

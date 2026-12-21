@@ -15,6 +15,8 @@ import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
+import { championId, setChampion } from "../champion-on.ts";
+import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
 import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
 import { Fit } from "../components/Fit.tsx";
@@ -137,6 +139,39 @@ function ThemeChoice() {
           <Fit k={th.label} />
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The champion who fights beside you in a boss battle (admins; Eric, Dec 21; characters/champions.ts): the God King or another, on this
+ * device only, from the next boss battle on.
+ */
+function ChampionChoice() {
+  const [on, setOn] = useState(championId);
+  return (
+    <div class="tower-jump">
+      <span class="fd-toggle-text">
+        <strong>Champion</strong>
+        <span>Who fights beside you in a boss battle, on this device.</span>
+      </span>
+      <div class="fd-seg" role="radiogroup" aria-label="Champion">
+        {(Object.keys(CHAMPION_VOICES) as ChampionId[]).map((id) => (
+          <button
+            type="button"
+            role="radio"
+            key={id}
+            aria-checked={on === id}
+            class={on === id ? "on" : ""}
+            onClick={() => {
+              setChampion(id);
+              setOn(championId());
+            }}
+          >
+            {CHAMPION_VOICES[id].title}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -642,6 +677,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           <Toggle title="Eval bar" checked={false} disabled onChange={() => undefined}>
             Off for now: the engine's winning chances in a bar beside the board, shown on no screen.
           </Toggle>
+          <ChampionChoice />
           <TowerFloorJump />
           <TestLadder />
           <SantaUnlock />

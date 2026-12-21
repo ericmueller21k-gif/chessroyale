@@ -8,7 +8,8 @@ import { account } from "../account.ts";
 import { aloneFrame, bossAlone, bossTeam, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
-import { GOD_KING_MADE, play, warmSounds } from "../sound.ts";
+import { championName } from "../champion-on.ts";
+import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
 import { clipEdges } from "./BossCharacter.tsx";
@@ -189,7 +190,10 @@ export function BossDock({
   useLayoutEffect(() => lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks]);
   // (His "can't" made ahead in the sound worker, so its first tap never stalls a slow phone.)
   // (His sounds and the battle's START!, made in code: made ahead in the sound worker, never on a frame that plays one.)
-  useEffect(() => warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]), []);
+  useEffect(() => {
+    warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]);
+    warmChampion();
+  }, []);
   return (
     <>
     <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${stacks && stack ? " dk-stack" : ""}`} ref={dockRef}>
@@ -812,7 +816,7 @@ const GodKingUnit = memo(function GodKingUnit({
             </span>
           </button>
         )}
-        <span class="gk-unit-btn" role="img" aria-label="The God King has fallen">
+        <span class="gk-unit-btn" role="img" aria-label={`The ${championName()} has fallen`}>
           <GodKingFallen side={side} />
         </span>
         {!power && <span class="gk-unit-charges" />}
@@ -828,7 +832,7 @@ const GodKingUnit = memo(function GodKingUnit({
       <div class="gk-unit benched">
         {/* (Silent: his words in this fight ended with phase 1.) */}
         <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden />
-        <button type="button" class="gk-unit-btn" disabled aria-label="God King: can't be called in phase 2">
+        <button type="button" class="gk-unit-btn" disabled aria-label={`${championName()}: can't be called in phase 2`}>
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
         <span class="gk-unit-charges" aria-hidden="true">
@@ -846,10 +850,10 @@ const GodKingUnit = memo(function GodKingUnit({
         disabled={!ready && !spent}
         onClick={() => {
           if (ready) return onTap();
-          play("kingCant");
+          playKing("kingCant");
           setNopeAt(Date.now());
         }}
-        aria-label={ready ? "God King: tap to summon him" : spent ? "God King: no charges left" : "God King"}
+        aria-label={ready ? `${championName()}: tap to summon him` : spent ? `${championName()}: no charges left` : championName()}
       >
         <GodKingSprite
           side={side}
@@ -884,7 +888,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => fitCommandMenu(box.current), []);
   return (
-    <div ref={box} class={`gk-command${yours.length ? " gk-with-items" : ""}`} role="menu" aria-label="God King commands">
+    <div ref={box} class={`gk-command${yours.length ? " gk-with-items" : ""}`} role="menu" aria-label={`${championName()} commands`}>
       {items.map((it, i) => (
         <Fragment key={it.key}>
           {i === 2 && (
