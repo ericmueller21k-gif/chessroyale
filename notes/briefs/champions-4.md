@@ -34,3 +34,9 @@ Do, by the recipe (one file + one registry line):
 Prove: typecheck, app unit tests touched, the god-king/boss e2e specs, `node scripts/impact.mjs --diff`. Lane: targeted. Push; PR body
 to notes/pr-body-champion-goose.md on claude/director-notes; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with
 send_message. About 2 hours.
+
+Eric, Dec 21, on the two colors of each chroma: "I don't think what color you plan [play] matters [...] when you do have a chroma like that, you
+can alternate between, like, we'll just call it like primary and like secondary color, and you can just like tap to swap it or something".
+So his own look and each chroma have a primary and a secondary palette, chosen by the player and never by the side he plays. Label his sheets so.
+Eric wants to see the mockup (GIFs, sounds, chroma sheet) as soon as it's up: report it to the director the moment it's pushed, then carry on.
+Before you push his lines, run notes/tools/line-fit.mjs (if it's there): the Ninja had one word spill out of his bubble at 900 x 700.

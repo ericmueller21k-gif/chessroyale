@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:25Z Dec 21
+- ERIC: chromas' two colors = primary / secondary, tap to swap, not tied to the side. Sent to the chromas helper; in every champion brief.
+- Ninja lines: 164 of 165 fit; "everywhere," spills at 900x700. Fix fcf2dd8f sits on the re-created branch claude/champion-ninja (NO PR; main untouched).
+  His helper is measuring the God King's lines too (godKing.ts:127 has the same word) and saving notes/tools/line-fit.mjs. Then: one small PR
+  from a fresh branch with all the line fixes, then delete claude/champion-ninja and archive the helper.
+- No 5.5 comparison: Eric said keep going as is.
+
 ## 23:15Z Dec 21
 - ERIC: "Send me the goose and the baboon like mock-ups when they come", and he'd rather they run on 5.6. Start both with model claude-opus-5-6;
   send him each mockup the moment it's up (GIFs, sounds, the ten chromas).

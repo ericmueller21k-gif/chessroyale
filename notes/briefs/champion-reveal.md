@@ -30,3 +30,7 @@ A test way to play it: testers' Settings, and `?champion-open=<champion>:<color>
 `stills/champion-reveal`; report it to the director and carry on. Then every key size at the pawn, the lift and the end, each cell checked.
 Prove: typecheck, one e2e (plays, skips, ends on the right champion and color), `@perf` on it once, `impact.mjs --diff`. PR body to
 notes/pr-body-champion-reveal.md; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with send_message. About 2 hours.
+
+Eric, Dec 21, on the two colors of each chroma: "I don't think what color you plan [play] matters [...] when you do have a chroma like that, you
+can alternate between, like, we'll just call it like primary and like secondary color, and you can just like tap to swap it or something".
+So the reveal shows him in his primary color.

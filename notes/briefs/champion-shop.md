@@ -42,3 +42,9 @@ each buy (champion-reveal's: the big pawn lifted off him; after it, "Use" and Do
 Tests: the roll against the weights, never one you have, all owned, the last one left, one charge under races, no return, the wear race, e2e
 buy and wear. Hand off as rules-common says; PR body to notes/pr-body-champion-shop.md; report to the director
 (session_01JuCWRvS8s1R844zXALBNfq). About 2 hours.
+
+Eric, Dec 21, on the two colors of each chroma: "I don't think what color you plan [play] matters [...] when you do have a chroma like that, you
+can alternate between, like, we'll just call it like primary and like secondary color, and you can just like tap to swap it or something".
+So one roll gives the chroma with both its colors. "Already have" counts the chroma, not the two colors. "Swap colors" sits beside "Use" in the
+preview and the locker; the choice (primary by default) is saved on the account with the champion and the chroma, and the side you play never
+changes it.

@@ -38,3 +38,8 @@ Do (the buy itself is the next brief, champion-shop.md; here its button is in it
 Prove: typecheck, one e2e (loading, display, odds text equals the data, preview plays, Back), `@perf` on the tab once, `impact.mjs --diff`.
 Push; PR body (36 lines at most) to notes/pr-body-champion-tab.md on claude/director-notes; report to the director
 (session_01JuCWRvS8s1R844zXALBNfq) with send_message. About 2 hours.
+
+Eric, Dec 21, on the two colors of each chroma: "I don't think what color you plan [play] matters [...] when you do have a chroma like that, you
+can alternate between, like, we'll just call it like primary and like secondary color, and you can just like tap to swap it or something".
+So the preview window has one "Swap colors" button: a tap changes him between his primary and secondary color, on the spot, mid-move or not.
+The display shows everyone in his primary.
