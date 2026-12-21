@@ -6,10 +6,10 @@
  * Only the God King's timing is his (`likeKing`: the frames' times and cues); every move is his own: he raises a small cloud over his
  * palm as he waits, calls the storm down into his crystal and hangs off the ground under it, swings a lash of lightning, rides a
  * whirlwind into his Last Stand and holds the square inside a cyclone, and loses his hat as he falls and puts it back on as he gets up.
- * His bolt leaves the crystal. The `black` look, his own secondary colors, recolors his robes and hat only.
+ * His bolt leaves the crystal; his own storm on the board is storm-wizard-fx.tsx. The `black` look, his own secondary colors, recolors his robes and hat only.
  */
 import { canvas, edge, inEllipse, line, poly, shade, toGrid } from "./paint.ts";
-import { lieDown, partSize, partsOnUse, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lieDown, partSize, partsOnUse, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
@@ -502,7 +502,7 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
 // ---- His storm: lightning, clouds, wind and rain. Specks are drawn before him; a `backdrop` behind.
 
 /** Deterministic noise, 0 to 1. */
-function hash(a: number, b: number): number {
+export function hash(a: number, b: number): number {
   let h = Math.imul(a + 7, 374761393) ^ Math.imul(b + 13, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
@@ -522,7 +522,7 @@ function backdrop(name: string, make: () => readonly Speck[], outline = false): 
   return m;
 }
 /** A lightning bolt from one point to another: jagged, white-hot, a blue edge, `forks` splitting off it. */
-function lightning(a: Pt, b: Pt, seed: number, { forks = 0, thin = false, rough = 0.16 } = {}): Speck[] {
+export function lightning(a: Pt, b: Pt, seed: number, { forks = 0, thin = false, rough = 0.16 } = {}): Speck[] {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
   const len = Math.hypot(dx, dy) || 1;
   const n = Math.max(2, Math.round(len / 5));
@@ -576,7 +576,7 @@ function over(a: Pt, b: Pt, high: number, seed: number): Speck[] {
   return Array.from({ length: n }, (_, i) => lightning(at(i), at(i + 1), seed * 7 + i, { thin: i % 3 === 1, rough: 0.2 })).flat();
 }
 /** A storm cloud about a point, `w` wide: round heaps lit from the top left, its belly dark, or lit from inside (`lit`); it turns with `phase`. */
-function cloud([cx, cy]: Pt, w: number, phase: number, lit = false): Speck[] {
+export function cloud([cx, cy]: Pt, w: number, phase: number, lit = false): Speck[] {
   const n = Math.max(4, Math.round(w / 3.4));
   const heaps = Array.from({ length: n }, (_, j) => {
     const t = (j + 0.5) / n;
@@ -586,8 +586,9 @@ function cloud([cx, cy]: Pt, w: number, phase: number, lit = false): Speck[] {
   });
   const out: Speck[] = [];
   const base = cy + w * 0.13;
+  const side = Math.max(1, w * 0.06);
   for (let y = Math.floor(cy - w * 0.42); y <= base; y++)
-    for (let x = Math.floor(cx - w / 2 - 1); x <= cx + w / 2 + 1; x++) {
+    for (let x = Math.floor(cx - w / 2 - side); x <= cx + w / 2 + side; x++) {
       const heap = heaps.filter(([hx, hy, r]) => (x - hx) ** 2 + (y - hy) ** 2 <= r * r).at(-1);
       if (!heap) continue;
       const [hx, hy, r] = heap;
@@ -803,7 +804,23 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
 /** The God King's animation, drawn as his: `split` frames of it hold several pictures. */
 const like = (name: GodKingAnim, frame: (b: KingBeat, i: number, k: number) => Drawn, split?: (i: number) => number) => likeKing(name, frame, split);
 
-const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
+/** No charges left: he lifts the staff, the crystal sputters out, and the one small cloud it coughs up rains on his hat (400 ms). */
+const cantFrames = (): Frame[] => {
+  const up: Pose = { ...STAND, planted: false, armR: [[12, 30], [8, 30]], wind: 0.125 };
+  const tired: Pose = { ...STAND, y: 2, lean: 1, nod: [0, 1], charge: "dim", armL: [[48, 33], [51, 36]] };
+  const c = crystalOf(tired);
+  const drizzle = (k: number) => rain([c[0] + 7 + 5 * k, c[1] - 5], 10, 9, 0.3 + 0.4 * k, 4);
+  return [
+    { ms: 60, ...draw({ ...up, eyes: "hot", charge: "flare" }, crackle(crystalOf(up), 4, 4, 4)) },
+    { ms: 60, ...draw({ ...up, y: 1, charge: "lit", phase: 1, flick: 1 }, crackle(crystalOf(up), 6, 1, 2)) },
+    { ms: 80, ...draw({ ...tired, phase: 2 }, [], [], {}, [cloudAt([c[0], c[1] - 7], 9, 1)]) },
+    { ms: 90, ...draw({ ...tired, phase: 3, nod: [-1, 1] }, drizzle(0), [], {}, [cloudAt([c[0] + 7, c[1] - 9], 14, 2)]) },
+    { ms: 110, ...draw({ ...tired, phase: 4, nod: [-1, 2], eyes: "shut" }, drizzle(1), [], {}, [cloudAt([c[0] + 13, c[1] - 10], 13, 3)]) },
+  ];
+};
+
+const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } = {
+  cant: lazyAnim(() => ({ loop: false, frames: cantFrames() })),
   idle: like("idle", (_, i) => idleFrame(i)),
   // A bolt out of the sky, and he's what it left: a shape of light, then himself, low, then up, sparks running off him.
   appear: like("appear", (_, i, k) => {
