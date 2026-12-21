@@ -4,16 +4,27 @@
  * Open (greyed while it's locked).
  */
 import { useState } from "preact/hooks";
-import { CAPSULE_TEXT, WELCOME_GIFT, levelOf, welcomeOpens } from "@chessroyale/core";
+import { CAPSULE_TEXT, WELCOME_GIFT, levelOf, welcomeOpens, type ChromaId } from "@chessroyale/core";
+import { openCapsule } from "../account.ts";
 import { BackStep } from "../back-steps.ts";
+import { isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CapsuleArt } from "../components/CapsuleArt.tsx";
 import { NotTradeable, Padlock } from "../screens/Crates.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
 import { play } from "../sound.ts";
+import { championRollAsked } from "../test-switches.ts";
 import "./welcome-capsule.css";
 
-/** `xp`: yours. `onOpen`: opens it; a refusal or a lost connection throws the line to show. */
-export function WelcomeCapsule({ xp, onOpen }: { xp: number; onOpen: () => Promise<void> }) {
+export interface CapsuleGave {
+  champion: ChampionId;
+  chroma: ChromaId;
+}
+
+/**
+ * `xp`: yours. `preload`: fetches the champion's opening. `onGave`: the server opened it, and the opening is ready to play. (Opened before
+ * and not watched to its end, it's still here, and Open answers the same champion.)
+ */
+export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: () => Promise<unknown>; onGave: (got: CapsuleGave) => void }) {
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,13 +34,15 @@ export function WelcomeCapsule({ xp, onOpen }: { xp: number; onOpen: () => Promi
     setBusy(true);
     setError("");
     try {
-      await onOpen();
-      setAsked(false);
+      // (The opening's code first: a connection that can't bring it leaves the capsule closed.)
+      if (!(await preload())) throw new Error(CAPSULE_TEXT.busy);
+      const { champion, chroma } = await openCapsule(championRollAsked() ?? undefined);
+      if (!isChampion(champion)) throw new Error(CAPSULE_TEXT.reload);
+      return onGave({ champion, chroma });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const art = (
     <span class="capsule-pic">
@@ -43,7 +56,7 @@ export function WelcomeCapsule({ xp, onOpen }: { xp: number; onOpen: () => Promi
   );
   return (
     <>
-      <button type="button" class={`ff-window capsule-card${locked ? " locked" : ""}`} data-capsule={locked ? "locked" : "ready"} onClick={() => (play("menuSelect"), setAsked(true))}>
+      <button type="button" class={`ff-window capsule-card${locked ? " locked" : ""}`} data-capsule={locked ? "locked" : "ready"} onClick={() => (play("menuSelect"), setAsked(true), locked || void preload())}>
         {art}
         <span class="capsule-words">
           <strong>{CAPSULE_TEXT.name}</strong>

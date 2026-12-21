@@ -1,5 +1,6 @@
-import { WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_GIFT, WELCOME_OPEN_XP, WELCOME_TEXT, XP, mulberry32, nextWelcomeMilestone, rollWelcome, welcomeGamesNeeded, type CrateRoll, type ItemInstance } from "@chessroyale/core";
+import { WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_GIFT, WELCOME_OPEN_XP, WELCOME_TEXT, XP, mulberry32, nextWelcomeMilestone, rollWelcome, welcomeGamesNeeded, type CapsuleState, type CrateRoll, type ItemInstance } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
+import { capsuleState } from "./champion-capsule.ts";
 import { applyOp, cond, leg, ledgerAccount, type LedgerAccount } from "./ledger.ts";
 
 /**
@@ -112,11 +113,13 @@ export interface WelcomeState {
   notice: boolean;
   /** The ride the latest opened crate gave (an `items` id). */
   item?: string;
+  /** The Welcome Champion Capsule, while there's one to show (Dec 21; champion-capsule.ts). */
+  capsule?: CapsuleState;
 }
 
 /** An account's Welcome Crates, read only (an account with no rows: none earned yet, as every account before Nov 6). */
 export async function welcomeState(sql: Sql, userId: string): Promise<WelcomeState> {
-  const [rows, games] = await Promise.all([
+  const [rows, games, capsule] = await Promise.all([
     sql
       .all<{ milestone: number; seen_at: number | null; opened_at: number | null; item_id: string | null }>(
         "SELECT milestone, seen_at, opened_at, item_id FROM welcome_crates WHERE user_id = ? ORDER BY milestone",
@@ -124,6 +127,7 @@ export async function welcomeState(sql: Sql, userId: string): Promise<WelcomeSta
       )
       .catch(() => []),
     finishedGames(sql, userId).catch(() => 0),
+    capsuleState(sql, userId).catch(() => undefined),
   ]);
   const unopened = rows.filter((r) => r.opened_at === null).length;
   const latest = rows.filter((r) => r.opened_at !== null && r.item_id).sort((a, b) => b.opened_at! - a.opened_at! || b.milestone - a.milestone)[0];
@@ -134,6 +138,7 @@ export async function welcomeState(sql: Sql, userId: string): Promise<WelcomeSta
     status: unopened ? "ready" : rows.length ? "opened" : "locked",
     notice: rows.some((r) => r.seen_at === null),
     ...(latest?.item_id ? { item: latest.item_id } : {}),
+    ...(capsule ? { capsule } : {}),
   };
 }
 

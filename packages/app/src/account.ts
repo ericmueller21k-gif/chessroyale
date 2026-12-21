@@ -1169,6 +1169,23 @@ export async function buyShopCrate(offer: string): Promise<CratesBought> {
 export async function buyRandomChampion(roll?: readonly string[]): Promise<ChampionCopy> {
   return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", roll ? { roll } : {})).bought;
 }
+/** Opens your Welcome Champion Capsule (Dec 21; server champion-capsule.ts): what it gave; asked again, the same. `roll`: as a buy's. */
+export async function openCapsule(roll?: readonly string[]): Promise<ChampionCopy> {
+  const r = await api<{ got: ChampionCopy; shop: ShopState; locker: Locker }>("/api/shop/capsule", { method: "POST", body: JSON.stringify(roll ? { roll } : {}) });
+  if (state.profile) set({ profile: { ...state.profile, shop: r.shop, locker: r.locker } });
+  return r.got;
+}
+/** Its opening watched to the end: its card goes at once, and the server keeps that it did. */
+export async function capsuleShown(): Promise<void> {
+  const l = state.profile?.locker;
+  if (state.profile && l?.welcome) set({ profile: { ...state.profile, locker: { ...l, welcome: { ...l.welcome, capsule: undefined } } } });
+  try {
+    const locker = await api<Locker>("/api/shop/capsule/shown", { method: "POST", body: "{}", keepalive: true });
+    if (state.profile) set({ profile: { ...state.profile, locker } });
+  } catch {
+    // Not important enough to bother the player: the card shows again next time, and opens on the same champion.
+  }
+}
 /** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */
 export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again.";
 

@@ -13,6 +13,8 @@ import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.
 import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import { Coin } from "../components/Coin.tsx";
+import { capsuleShown } from "../account.ts";
+import { lazyGroup } from "../lazy.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
@@ -20,8 +22,12 @@ import { play, warmChampion } from "../sound.ts";
 import { Figure, inSlices, Loop, Pictures } from "./figures.ts";
 import { framesOf, MOVES, type MoveId } from "./moves.ts";
 import { championOdds, colorOdds, ON_SHOW } from "./odds.ts";
-import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
+import { WelcomeCapsule, type CapsuleGave } from "./WelcomeCapsule.tsx";
 import "./champions-tab.css";
+
+/** A champion's opening (champion-open/), its own chunk: asked for as a window that can open one shows. */
+const opening = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"));
+const ChampionOpen = opening.screen("ChampionOpen", null);
 
 /** The moves the display picks from (the rest are the preview's). */
 const SHOWN_MOVES: readonly MoveId[] = ["strike", "play"];
@@ -64,6 +70,8 @@ export function ChampionsTab() {
 function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {
   const [open, setOpen] = useState<ChampionId | "odds" | null>(null);
   const { profile } = useAccount();
+  /** The champion the capsule just gave, while his opening plays: the card is gone under it, so nothing moves in sight. */
+  const [gave, setGave] = useState<CapsuleGave | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const loop = useRef<Loop | null>(null);
   useLayoutEffect(() => {
@@ -108,15 +116,15 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
   // (A window open over the display: it holds its pose until the window closes.)
   const stopped = useRef(false);
   useLayoutEffect(() => {
-    stopped.current = !!open;
-    if (open) loop.current?.stop();
+    stopped.current = !!open || !!gave;
+    if (stopped.current) loop.current?.stop();
     else loop.current?.wake();
-  }, [open]);
+  }, [open, gave]);
   const show = (what: ChampionId | "odds") => (play("menuSelect"), setOpen(what));
   const close = () => setOpen(null);
   return (
     <div class="champions-tab" ref={root}>
-      {profile?.locker?.welcome?.capsule && <WelcomeCapsule xp={profile.xp ?? 0} onOpen={async () => undefined} />}
+      {profile?.locker?.welcome?.capsule && !gave && <WelcomeCapsule xp={profile.xp ?? 0} preload={opening.preload} onGave={setGave} />}
       <section class="ct-buy" aria-label="One random champion">
         <h2>One random champion</h2>
         <p>in a random color</p>
@@ -139,6 +147,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
           </button>
         ))}
       </div>
+      {gave && <ChampionOpen {...gave} noTrade onDone={() => (void capsuleShown(), setGave(null))} />}
       {open === "odds" ? <OddsPop onClose={close} /> : open && <Preview id={open} pictures={pictures} onClose={close} />}
     </div>
   );

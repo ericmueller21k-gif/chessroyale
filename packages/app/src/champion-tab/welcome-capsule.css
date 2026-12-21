@@ -58,6 +58,9 @@
 .capsule-pop {
   width: min(360px, 100%);
 }
+.capsule-pop .ff-title {
+  line-height: 1.5;
+}
 .capsule-pop .capsule-pic {
   width: 110px;
   height: 110px;

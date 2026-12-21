@@ -21,7 +21,16 @@ export const CAPSULE_TEXT = {
   never: "The champion is yours to use, but you can never trade it.",
   locked: WELCOME_TEXT.locked,
   tooLow: WELCOME_TEXT.tooLow.replace("Welcome Crate", "Welcome Champion Capsule"),
+  busy: "Something went wrong. Please try again.",
+  /** The champion it gave is newer than this open page. */
+  reload: "Your champion is in your locker. Reload the page to see it.",
   none: "You have no Welcome Champion Capsule to open.",
   /** The first Welcome Crate's notice, when a capsule came with it. */
   waiting: "A Welcome Crate and a Champion Capsule are waiting for you",
 } as const;
+
+/**
+ * Whether a champion you own may be traded: never one marked `noTrade` (the capsule's). Champions can't be traded yet; any path that comes
+ * to move one between accounts asks this on the server first, as an item's asks `tradeable`.
+ */
+export const championTradeable = (c: ChampionCopy): boolean => !c.noTrade;

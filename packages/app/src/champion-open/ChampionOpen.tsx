@@ -11,7 +11,7 @@
  */
 import "./champion-open.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHROMAS, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, WELCOME_TEXT, type ChromaId } from "@chessroyale/core";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
@@ -87,9 +87,9 @@ function figure(id: ChampionId, chroma: ChromaId) {
 }
 
 /**
- * `onDone`: Done's tap (or Escape at the end). `still`: a scene's moment, `at` ms in, everything held there.
+ * `onDone`: Done's tap (or Escape at the end). `noTrade`: a champion that can never be traded (the Welcome Champion Capsule's) says so. `still`: a scene's moment, `at` ms in, everything held there.
  */
-export function ChampionOpen({ champion, chroma, onDone, still }: { champion: ChampionId; chroma: ChromaId; onDone: () => void; still?: number }) {
+export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { champion: ChampionId; chroma: ChromaId; noTrade?: boolean; onDone: () => void; still?: number }) {
   const stage = useRef<HTMLDivElement>(null);
   const lit = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
@@ -188,10 +188,9 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
     skip.current = () => {
       cancelAnimationFrame(raf);
       quiet();
-      for (const a of all) {
-        a.currentTime = OPEN.endAt;
-        a.play();
-      }
+      // (A start in the past, never play(): that rewinds an animation already over to its beginning.)
+      const start = performance.now() - OPEN.endAt;
+      for (const a of all) a.startTime = start;
       draw();
       // (Done takes a tap a beat later, so a double tap that skips doesn't close it too.)
       timers.push(setTimeout(() => setEnded(true), 300));
@@ -281,12 +280,13 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
           <div class="cho-leak" />
           <div class="cho-flash" />
           <div class="cox-whiteout" />
-          <div class="cho-words" role="status">
+          <div class={`cho-words${noTrade ? " tagged" : ""}`} role="status">
             <h2 class="cho-name" style={{ "--n": String(title.length) }}>
               {title}
             </h2>
             <strong class="cho-color">{color.name}</strong>
             <span class="cho-chance">{chanceText(chroma)}</span>
+            {noTrade && <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>}
           </div>
           <button type="button" class="ff-button cho-done" data-testid="champion-open-done" disabled={!ended} onPointerDown={(e) => ended && e.stopPropagation()} onClick={onDone}>
             ▶ Done
