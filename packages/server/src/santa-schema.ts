@@ -5,6 +5,8 @@ import { opKeys } from "./ledger.ts";
  * Santa's prize held for a person's look (santa-match.ts, Dec 18). One table, `claus_crate_holds`: one row per account
  * (PRIMARY KEY (user_id)), its held win: the match (the grant's source when released), when, why, and how it was decided
  * (`status`: "held", then "granted" or "void"). In its own file so the schema's list (accounts.ts) needn't load the match's code.
+ * Since Dec 21 also a clean win with no run through the maze behind it yet (`status` "waiting", then "granted" once a save proves one, or
+ * "held"), with `run_at`: the saved run's stamp as its match was asked for (santa-run.ts SantaRun.at).
  *
  * And `santa_matches` (Dec 19, the review of #1542, S1): one row per match an account started, for its two limits (SANTA_MATCH.atOnce,
  * perDay): the lobby's code (empty while it's being made), when, and when the server saw it over (`over_at`: null while it may be on).
@@ -28,6 +30,9 @@ export const SANTA_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS santa_matches_user ON santa_matches (user_id, at)`,
 ];
+
+/** Added Dec 21 (accounts.ts COLUMNS). */
+export const SANTA_COLUMNS = [{ table: "claus_crate_holds", column: "run_at", type: "INTEGER" }];
 
 /** The Claus Crate's ledger ops, as a range of their keys (ledger.ts opKeys.clausCrate: its prefix, then the account's ledger id). */
 const CLAUS_OP = (opKeys.clausCrate as (account: string) => string)("");

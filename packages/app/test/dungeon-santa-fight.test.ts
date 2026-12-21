@@ -74,6 +74,15 @@ describe("asking the server for his match", () => {
   });
 });
 
+describe("the server's word for a run that got to him (server santa-run.ts)", () => {
+  it("is every minion on the maze's way to him, by the maze's own ids, in the maze whose runs are saved", () => {
+    // (That nothing walks around them is dungeon-tokens.test.ts's.)
+    expect([...SANTA_MATCH.way].sort()).toEqual(WHOLE.minions.filter((m) => !m.boss && !m.side).map((m) => m.id).sort());
+    expect(SANTA_MATCH.dungeon).toBe(HOLIDAY_MAZE.id);
+    expect(DUNGEON_TOKENS.saved).toContain(SANTA_MATCH.dungeon);
+  });
+});
+
 describe("the end card's line about the Claus Crate", () => {
   const refereed = { refereed: true, had: false };
   it("asks the server where it is, and says nothing when the server can't be asked or answers something else", async () => {
@@ -103,6 +112,8 @@ describe("the end card's line about the Claus Crate", () => {
     expect(prizeLineFor("open", { refereed: true, had: false })).toBe(SANTA_PRIZE_LINES.saving);
     expect(prizeLineFor("open", { refereed: false, had: false })).toBe(SANTA_PRIZE_LINES.device);
     for (const f of [refereed, { refereed: false, had: null }]) expect(prizeLineFor("held", f)).toBe(SANTA_PRIZE_LINES.held);
+    // (A win whose run through the maze isn't saved yet: Dec 21, server santa-run.ts.)
+    for (const f of [refereed, { refereed: false, had: null }]) expect(prizeLineFor("waiting", f)).toBe(SANTA_PRIZE_LINES.waiting);
   });
   it("each line is a whole sentence or two in plain words (docs/rules/writing.md)", () => {
     for (const line of Object.values(SANTA_PRIZE_LINES)) {

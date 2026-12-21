@@ -4,7 +4,8 @@ import { caseOf, logCase, raiseCase, type FairRecord } from "./fairplay.ts";
 import { clausCrateWon, grantClausCrate } from "./locker.ts";
 import { unlockBoss } from "./tower.ts";
 import { openLobbyCode } from "./codes.ts";
-import type { LobbyRecord, PartyLobby } from "./lobby.ts";
+import type { LobbyRecord, PartyLobby, SantaRun } from "./lobby.ts";
+import { runProves, santaRunNow } from "./santa-run.ts";
 
 /**
  * Santa's match on the server and its prize (Eric, Dec 18: "Yes to Santa: Claus Crate as the prize, server-refereed match"; the
@@ -20,6 +21,8 @@ import type { LobbyRecord, PartyLobby } from "./lobby.ts";
  *   an open fair-play case, or when the check couldn't run. A hold grants nothing: a person decides it on the account's fair-play
  *   page (releaseClausHold grants the crate for the held match; voidClausHold closes it without one). With the crate, Santa in Boss
  *   Battle (Dec 21: `PrizeKind.unlocks`, a `boss_unlocks` row).
+ * - the run behind the win (Dec 21; santa-run.ts): his crate needs a run through the maze that got to him. A clean win with none saved yet
+ *   waits (`claus_crate_holds`, status "waiting"), with no case raised, and grantWaiting gives it as a save proves one.
  *
  * Two tables (santa-schema.ts). `claus_crate_holds`: one row per account, its held win. A win held while one is already waiting adds
  * nothing. `santa_matches`: the matches an account started, for the two limits at the POST (SANTA_MATCH.atOnce, perDay).
@@ -29,15 +32,20 @@ import type { LobbyRecord, PartyLobby } from "./lobby.ts";
  * Santa's are `SANTA` and `CLAUS`, and his functions below are those with his.
  */
 
-/** A hold as stored. `status`: "held" (waiting for a person), "granted" (released: the crate given), "void" (closed without it). */
+/**
+ * A hold as stored. `status`: "held" (waiting for a person), "waiting" (Santa's alone: a clean win waiting for a run that got to him, `run_at`
+ * the saved run's stamp as its match was asked for), "granted" (released: the crate given), "void" (closed without it).
+ */
 export interface ClausHold {
   user_id: string;
   match_id: string;
   held_at: number;
   why: string;
-  status: "held" | "granted" | "void";
+  status: "held" | "waiting" | "granted" | "void";
   decided_at: number | null;
   decided_by: string | null;
+  /** Santa's alone. */
+  run_at?: number | null;
 }
 
 /** The fair-play case log's `by` for a hold (an automatic source: fairplay.ts AUTOMATIC). */
@@ -99,9 +107,12 @@ export const TOO_FEW_JUDGED = "too few judged moves to clear";
  */
 export const TOO_MANY_UNCOUNTED = "too many turns uncounted to clear";
 
+/** Why a clean win waits (Santa's: settleWin's `noRun`). */
+export const NO_RUN = "no saved run through the maze got to him yet";
+
 /** The account's hold of a prize, or null. */
 export async function holdOf(k: PrizeKind, sql: Sql, userId: string): Promise<ClausHold | null> {
-  return sql.first<ClausHold>(`SELECT user_id, match_id, held_at, why, status, decided_at, decided_by FROM ${k.table} WHERE user_id = ?`, userId);
+  return sql.first<ClausHold>(`SELECT * FROM ${k.table} WHERE user_id = ?`, userId);
 }
 
 /** The account's Claus Crate hold, or null. */
@@ -121,6 +132,11 @@ async function holdReason(sql: Sql, userId: string, fair: SantaFair, powerSkips:
     if (fair.summary.score >= FAIRPLAY.levels.watch) return `this match's fair-play score is ${fair.summary.score} (the watch bar is ${FAIRPLAY.levels.watch})`;
   }
   // (Read after the check, which may have opened or raised it.)
+  return caseReason(sql, userId);
+}
+
+/** Why the account's fair-play case holds a prize now, or null. */
+async function caseReason(sql: Sql, userId: string): Promise<string | null> {
   const c = await caseOf(sql, userId);
   if (c && (c.status === "review" || c.status === "pool" || c.status === "banned")) return `the account's fair-play case is open (${c.status})`;
   // (A watch that only an earlier held crate opened says nothing against this win: it's how a person finds that hold. A later clean win
@@ -147,15 +163,38 @@ async function prizesOwnWatch(sql: Sql, userId: string): Promise<boolean> {
  * it for a person. Safe to run again for the same match (a retried save): the grant is one ledger op per account, the hold one row.
  * "granted": this win gave it (or a retry of the win that did). "held": waiting for a person. "had": the account won it before.
  * "gone": the account was deleted meanwhile (account-data.ts): nothing is written about it.
+ * `noRun` (Santa's): no run got to him for this win. A clean one is "waiting" for it (`runAt`: ClausHold.run_at); a flagged one is held as
+ * ever, its reason saying so.
  */
-export async function settleWin(k: PrizeKind, sql: Sql, w: { userId: string; matchId: string; at: number; fair: SantaFair; powerSkips?: number }): Promise<"granted" | "held" | "had" | "gone"> {
+export async function settleWin(
+  k: PrizeKind,
+  sql: Sql,
+  w: { userId: string; matchId: string; at: number; fair: SantaFair; powerSkips?: number; noRun?: { runAt: number | null } },
+): Promise<"granted" | "held" | "waiting" | "had" | "gone"> {
   if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", w.userId))) return "gone";
-  const why = await holdReason(sql, w.userId, w.fair, w.powerSkips ?? 0);
+  const flag = await holdReason(sql, w.userId, w.fair, w.powerSkips ?? 0);
+  const why = flag && w.noRun ? `${flag}; ${NO_RUN}` : flag;
+  if (!why && w.noRun && !(await k.won(sql, w.userId))) {
+    // (One already waiting stays as it is: this save tried again, or another win. A flagged win's hold gives way, as to any later clean win.)
+    const waits = await sql.first<{ user_id: string }>(
+      `INSERT INTO ${k.table} (user_id, match_id, held_at, why, status, run_at) VALUES (?, ?, ?, ?, 'waiting', ?)
+       ON CONFLICT (user_id) DO UPDATE SET match_id = excluded.match_id, held_at = excluded.held_at, why = excluded.why, status = 'waiting', run_at = excluded.run_at, decided_at = NULL, decided_by = NULL WHERE status != 'waiting'
+       RETURNING user_id`,
+      w.userId,
+      w.matchId,
+      w.at,
+      NO_RUN,
+      w.noRun.runAt,
+    );
+    if (waits && (await openCase(sql, w.userId))) await logCase(sql, w.userId, "note", k.source, `${cap(k.prize)} won cleanly (${k.match} ${w.matchId}), waiting: ${NO_RUN}`, w.at);
+    return "waiting";
+  }
   if (!why) {
     const { granted } = await k.grant(sql, w.userId, w.matchId, w.at);
     // (A clean win while an earlier one still waits: the prize is given now, once, so the old hold has nothing left to decide. The case's
     // log says so, for the person who finds the watch it opened.)
     if (granted) {
+      await sql.run(`UPDATE ${k.table} SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'waiting'`, w.at, "a later clean win", w.userId);
       const closed = await sql.first<{ match_id: string }>(`UPDATE ${k.table} SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'held' RETURNING match_id`, w.at, "a later clean win", w.userId);
       if (closed) await logCase(sql, w.userId, "note", k.source, `${cap(k.prize)} granted by a later clean win (${k.match} ${w.matchId}); the hold on ${closed.match_id} is closed`, w.at);
     }
@@ -176,32 +215,60 @@ export async function settleWin(k: PrizeKind, sql: Sql, w: { userId: string; mat
     why,
   );
   const hold = added ? null : await holdOf(k, sql, w.userId);
-  // (A hold closed without the prize, and now another flagged win: it waits again, for this match.)
-  const again = hold?.status === "void";
-  if (again) await sql.run(`UPDATE ${k.table} SET match_id = ?, held_at = ?, why = ?, status = 'held', decided_at = NULL, decided_by = NULL WHERE user_id = ? AND status = 'void'`, w.matchId, w.at, why, w.userId);
+  // (A hold closed without the prize, or one waiting for its run, and now another flagged win: held, for this match.)
+  const again = hold?.status === "void" || hold?.status === "waiting";
+  if (again) await sql.run(`UPDATE ${k.table} SET match_id = ?, held_at = ?, why = ?, status = 'held', decided_at = NULL, decided_by = NULL WHERE user_id = ? AND status IN ('void', 'waiting')`, w.matchId, w.at, why, w.userId);
   // A person finds it on the account's fair-play page: a watch case (never lowering one), its log saying why. Once per held match (a
   // retried save whose first try stopped before this line still raises it: no open case yet).
   if (added || again || (hold?.match_id === w.matchId && !(await openCase(sql, w.userId)))) await raiseCase(sql, w.userId, "watch", k.source, `${cap(k.prize)} held (${k.match} ${w.matchId}): ${why}`, w.at);
   return "held";
 }
 
-/** Santa's win: the Claus Crate, or its hold (settleWin with CLAUS). */
-export const settleSantaWin = (sql: Sql, w: { userId: string; matchId: string; at: number; fair: SantaFair; powerSkips?: number }) => settleWin(CLAUS, sql, w);
+/**
+ * Santa's win: the Claus Crate, its hold, or its wait for a run that got to him (settleWin with CLAUS). `run`: what the saved run said as
+ * the match was asked for (the lobby's `santaRun`); none: a match made before the run was asked about (Dec 21), settled as it was then.
+ */
+export async function settleSantaWin(sql: Sql, w: { userId: string; matchId: string; at: number; fair: SantaFair; powerSkips?: number; run?: SantaRun }) {
+  const { run, ...win } = w;
+  const noRun = run && !(await runProves(sql, w.userId, run)) ? { noRun: { runAt: run.at } } : {};
+  const done = await settleWin(CLAUS, sql, { ...win, ...noRun });
+  // (Asked once more now that it waits: a save that landed since the look above found nothing waiting.)
+  return done === "waiting" && (await grantWaiting(sql, w.userId, w.at)) ? "granted" : done;
+}
+
+/**
+ * A win against Santa waiting for a run that got to him: the crate, when the saved run proves one now. Asked as such a save lands (api.ts)
+ * and as the maze asks where the crate is (santaPrizeResponse). A fair-play case opened since the win holds it for a person instead.
+ */
+export async function grantWaiting(sql: Sql, userId: string, now: number): Promise<boolean> {
+  const hold = await clausHoldOf(sql, userId);
+  if (hold?.status !== "waiting" || !(await runProves(sql, userId, { lives: null, at: hold.run_at ?? null }))) return false;
+  const why = await caseReason(sql, userId);
+  if (why) {
+    const held = await sql.first<{ user_id: string }>("UPDATE claus_crate_holds SET status = 'held', why = ? WHERE user_id = ? AND status = 'waiting' RETURNING user_id", why, userId);
+    if (held) await logCase(sql, userId, "note", SANTA_SOURCE, `${cap(CLAUS.prize)} held (${CLAUS.match} ${hold.match_id}): ${why}`, now);
+    return false;
+  }
+  await CLAUS.grant(sql, userId, hold.match_id, now);
+  await unlockWith(CLAUS, sql, userId, now);
+  await sql.run("UPDATE claus_crate_holds SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'waiting'", now, "the maze's saved run", userId);
+  return true;
+}
 
 async function openCase(sql: Sql, userId: string): Promise<boolean> {
   const c = await caseOf(sql, userId);
   return !!c && c.status !== "cleared" && c.status !== "closed";
 }
 
-/** A person releases a hold: the prize is granted for the held match (once per account, as ever), and the case's log says who and why. */
+/** A person releases a hold (or gives a win still waiting for its run): the prize is granted for the held match (once per account, as ever), and the case's log says who and why. */
 export async function releaseHold(k: PrizeKind, sql: Sql, userId: string, by: string, reason: unknown, now: number): Promise<{ ok: true; granted: boolean } | { ok: false; message: string }> {
   const why = typeof reason === "string" ? reason.trim() : "";
   if (why.length < 5) return { ok: false, message: "Give a reason for the record." };
   const hold = await holdOf(k, sql, userId);
-  if (hold?.status !== "held") return { ok: false, message: `No ${k.prize} is held for this account.` };
+  if (hold?.status !== "held" && hold?.status !== "waiting") return { ok: false, message: `No ${k.prize} is held for this account.` };
   const { granted } = await k.grant(sql, userId, hold.match_id, now);
   await unlockWith(k, sql, userId, now);
-  await sql.run(`UPDATE ${k.table} SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'held'`, now, by, userId);
+  await sql.run(`UPDATE ${k.table} SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status IN ('held', 'waiting')`, now, by, userId);
   await logCase(sql, userId, "note", by, `${cap(k.prize)} released (${granted ? "granted" : "the account had it already"}): ${why}`, now);
   return { ok: true, granted };
 }
@@ -211,8 +278,8 @@ export async function voidHold(k: PrizeKind, sql: Sql, userId: string, by: strin
   const why = typeof reason === "string" ? reason.trim() : "";
   if (why.length < 5) return { ok: false, message: "Give a reason for the record." };
   const hold = await holdOf(k, sql, userId);
-  if (hold?.status !== "held") return { ok: false, message: `No ${k.prize} is held for this account.` };
-  await sql.run(`UPDATE ${k.table} SET status = 'void', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'held'`, now, by, userId);
+  if (hold?.status !== "held" && hold?.status !== "waiting") return { ok: false, message: `No ${k.prize} is held for this account.` };
+  await sql.run(`UPDATE ${k.table} SET status = 'void', decided_at = ?, decided_by = ? WHERE user_id = ? AND status IN ('held', 'waiting')`, now, by, userId);
   await logCase(sql, userId, "note", by, `${cap(k.prize)} not granted (held match ${hold.match_id}): ${why}`, now);
   return { ok: true };
 }
@@ -220,12 +287,16 @@ export async function voidHold(k: PrizeKind, sql: Sql, userId: string, by: strin
 export const releaseClausHold = (sql: Sql, userId: string, by: string, reason: unknown, now: number) => releaseHold(CLAUS, sql, userId, by, reason, now);
 export const voidClausHold = (sql: Sql, userId: string, by: string, reason: unknown, now: number) => voidHold(CLAUS, sql, userId, by, reason, now);
 
-/** Where the account's prize is: "granted" (won, whether opened or not), "held" (a win waits for review), else "open" (still to win). */
-export type SantaPrize = "granted" | "held" | "open";
+/**
+ * Where the account's prize is: "granted" (won, whether opened or not), "held" (a win waits for review), "waiting" (Santa's: a win waits for
+ * a run that got to him), else "open" (still to win).
+ */
+export type SantaPrize = "granted" | "held" | "waiting" | "open";
 
 export async function prizeOf(k: PrizeKind, sql: Sql, userId: string): Promise<SantaPrize> {
   if (await k.won(sql, userId)) return "granted";
-  return (await holdOf(k, sql, userId))?.status === "held" ? "held" : "open";
+  const status = (await holdOf(k, sql, userId))?.status;
+  return status === "held" || status === "waiting" ? status : "open";
 }
 export const santaPrize = (sql: Sql, userId: string): Promise<SantaPrize> => prizeOf(CLAUS, sql, userId);
 
@@ -334,15 +405,16 @@ export const pruneSantaMatches = (sql: Sql, now: number): Promise<void> => prune
  * POST /api/dungeon/santa: a new refereed match against Santa for this account, answered as {lobby, pass, seat} (the app joins the
  * lobby with them, as a party's start). An account is needed (401 without one: the prize is the account's); the Worker has already
  * checked pauses, the guest gate and fair play's ban. Refused while the account has a match on (409, SANTA_MATCH.atOnce) and past its
- * matches for the day (429, SANTA_MATCH.perDay); `limits` null only where there's no database (then no account either).
+ * matches for the day (429, SANTA_MATCH.perDay); `limits` null only where there's no database (then no account either). `more`: what else
+ * the lobby's record keeps (Santa's: the run behind the match).
  */
-export async function startRefereedMatch(m: RefereedMatch, userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now()): Promise<Response> {
+export async function startRefereedMatch(m: RefereedMatch, userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now(), more: Partial<PartyLobby> = {}): Promise<Response> {
   if (!userId) return json({ message: m.signIn }, 401);
   const place = limits ? await claimMatch(m, limits, userId, now) : null;
   if (place === "on") return json({ message: m.on, limit: "on" }, 409);
   if (place === "day") return json({ message: m.dayFull, limit: "day" }, 429);
   const pass = randomPass();
-  const lobby = await openLobbyCode((code) => make(code, JSON.parse(JSON.stringify(m.settings())) as NonNullable<LobbyRecord["overrides"]>, refereedParty(m, userId, pass, now))).catch(() => null);
+  const lobby = await openLobbyCode((code) => make(code, JSON.parse(JSON.stringify(m.settings())) as NonNullable<LobbyRecord["overrides"]>, { ...refereedParty(m, userId, pass, now), ...more })).catch(() => null);
   if (limits && place !== null) {
     // (No lobby: the place is given back, so a failed start costs none of the day's matches.)
     if (lobby) await limits.sql.run(`UPDATE ${m.table} SET lobby = ? WHERE rowid = ?`, lobby, place);
@@ -350,9 +422,14 @@ export async function startRefereedMatch(m: RefereedMatch, userId: string | unde
   }
   return lobby ? json({ lobby, pass, seat: 0 }) : json({ message: m.notStarted }, 500);
 }
-export const startSantaMatch = (userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now()): Promise<Response> => startRefereedMatch(SANTA, userId, make, limits, now);
+/** Santa's, with what the account's saved run says of getting to him (santa-run.ts). No run never refuses it: the win's crate waits for one. */
+export async function startSantaMatch(userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now()): Promise<Response> {
+  const santaRun: SantaRun = userId && limits ? await santaRunNow(limits.sql, userId) : { lives: null, at: null };
+  return startRefereedMatch(SANTA, userId, make, limits, now, { santaRun });
+}
 
-/** GET /api/dungeon/santa: {prize} for this account (santaPrize); "open" with no account. */
-export async function santaPrizeResponse(sql: Sql | null, userId: string | undefined): Promise<Response> {
+/** GET /api/dungeon/santa: {prize} for this account (santaPrize; a win waiting for its run is looked at again first); "open" with no account. */
+export async function santaPrizeResponse(sql: Sql | null, userId: string | undefined, now = Date.now()): Promise<Response> {
+  if (sql && userId) await grantWaiting(sql, userId, now);
   return json({ prize: sql && userId ? await santaPrize(sql, userId) : "open" });
 }

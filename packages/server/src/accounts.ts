@@ -75,7 +75,7 @@ import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from ".
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
-import { SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
+import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
@@ -89,7 +89,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
-import { DUNGEON_SCHEMA } from "./dungeon.ts";
+import { DUNGEON_COLUMNS, DUNGEON_SCHEMA } from "./dungeon.ts";
 import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
 import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA, countStatements, type EtchingView } from "./scoresheets-store.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
@@ -465,6 +465,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   ...TRADES_COLUMNS,
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
   ...SCORESHEETS_COLUMNS,
+  // Santa's prize and the run that got to him (Dec 21; santa-run.ts): the lives a saved run has left for him, and the saved run's stamp as a
+  // win that waits for one was asked for. NULL on a row from before: none lost to him, none waiting.
+  ...DUNGEON_COLUMNS,
+  ...SANTA_COLUMNS,
 ];
 /**
  * The crate boards on the boards of accounts that no longer hold their copy (Dec 21): a trade or a locker delete before then left the

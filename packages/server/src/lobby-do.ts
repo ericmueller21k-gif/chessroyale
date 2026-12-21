@@ -20,6 +20,7 @@ import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
 import { santaMatchId, settleSantaWin, type SantaFair } from "./santa-match.ts";
+import { spendRun } from "./santa-run.ts";
 import { settleSnowmanWin } from "./snowman-quest.ts";
 import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -1284,7 +1285,9 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // unvouched) grants the Claus Crate, once per account ever, or holds it for a person when fair play found something.
   // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
   // (How many of their turns went unjudged for his powers: the prize's own check, santa-match.ts TOO_MANY_UNCOUNTED.)
-  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });
+  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length, ...(rec.party?.santaRun ? { run: rec.party.santaRun } : {}) });
+  // (Won or lost, the life of the maze's run it was played on is spent, so a run gives one match a life: santa-run.ts. Never by an admin's test.)
+  if (rec.party?.santaRun && !rec.overrides?.tested) await soft("santaRun", spendRun(c.sql, p.userId, rec.party.santaRun), undefined);
   // The Abominable Snowman's golden present (Dec 21; snowman-quest.ts), the same way: a refereed, vouched win against him grants it once
   // per account ever, or holds it for a person. (His frozen turns are his powers' skips, as Santa's hat rule's are.)
   if (refereedWin(rec, p, SNOWMAN_MATCH.boss)) await settleSnowmanWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });

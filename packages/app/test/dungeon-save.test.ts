@@ -4,7 +4,7 @@ import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
 import { keepFightResult, keptFightResult } from "../src/dungeon-tokens/kept-result.ts";
 import { isWaiting, loadRun, newRun, runFrom, saveRun, wallAs, type Run } from "../src/dungeon-tokens/state.ts";
-import { DUNGEON_LIMITS, DUNGEON_SCHEMA, dungeonRun, dungeonRunOf, saveDungeonRun } from "../../server/src/dungeon.ts";
+import { DUNGEON_COLUMNS, DUNGEON_LIMITS, DUNGEON_SCHEMA, dungeonRun, dungeonRunOf, saveDungeonRun } from "../../server/src/dungeon.ts";
 import { memoryDb } from "../../server/test/memory-db.ts";
 import { Checkpoints, SENT_KEPT, dungeonSave, forServer, readKept, stampDevice, stamped, weigh, yours, type Kept, type Stamped } from "../src/dungeon-tokens/server-save.ts";
 import * as thisPage from "../src/dungeon-tokens/server-save.ts";
@@ -344,7 +344,7 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
   /** One account's server: its row for the Holiday maze, every POST it got, and the network's state. */
   async function cloud() {
     const { sql } = memoryDb();
-    for (const q of DUNGEON_SCHEMA) await sql.run(q);
+    for (const q of [...DUNGEON_SCHEMA, ...DUNGEON_COLUMNS.map((c) => `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`)]) await sql.run(q);
     const posts: { user: string; savedAt: number; base: number[] }[] = [];
     let offline = false;
     /** While on, a save's answer waits (the server has saved it) until `answers` lets it go: answers in any order. */
@@ -1270,7 +1270,7 @@ describe("any order of play over a bad network", () => {
     vi.spyOn(Math, "random").mockImplementation(() => random());
     vi.spyOn(Date, "now").mockImplementation(() => now());
     const { sql } = memoryDb();
-    for (const q of DUNGEON_SCHEMA) await sql.run(q);
+    for (const q of [...DUNGEON_SCHEMA, ...DUNGEON_COLUMNS.map((c) => `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`)]) await sql.run(q);
     const bad: string[] = [];
     try {
       for (let seed = first; seed < first + many; seed++) for (const w of await order(sql, pages, seed, tabs)) bad.push(`${seed}: ${w}`);

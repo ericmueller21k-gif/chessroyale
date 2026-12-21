@@ -1537,8 +1537,10 @@ export function hiddenRoomSettings(): Partial<Settings> {
  * rating's Stockfish stand-in, core's levelForMaia); `joinWaitSec` is how long the match waits for you to come in before it closes.
  * `atOnce` is how many of an account's matches may be on at a time, and `perDay` how many it may start in any 24 hours (each turn
  * costs the engine server two full searches, which the Hidden Boss shares: the review of #1542, S1; the director's numbers).
+ * `dungeon` and `way`: the maze he waits in (one of DUNGEON_TOKENS.saved) and the minions nobody gets past on the way to him, by id. A saved
+ * run has got to him once it has beaten them all (Dec 21; server santa-run.ts); a test holds the list to the app's maze.
  */
-export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
 
 /**
  * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's
@@ -9177,7 +9179,7 @@ export const DUNGEON_TOKENS = {
    * its own copy. Above the checkpoints of a whole run (about 25), hidden pages too. With the copy last agreed on it stays within `saveBaseMax`.
    */
   saveSentKept: 60,
-  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 4 values, under D1's 100 a statement. */
+  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 7 values, under D1's 100 a statement. */
   saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,

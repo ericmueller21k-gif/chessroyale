@@ -26,6 +26,7 @@ import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
 import { dungeonResponse } from "./dungeon.ts";
+import { grantWaiting } from "./santa-match.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
@@ -1360,11 +1361,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
 
   // The Holiday Dungeon's saving (Dec 18; dungeon.ts): GET /api/dungeon/run?dungeon=<id>, POST /api/dungeon/run. Progress only, written
-  // at the device's checkpoints; nothing that pays, ranks or unlocks reads it. A guest where sign-in is set up is refused here too, as the
-  // quests are: the guest gate lets a request through when its own read fails.
+  // at the device's checkpoints. The one prize that asks for a run too is Santa's, and a win of his may be waiting for this save
+  // (santa-run.ts). A guest where sign-in is set up is refused here too, as the quests are: the guest gate lets a request through when its
+  // own read fails.
   if (path === "/api/dungeon/run") {
     if (signInRequired(env) && !isSignedIn(current)) return signUpFirst(GUEST_LINES.account);
-    const dungeon = await dungeonResponse(request, sql, current.id);
+    const dungeon = await dungeonResponse(request, sql, current.id, () => grantWaiting(sql, current.id, Date.now()));
     if (dungeon) return dungeon;
   }
 

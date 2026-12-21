@@ -6,6 +6,7 @@ import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { rideAnswer, rideAsks, rideHeard, rideStart, rideTop } from "../src/bosses/santa-ride.ts";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
+import { handleAccountApi } from "../src/api.ts";
 import { handleAdmin } from "../src/admin.ts";
 import { caseOf, decide, raiseCase, setCase, type FairRecord } from "../src/fairplay.ts";
 import { clausCrateWon, lockerState } from "../src/locker.ts";
@@ -996,6 +997,16 @@ describe("the review page: a person decides a held crate on the player's case", 
     expect(after).not.toContain('value="claus:grant"');
   });
 
+  it("shows a clean win waiting for its run through the maze, and lets a person give the crate", async () => {
+    const { sql, call, decideHold } = await desk();
+    const { user } = await createGuest(sql, T0, "Lou");
+    await setCase(sql, user.id, "cleared", "admin:eric@example.com", "a look", T0);
+    expect(await settleSantaWin(sql, { userId: user.id, matchId: "lobby:LOU:1", at: Date.now(), fair: clean, run: { lives: null, at: null } })).toBe("waiting");
+    expect(await (await call(`/admin/fairplay/case/${user.id}`))!.text()).toContain("Waiting for a run");
+    expect(await decideHold(user.id, "claus:grant", "their saves never landed")).toContain("Claus Crate granted");
+    expect(await crates(sql, user.id)).toBe(1);
+  });
+
   it("closing a hold grants nothing; a player with no hold has no such card", async () => {
     const { sql, call, held, decideHold } = await desk();
     const dee = await held("Dee");
@@ -1006,5 +1017,278 @@ describe("the review page: a person decides a held crate on the player's case", 
     const { user: sam } = await createGuest(sql, T0, "Sam");
     await setCase(sql, sam.id, "watch", "admin:eric@example.com", "a look", T0);
     expect(await (await call(`/admin/fairplay/case/${sam.id}`))!.text()).not.toContain("Santa's prize");
+  });
+});
+
+/**
+ * Santa's prize needs a run that got to him (Dec 21; dungeon.ts "Santa's right", santa-run.ts). Each test goes through what a player's app
+ * calls: the maze's saves (POST /api/dungeon/run), the match's POST, the lobby's result writer, and where the crate is (GET).
+ */
+describe("his crate needs a run that got to him", () => {
+  const WAY = ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"];
+  const START = { at: { c: 10, r: 1 }, beaten: [] as string[], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [] as string[], golden: false, seen: "01", done: false };
+  type Run = typeof START;
+  const REACHED: Run = { ...START, at: { c: 17, r: 24 }, beaten: WAY };
+  const DONE: Run = { ...REACHED, beaten: [...WAY, "santa"], done: true };
+  /** (One match's worth of the player's own judged moves, clean and enough to weigh: worked out once, for every win here.) */
+  let judgedMoves: LobbyRecord["fair"];
+  const judged = () => (judgedMoves ??= { p1: match({ auto: true, score: (_m, i) => (i === 1 ? 0.6 : i === 0 ? 0.55 : 0.4) }).play(20) });
+
+  async function maze() {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const user = await signInWithIdentity(sql, (await createGuest(sql, T0 - 1000, "Maya")).user, "email", "maya@example.com", {}, T0 - 500);
+    const cookie = `hc_session=${await createSession(sql, user.id, Date.now())}`;
+    let stamp = T0;
+    let base: number[] = [];
+    let games = 0;
+    /** The device's checkpoint, over the copy it last agreed on (or `over`). */
+    const save = async (run: Run, over = base) => {
+      const res = await handleAccountApi(new Request("https://hunchess.com/api/dungeon/run", { method: "POST", headers: { cookie }, body: JSON.stringify({ dungeon: "holiday", run, savedAt: ++stamp, base: over }) }), { DB: d1 } as never);
+      const b = (await res!.json()) as { saved: boolean };
+      if (b.saved) base = [stamp];
+      return b.saved;
+    };
+    /** His match asked for as he sees you: the lobby's record as the server made it. */
+    const meet = async () => {
+      let made: LobbyRecord | null = null;
+      const at = T0 + 60_000 * ++games;
+      const r = await startSantaMatch(user.id, async (code, overrides, party) => ((made = { ...newLobbyRecord(code, at, overrides, party), startedAt: at + 1000, humans: [{ id: "p1", name: "Maya" }] } as LobbyRecord), true), { sql, live: async () => false }, at);
+      expect(r.status).toBe(200);
+      return made!;
+    };
+    /** The match over: its result written, as the lobby does. */
+    const end = (rec: LobbyRecord, how: "won" | "lost" | "none" | "flagged") =>
+      writeResult({ sql, mode: "raid" as const, mail: undefined, signedInOnly: false, paused: false, off: false } as never, how === "flagged" ? rec : { ...rec, fair: judged() }, {
+        playerId: "p1",
+        userId: user.id,
+        result: { playerId: "p1", placement: 1, players: 1, team: null, teamWon: how !== "lost", avgScore: 0.5, rating: null, brilliant: 0, bestMove: null, ranked: false, evalBar: null, bossId: SANTA_MATCH.boss, ...(how === "none" ? { noResult: true } : {}) } as PendingResult["result"],
+        at: rec.createdAt + 600_000,
+        span: { moves: 30, ms: 500_000 },
+        opponents: [],
+        battle: { moves: 30, ms: 500_000 },
+      });
+    const prize = async () => ((await (await santaPrizeResponse(sql, user.id)).json()) as { prize: string }).prize;
+    return { sql, user, save, meet, end, prize, crates: () => crates(sql, user.id) };
+  }
+
+  it("the whole way: a run saved past Holly, his match won, the crate", async () => {
+    const m = await maze();
+    await m.save(START);
+    await m.save(REACHED);
+    const rec = await m.meet();
+    await m.end(rec, "won");
+    expect(await m.prize()).toBe("granted");
+    expect(await m.crates()).toBe(1);
+    // (Written again, a retried save, and his win saved in the maze after: still one.)
+    await m.end(rec, "won");
+    await m.save(DONE);
+    expect(await m.crates()).toBe(1);
+    expect(await clausHoldOf(m.sql, m.user.id)).toBeNull();
+  });
+
+  it("the maze skipped: he can be fought and beaten, and the win gives no crate, no Santa in Boss Battle and no fair-play case until a run gets there", async () => {
+    const m = await maze();
+    await m.end(await m.meet(), "won");
+    expect(await m.crates()).toBe(0);
+    expect(await clausCrateWon(m.sql, m.user.id)).toBe(false);
+    expect(await m.sql.all("SELECT boss FROM boss_unlocks WHERE user_id = ?", m.user.id)).toEqual([]);
+    expect(await caseOf(m.sql, m.user.id)).toBeNull();
+    expect(await m.prize()).toBe("waiting");
+    // Part of the way isn't there: every minion on the way, whichever is missing.
+    await m.save(START);
+    for (const missing of WAY) await m.save({ ...REACHED, beaten: WAY.filter((x) => x !== missing) });
+    expect(await m.crates()).toBe(0);
+    // The run that gets to him proves it: the crate, with that save.
+    await m.save(REACHED);
+    expect(await m.crates()).toBe(1);
+    expect(await m.prize()).toBe("granted");
+    expect((await m.sql.all<{ boss: string }>("SELECT boss FROM boss_unlocks WHERE user_id = ?", m.user.id)).map((r) => r.boss)).toEqual([SANTA_MATCH.boss]);
+  });
+
+  it("another account's run proves nothing for yours", async () => {
+    const m = await maze();
+    const { user: bo } = await createGuest(m.sql, T0, "Bo");
+    await m.save(REACHED);
+    await m.sql.run("UPDATE dungeon_runs SET user_id = ? WHERE user_id = ?", bo.id, m.user.id);
+    await m.end(await m.meet(), "won");
+    expect(await m.prize()).toBe("waiting");
+  });
+
+  it("a save still on its way, or none all run long (offline): he fights, and the save that lands during the match or after it gives the crate", async () => {
+    const during = await maze();
+    const rec = await during.meet();
+    await during.save(REACHED);
+    await during.end(rec, "won");
+    expect(await during.crates()).toBe(1);
+    // (Nothing landed until the end card: the finished run is the first save the server ever sees.)
+    const after = await maze();
+    await after.end(await after.meet(), "won");
+    expect(await after.crates()).toBe(0);
+    await after.save(DONE);
+    expect(await after.crates()).toBe(1);
+    // (The finished run lands before the win is written: the two are sent within a second of each other.)
+    const before = await maze();
+    const r2 = await before.meet();
+    await before.save(DONE);
+    await before.end(r2, "won");
+    expect(await before.crates()).toBe(1);
+  });
+
+  it("a failed read as he's asked for never stops his match, and the run saved proves the win", async () => {
+    const m = await maze();
+    await m.save(REACHED);
+    let made: LobbyRecord | null = null;
+    const down: Sql = { ...m.sql, first: (async (q: string, ...p: unknown[]) => (q.includes("dungeon_runs") ? Promise.reject(new Error("D1 is down")) : m.sql.first(q, ...p))) as Sql["first"] };
+    const r = await startSantaMatch(m.user.id, async (code, overrides, party) => ((made = { ...newLobbyRecord(code, T0, overrides, party), startedAt: T0 + 1000, humans: [{ id: "p1", name: "Maya" }] } as LobbyRecord), true), { sql: down, live: async () => false }, T0);
+    expect(r.status).toBe(200);
+    await m.end(made!, "won");
+    expect(await m.crates()).toBe(1);
+  });
+
+  it("used once a life: each loss spends one, and a run whose lives are all lost proves nothing more, saved again or not", async () => {
+    const m = await maze();
+    await m.save(REACHED);
+    await m.end(await m.meet(), "lost");
+    // (The page closed before the loss was saved, and another device played on from the copy from before it: one life left all the same.)
+    await m.save({ ...REACHED, at: { c: 17, r: 25 } });
+    await m.end(await m.meet(), "lost");
+    await m.save({ ...REACHED, at: { c: 17, r: 26 } });
+    await m.end(await m.meet(), "won");
+    expect(await m.crates()).toBe(0);
+    await m.save({ ...DONE });
+    expect(await m.prize()).toBe("waiting");
+    // A new run that gets there proves it.
+    await m.save(START);
+    expect(await m.prize()).toBe("waiting");
+    await m.save(REACHED);
+    expect(await m.prize()).toBe("granted");
+  });
+
+  it("an honest second try: the loss saved, the last life's win gives the crate; so does a new run, its start saved or not", async () => {
+    const m = await maze();
+    await m.save(REACHED);
+    await m.end(await m.meet(), "lost");
+    await m.save({ ...REACHED, lives: 0 });
+    await m.end(await m.meet(), "won");
+    expect(await m.crates()).toBe(1);
+    for (const saved of [true, false]) {
+      const n = await maze();
+      await n.save({ ...REACHED, lives: 0 });
+      await n.end(await n.meet(), "lost");
+      if (saved) await n.save(START);
+      await n.save(REACHED);
+      await n.end(await n.meet(), "won");
+      expect(await n.crates(), `start saved: ${saved}`).toBe(1);
+    }
+  });
+
+  it("a match with no result, or one nobody came to, spends nothing", async () => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives: 0 });
+    await m.meet();
+    await m.end(await m.meet(), "none");
+    await m.end(await m.meet(), "won");
+    expect(await m.crates()).toBe(1);
+  });
+
+  it("a run already finished proves no later win: he's beaten there, and a new match needs a new run", async () => {
+    // (Its win was on the device, which gives no crate.)
+    const m = await maze();
+    await m.save(DONE);
+    await m.end(await m.meet(), "won");
+    expect(await m.prize()).toBe("waiting");
+    await m.save(START);
+    await m.save(REACHED);
+    expect(await m.prize()).toBe("granted");
+  });
+
+  it("two devices: the run started over on one while the other fights him: the run that met him is what counts", async () => {
+    const m = await maze();
+    await m.save(REACHED);
+    const rec = await m.meet();
+    await m.save(START);
+    await m.end(rec, "won");
+    expect(await m.crates()).toBe(1);
+  });
+
+  it("a match made before this shipped is settled as it was then", async () => {
+    const m = await maze();
+    const rec = { ...newLobbyRecord("OLDER", T0, JSON.parse(JSON.stringify(santaMatchSettings())), santaParty(m.user.id, "pass0", T0)), startedAt: T0 + 1000, humans: [{ id: "p1", name: "Maya" }] } as LobbyRecord;
+    await m.end(rec, "won");
+    expect(await m.crates()).toBe(1);
+  });
+
+  it("fair play comes first: a flagged win with no run is held for a person, who is told, and no save releases it", async () => {
+    const m = await maze();
+    await m.end(await m.meet(), "flagged");
+    expect(await m.prize()).toBe("held");
+    expect((await clausHoldOf(m.sql, m.user.id))!.why).toMatch(/too few judged.*no saved run/);
+    await m.save(REACHED);
+    expect(await m.crates()).toBe(0);
+    expect(await m.prize()).toBe("held");
+  });
+
+  it("a win waiting for its run, and a fair-play case opened meanwhile: the run's save holds it for a person", async () => {
+    const m = await maze();
+    await m.end(await m.meet(), "won");
+    await setCase(m.sql, m.user.id, "review", "detection", "a strong run of matches", T0 + 1);
+    await m.save(REACHED);
+    expect(await m.crates()).toBe(0);
+    expect(await clausHoldOf(m.sql, m.user.id)).toMatchObject({ status: "held" });
+  });
+
+  it("the run's save landing as the win is written, between its look for a run and its wait: the crate all the same", async () => {
+    const m = await maze();
+    const rec = await m.meet();
+    let landed = false;
+    const race: Sql = {
+      ...m.sql,
+      first: (async (q: string, ...p: unknown[]) => {
+        if (!landed && q.includes("INSERT INTO claus_crate_holds")) (landed = true), await m.save(REACHED);
+        return m.sql.first(q, ...p);
+      }) as Sql["first"],
+    };
+    expect(await settleSantaWin(race, { userId: m.user.id, matchId: "lobby:AAAAA:1", at: T0, fair: clean, run: rec.party!.santaRun! })).toBe("granted");
+    expect(landed).toBe(true);
+    expect(await m.crates()).toBe(1);
+  });
+
+  it("an admin's test match spends no life of the run", async () => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives: 0 });
+    const rec = await m.meet();
+    await m.end({ ...rec, overrides: { ...rec.overrides, tested: true } }, "lost");
+    await m.end(await m.meet(), "won");
+    expect(await m.crates()).toBe(1);
+  });
+
+  it("a clean win waiting gives way to a flagged one, held for a person; a held one gives way to a clean win waiting for its run", async () => {
+    const m = await maze();
+    await m.end(await m.meet(), "won");
+    await m.end(await m.meet(), "flagged");
+    expect(await m.prize()).toBe("held");
+    expect((await caseOf(m.sql, m.user.id))?.status).toBe("watch");
+    await m.end(await m.meet(), "won");
+    expect(await m.prize()).toBe("waiting");
+    await m.save(REACHED);
+    expect(await m.crates()).toBe(1);
+  });
+
+  it("a person can give a crate that waits for its run", async () => {
+    const m = await maze();
+    await m.end(await m.meet(), "won");
+    expect(await releaseClausHold(m.sql, m.user.id, "admin:a@example.com", "Their saves never landed.", T0 + 1)).toEqual({ ok: true, granted: true });
+    expect(await m.prize()).toBe("granted");
+  });
+
+  it("a failed grant never fails the run's save, and the next question for the crate gives it", async () => {
+    const m = await maze();
+    await m.end(await m.meet(), "won");
+    await m.sql.run("ALTER TABLE claus_crate_holds RENAME TO away");
+    expect(await m.save(REACHED)).toBe(true);
+    await m.sql.run("ALTER TABLE away RENAME TO claus_crate_holds");
+    expect(await m.crates()).toBe(0);
+    expect(await m.prize()).toBe("granted");
   });
 });
