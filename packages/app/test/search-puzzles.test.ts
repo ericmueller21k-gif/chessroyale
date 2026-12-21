@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
-import { PUZZLES, autoMove, nextPuzzle, puzzleStars, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle } from "../src/search-puzzles.ts";
+import LIST from "../src/search-puzzles.json" with { type: "json" };
+import { autoMove, loadPuzzles, nextPuzzle, puzzleStars, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle } from "../src/search-puzzles.ts";
+
+const PUZZLES: readonly Puzzle[] = LIST;
 
 /**
  * The 1 v 1 search's puzzles (Eric, Dec 17; docs/decisions/2026-12-17-duel-search-puzzles.md): the other side's first move plays
@@ -96,6 +99,11 @@ describe("the next puzzle", () => {
 });
 
 describe("the puzzles themselves", () => {
+  it("load once, on first call (Hide puzzles: Dec 21), the same list", async () => {
+    const first = loadPuzzles();
+    expect(loadPuzzles()).toBe(first);
+    expect(await first).toEqual(PUZZLES);
+  });
   it("100, about 20 for each star, each line legal and at most 4 of your moves, and the last one decides", () => {
     expect(PUZZLES).toHaveLength(100);
     expect(new Set(PUZZLES.map((p) => p.id)).size).toBe(100);

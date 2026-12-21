@@ -7,7 +7,9 @@
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { SearchPuzzle } from "./components/SearchPuzzle.tsx";
-import { PUZZLES, autoMove, puzzleStars, startPuzzle, tryMove } from "./search-puzzles.ts";
+import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
+import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
+const PUZZLES: readonly Puzzle[] = PUZZLE_LIST;
 import type { VNode } from "preact";
 import {
   DEFAULT_SETTINGS,
@@ -224,9 +226,10 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
  * The 1 v 1's search (Eric, Dec 17), as PLAY opens it: in the home screen's frame (the side menu and the chat panel on a computer, the whole
  * screen on a phone), your dressed pawn with its rank, the other platform waiting, the puzzle board, and the row of four buttons. Stills
  * (the clock and the puzzle don't run): `start`, at 0:05, a puzzle's first move played; `mid`, at 0:52 ("Expanding the search…"), a
- * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle.
+ * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle; `hidden`, "Hide
+ * puzzles" checked (an empty, dimmed board).
  */
-function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" }) {
+function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden" }) {
   const computer = useMedia("(min-width: 1024px)");
   const waited = step === "start" ? 5_000 : 52_000;
   const [since] = useState(() => Date.now() - waited);
@@ -238,7 +241,7 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" }) {
     st = autoMove(tryMove(st, p.moves.split(" ")[1]!));
     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
   });
-  const wait = { onLocker: noop, onBoss: noop, puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
+  const wait = { onLocker: noop, onBoss: noop, puzzle: step === "hidden" ? <SearchPuzzle initialHidden /> : <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
   const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) });
   return (
     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
@@ -511,6 +514,7 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearch: () => <DuelSearchScene step="start" />,
   duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
+  duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   duelVote: () => <DuelScene step="vote" />,
   duelCountdown: () => <DuelScene step="countdown" />,
   duelReconnecting: () => <DuelScene step="reconnect" />,

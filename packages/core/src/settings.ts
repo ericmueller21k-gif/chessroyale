@@ -4827,6 +4827,8 @@ export const SEARCH_PUZZLES = {
   replyMs: 450,
   /** A wrong move stays on the board, its square red, this long before it's taken back (ms). */
   wrongMs: 700,
+  /** "Hide puzzles" (Eric, Dec 21: "make sure you can't spam the button"): a tap this soon after the last change is ignored (ms). */
+  hideTapMs: 500,
 } as const;
 
 /**

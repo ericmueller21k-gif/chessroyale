@@ -34,6 +34,7 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-search", name: "1 v 1: searching, a puzzle on its first move", view: "duelSearch" },
   { id: "duel-search-puzzle", name: "1 v 1: searching at 0:52, a puzzle mid-way", view: "duelSearchPuzzle" },
   { id: "duel-search-solved", name: "1 v 1: searching, a puzzle solved", view: "duelSearchSolved" },
+  { id: "duel-search-hidden", name: "1 v 1: searching, Hide puzzles checked", view: "duelSearchHidden" },
   { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
   { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
   { id: "duel-reconnecting", name: "1 v 1: your socket dropped, your move waiting (Reconnecting…)", view: "duelReconnecting" },
