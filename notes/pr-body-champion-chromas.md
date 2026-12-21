@@ -30,7 +30,7 @@ the odds, all ten in both colorings with every pair at least 0.09 apart in OKLab
 on either side while the God King follows his. Nothing removed.
 
 **Run locally:** typecheck; `champions`, `test-switches` and `crates` unit tests; the `boss-dock` champion test on phone and desktop. `@perf`
-"a long boss battle" passed with a chroma on, before the swap was added. `crates.ts` only gains a list that no roll reads.
+"a long boss battle" passed with a chroma on, before the swap was added. A look is worked out when first drawn, not at load (about 0.2 ms). `crates.ts` only gains a list that no roll reads.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
