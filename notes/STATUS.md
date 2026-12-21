@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 17:08Z Dec 21
+- #1597 delta review: 0/0/3 nits (N1 older: coin-shop equip accounts.ts:2230 is read-then-write too -> follow-up; N2 pin race test message; N3 wearCopy doc). Merge once rerun of 50846789212 is green 0 flaky.
+- flake-dash-504 helper started (Opus high). Then dungeon-save-nits (xhigh, alone); add a follow-up for coin-shop equip race + #1597 N2/N3 + drop STALE_BOARD_ROWS later.
+
 ## 17:02Z Dec 21
 - #1597 fix round green at 6a306f97 but 1 flaky (dash.spec.ts:504 phone, unrelated): full run 50846789212 re-run. Delta review: session_01JuCWRvXS793a8skS8rizRN (xhigh). Fix helper archived.
 - Queued after the delta review: flake-dash-504 (Opus high), then dungeon-save-nits (xhigh); Santa N7.
