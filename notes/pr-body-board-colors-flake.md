@@ -27,3 +27,7 @@ No new text.
 
 **Lane:** the brief set targeted. `impact.mjs` hints full because `account.ts` is touched. The change is board saves only, with no
 sign-in, money or stored data. Either way the PR runs every spec, since `account.ts` is a hub. The director decides.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRuTRUVHgwbU4pamhdu
