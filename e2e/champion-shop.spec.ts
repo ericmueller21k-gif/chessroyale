@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { CHROMAS, SHOP } from "@chessroyale/core";
-import { asSignedIn, bossAloneFromHome, setCoins, test } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { asSignedIn, bossAloneFromHome, localSql, pageAccountId, setCoins, test } from "./helpers.ts";
 
 /**
  * Buying and wearing a champion (Eric, Dec 21; docs/areas/shop.md, "Champions"), on a phone and a computer. Nothing is on sale while
@@ -84,4 +85,44 @@ test("a champion you bought is worn from the locker's Champions tab: his colors,
   await expect(him).not.toHaveAttribute("data-champion");
   await expect.poll(async () => (await champions(page)).champions.on).toBeNull();
   expect(errors).toEqual([]);
+});
+
+test("the locker's Champions tab at every key size, with the God King alone and with champions: the way to the Shop and the first champions in view, the figure whole in his window, nothing wider than the shop's column", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "it sets every size itself");
+  test.setTimeout(3 * 60_000);
+  await asSignedIn(page, "champsizes");
+  const openTab = async () => {
+    await page.goto("/shop");
+    await page.getByRole("tab", { name: "Locker", exact: true }).click();
+    await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
+    await expect(page.locator(".locker-champion canvas")).toBeVisible();
+  };
+  const look = async (state: string) => {
+    await openTab();
+    for (const size of KEY_SIZES) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      const at = () =>
+        page.evaluate(() => {
+          const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+          const [win, him, link, tile] = [".locker-preview", ".locker-champion canvas", ".locker-champions .link-button", "[data-champion-pick]"].map(box) as [DOMRect, DOMRect, DOMRect, DOMRect];
+          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3 };
+        });
+      await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ whole: true, link: true, tile: true, inColumn: true });
+      await shot(page, `${state}-${size.width}x${size.height}`);
+    }
+  };
+  await look("alone");
+  await setCoins(page, SHOP.champions.price * 3);
+  for (const n of [1, 2, 3]) await buy(page, n, ["ninja"]);
+  await localSql(page, `INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES ('${await pageAccountId(page)}', 'storm-wizard', 'opal', 1, 1)`);
+  await page.request.post("/api/shop/champion-on", { data: { champion: "storm-wizard", chroma: "opal", colors: "primary" } });
+  await look("owned");
+  // (The longest name a color could have beside it still fits the row, in the narrowest column.)
+  for (const [width, height] of [[360, 640], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.locator(".champ-colors-name > span").first().evaluate((e) => (e.textContent = "Stained Glass"));
+    expect(await page.locator(".champ-colors-head").evaluate((e) => Math.max(...[...e.children].map((c) => c.getBoundingClientRect().height)) <= e.clientHeight && e.scrollWidth <= e.clientWidth), `${width}`).toBe(true);
+  }
+  // (Two "Not tradeable": the free Storm Wizard's tile and his color's.)
+  await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(2);
 });

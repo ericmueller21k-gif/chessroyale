@@ -213,7 +213,7 @@ function ChampionChoice() {
                 setChroma(championChroma());
               }}
             >
-              {c?.name ?? "His own"}
+              {c?.name ?? "Original"}
             </button>
           ))}
         </div>
