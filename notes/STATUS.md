@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 17:02Z Dec 21
+- #1597 fix round green at 6a306f97 but 1 flaky (dash.spec.ts:504 phone, unrelated): full run 50846789212 re-run. Delta review: session_01JuCWRvXS793a8skS8rizRN (xhigh). Fix helper archived.
+- Queued after the delta review: flake-dash-504 (Opus high), then dungeon-save-nits (xhigh); Santa N7.
+
 ## 16:26Z Dec 21
 - Main green 09ee2cba (#1596) 1566/0/0.
 - #1597 review: 0 Blocker / 1 Should (equip race: read-then-insert lets an in-flight equip leave the row; also equipLocker since Dec 16) / 2 Nits. Fix round: session_01JuCWRrYWVWbGJD16y7cWVN (xhigh) on the PR branch. Then delta review, merge.
