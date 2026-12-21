@@ -177,8 +177,11 @@ describe("the wiring", () => {
   });
   it("a match with no result goes back to the maze as one, never as a loss", () => {
     expect(app).toMatch(/const none = match\?\.phase\.kind === "results" && !!match\.phase\.noResult;/);
-    // (A new number for each, kept for the tab until the maze settles it: #1522's final delta review, nit 1.)
-    expect(app).toMatch(/const next: FightResult = \{ won: r\.won && !r\.none, n: \+\+dungeonN\.current, \.\.\.\(r\.none \? \{ none: true \} : \{\}\)[\s\S]{0,160}\n\s+keepFightResult\(\{ result: next, fought: santaFought\.current \}\);\n\s+setDungeonResult\(next\);/);
+    // (A new number for each, kept for the tab until the maze settles it: #1522's final delta review, nit 1. It names who the fight was
+    // against, and settles only that fight: #1599's review, nit 2.)
+    expect(app).toMatch(/dungeonReturn\.current = true;\n\s+dungeonFoe\.current = ask\.minion\.id;/);
+    expect(screen).toMatch(/if \(!f \|\| !isWaiting\(runRef\.current, whole, result\.minion\)\) return;/);
+    expect(app).toMatch(/const next: FightResult = \{ won: r\.won && !r\.none, n: \+\+dungeonN\.current, minion: dungeonFoe\.current, \.\.\.\(r\.none \? \{ none: true \} : \{\}\)[\s\S]{0,160}\n\s+keepFightResult\(\{ result: next, fought: santaFought\.current \}\);\n\s+setDungeonResult\(next\);/);
     expect(screen).toMatch(/const calledOff = \(say: string\) => \{\n\s+const back = callOff\(runRef\.current\);[\s\S]{0,420}setNote\(say\);\n\s+\};/);
   });
   it("a fight that never reached its battle costs nothing: left from its lobby or loading screen, refused, or gone", () => {

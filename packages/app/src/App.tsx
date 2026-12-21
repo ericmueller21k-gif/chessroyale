@@ -604,6 +604,8 @@ export function App() {
    */
   const [dungeonTokens, setDungeonTokens] = useState(() => location.pathname === "/dungeon-tokens");
   const dungeonReturn = useRef(false);
+  /** Who the last fight was against (its ask's `minion`'s id): its result names them, and settles only that fight. */
+  const dungeonFoe = useRef("");
   /** The minion's fight's theme (its ask's `theme`: the maze's own, carried on from the maze; Santa's his), kept through its result. */
   const dungeonTheme = useRef<string | null>(null);
   /**
@@ -655,7 +657,7 @@ export function App() {
    */
   const backToDungeon = (r: { won: boolean; none?: boolean; unmet?: boolean; say?: string }) => {
     dungeonReturn.current = false;
-    const next: FightResult = { won: r.won && !r.none, n: ++dungeonN.current, ...(r.none ? { none: true } : {}), ...(r.unmet ? { unmet: true } : {}), ...(r.say ? { say: r.say } : {}) };
+    const next: FightResult = { won: r.won && !r.none, n: ++dungeonN.current, minion: dungeonFoe.current, ...(r.none ? { none: true } : {}), ...(r.unmet ? { unmet: true } : {}), ...(r.say ? { say: r.say } : {}) };
     keepFightResult({ result: next, fought: santaFought.current });
     setDungeonResult(next);
     setDungeonTokens(true);
@@ -3080,6 +3082,7 @@ export function App() {
           // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
           // set, so nothing (home) is ever drawn between them; then two frames, the battle drawn under the cover before it slides off.)
           dungeonReturn.current = true;
+          dungeonFoe.current = ask.minion.id;
           dungeonTheme.current = ask.theme;
           // (A fight starts: no result kept for the tab can settle it, after a reload during its match say. The maze settled the last one.)
           keepFightResult(null);

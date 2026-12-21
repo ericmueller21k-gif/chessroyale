@@ -9169,7 +9169,7 @@ export const DUNGEON_TOKENS = {
   /**
    * How long a checkpoint's save may take before it's given up (ms), so a request whose answer never comes (a half-open connection on a
    * phone that changed networks) doesn't hold back the ones after it, leaving among them (#1522's final delta review, nit 2). Leaving
-   * itself has no limit: it goes with `keepalive` as the page closes.
+   * itself has no limit: it goes with `keepalive` as the page closes. A leave sent because the page was only hidden has it too.
    */
   saveSendMs: 10_000,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */

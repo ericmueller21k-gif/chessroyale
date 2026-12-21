@@ -261,6 +261,15 @@ export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolea
 }
 
 /**
+ * Whether a fight against `minion` (its id; a pair's fight, either of them) is the one waiting for its result. A result handed back names
+ * who it was against, and never settles another's fight (#1599's review, nit 2).
+ */
+export function isWaiting(r: Run, p: Place, minion: string): boolean {
+  const f = r.fight;
+  return !!f && (f.minion === minion || p.minions.some((m) => m.id === f.minion && m.pair === minion));
+}
+
+/**
  * A fight called off with no result (the boss's refereed match, when the server couldn't referee a turn): you're back where the move
  * started with its token, as after a loss, but no life is spent and nobody is beaten.
  */

@@ -73,17 +73,20 @@ export function forServer(r: Run): Run {
  * same moment (a won fight that lands on a present) go as one. A run no newer than the last one sent isn't sent again. Leaving sends at
  * once (the page may be closing) when nothing is on its way, and right after its answer when something is (#1522's delta review, nit
  * 1: two at once could land in either order), with `keepalive`; once is enough. The sender gives a checkpoint up after
- * `DUNGEON_TOKENS.saveSendMs` (`dungeonSave`), so the queue always moves (final delta review, nit 2).
+ * `DUNGEON_TOKENS.saveSendMs` (`dungeonSave`), so the queue always moves (final delta review, nit 2). A leave sent
+ * because the page was only hidden (`hidden`) is given up too, and marked sent only once it landed, as a checkpoint is: you may come back
+ * and play on (#1599's review, nit 1).
  */
 export class Checkpoints {
   private waiting: Stamped | null = null;
-  /** The run waiting goes as the page leaves. */
+  /** The run waiting goes as the page leaves; `hidden`: the page was only hidden, and may be shown again. */
   private leaving = false;
+  private hidden = false;
   private busy = false;
   private queued = false;
   private sent = 0;
   private opened = false;
-  constructor(private readonly send: (s: Stamped, leaving: boolean) => Promise<boolean>) {}
+  constructor(private readonly send: (s: Stamped, leaving: boolean, hidden: boolean) => Promise<boolean>) {}
 
   /** Saving may go from now on: a checkpoint waiting goes. */
   open(): void {
@@ -97,10 +100,11 @@ export class Checkpoints {
     if (this.opened) this.schedule();
   }
 
-  leave(s: Stamped): void {
+  leave(s: Stamped, hidden = false): void {
     if (!this.opened || s.savedAt <= this.sent) return;
     this.waiting = s;
     this.leaving = true;
+    this.hidden = hidden;
     // (Its request starts before this returns when nothing is on its way: a page closing runs nothing after.)
     void this.flush();
   }
@@ -119,14 +123,14 @@ export class Checkpoints {
     this.busy = true;
     try {
       for (let s = this.waiting; s; s = this.waiting) {
-        const leaving = this.leaving;
+        const { leaving, hidden } = this;
         this.waiting = null;
-        this.leaving = false;
+        this.leaving = this.hidden = false;
         if (s.savedAt <= this.sent) continue;
-        // (Leaving goes once, whatever its answer: the page may be gone. A checkpoint not sent, offline say, is left unmarked, so the next
-        // checkpoint or leaving sends the latest run.)
-        if (leaving) this.sent = s.savedAt;
-        if (await this.send(s, leaving).catch(() => false)) this.sent = Math.max(this.sent, s.savedAt);
+        // (Leaving goes once, whatever its answer: the page may be gone. A checkpoint not sent, offline say, or a leave of a page only
+        // hidden, is left unmarked, so the next checkpoint or leaving sends the latest run.)
+        if (leaving && !hidden) this.sent = s.savedAt;
+        if (await this.send(s, leaving, hidden).catch(() => false)) this.sent = Math.max(this.sent, s.savedAt);
       }
     } finally {
       this.busy = false;
@@ -230,20 +234,34 @@ export function dungeonSave(p: Place, me: string | null) {
   /** A save was refused: the server holds a copy saved from somewhere else meanwhile. Nothing more goes this visit. */
   let stale = false;
   const ours = () => !stale && me !== null && canSync() && playerId() === me;
-  const points = new Checkpoints(async (s, leaving) => {
+  /** The copies a record names: the one agreed on and the sends since, which its run grew from. */
+  const named = (k: Kept) => [...new Set([...(k.base === null ? [] : [k.base]), ...k.sent])];
+  /**
+   * The stamps this visit's run grew from: the device's run as the maze opened (its own stamp too: the last visit may still be sending it)
+   * and this visit's sends, or only the server's copy once it's taken. A visit's sender lives on after it (a leave queued behind a
+   * checkpoint), so the device's record may be a later visit's by the time it sends. Once the record names a copy that isn't one of these,
+   * this visit's run is an older one, and it sends nothing: the later visit sends. Sent anyway, it would name that copy as its base and
+   * replace another device's newer run (#1599's review).
+   */
+  const was = readKept(p);
+  let grew = new Set<number>(was && was.user === me ? [was.t, ...named(was)] : []);
+  const follows = (k: Kept | null): k is Kept => !!k && k.user === me && named(k).every((t) => grew.has(t));
+  const points = new Checkpoints(async (s, leaving, hidden) => {
     const k = readKept(p);
-    if (!ours() || !k || k.user !== me) return false;
-    // (The copies this run grew from: the one agreed on and the sends since. This one joins them, as it may land without an answer.)
-    const base = [...new Set([...(k.base === null ? [] : [k.base]), ...k.sent])];
+    if (!ours() || !follows(k)) return false;
+    // (This one joins them, as it may land without an answer.)
+    const base = named(k);
+    grew.add(s.savedAt);
     writeKept(p, { ...k, sent: [...k.sent.filter((x) => x !== s.savedAt), s.savedAt].slice(-SENT_KEPT) });
     const res = await fetch(PATH, {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ dungeon: p.maze.id, run: forServer(s.run), savedAt: s.savedAt, base }),
-      // (A checkpoint is given up after `saveSendMs`, so one whose answer never comes can't hold back the sends after it, leaving among them:
-      // #1522's final delta review, nit 2. Leaving goes with `keepalive` and no limit, as the page may be closing.)
-      ...(leaving ? { keepalive: true } : typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(DUNGEON_TOKENS.saveSendMs) } : {}),
+      // (Given up after `saveSendMs`, so a request whose answer never comes can't hold back the sends after it, leaving among them: #1522's
+      // final delta review, nit 2. Leaving goes with `keepalive`, and with no limit unless the page was only hidden: it may be closing.)
+      ...(leaving ? { keepalive: true } : {}),
+      ...((!leaving || hidden) && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(DUNGEON_TOKENS.saveSendMs) } : {}),
     });
     if (!res.ok) return false;
     const b = (await res.json()) as { saved?: unknown; savedAt?: unknown };
@@ -251,9 +269,10 @@ export function dungeonSave(p: Place, me: string | null) {
     if (b.saved !== true) {
       stale = true;
       // (Refused, and the server holds a copy named as one of this device's: another device's, stamped alike. This device's run is named
-      // again, so its next visit takes that copy rather than keep it as its own: nit 2.)
+      // again, so its next visit takes that copy rather than keep it as its own: nit 2. Not once the record is a
+      // later visit's, which took that copy: named again, it would go up over it with nothing changed.)
       const held = b.savedAt;
-      if (now && now.user === me && typeof held === "number" && (now.t === held || now.sent.includes(held)))
+      if (follows(now) && typeof held === "number" && (now.t === held || now.sent.includes(held)))
         writeKept(p, { ...now, t: now.t === held ? freshStamp(Math.max(now.t, lastStamp)) : now.t, sent: now.sent.filter((x) => x !== held) });
       return false;
     }
@@ -268,9 +287,10 @@ export function dungeonSave(p: Place, me: string | null) {
       const s = !stale ? stamped(p, me, run) : null;
       if (s) points.save(s);
     },
-    leave: (run: Run) => {
+    /** `hidden`: the page was only hidden, and may be shown again (`Checkpoints`). */
+    leave: (run: Run, hidden = false) => {
       const s = !stale ? stamped(p, me, run) : null;
-      if (s) points.leave(s);
+      if (s) points.leave(s, hidden);
     },
     /** The server's copy, or null (a guest, offline, an error). */
     async fetch(): Promise<ServerCopy | null> {
@@ -301,6 +321,7 @@ export function dungeonSave(p: Place, me: string | null) {
     },
     /** The server's copy taken (its stamp): it's this device's run now, and yours. */
     took(savedAt: number) {
+      grew = new Set([savedAt]);
       writeKept(p, { user: me, t: savedAt, base: savedAt, sent: [] });
       if (ours()) points.open();
     },

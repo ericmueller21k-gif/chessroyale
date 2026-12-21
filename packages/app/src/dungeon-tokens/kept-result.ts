@@ -5,9 +5,9 @@
  * could refuse that fight until the next day.
  *
  * The host keeps it as it hands it back (App.tsx `backToDungeon`) and reads it as the page loads on the maze again. It's dropped as the
- * maze settles it (or drops it for a copy it takes), as the maze is left or entered from the town, and as a fight starts, so it only ever
- * settles the fight it's for, and once. A module of its own: the host loads it with its first screen, and the maze's code loads only
- * when the maze opens.
+ * maze settles it (or drops it for a copy it takes), as the maze is left or entered from the town, and as a fight starts, and it names who
+ * the fight was against (`FightResult.minion`), so it only ever settles the fight it's for, and once. A module of its own: the host loads
+ * it with its first screen, and the maze's code loads only when the maze opens.
  */
 import type { SantaFought } from "../dungeon/holiday/santa-match-net.ts";
 import type { FightResult } from "./DungeonTokens.tsx";
@@ -37,9 +37,9 @@ export function keptFightResult(): KeptResult | null {
     const k = raw ? (JSON.parse(raw) as { result?: Partial<FightResult> | null; fought?: Partial<SantaFought> | null } | null) : null;
     const r = k?.result;
     const f = k?.fought;
-    if (!r || typeof r.won !== "boolean" || typeof r.n !== "number" || !Number.isSafeInteger(r.n)) return null;
+    if (!r || typeof r.won !== "boolean" || typeof r.minion !== "string" || typeof r.n !== "number" || !Number.isSafeInteger(r.n)) return null;
     if (!f || typeof f.refereed !== "boolean" || !(f.had === null || typeof f.had === "boolean")) return null;
-    const result: FightResult = { won: r.won, n: r.n, ...(r.none === true ? { none: true } : {}), ...(r.unmet === true ? { unmet: true } : {}), ...(typeof r.say === "string" ? { say: r.say } : {}) };
+    const result: FightResult = { won: r.won, n: r.n, minion: r.minion, ...(r.none === true ? { none: true } : {}), ...(r.unmet === true ? { unmet: true } : {}), ...(typeof r.say === "string" ? { say: r.say } : {}) };
     return { result, fought: { refereed: f.refereed, had: f.had } };
   } catch {
     return null;

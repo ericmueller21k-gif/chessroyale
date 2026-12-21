@@ -193,7 +193,7 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Start over" })).toBeEnabled({ timeout: 15_000 });
   // (A result left in the tab from before, as if a fight's: the fight starting drops it, so it can't settle this one.)
-  await page.evaluate((k) => sessionStorage.setItem(k, JSON.stringify({ result: { won: true, n: 9 }, fought: { refereed: false, had: null } })), KEPT);
+  await page.evaluate((k) => sessionStorage.setItem(k, JSON.stringify({ result: { won: true, n: 9, minion: "jingle" }, fought: { refereed: false, had: null } })), KEPT);
   // Jingle's fight, resigned: a loss.
   await page.locator('[data-piece="queen"]').click();
   await page.waitForTimeout(300);
@@ -219,7 +219,7 @@ test("a page loaded again while a fight's result waits under the cover for the s
   // (The cover is on from the maze's first render; its test hook is set in an effect after the first paint, so it's waited for.)
   await expect(page.locator(".dt-cover")).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.() ?? null)).toMatchObject({ fight: { minion: "jingle" }, lives: 1 });
-  expect(JSON.parse((await kept())!)).toMatchObject({ result: { won: false } });
+  expect(JSON.parse((await kept())!)).toMatchObject({ result: { won: false, minion: "jingle" } });
   await page.reload();
   // It's still settled: the extra life spent, back where the move started, and the fight isn't played again.
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -234,6 +234,14 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await expect(page.getByTestId("dt-line")).not.toContainText("won this time");
   expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 0 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0);
+  // Another fight's result never settles the one waiting (#1599's review, nit 2): a win over Jingle left in the tab, the run waiting on
+  // Tinsel. It's dropped, and Tinsel's fight is played (his kind's battle), not won.
+  await keepMazeRun(page, { at: { c: 17, r: 7 }, beaten: ["jingle"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion: "tinsel", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "pawn" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false }, { onServer: true });
+  await page.evaluate((k) => sessionStorage.setItem(k, JSON.stringify({ result: { won: true, n: 9, minion: "jingle" }, fought: { refereed: false, had: null } })), KEPT);
+  await page.reload();
+  await expect(page.getByRole("status", { name: /threat/ })).toBeVisible({ timeout: 60_000 });
+  expect(await kept()).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hunchess.tokenMaze.holiday.v1")!))).toMatchObject({ beaten: ["jingle"], fight: { minion: "tinsel" } });
 });
 
 test("another account's run on this device is never shown or sent: the next account opens the maze to a new run", async ({ page }) => {

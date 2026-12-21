@@ -25,8 +25,8 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
   default wipe, once the wipe covers the screen, and takes the wipe off when the returned promise settles. So the host keeps the maze
   shown until the battle is set, and resolves once the battle has drawn (App.tsx: `await startSolo(...)`, then `setDungeonTokens(false)`,
   then two frames). Nothing else (home) is ever drawn between them.
-- `result: FightResult | null`: the match's result handed back in, `{ won, n }`, with a new `n` for each result. The maze settles it
-  as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs the extra life and puts
+- `result: FightResult | null`: the match's result handed back in, `{ won, n, minion }`, with a new `n` for each result and who the
+  fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs the extra life and puts
   you back where the move started, token returned; a loss with no life left starts the run over.
 - `onLeave()`: the Back button.
 
@@ -234,12 +234,13 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (a minion's or a pair's, the Abominable Snowman's or Santa's, settled the same way), a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing, the page hidden, or `pagehide`, sent with `keepalive`). Never on a move
   or from the frame loop. One request at a time, the latest run winning (`Checkpoints`), leaving too: it goes at once, or right after the answer
   of one on its way. A checkpoint is given up after `DUNGEON_TOKENS.saveSendMs`, so one whose answer never comes holds nothing back;
-  leaving has no limit. A failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
+  leaving has no limit, unless the page was only hidden. A failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
 - **Only a run you changed here is sent** (`stamped`), and only when the server doesn't hold it as it is already. A maze opened and
   closed without a move sends nothing.
 - **A save goes in only over the copy it grew from** (#1522's review, Dec 21). `POST /api/dungeon/run {dungeon, run, savedAt, base}`:
   `base` names the server's copies this run grew from (the one agreed on, and sends since with no answer), and the server saves only
-  when it holds one of them, or nothing. As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
+  when it holds one of them, or nothing. A visit's sender can outlive it (a leave queued behind a stalled checkpoint): once the device's
+  record names a copy its run didn't grow from, it sends nothing and the later visit sends (#1599's review). As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
   until it answers (`DUNGEON_TOKENS.saveWaitMs` at most), Start over and a fight's restart too, and a fight's result under the cover.
   `weigh` keeps this device's run when the server's copy is one it grew from or its own, and takes any other ("We picked up your saved
   run.", a result waiting dropped). An answer after the wait, once you've played, can't be: nothing goes up, and for the rest of the visit
@@ -306,11 +307,11 @@ Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-b
   switched on, they count down), lives, presents.
 - `packages/app/test/dungeon-save.test.ts`: which copy is taken as you come in (`weigh`), the run sent without its fight, every field of a run
   coming back from the server's check as it was sent (a copy kept before the newer fields or the last stretch still loads), the checkpoints'
-  sender (nothing before it's opened, one at a time, the latest winning, leaving at once, a stalled checkpoint given up), the record (whose run, stamps rising across loads,
-  kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2). `e2e/dungeon-save.spec.ts`:
+  sender (nothing before it's opened, one at a time, the latest winning, leaving at once, a stalled checkpoint given up, a hidden page's leave too), a kept result only for its own fight, the record (whose run, stamps rising across loads,
+  kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2; #1599's: an old visit's leave). `e2e/dungeon-save.spec.ts`:
   up as you leave (a move sends nothing, an unchanged run isn't sent again), picked up on a device with none, a guest's never sent, a copy
   that opens the last stretch built again on a new canvas, the tokens waiting for the server, a fight's result settled once after a reload
-  under the cover, and another account's run never shown.
+  under the cover (never another fight's), and another account's run never shown.
 - `packages/server/test/dungeon.test.ts`: every field's check (the newer ones optional), unknown fields dropped, the size cap, a save only over the copy it grew from,
   `savedAt` kept as sent, each account and maze its own, guests refused (the gate and the route), the saves' rate limit, the download and Delete account. `account-data.test.ts` pins the table.
 - `e2e/dungeon-tokens.spec.ts` (phone and computer): the roll from `?seed=6` (the rook lit, then the knight after a move; only the pawn
