@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 13:06Z Dec 21
+- #1522 round 2 done + archived (6f0ea458; own CI 1561/0/0). Should 1/2 + nits 1-4 fixed; new player line "Your run was saved on another device. Leave and come back in to pick it up." (key sizes checked: fits, nothing moves). Final delta reviewer started (Opus xhigh, brief delta2-review-dungeon-save.md). Merge if no Blocker/Should.
+
 ## 12:06Z Dec 21
 - #1522 delta review (archived): 0 Blocker / 2 Should / 4 Nits (notes/delta-review-dungeon-save.md). S1 overwrite closed. Should 1: wall follow writes another account's run over the record holder's (probe-confirmed). Should 2: fight returns never saved when the base went stale. Fix round 2 helper session_01JuCWRsNKMFJ71PpYfDkZQR (Opus xhigh, brief dungeon-save-fixes2.md). Then a final delta review. Board-colors:284 flake helper still queued.
 

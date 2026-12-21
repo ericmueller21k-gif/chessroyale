@@ -36,4 +36,4 @@ Run here: typecheck; touched unit tests (147); e2e `dungeon-save.spec.ts` (7) an
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRsNKMFJ71PpYfDkZQR
+https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn
