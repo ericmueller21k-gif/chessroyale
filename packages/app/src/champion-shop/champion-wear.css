@@ -1,0 +1,87 @@
+/* Wearing a champion (ChampionWear.tsx). His frame is 108 x 104 of his pixels, his feet at 64, 99; --cw-s is the page's pixels for one. */
+.locker-champion {
+  width: 144px;
+  height: 144px;
+}
+.locker-champions,
+.champ-colors {
+  display: grid;
+  gap: 10px;
+}
+.champ-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.champ-list strong {
+  display: grid;
+  place-items: center;
+  min-height: 2.5em;
+  line-height: 1.25;
+  text-align: center;
+}
+.champ-tile {
+  --cw-s: 1px;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b3f9c, #1c1f5e);
+}
+.champ-still {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 64 * var(--cw-s));
+  width: calc(108 * var(--cw-s));
+  height: calc(104 * var(--cw-s));
+  max-width: none;
+  image-rendering: pixelated;
+}
+.champ-colors-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.champ-colors-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+/* (Seven dots a row: two rows, or three once there are more than fourteen, in the locker and in the preview's narrower window.) */
+.champ-colors-list {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.champ-color {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgba(127, 127, 150, 0.18);
+  cursor: pointer;
+}
+.champ-color.on {
+  border-color: var(--fd-gold);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.champ-color:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.champ-color i {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid rgba(0, 0, 0, 0.45);
+  border-radius: 50%;
+}
+/* (His original colors differ by champion: a dot half light, half dark stands for them.) */
+.champ-color i.original {
+  background: linear-gradient(135deg, #f2f2f6 50%, #3a3d52 50%);
+}

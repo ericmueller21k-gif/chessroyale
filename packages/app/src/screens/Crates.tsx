@@ -108,6 +108,7 @@ import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
+import { LockerChampion, LockerChampions } from "../champion-shop/ChampionWear.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { BONUS, STRIPS } from "../crate-open/timeline.ts";
@@ -1810,10 +1811,10 @@ function LockerLoading({ tab, setTab }: { tab: LockerTab; setTab: (t: LockerTab)
     </div>
   );
 }
-/** A locker tab: All, a worn slot's, or Boards (Dec 19: the board picker, BoardsTab). */
-type LockerTab = WornSlot | "all" | "boards";
-const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapon", "ride", "boards"];
-const tabName = (t: LockerTab) => (t === "all" ? "All" : t === "boards" ? "Boards" : SLOT_NAMES[t]);
+/** A locker tab: All, a worn slot's, Boards (Dec 19: the board picker, BoardsTab) or Champions (Dec 21: champion-shop/ChampionWear.tsx). */
+type LockerTab = WornSlot | "all" | "boards" | "champions";
+const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapon", "ride", "boards", "champions"];
+const tabName = (t: LockerTab) => (t === "all" ? "All" : t === "boards" ? "Boards" : t === "champions" ? "Champions" : SLOT_NAMES[t]);
 const topOf = (s: ItemStack) => s.items[0]!;
 
 /**
@@ -1876,6 +1877,8 @@ export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?
   // What you got in the shop: God King effects (under All; the God King tab is gone, Eric, Nov 7).
   const fromShop = GOD_KING_SHOP ? SHOP_ITEMS.filter((i) => wornFromLocker(i) && shop?.owned.includes(i.id)) : [];
   const shopTab = tab === "all" && GOD_KING_SHOP;
+  // (Boards and Champions show their own choices, not items.)
+  const ownTab = tab === "boards" || tab === "champions";
   const wornIn = (s: ItemStack) => {
     const id = wornOf(locker, itemDef(top(s).def)!.slot);
     return s.items.some((i) => i.id === id);
@@ -1884,7 +1887,7 @@ export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?
     <div class="locker">
       <div class="ff-window locker-preview">
         <span class="locker-avatar">
-          <Avatar look={locker.look} side={sideOfPawn(pawn)} ride outlined live />
+          {tab === "champions" ? <LockerChampion /> : <Avatar look={locker.look} side={sideOfPawn(pawn)} ride outlined live />}
         </span>
         {/* A pick shows at once; this line says it's being saved (Nov 30). Its place is always there, empty when idle: nothing shifts. */}
         <p class={`locker-saving small${lookSave === "failed" ? " failed" : ""}`} role="status">
@@ -1897,6 +1900,7 @@ export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?
               key={c}
               class={`locker-pawn-letter ${c}${pawn === c ? " on" : ""}`}
               aria-pressed={pawn === c}
+              disabled={tab === "champions"}
               aria-label={c === "white" ? "White" : "Black"}
               onClick={() => pickPawnColor(c)}
             >
@@ -1905,7 +1909,7 @@ export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?
           ))}
         </div>
       </div>
-      {/* (Boards, Dec 19: the eighth place holds the secret Outfit tab once you own an outfit, so nothing moves when it comes.) */}
+      {/* (Champions, Dec 21: the ninth place holds the secret Outfit tab once you own an outfit, so nothing moves when it comes.) */}
       <div class={`shop-tabs locker-tabs${outfits ? " with-outfit" : ""}`} role="tablist">
         {(outfits ? [...LOCKER_TABS, "outfit" as const] : LOCKER_TABS).map((t) => (
           <button type="button" role="tab" key={t} aria-selected={tab === t} class={tab === t ? "on" : ""} onClick={() => setTab(t)}>
@@ -1914,8 +1918,9 @@ export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?
         ))}
       </div>
       {tab === "boards" && <BoardsTab />}
-      {tab !== "boards" && !stacks.length && <p class="muted">No crate items here yet. Open a crate!</p>}
-      {tab !== "boards" && stacks.length > 0 && (
+      {tab === "champions" && <LockerChampions onShop={onShop} />}
+      {!ownTab && !stacks.length && <p class="muted">No crate items here yet. Open a crate!</p>}
+      {!ownTab && stacks.length > 0 && (
         <div class="locker-grid">
           {stacks.map((s) => {
             const it = top(s);

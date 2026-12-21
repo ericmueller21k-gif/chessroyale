@@ -1,0 +1,81 @@
+import { expect, type Page } from "@playwright/test";
+import { CHROMAS, SHOP } from "@chessroyale/core";
+import { asSignedIn, bossAloneFromHome, setCoins, test } from "./helpers.ts";
+
+/**
+ * Buying and wearing a champion (Eric, Dec 21; docs/areas/shop.md, "Champions"), on a phone and a computer. Nothing is on sale while
+ * `SHOP.champions.roll` is empty, so the buys here send their own roll, which only a test server takes.
+ * CHAMPION_SHOTS=<dir>: the stills for the PR.
+ */
+test.use({ actionTimeout: 15_000 });
+const SHOTS = process.env.CHAMPION_SHOTS;
+const shot = async (page: Page, name: string) => void (SHOTS && (await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-${name}.png` })));
+
+const buy = async (page: Page, n: number, roll: readonly string[]) => {
+  const res = await page.request.post("/api/shop/champion", { data: { request: `e2e-champion-${n}-${Date.now()}`, roll } });
+  expect(res.status(), await res.text()).toBe(200);
+  return ((await res.json()) as { bought: { champion: string; chroma: string } }).bought;
+};
+const champions = async (page: Page) => ((await (await page.request.get("/api/me")).json()) as { shop: { coins: number; champions: { on: unknown; owned: unknown[] } } }).shop;
+
+test("a champion you bought is worn from the locker's Champions tab: his colors, Swap colors, saved on the account (a reload keeps it), the God King again, and in a boss battle", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await asSignedIn(page, "champion");
+  await setCoins(page, SHOP.champions.price * 3 + 5);
+  const got = [await buy(page, 1, ["storm-wizard"]), await buy(page, 2, ["ninja"]), await buy(page, 3, ["ninja"])];
+  expect((await champions(page)).coins).toBe(5);
+  const ninja = got.filter((g) => g.champion === "ninja").map((g) => g.chroma);
+  expect(new Set(ninja).size).toBe(2);
+
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
+  const tiles = page.getByRole("radiogroup", { name: "Champions" }).getByRole("radio");
+  await expect(tiles).toHaveText(["God King", "Storm Wizard", "Ninja"]);
+  const swap = page.getByRole("button", { name: "Swap colors", exact: true });
+  const colors = page.getByRole("radiogroup", { name: "Colors" }).getByRole("radio");
+  await expect(colors).toHaveCount(CHROMAS.length + 1);
+  // The God King is on: he has only his own colors, so they and the swap are greyed.
+  await expect(tiles.nth(0)).toHaveAttribute("aria-checked", "true");
+  await expect(swap).toBeDisabled();
+  for (const c of await colors.all()) await expect(c).toBeDisabled();
+  const him = page.locator(".locker-champion .god-king");
+  await expect(him).not.toHaveAttribute("data-champion");
+  /** His window's box on the page, however far it's scrolled. */
+  const windowBox = () => page.locator(".locker-preview").evaluate((e) => ((r) => [r.x, r.y + scrollY, r.width, r.height].map(Math.round))(e.getBoundingClientRect()));
+  const box = await windowBox();
+
+  // The Ninja, in his original colors; then one he was bought in; one he wasn't stays greyed.
+  await tiles.nth(2).click();
+  await expect(him).toHaveAttribute("data-champion", "ninja");
+  await expect(him).toHaveAttribute("data-look", "");
+  for (const c of CHROMAS) await expect(page.locator(`[data-chroma="${c.id}"]`)).toBeEnabled({ enabled: ninja.includes(c.id) });
+  await page.locator(`[data-chroma="${ninja[0]}"]`).click();
+  const first = await him.getAttribute("data-look");
+  expect(first).not.toBe("");
+  await swap.click();
+  await expect(him).not.toHaveAttribute("data-look", first!);
+  await expect.poll(async () => (await champions(page)).champions.on).toEqual({ champion: "ninja", chroma: ninja[0], colors: "secondary" });
+  expect(await windowBox()).toEqual(box);
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot(page, "locker");
+
+  // The account keeps it: a reload, then a boss battle (no champion in the address).
+  const look = await him.getAttribute("data-look");
+  await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
+  await bossAloneFromHome(page);
+  const fighter = page.locator(".boss-dock .god-king[data-champion]");
+  await expect(fighter).toHaveAttribute("data-champion", "ninja", { timeout: 40_000 });
+  await expect(fighter).toHaveAttribute("data-look", look!);
+
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
+  await expect(tiles.nth(2)).toHaveAttribute("aria-checked", "true");
+  await tiles.nth(0).click();
+  await expect(him).not.toHaveAttribute("data-champion");
+  await expect.poll(async () => (await champions(page)).champions.on).toBeNull();
+  expect(errors).toEqual([]);
+});
