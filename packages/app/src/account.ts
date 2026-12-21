@@ -436,6 +436,8 @@ async function runLoad(name?: string): Promise<void> {
     loadedBy = load;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
     set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
+    // (A board picked while it loaded: saved now. A failure shows the account's board again: saveBoard.)
+    void sendBoard().catch(() => undefined);
     loadStep("last");
     if (unsent) void sendUnsentResult(true);
     // The server forgot (its cookie was cleared): tell it again, which also puts the guest back to the defaults.
@@ -782,20 +784,57 @@ export async function buyBoard(item: string): Promise<void> {
   const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
   set({ profile: { ...state.profile, shop } });
 }
-export async function putOnBoard(item: string | null): Promise<void> {
-  if (!state.profile) return;
-  const shop = item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }) }) : await api<ShopState>("/api/shop/board-off", { method: "POST" });
-  set({ profile: { ...state.profile, shop } });
+/**
+ * Your latest board pick until its own save is answered (else null): boardOn shows it, so a pick always wins over a profile that lands
+ * meanwhile, and the saves go one at a time with the latest pick sent last (as the locker's look: equipLockerItem). A free board picked
+ * while your account is still loading (the locker opens before it answers, #1592) is sent once it loads: before, its load put the account's
+ * board back (the board-colors flake, Dec 21).
+ */
+let boardWanted: { item: string | null } | null = null;
+let boardSaving: Promise<void> | null = null;
+/** Your account on its way: no profile yet, and none failed (Shop.tsx's `loadingAccount`). */
+const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
+export function putOnBoard(item: string | null): Promise<void> {
+  if (!state.profile && !accountLoading()) return Promise.resolve();
+  boardWanted = { item };
+  set({});
+  return sendBoard();
+}
+function sendBoard(): Promise<void> {
+  if (!boardWanted || !state.profile) return Promise.resolve();
+  // (Nothing out, and the pick is the board the account has: nothing to save.)
+  if (!boardSaving && boardWanted.item === (state.profile.shop?.board ?? null)) return Promise.resolve(void (boardWanted = null));
+  return (boardSaving ??= saveBoard());
+}
+async function saveBoard(): Promise<void> {
+  try {
+    while (boardWanted) {
+      const want = boardWanted;
+      const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
+      // (Picked again meanwhile: this answer is already old, and the newer pick goes next.)
+      if (boardWanted !== want) continue;
+      boardWanted = null;
+      if (state.profile) set({ profile: { ...state.profile, shop } });
+    }
+  } catch (e) {
+    // (Not saved: the board the server last answered shows again.)
+    boardWanted = null;
+    set({});
+    throw e;
+  } finally {
+    boardSaving = null;
+  }
 }
 /**
  * The board on your boards now: a board keeper's (its item id, while you own it) or a crate board (Dec 19: its copy's id, while it's in your
- * locker), or null: your device's free colors.
+ * locker), or null: your device's free colors. Your latest pick while it's saving (boardWanted).
  */
 export const boardOn = (): string | null => {
   const s = state.profile?.shop;
-  if (!s?.board) return null;
-  if (s.owned.includes(s.board)) return s.board;
-  return crateBoardOf(state.profile?.locker?.items.find((i) => i.id === s.board)?.def) ? s.board : null;
+  const board = boardWanted ? boardWanted.item : s?.board;
+  if (!s || !board) return null;
+  if (s.owned.includes(board)) return board;
+  return crateBoardOf(state.profile?.locker?.items.find((i) => i.id === board)?.def) ? board : null;
 };
 /** The colors the board on your boards gives every board (prefs.ts setAccountBoard: "walnut", "christmas"), or null: your device's free pick. */
 export const accountBoardColors = (): string | null => {

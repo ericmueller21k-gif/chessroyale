@@ -348,3 +348,22 @@ test("Santa's Board (Dec 19; the Christmas Board until Eric named it): a crate b
   await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
   await expect(choice(page).getByRole("radio", { name: "Santa's Board" })).toBeVisible();
 });
+
+test("a free board picked while your account still loads (Dec 21: the locker opens before it answers): the load never puts Santa's Board back over the pick, which is saved", async ({ page }) => {
+  await asSignedIn(page, "early");
+  await page.goto("/shop?debug");
+  const [copy] = await giveItems(page, [{ def: "christmas-board", color: "holly" }]);
+  await page.evaluate((item) => fetch("/api/shop/equip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item }) }), copy!);
+  // (Your profile held back until Classic is tapped.)
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/api\/me\b/, async (route) => (await held, route.continue()));
+  await page.goto("/shop?debug");
+  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Boards", exact: true }).click();
+  await choice(page).getByRole("radio", { name: "Classic", exact: true }).click();
+  release();
+  await expect(choice(page).getByRole("radio", { name: "Santa's Board" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
+});

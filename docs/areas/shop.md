@@ -117,7 +117,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `equipped_items`): its colors and frame in core `boards.ts` `CRATE_BOARDS`, its tile art in `Items.tsx`. Putting one on writes the same shop
   `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
   deleted is simply off; its row stays, so the board comes back on if the copy returns: a full-lane fix, Dec 21). While your account loads, the locker opens at once with its frame, tabs and the
-  Boards tab's free three (`LockerLoading`, Dec 21); the other tabs show the loading view until it comes. Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
+  Boards tab's free three (`LockerLoading`, Dec 21); the other tabs show the loading view until it comes. A free board picked then is kept and saved once it loads, so the load never puts the account's board back (`boardWanted` in `account.ts`: every board save goes one at a time, the latest pick last, and shows until its own answer; Dec 21). Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
   "board"), never hidden by an outfit. The one so far: **Santa's Board** (the Christmas Board until Eric named it, Dec 19; item id still
   `christmas-board`; Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
   red light squares (#e0483f) over holly green (#1f5f36), 1.9:1 apart for color-blind players, warm white dots and coordinates, in a frame of
