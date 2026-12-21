@@ -3,12 +3,14 @@
  * King is everyone's; another takes his place as a look only: his powers, timings, sizes and places stay the God King's.
  *
  * To add one: draw him in a file of his own (storm-wizard.ts is the pattern: `likeKing` gives each frame the King's time and cue, the
- * file draws the pose), then a row here and a row in champion-voices.ts (his name; his lines and sounds, or null for the King's). The
- * build stops on a missing row, and test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes.
+ * file draws the pose), then a row here, a row in champion-voices.ts (his name; his lines and sounds, or null for the King's) and his
+ * files in e2e/areas.json ("the God King"). The build stops on a missing row, and test/champions.test.ts holds him to the contract: the
+ * King's animations, timings, box and sizes.
  */
 import { championId, retireChampion } from "../champion-on.ts";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
+import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
 import { STORM_WIZARD, STORM_WIZARD_PORTRAIT, STORM_WIZARD_TIP } from "./storm-wizard.ts";
 import type { Anim, Character } from "./sprite.ts";
 
@@ -25,6 +27,7 @@ export interface Champion {
 export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
   "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT },
+  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT },
 };
 
 export const championOn = (): Champion => CHAMPIONS[championId()];

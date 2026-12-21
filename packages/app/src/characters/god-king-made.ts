@@ -21,7 +21,7 @@ export type MadeSound = (typeof MADE_SOUNDS)[number];
 const TOP = 18000;
 
 /** Two-pole low-passes (Butterworth), `n` in a row: a steep top (TOP), or a darker tone for one part (a low buzz). */
-function steep(rate: number, cutoff: number, v: Voice, n = 4): Voice {
+export function steep(rate: number, cutoff: number, v: Voice, n = 4): Voice {
   const w = (2 * Math.PI * Math.min(cutoff, 0.45 * rate)) / rate; // (under half the sample rate, or it rings without end)
   const alpha = Math.sin(w) / (2 * Math.SQRT1_2);
   const a0 = 1 + alpha;
@@ -45,7 +45,7 @@ function steep(rate: number, cutoff: number, v: Voice, n = 4): Voice {
 }
 
 /** A one-pole high-pass, to take out a rumble no phone plays (and any offset). */
-function highpass(rate: number, cutoff: number, v: Voice): Voice {
+export function highpass(rate: number, cutoff: number, v: Voice): Voice {
   const a = Math.exp((-2 * Math.PI * cutoff) / rate);
   let [x1, y] = [0, 0];
   return (t) => {
@@ -57,7 +57,7 @@ function highpass(rate: number, cutoff: number, v: Voice): Voice {
 }
 
 /** Smooth noise (or any voice) through `n` one-pole low-passes whose cutoff follows `cutoff(t)` (Hz): a burst whose top falls, no steps. */
-function falling(rate: number, cutoff: (t: number) => number, v: Voice, n = 2): Voice {
+export function falling(rate: number, cutoff: (t: number) => number, v: Voice, n = 2): Voice {
   const y = new Array<number>(n).fill(0);
   return (t) => {
     const a = 1 - Math.exp((-2 * Math.PI * cutoff(t)) / rate);
@@ -85,7 +85,7 @@ function held(rate: number, clock: (t: number) => number, seed: number): Voice {
 const pulse = (duty: number) => (p: number) => (p < duty ? 1 : -1);
 
 /** A level from breakpoints [seconds, dB], straight lines in dB between them; silent before the first and after the last. */
-function env(points: readonly (readonly [number, number])[]): (t: number) => number {
+export function env(points: readonly (readonly [number, number])[]): (t: number) => number {
   return (t) => {
     if (t < points[0]![0] || t > points[points.length - 1]![0]) return 0;
     let i = 1;
@@ -97,7 +97,7 @@ function env(points: readonly (readonly [number, number])[]): (t: number) => num
 }
 
 /** A pitch from breakpoints [seconds, Hz], gliding on a log scale between them, held before the first and after the last. */
-function glide(points: readonly (readonly [number, number])[]): (t: number) => number {
+export function glide(points: readonly (readonly [number, number])[]): (t: number) => number {
   return (t) => {
     if (t <= points[0]![0]) return points[0]![1];
     let i = 1;
@@ -154,7 +154,7 @@ function voice(rate: number, f0: (t: number) => number, formants: readonly (read
 }
 
 /** Echoes of a rendered sound: [delay (s), gain]. */
-function echo(rate: number, x: Float32Array, taps: readonly (readonly [number, number])[]): Float32Array {
+export function echo(rate: number, x: Float32Array, taps: readonly (readonly [number, number])[]): Float32Array {
   const out = Float32Array.from(x);
   for (const [d, g] of taps) {
     const k = Math.round(d * rate);
