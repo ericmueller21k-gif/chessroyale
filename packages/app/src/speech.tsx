@@ -63,6 +63,8 @@ export interface Spoken {
   firm: number;
   /** Typed at its own pace, sentence by sentence (`sayPaced`: the Hidden Boss's chant), not SPEECH's. */
   paced?: PacedLine;
+  /** The words under his noise, as a film's subtitle (a silly champion's: godKing.ts `kingWords`); its time is these words'. */
+  sub?: string;
 }
 
 /** How long a line takes to type out (ms; an icon in it, Moo's `{heart}`, counts as one character: speech-icons.ts). */
@@ -90,6 +92,7 @@ interface Waiting {
   paced?: PacedLine;
   /** Never dropped as stale (`sayKept`): it waits its turn however long that is. */
   kept?: boolean;
+  sub?: string;
 }
 
 /**
@@ -102,11 +105,13 @@ export const lineSounds = new Map<string, SoundName>();
 export class Voice {
   /**
    * `heard`: its lines' sounds play as they start (`lineSounds`): the boss's voice. `hook`: the test hook its box sets (test switches
-   * only): `sayBoss`, `sayKing`.
+   * only): `sayBoss`, `sayKing`. `words`: what the speaker makes of each line said into it (a silly champion's noise, the line its
+   * subtitle), here so that no caller can miss it.
    */
   constructor(
     private readonly heard = false,
     readonly hook?: "sayBoss" | "sayKing",
+    private readonly words?: (text: string, key: string) => { text: string; sub?: string },
   ) {}
   private now: Spoken | null = null;
   private queue: Waiting[] = [];
@@ -131,9 +136,10 @@ export class Voice {
     return this.take({ text, key, priority, saidAt: at, kept: true });
   }
 
-  private take(w: Waiting): boolean {
-    const { key, priority, saidAt: at } = w;
+  private take(asked: Waiting): boolean {
+    const { key, priority, saidAt: at } = asked;
     if (this.said.has(key) || at < this.hushedUntil) return false;
+    const w = this.words ? { ...asked, ...this.words(asked.text, key) } : asked;
     this.said.add(key);
     if (this.said.size > 400) this.said.delete(this.said.values().next().value!);
     this.advance(at);
@@ -209,9 +215,11 @@ export class Voice {
   private start(w: Waiting, at: number) {
     // (A hold: the line stays `hold` ms after it has typed out, then fades; the result screen's conversation, RESULT_TALK. Paced: its
     // own typing and time.)
+    // (A subtitled line: the time its words would take, since they're what's read.)
     const p = w.paced;
-    const until = at + (p ? p.holdMs : w.hold === undefined ? holdMs(w.text) : typeMs(w.text) + w.hold + SPEECH.fadeMs);
-    this.now = { text: w.text, key: w.key, priority: w.priority, at, until, firm: at + (p ? p.typedMs : typeMs(w.text)) + SPEECH.minReadMs, ...(p ? { paced: p } : {}) };
+    const read = w.sub ?? w.text;
+    const until = at + (p ? p.holdMs : w.hold === undefined ? holdMs(read) : typeMs(read) + w.hold + SPEECH.fadeMs);
+    this.now = { text: w.text, key: w.key, priority: w.priority, at, until, firm: at + (p ? p.typedMs : typeMs(read)) + SPEECH.minReadMs, ...(p ? { paced: p } : {}), ...(w.sub ? { sub: w.sub } : {}) };
     // (Its sound once, as it starts: a line is started once.)
     const sound = this.heard ? lineSounds.get(w.text) : undefined;
     if (sound) play(sound);
@@ -296,7 +304,7 @@ export function VoiceBubble({
   // own page, typed in turn (pacedPage). Elsewhere the whole line, its sentences typed in turn.)
   const page = line.paced && balanced ? pacedPage(line.paced, now - line.at) : null;
   if (page) return <SpeechBox key={`${line.key}:${page.i}`} class={cls} text={page.text} at={line.at + page.at} until={line.until} now={now} fits={1} balanced typed={page.typed} />;
-  return <SpeechBox key={line.key} class={cls} text={line.text} at={line.at} until={line.until} now={now} fits={1} balanced={balanced} typed={line.paced && pacedTyped(line.paced, now - line.at)} speaker={speaker} lineKey={line.key} />;
+  return <SpeechBox key={line.key} class={cls} text={line.text} at={line.at} until={line.until} now={now} fits={1} balanced={balanced} typed={line.paced && pacedTyped(line.paced, now - line.at)} speaker={speaker} lineKey={line.key} sub={line.sub} />;
 }
 
 /**
@@ -385,7 +393,7 @@ function keepPlacing(key: string, p: Placing) {
  * would run off the screen takes a smaller size (`fits` steps: its CSS's `.fit1`…), and past the last step is moved
  * back into view. It's never hidden.
  */
-export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced = false, typed, speaker, lineKey, children, ...props }: { class: string; text: string; at: number; until: number; now: number; fits?: number; /** Fitted to its line, two balanced rows or three (bubbleFit): a boss's bar. */ balanced?: boolean; /** How many characters are typed, when the line keeps its own pace (paced-line.ts); else SPEECH's. */ typed?: number; /** His drawing's canvas (a selector within the box's parent): placed by his head (speech-place.ts). */ speaker?: string; /** The line's key: its place kept across the screens it outlives. */ lineKey?: string; children?: ComponentChildren } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "class">) {
+export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced = false, typed, speaker, lineKey, sub, children, ...props }: { class: string; text: string; at: number; until: number; now: number; fits?: number; /** Fitted to its line, two balanced rows or three (bubbleFit): a boss's bar. */ balanced?: boolean; /** How many characters are typed, when the line keeps its own pace (paced-line.ts); else SPEECH's. */ typed?: number; /** His drawing's canvas (a selector within the box's parent): placed by his head (speech-place.ts). */ speaker?: string; /** The line's key: its place kept across the screens it outlives. */ lineKey?: string; /** The words under the line, a film's subtitle (Spoken's `sub`). */ sub?: string; children?: ComponentChildren } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "class">) {
   const el = useRef<HTMLDivElement>(null);
   // Placed by its speaker's head (speech-place.ts): above him when there's room, else beside him; measured before its first paint. A
   // line keeps that place for its whole life, through every screen it outlives (Eric, Nov 15: a box that moved as his next screen drew
@@ -538,7 +546,7 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
   const at_ = placed ? placedStyle(placed) : {};
   const style = fitted || (move && !placed) || placed ? { ...(fitted ? { width: `${fitted.width}px` } : {}), ...(move && !placed ? { translate: move } : {}), ...at_ } : undefined;
   return (
-    <div ref={el} class={`${cls}${now - at < 200 ? " fresh" : ""}${leaving ? " leaving" : ""}${fit.step ? ` fit${fit.step}` : placed?.small ? " fit1" : ""}${fitted?.three ? " wide3" : ""}`} style={style} role="status" aria-label={plainLine(text)} data-fit={fit.step} data-tail={placed?.tail} {...props}>
+    <div ref={el} class={`${cls}${now - at < 200 ? " fresh" : ""}${leaving ? " leaving" : ""}${fit.step ? ` fit${fit.step}` : placed?.small ? " fit1" : ""}${fitted?.three ? " wide3" : ""}`} style={style} role="status" aria-label={sub ? `${plainLine(text)} ${sub}` : plainLine(text)} data-fit={fit.step} data-tail={placed?.tail} {...props}>
       {/* (One block inside the box, the line's words in it: a bar's bubble clamps it to three rows, styles.css.) */}
       <span class="speech-clip">
         <span class="speech-line" aria-hidden="true">
@@ -550,6 +558,11 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
           </span>
         </span>
       </span>
+      {sub && (
+        <span class="speech-sub" aria-hidden="true">
+          {sub}
+        </span>
+      )}
       {children}
     </div>
   );

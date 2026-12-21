@@ -223,7 +223,7 @@ const KIND: Record<KingCue, Kind> = {
 const PRIORITY: Record<Kind, Priority> = { critical: CRITICAL, lead: NORMAL, remark: NORMAL, paced: LOW, info: LOW };
 
 /** His voice: one line at a time, each for its time (speech.tsx); his bubble in the dock draws from it (useVoice). */
-export const kingVoice = new Voice(false, "sayKing");
+export const kingVoice = new Voice(false, "sayKing", kingWords);
 let lastAt = 0;
 let quietMoves = 0;
 /** Crowd moves so far, and the move of the last remark. */
@@ -250,11 +250,23 @@ export function holdKing(until: number) {
 export const kingBattle = () => battle;
 const THROUGH_HOLD: ReadonlySet<KingCue> = new Set(["struck", "kingPlays", "lastStand", "lastWords", "rise", "rushAsk", "rushWell", "ballNo"]);
 
-/** The line in his Last Stand's banner: the same on every screen for the same move. */
-export function lastStandLine(seed: string): string {
+/** One of `cue`'s lines, the same on every screen for the same `seed`. */
+function seededLine(cue: KingCue, seed: string): string {
   const h = [...seed].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
-  const lines = kingLines().lastStand;
+  const lines = kingLines()[cue];
   return lines[h % lines.length]!;
+}
+
+/** The line in his Last Stand's banner: the same on every screen for the same move. */
+export const lastStandLine = (seed: string): string => seededLine("lastStand", seed);
+
+/**
+ * What the champion makes of a line said into his voice. A silly champion never speaks English (Eric, Dec 21): any line that isn't one of
+ * his own (a power tip's, a Freeze item's) is one of his short noises, the line its subtitle. Every other champion says it as it is.
+ */
+function kingWords(text: string, key: string): { text: string; sub?: string } {
+  if (championVoice().line !== "silly" || Object.values(kingLines()).some((lines) => lines.includes(text))) return { text };
+  return { text: seededLine("goodMove", key), sub: text };
 }
 const turns = new Set<string>();
 
