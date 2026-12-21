@@ -19,7 +19,9 @@ the kept result). So the e2e test holds the ask with a stub of the page's own fe
   moves (the existing check of the line's y and height holds), so no key-sizes sheet.
 
 ## Checks
-Changed or removed: none. Added:
+Changed: `dungeon-santa-fight.test.ts:180`, a wiring check on the result handed back: old `setDungeonResult((old) => ({ won: r.won &&
+!r.none, n: (old?.n ?? 0) + 1, …none…` → new `const next: FightResult = { won: r.won && !r.none, n: ++dungeonN.current, …none…`, then
+`keepFightResult({ result: next, … })` and `setDungeonResult(next)`. Same intent (no result is never a loss). Removed: none. Added:
 - `dungeon-save.test.ts`: a checkpoint whose answer never comes is given up after `saveSendMs`, and leaving goes after it (fails on main:
   no time limit, and leaving never goes). The `cloud()` harness gains `stall`.
 - `dungeon-save.spec.ts`: a page loaded again while the result waits under the cover still settles it, once, and a fight starting drops a
