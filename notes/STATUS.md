@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:40Z Dec 22
+- **Eric picked (b) for the silly champions** (garble, then plain words under it), on the condition that nothing is cut off or pushed at any size. claude/silly-tips measures every
+  teaching line at every size, and where one doesn't fit, only the plain words show.
+- **New gate (Eric): a new screen or bubble players see gets the layout watch's own check at every size before it merges.** Send it the branch and sha: silly-tips, #1606,
+  #1605's locker, the reveal, the capsule, each new champion.
+
 ## 00:36Z Dec 22
 - #1605 (champion-shop) at 3c55f10d: the locker's Champions tab and wearing are in; mockups checked and with Eric. Its preview patch and buy button wait for #1606, the
   reveal for champion-reveal. **When #1606 merges, tell session_01JuCWRsXhA14seUVbetQzp8.** Asked: a shorter stage on the small phone, "Original" in Settings.

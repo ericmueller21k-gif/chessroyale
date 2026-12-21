@@ -35,3 +35,7 @@ landing off its square.
 6. A shift is about three hours of work or one area, whichever ends first: push, then send the director the new findings, worst first, at most ten lines. A fresh helper takes the next shift.
 
 **Known already, don't list as new:** the God King's strike lands two squares low on "tablet across" (being fixed); "Turn on chat" stays bright over a dimmed shop window.
+
+## New things come first (Eric, Dec 21: "is something getting cut off? Is it forcing something weird in a different place? That's the problem I'm most afraid of")
+When the director sends a branch and a sha, build it and check what's new at every size before going back to your round. Answer "fine", or the list. Record it in
+`layout/AUDIT.md` under "New things checked before they went live". A new screen or bubble doesn't merge without it.
