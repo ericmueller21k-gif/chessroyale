@@ -89,7 +89,39 @@ export interface JudgeTask {
   awaitDeep?: { from: string[]; until: number };
   /** Two re-checks that disagreed, kept for blame when the engine server's re-check comes. */
   deepBoards?: Record<string, JudgedBoard | null>;
+  /** The close calls' re-check on players' devices, the engine server unable to make it (lobby.ts deviceCheck). */
+  check?: DeviceCheck;
 }
+
+/**
+ * A job's close calls re-checked by players' devices, as the engine server can't (lobby.ts deviceCheck): two devices search the same moves
+ * at the same nodes, and only numbers two of them give alike are used. One more is asked, once, when the first two differ, or one drops
+ * out or is late.
+ */
+export interface DeviceCheck {
+  /** What each device is sent: the job with `again`, its anchor first. */
+  job: JudgeJob;
+  /** Everyone asked, and those still to answer. */
+  asked: string[];
+  waiting: string[];
+  /** The answers that hold together and score every move asked, by device. */
+  answers: Record<string, MoveScore[]>;
+  /** With no two alike by then, one more device is asked; `third`: it has been (or there was none). */
+  thirdAt: number;
+  third?: true;
+  /** When it ends whatever has come: never past the time the engine server itself would have had. */
+  until: number;
+  /** The judge whose answer alone scored the job, with nobody left to check it: its re-check alone counts, as its quick numbers do. */
+  alone?: true;
+  /** Over: the numbers used (null: none, the quick numbers stand). */
+  found?: MoveScore[] | null;
+}
+
+/** The end of a device check's id: the job's, then this. */
+export const CHECK_ID = "~check";
+
+/** The UTC day a time is in (the day's searches start again at midnight UTC: engine.ts `today`). */
+export const utcDay = (at: number): number => Math.floor(at / 86_400_000);
 
 /** What the lobby waits on the engine server (or a third device) for. */
 export type ServerKind = "verdict" | "recheck" | "referee" | "audit" | "lone";
@@ -131,7 +163,7 @@ export interface JudgeStats {
   /** Late second answers (after the job was settled on the first): matching it, or not. */
   lateAgreed: number;
   lateDisagreed: number;
-  /** Deep checks on devices: jobs that carried one, re-checks that agreed, disagreed, or came too late. */
+  /** Re-checks on devices (deviceCheck, and deep checks where they're on): jobs with one, those that agreed, disagreed, or came too late. */
   deepJobs: number;
   deepAgreed: number;
   deepDisagreed: number;

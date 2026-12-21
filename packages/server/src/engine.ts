@@ -335,14 +335,14 @@ export async function warmEngine(env: EngineEnv): Promise<boolean> {
   }
 }
 
-/** The engine server as an engine for the re-check (only `scoreMovesAt`; it throws when the server can't answer). */
-export function serverEngine(env: EngineEnv, nodes = SERVER_RECHECK_NODES): EngineLike {
+/** The engine server as an engine for the re-check (only `scoreMovesAt`; it throws when the server can't answer). `refused`: serverScoreAt's. */
+export function serverEngine(env: EngineEnv, nodes = SERVER_RECHECK_NODES, refused?: () => void): EngineLike {
   const unsupported = () => Promise.reject(new Error("engine server: re-check only"));
   return {
     topMoves: unsupported,
     scoreMoves: unsupported,
     scoreMovesAt: async (fen, moves) => {
-      const out = await serverScoreAt(env, fen, moves, nodes);
+      const out = await serverScoreAt(env, fen, moves, nodes, "match", refused);
       if (!out) throw new Error("engine server unavailable");
       return out;
     },
@@ -350,8 +350,9 @@ export function serverEngine(env: EngineEnv, nodes = SERVER_RECHECK_NODES): Engi
 }
 
 /**
- * Re-checks one board's close calls on the server (the host's numbers otherwise stand). With several boards
- * (Classic) the budget per board shrinks, so the whole round still takes a few seconds.
+ * Re-checks one board's close calls on the server. With several boards (Classic) the budget per board shrinks, so the whole round
+ * still takes a few seconds. The server can't: the host's numbers come back as they were, and `failed` hears why (`refused`: the day's
+ * budget is spent; else no answer), so the host re-checks them itself (lobby-do.ts hostRechecked).
  */
 export async function serverRecheck(
   env: EngineEnv,
@@ -363,12 +364,15 @@ export async function serverRecheck(
   priority: readonly string[] = [],
   /** Sawyer's Saw Swap: the host's look past the moves that set it off (on the final numbers; those moves are never sent: recheckView). */
   swapped?: Readonly<Record<string, number>>,
+  failed?: (refused: boolean) => void,
 ): Promise<{ bestMove: string; bestExpected: number; expectedAfter: Record<string, number> }> {
   const nodes = Math.max(400_000, Math.round(SERVER_RECHECK_NODES / Math.max(1, boards)));
+  let refused = false;
   try {
-    const out = await recheckCloseCalls(serverEngine(env, nodes), fen, evaluation, picks, { ...settings, recheckNodes: nodes }, priority, swapped);
+    const out = await recheckCloseCalls(serverEngine(env, nodes, () => void (refused = true)), fen, evaluation, picks, { ...settings, recheckNodes: nodes }, priority, swapped);
     return { bestMove: out.bestMove, bestExpected: out.bestExpected, expectedAfter: out.expectedAfter };
   } catch {
+    failed?.(refused);
     return evaluation;
   }
 }

@@ -71,6 +71,7 @@ import {
   type LobbyCloseReason,
   type LeftHow,
   type NetLeft,
+  againScores,
   applyRecheck,
   nextBeat,
   blameJudge,
@@ -115,7 +116,7 @@ import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart
  * `stack`: Boingo's towers on it, each one's height as the room's runner counted it (Dec 14: tickets on any end but a leave).
  */
 export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn"; best?: number; stack?: number[] } | { uid: string; outcome: "left"; moves: number };
-import { assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, seedFor, serveNodes, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
+import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, seedFor, serveNodes, utcDay, type DeviceCheck, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
 
 /**
  * One lobby's logic, independent of Cloudflare: players and tokens, the round
@@ -451,7 +452,8 @@ export interface LobbyRecord {
   timer: null | { at: number; kind: Timer };
   /** Last phase message per human, re-sent on reconnect. */
   last: Record<string, Outgoing>;
-  scoreRequest: null | { key: string; jobs: ScoreJob[] };
+  /** The round's jobs to score. `serverRecheck`: the host was told the engine server re-checks its close calls (hostScoreRequest). */
+  scoreRequest: null | { key: string; jobs: ScoreJob[]; serverRecheck?: true };
   placements: Record<string, number>;
   mismatches: number;
   counter: number;
@@ -772,6 +774,11 @@ export interface JudgesRecord {
    * after the fact on the residents' host (LobbyCore.verifyAfter), never failed closed (Dec 4).
    */
   checksSpent?: true;
+  /**
+   * The UTC day (utcDay) the engine server refused a re-check or a verdict, that day's searches for matches spent: close calls go to the
+   * players' devices till the day is over (rechecksOn).
+   */
+  rechecksSpent?: number;
   /**
    * Each account's jobs this match the engine server hasn't checked where audits are due: failed closed (unaudit) or owed. At
    * JUDGES.uncheckedJobs it's given no more jobs; an owed audit made takes it off again (the delta review 2 of #1194, M1).
@@ -4291,7 +4298,7 @@ export class LobbyCore {
     if (this.refereed() && this.refereeLock()) return;
     const host = this.hostNow();
     this.setHost(host);
-    if (host) this.io.send(host, { t: "scoreRequest", ...this.r.scoreRequest, ...(this.serverRechecks ? { serverRecheck: true } : {}) });
+    if (host) this.askHost(host);
     this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
   }
 
@@ -4315,7 +4322,7 @@ export class LobbyCore {
     if (next && next !== silent) {
       this.r.scoreAsks = asks + 1;
       this.setHost(next);
-      this.io.send(next, { t: "scoreRequest", ...this.r.scoreRequest, ...(this.serverRechecks ? { serverRecheck: true } : {}) });
+      this.askHost(next);
       this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
       return;
     }
@@ -4339,6 +4346,26 @@ export class LobbyCore {
       };
     });
     this.applyScores(boards);
+  }
+
+  /** The round's score request to a host, told whether the engine server re-checks its close calls (kept on the request: lobby-do.ts). */
+  private askHost(host: string) {
+    const req = this.r.scoreRequest!;
+    if (this.serverRechecks) req.serverRecheck = true;
+    else delete req.serverRecheck;
+    this.io.send(host, { t: "scoreRequest", ...req });
+  }
+
+  /**
+   * The engine server couldn't re-check the host's close calls (lobby-do.ts): the host does its own from here, till the day's searches
+   * start again (`refused`) or the rest is over. `again`: this round's too, so it's asked for the round once more, without `serverRecheck`
+   * (its first scores aren't used). A lobby the host scores has fewer than two devices that can judge, so there's no second device to
+   * check it against; its quick numbers already score the round alone, and the match pays as a solo game (unvouch).
+   */
+  hostRecheckFailed(key: string, refused: boolean, again: boolean) {
+    if (refused) this.jr.rechecksSpent = utcDay(this.io.now());
+    else this.rest("recheck");
+    if (again && this.r.phase === "scoring" && this.r.scoreRequest?.key === key && this.r.hostId && !this.r.judges?.tasks) this.askHost(this.r.hostId);
   }
 
   private scores(playerId: string, key: string, boards: BoardScore[]) {
@@ -4587,10 +4614,21 @@ export class LobbyCore {
 
   /**
    * The host's scores will be re-checked on the engine server (lobby-do.ts, as they come in), so it's told to skip its own re-check
-   * (`serverRecheck`): never for a lobby of residents alone, whose scores the server never re-checks (residentsOnly).
+   * (`serverRecheck`): never for a lobby of residents alone, whose scores the server never re-checks (residentsOnly), nor while the
+   * server can't (the day's searches spent, or resting after no answer).
    */
   private get serverRechecks(): boolean {
-    return !!this.io.serverEngine && !residentsOnly(this.r);
+    return !!this.io.serverEngine && !residentsOnly(this.r) && !this.resting && !this.recheckBudgetGone;
+  }
+
+  /** The day's searches for matches were refused today (JudgesRecord.rechecksSpent). */
+  private get recheckBudgetGone(): boolean {
+    return this.r.judges?.rechecksSpent === utcDay(this.io.now());
+  }
+
+  /** The engine server can re-check the judges' close calls now; else players' devices do (deviceCheck). */
+  private get rechecksOn(): boolean {
+    return this.judgeServerOn && !this.recheckBudgetGone;
   }
 
   /** The engine server can be asked now: it's there, and the lobby isn't residents alone (residentsOnly). */
@@ -4819,19 +4857,16 @@ export class LobbyCore {
       tasks[job.id] = { boardId: sj.boardId, job, botIds: sj.bots.map((b) => b.id), judges, tried: [...judges], want: perJob, sentAt: now, sent: {}, reports: {}, boards: {} };
       this.jr.stats.jobs++;
     }
-    // The re-check of close calls (where a person picked: a group of bots affects nobody real). Two capable judges:
-    // they do it, at the depth both fit in the deep window. No engine server: the judges do it as before.
+    // Deep checks on: two capable judges re-check the close calls (where a person picked: a group of bots affects nobody real) with the
+    // job, at the depth both fit in the deep window. Any other job's are re-checked once it's settled (settleBoard).
     const boards = Object.keys(tasks).length;
     for (const t of Object.values(tasks)) {
       if (!t.job.picks.length) continue;
-      const deep = cfg.deepOnDevices && t.judges.length >= 2 && t.judges.every((j) => this.capable(j));
-      if (!deep && this.judgeServerOn) continue;
-      const nodes = deep ? this.deepNodesFor(t.judges, boards, Math.max(...t.judges.map((j) => load.get(j) ?? 1))) : this.settings.recheckNodes;
+      if (!cfg.deepOnDevices || t.judges.length < 2 || !t.judges.every((j) => this.capable(j))) continue;
+      const nodes = this.deepNodesFor(t.judges, boards, Math.max(...t.judges.map((j) => load.get(j) ?? 1)));
       t.job.recheck = { recheckLoss: this.settings.recheckLoss, recheckMax: this.settings.recheckMax, recheckNodes: nodes, recheckCutLoss: this.settings.recheckCutLoss, recheckCutMax: this.settings.recheckCutMax };
-      if (deep) {
-        t.deep = true;
-        this.jr.stats.deepJobs++;
-      }
+      t.deep = true;
+      this.jr.stats.deepJobs++;
     }
     this.jr.tasks = tasks;
     // (Who judged beside whom this round: kept apart next round while others can judge.)
@@ -4876,6 +4911,10 @@ export class LobbyCore {
     const tasks = this.r.judges?.tasks;
     if (this.r.phase !== "scoring" || !tasks) return;
     for (const t of Object.values(tasks)) {
+      if (t.check?.waiting.includes(playerId)) {
+        t.check.waiting = t.check.waiting.filter((j) => j !== playerId);
+        this.weighCheck(t);
+      }
       // (While the engine server checks the other's answer alone, a gone judge is off the job too: it can't settle it.)
       if (t.done || (t.server && t.server.kind !== "lone") || !t.judges.includes(playerId) || t.reports[playerId]) continue;
       t.judges = t.judges.filter((j) => j !== playerId);
@@ -4949,6 +4988,8 @@ export class LobbyCore {
   /** A device's answer to a job. */
   private judged(playerId: string, key: string, id: string, report: JudgeReport) {
     if (typeof id !== "string") return;
+    // (An older app answers a re-check as a whole job, its own re-check of it in the report or sent after.)
+    if (id.endsWith(CHECK_ID)) return Array.isArray(report?.deep) ? this.judgedDeep(playerId, key, id, report.deep) : undefined;
     const ref = this.r.judges?.referees?.[id];
     if (ref) return this.refereeAnswer(playerId, id, report);
     const late = this.r.judges?.late?.[id];
@@ -5082,8 +5123,8 @@ export class LobbyCore {
   }
 
   /**
-   * A job's quick numbers are settled; then its close calls: re-checked by the devices that agreed (deep checks, or no
-   * engine server), else by the engine server.
+   * A job's quick numbers are settled; then its close calls are re-checked: by the engine server, or where it can't, by players' devices
+   * (settleBoard).
    */
   private accept(t: JudgeTask, board: JudgedBoard, how: JudgeHow) {
     t.waitUntil = undefined;
@@ -5293,35 +5334,166 @@ export class LobbyCore {
     this.unaudit([...new Set([a, ...t.tried])], this.r.judges?.checksSpent ? SPENT : "a judge's answer stood alone, the engine server unable to check it");
   }
 
-  /** A job's board is settled (agreed, two of three, one judge alone): its close calls re-checked, as below. */
-  private settleBoard(t: JudgeTask, board: JudgedBoard, how: JudgeHow) {
-    const recheck = t.job.recheck;
-    if (recheck && t.job.picks.length && (how === "agreed" || how === "majority" || (how === "single" && !this.judgeServerOn))) {
-      const flagged = recheckTargets(board, [...t.job.picks, ...board.botPicks], recheck, t.job.priority ?? [], board.swapped);
-      t.done = { board, how };
-      if (!flagged.length) return;
-      const from = how === "agreed" ? [...t.judges] : how === "majority" ? [...(t.majorityPair ?? [])] : [t.judges[0]!];
-      t.awaitDeep = { from, until: this.io.now() + this.jcfg.deepWaitMs };
-      return this.tryDeep(t);
-    }
-    if (this.judgeServerOn && t.job.picks.length) {
-      const sj = this.r.scoreRequest?.jobs.find((j) => j.boardId === t.boardId);
-      // (Sawyer's Saw Swap: on the final numbers; its moves never go to the engine server: recheckView.)
-      const flagged = recheckTargets(board, [...t.job.picks, ...board.botPicks], this.settings, sj?.priority ?? [], board.swapped);
-      if (flagged.length) {
-        t.done = { board, how };
-        t.server = { kind: "recheck", id: `recheck:${t.job.id}`, at: this.io.now() };
-        this.jr.stats.serverRecheck++;
-        this.askServer(t.server.id, t.job.fen, [recheckAnchor(board, board.swapped), ...flagged]);
-        return;
-      }
-    }
-    t.done = { board, how };
+  /** The picks of a settled job to search again, the anchor first (recheckTargets: where a person picked); none: no close calls. */
+  private closeCalls(t: JudgeTask, board: JudgedBoard): string[] {
+    if (!t.job.picks.length) return [];
+    // (Sawyer's Saw Swap: on the final numbers; its moves are never searched again: recheckView.)
+    const flagged = recheckTargets(board, [...t.job.picks, ...board.botPicks], this.settings, t.job.priority ?? [], board.swapped);
+    return flagged.length ? [recheckAnchor(board, board.swapped), ...flagged] : [];
   }
 
-  /** A device's re-check of a job's close calls (deep checks). */
+  /** A re-check's numbers go into the job's board (`moves`: as closeCalls gave them). */
+  private deepen(t: JudgeTask, moves: readonly string[], deep: readonly MoveScore[]) {
+    const b = t.done!.board;
+    const checked = applyRecheck(b, moves.slice(1), deep, b.swapped);
+    t.done = { ...t.done!, board: { ...b, bestMove: checked.bestMove, bestExpected: checked.bestExpected, expectedAfter: checked.expectedAfter, rechecked: checked.rechecked } };
+  }
+
+  /** A job's board is settled (agreed, two of three, one judge alone): its close calls re-checked, as below. */
+  private settleBoard(t: JudgeTask, board: JudgedBoard, how: JudgeHow) {
+    t.done = { board, how };
+    if (t.deep && t.job.recheck && (how === "agreed" || how === "majority")) {
+      if (!this.closeCalls(t, board).length) return;
+      t.awaitDeep = { from: how === "agreed" ? [...t.judges] : [...(t.majorityPair ?? [])], until: this.io.now() + this.jcfg.deepWaitMs };
+      return this.tryDeep(t);
+    }
+    this.recheck(t);
+  }
+
+  /** A settled job's close calls, if it has any, to the engine server; to players' devices when it can't (its budget spent, or resting). */
+  private recheck(t: JudgeTask) {
+    const now = this.io.now();
+    if (!this.rechecksOn) return this.deviceCheck(t, now + SERVER_WAIT_MS);
+    const moves = this.closeCalls(t, t.done!.board);
+    if (!moves.length) return;
+    t.server = { kind: "recheck", id: `recheck:${t.job.id}`, at: now };
+    this.jr.stats.serverRecheck++;
+    this.askServer(t.server.id, t.job.fen, moves);
+  }
+
+  /**
+   * The close calls' re-check on players' devices, when the engine server can't make it (no server, the day's searches spent, resting, or
+   * silent on this one: judgeTick): before, they stood on the quick numbers, and a player really in the top quarter was cut about 2.7 times
+   * as often as with the server (docs/decisions/2026-12-21-host-recheck.md). Two devices drawn as judges are (drawJudges: by measured
+   * speed, never two of one account, not this round's pair while others can), computers before phones where the lobby has enough of them
+   * that two accounts claiming to be computers can't make themselves the pair (JUDGES.pairClassMin, pairClassShare). Only numbers two
+   * devices give alike are used (weighCheck), so no device alone moves anyone's score. Over by `until` at the latest.
+   */
+  private deviceCheck(t: JudgeTask, until: number) {
+    if (t.check || !t.done) return;
+    const now = this.io.now();
+    const moves = this.closeCalls(t, t.done.board);
+    const id = `${t.job.id}${CHECK_ID}`;
+    const { deepWaitMs } = this.jcfg;
+    const check: DeviceCheck = (t.check = { job: { ...t.job, id, again: moves }, asked: [], waiting: [], answers: {}, thirdAt: now + deepWaitMs, until: Math.min(until, now + this.deviceCheckMs) });
+    if (!moves.length || now >= until) return void (check.found = null);
+    let pair = this.drawCheckers(2);
+    // (One judge's answer alone scored the job, and there aren't two devices to ask: its own re-check, as good as its quick numbers.)
+    const own = t.done.how === "single" ? t.judges[0] : undefined;
+    if (pair.length < 2) {
+      pair = own && this.human(own)?.connected && this.mayJudge(own) ? [own] : [];
+      Object.assign(check, { alone: true, third: true, until: Math.min(check.until, check.thirdAt) });
+    }
+    if (!pair.length) return void (check.found = null);
+    const { recheckLoss, recheckMax, recheckCutLoss, recheckCutMax } = this.settings;
+    check.job.recheck = { recheckLoss, recheckMax, recheckCutLoss, recheckCutMax, recheckNodes: this.checkNodes(pair) };
+    this.jr.stats.deepJobs++;
+    this.sendCheck(check, pair);
+  }
+
+  /** The longest a device check takes: its two devices' time, then a third's. */
+  private get deviceCheckMs(): number {
+    return this.jcfg.deepWaitMs + this.jcfg.refereeWaitMs;
+  }
+
+  /** Devices for a re-check, computers first (deviceCheck), away from those `asked` already. */
+  private drawCheckers(count: number, asked: readonly string[] = []): string[] {
+    const load = new Map<string, number>();
+    for (const t of Object.values(this.r.judges?.tasks ?? {})) for (const j of t.check?.waiting ?? []) load.set(j, (load.get(j) ?? 0) + 1);
+    return drawJudges(() => this.jrng(), this.judgeDevices(), count, this.jcfg, load, new Set(asked), "computer", this.apart);
+  }
+
+  /**
+   * A device check's node count: what the slower device does in JUDGES.deepWindowMs by the speed the lobby measured, at most the engine
+   * server's for two computers and the game's own re-check (recheckNodes) with a phone; at least 400k, more than the quick search it checks.
+   */
+  private checkNodes(pair: readonly string[]): number {
+    const cfg = this.jcfg;
+    const devices = this.r.judges?.devices ?? {};
+    const computers = pair.every((id) => this.human(id)?.device === "computer");
+    const boards = Object.keys(this.r.judges?.tasks ?? {}).length || 1;
+    const fit = (cfg.deepHeadroom * cfg.deepWindowMs * Math.min(...pair.map((id) => measuredNps(devices[id], cfg)))) / 1000;
+    return Math.max(400_000, Math.floor(Math.min((computers ? cfg.deepNodes : this.settings.recheckNodes) / boards, fit) / 100_000) * 100_000);
+  }
+
+  private sendCheck(check: DeviceCheck, to: readonly string[]) {
+    for (const id of to) {
+      check.asked.push(id);
+      check.waiting.push(id);
+      this.io.send(id, { t: "judge", key: this.r.round?.key ?? "", jobs: [check.job] });
+    }
+  }
+
+  /** A device's answer to a re-check (deviceCheck). */
+  private checkAnswer(playerId: string, t: JudgeTask, deep: MoveScore[]) {
+    const c = t.check;
+    if (!c || c.found !== undefined || !c.waiting.includes(playerId)) return;
+    c.waiting = c.waiting.filter((j) => j !== playerId);
+    const scores = againScores(t.job.fen, c.job.again!, deep);
+    if (scores) c.answers[playerId] = scores;
+    else if (scores === null) {
+      this.jr.stats.invalid++;
+      this.strike(playerId, `re-check for ${t.job.id} doesn't hold together`);
+    }
+    this.weighCheck(t);
+    this.afterJudging();
+  }
+
+  /**
+   * A device check so far: two answers alike settle it (one that differs from them is struck, as a dispute's odd one out is:
+   * refereeAnswer). No two alike with both in, one dropped out, or `thirdAt` past: one more device, once. None to ask, or nobody left who
+   * could make two alike: the quick numbers stand.
+   */
+  private weighCheck(t: JudgeTask) {
+    const c = t.check;
+    if (!c || c.found !== undefined) return;
+    const ids = Object.keys(c.answers);
+    const alike = (a: string, b: string) => c.answers[a]!.every((m, i) => Math.abs(m.expected - c.answers[b]![i]!.expected) <= this.jcfg.tolerance);
+    const pair = c.alone ? ids : ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => alike(a, b)).map((b) => [a, b]))[0];
+    if (pair?.length) {
+      c.found = c.answers[pair[0]!]!;
+      this.jr.stats.deepAgreed++;
+      for (const id of ids) if (!pair.includes(id) && !alike(id, pair[0]!)) this.strike(id, `re-check on ${t.job.id} differed from two others`);
+      return;
+    }
+    if (!c.third && (ids.length >= 2 || ids.length + c.waiting.length < 2 || this.io.now() >= c.thirdAt)) {
+      c.third = true;
+      const next = this.drawCheckers(1, c.asked);
+      if (!next.length && c.waiting.length) this.jr.stats.deepLate++;
+      if (!next.length) c.waiting = [];
+      this.sendCheck(c, next);
+    }
+    if (c.waiting.length && ids.length + c.waiting.length >= (c.alone ? 1 : 2)) return;
+    c.found = null;
+    if (ids.length >= 2) this.jr.stats.deepDisagreed++;
+    console.log(`judges: no two devices' re-checks of ${t.job.id} in ${this.r.code} alike (${ids.length} of ${c.asked.length} answered): the quick numbers stand`);
+  }
+
+  /** A device check that's over goes into the job's board, unless the engine server may still answer (its numbers come first). */
+  private closeCheck(t: JudgeTask) {
+    const c = t.check;
+    if (!c || c.found === undefined || t.server || !t.done) return;
+    t.check = undefined;
+    if (c.found) this.deepen(t, c.job.again!, c.found);
+  }
+
+  /** A device's re-check of a job's close calls (deviceCheck, or deep checks). */
   private judgedDeep(playerId: string, key: string, id: string, deep: MoveScore[]) {
     if (typeof id !== "string" || !Array.isArray(deep) || deep.length > 256) return;
+    if (id.endsWith(CHECK_ID)) {
+      const of = this.r.phase === "scoring" && this.r.round?.key === key ? this.r.judges?.tasks?.[id.slice(0, -CHECK_ID.length)] : undefined;
+      return of && this.checkAnswer(playerId, of, deep);
+    }
     const t = this.r.judges?.tasks?.[id.replace(/~ref$/, "")];
     if (this.r.phase !== "scoring" || this.r.round?.key !== key || !t?.job.recheck) return;
     if (!t.judges.includes(playerId) && t.refereeBy !== playerId) return;
@@ -5331,7 +5503,7 @@ export class LobbyCore {
     this.afterJudging();
   }
 
-  /** The re-checks are in from the devices that agreed: identical, used; else the engine server re-checks. */
+  /** Deep checks: the re-checks are in from the devices that agreed: identical, used; else the engine server re-checks. */
   private tryDeep(t: JudgeTask) {
     const w = t.awaitDeep;
     if (!w || !t.done || !w.from.every((j) => t.deepReports?.[j] && t.reports[j])) return;
@@ -5341,12 +5513,6 @@ export class LobbyCore {
       this.jr.stats.invalid++;
       this.strike(j, `re-check for ${t.job.id} doesn't hold together`);
     });
-    if (w.from.length === 1) {
-      // (No engine server, one judge: its re-check stands, as a device's always did without the server.)
-      t.awaitDeep = undefined;
-      if (boards[0]) t.done = { ...t.done, board: { ...boards[0], replies: t.done.board.replies } };
-      return;
-    }
     if (boards.every((b) => b) && boardsAgree(boards[0]!, boards[1]!, this.jcfg.tolerance).agree) {
       this.jr.stats.deepAgreed++;
       t.awaitDeep = undefined;
@@ -5361,29 +5527,12 @@ export class LobbyCore {
     this.deepFallback(t, "the devices' re-checks disagree");
   }
 
-  /** Deep checks that disagreed or came too late: the engine server re-checks (else the quick numbers stand). */
+  /** Deep checks that disagreed or came too late: re-checked as any other job's (the engine server, or two devices afresh). */
   private deepFallback(t: JudgeTask, why: string) {
-    const w = t.awaitDeep;
     t.awaitDeep = undefined;
     if (!t.done) return;
-    const board = t.done.board;
-    if (this.judgeServerOn) {
-      const flagged = recheckTargets(board, [...t.job.picks, ...board.botPicks], this.settings, t.job.priority ?? [], board.swapped);
-      if (!flagged.length) return;
-      console.log(`judges: ${why} on ${t.job.id} in ${this.r.code}; the engine server re-checks`);
-      t.server = { kind: "recheck", id: `recheck:${t.job.id}`, at: this.io.now() };
-      this.jr.stats.serverRecheck++;
-      this.askServer(t.server.id, t.job.fen, [recheckAnchor(board, board.swapped), ...flagged]);
-      return;
-    }
-    // No engine server: late, a re-check that did come from a device without a strike stands; disagreeing, or
-    // nothing came, the quick numbers.
-    const ok = t.deepBoards ? undefined : (w?.from ?? []).find((j) => t.deepReports?.[j] && !(this.jr.devices[j]?.strikes ?? 0));
-    const found = ok ? judgedBoard(t.job, { ...t.reports[ok]!, deep: t.deepReports![ok]! }) : null;
-    // (Only a re-check of the board in use: with the look past the Saw Swap or, as when one device's look was set aside, without.)
-    const full = found && !found.swapped === !t.done.board.swapped ? found : null;
-    if (full) t.done = { ...t.done, board: { ...full, replies: t.done.board.replies } };
-    console.log(`judges: ${why} on ${t.job.id} in ${this.r.code}, and no engine server: ${full ? `${ok}'s re-check` : "the quick numbers"} stand`);
+    console.log(`judges: ${why} on ${t.job.id} in ${this.r.code}: re-checked again`);
+    this.recheck(t);
   }
 
   private askServer(id: string, fen: string, moves: string[], audit = false) {
@@ -5496,6 +5645,7 @@ export class LobbyCore {
     if (!moves && this.r.judges) {
       if (refused) {
         if (/^(audit|lone|owed):/.test(id)) this.spend();
+        else this.jr.rechecksSpent = utcDay(this.io.now());
       } else if (!rejected) this.rest(id);
     }
     if (id.startsWith("owed:") && this.r.judges?.owed?.[id.slice(5)]) return this.owedScored(id.slice(5), moves, refused, rejected);
@@ -5530,19 +5680,18 @@ export class LobbyCore {
       return this.afterJudging();
     }
     if (kind === "recheck") {
-      // Close calls: the deep numbers go in (the judges' numbers stand if the server couldn't answer).
+      // Close calls: the deep numbers go in (if the server couldn't answer, players' devices re-check them, or have by now).
       if (moves && t.done) {
-        const sj = this.r.scoreRequest?.jobs.find((j) => j.boardId === t.boardId);
+        t.check = undefined;
         const b = t.done.board;
-        const flagged = recheckTargets(b, [...t.job.picks, ...b.botPicks], this.settings, sj?.priority ?? [], b.swapped);
-        const checked = applyRecheck(b, flagged, moves, b.swapped);
-        t.done = { ...t.done, board: { ...b, bestMove: checked.bestMove, bestExpected: checked.bestExpected, expectedAfter: checked.expectedAfter, rechecked: checked.rechecked } };
+        const asked = this.closeCalls(t, b);
+        this.deepen(t, asked, moves);
         // Two devices' re-checks disagreed: the one further from the server's (by blameMargin) is struck. An app from before
         // Oct 16 leaves out the picks scored above the first line, and only those: a re-check missing nothing else isn't
         // compared, so an honest older device isn't struck (docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md).
         if (t.deepBoards) {
           const older = (j: string) => {
-            const missing = [recheckAnchor(b, b.swapped), ...flagged].filter((m) => !t.deepReports?.[j]?.some((x) => x?.move === m));
+            const missing = asked.filter((m) => !t.deepReports?.[j]?.some((x) => x?.move === m));
             return missing.length > 0 && missing.every((m) => (b.expectedAfter[m] ?? -1) > b.bestExpected);
           };
           const ids = Object.keys(t.deepBoards).filter((j) => t.deepBoards![j] && !older(j));
@@ -5551,7 +5700,10 @@ export class LobbyCore {
             for (const i of blamed) this.strike(ids[i]!, `re-check on ${t.job.id} ${distances[i]!.toFixed(1)} points off the engine server's`);
           }
         }
-      } else if (!moves) console.log(`judges: engine server didn't answer a re-check in ${this.r.code}; the judges' numbers stand`);
+      } else if (!moves) {
+        console.log(`judges: engine server ${refused ? "refused (the day's budget spent)" : "didn't answer"} a re-check in ${this.r.code}: players' devices re-check`);
+        this.deviceCheck(t, at + SERVER_WAIT_MS);
+      }
       return this.afterJudging();
     }
     if (!moves) {
@@ -5589,7 +5741,8 @@ export class LobbyCore {
    * An audit's answer (the outside review of Dec 3, issue 2): the engine server's numbers score the job, as a verdict's do, and the
    * judges' agreed numbers JUDGES.soloBlame or more off them on any move (beyond the worst honest difference measured,
    * reports/judge-determinism.md) are a failed audit: a strike on each of the two, which goes on their accounts' fair-play record. No
-   * answer: the agreed numbers stand, their close calls re-checked as any agreed job's (not after a whole wait for the server already).
+   * answer: the agreed numbers stand, their close calls re-checked as any agreed job's (by the devices asked while the server was silent,
+   * if they were: judgeTick; not after a whole wait for the server already).
    * `rejected`: the container will never search it, so it fails closed now, never owed (the delta review 3 of #1194, M1). Refused for the
    * day's budget (checksSpent): replayed after the fact (verifyAfter, Dec 4).
    */
@@ -5607,10 +5760,10 @@ export class LobbyCore {
       else if (!spent || !this.verifyAfter("audit", t.job, pair, agreed, this.auditMoves(t, pair, agreed))) {
         this.unaudit(pair, spent ? SPENT : rejected ? "the engine server can't search their job" : "the engine server didn't answer an audit");
       }
-      if (waited) t.done = { board: agreed, how };
-      else this.settleBoard(t, agreed, how);
+      if (!waited && !t.check) this.settleBoard(t, agreed, how);
       return;
     }
+    t.check = undefined;
     const off = distanceFrom(verdict, agreed);
     const failed = off >= this.jcfg.soloBlame;
     console.log(`judges: audit of ${t.job.id} in ${this.r.code}: the agreed numbers ${off.toFixed(1)} points off the engine server's${failed ? ": failed" : ""}`);
@@ -5722,11 +5875,20 @@ export class LobbyCore {
     if (this.r.phase !== "scoring" || !tasks) return;
     const now = this.io.now();
     for (const t of Object.values(tasks)) {
+      const check = t.check;
+      if (check && check.found === undefined && now >= check.until) {
+        this.jr.stats.deepLate++;
+        check.found = null;
+        console.log(`judges: re-checks of ${t.job.id} in ${this.r.code} late (${check.waiting.join(", ")}): the quick numbers stand`);
+      } else if (check && !check.third && now >= check.thirdAt) this.weighCheck(t);
       if (t.server && now >= t.server.at + waitFor(t.server.kind, this.jcfg.refereeWaitMs)) {
         if (t.server.kind === "referee") this.fallback(t, "no second opinion in time");
         else this.serverScored(t.server.id, null);
         continue;
       }
+      // (Silent on a close call, or on an audit whose job has one: players' devices re-check it meanwhile, so the round never waits past
+      // the server's own time. Its answer still comes first if it comes.)
+      if (!t.check && this.besideAt(t) <= now) this.deviceCheck(t, t.server!.at + SERVER_WAIT_MS);
       if (t.awaitDeep && now >= t.awaitDeep.until) {
         this.jr.stats.deepLate++;
         this.deepFallback(t, `re-checks late (${t.awaitDeep.from.filter((j) => !t.deepReports?.[j]).join(", ")})`);
@@ -5743,6 +5905,12 @@ export class LobbyCore {
     this.afterJudging();
   }
 
+  /** When devices re-check a job's close calls beside a silent engine server: as late as leaves them their whole time. Never: Infinity. */
+  private besideAt(t: JudgeTask): number {
+    if (t.server?.kind !== "recheck" && t.server?.kind !== "audit") return Infinity;
+    return t.server.at + Math.max(0, SERVER_WAIT_MS - this.deviceCheckMs);
+  }
+
   /** The next judges' deadline, as the lobby's timer. Every open job has one, so the lobby's timer is never gone while a job is open. */
   private armJudgeTimer() {
     const now = this.io.now();
@@ -5750,6 +5918,8 @@ export class LobbyCore {
     for (const t of Object.values(this.r.judges?.tasks ?? {})) {
       if (t.server) times.push(t.server.at + waitFor(t.server.kind, this.jcfg.refereeWaitMs));
       if (t.awaitDeep) times.push(t.awaitDeep.until);
+      if (t.check && t.check.found === undefined) times.push(t.check.third ? t.check.until : Math.min(t.check.thirdAt, t.check.until));
+      if (!t.check && this.besideAt(t) < Infinity) times.push(this.besideAt(t));
       if (t.done || t.server) continue;
       const before = times.length;
       if (t.waitUntil !== undefined) times.push(t.waitUntil);
@@ -5769,7 +5939,8 @@ export class LobbyCore {
   private afterJudging() {
     const tasks = this.r.judges?.tasks;
     if (this.r.phase !== "scoring" || !tasks) return;
-    if (!Object.values(tasks).every((t) => t.done && !t.server && !t.awaitDeep)) return this.armJudgeTimer();
+    for (const t of Object.values(tasks)) this.closeCheck(t);
+    if (!Object.values(tasks).every((t) => t.done && !t.server && !t.awaitDeep && !t.check)) return this.armJudgeTimer();
     const round = this.r.round!;
     const boards: BoardScore[] = Object.values(tasks).map((t) => {
       const b = t.done!.board;

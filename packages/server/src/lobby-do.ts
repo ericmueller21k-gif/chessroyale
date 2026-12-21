@@ -44,6 +44,8 @@ const library = openings as unknown as Opening[];
  * groups together (a cold instance boots in that time; a deep re-check running there finishes first). Not urgent: never his queue.
  */
 const PHASE2_FAIR_MS = 60_000;
+/** The engine server silent this long on a host's close calls: the host is asked to re-check them itself meanwhile (hostRechecked). */
+const HOST_BESIDE_MS = 5_500;
 
 /**
  * One Durable Object per lobby. Holds the clock, the groups, the picks and the
@@ -237,8 +239,49 @@ export class Lobby extends DurableObject<Env> {
     }
   }
 
-  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */
-  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"]) {
+  /** A round of the host's scores out to the engine server's re-check, and the host's own re-check of them if it was asked for one meanwhile. */
+  private hostCheck: { key: string; asked: boolean; own: Extract<ClientMessage, { t: "scores" }>["boards"] | null } | null = null;
+
+  /**
+   * The host's scores with their close calls re-checked: on the engine server, or where it can't, by the host itself (before, they stood
+   * on its quick numbers). Refused for the day's budget: the host is asked for the round again, its own re-check included (null: these
+   * scores aren't used). Silent for HOST_BESIDE_MS: the host is asked meanwhile, and its answer is used only if the server never comes, so
+   * the round waits no longer than it did. Either way the host does its own re-checks from here while the server can't (hostRecheckFailed).
+   */
+  private async hostRechecked(msg: Extract<ClientMessage, { t: "scores" }>, host: string): Promise<Extract<ClientMessage, { t: "scores" }> | null> {
+    const check = (this.hostCheck = { key: msg.key, asked: false, own: null } as NonNullable<Lobby["hostCheck"]>);
+    const beside = setTimeout(() => {
+      const req = this.record?.scoreRequest;
+      if (req?.key !== msg.key) return;
+      check.asked = true;
+      const text = JSON.stringify({ t: "scoreRequest", key: req.key, jobs: req.jobs, now: Date.now() } satisfies ServerMessage);
+      for (const ws of this.socketsOf(host)) {
+        try {
+          ws.send(text);
+        } catch {
+          // Socket already closed.
+        }
+      }
+    }, HOST_BESIDE_MS);
+    let failed: "refused" | "silent" | null = null;
+    try {
+      const boards = await this.recheckOnServer(msg.boards, (refused) => void (failed = refused ? "refused" : "silent"));
+      if (!failed) return { ...msg, boards };
+    } finally {
+      clearTimeout(beside);
+      if (this.hostCheck === check) this.hostCheck = null;
+    }
+    if (!this.record) return null;
+    // (Asked again only when refused, at once: after a whole wait for a silent server, the numbers in hand score the round.)
+    const again = failed === "refused" && !check.own;
+    const core = this.core(this.record.code);
+    core.hostRecheckFailed(msg.key, failed === "refused", again);
+    await this.persist(core);
+    return again ? null : { ...msg, boards: check.own ?? msg.boards };
+  }
+
+  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't: `failed`). */
+  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"], failed: (refused: boolean) => void) {
     const jobs = this.record?.scoreRequest?.jobs ?? [];
     return Promise.all(
       boards.map(async (b) => {
@@ -250,7 +293,7 @@ export class Lobby extends DurableObject<Env> {
         const t = Date.now();
         // (Sawyer's Saw Swap: the host's look past the job's moves, as the runner will take it: on the final numbers, never sent.)
         const swapped = Object.fromEntries(Object.entries(b.swapped ?? {}).filter(([m, e]) => !!job.swap && Object.hasOwn(job.swap, m) && typeof e === "number" && Number.isFinite(e) && e >= 0 && e <= 1));
-        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped);
+        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped, failed);
         const changed = Object.keys(out.expectedAfter).filter((m) => out.expectedAfter[m] !== b.expectedAfter[m]);
         if (changed.length) console.log(`engine re-check: ${changed.length} moves in ${Date.now() - t} ms`);
         return { ...b, ...out };
@@ -861,9 +904,16 @@ export class Lobby extends DurableObject<Env> {
       }
     }
     // The host's scores: the engine server re-checks the close calls first (before the lobby is touched, so
-    // nothing changes under it while it waits), and its numbers are the ones used.
-    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
-      msg = { ...msg, boards: await this.recheckOnServer(msg.boards) };
+    // nothing changes under it while it waits), and its numbers are the ones used. (Not those of a host told to re-check them itself.)
+    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && this.record.scoreRequest.serverRecheck && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
+      // (Its second answer, asked for while the server is silent on the first: kept for hostRechecked.)
+      if (this.hostCheck?.key === msg.key) {
+        if (this.hostCheck.asked) this.hostCheck.own = msg.boards;
+        return;
+      }
+      const scored = await this.hostRechecked(msg, attached.playerId);
+      if (!scored) return;
+      msg = scored;
     }
     // Who's joining (their name, icon, chat packs, stored rating, any chat ban and what they wear), read before the lobby is touched, as above.
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;

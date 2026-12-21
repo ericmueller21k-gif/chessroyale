@@ -816,7 +816,7 @@ export type ClientMessage =
   | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true }
   /** Many judges: this device's answer to one scoring job. */
   | { t: "judged"; key: string; id: string; report: JudgeReport }
-  /** Many judges, deep checks: this device's re-check of the job's close calls (sent after its "judged"). */
+  /** Many judges: this device's re-check of the job's close calls (a job's `recheck`, sent after its "judged"; or its `again`, alone). */
   | { t: "judgedDeep"; key: string; id: string; deep: MoveScore[] }
   /** Boss battle, admins only (testing): bring the boss's ultimate as the next crowd turn begins. */
   | { t: "ultimate" }
@@ -999,7 +999,10 @@ export type ServerMessage = { now: number } & (
    * with `referee` is a second opinion after two judges disagreed (it doesn't hold up the round).
    */
   | { t: "judge"; key: string; jobs: JudgeJob[] }
-  /** `serverRecheck`: the engine server re-checks the close calls, so the host skips its own re-check. */
+  /**
+   * `serverRecheck`: the engine server re-checks the close calls, so the host skips its own re-check. Sent again without it for the same
+   * round when the server can't: the host scores the round again, its own re-check included.
+   */
   | { t: "scoreRequest"; key: string; jobs: ScoreJob[]; serverRecheck?: boolean }
   /**
    * To the host at the start of a round: every board, so it can search them while players think (and the boards after Sawyer's Saw
