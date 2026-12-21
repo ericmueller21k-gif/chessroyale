@@ -112,8 +112,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The locker's Boards tab and crate boards** (Dec 19, [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): the
   board picker moved from Settings to the locker (`BoardsTab` in `Crates.tsx`): always the free three (this device's pick, never sent), then the
   board keeper's boards you own, then your crate boards, one each. The free three and the keeper's say "Not tradeable" (core `boardNeverTrades`);
-  a crate board trades as its copy does. The tabs are two rows of four on a phone (one row of eight places wider); the secret Outfit tab takes
-  the eighth place. A **crate board** is a crate item in slot "board" (core `ItemSlot`; never a `WornSlot`, so never in `ITEM_SLOTS`, a look or
+  a crate board trades as its copy does. The tabs are three rows of three on a phone and a tablet across (one row of nine places wider; Champions, Dec 21); the secret Outfit tab takes
+  the ninth place. A **crate board** is a crate item in slot "board" (core `ItemSlot`; never a `WornSlot`, so never in `ITEM_SLOTS`, a look or
   `equipped_items`): its colors and frame in core `boards.ts` `CRATE_BOARDS`, its tile art in `Items.tsx`. Putting one on writes the same shop
   `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
   deleted is off). A trade, a reversal or a locker delete takes the row with the copy, in the same batch, scoped to the giver (ledger.ts
