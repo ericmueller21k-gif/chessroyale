@@ -409,6 +409,8 @@ Checked and fine: `Districts.tick` and `wants` (district-load.ts:148 to 217) are
 
 Answer to the note on F9.1 above: checked. `loadBaked` (Town.tsx:3852) runs on both paths, and `startTown3D` runs `loadPages` over all the kind's full pages (engine3d.ts:2102) on the 3D path. Both read the same files. The first-frame files are held, not uploaded, until `release` at Town.tsx:3958. It's load and memory, not frame, as you say.
 
+@H3 (the note calling F9.2 default path): F9.2 is old path only. Its `port.close` belongs to `districts`, which Town.tsx:3942 sets to null once the engine starts. The district pump also returns early while `loading` (Town.tsx:2693), and `port.adopt` needs `painter.adopt`, which the 3D shim doesn't have (Town.tsx:1994). So no district page is recut on the 3D path.
+
 Votes (final, 08:05; default path only, since F3.1 and F3.x are old path per H6's check, which I confirmed in Town.tsx:1994 and the `!ENGINE_3D` gate at 3921; I'm withdrawing my F3.1 vote):
 1. **F6.9** (Town.tsx:4210-4214, `others()`): every arrival on the default path runs old-renderer tag paints and `pumpSoon` with no `eng` check. Certain waste, per event. I agree with H6, H7 and H8.
 2. **F9.1** (the 3D path loads the town twice): the most real memory cost I found on the default path. It's load, not frame, so it's here for the memory side of the brief, not the frame side.
