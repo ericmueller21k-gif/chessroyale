@@ -6,7 +6,8 @@ import { createPortal } from "preact/compat";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
 import { championOn, withChampion } from "../characters/champions.ts";
 import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
-import { championName } from "../champion-on.ts";
+import { chromaLook } from "../characters/champion-chromas.ts";
+import { championChroma, championName } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
@@ -21,15 +22,24 @@ export function kingEffectStyle(): Record<string, string> {
   return { "--ks-bolt": look.bolt!, "--ks-glow": look.glow!, "--ks-beam": look.beam! };
 }
 
-/** Each frame of his drawn once per look (white or black armor). */
-const images = { w: new WeakMap<Frame, ImageData>(), b: new WeakMap<Frame, ImageData>() };
+/** His look for a side: another champion's chroma if one is on, else his own white or black. */
+function lookFor(side: "w" | "b", ch: Character): string | undefined {
+  const chroma = championChroma();
+  const look = chroma && chromaLook(chroma, side);
+  return look && ch.looks?.[look] ? look : side === "b" ? "black" : undefined;
+}
+/** Each frame of his drawn once per look (white or black armor, or a champion's chroma). */
+const images = new Map<string | undefined, WeakMap<Frame, ImageData>>();
 function frameImage(side: "w" | "b", frame: Frame, ch: Character = GOD_KING): ImageData {
-  let img = images[side].get(frame);
+  const look = lookFor(side, ch);
+  let made = images.get(look);
+  if (!made) images.set(look, (made = new WeakMap()));
+  let img = made.get(frame);
   if (!img) {
     // (No ground shadow under him, as under every boss: sprite.ts `Character.boss`.)
-    const r = renderFrame(ch, frame, { look: side === "b" ? "black" : undefined });
+    const r = renderFrame(ch, frame, { look });
     img = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
-    images[side].set(frame, img);
+    made.set(frame, img);
   }
   return img;
 }
@@ -97,6 +107,9 @@ export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls
           box.current?.setAttribute("data-anim", s.anim);
           if (c.id !== DEFAULT_CHAMPION) box.current?.setAttribute("data-champion", c.id);
           else box.current?.removeAttribute("data-champion");
+          const look = lookFor(side, c.ch);
+          if (look && look !== "black") box.current?.setAttribute("data-chroma", look);
+          else box.current?.removeAttribute("data-chroma");
         }
         return id;
       });
@@ -504,10 +517,10 @@ export function GodKingPortrait({ side, hurt = false }: { side: "w" | "b"; hurt?
   return <canvas ref={cv} class="gk-portrait" width={p.w} height={p.h} aria-hidden="true" />;
 }
 
-/** His portrait as an image address, made once per champion and armor color (the move list's rows). */
+/** His portrait as an image address, made once per champion, chroma and armor color (the move list's rows). */
 const portraitUrls: Record<string, string | null> = {};
 export function godKingPortraitUrl(side: "w" | "b"): string | null {
-  const key = `${championOn().id}:${side}`;
+  const key = `${championOn().id}:${championChroma() ?? ""}:${side}`;
   if (portraitUrls[key] !== undefined) return portraitUrls[key];
   let url: string | null = null;
   if (typeof document !== "undefined") {

@@ -1,5 +1,6 @@
+import { isChroma, type ChromaId } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId, type ChampionVoice } from "./characters/champion-voices.ts";
-import { CHAMPION_ASKED, testSwitchesAllowed } from "./test-switches.ts";
+import { CHAMPION_ASKED, CHROMA_ASKED, testSwitchesAllowed } from "./test-switches.ts";
 
 /**
  * Which champion this player sees in the God King's place (characters/champions.ts): a look on their own screen, nobody else's.
@@ -34,6 +35,30 @@ export function setChampion(id: ChampionId) {
     // Not important.
   }
 }
+
+/**
+ * His chroma (core `CHROMAS`; characters/champion-chromas.ts), a tester's choice kept and asked for (`?chroma=opal`) as the champion is.
+ * Null: his own look, which an id the game doesn't know gives too, and the God King always has.
+ */
+const CHROMA_KEY = "hunchess.test.chroma";
+const knownChroma = (id: string | null | undefined): ChromaId | null => (isChroma(id) ? id : null);
+let keptChroma = ((): ChromaId | null => {
+  try {
+    return knownChroma(globalThis.localStorage?.getItem(CHROMA_KEY));
+  } catch {
+    return null;
+  }
+})();
+export const championChroma = (): ChromaId | null => (championId() === DEFAULT_CHAMPION ? null : (knownChroma(CHROMA_ASKED) ?? keptChroma));
+export function setChampionChroma(id: ChromaId | null) {
+  keptChroma = knownChroma(id);
+  try {
+    localStorage.setItem(CHROMA_KEY, keptChroma ?? "");
+  } catch {
+    // Not important.
+  }
+}
+
 export function retireChampion(id: ChampionId) {
   failed.add(id);
 }

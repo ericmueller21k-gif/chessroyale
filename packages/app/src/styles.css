@@ -14606,6 +14606,10 @@ a.fd-row-link {
   color: var(--fd-gold-ink);
   font-weight: 800;
 }
+.fd-seg button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 /* Settings → Sound: the Move, Capture and Reveal sound pickers (each option a radio, with its own ▶). */
 .ps-picker {
   display: flex;
