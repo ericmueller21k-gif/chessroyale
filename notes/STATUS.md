@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:32Z Dec 22
+- claude/dungeon-easier: PR opened (full-e2e) at db9d7f89; stills checked; its reviewer is the session "Delta review: the dungeon's save". #1610 edits settings.ts and
+  dungeon-save.test.ts too: whichever merges second takes a small merge.
+
 ## 00:28Z Dec 22
 - claude/town-items-move: draft PR opened, clips checked and sent to Eric. **Don't merge before its helper reports the busy town's frame rate** (main against branch); if it
   drops, it doesn't ship. The Gift-Wrap Tube's confetti is left out (it needs a second loop per item).
