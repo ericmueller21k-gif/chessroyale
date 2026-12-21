@@ -306,10 +306,11 @@ Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-b
   switched on, they count down), lives, presents.
 - `packages/app/test/dungeon-save.test.ts`: which copy is taken as you come in (`weigh`), the run sent without its fight, every field of a run
   coming back from the server's check as it was sent (a copy kept before the newer fields or the last stretch still loads), the checkpoints'
-  sender (nothing before it's opened, one at a time, the latest winning, leaving at once), the record (whose run, stamps rising across loads,
+  sender (nothing before it's opened, one at a time, the latest winning, leaving at once, a stalled checkpoint given up), the record (whose run, stamps rising across loads,
   kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2). `e2e/dungeon-save.spec.ts`:
   up as you leave (a move sends nothing, an unchanged run isn't sent again), picked up on a device with none, a guest's never sent, a copy
-  that opens the last stretch built again on a new canvas, the tokens waiting for the server, and another account's run never shown.
+  that opens the last stretch built again on a new canvas, the tokens waiting for the server, a fight's result settled once after a reload
+  under the cover, and another account's run never shown.
 - `packages/server/test/dungeon.test.ts`: every field's check (the newer ones optional), unknown fields dropped, the size cap, a save only over the copy it grew from,
   `savedAt` kept as sent, each account and maze its own, guests refused (the gate and the route), the saves' rate limit, the download and Delete account. `account-data.test.ts` pins the table.
 - `e2e/dungeon-tokens.spec.ts` (phone and computer): the roll from `?seed=6` (the rook lit, then the knight after a move; only the pawn
