@@ -33,15 +33,17 @@ export interface ServerCopy {
  * What this device keeps beside its run of a maze. `user`: the account that played it (null: none was known). `t`: its stamp, when it
  * last changed here (or the server's copy's, taken). `base`: the server's copy this device last agreed on (taken, saved, or found to be
  * its own as it came in; null: none). `sent`: the stamps it sent since then with no answer yet, any of which the server may now hold.
+ * `took`: the last copy of another device's taken here (absent: none), which every run played here since grew from.
  */
 export interface Kept {
   user: string | null;
   t: number;
   base: number | null;
   sent: number[];
+  took?: number;
 }
 /** The sends kept unanswered, at most: with `base`, under the server's cap on a save's `base` (server dungeon.ts `DUNGEON_LIMITS.base`). */
-export const SENT_KEPT = 4;
+export const SENT_KEPT = DUNGEON_TOKENS.saveSentKept;
 
 /**
  * The server's answer as you come in, against this device's run (`mine`: there is one, and it's yours: `yours`). "take" the server's
@@ -157,7 +159,7 @@ export function readKept(p: Place): Kept | null {
   try {
     const raw = localStorage.getItem(keptKey(p));
     const k = raw ? (JSON.parse(raw) as Partial<Kept> | null) : null;
-    return k && (k.user === null || typeof k.user === "string") && stampOf(k.t) && (k.base === null || stampOf(k.base)) && Array.isArray(k.sent) && k.sent.every(stampOf) ? (k as Kept) : null;
+    return k && (k.user === null || typeof k.user === "string") && stampOf(k.t) && (k.base === null || stampOf(k.base)) && Array.isArray(k.sent) && k.sent.every(stampOf) && (k.took === undefined || stampOf(k.took)) ? (k as Kept) : null;
   } catch {
     return null;
   }
@@ -208,9 +210,8 @@ function freshStamp(floor: number): number {
  */
 export function stampDevice(p: Place, me: string | null): number {
   const k = readKept(p);
-  const mine = k && k.user === me ? k : null;
   const t = freshStamp(Math.max(k?.t ?? 0, lastStamp));
-  writeKept(p, { user: me, t, base: mine?.base ?? null, sent: mine?.sent ?? [] });
+  writeKept(p, k && k.user === me ? { ...k, t } : { user: me, t, base: null, sent: [] });
   return t;
 }
 
@@ -242,23 +243,25 @@ export function dungeonSave(p: Place, me: string | null) {
   /** The copies a record names: the one agreed on and the sends since, which its run grew from. */
   const named = (k: Kept) => [...new Set([...(k.base === null ? [] : [k.base]), ...k.sent])];
   /**
-   * The stamps this visit's run grew from: the device's run as the maze opened (its own stamp too: the last visit may still be sending it)
-   * and this visit's sends and the copies they named, or only the server's copy once it's taken. A visit's sender lives on after it (a
-   * leave queued behind a checkpoint), so the device's record may be a later visit's by the time it sends. Once you've `left` and the
-   * record names a copy that isn't one of these, this visit's run is an older one, and it sends nothing. Sent anyway, it would name that
-   * copy as its base and replace another device's newer run (#1599's review). The visit you're in sends whatever the record names: another
-   * tab, or an older visit's leave landing late, may have saved from this device meanwhile (its second review).
+   * This visit's run, as the device's record names it: its stamp (`own`) and the last copy taken that it grew from (`from`). The record is
+   * the device's, and another visit writes it too: another tab, or this tab's next visit while a leave of this one still waits. So a stamp
+   * that isn't `own` is another visit's run, which this one never sends as its own (`mineNow`). And once another visit has taken another
+   * device's copy, this one's run is older than it, and is neither sent nor written on the device (`follows`): it would name that copy as
+   * its base and replace it (#1599's follow-ups). Another tab's own play stops nothing: the tab played last wins.
    */
   const was = readKept(p);
-  let grew = new Set<number>(was && was.user === me ? [was.t, ...named(was)] : []);
-  let left = false;
-  const follows = (k: Kept | null): k is Kept => !!k && k.user === me && (!left || named(k).every((t) => grew.has(t)));
+  let own = was?.user === me ? was.t : null;
+  let from = was?.user === me ? was.took : undefined;
+  const follows = (k: Kept | null): k is Kept => !!k && k.user === me && k.took === from;
+  const mineNow = (run: Run): Stamped | null => (!stale && readKept(p)?.t === own && follows(readKept(p)) ? stamped(p, me, run) : null);
   const points = new Checkpoints(async (s, leaving, hidden) => {
     const k = readKept(p);
     if (!ours() || !follows(k)) return false;
-    // (This one joins them, as it may land without an answer.)
     const base = named(k);
-    for (const t of [...base, s.savedAt]) grew.add(t);
+    // (A later run of this device's went up meanwhile, another tab's say: the server's stamps only rise, so this one would be refused, and
+    // nothing more would go this visit.)
+    if (base.some((t) => t > s.savedAt)) return false;
+    // (This one joins them, as it may land without an answer.)
     writeKept(p, { ...k, sent: [...k.sent.filter((x) => x !== s.savedAt), s.savedAt].slice(-SENT_KEPT) });
     const res = await fetch(PATH, {
       method: "POST",
@@ -274,12 +277,15 @@ export function dungeonSave(p: Place, me: string | null) {
     const b = (await res.json()) as { saved?: unknown; savedAt?: unknown };
     const now = readKept(p);
     if (b.saved !== true) {
+      const held = b.savedAt;
+      const ofOurs = follows(now) && typeof held === "number";
+      // (A later save of this device's own, another tab's, landed first: nobody else's copy is there, so this visit's next save goes over it.)
+      if (ofOurs && held !== s.savedAt && named(now).includes(held)) return false;
       stale = true;
-      // (Refused, and the server holds a copy named as one of this device's: another device's, stamped alike. This device's run is named
+      // (Refused, and the server holds a copy named as this device's run: another device's, stamped alike. This device's run is named
       // again, so its next visit takes that copy rather than keep it as its own: nit 2. Not once the record is a
       // later visit's, which took that copy: named again, it would go up over it with nothing changed.)
-      const held = b.savedAt;
-      if (follows(now) && typeof held === "number" && (now.t === held || now.sent.includes(held)))
+      if (ofOurs && (now.t === held || now.sent.includes(held)))
         writeKept(p, { ...now, t: now.t === held ? freshStamp(Math.max(now.t, lastStamp)) : now.t, sent: now.sent.filter((x) => x !== held) });
       return false;
     }
@@ -290,16 +296,26 @@ export function dungeonSave(p: Place, me: string | null) {
   return {
     /** Whether the server is asked as you come in (an account it keeps runs for): the maze waits for its answer only then. */
     asks: ours(),
+    /**
+     * The run changed (a move, a result, a new run): written on this device and stamped as yours. False: another tab has taken another
+     * device's copy since, so nothing is written and this visit saves nothing more (`from`).
+     */
+    changed(run: Run): boolean {
+      const k = readKept(p);
+      if (k?.user !== me) from = undefined;
+      else if (!follows(k)) return false;
+      saveRun(p, run);
+      own = stampDevice(p, me);
+      return true;
+    },
     checkpoint: (run: Run) => {
-      const s = !stale ? stamped(p, me, run) : null;
+      const s = mineNow(run);
       if (s) points.save(s);
     },
     /** `hidden`: the page was only hidden, and may be shown again (`Checkpoints`). */
     leave: (run: Run, hidden = false) => {
-      const s = !stale ? stamped(p, me, run) : null;
+      const s = mineNow(run);
       if (s) points.leave(s, hidden);
-      // (After it: a leave that goes at once is this visit's own, and one that has to wait is held to `grew`.)
-      if (!hidden) left = true;
     },
     /** The server's copy, or null (a guest, offline, an error). */
     async fetch(): Promise<ServerCopy | null> {
@@ -330,8 +346,8 @@ export function dungeonSave(p: Place, me: string | null) {
     },
     /** The server's copy taken (its stamp): it's this device's run now, and yours. */
     took(savedAt: number) {
-      grew = new Set([savedAt]);
-      writeKept(p, { user: me, t: savedAt, base: savedAt, sent: [] });
+      own = from = savedAt;
+      writeKept(p, { user: me, t: savedAt, base: savedAt, sent: [], took: savedAt });
       if (ours()) points.open();
     },
     /**

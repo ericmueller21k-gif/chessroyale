@@ -14,8 +14,8 @@ import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, bossIn, byWall, groupName, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, clearRun, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
-import { dungeonSave, playerId, stampDevice, yours } from "./server-save.ts";
+import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
+import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
 import { MINION_SHEETS, type Scene, type TokenWorld } from "./world.ts";
@@ -192,8 +192,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const played = useRef(false);
   const setRun = (r: Run) => {
     runRef.current = r;
-    saveRun(P, r);
-    stampDevice(P, me);
+    // (Not written once another tab has picked up a run saved on another device: this tab's is older, and the line says so.)
+    if (!sync.current!.changed(r)) setElsewhere(true);
     played.current = true;
     setRunState(r);
   };
@@ -469,7 +469,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       setStage(r.done ? "done" : "idle");
       setNote("We picked up your saved run.");
     });
-    const leave = () => save.leave(runRef.current);
+    // (A page the browser may show again (`persisted`, for Back) is only hidden too.)
+    const leave = (e?: PageTransitionEvent) => save.leave(runRef.current, !!e?.persisted);
     // (A phone put in the background and closed later by the system often fires neither `pagehide` nor this screen's closing.)
     // (You may come back to it and play on, so that one is given up as a checkpoint is, and can't hold back the rest of the visit.)
     const hidden = () => document.visibilityState === "hidden" && save.leave(runRef.current, true);
@@ -946,7 +947,6 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     asked.current = false;
     setWon(null);
     anim.current = null;
-    clearRun(P);
     const r = newRun(P, testSeed());
     setRun(r);
     checkpoint();

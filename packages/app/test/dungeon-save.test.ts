@@ -392,15 +392,14 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
    * the run follows it as the screen's `follow` does. `page`: the sender's module as a page has it (another device's: its own).
    */
   async function visit(played?: Run, wall?: boolean, page: typeof thisPage = thisPage) {
-    const { dungeonSave, stampDevice, yours } = page;
+    const { dungeonSave, yours } = page;
     const me = who.id;
     const mine = yours(P, me);
     const save = dungeonSave(P, me);
     let run = mine ? loadRun(P) : newRun(P);
     const move = (r: Run) => {
       run = r;
-      saveRun(P, r);
-      stampDevice(P, me);
+      return save.changed(r);
     };
     if (wall !== undefined && wallAs(run, wall) !== run) {
       run = wallAs(run, wall);
@@ -991,8 +990,7 @@ describe("any order of play over a bad network (#1599's second review)", () => {
         moves.push(`p${i}`);
         v.run = { ...v.run, beaten: [...v.run.beaten, `p${i}`] };
         v.played = true;
-        saveRun(P, v.run);
-        page.stampDevice(P, me);
+        v.save.changed(v.run);
         if (random() < 0.6) v.save.checkpoint(v.run);
       } else if (what < 0.3) v.save.leave(v.run, true);
       else if (what < 0.45) {
