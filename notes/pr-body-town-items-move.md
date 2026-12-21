@@ -20,3 +20,7 @@ Title: Chess Town: the crown's flames, the parrot and the Tommy Gun play in town
   gun in two colors. Its name says so; budgets and every other check unchanged.
 - New `packages/app/test/town-item-frames.test.ts`: each item's frames sit inside its loop, and its CSS animations fit that loop a whole number of times.
 - No check removed. No guard of `docs/rules/eric.md` changed. Clips: branch `stills/town-items-move`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRumSSWACBS2kap7TP5

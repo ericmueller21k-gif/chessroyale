@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:28Z Dec 22
+- claude/town-items-move: draft PR opened, clips checked and sent to Eric. **Don't merge before its helper reports the busy town's frame rate** (main against branch); if it
+  drops, it doesn't ship. The Gift-Wrap Tube's confetti is left out (it needs a second loop per item).
+
 ## 00:25Z Dec 22
 - **Layout watch (Eric, Dec 21): running, several days, one helper at a time in shifts.** Brief layout-watch.md; its file is `layout/AUDIT.md` on branch claude/layout-audit.
   When a shift reports: check its sheets, batch the fixes to a helper, start the next shift (a fresh session, the same brief, "shift N").
