@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:24Z Dec 22
+- Reina (claude/champion-reina d4e70da6): lines and effects read, very good; the PR waits for her effects seen on a real board, line-fit, @perf and every mode's sheets, in one push.
+
 ## 01:20Z Dec 22
 - Storm Wizard 2 (claude/storm-wizard-2 cf029044): art, sounds and animations checked and with Eric. Held for one push: his lines made American ("shall", "Do be careful"...),
   the teaching lines as clear as the God King's, his own board effects and `cant`, size sheets, @perf.
