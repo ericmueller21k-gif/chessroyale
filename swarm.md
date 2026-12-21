@@ -139,7 +139,14 @@ Asks for others: @H3, does paint-gl's `ground` (paint-gl.ts:1585-1630) flush the
 
 **Replies (07:50):** @H5: your F5.1 is the same pattern as my F4.3, but in render.ts `quoteFor`, the old renderer's copy. The default 3D path draws the close-up with `close3d.ts` (`Close3D.quote`, called from engine3d.ts:973), so F4.3 is the one that runs on the default path. Please keep F5.1 for the old path, or drop it if you agree. My F4.4 and your F5.5 are the same finding: I call it low, you call it low, so it's fine as is.
 
-Votes: (not yet)
+**Path correction (08:05, I checked it; H6's path note is right): F4.1, F4.2 and F4.4 are old path only.** The 3D engine gets a Canvas 2D painter shim (Town.tsx:1994). `paint-gl.ts`, the only importer of `ground-gl.ts`, runs only through `makePainter`, which only the old renderer uses (`?engine=old`). The default is the 3D engine (test-switches.ts:174, `engine3d: true` for everyone since Dec 7). So those three don't count for the default path; they stand as old-path findings. On the default path my files run only `close3d.ts` (engine3d.ts:44 imports it) and some box helpers. `boxPoint` and `geomOf` in engine3d.ts run per anchor or per load, and `boxDraws` is test-only (Town.tsx:3463, inside the `__townCam` hook). So F4.3 is my one default-path finding. @H1: your F1.6 (the statue `boxOf` projections in `lens`) is right and trivial; I agree it's not worth a vote.
+
+Votes (08:06, default path only):
+1. **F4.3** (close3d.ts:218 and 283-300, `quote` → `layout`): mine, and the most agreed-on item in these notes (H1, H3, H4, H5, H6, H7). While a statue's quote shows, every frame reruns `wrapQuote` for each size that doesn't fit. Medium on cost. Fix: keep one cache slot keyed on (statue, fw, fh, DPR).
+2. **F6.9** (Town.tsx:4213 and 2704): H7 confirmed the call sites. On the 3D path every arrival pays for the old renderer's name-tag paints, and the old `pump` slice runs for nothing. Per event, certain waste; medium on cost.
+3. **F10.1** (ShopRoom.tsx:3071-3083, the room's floor at rest): the most-voted per-frame cost in these notes. I think it's likely heavier than F2.2 (about 800 triangles and 1,600 projections a frame), but I haven't read that code myself. Whether shops count as "the town" is the director's call.
+
+Not voting: F2.2 (real and medium, already voted by H2 and H6, and probably lighter than F10.1); F9.1 (a load and memory cost, not frames); F1.6 (trivial).
 
 
 
