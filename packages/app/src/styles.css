@@ -5817,7 +5817,7 @@ button.history-label {
 /* In the dock while he commands: a golden glow behind him, pulsing with his raised sword. */
 .gk-unit.acting .gk-unit-btn {
   background:
-    radial-gradient(ellipse at 50% 92%, rgba(0, 0, 0, 0.18) 0 28%, transparent 30%),
+    var(--gk-ground),
     radial-gradient(circle at 50% 45%, rgba(255, 224, 120, 0.5), transparent 68%);
   animation: gk-acting 600ms ease-in-out infinite alternate;
 }
@@ -6349,10 +6349,15 @@ body:has(.gk-command) > .dk-plus {
   padding: 0;
   border: none;
   border-radius: 14px;
-  background: radial-gradient(ellipse at 50% 92%, rgba(0, 0, 0, 0.18) 0 28%, transparent 30%);
+  --gk-ground: radial-gradient(ellipse at 50% 92%, rgba(0, 0, 0, 0.18) 0 28%, transparent 30%);
+  background: var(--gk-ground);
   cursor: default;
   display: grid;
   place-items: end center;
+}
+/* (Another champion's shadow lies flat at his feet: the King's robes hide his, a dome that showed between the Ninja's legs, Dec 21.) */
+.gk-unit-btn:has([data-champion]) {
+  --gk-ground: radial-gradient(42% 6% at 50% 94%, rgba(0, 0, 0, 0.18) 0 92%, transparent);
 }
 /* (Ready to be tapped: no glow or ring round him any more, Eric, Oct 25: "not this white container that appears around him".
    His own idle motion and his words say it.) */
