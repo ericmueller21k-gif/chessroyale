@@ -1,6 +1,6 @@
 # Brief: the Holiday Dungeon, a second extra life and four presents moved (Dec 21)
 
-Fresh helper, after #1602 has merged (same files). Opus, effort high. Lane: targeted. New branch:
+Fresh helper, after #1602 has merged (same files). Opus, effort high. Lane: targeted, with `full-e2e` for part 4. New branch:
 `git fetch origin main && git checkout -B claude/dungeon-easier origin/main`. Read `notes/briefs/rules-common.md`, docs/areas/dungeon-tokens.md,
 reports/dungeon-balance.md, packages/app/src/dungeon-tokens/maze.ts, state.ts. First `node scripts/impact.mjs <files>`.
 
@@ -16,6 +16,10 @@ Do:
    with a moved present (opened stays opened; none can be opened twice for more), and the maze's own tests.
 3. **Re-run the sim** (`npm run sim:dungeon`, 2 minutes) and give the new numbers for a 1200 player: careful, typical, careless, the cap.
    Tokens stay unlimited on main: don't switch the limits on.
+4. **From #1602's review** (`notes/delta-review-dungeon-save-followups.md` on claude/director-notes, read it first): Should 1 (one phone can lose
+   its play when the wall of ice changes the run between two sends of one stamp; the fix is written there), Nit 1 (a second tab writing an older
+   run over the device's), Nit 2 (a refused move must not walk into a fight) and Nit 4 (the random-order test sees both). A failing test first
+   for each. Nit 3 needs nothing. This touches saves, so the PR gets `full-e2e` and a short delta review.
 Stills: the tray and the fight line at every key size; the map before and after, to `stills/dungeon-easier`.
 Prove: typecheck, the dungeon's unit tests, the touched e2e, `impact.mjs --diff`. A five-line decision note. PR body to
-notes/pr-body-dungeon-easier.md; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with send_message. About an hour.
+notes/pr-body-dungeon-easier.md; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with send_message. About an hour and a half.

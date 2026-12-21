@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 22:50Z Dec 21 (real clock; the entries below run up to 40 min ahead)
+- #1602 REVIEWED: 0 Blockers, 1 Should (on main already), 4 Nits; nothing holds the merge. Merge on green with 0 flaky (e2e running). Should 1 and
+  Nits 1, 2, 4 go into dungeon-easier.md. Reviewer archived.
+- NEXT: start the Baboon (champions-3.md, claude-opus-5-6, high) once the Ninja helper's last measurement is in (two Opus at once).
+
 ## 23:25Z Dec 21
 - ERIC: chromas' two colors = primary / secondary, tap to swap, not tied to the side. Sent to the chromas helper; in every champion brief.
 - Ninja lines: 164 of 165 fit; "everywhere," spills at 900x700. Fix fcf2dd8f sits on the re-created branch claude/champion-ninja (NO PR; main untouched).
