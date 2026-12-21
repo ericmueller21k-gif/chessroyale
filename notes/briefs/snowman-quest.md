@@ -49,3 +49,8 @@ play).
 
 **Report** with send_message to session_id "@parent": what you built, the design calls, the checks run, anything unsure, and the PR
 body (what changed, player-visible, checks changed old -> new, lane).
+
+**Added by Eric, Dec 21 (sent to the helper):** "You have to beat the snowman in 3 minutes, it's a timer that never stops running, there
+are no turn timers ... after 3 min he freezes all your pieces left at once in a blizzard and says an epic line about frozen forever or
+something, then they all crack and shatter and you lose". One 3-minute match clock, never paused, no turn timers; win inside it or the
+blizzard freezes and shatters your pieces and you lose; the server's clock decides.
