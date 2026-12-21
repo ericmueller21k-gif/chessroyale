@@ -3,12 +3,13 @@
  * King is everyone's; another takes his place as a look only: his powers, timings, sizes and places stay the God King's.
  *
  * To add one: draw him in a file of his own (storm-wizard.ts is the pattern: `likeKing` gives each frame the King's time and cue, the
- * file draws the pose), with his ten chromas in its `looks` (champion-chromas.ts), then a row here, a row in champion-voices.ts (his name;
+ * file draws the pose), with his chromas in its `looks` (champion-chromas.ts), then a row here, a row in champion-voices.ts (his name;
  * his lines and sounds, or null for the King's) and his files in e2e/areas.json ("the God King"). The build stops on a missing row, and
- * test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes, and all ten chromas.
+ * test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes, and every chroma.
  */
 import { championChroma, championColors, championId, retireChampion } from "../champion-on.ts";
 import { chromaLook } from "./champion-chromas.ts";
+import { KING_FX, type ChampionFx, type FxAt } from "./champion-fx.tsx";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
 import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
@@ -17,12 +18,18 @@ import type { Anim, Character } from "./sprite.ts";
 
 export interface Champion {
   id: ChampionId;
-  /** His drawing, on the God King's frame (its size, its box and its foot point), with a `black` look: another champion's own secondary colors, the King's armor for Black. */
+  /**
+   * His drawing, on the God King's frame (its size, its box and its foot point; its animations, and if he likes one more, `cant`, played once
+   * in the 400 ms of the shake when he's tapped with no charges left), with a `black` look: another champion's own secondary
+   * colors, the King's armor for Black.
+   */
   ch: Character;
   /** Where his bolts leave from, from the top left of his square, in squares: pointing (Play move) and raised (Strike). */
   tip: { point: readonly [number, number]; raised: readonly [number, number] };
   /** What his banners' portrait shows, in frame pixels: the God King's portrait's size. */
   portrait: { x: number; y: number; w: number; h: number };
+  /** His own effects on the board (champion-fx.tsx); one left out is the God King's. */
+  fx?: Partial<ChampionFx>;
 }
 
 export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
@@ -73,3 +80,19 @@ export function withChampion<T>(draw: (c: Champion) => T): T {
     return draw(CHAMPIONS[DEFAULT_CHAMPION]);
   }
 }
+
+const colorsOf = new Map<string, Readonly<Record<string, string>>>();
+/** The palette he's drawn in now, his look's colors in it. */
+function championPalette(side: "w" | "b", { id, ch }: Champion): Readonly<Record<string, string>> {
+  const look = championLook(side, ch) ?? "";
+  const key = `${id}:${look}`;
+  let colors = colorsOf.get(key);
+  if (!colors) colorsOf.set(key, (colors = { ...ch.palette, ...ch.looks?.[look] }));
+  return colors;
+}
+/** One of his effects at a moment (KingCommand), or the God King's if he has none of his own or it throws. */
+export const championFx = <K extends keyof ChampionFx>(what: K, side: "w" | "b", a: Omit<Parameters<ChampionFx[K]>[0], "colors">) =>
+  withChampion((c) => ((c.fx?.[what] ?? KING_FX[what]) as (a: FxAt) => ReturnType<ChampionFx[K]>)({ ...a, colors: championPalette(side, c) } as FxAt));
+
+/** Whether he has an animation of his own for a tap with no charges left (`cant`). */
+export const championCant = (): boolean => withChampion((c) => !!c.ch.anims.cant);
