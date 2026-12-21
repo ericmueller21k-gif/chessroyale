@@ -165,30 +165,15 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
   reviews what comes back and merges.
 - **How the director runs a delegate:** it can run the delegate itself as a sub-agent in its own window (the Agent
   tool, with the agent's name), which is simplest for Eric. Or Eric can open a window for a delegate and paste a brief.
-- **The model goes by complexity, not length (Eric, Nov 9; replaces Oct 7's "same model, always"):** Opus for anything
-  that touches logic, code paths, rules, the engine, the server or stored data, and for drawings, rendering and
-  animation (Haiku hasn't done well at those), usually at a higher effort. Haiku for UI, copy or docs jobs that can be
-  handed plain, step-by-step directions, however long the job. The director decides per job; never Sonnet.
-- **Effort per task (Eric, Oct 11):** besides the model, the *effort* is chosen per task so the weekly usage
-  goes further. Before starting a helper, the director weighs the task and sets the Agent tool's `effort` to `medium`,
-  `high` or `xhigh`: never lower than `medium`, never higher than `xhigh`, and when torn between two, the higher one.
-  Say which and why in one line of the brief.
-  - `xhigh`: rules, scoring, the engine and judge, boss brains and their calibration, odds, coins and wallets, the
-    server, protocol, accounts, stored data and migrations, security, online sync; anything where a bug could break a
-    match or lose a player's data.
-  - `high`: new features or screens with logic or stored settings; animation and timing work; research that needs
-    judgment (licenses, design); docs that must match the code exactly (the FAQ); crate item art Eric reviews.
-  - `medium`: CSS, layout and stacking tweaks; text and copy; docs-only updates; small investigations; one obvious bug
-    with a clear fix and a test.
-  - **Haiku helpers run at `xhigh` by default (Eric, Dec 13: "we can probably just run it on extra... it's not going to cost
-    so much more for extra if you think it'll actually do a better job").** The list above sets Opus helpers' effort; a Haiku
-    job costs little at any effort, so it gets the effort that does it best: `xhigh` unless the director has a reason for less.
+- **Every helper runs on Opus at `high` (Eric, Dec 21: "Moving forward all work goes on 5.6 high too").** One model and one effort for
+  every job, whatever it touches. It replaces choosing the model by complexity (Nov 9), the effort by task (Oct 11) and Haiku at `xhigh`
+  (Dec 13). `docs/decisions/2026-12-21-opus-high.md`.
 - **Working lean (Eric, Oct 17):** most of a helper's usage is re-reading its own history at every step (measured Oct
   17: the costliest helpers re-read 300 to 500 million tokens each and wrote 7 to 40 thousand), so steps times
   history is what to keep down. Checks are sized to the risk, not maxed out (Eric, Oct 18: "the testing is getting
   out of hand"; "I should be able to tell you to add a boss and it should take an hour of a few agents running in
   parallel to finish and push"): each change gets exactly what its lane and the helper testing budget under "Test
-  lanes" ask for, no more and no less, at the effort its task calls for. A trial: see "Test lanes".
+  lanes" ask for, no more and no less. A trial: see "Test lanes".
   - **The impact map (Dec 6):** before starting, run `node scripts/impact.mjs <the files you plan to change>`, and before
     pushing, `node scripts/impact.mjs --diff` (a fix round: `--since`, what changed since your last push): in about 5 s it names
     the area pages to read, the code that reads what you changed and its look-alike siblings, the tests to run (★, at most 10)
@@ -199,8 +184,8 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
     `notes/tools/`, briefs in `notes/briefs/`. Update and push them after every change. Helpers push work in progress
     at each real step. (The repo is public by Eric's choice, Nov 1; revisit before launch. Never a secret value.)
   - **How many Opus helpers at once (Eric, Nov 9; first set in October after a night of about ten helpers at once used
-    about 30% of a week's usage):** one if its job is `xhigh`; up to two if both are `medium` or `high`. Haiku helpers
-    for simple jobs may run beside them. Background scripts (CI and deploy watchers) don't count. Nov 1: the rule was
+    about 30% of a week's usage):** up to two, now that every job runs at `high` (Dec 21). Background
+    scripts (CI and deploy watchers) don't count. Nov 1: the rule was
     lost after a restart and four Opus helpers ran at once; this line is here so it survives restarts.
   - A review round, a fix round after a merge, or a new job goes to a fresh helper with a one-page handoff (the PR, the
     findings, the files), never to a resumed one carrying hundreds of thousands of tokens (Nov 1 audit: seven of the ten
@@ -217,7 +202,7 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
     attempt. Small checks go together in one command.
   - After each batch of work the director runs `python3 .claude/tools/helper-usage.py <its task folder>` (one line per
     helper: steps, peak history, re-read, hours, waits, big outputs, images). Only when a helper stands out or a new
-    waste pattern shows, it starts an audit helper (Opus, `medium`, read-only) on those helpers. The audit only
+    waste pattern shows, it starts an audit helper (Opus, `high`, read-only) on those helpers. The audit only
     proposes: the director weighs each proposal, and Eric approves any that touch a quality gate (tests, reviews, CI,
     effort) or this file. Two audits in a row that change nothing retire it. `docs/decisions/2026-10-17-working-lean.md`;
     the Nov 1 audit and what came of it: `docs/decisions/2026-11-01-usage-audit.md`.
