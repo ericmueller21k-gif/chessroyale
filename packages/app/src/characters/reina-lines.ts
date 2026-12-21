@@ -32,7 +32,7 @@ export const REINA_LINES: ChampionLines = {
     "One square at a time. That's how I got here.",
     "Every pawn here could be a queen. Let's prove it.",
   ],
-  idle: ["I'm here whenever you need me.", "My wand is getting bored.", "Trust your eyes.", "Take your time. I'll fix my crown.", "I know this one. I was a pawn in it once…"],
+  idle: ["Say when you need me.", "My wand is getting bored.", "Trust your eyes.", "Take your time. I'll fix my crown.", "I know this one. I was a pawn in it once…"],
   nudge: ["Want some magic? Tap me.", "I'm right here next to you.", "Just ask, and I'll light it up."],
   queenDanger: ["They're after your queen!", "Save the queen!", "Look at your queen. She needs you!", "Your queen is in trouble. Move her or cover her, quick!"],
   inCheck: ["Your king's in check! Help him out.", "Check! Cover the king.", "Careful, they're aiming at your king!"],
