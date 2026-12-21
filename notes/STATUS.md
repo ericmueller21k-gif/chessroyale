@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 06:20Z Dec 21
+- Balance helper done + archived: #1589 (claude/maze-balance-rerun; PR body moved out of docs/ by director, d3b995e0c). 0% causes: Santa now a fight (reach = meeting him), minimap reveal 4->1 left bots blind, Snowman wall not in pathing. 1200 at switch-on start: careful 52 / typical 47 / careless 1%. Fights cap 1200 at 50% (Holly 1200, pair 900, one life). Holly 900 + 2nd extra life -> 89% cap. ASKED ERIC: Holly 900 and/or 2nd life; deep presents. Settings unchanged; limits still off on main.
+- Bloat sweep auditor session_01JuCWRrgr3BFpFs7vq9zY5p (Opus medium, read-only).
+- Next Opus xhigh after the auditor: queue 3, Santa as a playable boss.
+- Main 3cbe17d run watcher bvq2zj92o.
+
 ## 05:50Z Dec 21
 - MERGED #1588 ranked-1v1 flakes (3cbe17d9f; own run 300/0/0). Main watchers: bwnwytrb0 (779f755), biewx5ave (3cbe17d).
 - Bloat sweep fired (Mon). Queued: the auditor (Opus medium, brief-pipeline-audit.md) starts when the balance helper (xhigh) reports.
