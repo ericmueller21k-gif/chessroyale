@@ -848,9 +848,10 @@ export async function asAdmin(page: Page) {
       // The page is gone: nothing to answer.
     }
   });
-  // (Settings' Testing reads the test ladder's switch from the server, which answers an admin only the app knows of "Not found", as every
-  // admin route: read as off, as a new admin's, so the browser logs no failed load. A real admin's answer goes through: asServerAdmin.)
-  await page.route("**/api/admin/test-ladder", async (route) => {
+  // (Settings' Testing reads the test ladder's switch and Santa's (Dec 21) from the server, which answers an admin only the app knows of "Not
+  // found", as every admin route: read as off, as a new admin's, so the browser logs no failed load. A real admin's answer goes through:
+  // asServerAdmin.)
+  await page.route(/\/api\/admin\/(test-ladder|santa-unlock)$/, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     try {
       const res = await route.fetch();
