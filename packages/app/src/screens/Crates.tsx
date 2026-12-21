@@ -1,3 +1,4 @@
+import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { memo } from "preact/compat";
@@ -1784,6 +1785,24 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
 
 // ---------------- Locker ----------------
 
+/** The locker while your account loads: its preview window (empty), its tabs and, on Boards, the free three (BoardsTab). */
+function LockerLoading({ tab, setTab }: { tab: LockerTab; setTab: (t: LockerTab) => void }) {
+  return (
+    <div class="locker" aria-busy="true">
+      <div class="ff-window locker-preview">
+        <span class="locker-avatar" />
+      </div>
+      <div class="shop-tabs locker-tabs" role="tablist">
+        {LOCKER_TABS.map((t) => (
+          <button type="button" role="tab" key={t} aria-selected={tab === t} class={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+            {tabName(t)}
+          </button>
+        ))}
+      </div>
+      {tab === "boards" ? <BoardsTab /> : <PageLoading />}
+    </div>
+  );
+}
 /** A locker tab: All, a worn slot's, or Boards (Dec 19: the board picker, BoardsTab). */
 type LockerTab = WornSlot | "all" | "boards";
 const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapon", "ride", "boards"];
@@ -1830,7 +1849,7 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
  * (core/admin-copies.ts) carries an "Admin" tag, wears like any item and can't be deleted (there's nothing stored).
  * The preview is one pawn in your default color (W or B, bottom right: pawn-color.ts; Eric, Nov 7).
  */
-export function LockerPanel({ onShop }: { onShop?: () => void }) {
+export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?: boolean }) {
   const { profile, lookSave } = useAccount();
   const [tab, setTab] = useState<LockerTab>("all");
   const [deleting, setDeleting] = useState<ItemStack | null>(null);
@@ -1838,6 +1857,9 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
   const locker = profile?.locker;
   const shop = profile?.shop;
   const pawn = myPawnColor();
+  // (Your account still loading (the review of #1569, nit 3): the locker's frame and tabs at once, the same size, and the Boards tab's free
+  // three, this device's own pick, so a board can be picked before the account answers. The rest waits on the loading view.)
+  if (!locker && loading) return <LockerLoading tab={tab} setTab={setTab} />;
   if (!locker) return <p class="muted">Your locker needs your account.</p>;
   const top = topOf;
   // (The Outfit slot is secret, Eric, Nov 10: its tab shows only once you own an outfit; his exception to "nothing hidden".)
