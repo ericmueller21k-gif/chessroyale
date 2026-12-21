@@ -759,9 +759,11 @@ describe("his Battle Tower floors and unlock", () => {
   });
 
   it("his picker card for everyone, locked until won; never one of an admin's plain tiles; a test's server (unfinished) meets him too", () => {
-    expect(unlockBosses().map((b) => b.id)).toEqual(["stranger"]);
-    expect(unlockBosses(BOSS_ROSTER, false, true).map((b) => b.id)).toEqual(["stranger"]);
-    expect(unlockBosses(BOSS_ROSTER, true).map((b) => b.id)).toEqual(["stranger"]);
+    // (Santa's card after his, Dec 21: unlocked by his dungeon match, never by a floor.)
+    expect(unlockBosses().map((b) => b.id)).toEqual(["stranger", "santa"]);
+    expect(unlockBosses(BOSS_ROSTER, false, true).map((b) => b.id)).toEqual(["stranger", "santa"]);
+    expect(unlockBosses(BOSS_ROSTER, true).map((b) => b.id)).toEqual(["stranger", "santa"]);
+    expect(unlockBosses().filter((b) => b.unlock === "tower").map((b) => b.id)).toEqual(["stranger"]);
     expect(towerPool(undefined, BOSS_ROSTER, { unfinished: true })).toContain("stranger");
     // (An admin's tiles are the bosses in the game for admins first but him: he's his card, locked until won.)
     expect(adminFirstBosses().map((b) => b.id)).not.toContain("stranger");

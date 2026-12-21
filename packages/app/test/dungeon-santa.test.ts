@@ -28,14 +28,16 @@ const starts = (a: Anim) => {
 
 describe("Santa on the roster", () => {
   const boss = BOSS_ROSTER.find((b) => b.id === "santa")!;
-  it("is met only where the dungeon asks for him by id, his dungeon's own boss with his two powers, and is on the server's list of attackers", () => {
-    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true });
-    // (His dungeon's boss, no minion: he has powers. Neither is on a menu, a tile, a tower floor or a random pick.)
+  it("is met where the dungeon asks for him by id, his dungeon's own boss with his two powers, and is on the server's list of attackers", () => {
+    expect(boss).toMatchObject({ name: "Santa", kit: "Santa", powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true, unlock: "dungeon" });
+    // (His dungeon's boss, no minion: he has powers. On no menu, tower floor or random pick; on the Boss Battle picker only as his card,
+    // locked until his dungeon match is won (Dec 21).)
     expect(isMinion(boss)).toBe(false);
     expect(isDungeonBoss(boss) && dungeonOnly(boss)).toBe(true);
     expect(isPlayable(boss)).toBe(false);
     expect(chooseBoss(0.5, "santa")).toBe(boss);
-    for (const list of [playableBosses(), menuBosses({ admin: true, raid: false }), hiddenBosses(), adminFirstBosses(), unlockBosses(BOSS_ROSTER, true, true), tokenBosses()]) expect(list).not.toContain(boss);
+    for (const list of [playableBosses(), menuBosses({ admin: true, raid: false }), hiddenBosses(), adminFirstBosses(), tokenBosses()]) expect(list).not.toContain(boss);
+    expect(unlockBosses()).toContain(boss);
     expect(towerPool(undefined, BOSS_ROSTER, { unfinished: true, admin: true })).not.toContain("santa");
     expect(guestBosses()).not.toContain("santa");
     expect(KING_ATTACKERS).toContain("santa");
