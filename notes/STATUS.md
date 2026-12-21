@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:46Z Dec 22
+- #1605 (champion-shop) is at 9f0bf625: `no_trade` on champions is in; the capsule helper (session_01JuCWRrpXu9XCDQUn3tNfoD) was told to build on it.
+
 ## 00:44Z Dec 22
 - **#1611 (account-smalls): independent review clean at 2248c342, no findings.** Merge on green with 0 flaky, once main is green. Reviewer archived.
 - #1614's head is 5d6caf2d (one CSS line since the reviewed db9d7f89); its delta review is still running.
