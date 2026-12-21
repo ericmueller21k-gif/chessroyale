@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 12:06Z Dec 21
+- #1522 delta review (archived): 0 Blocker / 2 Should / 4 Nits (notes/delta-review-dungeon-save.md). S1 overwrite closed. Should 1: wall follow writes another account's run over the record holder's (probe-confirmed). Should 2: fight returns never saved when the base went stale. Fix round 2 helper session_01JuCWRsNKMFJ71PpYfDkZQR (Opus xhigh, brief dungeon-save-fixes2.md). Then a final delta review. Board-colors:284 flake helper still queued.
+
 ## 11:56Z Dec 21
 - #1522 fix round done + archived (35b05903): S1 via `base` (server saves only over a copy the run grew from; 4 s wait for the GET); S2 per-maze record {user,t,base,sent}; Delete account sweeps all `hunchess.` keys; nits 1-8 done. Decision 2026-12-21-dungeon-save-review-fixes.md. e2e re-run 50790231217 (for the board-colors:284 flaky). Delta reviewer session_01JuCWRrK9opVY78gPEDTJLT (Opus xhigh, read-only). Then merge on 0 flaky; then the board-colors:284 flake helper.
 
