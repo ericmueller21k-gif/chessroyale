@@ -9,23 +9,23 @@ coins, no server). Note: `docs/decisions/2026-12-21-champion-reveal.md`.
 **What it is:** the board's own pawn, big, on its base in a spotlight. It stirs twice with light in its seam and is pulled off, its
 hollow inside showing. The champion is a dark shape against his color's light, then lit. He raises his weapon, shouts, strikes and
 stands, and his name, color, chance and Done come up. It takes about 4.5 s, a tap goes to the end, and reduced motion is a plain fade.
-A rarer color has a bigger light. The light, stings and full-screen layer are the crate opening's.
+The rarer the color in `CHROMAS`, the bigger the light, so Royal and Stained Glass get the big one by themselves when they land;
+Stained Glass shines in five jewel colors. The light, stings and full-screen layer are the crate opening's.
 
 **New text:** "Done", "<chance>% chance", "Opening…"; for testers "Open a champion", "Plays the opening for the champion and chroma
 picked above, or a random one if none is picked.", "Open", "Play again".
 
-**Shared code:** `sound.ts` `playKing` and `warmChampion` take an optional champion (the same without one); `crateSoundsReady` takes an
-optional list; `CrateOpenStage.tsx` exports `animator`; `main.tsx` opens the scene from `?champion-open=`.
+**Shared code:** `sound.ts` `playKing` and `warmChampion` take an optional champion (the same without one); `CrateOpenStage.tsx` exports `animator`; `main.tsx` opens the scene from `?champion-open=`.
 
 **Changed checks (old → new):** none. New: `e2e/champion-open.spec.ts` (plays, skips, ends on the right champion and color by his
-pixels; the tester's button; reduced motion), `champion-open.test.ts` (sounds, light, timing), and one `@perf` in `perf.spec.ts`.
+pixels; the tester's button; reduced motion), `champion-open.test.ts` (sounds, light, timing), and two `@perf` in `perf.spec.ts`.
 
-**Run locally:** typecheck; the 7 unit files the impact map names or that this adds (150 passed, 4 skipped); the new e2e on phone and
-computer (3 passed). `@perf` at normal speed, the rarest color, phone: 0 of 259 frames over 20 ms, longest 17 ms; an earlier run had
-one of 33 ms. One frame of about 65 ms falls before the first beat, while nothing moves. CI runs every spec, because `main.tsx` changed.
+**Run locally:** typecheck; the unit files the impact map names and the new one; the new e2e on phone and computer (3 passed). `@perf`,
+the rarest color: at normal speed 2 of 258 frames over 20 ms, longest 33 ms; slowed 4x, the pull and flash, 2 of 49, longest 33 ms. The
+measuring found a 1-second stall in the lift (the sting made on the page mid-show), now fixed. CI runs every spec: `main.tsx` changed.
 
-**Stills** (`stills/champion-reveal`): two videos with sound (made before a 0.1 s longer still start), their key frames, and every key
-size at the pawn, the lift and the end, each cell checked by eye.
+**Stills** (`stills/champion-reveal`): three videos with sound, key frames, and every key size at the pawn, the lift and the
+end, each cell checked by eye; also the Bunny and Reina at 360 × 640, from their own branches.
 
 **For Eric to judge:** the sounds, which were measured but not listened to, and how smooth it is on his real phone.
 
