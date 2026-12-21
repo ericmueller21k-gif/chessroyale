@@ -29,7 +29,7 @@ majesty!") whoever stands there.
 his name on the strike's banner. `champions.test.ts` is unchanged and covers the Ninja through the registry.
 
 **Run locally:** typecheck; `champions.test.ts`; e2e `boss-dock`, `boss-speech`, `king-save-altered` on phone and desktop (28 passed, 3
-skipped); the long boss battle and two-board `@perf` specs, once each with the Ninja on (at rest, 95th percentile frame 17 ms).
+skipped); two `@perf` specs with the Ninja on (at rest, p95 17 ms); all 165 lines measured whole in his bubble at all 8 key sizes.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
