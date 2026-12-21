@@ -29,7 +29,19 @@ Checked, not a cost (so others can skip them):
 - `seated(p)` / `stoolAt`: called per person per frame, but only a sitting person's walker reaches `stoolAt`.
 - `shade()` (`:1050`) makes two `e.shadow` calls per figure. Engine-side cost is H2's.
 
-Votes: (to come, minute 22 to 28)
+Read everyone's sections at 07:50 (H2 to H10) and checked the top candidates in the code at 07:55. What I confirmed:
+- F4.3 (`close3d.ts:202-300`): `quote()` runs every frame while a statue's quote shows (`c.i >= 0 && quoteMs >= 0 && quoteLeft > 0`). `layout()` caches only sizes whose height fits (`if (!lines || h > fh) continue;` before `lays.set`), so each too-tall size calls `wrapQuote` (`render.ts:594`, which runs `lineWidth` on the growing line for each word) again, for two leads, every frame. The size count is about `fh / CAP`, so a few dozen sizes. H5's count of 20 is probably low.
+- F4.2 (`ground-gl.ts:284-296`): `mesh(n)` allocates `new Uint32Array(12 n²)` plus a fresh `[0, 1, 2, 0, 2, 3]` literal per quad per face (2 n² arrays, about 4k at n = 45), then re-uploads the whole buffer. It runs once per R step.
+- F10.2 (`intro.ts:919-936`, `:950-958`): the storm and the wipe repaint the full canvas each frame while covered, with a `new DOMMatrix` per frame.
+- F10.7 (`pen.ts:1467-1469`): `fill()` on an unkept path re-triangulates every sub-path each call, so the intro table's 64 squares are triangulated each frame. Real, but a fraction of a millisecond.
+- F4.1 (`ground-gl.ts:112-146`): the vertex shader does the four projections before the cull, as H4 says. It's a GPU cost, probably under a millisecond. Not in my top three.
+
+My estimates, not measured: F10.1 is about 1,600 projections and 800 triangles on a 20 × 20 room, a fraction of a millisecond of JS. F2.2 is a few thousand `at()` steps at most, so probably about 0.1 to 0.3 ms. Both are real, both are below the three I vote for.
+
+Votes:
+1. **F4.3** (close3d.ts quote → layout): per frame while you stand at a statue, a few dozen `wrapQuote` calls and their key strings. The one with the most CPU per frame that I could find on the default path, and H4 and H5 both pick it.
+2. **F4.2** (ground-gl.ts `mesh`): each R step during a zoom glide rebuilds the mesh, with about 4k short-lived arrays and a 24k-entry buffer re-upload in one frame. A visible hitch, several times per glide.
+3. **F10.2** (intro.ts storm and wipe): a full-screen repaint every frame while the boss cover holds, during the battle's load, with a `DOMMatrix` allocated each frame. The fix is simple (draw the covered frame once).
 
 
 
