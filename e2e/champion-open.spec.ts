@@ -1,0 +1,74 @@
+import { expect, type Page } from "@playwright/test";
+import type { ChromaId } from "@chessroyale/core";
+import { asAdmin, test } from "./helpers.ts";
+import { chromaLook } from "../packages/app/src/characters/champion-chromas.ts";
+import type { ChampionId } from "../packages/app/src/characters/champion-voices.ts";
+import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
+import { renderFrame } from "../packages/app/src/characters/sprite.ts";
+
+/**
+ * Opening a champion (Eric, Dec 21; docs/decisions/2026-12-21-champion-reveal.md): it plays to the end by itself, a tap skips to the end,
+ * and it ends on the champion and the color it was given: his name and color, and his picture, pixel for pixel one of his idle's frames.
+ */
+
+/** Which champion's idle, in which color, the picture on the stage is (every one of them is tried), or none. */
+async function pictured(page: Page): Promise<string[]> {
+  const shown = await page.getByTestId("champion-open-figure").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data].join());
+  return (["storm-wizard", "ninja"] as const).flatMap((id: ChampionId) =>
+    (["red", "opal", "inferno"] as const)
+      .filter((c: ChromaId) => CHAMPIONS[id].ch.anims.idle!.frames.some((f) => [...renderFrame(CHAMPIONS[id].ch, f, { look: chromaLook(c, "primary") }).data].join() === shown))
+      .map((c) => `${id} ${c}`),
+  );
+}
+
+test("a champion's opening plays, skips on a tap, and ends on the champion and color it was given", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // The Storm Wizard in Inferno, left alone: it comes to its end by itself, Done greyed until then.
+  await page.goto("/?champion-open=storm-wizard:inferno");
+  const open = page.getByTestId("champion-open");
+  const done = page.getByTestId("champion-open-done");
+  await expect(open).toHaveClass(/ready/, { timeout: 20_000 });
+  await expect(done).toBeDisabled();
+  await expect(open).toHaveAttribute("data-ended", "", { timeout: 15_000 });
+  await expect(open.locator(".cho-name")).toHaveText("Storm Wizard");
+  await expect(open.locator(".cho-color")).toHaveText("Inferno");
+  await expect(open.locator(".cho-chance")).toHaveText("0.5% chance");
+  await expect(open.locator(".cho-words")).toHaveCSS("opacity", "1");
+  expect(await pictured(page)).toEqual(["storm-wizard inferno"]);
+  // (The whole of it on the screen: his picture, his words and Done.)
+  for (const s of [".cho-champ", ".cho-name", ".cho-done"]) await expect(open.locator(s)).toBeInViewport({ ratio: 0.99 });
+  await done.click();
+  await expect(open).toHaveCount(0);
+
+  // The Ninja in Red: a tap as the pawn stirs goes to the end, and a second right after it doesn't close it.
+  await page.goto("/?champion-open=ninja:red");
+  await expect(open).toHaveClass(/ready/, { timeout: 20_000 });
+  const box = (await done.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(open).toHaveAttribute("data-ended", "", { timeout: 2000 });
+  await expect(open.locator(".cho-name")).toHaveText("Ninja");
+  await expect(open.locator(".cho-color")).toHaveText("Red");
+  await expect(open.locator(".cho-lid")).not.toBeInViewport();
+  await expect.poll(() => pictured(page)).toEqual(["ninja red"]);
+  // (Escape at the end is Done.)
+  await page.keyboard.press("Escape");
+  await expect(open).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a tester opens the champion picked in Settings; with reduced motion he fades in", { tag: "@phone-only" }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await asAdmin(page);
+  await page.goto("/settings?champion=ninja&chroma=opal");
+  await page.getByTestId("champion-open-try").click();
+  const open = page.getByTestId("champion-open");
+  await expect(open).toHaveAttribute("data-ended", "", { timeout: 20_000 });
+  await expect(open.locator(".cho-lid")).toHaveCSS("opacity", "0");
+  await expect(open.locator(".cho-champ")).toHaveCSS("opacity", "1");
+  expect(await pictured(page)).toEqual(["ninja opal"]);
+  await page.getByTestId("champion-open-done").click();
+  await expect(open).toHaveCount(0);
+  await expect(page.getByTestId("champion-open-try")).toBeVisible();
+});

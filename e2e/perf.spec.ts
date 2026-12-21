@@ -7,6 +7,7 @@ import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
 import { P } from "../packages/app/src/town/frame-report.ts";
+import { OPEN } from "../packages/app/src/champion-open/timeline.ts";
 
 /**
  * Lag that grew with the match (.claude/LESSONS.md): a solo boss battle against Ginger, on a phone slowed 4x, stays
@@ -1454,4 +1455,28 @@ test("the Champions tab: the display's first eight seconds and a preview's every
     expect(s.p95, "95th percentile frame (ms)").toBeLessThan(20);
     expect(s.max, "the longest frame (ms)").toBeLessThan(50);
   }
+});
+
+/**
+ * Opening a champion (Dec 21, champion-open/): the rarest color, whose light is the biggest, from its first beat (`leadMs`
+ * after the pawn shows, standing still) to the end. At the device's own speed: everything is drawn and loaded before, so no frame is late.
+ */
+test("a champion's opening: the pawn, the pull, his light, his strike and his name, every frame within budget (Dec 21)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");
+  await page.addInitScript(instrument);
+  await page.addInitScript((lead) => {
+    const w = window as any;
+    new MutationObserver(() => {
+      const el = document.querySelector(".cho.ready");
+      if (el && !w.__choRun) w.__choRun = performance.now();
+      if (el?.hasAttribute("data-ended") && !w.__choFrames) w.__choFrames = w.__perf.frames.splice(0).filter((x: number[]) => x[3]! - x[0]! > w.__choRun + lead);
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["class", "data-ended"], childList: true });
+  }, OPEN.leadMs);
+  await page.goto("/?champion-open=storm-wizard:inferno");
+  await expect.poll(() => page.evaluate(() => !!(window as any).__choFrames), { timeout: 30_000 }).toBe(true);
+  const s = frameStats(((await page.evaluate(() => (window as any).__choFrames)) as [number][]).map((x) => x[0]));
+  console.log(`a champion's opening: ${f(s)}`);
+  expect(s.n, "frames through the opening").toBeGreaterThan(150);
+  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(20);
+  expect(s.max, "the longest frame (ms)").toBeLessThan(50);
 });
