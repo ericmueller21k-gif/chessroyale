@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:15Z Dec 21
+- ERIC: "Send me the goose and the baboon like mock-ups when they come", and he'd rather they run on 5.6. Start both with model claude-opus-5-6;
+  send him each mockup the moment it's up (GIFs, sounds, the ten chromas).
+- Chroma sheets (Ninja, Storm Wizard) sent to Eric; director checked both. #1603 MERGED b5caff33 (41/0/0); main watcher running.
+- #1602 reviewer still working; e2e running.
+
 ## 23:05Z Dec 21
 - ERIC (voice): move the 4 presents, yes; Holly NOT to 900; a second extra life, yes if small -> dungeon-easier.md. Champions: no picking, one button,
   random champion (even) in a random color (crate odds), rerolls what you have; a Champions tab with all on display, preview, "Show odds",
