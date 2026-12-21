@@ -42,8 +42,6 @@ export class Figure {
   look: Look = "primary";
   /** On screen (the display's cells scroll). */
   shown = true;
-  /** The move he's in, or null. */
-  playing: MoveId | null = null;
   private clip: Clip | null = null;
   private since = 0;
   private sounded = 0;
@@ -67,9 +65,10 @@ export class Figure {
     this.g = canvas.getContext("2d");
   }
   play(move: MoveId, now: number): Clip {
-    this.playing = move;
     this.since = now;
     this.sounded = 0;
+    // (For the tests: the move he's in.)
+    this.canvas.dataset.move = move;
     return (this.clip = clipOf(this.ch, move));
   }
   /** Draws him as he is at `now`; how long until he changes (ms). */
@@ -77,7 +76,8 @@ export class Figure {
     let t = now - this.since;
     if (this.clip && t >= this.clip.ms) {
       this.rest = this.clip.then;
-      this.clip = this.playing = null;
+      this.clip = null;
+      this.canvas.dataset.move = "";
       this.onEnd?.();
     }
     const clip = this.clip;

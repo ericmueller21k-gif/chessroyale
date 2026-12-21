@@ -32,6 +32,8 @@ const REACH = 60;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The largest size not over `want` that shows each of his pixels as a whole number of the screen's. */
 const crisp = (want: number) => Math.max(1, Math.floor(want * devicePixelRatio + 0.01)) / devicePixelRatio;
+/** The same, but the next size up where that would lose over a quarter (a plain computer screen, where the sizes are 1, 2, 3). */
+const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 / devicePixelRatio) : crisp(want));
 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
@@ -69,7 +71,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
     // (His size: whole screen pixels, as large as his cell takes, and never so large that a move of his crosses the page's left edge.)
     const size = () => {
       const cell = cells[0]?.getBoundingClientRect();
-      if (cell) el.style.setProperty("--ct-s", String(crisp(Math.min(Math.max(cell.width / 88, 1.6), (cell.left + cell.width / 2) / REACH, 3))));
+      if (cell) el.style.setProperty("--ct-s", String(crispNear(Math.min(Math.max(cell.width / 88, 1.6), (cell.left + cell.width / 2) / REACH, 3))));
     };
     size();
     const sized = new ResizeObserver(size);
@@ -216,7 +218,7 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
       <BackStep onClose={onClose} />
       <h2 class="ff-title shop-pop-title">{title}</h2>
       <div class="ct-stage" ref={stage}>
-        <canvas ref={canvas} width={W} height={H} data-look={look} data-move={playing ?? ""} role="img" aria-label={title} />
+        <canvas ref={canvas} width={W} height={H} data-look={look} role="img" aria-label={title} />
       </div>
       <div class="ct-moves" role="group" aria-label="Moves">
         {MOVES.map((m) => (
