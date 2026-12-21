@@ -63,3 +63,7 @@ stored data, no coins). Push; PR body to notes/pr-body-champions.md on claude/di
 
 Part 2 (a separate xhigh helper later, full lane): a `champion` slot in the shop (bought with coins at a price in `SHOP` settings,
 equipped server-side like the board slot, guarded insert as #1597's `wearCopy`), the locker/shop tab, and then per-champion lines and sounds.
+
+## American lines (Dec 21)
+Every line is American English, in words and in rhythm: no "shall", no polite "Do" ("Do be careful"), no "quite", "rather", "cross" for mad, "Splendid", "Off you go". Contractions are
+normal. A line that teaches says what to do as clearly as the God King's; a joke never takes the instruction's place.

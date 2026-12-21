@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:20Z Dec 22
+- Storm Wizard 2 (claude/storm-wizard-2 cf029044): art, sounds and animations checked and with Eric. Held for one push: his lines made American ("shall", "Do be careful"...),
+  the teaching lines as clear as the God King's, his own board effects and `cant`, size sheets, @perf.
+- **Every champion's lines are read for British wording before Eric sees them** (Goose, Bunny, Reina, God Queen too).
+
 ## 01:16Z Dec 22
 - Welcome Champion Capsule: the mockup (stills/champion-capsule ae3178b4) is checked and with Eric. Opens at level 5, like the Welcome Crate; told him. Two text fixes sent;
   the server part is being built on claude/champion-capsule.
