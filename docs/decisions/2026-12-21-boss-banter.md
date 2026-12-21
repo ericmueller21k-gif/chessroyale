@@ -9,4 +9,6 @@ starts, then about every 9 of your moves, 4 a floor at most (`TOWER_BANTER_PACE`
 - Only on your own turn, nobody else talking, ending with 10 s of your clock left.
 - A power beginning takes the small talk off at once, read or not (`Voice.takeOff`). Every other line keeps its reading time.
 - Never the same exchange twice in a climb, kept on the device. Party members may hear different ones.
-- The elevator waits 1.5 s so the clerk's good luck can be read. His "run over" lines went: the Dec 20 ones say it.
+- On a phone a long line comes in two boxes, whole sentences in each. A split bar's box takes three smaller rows in the same height where
+  two cut a line's end off: the bosses' other lines there gain it too.
+- You start for the elevator 1 s after the clerk's good luck, so it can be read. His "run over" lines went: the Dec 20 ones say it.

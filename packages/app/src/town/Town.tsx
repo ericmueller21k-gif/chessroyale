@@ -78,7 +78,7 @@ import { Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
@@ -818,10 +818,14 @@ export function TownScreen({
     if (!(await askForfeitFirst(account().profile?.user.id))) return;
     towerKind.current = kind;
     shopCtl.current?.close?.();
-    const steps = shopCtl.current?.walkTo?.({ c: 4, r: 1 }) ?? -1;
-    // (The clerk wishes you luck as you go: up at once, its first wait skipped; Dec 21.)
+    // (The clerk wishes you luck first, his line's first wait skipped, then you walk: the elevator's own Go up never stands waiting; Dec 21.)
     clerkS.current = { lines: [clerkLine("goingUp")], t0: performance.now() - SHOP_FEEL.clerkEnd.firstMs };
-    towerTimers.current.push(window.setTimeout(() => void goThrough("top"), Math.max(SHOP_FEEL.clerkUpMs, Math.max(0, steps) * TOWN_FEEL.youStepMs + 150)));
+    const n = insideNow.current?.n;
+    const later = (ms: number, fn: () => void) => towerTimers.current.push(window.setTimeout(() => insideNow.current?.n === n && fn(), ms));
+    later(SHOP_FEEL.clerkUpMs, () => {
+      const steps = shopCtl.current?.walkTo?.({ c: 4, r: 1 }) ?? -1;
+      later(Math.max(0, steps) * TOWN_FEEL.youStepMs + 150, () => void goThrough("top"));
+    });
   };
   /**
    * The floor room has shown: a floor to fight, its walk-in (you to your mark, its bosses out of the elevator one after another, the
@@ -1059,7 +1063,8 @@ export function TownScreen({
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
       if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };
-      if (clerkS.current) clerkS.current.t0 = performance.now();
+      // (In by the door, the room's name is over him first: he speaks once it's gone.)
+      if (clerkS.current) clerkS.current.t0 = performance.now() + (byDoor.current ? AREA_BANNER.inMs + AREA_BANNER.holdMs + AREA_BANNER.outMs : 0);
     } else if (at?.room.def.home !== "tower") floorEnd.current = null;
     if (byDoor.current && at) {
       byDoor.current = false;

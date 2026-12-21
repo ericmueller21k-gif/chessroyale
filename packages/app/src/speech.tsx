@@ -325,6 +325,10 @@ function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
   // (Not laid out just now (it or a parent `display: none`: his place's box while he's on the board, `.rc-away`): nothing to measure.
   // A width taken then is the frame's alone, 0 + padding, and kept: a phone's empty 26 px sliver at the countdown, Nov 14.)
   if (!room || !e.getClientRects().length) return null;
+  // (A tower's split bar holds three smaller rows in the same height (tower.css): counted in the usual font, past the two-row clamp.)
+  const clip = e.closest(".tw-bar") && e.querySelector<HTMLElement>(".speech-clip");
+  const three = e.classList.contains("wide3");
+  if (three) e.classList.remove("wide3");
   const cs = getComputedStyle(e);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
@@ -349,7 +353,10 @@ function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
   probe.remove();
   // The rows the line takes at the room's width.
   e.style.width = `${room}px`;
+  if (clip) clip.style.webkitLineClamp = "none";
   const roomRows = Math.round((e.offsetHeight - padY) / line);
+  if (clip) clip.style.webkitLineClamp = "";
+  if (three) e.classList.add("wide3");
   e.style.width = was;
   e.style.maxWidth = wasMax;
   const w1 = one - padX;

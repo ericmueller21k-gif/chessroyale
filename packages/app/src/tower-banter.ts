@@ -5,7 +5,8 @@ import { sideOf } from "./boss-side.ts";
 import { momentsOf, turnMomentsOf } from "./components/BossPowers.tsx";
 import type { GameView } from "./game.ts";
 import { kingFallen, kingVoice } from "./godKing.ts";
-import { CHATTER, bossVoice, holdMs } from "./speech.tsx";
+import { pacedLine } from "./paced-line.ts";
+import { CHATTER, bossVoice } from "./speech.tsx";
 
 /**
  * The bosses talk to each other on a Battle Tower floor of several (Eric, Nov 21: "they talk amongst each other a bit"; shown since Dec 21,
@@ -26,6 +27,32 @@ export interface Exchange {
   line: string;
   answer: string;
 }
+
+/** How many rows of at most `chars` characters a text wraps to. */
+export function rowsOf(text: string, chars: number): number {
+  let rows = 1;
+  let at = 0;
+  for (const word of text.split(" ")) {
+    if (at && at + 1 + word.length > chars) [rows, at] = [rows + 1, word.length];
+    else at += (at ? 1 : 0) + word.length;
+  }
+  return rows;
+}
+
+/** A line in the boxes a phone's bar says it in: as many whole sentences in each as fit one (PACE.page). A computer's box holds them all. */
+export function pagesOf(line: string): string[] {
+  const pages: string[] = [];
+  for (const s of line.match(/[^.!?]+[.!?]+\)?/g) ?? [line]) {
+    const more = pages.length ? `${pages.at(-1)} ${s.trim()}` : "";
+    if (more && rowsOf(more, PACE.page.chars) <= PACE.page.rows) pages[pages.length - 1] = more;
+    else pages.push(s.trim());
+  }
+  return pages;
+}
+
+/** A line as it's typed and held, and how long it's up (ms). */
+const paced = (line: string) => pacedLine(pagesOf(line), PACE.pace);
+export const banterMs = (line: string) => paced(line).holdMs;
 
 /** The exchanges heard in the climb under way, and the floor it was on. */
 export interface BanterMemory {
@@ -99,17 +126,17 @@ export class Banter {
     if (a && now > a.until) this.answer = null;
     if (room === null || busy) return null;
     if (this.answer) {
-      if (now < a!.from || room < holdMs(a!.x.answer) + PACE.clockLeftMs) return null;
+      if (now < a!.from || room < banterMs(a!.x.answer) + PACE.clockLeftMs) return null;
       this.answer = null;
       return { from: a!.x.to, text: a!.x.answer };
     }
     if (this.count >= PACE.perFloor || moves < this.nextMove) return null;
     const x = pickExchange(this.bosses, this.memory.said, this.rng);
-    if (!x || room < holdMs(x.line) + PACE.beatMs + holdMs(x.answer) + PACE.clockLeftMs) return null;
+    if (!x || room < banterMs(x.line) + PACE.beatMs + banterMs(x.answer) + PACE.clockLeftMs) return null;
     this.count++;
     this.nextMove = moves + this.gap();
     this.memory.said.push(x.id);
-    const from = now + holdMs(x.line) + PACE.beatMs;
+    const from = now + banterMs(x.line) + PACE.beatMs;
     this.answer = { x, from, until: from + PACE.answerWithinMs };
     return { from: x.from, text: x.line };
   }
@@ -171,7 +198,7 @@ export function useTowerBanter(match: GameView) {
       const n = r.memory.said.length;
       const say = r.banter.tick(now, room, !!bossVoice.line(now) || (!kingFallen() && !!kingVoice.line(now)), moves);
       if (!say) return;
-      bossVoice.say(say.text, `${say.from}:banter:${now}`, CHATTER, now);
+      bossVoice.sayPaced(paced(say.text), `${say.from}:banter:${now}`, CHATTER, now);
       if (r.memory.said.length === n) return;
       try {
         localStorage.setItem(memoryKey(match), JSON.stringify(r.memory));

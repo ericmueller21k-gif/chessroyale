@@ -724,6 +724,15 @@
   left: auto;
   right: 0;
 }
+/* (A split bar's boxes are narrower than a lone bar's, so a long line lost its end to the two-row clamp: it takes three smaller rows in the
+   same height, 3 x 8.4 px for 2 x 12.6; speech.tsx bubbleFit; Dec 21.) */
+.tw-bar .bc-bar-bubble.wide3 {
+  font-size: 8px;
+  line-height: 1.05;
+}
+.tw-bar .bc-bar-bubble.wide3 .speech-clip {
+  -webkit-line-clamp: 3;
+}
 /* (Its tail turned to point right, at a window on its right: the square's top and right edges.) */
 .tw-say-left .bc-bar-bubble::after {
   left: auto;

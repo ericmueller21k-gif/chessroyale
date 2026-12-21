@@ -4000,6 +4000,13 @@ export const TOWER_BANTER_PACE = {
   answerWithinMs: 15_000,
   /** An exchange starts only if it ends with at least this much of your turn's clock left (ms); the clock ticks from 10 s. */
   clockLeftMs: 10_000,
+  /**
+   * The words a box holds on the narrowest phone (360 px, a floor of three): `rows` rows of `chars` characters. A longer line is said in
+   * two boxes on a phone, a sentence or more in each (bossVoice.sayPaced).
+   */
+  page: { rows: 3, chars: 15 },
+  /** Its typing and reading time (paced-line.ts LinePace): `sentencePauseMs` is how long the first box stays once typed. */
+  pace: { typeMs: 28, sentencePauseMs: 1500, readMs: 2700, perCharMs: 35, maxReadMs: 5000, fadeMs: 260 },
 } as const;
 
 /**

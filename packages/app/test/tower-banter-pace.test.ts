@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TOWER_BANTER_PACE as PACE } from "@chessroyale/core";
-import { Banter, banterRoom, castOn, memoryFor, pickExchange } from "../src/tower-banter.ts";
-import { CHATTER, CRITICAL, Voice, holdMs } from "../src/speech.tsx";
+import { Banter, banterMs, banterRoom, castOn, memoryFor, pagesOf, pickExchange } from "../src/tower-banter.ts";
+import { CHATTER, CRITICAL, Voice } from "../src/speech.tsx";
 import type { GameView } from "../src/game.ts";
 
 // The bosses' small talk on a tower floor of several (tower-banter.ts): when it stays quiet, and what it never says twice.
@@ -43,7 +43,7 @@ describe("a floor's banter (Banter)", () => {
     const b = make();
     const first = b.tick(T, LONG, false, 0)!;
     expect(first).not.toBeNull();
-    const gone = T + holdMs(first.text);
+    const gone = T + banterMs(first.text);
     expect(b.tick(gone, LONG, false, 0)).toBeNull();
     const answer = b.tick(gone + PACE.beatMs, LONG, false, 0)!;
     expect([first.from, answer.from].sort()).toEqual(["clown", "tiger"]);
@@ -59,7 +59,7 @@ describe("a floor's banter (Banter)", () => {
 
   it("the answer waits for a quiet moment too, and is dropped when none comes in time or a power took the first line off", () => {
     const late = make();
-    const at = T + holdMs(late.tick(T, LONG, false, 0)!.text) + PACE.beatMs;
+    const at = T + banterMs(late.tick(T, LONG, false, 0)!.text) + PACE.beatMs;
     expect(late.tick(at, null, false, 0)).toBeNull();
     expect(late.tick(at, PACE.clockLeftMs, false, 0)).toBeNull();
     expect(late.tick(at + PACE.answerWithinMs + 1, LONG, false, 1)).toBeNull();
@@ -101,6 +101,11 @@ describe("a floor's banter (Banter)", () => {
     expect(memoryFor(kept, 2).said).toEqual([]);
     expect(memoryFor("{", 2)).toEqual({ floor: 2, said: [] });
   });
+});
+
+it("a phone's boxes for a line hold whole sentences, together while they fit one", () => {
+  expect(pagesOf("Boingo, honk less. I'm trying to nap.")).toEqual(["Boingo, honk less. I'm trying to nap."]);
+  expect(pagesOf("Boingo, your pogo is loud. My hoops are quieter, clown.")).toEqual(["Boingo, your pogo is loud.", "My hoops are quieter, clown."]);
 });
 
 it("a power's line replaces the small talk at once when a power takes it off (Voice.takeOff), and nothing else is taken off", () => {

@@ -194,6 +194,8 @@ test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each othe
         const a = e.getBoundingClientRect();
         if ((cs.overflowX !== "visible" || cs.overflowY !== "visible") && (r.left < a.left - 0.5 || r.right > a.right + 0.5 || r.top < a.top - 0.5 || r.bottom > a.bottom + 0.5)) cut.push(e.className);
       }
+      const words = b.querySelector(".speech-clip")!;
+      if (words.scrollHeight > words.clientHeight + 1) cut.push("its own rows");
       return { who: b.closest("[data-boss]")!.getAttribute("data-boss")!, text: b.getAttribute("aria-label")!, cut, turn: (window as any).match.phase.kind as string };
     }, desk ? ".tw-side .bc-bubble[aria-label]" : ".tw-bar .bc-bubble[aria-label]");
   const pair = { clown: TOWER_BANTER.clown!.tiger!, tiger: TOWER_BANTER.tiger!.clown! } as Record<string, readonly string[]>;
@@ -202,12 +204,14 @@ test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each othe
     .poll(
       async () => {
         const b = await up();
-        if (!b || !pair[b.who]?.includes(b.text) || said.at(-1)?.text === b.text) return said.length;
+        // (A phone says a long line in two boxes, a sentence or so in each: the line it's from.)
+        const line = b && pair[b.who]?.find((l) => l === b.text || l.startsWith(`${b.text} `) || l.endsWith(` ${b.text}`));
+        if (!b || !line || said.at(-1)?.text === line) return said.length;
         // (Settled: past its pop-in.)
         await page.waitForTimeout(400);
         const now = await up();
         expect(now, `${b.who}: "${b.text}"`).toMatchObject({ who: b.who, text: b.text, cut: [], turn: "play" });
-        said.push(b);
+        said.push({ who: b.who, text: line });
         await still(page, `banter-${said.length}`);
         return said.length;
       },

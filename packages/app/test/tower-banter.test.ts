@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_ROSTER, towerPool } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ROSTER, TOWER_BANTER_PACE, towerPool } from "@chessroyale/core";
 import { CLERK_LINES, TOWER_BANTER } from "../src/characters/tower-banter.ts";
+import { pagesOf, rowsOf } from "../src/tower-banter.ts";
 
 /**
  * The tower's bosses who share floors: the playable ones (towerPool), but a boss of his own floors (the Stranger: alone on 10, 30 and 50,
@@ -34,6 +35,11 @@ describe("tower banter", () => {
           expect(line.trim().length, `${a} to ${b}: "${line}"`).toBeGreaterThan(0);
           expect(line.length, `${a} to ${b}: "${line}"`).toBeLessThanOrEqual(70);
           expect(line.toLowerCase(), `${a} to ${b}`).not.toContain(hidden);
+          // Whole in a phone's box, in two boxes at most (Dec 21).
+          const pages = pagesOf(line);
+          expect(pages.join(" "), `${a} to ${b}`).toBe(line);
+          expect(pages.length, `${a} to ${b}: "${line}"`).toBeLessThanOrEqual(2);
+          for (const p of pages) expect(rowsOf(p, TOWER_BANTER_PACE.page.chars), `${a} to ${b}: "${p}"`).toBeLessThanOrEqual(TOWER_BANTER_PACE.page.rows);
         }
       }
     }
