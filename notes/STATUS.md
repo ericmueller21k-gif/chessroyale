@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:50Z Dec 22
+- **#1605's review (session_01JuCWRvT9PiepLf1cgQqYuG, standing by): coins, ownership, odds and stored data are right.** Five fixes sent to champion-shop for its next push: the returns
+  text, a late wear answer that undoes a buy on screen (equip and board saves too, if they do it), "Get champions" greyed while the roll is empty, a lost pick, the odds sentence.
+  Then the reviewer's short second pass on what changed.
+- #1615's helper watches its own CI now (subscription taken over).
+
 ## 01:46Z Dec 22
 - **#1615 (the opening) at 222dd5bb:** Stained Glass in five jewel lights, Royal, a 1 s stall fixed at its cause, base 8a681152f merged in. Stills checked, clip and stills sent to Eric.
   Merges after #1606 and the layout watch's check of 222dd5bb (told).
