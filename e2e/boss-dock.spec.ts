@@ -27,7 +27,7 @@ async function intoBattle(page: Page) {
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
-for (const [champion, name, chroma] of [["storm-wizard", "God King", ""], ["ninja", "Ninja", "pearl"]] as const)
+for (const [champion, name, chroma] of [["storm-wizard", "God King", ""], ["ninja", "Ninja", "pearl"], ["goose", "Goose", "opal"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
