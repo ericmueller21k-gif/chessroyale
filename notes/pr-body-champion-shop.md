@@ -3,24 +3,31 @@
 Eric's Champions tab: one button buys a random champion in a random color. **Nothing is on sale yet:** `SHOP.champions.roll` (core settings)
 lists the champions that can be rolled, and it's empty until the director says which are ready.
 
-**Done so far (server)**
-- `core/src/champions.ts`: the roll. Each champion with a color left has the same chance and colors follow the `CHROMAS` weights; a champion and
-  color you have is never rolled. Adding a chroma needs no migration.
-- `POST /api/shop/champion`: takes 500 coins (a placeholder, `SHOP.champions.price`) and gives the copy in one ledger op. A retry answers the
-  first result. Two buys at once never land the same pair. Closed in Belgium and while the shop rests, as crates are.
-- `POST /api/shop/champion-on`: wears one you own, with its primary or secondary colors, saved on the account.
-- Tables `champions` and `champion_on`, both `CREATE TABLE IF NOT EXISTS`. Both are in the account's download and its deletion.
+**Server**
+- `POST /api/shop/champion` takes 500 coins (a placeholder) and gives the copy in one ledger op. Every champion has the same chance, colors follow the
+  `CHROMAS` weights, and a pair you have is never rolled. A retry answers the first result; two buys at once never land the same pair. Closed in
+  Belgium and while the shop rests, as crates are.
+- `POST /api/shop/champion-on` wears one you own, with its primary or secondary colors, on the account.
+- New tables `champions` (`no_trade` for the free capsule's) and `champion_on`; both are in the account's download and its deletion.
 
-**Still to come on this branch:** the locker's Champions tab, "Use" and "Swap colors" in the preview, the buy button and the reveal, the
-Handbook, the area pages, the decision note, e2e.
+**App**
+- The locker has a Champions tab: your champions, their colors and "Swap colors". A tester's pick still wins on that device.
+- Handbook and terms name the random champion, its price and odds, only once one is on sale.
 
-**Player-visible changes so far:** none.
+**Still to come on this branch, once #1606 lands:** "Use" in the preview, the buy button and the reveal.
 
-**Checks changed (old → new)**
-- `server/test/account-data.test.ts`: the pinned columns gain the two new tables; the test account now buys and wears a champion.
-- `server/test/ledger.test.ts`: `champions` joins the balance tables only `ledger.ts` may write; champion buys join the random ops.
+**Player-visible changes**
+- The locker's Champions tab (God King only until champions are sold). Its tabs are three rows of three on a phone (were 4 + 3).
+- 360 × 640: the locker's window is 164 px tall (was 252), so the champions show. A tablet across: the locker no longer runs under the friends panel.
+- Testers: Settings' "His own" color is now "Original". The privacy and terms item lists name champions.
 
-**Run locally:** typecheck of every package; the champions, champion-shop, account-data and ledger tests. No e2e yet.
+**Checks changed (old → new).** None guards a rule in `eric.md`.
+- `e2e/shop.spec.ts`, the locker's tabs: 7 → 8 with Champions; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
+- `server/test/account-data.test.ts`: the pinned columns gain the two tables; the test account buys and wears a champion.
+- `server/test/ledger.test.ts`: `champions` joins the balance tables only `ledger.ts` writes; champion buys join the random ops.
+
+**Run locally:** typecheck; the champions, champion-shop, champion-worn, account, ledger, crates, handbook, test-switches and ci-select tests; `champion-shop.spec.ts`
+(phone, desktop, every key size) and the shop, profile and board specs' locker tests. Sheets: `stills/champion-shop` at b9ccb4fc.
 
 Full lane: `full-e2e`, an independent review and a delta review.
 
