@@ -13,6 +13,7 @@ import { KING_FX, type ChampionFx, type FxAt } from "./champion-fx.tsx";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
 import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
+import { NINJA_FX } from "./ninja-fx.tsx";
 import { STORM_WIZARD, STORM_WIZARD_PORTRAIT, STORM_WIZARD_TIP } from "./storm-wizard.ts";
 import type { Anim, Character } from "./sprite.ts";
 
@@ -35,7 +36,7 @@ export interface Champion {
 export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
   "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT },
-  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT },
+  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX },
 };
 
 export const championOn = (): Champion => CHAMPIONS[championId()];

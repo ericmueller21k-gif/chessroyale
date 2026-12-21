@@ -7,6 +7,7 @@ import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
 import { P } from "../packages/app/src/town/frame-report.ts";
+import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
 
 /**
  * Lag that grew with the match (.claude/LESSONS.md): a solo boss battle against Ginger, on a phone slowed 4x, stays
@@ -1423,4 +1424,59 @@ test("the bundle's drop on a slow phone: its crates stacking, its keys fanning i
   expect(s.n, "frames through the drop").toBeGreaterThan(40);
   expect(s.p95, "95th percentile frame (ms)").toBeLessThan(34);
   expect(s.max, "the longest frame (ms)").toBeLessThan(50);
+});
+
+/**
+ * Every champion's own effects on the board (Dec 21, characters/champion-fx.tsx) on a slow phone, against the God King's bolt and slashes in
+ * the same battle: the frames while one shows, his Strike's three hits and his Play move. One vsync (17 ms) of slack.
+ */
+test("the champions' own effects on a slow phone: no frame worse than the God King's bolt (Dec 21)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  const own = Object.values(CHAMPIONS).filter((c) => c.fx).map((c) => c.id);
+  test.setTimeout((1 + own.length) * 3 * 60_000);
+  await page.addInitScript(instrument);
+  // (Kept as the page draws them: each frame that ended with an effect on screen.)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__fxFrames = [];
+    const look = () => {
+      if (document.querySelector(".kc-fx > *") && w.__perf.frames.length) w.__fxFrames.push(w.__perf.frames.at(-1)[0]);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const measure = async (champion: string) => {
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await page.goto(`/?debug&nolanding&laststand=0&clock=60&boss=gingerbread&champion=${champion}`);
+    await bossAloneFromHome(page);
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await page.waitForTimeout(1500);
+    for (const strike of [true, false]) {
+      await expect.poll(() => page.evaluate((s) => (window as any).match.kingCan(s), strike), { timeout: 30_000 }).toBe(true);
+      await page.evaluate((s) => (window as any).match.callKing(s), strike);
+      await page.locator(".king-command").waitFor({ state: "attached", timeout: 20_000 });
+      await page.locator(".king-command").waitFor({ state: "detached", timeout: 20_000 });
+    }
+    const s = frameStats(await page.evaluate(() => (window as any).__fxFrames.splice(0) as number[]));
+    console.log(`${champion}'s effects (slowed phone): ${f(s)}`);
+    expect(s.n, `${champion}: frames with an effect on screen`).toBeGreaterThan(30);
+    return s;
+  };
+  // (A busy machine only ever adds to a frame: one battle of the God King's own has a longest frame of 50 ms, the next 67. So a champion over
+  // him is measured again, the God King too, up to three battles each, and each keeps his best.)
+  type Best = { max: number; p95: number };
+  const best = (a: Best, b: Best): Best => ({ max: Math.min(a.max, b.max), p95: Math.min(a.p95, b.p95) });
+  const within = (his: Best, king: Best) => his.max <= king.max + 17 && his.p95 <= king.p95 + 17;
+  let king: Best = await measure("god-king");
+  for (const id of own) {
+    let his: Best = await measure(id);
+    for (let again = 0; again < 2 && !within(his, king); again++) {
+      king = best(king, await measure("god-king"));
+      his = best(his, await measure(id));
+    }
+    expect.soft(his.max, `${id}: the longest frame (ms), the God King's ${king.max}`).toBeLessThanOrEqual(king.max + 17);
+    expect.soft(his.p95, `${id}: 95th percentile frame (ms), the God King's ${king.p95}`).toBeLessThanOrEqual(king.p95 + 17);
+  }
 });

@@ -52,8 +52,27 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await page.evaluate(() => (window as any).match.callKing(true));
   await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".king-cut .kc-label")).toHaveText(name);
+  // His hits on the board: the Ninja's own cuts (ninja-fx.tsx), or the God King's bolts for a champion with none.
+  const own = champion === "ninja";
+  await expect(page.locator(own ? ".kc-fx polygon" : ".kc-fx .ks-bolt").first()).toBeAttached({ timeout: 15_000 });
+  await expect(page.locator(own ? ".kc-fx .ks-bolt" : ".kc-fx polygon")).toHaveCount(0);
   await yourMove(page, { timeout: 60_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
+  // No charges left: his own "can't" (`cant`), or the God King's shake.
+  await page.evaluate(() => {
+    const w = window as any;
+    const r = w.match.runner;
+    r.state = { ...r.state, boss: { ...r.boss, kingCharges: 0 } };
+    w.match.emit();
+    w.__cant = [];
+    const unit = document.querySelector(".boss-dock .gk-unit")!;
+    new MutationObserver(() => w.__cant.push(unit.classList.contains("nope") ? "nope" : unit.querySelector("[data-anim]")!.getAttribute("data-anim"))).observe(unit, { subtree: true, attributes: true, attributeFilter: ["class", "data-anim"] });
+  });
+  await expect(page.locator(".boss-dock .gk-unit.spent")).toBeVisible();
+  await page.locator(".boss-dock .gk-unit-btn").click();
+  await expect.poll(() => page.evaluate(() => (window as any).__cant as string[])).toContain(own ? "cant" : "nope");
+  expect(await page.evaluate(() => (window as any).__cant as string[])).not.toContain(own ? "nope" : "cant");
+  await expect(figure).toHaveAttribute("data-anim", "idle");
   expect(errors).toEqual([]);
 });
 

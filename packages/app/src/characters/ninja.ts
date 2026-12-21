@@ -8,7 +8,7 @@
  * his arms, legs and nunchucks go anywhere. The bolt leaves the free stick's end. The `black` look, his own secondary colors, recolors his garb only.
  */
 import { canvas, ellipse, poly, shade, toGrid } from "./paint.ts";
-import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
@@ -643,7 +643,22 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
   return draw({ ...SPENT, x: b.dx, y: 6 + (b.bob ?? 0), phase: i });
 }
 
-const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
+/** No charges left: his forearms snapped into an X before him, knocked together twice (his sound's two knocks), his head shaking "no". */
+const REFUSES: Pose = { ...READY, lean: 0, y: 3, armR: [[17, 39], [37, 29]], armL: [[43, 39], [23, 29]], shutL: true, held: 24, free: 200, eyes: "shut" };
+const cant = lazyAnim((): Anim => ({
+  loop: false,
+  frames: [
+    { ms: 70, ...draw({ ...REFUSES, y: 5, nod: [0, 1] }, sparks([30, 33], 6, 5, 1)) },
+    { ms: 50, ...draw({ ...REFUSES, y: 3, armR: [[15, 39], [33, 31]], armL: [[45, 39], [27, 31]], nod: [-1, 0] }) },
+    { ms: 60, ...draw({ ...REFUSES, y: 5, nod: [-2, 1], phase: 1 }, sparks([30, 33], 6, 4, 2)) },
+    { ms: 80, ...draw({ ...REFUSES, y: 4, nod: [2, 0], phase: 2 }) },
+    { ms: 80, ...draw({ ...REFUSES, y: 4, nod: [-2, 0], phase: 3, eyes: "open" }) },
+    { ms: 60, ...draw({ ...READY, y: 3, phase: 4 }) },
+  ],
+}));
+
+const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } = {
+  cant,
   idle: like("idle", (_, i, k) => idleFrame(i, k), (i) => (i >= 9 && i <= 16 ? 2 : 1)),
   // Out of a puff of smoke: landed low on one hand, then up into his stance.
   appear: like("appear", (_, i) => [draw({ ...LANDED, eyes: "wide" }, smoke(0, 1)), draw({ ...LANDED, y: 7, free: 140, swing: 60 }, smoke(0.5, 1)), draw({ ...READY, y: 4, free: 200 }, smoke(0.85, 1))][i]!),
