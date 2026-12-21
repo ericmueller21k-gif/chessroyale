@@ -82,7 +82,8 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       expect(Object.keys(ch.looks?.black ?? {}).length).toBeGreaterThan(0);
     });
     it("has every one of his animations, looping as his, as long as his, its cues at the same times", () => {
-      expect(Object.keys(ch.anims).sort()).toEqual([...NAMES].sort());
+      // (And if he likes, `cant`: below.)
+      expect(Object.keys(ch.anims).filter((n) => n !== "cant").sort()).toEqual([...NAMES].sort());
       for (const name of NAMES) {
         const [mine, his] = [ch.anims[name]!, GOD_KING.anims[name]!];
         expect(mine.loop, name).toBe(his.loop);
@@ -112,6 +113,21 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       }
       const [fx, fy] = ch.foot;
       expect(frameKeys(ch, ch.anims.idle!.frames[0]!).slice(fy - 3, fy + 1).some((row) => row.slice(fx - 14, fx + 14).some(Boolean))).toBe(true);
+    });
+    it.runIf(ch.anims.cant)("shows he can't act in the 400 ms of the God King's shake, inside the frame, ending within reach", () => {
+      const cant = ch.anims.cant!;
+      expect([cant.loop, ms(cant)]).toEqual([false, 400]);
+      const [l, u, r, d] = KING_REACH;
+      cant.frames.forEach((f, i) => {
+        const last = i === cant.frames.length - 1;
+        frameKeys(ch, f).forEach((row, y) =>
+          row.forEach((k, x) => {
+            if (!k) return;
+            if (x === 0 || y === 0 || x === ch.w - 1 || y === ch.h - 1) expect.fail(`cant frame ${i + 1}: cut at ${x},${y}`);
+            if (last && (x < ch.foot[0] - l || x >= ch.foot[0] + r || y < ch.foot[1] - u || y >= ch.foot[1] + d)) expect.fail(`cant: a pixel at ${x},${y}`);
+          }),
+        );
+      });
     });
     it("shows each blow of the Last Stand as it lands", () => {
       const a = ch.anims.lastStand!;
