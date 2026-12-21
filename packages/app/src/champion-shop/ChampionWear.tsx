@@ -12,6 +12,7 @@ import { GOD_KING } from "../characters/god-king.ts";
 import { renderFrame } from "../characters/sprite.ts";
 import { GodKingSprite } from "../components/GodKing.tsx";
 import { play } from "../sound.ts";
+import { NotTradeable } from "../screens/Crates.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { wear } from "./wear.ts";
 import "./champion-wear.css";
@@ -26,6 +27,7 @@ export const swapped = (c: ChampionColors): ChampionColors => (c === "primary" ?
  * other coloring. `champion` null (the God King): all greyed, he has only his own.
  */
 export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: { champion: ChampionId | null; owned: readonly ChampionCopy[]; chroma: ChromaId | null; colors: ChampionColors; onPick: (chroma: ChromaId | null, colors: ChampionColors) => void }) {
+  const neverTrades = (id: ChampionId, c: ChromaId | null) => c !== null && owned.some((o) => o.champion === id && o.chroma === c && o.noTrade);
   const tap = (c: ChromaId | null, to: ChampionColors) => (play("menuSelect"), onPick(c, to));
   return (
     <div class="champ-colors">
@@ -33,6 +35,7 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: 
         <span class="champ-colors-name">
           <strong>Colors</strong>
           <span>{!champion ? "" : chroma ? CHROMAS.find((c) => c.id === chroma)?.name : "Original"}</span>
+          {!!champion && neverTrades(champion, chroma) && <NotTradeable />}
         </span>
         <button type="button" class="ff-button small" disabled={!champion} onClick={() => tap(chroma, swapped(colors))}>
           Swap colors
@@ -125,6 +128,8 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
                 <ChampionStill id={id} chroma={here ? (on?.chroma ?? null) : null} colors={here ? (on?.colors ?? "primary") : "primary"} />
               </span>
               <strong>{CHAMPION_VOICES[id].title}</strong>
+              {/* (True of every copy of his you have, as a stack's. Its place is always there, so every tile is the same height.) */}
+              <span class="bcol-trade">{id !== DEFAULT_CHAMPION && owned.every((o) => o.champion !== id || o.noTrade) ? <NotTradeable /> : null}</span>
             </button>
           );
         })}

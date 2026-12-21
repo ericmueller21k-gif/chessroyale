@@ -395,13 +395,13 @@ export const leg = {
     source: item.id,
     writes: (o) => [stmt(`UPDATE forge_crates SET opened_at = ?, item_id = ?, def = ? WHERE user_id = ? AND opened_at IS NULL AND ${o.sql}`, now, item.id, item.def, user, ...o.params)],
   }),
-  /** A champion in one of his colors, got from the Shop (Dec 21; champions.ts). There's no leg out: never returned, traded or deleted. */
+  /** A champion in one of his colors, got from the Shop (Dec 21; champions.ts), or free and never tradeable (`noTrade`). There's no leg out: a champion is kept for good. */
   champion: (user: string, c: ChampionCopy, now: number): Leg => ({
     kind: "champion",
     asset: championAsset(c),
     delta: 1,
     source: null,
-    writes: (o) => [stmt(`INSERT INTO champions (user_id, champion, chroma, got_at) SELECT ?, ?, ?, ? WHERE ${o.sql}`, user, c.champion, c.chroma, now, ...o.params)],
+    writes: (o) => [stmt(`INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) SELECT ?, ?, ?, ?, ? WHERE ${o.sql}`, user, c.champion, c.chroma, now, c.noTrade ? 1 : 0, ...o.params)],
   }),
   /**
    * A Forge used on a copy of yours (Dec 17): the forge marked used (kept: where it went and the etching it made), and the copy's

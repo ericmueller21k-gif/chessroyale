@@ -8,10 +8,11 @@ import type { Rng } from "./rng.ts";
 import { SHOP } from "./settings.ts";
 import { shopPrice } from "./shop.ts";
 
-/** A champion (an app ChampionId) in one of his colors: what a buy gives. */
+/** A champion (an app ChampionId) in one of his colors: what a buy gives. `noTrade`: never tradeable, as a free one (a bought one isn't marked). */
 export interface ChampionCopy {
   champion: string;
   chroma: ChromaId;
+  noTrade?: true;
 }
 /**
  * The champion you wear: in a chroma you own of his, or `chroma` null for his own look, which comes with any of them, and in which of that
