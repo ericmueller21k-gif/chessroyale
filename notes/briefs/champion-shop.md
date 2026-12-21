@@ -48,3 +48,7 @@ can alternate between, like, we'll just call it like primary and like secondary 
 So one roll gives the chroma with both its colors. "Already have" counts the chroma, not the two colors. "Swap colors" sits beside "Use" in the
 preview and the locker; the choice (primary by default) is saved on the account with the champion and the chroma, and the side you play never
 changes it.
+
+In the Dec 21 wave (wave-dec21.md) this starts at once: build core and the server first (price, roll, buy, owned, wear, migration, tests), then the
+locker and the mockups. The tab's button and the reveal are wired last, when champion-tab and champion-reveal are in main. Agree on the call you
+need from each by reading their branches (`claude/champion-tab`, `claude/champion-reveal`); don't build your own.
