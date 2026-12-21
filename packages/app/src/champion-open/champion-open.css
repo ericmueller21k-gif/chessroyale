@@ -79,14 +79,13 @@
   height: 400px;
   z-index: 2;
   opacity: 0;
-  background: color-mix(in srgb, var(--tier) 80%, white);
+  background: var(--panes, color-mix(in srgb, var(--tier) 80%, white));
   -webkit-mask: var(--m-round) center / 100% 100% no-repeat;
   mask: var(--m-round) center / 100% 100% no-repeat;
 }
-/* The two tones: every other ray in the second. */
-.cho .cox-rays i:nth-child(even),
-.cho .cox-radiate i:nth-child(even) {
-  background: var(--tier2);
+/* (A color of more than two tones, Stained Glass, lights its glows with all of them: --panes.) */
+.cho .cox-beam-shaft {
+  background: var(--panes, var(--tier));
 }
 .cho .cox-beam-core {
   background: color-mix(in srgb, var(--tier2) 45%, white);
@@ -160,7 +159,7 @@
   z-index: 6;
   opacity: 0;
   pointer-events: none;
-  background: color-mix(in srgb, var(--tier) 75%, white);
+  background: var(--panes, color-mix(in srgb, var(--tier) 75%, white));
   -webkit-mask: var(--m-round) center / 100% 100% no-repeat;
   mask: var(--m-round) center / 100% 100% no-repeat;
 }

@@ -74,6 +74,8 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await expect(opening).toHaveClass(/ready/);
   await opening.click({ position: { x: 20, y: 20 } });
   await expect(opening).toHaveAttribute("data-ended", "");
+  // (The skip is at the end, not playing over from the start: his name and the tag show at once.)
+  await expect(opening.locator(".cho-words")).toHaveCSS("opacity", "1", { timeout: 1000 });
   // (The tag is clear of the button under it.)
   const tag = (await opening.locator(".not-tradeable").boundingBox())!;
   expect(tag.y + tag.height).toBeLessThanOrEqual((await page.getByTestId("champion-open-done").boundingBox())!.y);

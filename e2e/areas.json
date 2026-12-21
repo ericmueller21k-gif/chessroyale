@@ -392,6 +392,7 @@
         "packages/app/src/godKing.ts",
         "packages/app/src/characters/god-king*.ts",
         "packages/app/src/characters/champion*.ts",
+        "packages/app/src/characters/*-fx.tsx",
         "packages/app/src/characters/storm-wizard.ts",
         "packages/app/src/characters/ninja*.ts",
         "packages/app/src/champion-on.ts",
@@ -1003,6 +1004,18 @@
     "the shop's Champions tab (Dec 21: the display, the odds, the preview)": {
       "paths": ["e2e/champion-tab.spec.ts", "packages/app/src/champion-tab/**"],
       "specs": ["e2e/champion-tab.spec.ts"]
+    },
+    "the Welcome Champion Capsule (Dec 21)": {
+      "paths": [
+        "e2e/champion-capsule.spec.ts",
+        "packages/app/src/champion-tab/**",
+        "packages/app/src/champion-open/**",
+        "packages/app/src/components/CapsuleArt.tsx",
+        "packages/app/src/components/WelcomeNotice.tsx",
+        "packages/server/src/champion-capsule.ts",
+        "packages/server/src/champions.ts"
+      ],
+      "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
     },
     "buying and wearing a champion": {
       "paths": ["e2e/champion-shop.spec.ts", "packages/app/src/champion-shop/**", "packages/server/src/champions.ts"],

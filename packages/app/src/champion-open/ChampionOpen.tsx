@@ -20,7 +20,7 @@ import { renderFrame, type Frame } from "../characters/sprite.ts";
 import { OpenLayer, animator, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { maskVars } from "../crate-open/masks.ts";
 import { TIER_POWER, isBig } from "../crate-open/timeline.ts";
-import { crateSoundsReady, playCrateCues, playKing, warmChampionOpen } from "../sound.ts";
+import { playCrateCues, playKing, warmChampionOpen } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
 import { OPEN, SHOW, chanceText, chromaLight, chromaTier, openCues } from "./timeline.ts";
 
@@ -99,7 +99,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
   const [fig] = useState(() => figure(champion, chroma));
   const [reduced] = useState(reducedMotion);
   const tier = chromaTier(chroma);
-  const [light, light2] = chromaLight(chroma);
+  const lights = chromaLight(chroma);
   const title = CHAMPION_VOICES[champion].title;
   const color = CHROMAS.find((c) => c.id === chroma)!;
 
@@ -121,10 +121,8 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
   // Everything first: his frames, the fonts and the sounds. Then the pawn shows, and two frames on it starts.
   useEffect(() => {
     let here = true;
-    const cues = openCues(chroma);
-    const names = cues.map((c) => c.sound);
-    warmChampionOpen(names, champion);
-    void Promise.all([fig.warm(), document.fonts?.ready, still === undefined ? crateSoundsReady(4000, names) : null]).then(() => {
+    const names = openCues(chroma).map((c) => c.sound);
+    void Promise.all([fig.warm(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
       if (!here) return;
       const first = fig.at(0, reduced);
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
@@ -219,7 +217,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
     <OpenLayer label={`${title}, ${color.name}`}>
       <div
         class={`cho${ready ? " ready" : ""}`}
-        style={{ ...maskVars(), "--tier": light, "--tier2": light2, "--power": String(TIER_POWER[tier]) }}
+        style={{ ...maskVars(), "--tier": lights[0], "--tier2": lights[1], "--power": String(TIER_POWER[tier]), ...(lights.length > 2 && { "--panes": `linear-gradient(90deg, ${lights.join(", ")})` }) }}
         data-testid="champion-open"
         data-champion={champion}
         data-chroma={chroma}
@@ -230,14 +228,14 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
         <div class="cox-stage cho-stage" ref={stage}>
           <div class="cho-spot" />
           <div class="cho-floor" />
-          <div class="cox-light cox-radiate">{rays(9)}</div>
-          <div class="cox-light cox-rays">{rays(Math.round(7 + 8 * TIER_POWER[tier]))}</div>
+          <div class="cox-light cox-radiate">{rays(9, lights)}</div>
+          <div class="cox-light cox-rays">{rays(Math.round(7 + 8 * TIER_POWER[tier]), lights)}</div>
           <div class="cox-light cox-beam">
             <div class="cox-beam-shaft" />
             <div class="cox-beam-core" />
             <div class={`cox-motes${chroma === "inferno" ? " cho-embers" : ""}`}>
               {Array.from({ length: Math.round(8 + 14 * TIER_POWER[tier]) }, (_, i) => (
-                <i key={i} style={{ left: `${(i * 41) % 100}%` }} />
+                <i key={i} style={{ left: `${(i * 41) % 100}%`, ...(lights.length > 2 && { background: lights[i % lights.length] }) }} />
               ))}
             </div>
           </div>
@@ -297,9 +295,9 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
   );
 }
 
-/** Rays fanned up out of the base (none down over the words). */
-const rays = (n: number) =>
-  Array.from({ length: n }, (_, i) => <i key={i} style={{ "--a": `${(i / (n - 1)) * 180 - 90 + (((i * 37) % 9) - 4)}deg`, "--len": String(0.75 + 0.6 * (((i * 53) % 10) / 10)) }} />);
+/** Rays fanned up out of the base (none down over the words), its tones in turn. */
+const rays = (n: number, lights: readonly string[]) =>
+  Array.from({ length: n }, (_, i) => <i key={i} style={{ background: lights[i % lights.length], "--a": `${(i / (n - 1)) * 180 - 90 + (((i * 37) % 9) - 4)}deg`, "--len": String(0.75 + 0.6 * (((i * 53) % 10) / 10)) }} />);
 
 /** When an animation's own cue comes, ms from its start (its sound's moment). */
 function kingCueAt(anim: (typeof SHOW)[number]["anim"]): number {

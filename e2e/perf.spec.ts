@@ -1458,25 +1458,32 @@ test("the Champions tab: the display's first eight seconds and a preview's every
 });
 
 /**
- * Opening a champion (Dec 21, champion-open/): the rarest color, whose light is the biggest, from its first beat (`leadMs`
- * after the pawn shows, standing still) to the end. At the device's own speed: everything is drawn and loaded before, so no frame is late.
+ * Opening a champion (Dec 21, champion-open/): the rarest color, whose light is the biggest, from its first beat (`leadMs` after the pawn
+ * shows, standing still) to the end. At the device's own speed no frame is late: everything is drawn and loaded before. On a slowed phone,
+ * the pull and the flash: the color's sting, made on the page as it lifted, once held it up for a second.
  */
-test("a champion's opening: the pawn, the pull, his light, his strike and his name, every frame within budget (Dec 21)", { tag: "@perf" }, async ({ page }) => {
-  test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");
-  await page.addInitScript(instrument);
-  await page.addInitScript((lead) => {
-    const w = window as any;
-    new MutationObserver(() => {
-      const el = document.querySelector(".cho.ready");
-      if (el && !w.__choRun) w.__choRun = performance.now();
-      if (el?.hasAttribute("data-ended") && !w.__choFrames) w.__choFrames = w.__perf.frames.splice(0).filter((x: number[]) => x[3]! - x[0]! > w.__choRun + lead);
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["class", "data-ended"], childList: true });
-  }, OPEN.leadMs);
-  await page.goto("/?champion-open=storm-wizard:inferno");
-  await expect.poll(() => page.evaluate(() => !!(window as any).__choFrames), { timeout: 30_000 }).toBe(true);
-  const s = frameStats(((await page.evaluate(() => (window as any).__choFrames)) as [number][]).map((x) => x[0]));
-  console.log(`a champion's opening: ${f(s)}`);
-  expect(s.n, "frames through the opening").toBeGreaterThan(150);
-  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(20);
-  expect(s.max, "the longest frame (ms)").toBeLessThan(50);
-});
+for (const slow of [1, 4])
+  test(`a champion's opening ${slow === 1 ? "at the device's own speed" : "on a slow phone, the pull and the flash"}: every frame within budget (Dec 21)`, { tag: "@perf" }, async ({ page }) => {
+    test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");
+    await page.addInitScript(instrument);
+    await page.addInitScript(() => {
+      const w = window as any;
+      new MutationObserver(() => {
+        const el = document.querySelector(".cho.ready");
+        if (el && !w.__choRun) w.__choRun = performance.now();
+        // (Each frame: its length, and when it began and ended, in ms from the pawn showing.)
+        if (el?.hasAttribute("data-ended") && !w.__choFrames) w.__choFrames = w.__perf.frames.splice(0).map((x: number[]) => [x[0], x[3]! - x[0]! - w.__choRun, x[3]! - w.__choRun]);
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["class", "data-ended"], childList: true });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
+    await page.goto("/?champion-open=storm-wizard:inferno");
+    await expect.poll(() => page.evaluate(() => !!(window as any).__choFrames), { timeout: 30_000 }).toBe(true);
+    const all = (await page.evaluate(() => (window as any).__choFrames)) as [number, number, number][];
+    const [from, to] = slow === 1 ? [OPEN.leadMs, Infinity] : [OPEN.leadMs + OPEN.liftAt, OPEN.leadMs + OPEN.goneAt];
+    const s = frameStats(all.filter((x) => (slow === 1 ? x[1] > from : x[2] > from && x[1] < to)).map((x) => x[0]));
+    console.log(`a champion's opening (x${slow}): ${f(s)}`);
+    expect(s.n, "frames measured").toBeGreaterThan(slow === 1 ? 150 : 30);
+    expect(s.p95, "95th percentile frame (ms)").toBeLessThan(slow === 1 ? 20 : 34);
+    expect(s.max, "the longest frame (ms)").toBeLessThan(slow === 1 ? 50 : 100);
+  });

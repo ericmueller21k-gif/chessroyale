@@ -230,6 +230,7 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You get one of 2 champions, each as likely: Ninja or Storm Wizard.");
     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
     expect(t).toContain("If you already have that champion in that color, it rolls again. In Belgium, the Shop doesn't sell champions.");
+    expect(t).toContain("Every account gets one free Welcome Champion Capsule. It holds a random champion with the same odds. You can open it from level 5, in Belgium too, and you can never trade the champion.");
   });
 
   it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {

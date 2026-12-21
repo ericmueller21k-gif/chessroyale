@@ -46,10 +46,18 @@ export function chromaTier(id: ChromaId): ItemTier {
   return w >= 20 ? "common" : w >= 8 ? "uncommon" : w >= 4 ? "rare" : w >= 2.5 ? "epic" : w >= 1 ? "legendary" : "mythic";
 }
 
-/** Two colors too dark to shine as they are: Midnight's light is its blue, brighter; Inferno's is its fire. */
-const SHINES: Partial<Record<ChromaId, readonly [string, string]>> = { midnight: ["#4f68cf", "#bcd2ff"], inferno: ["#ff6a1a", "#ffb03a"] };
-/** The color's light: its own, and its second tone where it has one. */
-export function chromaLight(id: ChromaId): readonly [string, string] {
+/**
+ * The colors whose light isn't their cloth's: Midnight, Inferno and Royal are too dark to shine, so theirs is brighter; Stained Glass
+ * shines in its five jewels.
+ */
+const SHINES: Readonly<Record<string, readonly [string, string, ...string[]]>> = {
+  midnight: ["#4f68cf", "#bcd2ff"],
+  inferno: ["#ff6a1a", "#ffb03a"],
+  royal: ["#9a5cf0", "#f0b73c"],
+  "stained-glass": ["#4a86ff", "#ff3d5e", "#ffb02e", "#2fd67e", "#b364ff"],
+};
+/** The color's light: its own and its second tone where it has one, or every tone it shines in. */
+export function chromaLight(id: ChromaId): readonly [string, string, ...string[]] {
   const c = CHROMAS.find((x) => x.id === id)!;
   return SHINES[id] ?? [c.hex, c.hex2 ?? c.hex];
 }

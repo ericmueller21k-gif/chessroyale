@@ -2389,22 +2389,41 @@ export function warmCrateSounds(tier?: string): void {
   warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
-/** A champion's opening's sounds (champion-open/timeline.ts `openCues`), made ahead the same way, and the champion's own. */
-export function warmChampionOpen(names: readonly string[], id: ChampionId): void {
-  warmMade(names.map((n): BossSound => ["crate", n]));
+/**
+ * A champion's opening's sounds (champion-open/timeline.ts `openCues`) and his own, made ahead the same way. Resolves once they're all made,
+ * or after `capMs`; at once when muted. (It waits whether or not the sound is on yet: one just waking from the tap would play a sting
+ * that wasn't made, and making it held up the lift for a second on a slowed phone.)
+ */
+export function warmChampionOpen(names: readonly string[], id: ChampionId, capMs: number): Promise<void> {
+  try {
+    if (muted) return Promise.resolve();
+    ensureContext();
+  } catch {
+    // No audio on this device.
+    return Promise.resolve();
+  }
+  const rate = ctx!.sampleRate;
+  const own = CHAMPION_VOICES[id].sounds ? [KING_CUES.gkHyuah, KING_CUES.gkSlash] : [];
+  const all = [...names.map((n): BossSound => ["crate", n]), ...own.map((cue): BossSound => ["champion", `${id}:${cue}`])];
+  warmMade(all);
   warmChampion(id);
+  const t0 = nowMs();
+  return new Promise((done) => {
+    const look = () => (nowMs() - t0 >= capMs || all.every((x) => cached(x, rate)) ? done() : setTimeout(look, 40));
+    look();
+  });
 }
 
 /**
  * Resolves once the opening's first sounds (the whirr, the flaps, the rest) are made, or after `capMs` (a slow worker), whichever is
  * first; at once without sound. The strip waits on it with the server's answer, so none of them is made on its frames.
  */
-export function crateSoundsReady(capMs: number, names: readonly string[] = CRATE_SOUNDS): Promise<void> {
+export function crateSoundsReady(capMs: number): Promise<void> {
   const t0 = nowMs();
   return new Promise((done) => {
     const look = () => {
       const c = ctx;
-      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || names.every((n) => cached(["crate", n], c.sampleRate))) done();
+      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || CRATE_SOUNDS.every((n) => cached(["crate", n], c.sampleRate))) done();
       else setTimeout(look, 40);
     };
     look();

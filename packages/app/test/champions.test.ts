@@ -82,7 +82,8 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       expect(Object.keys(ch.looks?.black ?? {}).length).toBeGreaterThan(0);
     });
     it("has every one of his animations, looping as his, as long as his, its cues at the same times", () => {
-      expect(Object.keys(ch.anims).sort()).toEqual([...NAMES].sort());
+      // (And if he likes, `cant`: below.)
+      expect(Object.keys(ch.anims).filter((n) => n !== "cant").sort()).toEqual([...NAMES].sort());
       for (const name of NAMES) {
         const [mine, his] = [ch.anims[name]!, GOD_KING.anims[name]!];
         expect(mine.loop, name).toBe(his.loop);
@@ -112,6 +113,21 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       }
       const [fx, fy] = ch.foot;
       expect(frameKeys(ch, ch.anims.idle!.frames[0]!).slice(fy - 3, fy + 1).some((row) => row.slice(fx - 14, fx + 14).some(Boolean))).toBe(true);
+    });
+    it.runIf(ch.anims.cant)("shows he can't act in the 400 ms of the God King's shake, inside the frame, ending within reach", () => {
+      const cant = ch.anims.cant!;
+      expect([cant.loop, ms(cant)]).toEqual([false, 400]);
+      const [l, u, r, d] = KING_REACH;
+      cant.frames.forEach((f, i) => {
+        const last = i === cant.frames.length - 1;
+        frameKeys(ch, f).forEach((row, y) =>
+          row.forEach((k, x) => {
+            if (!k) return;
+            if (x === 0 || y === 0 || x === ch.w - 1 || y === ch.h - 1) expect.fail(`cant frame ${i + 1}: cut at ${x},${y}`);
+            if (last && (x < ch.foot[0] - l || x >= ch.foot[0] + r || y < ch.foot[1] - u || y >= ch.foot[1] + d)) expect.fail(`cant: a pixel at ${x},${y}`);
+          }),
+        );
+      });
     });
     it("shows each blow of the Last Stand as it lands", () => {
       const a = ch.anims.lastStand!;
@@ -184,19 +200,25 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
         }
         return renderFrame(ch, frame, { look }).data;
       });
-      // The pixels a chroma colors, each look's as OKLab.
       const lab = new Map<string, readonly number[]>();
       const at = (data: Uint8ClampedArray, i: number) => {
         const hex = `#${[0, 1, 2].map((j) => data[i + j]!.toString(16).padStart(2, "0")).join("")}`;
         if (!lab.has(hex)) lab.set(hex, oklab(hex));
         return lab.get(hex)!;
       };
-      const colored = Array.from({ length: own.length / 4 }, (_, i) => i * 4).filter((i) => drawn.some((d) => [0, 1, 2].some((j) => d[i + j] !== own[i + j])));
-      expect(colored.length).toBeGreaterThan(200);
-      const colors = drawn.map((d) => colored.map((i) => at(d, i)));
-      const mean = (of: (n: number) => number) => colored.reduce((t, _, n) => t + of(n), 0) / colored.length;
+      const figure = Array.from({ length: own.length / 4 }, (_, i) => i * 4).filter((i) => own[i + 3]! > 127);
+      /** Two looks are compared over the pixels their chromas color; two on the same side, over that side's: what a side always colors one way (the Bunny's black fur) says nothing of which chroma it is. */
+      const colored = (of: readonly number[]) => figure.filter((i) => of.some((n) => [0, 1, 2].some((j) => drawn[n]![i + j] !== drawn[of[0]!]![i + j])));
+      const every = looks.map((_, n) => n);
+      const over = [colored(every.filter((n) => n % 2 === 0)), colored(every.filter((n) => n % 2 === 1)), colored(every)] as const;
+      // Enough of him to see: never a few bright dots.
+      for (const side of [0, 1] as const) expect(over[side].length / figure.length, `${side ? "secondary" : "primary"}: the share of him his chromas color`).toBeGreaterThan(0.1);
       looks.forEach((a, i) => {
-        for (let j = i + 1; j < looks.length; j++) expect(mean((n) => apart(colors[i]![n]!, colors[j]![n]!)), `${a} and ${looks[j]}`).toBeGreaterThan(FLOOR);
+        for (let j = i + 1; j < looks.length; j++) {
+          const pixels = over[i % 2 === j % 2 ? ((i % 2) as 0 | 1) : 2];
+          const mean = pixels.reduce((t, p) => t + apart(at(drawn[i]!, p), at(drawn[j]!, p)), 0) / pixels.length;
+          expect(mean, `${a} and ${looks[j]}`).toBeGreaterThan(FLOOR);
+        }
       });
     });
   it("one is on when chosen with a champion, and one the game doesn't know is his own look", () => {

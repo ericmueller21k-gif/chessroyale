@@ -18,6 +18,7 @@ import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import { CHAMPION_VOICES, isChampion } from "../characters/champion-voices.ts";
 import {
   SHOP,
+  WELCOME_GIFT,
   championOdds,
   championPrice,
   TRADES,
@@ -497,7 +498,8 @@ function crates(src: HandbookSources): HandbookSection {
   const odds = championOdds([], C.roll);
   const champion = C.roll.length
     ? `
-- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. You get ${C.roll.length === 1 ? "" : `one of ${n(C.roll.length, "champion")}, each as likely: `}${list(odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id)), C.roll.length === 1 ? "and" : "or")}. Its color is ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}. If you already have that champion in that color, it rolls again. In Belgium, the Shop doesn't sell champions.`
+- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. You get ${C.roll.length === 1 ? "" : `one of ${n(C.roll.length, "champion")}, each as likely: `}${list(odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id)), C.roll.length === 1 ? "and" : "or")}. Its color is ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}. If you already have that champion in that color, it rolls again. In Belgium, the Shop doesn't sell champions.
+- **Every account gets one free Welcome Champion Capsule.** It holds a random champion with the same odds. You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too, and you can never trade the champion.`
     : "";
   return {
     id: "crates",
@@ -618,7 +620,7 @@ function refunds(src: HandbookSources): HandbookSection {
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md): how a trade goes, that it's final, that a deal made outside the game
  * is the players' own, and what waits or never trades. Shown once trading is open to players (TRADES.enabled): only what's live.
  */
-function trades(): HandbookSection {
+function trades(src: HandbookSources): HandbookSection {
   const T = TRADES;
   return {
     id: "trades",
@@ -630,7 +632,7 @@ function trades(): HandbookSection {
 - **Anything you agree to outside HunChess, such as money, is between you and the other player.** We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.
 - **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Your locker shows the day on each item that's waiting.
 - **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address or a Google account is added to yours.
-- **Some items never trade:** the Welcome Crate's ride, HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
+- **Some items never trade:** the Welcome Crate's ride,${src.champions.roll.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
 - **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
 `,
   };
@@ -663,7 +665,7 @@ export function scoresheets(): HandbookSection {
 
 /** The Handbook's own sections, in order (the privacy policy, the terms and Contact follow them on the screen). */
 export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): HandbookSection[] {
-  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), ...(TRACKERS.enabled ? [scoresheets()] : []), ...(TRADES.enabled ? [trades()] : []), xp(src), prices(src), refunds(src)];
+  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), ...(TRACKERS.enabled ? [scoresheets()] : []), ...(TRADES.enabled ? [trades(src)] : []), xp(src), prices(src), refunds(src)];
 }
 
 /**
