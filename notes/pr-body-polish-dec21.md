@@ -17,3 +17,7 @@ The maze's cards cover the minimap on phones; at 320 px the bar is one line and 
 Typecheck; `packages/chess/test/santa.test.ts` (13/13); the new board-colors check locally (phone). Key-size sheets on `stills/polish-dec21` (commit 4efb45c00): every key size plus 320×640, the end card and the maze at rest, and 320 before/after.
 
 Lane: targeted (the Santa CSS is boss content; one small change, no boss kit run).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn
