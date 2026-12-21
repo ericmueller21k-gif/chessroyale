@@ -46,8 +46,11 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Dec 13 · Weekly Cup page redo for a computer (LATER, Eric: "add this to a small list for later... we just need to note it"): no scroll, use the width; a much bigger STARTS IN countdown; prizes drawn as piles of cash; the rules as a tall column on the right, up against the chat; the rest of the width the cup itself. Check the phone too ("I don't know how it looks"). Mockup first · DONE Dec 14: #1424 (431f9408)
 - Dec 13 · Birdie's Train too often and too strong: less often (every 5th → 7th), sometimes an empty line, never a piece that can't get off the line (Eric's pinned queen) · queued (brief `birdie-train-softer.md`, Opus xhigh)
 - Dec 13 · A hard black shadow under the Stranger as he walks in from the tower's elevator; no boss may draw that layer anywhere · queued (brief `stranger-black-shadow.md`, Opus high)
-- Dec 21 · Ten chromas for every champion: "you get a random one when you buy the champion, same rarities as crate color scheme" · building (briefs `champion-chromas.md`, then `champion-shop.md` for buying and the roll; the Baboon and the Goose bring their own ten)
-- Dec 21 · Champions: Storm Wizard (testers, #1600), the Ninja (#1601), the Baboon, the Goose (`champions-3.md`, `-4.md`), then buyable · in progress
+- Dec 21 · Ten chromas for every champion, crate color odds · building (`champion-chromas.md`)
+- Dec 21 · The shop's Champions tab: all on display with their names, a move now and then, tap one for a preview with his abilities, "Loading champions", "Show odds" · queued after the chromas (`champion-tab.md`)
+- Dec 21 · One button buys a random champion in a random color; one you have in that color rolls again ("Maybe we'll open it up later") · queued after the tab (`champion-shop.md`, full lane)
+- Dec 21 · Champions: Storm Wizard (testers, #1600), the Ninja (testers, #1601), the Baboon, the Goose (`champions-3.md`, `-4.md`) · in progress
+- Dec 21 · Holiday Dungeon: a second extra life, four deep presents moved; Holly stays at 1200 · queued after #1602 (`dungeon-easier.md`)
 - Dec 21 · Every helper on 5.6 at high · #1603
 
 ## Waiting on Eric

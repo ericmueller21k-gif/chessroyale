@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:05Z Dec 21
+- ERIC (voice): move the 4 presents, yes; Holly NOT to 900; a second extra life, yes if small -> dungeon-easier.md. Champions: no picking, one button,
+  random champion (even) in a random color (crate odds), rerolls what you have; a Champions tab with all on display, preview, "Show odds",
+  "Loading champions" -> champion-tab.md, champion-shop.md (rewritten; replaces "pick one, bought once").
+- QUEUE, two Opus at once: slot 1 chromas -> champion-tab -> champion-shop. Slot 2 (after the #1602 reviewer) Baboon -> dungeon-easier -> Goose.
+- Still open with Eric: the Ninja's sounds; fresh Squads/50v50 play-throughs (he didn't answer; my plan: after the champions).
+  Later idea: the Storm Wizard still uses the God King's name, lines and sounds in battle; give him his own before he's sold.
+
 ## 22:55Z Dec 21
 - #1601 the Ninja MERGED 910c4be8 (own run 446/0/0). Main watcher running. His helper finishes the bubble-fit proof (every line, every key size).
 - Chromas helper session_01JuCWRv8AsecmnqCYs29j9y (Opus high). #1602 reviewer session_01JuCWRus9VGAhEBctggzbu2 (xhigh, started before the new rule).
