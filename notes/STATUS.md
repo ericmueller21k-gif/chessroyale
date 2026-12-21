@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:25Z Dec 21
+- **God Queen REJECTED by Eric** (too wide and heavy, bulky curly hair; he wants her beautiful, one he'd want to use). Her helper redraws the figure: three new
+  looks (tall, slender, elegant, fitted armor, sleek hair, fully dressed) to stills/champion-god-queen/three-looks-2.png. I check them hard at board size,
+  send them to Eric, and nothing is animated until he picks. Sounds, lines and she/her texts go on.
+
 ## 23:21Z Dec 21
 - #1605 (champion-shop) `unit` red at a8d184e9: champions.ts missing from e2e/areas.json; its helper fixes it in the next push. Rule added to wave-dec21.md.
 - The reveal's two videos SENT to Eric (stills/champion-reveal). Only the Goose's mockup is still to come.

@@ -24,3 +24,6 @@ Again, kind of cliche, but now it gives us 2 female characters as well."
 Mockup first (GIFs beside him, sounds as .wav, the chroma sheet labeled Primary and Secondary, lines.md) to `stills/champion-god-queen`: report it
 the moment it's pushed (Eric wants every mockup), then carry on. Prove, push and hand off as champions-3.md says; PR body to
 notes/pr-body-champion-god-queen.md; report to the director (session_01JuCWRvS8s1R844zXALBNfq) with send_message. About 1.5 hours.
+
+**Dec 21, 23:25Z, Eric rejected the first figure:** she must be beautiful: tall, slender, elegant, a grown woman, fully dressed; fitted armor, long legs, sleek hair
+clear of her face, eyes that read at board size. Never the God King's width. Three looks first; Eric picks before anything is animated.
