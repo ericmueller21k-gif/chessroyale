@@ -106,7 +106,14 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
   const mine = (Object.keys(CHAMPION_VOICES) as ChampionId[]).filter((id) => id === DEFAULT_CHAMPION || ownsChampion(owned, id, null));
   return (
     <div class="locker-champions">
-      <p class="muted small">Pick who fights beside you in boss battles. Only you see your choice.</p>
+      <p class="muted small">
+        Pick who fights beside you in boss battles. Only you see your choice.{" "}
+        {onShop && (
+          <button type="button" class="link-button" onClick={onShop}>
+            Get champions
+          </button>
+        )}
+      </p>
       <ChampionColorsPick champion={on?.champion ?? null} owned={owned} chroma={on?.chroma ?? null} colors={on?.colors ?? "primary"} onPick={(chroma, colors) => on && pick({ champion: on.champion, chroma, colors })} />
       <div class="champ-list" role="radiogroup" aria-label="Champions">
         {mine.map((id) => {
@@ -134,11 +141,6 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
           );
         })}
       </div>
-      {onShop && (
-        <button type="button" class="link-button" onClick={onShop}>
-          Get a champion in the Shop
-        </button>
-      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
+import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections, scoresheets } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -221,6 +221,15 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(text("crates")).toContain("The Spring Crate's items come from no other crate. The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%.");
     expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each as likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
     expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
+  });
+
+  it("the random champion (Dec 21): its price, champions and colors with their odds, once one is on sale; nothing about it before", () => {
+    const words = (roll: readonly string[]) => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll } }).sections.find((s) => s.id === "crates")!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
+    expect(words([])).not.toContain("champion");
+    const t = words(["ninja", "storm-wizard"]);
+    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You get one of 2 champions, each as likely: Ninja or Storm Wizard.");
+    for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
+    expect(t).toContain("If you already have that champion in that color, it rolls again. In Belgium, the Shop doesn't sell champions.");
   });
 
   it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {

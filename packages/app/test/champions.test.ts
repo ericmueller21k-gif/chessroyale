@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
-import { CHROMAS, ITEM_COLORS, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, ITEM_COLORS, SHOP, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, oklab } from "../src/characters/champion-chromas.ts";
 import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
-import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
+import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, isChampion, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
 import { KING_REACH } from "../src/characters/side-size.ts";
@@ -255,5 +255,11 @@ describe("a champion never breaks a battle", () => {
     expect(championId()).toBe("god-king");
     setChampion("storm-wizard");
     expect(championOn().ch).toBe(GOD_KING);
+  });
+});
+
+describe("the Shop's roll (SHOP.champions.roll)", () => {
+  it("has only champions this app can draw, and never the God King, who is everyone's", () => {
+    for (const id of SHOP.champions.roll) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
   });
 });

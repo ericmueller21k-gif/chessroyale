@@ -10474,12 +10474,13 @@ body:has(.gk-command) > .dk-plus {
 }
 /* Eight tabs since Champions (Dec 21), nine with the secret Outfit tab (only once you own an outfit, Nov 10): three rows of three on a
    phone, one row of nine places on a wider screen, Champions' a little wider. Outfit takes the ninth place, so nothing moves when it
-   comes; never a lone stretched tab. */
+   comes; never a lone stretched tab. (A tablet across keeps the three rows too: beside the side panels its column is as narrow as a phone,
+   and one row ran under them.) */
 .locker-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (max-width: 1023px), (min-width: 1240px) {
   .locker-tabs {
     grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
   }
