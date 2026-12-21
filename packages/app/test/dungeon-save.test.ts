@@ -325,10 +325,14 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     /** While on, a save's answer waits (the server has saved it) until `answers` lets it go: answers in any order. */
     let holding = false;
     const answers: (() => void)[] = [];
+    /** While on, a checkpoint's request never gets through (a half-open connection): it waits until the app gives it up (its signal). */
+    let stalled = false;
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
       if (offline) throw new TypeError("offline");
       const user = who.id!;
       if ((init?.method ?? "GET") === "GET") return Response.json(await dungeonRun(sql, user, HOLIDAY_MAZE.id));
+      const gone = init?.signal;
+      if (stalled && !init?.keepalive) return new Promise<Response>((_, fail) => gone?.addEventListener("abort", () => fail(gone.reason)));
       const body = JSON.parse(String(init!.body)) as { savedAt: number; base: number[] };
       posts.push({ user, savedAt: body.savedAt, base: body.base });
       const a = await saveDungeonRun(sql, user, body);
@@ -341,6 +345,7 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
       offline: (v: boolean) => void (offline = v),
       hold: (v: boolean) => void (holding = v),
       answers,
+      stall: (v: boolean) => void (stalled = v),
       /** A copy saved from another device (a run, its stamp, the copies it grew from). */
       put: (run: Run, savedAt: number, base: number[] = []) => saveDungeonRun(sql, who.id!, { dungeon: HOLIDAY_MAZE.id, run: forServer(run), savedAt, base }),
     };
@@ -565,6 +570,38 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     const b2 = await visit(undefined, undefined, onTablet);
     expect([b2.how, b2.run().beaten]).toEqual(["take", ["jingle", "tinsel"]]);
     vi.restoreAllMocks();
+  });
+
+  it("final delta review nit 2: a checkpoint whose answer never comes is given up after saveSendMs, and leaving goes after it", async () => {
+    const c = await cloud();
+    // (The time limit each request is given, run out by hand here.)
+    const limits: { ms: number; end: () => void }[] = [];
+    const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      const ctl = new AbortController();
+      limits.push({ ms, end: () => ctl.abort(new DOMException("The operation timed out.", "TimeoutError")) });
+      return ctl.signal;
+    });
+    try {
+      const a = await visit();
+      c.stall(true);
+      a.move({ ...newRun(P), beaten: ["jingle"] });
+      a.checkpoint();
+      await settle();
+      a.move({ ...a.run(), beaten: ["jingle", "tinsel"] });
+      a.leave();
+      await settle();
+      // (The checkpoint hangs, and leaving waits behind it: one request at a time.)
+      expect(c.posts).toEqual([]);
+      expect(limits.map((l) => l.ms)).toEqual([DUNGEON_TOKENS.saveSendMs]);
+      limits[0]!.end();
+      await settle();
+      // (Given up, the queue moves: leaving goes, with no limit of its own, and lands over the copy it grew from.)
+      expect(c.posts).toHaveLength(1);
+      expect(limits).toHaveLength(1);
+      expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel"]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("S2: a guest's run where sign-in is set up is never sent, nor carried into the account that signs in", async () => {

@@ -1,0 +1,9 @@
+# The dungeon's save: the last nits from #1522's final delta review (Dec 21, 2026)
+
+Nits 1, 2 and 4 of the review. Page: [dungeon-tokens.md](../areas/dungeon-tokens.md), "Saving".
+
+The calls:
+- A fight's result is kept for the tab in sessionStorage until the maze settles it, so a reload under the cover can't make you win it again. It's dropped once settled, for a taken copy, on leaving or entering, and as a fight starts. How Santa was fought is kept
+  with it, so his end card's line stays true.
+- A checkpoint is given up after 10 s (`saveSendMs`), so leaving still goes. Leaving has no limit, as in hidden-net.ts.
+- "Your run was saved on another device…" stays in the line for the visit, above every other line.

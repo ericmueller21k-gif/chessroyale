@@ -133,6 +133,10 @@ test("a move before the server answers can't replace the account's run: the toke
   const box = (await line.boundingBox())!;
   expect(box.y).toBeCloseTo(was.y, 0);
   expect(box.height).toBeLessThan(3 * 14 * 1.3 + 12);
+  // (It stays the line's words for the visit: a token's tap doesn't clear it. #1522's final delta review, nit 4.)
+  await page.locator('[data-piece="pawn"]').click();
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "picked");
+  await expect(line).toHaveText("Your run was saved on another device. Leave and come back in to pick it up.");
   await page.goto("/");
   await page.unroute((url) => url.pathname === "/api/dungeon/run");
   await page.waitForTimeout(500);
@@ -174,6 +178,64 @@ test("back from a fight, its result waits for the server's answer: a run saved m
   await page.goto("/");
   await page.waitForTimeout(500);
   expect((await held(page)).savedAt).toBe(was.savedAt! + 1);
+});
+
+test("a reload while a fight's result waits under the cover for the server still settles it, once; a fight starting drops a result kept from before", async ({ page }) => {
+  test.setTimeout(180_000);
+  const root = page.locator(".dt-root");
+  const KEPT = "hunchess.tokenMaze.result.v1";
+  await page.goto("/dungeon-tokens?allpieces");
+  // A run of yours, saved, standing where the queen sent north walks into Jingle's line (dungeon-tokens.spec.ts plays it).
+  await keepMazeRun(page, { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false }, { onServer: true });
+  await page.reload();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Start over" })).toBeEnabled({ timeout: 15_000 });
+  // (A result left in the tab from before, as if a fight's: the fight starting drops it, so it can't settle this one.)
+  await page.evaluate((k) => sessionStorage.setItem(k, JSON.stringify({ result: { won: true, n: 9 }, fought: { refereed: false, had: null } })), KEPT);
+  // (The maze's next ask held, as on a slow connection, so the result waits under the cover. Only the first: the page loaded again asks anew.)
+  let gets = 0;
+  let answer = () => undefined as void;
+  await page.route(
+    (url) => url.pathname === "/api/dungeon/run",
+    async (route) => {
+      if (route.request().method() === "GET" && gets++ === 0) await new Promise<void>((done) => (answer = done));
+      await route.continue().catch(() => undefined);
+    },
+  );
+  // Jingle's fight, resigned: a loss.
+  await page.locator('[data-piece="queen"]').click();
+  await page.waitForTimeout(300);
+  const t = await page.evaluate(() => (window as any).__dungeonTile(17, 10));
+  await page.mouse.click(t.x, t.y);
+  await expect.poll(async () => (await state(page)).fight?.minion, { timeout: 15_000 }).toBe("jingle");
+  await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate((k) => sessionStorage.getItem(k), KEPT)).toBeNull();
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  const back = page.getByRole("button", { name: "Back to the dungeon" });
+  await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  if (await back.isVisible()) await back.click();
+  // Back in the maze, the result waits under the cover for the held answer. The page is loaded again there.
+  await expect(page.locator(".dt-cover")).toBeVisible();
+  expect(await state(page)).toMatchObject({ fight: { minion: "jingle" }, lives: 1 });
+  expect(gets).toBe(1);
+  await page.reload();
+  answer();
+  // It's still settled: the extra life spent, back where the move started, and the fight isn't played again.
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time", { timeout: 15_000 });
+  expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 0 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  expect(await page.evaluate((k) => sessionStorage.getItem(k), KEPT)).toBeNull();
+  // Once: loaded again, the run is as it was left, and nothing is settled a second time.
+  await page.reload();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByTestId("dt-line")).not.toContainText("won this time");
+  expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 0 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0);
 });
 
 test("another account's run on this device is never shown or sent: the next account opens the maze to a new run", async ({ page }) => {

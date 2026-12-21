@@ -39,7 +39,8 @@ opens under black (`.dt-cover`), which fades off over `DUNGEON_TOKENS.coverOutMs
 (`data-drawn="1"` on `.dt-root`) and the server has answered (Saving). A fight waiting as the maze opens with no result for it (the page loaded again) starts again then.
 Chess Town's west gate is the second way in (its card's Enter, `docs/areas/dungeon-gate.md`): from there `onLeave` puts you back in the
 town where you stood, and by the address it goes home as before. Leaving drops the last `result`, so coming back in can't settle a fight
-it wasn't for.
+it wasn't for. The host keeps a result for the tab (`kept-result.ts`, sessionStorage) until the maze settles it, so a page loaded again
+under the cover still settles it, once; a fight starting drops it too.
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
 `abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).
@@ -232,7 +233,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **The server at checkpoints** (`packages/server/src/dungeon.ts`, table `dungeon_runs`, one row an account and maze): a fight's result
   (a minion's or a pair's, the Abominable Snowman's or Santa's, settled the same way), a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing, the page hidden, or `pagehide`, sent with `keepalive`). Never on a move
   or from the frame loop. One request at a time, the latest run winning (`Checkpoints`), leaving too: it goes at once, or right after the answer
-  of one on its way. A failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
+  of one on its way. A checkpoint is given up after `DUNGEON_TOKENS.saveSendMs`, so one whose answer never comes holds nothing back;
+  leaving has no limit. A failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
 - **Only a run you changed here is sent** (`stamped`), and only when the server doesn't hold it as it is already. A maze opened and
   closed without a move sends nothing.
 - **A save goes in only over the copy it grew from** (#1522's review, Dec 21). `POST /api/dungeon/run {dungeon, run, savedAt, base}`:
@@ -240,8 +242,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   when it holds one of them, or nothing. As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
   until it answers (`DUNGEON_TOKENS.saveWaitMs` at most), Start over and a fight's restart too, and a fight's result under the cover.
   `weigh` keeps this device's run when the server's copy is one it grew from or its own, and takes any other ("We picked up your saved
-  run.", a result waiting dropped). An answer after the wait, once you've played, can't be: nothing goes up, and the line says "Your run
-  was saved on another device. Leave and come back in to pick it up." No answer, nothing goes up. Above a copy from a fast clock a stamp
+  run.", a result waiting dropped). An answer after the wait, once you've played, can't be: nothing goes up, and for the rest of the visit
+  the line says "Your run was saved on another device. Leave and come back in to pick it up." No answer, nothing goes up. Above a copy from a fast clock a stamp
   steps up at random (under a second); a save refused for a stamp the server holds from elsewhere is stamped again.
 - **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
   started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
