@@ -28,3 +28,7 @@ Docs: docs/areas/shop.md, docs/decisions/2026-12-21-bundle-drop.md.
 ## Results
 Typecheck clean. Unit tests scenes.test.ts and sound-return.test.ts pass (32). The shop.spec test passes on phone and desktop locally.
 `impact.mjs --diff`: 29 specs plus the smoke set. Key sizes: all 8 checked, bought and asking.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRvb3eTw1CWEYa75sXr
