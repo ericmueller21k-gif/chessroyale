@@ -13,13 +13,16 @@ Title: Chess Town: the crown's flames, the parrot and the Tommy Gun play in town
 - **Left out: the Gift-Wrap Tube's confetti.** An item has one loop; the confetti's 5.5 s and the twist's 1.5 s meet only every 16.5 s (88
   frames). It needs a second loop per item, more than a table line. The crown's embers and frost rest for the same reason.
 
-**Frame rate** (`@perf`, slowed phone, busy town, half of the others wearing an item that plays): being measured, main and branch in turns.
+**Frame rate** (`@perf`, slowed phone, 55 others, half wearing an item that plays; 11 runs each of main and this, in turns): no measurable drop.
+- Our part of a busy frame, medians, main → this: first walk 7.4 → 7.8 ms, second 6.9 → 7.0. Mean change +0.15 ms (95% range -0.3 to +0.5).
+- The whole frame: +0.5 ms of about 102 (range -2.6 to +3.8). No picture page packed again.
+- The spec's "other scripts" check (under 2 ms a frame) failed 2 of main's 11 runs and 1 of this one's: already flaky locally, not from this.
 
 **Changed checks (old → new)**
 - `e2e/perf.spec.ts` "Chess Town busy … half of them wearing": the wearers' items, tube or cane in four colors → tube, cane, crown, parrot or
   gun in two colors. Its name says so; budgets and every other check unchanged.
 - New `packages/app/test/town-item-frames.test.ts`: each item's frames sit inside its loop, and its CSS animations fit that loop a whole number of times.
-- No check removed. No guard of `docs/rules/eric.md` changed. Clips: branch `stills/town-items-move`.
+- No check removed. No guard of `docs/rules/eric.md` changed. Clips and the key-sizes sheet (all 8 looked at): branch `stills/town-items-move`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
