@@ -4,6 +4,8 @@
  */
 import type { KingCue } from "../godKing.ts";
 import type { GodKingSound } from "./god-king-sounds.ts";
+import { BUNNY_LINES } from "./bunny-lines.ts";
+import { BUNNY_SOUNDS } from "./bunny-sounds.ts";
 import { NINJA_LINES } from "./ninja-lines.ts";
 import { NINJA_SOUNDS } from "./ninja-sounds.ts";
 import { soundCache } from "./synth.ts";
@@ -29,13 +31,14 @@ export interface ChampionVoice {
   sounds: ChampionSounds | null;
 }
 
-export type ChampionId = "god-king" | "storm-wizard" | "ninja";
+export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "bunny";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   "god-king": { title: "God King", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
   "storm-wizard": { title: "Storm Wizard", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
   ninja: { title: "Ninja", name: "Ninja", pronoun: "he", line: "classic", lines: NINJA_LINES, sounds: NINJA_SOUNDS },
+  bunny: { title: "Bunny", name: "Bunny", pronoun: "he", line: "silly", lines: BUNNY_LINES, sounds: BUNNY_SOUNDS },
 };
 export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
 
