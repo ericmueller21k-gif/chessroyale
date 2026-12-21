@@ -372,7 +372,7 @@ const OX = 34;
 const OY = 40;
 const SIZE = 60;
 
-type ArmPose = "hold" | "mid" | "raise" | "point" | "back" | "across" | "down" | "low" | "guard" | "plant";
+export type ArmPose = "hold" | "mid" | "raise" | "point" | "back" | "across" | "down" | "low" | "guard" | "plant";
 /** The sword arm: shoulder, elbow, fist (his drawing space) and the sword's direction. */
 const SWORD_ARM: Record<ArmPose, { e: Pt; f: Pt; dir: Pt; len?: number }> = {
   hold: { e: [14, 30], f: [12, 36], dir: [-1, -2] },
@@ -532,17 +532,23 @@ export function kingLayers(p: KingPose): { layers: Layer[]; specks: Speck[] } {
   return { layers, specks };
 }
 
+/** What each of his frames shows, for a champion drawn over the same beats (champion-frames.ts). His fallen frames have `fallen`. */
+export type KingBeat = KingPose & { hit?: boolean; fallen?: number };
+const BEATS = new WeakMap<Frame, KingBeat>();
+export const kingBeat = (frame: Frame): KingBeat => BEATS.get(frame) ?? {};
+const noted = (frame: Frame, beat: KingBeat): Frame => (BEATS.set(frame, beat), frame);
+
 /** A frame from a pose; the eyes, a blow's flash and any extra specks go on top. */
 function f(ms: number, p: KingPose, extra: Partial<Frame> & { hit?: boolean } = {}): Frame {
   const { layers, specks } = kingLayers(p);
   const { hit, ...rest } = extra;
-  return {
+  return noted({
     ms,
     layers,
     ...rest,
     specks: [...specks, ...(extra.specks ?? [])],
     pal: { ...EYES[p.eyes ?? "glow"], ...(hit ? FLASH : {}), ...extra.pal },
-  };
+  }, { ...p, hit });
 }
 
 // ---- Effects as specks.
@@ -682,7 +688,7 @@ function fallenFrame(ms: number, i: number, extra: Partial<Frame> = {}): Frame {
   const sy = OY + SIZE - 1 - y1;
   const { hilt, blade, sword } = swordParts([-1, 0], i, "dim", 20);
   const fist: Pt = [OX + 46, OY + SIZE - 6];
-  return {
+  return noted({
     ms,
     layers: [
       { part: "shadow", x: OX + 13, y: OY + SIZE - 2 },
@@ -694,7 +700,7 @@ function fallenFrame(ms: number, i: number, extra: Partial<Frame> = {}): Frame {
     specks: [...turned.specks.map(([x, y, k]): Speck => [x + sx, y + sy, k]), ...(extra.specks ?? [])],
     pal: { ...EYES.out, ...extra.pal },
     ...(extra.cue ? { cue: extra.cue } : {}),
-  };
+  }, { fallen: i });
 }
 const fallen: Anim = lazyAnim(() => ({ loop: true, frames: [0, 1, 2, 3, 4, 5].map((i) => fallenFrame(160, i)) }));
 
@@ -845,15 +851,15 @@ function frameIn(a: Anim, t: number): number {
 
 /**
  * The frame of his that shows at `now`: a one-shot animation plays once from `since`, then `then` loops (or its last
- * frame holds if there's no `then`); a loop runs by the clock, so every figure of him on screen is in step.
+ * frame holds if there's no `then`); a loop runs by the clock, so every figure of him on screen is in step. `ch`: the champion drawn.
  */
-export function kingFrameAt(anim: GodKingAnim, now: number, since = 0, then?: GodKingAnim): { anim: GodKingAnim; frame: number } {
-  const a = GOD_KING.anims[anim]!;
+export function kingFrameAt(anim: GodKingAnim, now: number, since = 0, then?: GodKingAnim, ch: Character = GOD_KING): { anim: GodKingAnim; frame: number } {
+  const a = ch.anims[anim]!;
   if (!a.loop) {
     if (now - since < animLength(a) || !then) return { anim, frame: frameIn(a, Math.max(0, now - since)) };
     anim = then;
   }
-  const loop = GOD_KING.anims[anim]!;
+  const loop = ch.anims[anim]!;
   const total = animLength(loop);
   return { anim, frame: frameIn(loop, ((now % total) + total) % total) };
 }

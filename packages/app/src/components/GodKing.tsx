@@ -3,12 +3,15 @@ import { boardSquares } from "../board/dom.ts";
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, KING_TIP, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
-import { renderFrame, type Frame } from "../characters/sprite.ts";
+import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
+import { championOn, withChampion } from "../characters/champions.ts";
+import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
+import { championName } from "../champion-on.ts";
+import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { KING_COMMAND, KING_SUMMON, pieceAt } from "@chessroyale/chess";
-import { play, type SoundName } from "../sound.ts";
+import { playKing as play, type SoundName } from "../sound.ts";
 import { equippedLook } from "@chessroyale/core";
 import { account } from "../account.ts";
 
@@ -20,11 +23,11 @@ export function kingEffectStyle(): Record<string, string> {
 
 /** Each frame of his drawn once per look (white or black armor). */
 const images = { w: new WeakMap<Frame, ImageData>(), b: new WeakMap<Frame, ImageData>() };
-function frameImage(side: "w" | "b", frame: Frame): ImageData {
+function frameImage(side: "w" | "b", frame: Frame, ch: Character = GOD_KING): ImageData {
   let img = images[side].get(frame);
   if (!img) {
     // (No ground shadow under him, as under every boss: sprite.ts `Character.boss`.)
-    const r = renderFrame(GOD_KING, frame, { look: side === "b" ? "black" : undefined });
+    const r = renderFrame(ch, frame, { look: side === "b" ? "black" : undefined });
     img = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
     images[side].set(frame, img);
   }
@@ -49,7 +52,7 @@ export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: ()
   return () => cancelAnimationFrame(raf);
 }
 
-/** Placing his frame: his drawing space (one board square) fills the box's height, his feet at its bottom center. */
+/** Placing his frame: his drawing space (one board square) fills the box's height, his feet at its bottom center. (Every champion's is his.) */
 const BOX_STYLE = {
   "--gk-w": GOD_KING.w,
   "--gk-h": GOD_KING.h,
@@ -65,7 +68,8 @@ const STEP_MS = 16;
  * The God King: a holy knight in white plate (dark steel for Black) with gold trim, a winged crown-helmet, a flaming
  * gold sword, a blue tabard and a torn white cape, drawn as pixel art from parts (characters/god-king.ts). `anim`
  * plays once from `since` (then `then` loops) or, for a loop, runs by the clock. The box sized by CSS is his
- * drawing space, one board square; his sword and cape reach outside it without ever taking a tap.
+ * drawing space, one board square; his sword and cape reach outside it without ever taking a tap. Another champion on is drawn in his
+ * place (characters/champions.ts).
  */
 export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls = "" }: { side: "w" | "b"; anim?: GodKingAnim; since?: number; then?: GodKingAnim; class?: string }) {
   const box = useRef<HTMLSpanElement>(null);
@@ -78,19 +82,25 @@ export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls
     let raf = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last = "";
-    const idAt = (t: number) => {
-      const s = kingFrameAt(anim, t, since, then);
-      return `${s.anim}:${s.frame}`;
-    };
+    const idAt = (t: number) =>
+      withChampion((c) => {
+        const s = kingFrameAt(anim, t, since, then, c.ch);
+        return `${c.id}:${s.anim}:${s.frame}`;
+      });
     const draw = () => {
       const now = Date.now();
-      const s = kingFrameAt(anim, now, since, then);
-      const id = `${s.anim}:${s.frame}`;
-      if (id !== last) {
-        last = id;
-        g.putImageData(frameImage(side, GOD_KING.anims[s.anim]!.frames[s.frame]!), 0, 0);
-        box.current?.setAttribute("data-anim", s.anim);
-      }
+      const id = withChampion((c) => {
+        const s = kingFrameAt(anim, now, since, then, c.ch);
+        const id = `${c.id}:${s.anim}:${s.frame}`;
+        if (id !== last) {
+          g.putImageData(frameImage(side, c.ch.anims[s.anim]!.frames[s.frame]!, c.ch), 0, 0);
+          box.current?.setAttribute("data-anim", s.anim);
+          if (c.id !== DEFAULT_CHAMPION) box.current?.setAttribute("data-champion", c.id);
+          else box.current?.removeAttribute("data-champion");
+        }
+        return id;
+      });
+      last = id;
       let wait = STEP_MS;
       while (wait < 1000 && idAt(now + wait) === id) wait += STEP_MS;
       // (Woken a screen frame early, then on the frame itself, so the change lands on its paint.)
@@ -230,8 +240,9 @@ export function KingSummon({
   const moment = summonMoment({ appearAt: 1300, raiseAt: KING_CUT_AT, boltAt: mode === "move" && target ? BOLT_AT : undefined, slashAt: mode === "strike" && target ? SLASH_AT : undefined }, t);
   // His bolts leave from his sword's tip: pointed for the move, held up for the strike.
   const tip = (at: readonly [number, number]) => ({ x: k0.x - 50 + at[0] * 100, y: k0.y - 50 + at[1] * 100 });
-  const boltFrom = tip(KING_TIP.point);
-  const strikeFrom = tip(KING_TIP.raised);
+  const { point, raised } = withChampion((c) => c.tip);
+  const boltFrom = tip(point);
+  const strikeFrom = tip(raised);
   const strike = mode === "strike";
   const hits = slashes(hp ?? 10);
   // His sounds, in time with the animation.
@@ -257,7 +268,7 @@ export function KingSummon({
   const pct = (v: number) => `${v / 8}%`;
   const hideClass = present ? ` hide-king-${side}` : "";
   return (
-    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? "The God King plays the move" : "The God King strikes the boss"}>
+    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
       <svg class="ks-fx" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="ks-glow">
@@ -387,7 +398,8 @@ export function KingCommand({
       if (!board || !him || !board.width) return setGeo(null);
       const tip = ([x, y]: readonly [number, number]): Xy => ({ x: him.left + x * him.width, y: him.top + y * him.height });
       const sq = squareXY(target, orientation, turn);
-      setGeo({ point: tip(KING_TIP.point), raised: tip(KING_TIP.raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800 });
+      const { point, raised } = withChampion((c) => c.tip);
+      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800 });
     };
     measure();
     addEventListener("resize", measure);
@@ -461,7 +473,7 @@ export function KingCommand({
     </div>
   ) : null;
   return (
-    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? "The God King plays the move" : "The God King strikes the boss"}>
+    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
       {t >= C.cutAt && t < C.cutAt + C.cutMs && <KingCutIn mode={mode} side={side} san={san} piece={piece} bossIcon={bossIcon} ms={C.cutMs} />}
       {fx && createPortal(fx, document.body)}
     </div>
@@ -487,16 +499,16 @@ export function GodKingPortrait({ side, hurt = false }: { side: "w" | "b"; hurt?
   const cv = useRef<HTMLCanvasElement>(null);
   const p = GOD_KING_PORTRAIT;
   useLayoutEffect(() => {
-    const frame = GOD_KING.anims[hurt ? "portraitHurt" : "portrait"]!.frames[0]!;
-    cv.current?.getContext("2d")?.putImageData(frameImage(side, frame), -p.x, -p.y, p.x, p.y, p.w, p.h);
+    withChampion(({ ch, portrait: { x, y } }) => cv.current?.getContext("2d")?.putImageData(frameImage(side, ch.anims[hurt ? "portraitHurt" : "portrait"]!.frames[0]!, ch), -x, -y, x, y, p.w, p.h));
   }, [side, hurt]);
   return <canvas ref={cv} class="gk-portrait" width={p.w} height={p.h} aria-hidden="true" />;
 }
 
-/** His portrait as an image address, made once per armor color (the move list's rows). */
-const portraitUrls: Partial<Record<"w" | "b", string | null>> = {};
+/** His portrait as an image address, made once per champion and armor color (the move list's rows). */
+const portraitUrls: Record<string, string | null> = {};
 export function godKingPortraitUrl(side: "w" | "b"): string | null {
-  if (portraitUrls[side] !== undefined) return portraitUrls[side]!;
+  const key = `${championOn().id}:${side}`;
+  if (portraitUrls[key] !== undefined) return portraitUrls[key];
   let url: string | null = null;
   if (typeof document !== "undefined") {
     const p = GOD_KING_PORTRAIT;
@@ -505,11 +517,11 @@ export function godKingPortraitUrl(side: "w" | "b"): string | null {
     cv.height = p.h;
     const g = cv.getContext("2d");
     if (g) {
-      g.putImageData(frameImage(side, GOD_KING.anims.portrait!.frames[0]!), -p.x, -p.y, p.x, p.y, p.w, p.h);
+      withChampion(({ ch, portrait: { x, y } }) => g.putImageData(frameImage(side, ch.anims.portrait!.frames[0]!, ch), -x, -y, x, y, p.w, p.h));
       url = cv.toDataURL();
     }
   }
-  return (portraitUrls[side] = url);
+  return (portraitUrls[key] = url);
 }
 
 const PIECE_NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" } as const;
@@ -537,7 +549,7 @@ export function KingCutIn({
   ms?: number;
 }) {
   return (
-    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `The God King plays ${san}` : "The God King strikes"}>
+    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `The ${championName()} plays ${san}` : `The ${championName()} strikes`}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />
@@ -545,7 +557,7 @@ export function KingCutIn({
           <GodKingPortrait side={side} />
         </span>
         <span class="fb-words kc-words">
-          <span class="kc-label">God King</span>
+          <span class="kc-label">{championName()}</span>
           <span class="fb-text kc-text">{mode === "move" ? san : "STRIKE!"}</span>
         </span>
         {mode === "move" && piece ? (

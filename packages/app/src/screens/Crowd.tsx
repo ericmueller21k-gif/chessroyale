@@ -3,6 +3,7 @@ import { ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/Bos
 import { partsOf } from "../boss-side.ts";
 import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
+import { championName } from "../champion-on.ts";
 import { blunderWords, capitalised, crowdMoveCues, type KingCue } from "../godKing.ts";
 import { CROWD_PICK, CUT_NAMES, brilliance, crowdPickOdds, crowdTopOdds, cutTimeline, majorityOf, type Augment } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
@@ -486,7 +487,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 <>
                   <span class="dock-line">
                     <strong class="gold">
-                      <Glyph id="crown" /> {blow ? "He takes the blow!" : "The God King has fallen"}
+                      <Glyph id="crown" /> {blow ? "He takes the blow!" : `The ${championName()} has fallen`}
                     </strong>
                   </span>
                   <span class="dock-line muted">
@@ -510,7 +511,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   {!landed ? (
                     mine.king ? (
                       <strong>
-                        <Glyph id="crown" /> The God King answers the call…
+                        <Glyph id="crown" /> {`The ${championName()} answers the call…`}
                       </strong>
                     ) : (
                       <>
@@ -521,7 +522,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   ) : mine.king ? (
                     <>
                       <strong class="gold">
-                        <Glyph id="crown" /> God King plays {seenSan(fen, mine.result.playedMove)}
+                        <Glyph id="crown" /> {championName()} plays {seenSan(fen, mine.result.playedMove)}
                       </strong>
                     </>
                   ) : (

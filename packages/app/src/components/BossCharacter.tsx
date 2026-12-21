@@ -22,7 +22,8 @@ import { mateAttack, prewarmKingAttack } from "./KingAttack.tsx";
 import { lightsId, syncLights } from "../characters/lights.ts";
 import { seenFen } from "../camo.ts";
 import { KING_REACH, SIDE_FEEL, SIDE_REACH, SIDE_SWING, sideSizes } from "../characters/side-size.ts";
-import { GOD_KING, KING_TIP } from "../characters/god-king.ts";
+import { championOn, championSteps, withChampion } from "../characters/champions.ts";
+import { GOD_KING } from "../characters/god-king.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
@@ -392,7 +393,7 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
     // (lazyParts): both done here first, in quiet slices, so what follows draws ahead from them without building a boss in one stall.
     // Then what else his battle draws (BossUi.warm), and the God King as he's summoned (his figure, his sword's tip): Dec 11 review.
     const chs = [kit.ch, ...(full && full.ch !== kit.ch ? [full.ch] : []), ...new Set(fx.map((e) => EFFECTS[e].ch))];
-    return prewarmAnims([...artSteps(chs), ...(bossUi(boss)?.warm?.() ?? []), ...artSteps([GOD_KING]), () => void KING_TIP.point], () => {
+    return prewarmAnims([...artSteps(chs), ...(bossUi(boss)?.warm?.() ?? []), ...championSteps(artSteps([championOn().ch])), () => void withChampion((c) => c.tip.point)], () => {
       // (His powers' own drawings too, his BossUi.prewarm: Big Boy's bounce, Sawyer's split, Birdie's train...)
       bossUi(boss)?.prewarm?.(kit.ch, boss);
       // (Its attack on a king too: the God King's Last Stand, or its mate.)

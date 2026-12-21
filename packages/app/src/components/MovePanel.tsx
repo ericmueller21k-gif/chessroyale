@@ -9,6 +9,7 @@ import { camoHidden, seenFen } from "../camo.ts";
 import { plyMoverOf, sideOf } from "../boss-side.ts";
 import { pawnLook } from "../looks.ts";
 import { BossFace, bossPortraitUrl, useLiveFace } from "./BossCharacter.tsx";
+import { championName } from "../champion-on.ts";
 import { godKingPortraitUrl } from "./GodKing.tsx";
 import { Avatar } from "./Items.tsx";
 import { TowerFit } from "./MiniTower.tsx";
@@ -126,7 +127,7 @@ function Who({ mover, boss: inView, by, alone, face: live }: { mover: Mover; bos
   );
 }
 
-const WHO_WORD: Record<Mover, string> = { boss: "Boss", crowd: "Crowd", king: "God King", opening: "Opening" };
+const WHO_WORD: Record<Exclude<Mover, "king">, string> = { boss: "Boss", crowd: "Crowd", opening: "Opening" };
 
 type LiveFace = ReturnType<typeof useLiveFace>;
 type RowProps = { s: Shown; boss: BossView; alone: boolean; hush: boolean; struck: boolean; face: LiveFace };
@@ -150,7 +151,7 @@ const sameRow = (a: RowProps, b: RowProps) =>
 const MoveRow = memo(function MoveRow({ s, boss, alone, hush, struck, face }: RowProps) {
   const { row } = s;
   const other = row.color === "w" ? "b" : "w";
-  const who = s.by ? s.by.name : s.mover === "crowd" && alone ? "You" : WHO_WORD[s.mover];
+  const who = s.by ? s.by.name : s.mover === "crowd" && alone ? "You" : s.mover === "king" ? championName() : WHO_WORD[s.mover];
   const words = hush
     ? `${rowNumber(row)} ${who}`
     : `${rowNumber(row)} ${who}: ${row.castle ?? `${PIECE[s.piece]} to ${row.to}`}${s.captured ? `, takes ${PIECE[s.captured]}` : ""}${s.ms !== null ? `, ${timeShown(s.ms)}` : ""}${struck ? ", crossed out" : ""}`;

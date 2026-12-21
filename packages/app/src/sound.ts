@@ -39,6 +39,8 @@ import { godKingSound } from "./characters/god-king-sounds.ts";
 import type { MadeSound } from "./characters/god-king-made.ts";
 import { captureWorkerError } from "./problems.ts";
 import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
+import { championId, championVoice } from "./champion-on.ts";
+import { championSound, type ChampionCue } from "./characters/champion-voices.ts";
 import { soundCache } from "./characters/synth.ts";
 import { CASTLE_SOUND, MOVE_SOUNDS, CAPTURE_SOUNDS, defaultPieceSound, onPieceSoundChange, pieceSound, pieceSoundOption, type PieceSoundKind } from "./piece-sounds.ts";
 
@@ -2492,7 +2494,7 @@ export const questSound = (s: QuestSound) => play(s === "tick" ? "questTick" : "
 export const warmQuestSounds = () => warmSounds(["questDone"]);
 
 /** Plays a sound; `voice` previews a roulette voice without choosing it (Settings → Sound, "Reveal sound"). */
-export function play(name: SoundName, voice?: ReelVoice) {
+export function play(name: SoundName, voice?: ReelVoice, own?: (t: number) => void) {
   // Tests read this log (set window.__soundLog = [] to start one).
   (globalThis as { __soundLog?: string[] }).__soundLog?.push(`${name}:${ctx?.state ?? "none"}${muted ? ":muted" : ""}`);
   note(`play ${name}: ${ctx?.state ?? "none"}${ctx ? ` t=${ctx.currentTime.toFixed(2)}` : ""}${muted ? " muted" : ""}${pageHidden() ? " hidden" : ""}`);
@@ -2502,12 +2504,53 @@ export function play(name: SoundName, voice?: ReelVoice) {
   const chosen = reelVoice;
   if (voice) reelVoice = voice;
   try {
-    SOUNDS[name](ctx.currentTime + 0.005);
+    (own ?? SOUNDS[name])(ctx.currentTime + 0.005);
   } catch {
     // Ignore audio errors.
   } finally {
     reelVoice = chosen;
   }
+}
+
+/** The God King's sounds a champion may have as his own (characters/champion-voices.ts). */
+const KING_CUES: Partial<Record<SoundName, ChampionCue>> = {
+  kingCant: "cant",
+  gkWarn: "warn",
+  gkSummon: "summon",
+  gkAppear: "appear",
+  gkHyuah: "shout",
+  gkBolt: "bolt",
+  gkHit: "hit",
+  gkSlash: "slash",
+  gkCutIn: "cutIn",
+  gkLeave: "leave",
+  gkLastLeap: "lastLeap",
+  gkLastCrash: "lastCrash",
+  gkLastSlashes: "lastSlashes",
+  gkLastGrunt1: "lastGrunt1",
+  gkLastGrunt2: "lastGrunt2",
+  gkLastGroan: "lastGroan",
+};
+/**
+ * Plays a sound of the God King's own moments: the champion's in its place if he has his own, else (or if it fails) the God King's.
+ * (His moments only: the Stranger's shout and the vote's slash are the same files, played with `play`.)
+ */
+export function playKing(name: SoundName) {
+  const cue = KING_CUES[name];
+  if (!cue || !championVoice().sounds) return play(name);
+  play(name, undefined, (t) => {
+    let data: Float32Array;
+    try {
+      data = championSound(`${championId()}:${cue}`, ctx!.sampleRate);
+    } catch {
+      return SOUNDS[name](t);
+    }
+    buffer(data, t);
+  });
+}
+/** A champion's own sounds made ahead, as the God King's are (warmSounds); nothing to do for one with the God King's. */
+export function warmChampion() {
+  if (championVoice().sounds) warmMade(Object.values(KING_CUES).map((cue): BossSound => ["champion", `${championId()}:${cue}`]));
 }
 
 // ---- The sound report (Eric, Nov 3: on his computer the sound died after fast clicks on the bosses, and a test browser can't make
