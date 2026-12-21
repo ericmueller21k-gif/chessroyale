@@ -1757,3 +1757,14 @@ new object, so the camera stayed frozen there too. The tests read `cam.current` 
 no ref of its own: the scene's focus is written from your pawn every frame. `e2e/dungeon-tokens.spec.ts` measures where your pawn is
 *drawn* before the fight, back from it, after a step and after Start over. Against main it fails 118 px off on the way back
 (`docs/decisions/2026-12-19-maze-camera.md`).
+
+## The versus moment ran out behind the loading screen (Dec 21, 2026)
+
+`e2e/ranked-1v1.spec.ts`'s stage test passed only on its retry in #1587's full run (phone): Bo's page never had a stage in 20 s. Opening
+`/1v1` (or tapping 1 v 1 on home, or Ranked at a town table) sent the search's first ask at once, while the match's chunk, where the stage
+lives, was still loading. Ann was already waiting, so the match was made in one round trip. The server starts the versus moment (2.5 s by
+its clock) as both connect, and it ran behind the plain loading screen. Recorded from Bo's first frame, the stage first appeared with both
+names already on it, every time, even unthrottled. With the CPU slowed 8×, only 1 to 1.7 s of the moment was left; on a busy runner none
+was, and the game opened on the vote. The test had passed because it read Bo's page in whatever was left of the moment. The search now
+starts once the chunk is in (App.tsx `searchOnceDrawn`). The spec records Bo's page from its first frame: his search stage comes before
+Ann arrives, and her name holds on his stage for most of the moment (`docs/decisions/2026-12-21-duel-search-after-stage.md`).

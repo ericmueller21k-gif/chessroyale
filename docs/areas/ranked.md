@@ -113,7 +113,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     bottom one row: Back (home, still searching: below), Locker (your locker, still searching), Random boss fight (a solo boss battle
     against a random boss on this device, the search going on; not kept or recorded, and a found game ends it with the found sound; its
     result's Home is the stage again, Play again another), Cancel. At a town table the stage is the older one: Cancel, and at the widening
-    the "Expanding the search" box (Keep waiting, or a bot);
+    the "Expanding the search" box (Keep waiting, or a bot). The search starts only once the stage can be drawn (the match's chunk
+    loaded: App.tsx `searchOnceDrawn`, Dec 21, [2026-12-21-duel-search-after-stage.md](../decisions/2026-12-21-duel-search-after-stage.md)),
+    so a player who meets a waiting opponent at once still sees the whole versus moment;
   - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"); as the
     versus moment starts the opponent's pawn drops onto it (0.42 s), their name and rank rise in under it, "VS" pops in
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board

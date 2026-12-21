@@ -628,28 +628,30 @@ export async function engineTop(page: Page, kind: "judged" | "raw" = "judged", t
 /**
  * Starts watching the page, every frame, for a selector (and, optionally, text in it): `spans()` then says when each
  * was first and last on screen (the page's clock, ms; null: never). For what must come in order on screen, frame by
- * frame: a power's banner off the board before the power plays (docs/decisions/2026-10-16-banner-timing.md).
+ * frame: a power's banner off the board before the power plays (docs/decisions/2026-10-16-banner-timing.md). `fromNextLoad`: from the
+ * page's next load on instead of now (its first frames), for a page about to open: a moment that may come and go before a read after
+ * `goto` could start (Dec 21: the versus moment on the page that joins the 1 v 1 queue second).
  */
-export async function watchSpans(page: Page, what: Record<string, { selector: string; text?: RegExp }>) {
+export async function watchSpans(page: Page, what: Record<string, { selector: string; text?: RegExp }>, { fromNextLoad = false } = {}) {
   const tag = Math.random().toString(36).slice(2);
-  await page.evaluate(
-    ({ tag, what }) => {
-      const w = window as unknown as { __spans?: Record<string, Record<string, { first: number; last: number } | null>> };
-      const spans: Record<string, { first: number; last: number } | null> = Object.fromEntries(Object.keys(what).map((k) => [k, null]));
-      (w.__spans ??= {})[tag] = spans;
-      const end = performance.now() + 120_000;
-      const frame = () => {
-        const now = performance.now();
-        for (const [k, { selector, text }] of Object.entries(what as Record<string, { selector: string; text?: { source: string; flags: string } }>)) {
-          const on = [...document.querySelectorAll(selector)].some((e) => !text || new RegExp(text.source, text.flags).test(e.textContent ?? ""));
-          if (on) spans[k] = { first: spans[k]?.first ?? now, last: now };
-        }
-        if (now < end) requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    },
-    { tag, what: Object.fromEntries(Object.entries(what).map(([k, v]) => [k, { selector: v.selector, text: v.text ? { source: v.text.source, flags: v.text.flags } : undefined }])) as never },
-  );
+  const watch = ({ tag, what }: { tag: string; what: Record<string, { selector: string; text?: { source: string; flags: string } }> }) => {
+    const w = window as unknown as { __spans?: Record<string, Record<string, { first: number; last: number } | null>> };
+    const spans: Record<string, { first: number; last: number } | null> = Object.fromEntries(Object.keys(what).map((k) => [k, null]));
+    (w.__spans ??= {})[tag] = spans;
+    const end = performance.now() + 120_000;
+    const frame = () => {
+      const now = performance.now();
+      for (const [k, { selector, text }] of Object.entries(what)) {
+        const on = [...document.querySelectorAll(selector)].some((e) => !text || new RegExp(text.source, text.flags).test(e.textContent ?? ""));
+        if (on) spans[k] = { first: spans[k]?.first ?? now, last: now };
+      }
+      if (now < end) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  const arg = { tag, what: Object.fromEntries(Object.entries(what).map(([k, v]) => [k, { selector: v.selector, text: v.text ? { source: v.text.source, flags: v.text.flags } : undefined }])) as never };
+  if (fromNextLoad) await page.addInitScript(watch, arg);
+  else await page.evaluate(watch, arg);
   return {
     spans: () => page.evaluate((t) => (window as unknown as { __spans: Record<string, Record<string, { first: number; last: number } | null>> }).__spans[t]!, tag),
   };

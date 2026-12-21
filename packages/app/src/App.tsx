@@ -116,6 +116,13 @@ const DashTap = game.screen("DashTap", null);
 const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
 /**
+ * The 1 v 1 search starts once its stage can be drawn (Dec 21, docs/decisions/2026-12-21-duel-search-after-stage.md): the stage is in the
+ * match's chunk, and a search sent before it loaded could meet a waiting opponent at once, so the versus moment (2.5 s, the server's
+ * clock) ran out behind the plain loading screen and the game opened on the vote. (A chunk that won't load: the search starts anyway, as
+ * before; its screen says so with Try again.)
+ */
+const searchOnceDrawn = (q: DuelQueue) => void game.preload().then(() => q.start());
+/**
  * Solo play (solo.ts: the match runner, chess.js's whole game, the boss rules): loaded as play is near, or as it starts. After the
  * bosses' art it shares with the match's screens, so it isn't one long task (match-load.ts).
  */
@@ -1050,7 +1057,7 @@ export function App() {
     setDuelQueue(q);
     setDuelAway(away);
     if (!away) history.replaceState(null, "", `/1v1${location.search}`);
-    void q.start();
+    searchOnceDrawn(q);
   };
   /** "Play a bot (unranked)": out of the queue, into a game on this device against a bot near your hidden rating. */
   const botDuel = () => {
@@ -1122,7 +1129,7 @@ export function App() {
     setDuelQueue(q);
     setDuelAway(false);
     setTownSearch(seat);
-    void q.start();
+    searchOnceDrawn(q);
   };
   /** The search's Cancel over the town (or the town left under it): out of the queue, still seated where you were. */
   const cancelTownSearch = () => {
