@@ -22,7 +22,6 @@ King is), `settings`. The same branch has a GIF of each animation, the sounds an
 boss final and the King's result-screen rise (its GIF is there).
 
 **What a player sees change:** nothing. Only a tester can turn him on.
-
 **For Eric to judge:** the sounds, which were measured but not listened to. Bosses still speak to the God King ("Frostbite, your
 majesty!") whoever stands there.
 
