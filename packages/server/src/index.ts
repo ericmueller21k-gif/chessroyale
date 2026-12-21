@@ -29,6 +29,7 @@ import { refundSender, stripeOf } from "./stripe.ts";
 import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, duelPgnOf, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLadderTicket } from "./test-ladder.ts";
+import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
@@ -388,6 +389,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // Ranked 1 v 1's test ladder, an admin's own switch (test-ladder.ts): on, off, reset.
     const testLadder = await handleTestLadder(request, env);
     if (testLadder) return testLadder;
+    // Santa unlocked in Boss Battle for testing, an admin's own switch (santa-unlock.ts): on, off.
+    const santaUnlock = await handleSantaUnlock(request, env);
+    if (santaUnlock) return santaUnlock;
     // Fair play's review page and the automated reviewer's API (admins and the reviewer's token only).
     const review = await handleAdmin(request, env, caseMailer(env), waitUntil, containerSearch(env));
     if (review) return review;

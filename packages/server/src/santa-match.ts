@@ -2,6 +2,7 @@ import { FAIRPLAY, SANTA_MATCH, santaMatchSettings, type Settings } from "@chess
 import type { Sql } from "./accounts.ts";
 import { caseOf, logCase, raiseCase, type FairRecord } from "./fairplay.ts";
 import { clausCrateWon, grantClausCrate } from "./locker.ts";
+import { unlockBoss } from "./tower.ts";
 import { openLobbyCode } from "./codes.ts";
 import type { LobbyRecord, PartyLobby } from "./lobby.ts";
 
@@ -17,7 +18,8 @@ import type { LobbyRecord, PartyLobby } from "./lobby.ts";
  * - what a win does (settleSantaWin, called by the lobby's result writer): the Claus Crate (locker.ts grantClausCrate, once per account
  *   ever) when the fair-play check of the player's own moves found nothing, and a hold when it found something, when the account has
  *   an open fair-play case, or when the check couldn't run. A hold grants nothing: a person decides it on the account's fair-play
- *   page (releaseClausHold grants the crate for the held match; voidClausHold closes it without one).
+ *   page (releaseClausHold grants the crate for the held match; voidClausHold closes it without one). With the crate, Santa in Boss
+ *   Battle (Dec 21: `PrizeKind.unlocks`, a `boss_unlocks` row).
  *
  * Two tables (santa-schema.ts). `claus_crate_holds`: one row per account, its held win. A win held while one is already waiting adds
  * nothing. `santa_matches`: the matches an account started, for the two limits at the POST (SANTA_MATCH.atOnce, perDay).
@@ -58,10 +60,21 @@ export interface PrizeKind {
   match: string;
   grant: (sql: Sql, userId: string, matchId: string, now: number) => Promise<{ granted: boolean }>;
   won: (sql: Sql, userId: string) => Promise<boolean>;
+  /**
+   * The boss the prize's win unlocks in Boss Battle (Santa's: himself, Dec 21; Eric, Dec 19: "later a playable unlock"), with the prize:
+   * written by the same settle once the account has the prize (granted, or had already; a held win once a person releases it), one
+   * `boss_unlocks` row (tower.ts unlockBoss), written again harmlessly by a retried save. None: the prize unlocks no boss.
+   */
+  unlocks?: string;
 }
 
-/** Santa's: the Claus Crate (locker.ts). */
-export const CLAUS: PrizeKind = { table: "claus_crate_holds", source: SANTA_SOURCE, prize: "Claus Crate", match: "Santa's match", grant: grantClausCrate, won: clausCrateWon };
+/** Santa's: the Claus Crate (locker.ts), and Santa himself in Boss Battle. */
+export const CLAUS: PrizeKind = { table: "claus_crate_holds", source: SANTA_SOURCE, prize: "Claus Crate", match: "Santa's match", grant: grantClausCrate, won: clausCrateWon, unlocks: SANTA_MATCH.boss };
+
+/** The account has the prize: the boss it unlocks, unlocked (PrizeKind.unlocks; nothing for a prize that unlocks none). */
+const unlockWith = async (k: PrizeKind, sql: Sql, userId: string, at: number): Promise<void> => {
+  if (k.unlocks) await unlockBoss(sql, userId, k.unlocks, at);
+};
 
 /** "Golden present held": a name at a sentence's start. */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -146,9 +159,15 @@ export async function settleWin(k: PrizeKind, sql: Sql, w: { userId: string; mat
       const closed = await sql.first<{ match_id: string }>(`UPDATE ${k.table} SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'held' RETURNING match_id`, w.at, "a later clean win", w.userId);
       if (closed) await logCase(sql, w.userId, "note", k.source, `${cap(k.prize)} granted by a later clean win (${k.match} ${w.matchId}); the hold on ${closed.match_id} is closed`, w.at);
     }
+    // (The prize is the account's now, this win's or an earlier one's: the boss it unlocks too. A failure throws, and the save's retry
+    // writes it then.)
+    await unlockWith(k, sql, w.userId, w.at);
     return granted ? "granted" : "had";
   }
-  if (await k.won(sql, w.userId)) return "had";
+  if (await k.won(sql, w.userId)) {
+    await unlockWith(k, sql, w.userId, w.at);
+    return "had";
+  }
   const added = await sql.first<{ user_id: string }>(
     `INSERT INTO ${k.table} (user_id, match_id, held_at, why) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING RETURNING user_id`,
     w.userId,
@@ -181,6 +200,7 @@ export async function releaseHold(k: PrizeKind, sql: Sql, userId: string, by: st
   const hold = await holdOf(k, sql, userId);
   if (hold?.status !== "held") return { ok: false, message: `No ${k.prize} is held for this account.` };
   const { granted } = await k.grant(sql, userId, hold.match_id, now);
+  await unlockWith(k, sql, userId, now);
   await sql.run(`UPDATE ${k.table} SET status = 'granted', decided_at = ?, decided_by = ? WHERE user_id = ? AND status = 'held'`, now, by, userId);
   await logCase(sql, userId, "note", by, `${cap(k.prize)} released (${granted ? "granted" : "the account had it already"}): ${why}`, now);
   return { ok: true, granted };

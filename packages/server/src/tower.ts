@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, CRYSTAL_BALL, DICE_ITEM, TOWER_PARTY, TOWER_SHOP, stackHeightsOf, stackTickets, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
+import { BATTLE_TOWER, CRYSTAL_BALL, bossDef, DICE_ITEM, TOWER_PARTY, TOWER_SHOP, stackHeightsOf, stackTickets, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
@@ -254,10 +254,23 @@ export interface TowerRunView {
 
 /**
  * The bosses this account has unlocked (the Stranger: Eric, Nov 27, "you have to beat him to unlock him"), as stored (`boss_unlocks`:
- * a floor of his own won with him on it, solo or party). What a raid's and a party's pick are checked against, and GET /api/tower's.
+ * a floor of his own won with him on it, solo or party; Santa, Dec 21: his refereed dungeon match won, santa-match.ts settleWin). What a
+ * raid's and a party's pick are checked against, and GET /api/tower's.
  */
 export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> {
   return (await unlockRows(sql, userId)).filter((b) => !b.startsWith(FAREWELL));
+}
+
+/**
+ * A boss unlocked for this account outside the tower (Santa, Dec 21: by the settle that grants his Claus Crate, santa-match.ts; an admin's
+ * test switch, santa-unlock.ts): one row, written once (a retry or a second win changes nothing).
+ */
+export async function unlockBoss(sql: Sql, userId: string, boss: string, now: number): Promise<void> {
+  await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, ?, ?) ON CONFLICT (user_id, boss) DO NOTHING", userId, boss, now);
+}
+/** An admin's test switch off (santa-unlock.ts): the boss locked again for this account. Never a win's path. */
+export async function lockBoss(sql: Sql, userId: string, boss: string): Promise<void> {
+  await sql.run("DELETE FROM boss_unlocks WHERE user_id = ? AND boss = ?", userId, boss);
 }
 
 /**
@@ -269,8 +282,12 @@ export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> 
 const FAREWELL = "farewell:";
 const unlockRows = async (sql: Sql, userId: string): Promise<string[]> =>
   (await sql.all<{ boss: string }>("SELECT boss FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId)).map((r) => r.boss);
-/** The bosses unlocked whose farewell hasn't played to its end yet, from the account's `boss_unlocks` rows. */
-export const pendingFarewells = (rows: readonly string[]): string[] => rows.filter((b) => !b.startsWith(FAREWELL) && !rows.includes(FAREWELL + b));
+/**
+ * The bosses unlocked whose farewell hasn't played to its end yet, from the account's `boss_unlocks` rows. Only a tower boss has one (his
+ * floor room's): Santa, unlocked in his dungeon, has none.
+ */
+export const pendingFarewells = (rows: readonly string[]): string[] =>
+  rows.filter((b) => !b.startsWith(FAREWELL) && !rows.includes(FAREWELL + b) && bossDef(b)?.unlock === "tower");
 
 /** POST /api/tower/farewell {boss}: his farewell played to its end: never again (a boss not unlocked: nothing written). The farewells still pending. */
 export async function seenFarewell(sql: Sql, userId: string, boss: unknown, now: number): Promise<{ farewell: string[] }> {

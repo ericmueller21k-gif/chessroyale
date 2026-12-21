@@ -73,7 +73,7 @@ import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from ".
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
-import { SANTA_SCHEMA } from "./santa-schema.ts";
+import { SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
@@ -493,6 +493,8 @@ const AFTER_COLUMNS = [
   // their online results; only those, so it's cheap each time the schema changes
   // (docs/decisions/2026-10-16-server-side-rating.md).
   `UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id IN (SELECT user_id FROM results WHERE online = 0 AND ranked IS NULL AND rating IS NOT NULL)`,
+  // Santa in Boss Battle for the accounts that won his Claus Crate before the crate's settle unlocked him too (Dec 21): santa-schema.ts.
+  SANTA_UNLOCK_BACKFILL,
 ];
 
 /**
