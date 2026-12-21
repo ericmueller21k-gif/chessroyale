@@ -1,6 +1,6 @@
 # Brief: Champions, part 2: the Ninja (Dec 21)
 
-Fresh helper, after part 1 (#PR from notes/briefs/champions-1.md, branch `claude/champions`) has merged. Opus, effort high (drawing,
+Fresh helper. Part 1 merged as PR #1600 (a2d00375): read its registry, contract test and the "Adding a champion" recipe on docs/areas/god-king.md. Opus, effort high (drawing,
 animation, synthesized sounds). New branch `claude/champion-ninja` from main. `notes/briefs/rules-common.md` holds. Read champions-1.md
 (all of it: Eric's words and the no-breakage rule), docs/areas/god-king.md ("Adding a champion"), the champions decision note, LESSONS.md.
 
