@@ -17,7 +17,7 @@ import { reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 
 /** Each crate's and key's box (px), on the stage: 184 × 112 inside the art box (styles.css `.shop-pop-bundle .shop-pop-art`). */
 const CRATE = 72;
-const KEY = 76;
+const KEY = 64;
 /**
  * Where each crate's box sits (left, top), from the art's own drawing: a crate's box shows the crate from 10% to 90% across and 24% to 86%
  * down. The two below stand on the ground (6 px up) side by side; the third sits on them, centered.
@@ -27,9 +27,15 @@ const SPOTS: readonly (readonly [number, number])[] = [
   [58.6, 44],
   [30.8, 1.5],
 ];
-/** The keys' fan: each key turns about its bow (32% across, half down), the bow at the pivot; blades up, left to right. */
-const PIVOT = { x: 152, y: 93 };
-const FAN = [-120, -60, -90] as const;
+/**
+ * The keys' fan, like a hand of cards: each key's bow (32% across, half down) at its spot, the three one above another, each turned a
+ * little more, blades to the right. (Close to flat, as the shop's bundle picture lays them, so the king in each bow stays near upright.)
+ */
+const FAN: readonly { x: number; y: number; turn: number }[] = [
+  { x: 140, y: 56, turn: -24 },
+  { x: 137, y: 75, turn: -6 },
+  { x: 140, y: 94, turn: 12 },
+];
 
 /** The crates in their stack's order: the same kinds together, a Mythic Crate on top (it lands last). */
 export const stackOrder = (crates: readonly string[]): string[] =>
@@ -65,12 +71,12 @@ export function BundleDrop({ crates, keys, words }: { crates: readonly string[];
     };
     const $$ = (s: string) => [...el.querySelectorAll(s)];
     // The crates: each falls (eased in, as the crate opening's box), squashes as it lands, hops a little and settles; a puff of light at
-    // its foot as it lands. (The two below fall from above the pop-up's title; the top one from a little less high.)
+    // its foot as it lands. (Each fades in as it falls from just under the pop-up's title, so none is ever drawn over its edge.)
     $$(".bd-crate").forEach((c, i) => {
       const t = T.drops[i]!;
-      const fall = i < 2 ? 150 : 120;
+      const fall = i < 2 ? 84 : 66;
       const land = B.dropMs / (B.dropMs + B.settleMs);
-      at(c, [{ opacity: 0 }, { opacity: 1 }], t, 70);
+      at(c, [{ opacity: 0 }, { opacity: 1 }], t, B.dropMs * 0.45);
       at(
         c,
         [
@@ -90,15 +96,15 @@ export function BundleDrop({ crates, keys, words }: { crates: readonly string[];
     at(el.querySelector(".bd-sparks"), [{ opacity: 0 }, { opacity: 1 }], T.keyAt[0] ?? T.wordsAt, 400);
     // The keys: each spins in from the right, small, and opens into its place in the fan with a little overshoot; a flash at the bow.
     $$(".bd-key").forEach((k, i) => {
-      const a = FAN[i]!;
+      const a = FAN[i]!.turn;
       const t = T.keyAt[i]!;
       at(k, [{ opacity: 0 }, { opacity: 1 }], t, 120);
       at(
         k,
         [
-          { transform: `translate(26px, -34px) rotate(${a + 160}deg) scale(0.35)`, easing: "cubic-bezier(.2,.7,.3,1)" },
-          { transform: `rotate(${a - 9}deg) scale(1.12)`, offset: 0.62, easing: "ease-in-out" },
-          { transform: `rotate(${a + 3}deg) scale(0.98)`, offset: 0.85, easing: "ease-in-out" },
+          { transform: `translate(30px, -18px) rotate(${a + 200}deg) scale(0.35)`, easing: "cubic-bezier(.2,.7,.3,1)" },
+          { transform: `rotate(${a - 10}deg) scale(1.14)`, offset: 0.62, easing: "ease-in-out" },
+          { transform: `rotate(${a + 3}deg) scale(0.97)`, offset: 0.85, easing: "ease-in-out" },
           { transform: `rotate(${a}deg)` },
         ],
         t,
@@ -120,7 +126,6 @@ export function BundleDrop({ crates, keys, words }: { crates: readonly string[];
     let live = true;
     let raf = 0;
     let stop = () => undefined as void;
-    let end: ReturnType<typeof setTimeout> | undefined;
     // Go once every sound it plays is made (none to wait for without sound), then two frames on: the stage's first frame (everything at
     // its start, hidden) drawn before the clock starts.
     void crateSoundsReady(2500).then(() => {
@@ -135,17 +140,21 @@ export function BundleDrop({ crates, keys, words }: { crates: readonly string[];
             cues.filter((q) => crateSoundMade(q.sound)),
             lead,
           );
-          end = setTimeout(() => {
-            el.dataset.bd = "rest";
-            for (const a of anims) a.cancel();
-          }, lead + T.end + 50);
+          // (At rest once every piece has finished: then they're let go, the stage's own styles the same picture.)
+          void Promise.all(anims.map((a) => a.finished)).then(
+            () => {
+              if (!live) return;
+              el.dataset.bd = "rest";
+              for (const a of anims) a.cancel();
+            },
+            () => undefined,
+          );
         });
       });
     });
     return () => {
       live = false;
       cancelAnimationFrame(raf);
-      clearTimeout(end);
       stop();
       for (const a of anims) a.cancel();
     };
@@ -167,12 +176,12 @@ export function BundleDrop({ crates, keys, words }: { crates: readonly string[];
           </span>
         );
       })}
-      {FAN.slice(0, fan).map((_, i) => (
-        <span key={i} class="bd-key" style={{ left: `${PIVOT.x - KEY * 0.32}px`, top: `${PIVOT.y - KEY / 2}px`, width: `${KEY}px`, height: `${KEY}px`, transform: `rotate(${FAN[i]}deg)` }}>
+      {FAN.slice(0, fan).map((k, i) => (
+        <span key={i} class="bd-key" style={{ left: `${k.x - KEY * 0.32}px`, top: `${k.y - KEY / 2}px`, width: `${KEY}px`, height: `${KEY}px`, transform: `rotate(${k.turn}deg)` }}>
           <KeyArt />
         </span>
       ))}
-      <span class="bd-key-flash" style={{ left: `${PIVOT.x}px`, top: `${PIVOT.y - 20}px` }} />
+      <span class="bd-key-flash" style={{ left: "158px", top: "75px" }} />
     </div>
   );
 }

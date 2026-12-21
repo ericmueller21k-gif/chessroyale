@@ -1393,3 +1393,34 @@ test("the two-board match on a slow phone (Dec 17): two boards waiting, a move o
     expect(s.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
   }
 });
+
+/**
+ * The Crate + Key Bundle's drop (Dec 21, components/BundleDrop.tsx) on a slow phone: from its first frame to its end (its crates falling
+ * onto the stack, its keys fanning in, its words fading in), every frame within budget. Its scene (scenes.ts `bundle-bought`) plays it as
+ * it opens, with no buy.
+ */
+test("the bundle's drop on a slow phone: its crates stacking, its keys fanning in and its words, every frame within budget (Dec 21)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(2 * 60_000);
+  await page.addInitScript(instrument);
+  // (The drop's own frames: from the frame it starts to the one it rests, kept as the page draws them.)
+  await page.addInitScript(() => {
+    const w = window as any;
+    new MutationObserver(() => {
+      const bd = document.querySelector<HTMLElement>(".bundle-drop")?.dataset.bd;
+      if (bd === "run" && !w.__bdRun) (w.__bdRun = true), (w.__perf.frames = []);
+      if (bd === "rest" && w.__bdRun && !w.__bdFrames) w.__bdFrames = w.__perf.frames.splice(0);
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-bd"], childList: true });
+  });
+  await page.goto("/?nolanding");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.goto("/?scene=bundle-bought");
+  await expect(page.locator(".bundle-drop")).toHaveAttribute("data-bd", "rest", { timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => !!(window as any).__bdFrames)).toBe(true);
+  const s = frameStats(((await page.evaluate(() => (window as any).__bdFrames)) as [number][]).map((x) => x[0]));
+  console.log(`the bundle's drop (slowed phone): ${f(s)}`);
+  expect(s.n, "frames through the drop").toBeGreaterThan(40);
+  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(34);
+  expect(s.max, "the longest frame (ms)").toBeLessThan(50);
+});

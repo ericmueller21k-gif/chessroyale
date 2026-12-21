@@ -661,12 +661,16 @@ export const VIEWS: Record<string, () => VNode> = {
       <ForgeCrateRevealScene />
     </FrontFrame>
   ),
-  // (The bundle bought, Dec 21: its drop plays as it opens. `&crates=mythic,winter-1,spring-1` for others than 2 Spring and a Winter.)
-  bundleBought: () => (
-    <FrontFrame page="shop" nav={NO_NAV}>
-      <BuyPop offer="bundle" onClose={() => undefined} onCrates={() => undefined} scene={{ crates: new URLSearchParams(location.search).get("crates")?.split(",") ?? ["spring-1", "winter-1", "spring-1"], keys: 3 }} />
-    </FrontFrame>
-  ),
+  // (The bundle bought, Dec 21: its drop plays as it opens. `&crates=mythic,winter-1,spring-1` for others than 2 Spring and a Winter;
+  // `&crates=ask` its pop-up asking, before the buy, the same size.)
+  bundleBought: () => {
+    const crates = new URLSearchParams(location.search).get("crates");
+    return (
+      <FrontFrame page="shop" nav={NO_NAV}>
+        <BuyPop offer="bundle" onClose={() => undefined} onCrates={() => undefined} scene={crates === "ask" ? undefined : { crates: crates?.split(",") ?? ["spring-1", "winter-1", "spring-1"], keys: 3 }} />
+      </FrontFrame>
+    );
+  },
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */
