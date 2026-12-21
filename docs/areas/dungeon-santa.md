@@ -77,7 +77,7 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 - **The scene** (`dungeon/holiday/SantaMissing.tsx`, on `SANTA_MISSING`'s clock), after his card and before "START!". First, for
   1.85 s, nothing happens but this: the board shows the pawn's square empty, with nothing drawn on it (Eric, Dec 20: "There should be just no
   piece there until he throws a piece on"; an amber mark and a faint breathing pawn there read as a flashing piece), and he looks one way and the other and asks where his piece went. Then he swings his
-  bag round, reaches in, holds the piece up and throws it; it flies from his raised mitten to that square (`SANTA_HELD`, measured on
+  bag round, reaches in, holds the piece up and throws it (with reduced motion, no spin or swell and no slide as he steps back); it flies from his raised mitten to that square (`SANTA_HELD`, measured on
   his figure where it stands as the throw starts), and the board shows the piece; he says it looks right to him. A match
   joined with no intro shows the position as it is.
 - **Nothing of his covers the board in the scene** (Eric, Dec 20). He plays it where he stands (`InPlace`, `pm-stay`), never stepped up

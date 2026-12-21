@@ -330,6 +330,9 @@ export interface Looks {
   closeDrawing(i: number): HTMLCanvasElement | null;
 }
 
+/** A person's name tag as the engine keys it and `forgetTags` names it: `kind|name`. */
+export const tagWho = (p: Person): string => `${p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot"}|${p.name}`;
+
 export class Town3D {
   readonly canvas: HTMLCanvasElement;
   W = 1;
@@ -707,15 +710,25 @@ export class Town3D {
     this.warmed.delete(rd);
     this.forget(pics);
   }
-  /** The name tags of everyone who isn't here any more let go (`here`: the names of everyone in the town now). */
+  /**
+   * The name tags of everyone who isn't here any more let go (`here`: `kind|name` of everyone in the town now, `tagWho`). By kind and name
+   * (Dec 21): a player who leaves with the same name as you ("Player") has a tag of another kind, let go all the same.
+   */
   forgetTags(here: ReadonlySet<string>): void {
     for (const [k, a] of this.labelArt) {
       // (Its key: `tag|kind|name`, and `|size` for one made at its size (a screen of under 1.5 device pixels a CSS pixel). Dec 8: the size
       // was read as part of the name, so those were let go every time, and made again.)
-      if (!k.startsWith("tag|") || here.has(k.slice(k.indexOf("|", 4) + 1).replace(/\|\d+$/, ""))) continue;
+      if (!k.startsWith("tag|") || here.has(k.slice(4).replace(/\|\d+$/, ""))) continue;
       this.engine.forget(a.cv);
       this.labelArt.delete(k);
     }
+  }
+  /** (Tests, `__townHere`'s `pics`) How many name tag pictures the engine holds for `p` (at any size). */
+  tagsOf(p: Person): number {
+    const key = `tag|${tagWho(p)}`;
+    let n = 0;
+    for (const k of this.labelArt.keys()) if (k === key || (k.startsWith(`${key}|`) && /^\d+$/.test(k.slice(key.length + 1)))) n++;
+    return n;
   }
   /** (Tests) What the engine holds on the GPU: geometries, textures, shader programs, and what it keeps to let go. */
   held(): { geometries: number; textures: number; programs: number; kept: number } {

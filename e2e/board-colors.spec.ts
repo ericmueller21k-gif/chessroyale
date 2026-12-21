@@ -159,6 +159,27 @@ async function atKeeper(page: Page, label: string, coins: number, santa = false)
   return { keeper, room, row: (id: string) => keeper.locator(`.bk-row[data-board="${id}"]`) };
 }
 
+test("the locker's free boards show while the account is still loading, and pick at once (the review of #1569, nit 3)", async ({ page }) => {
+  // (The account's answer held back: the locker opens all the same, the Boards tab's free three there before it comes.)
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/api\/me(\?|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/shop?debug");
+  await page.getByRole("tab", { name: "Locker" }).click();
+  await page.getByRole("tab", { name: "Boards", exact: true }).click();
+  await expect(choice(page).getByRole("radio").locator("strong")).toHaveText(["Classic", "Green", "Classic Gold"]);
+  await choice(page).getByRole("radio", { name: "Green", exact: true }).click();
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Green");
+  await expect(page.getByRole("group", { name: "Your default pawn color" })).toHaveCount(0);
+  release();
+  // (The account in: the whole locker, its pawn pick among it, and the pick kept.)
+  await expect(page.getByRole("group", { name: "Your default pawn color" })).toBeVisible({ timeout: 20_000 });
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Green");
+});
+
 test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Walnut bought (asked first, then it's yours, the coins gone), put on, a board previewed; a match's board in Walnut, and Walnut in Settings", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const WALNUT = { dark: "rgb(181, 136, 99)", light: "rgb(240, 217, 181)" };

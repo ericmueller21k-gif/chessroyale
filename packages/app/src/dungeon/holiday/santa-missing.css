@@ -35,3 +35,19 @@
     translate: calc(-1 * var(--sm-back, 0px)) 0;
   }
 }
+/* Reduced motion: he still steps back (his bag stays off the board) but without the slide, and the piece goes straight to its square
+   without its spin and swell. (The mark that pulsed on the square went on Dec 20.) */
+@media (prefers-reduced-motion: reduce) {
+  .boss-char.place-side .boss-char-sprite {
+    transition: none;
+  }
+  .pw-flight.sm-piece {
+    animation-name: sm-glide;
+  }
+}
+@keyframes sm-glide {
+  to {
+    left: var(--fx);
+    top: var(--fy);
+  }
+}

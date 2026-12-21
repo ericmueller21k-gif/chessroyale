@@ -301,6 +301,13 @@
   text-align: center;
   box-shadow: var(--shadow);
 }
+/* A phone: the card as wide as the minimap's edge (8 px in), so it covers the map whole. Below 604 px a 400 px card's right edge falls inside
+   the minimap (94 px wide, 8 px in), which left a sliver of it showing beside the card. */
+@media (max-width: 603px) {
+  .dt-card {
+    width: calc(100% - 16px);
+  }
+}
 .dt-card h2 {
   margin: 0 0 4px;
   font-size: 18px;
@@ -369,6 +376,33 @@
 .dt-life.dt-used svg {
   fill: #6a6f7a;
   opacity: 0.6;
+}
+/* A phone under 360 px (a 320 px screen): the bar's buttons and title a little tighter so they stay on one line, and the tray's gaps and
+   heart a little smaller so the heart shows whole beside the six 44 px tokens. */
+@media (max-width: 359px) {
+  .dt-top {
+    gap: 6px;
+  }
+  .dt-btn {
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+  .dt-title {
+    font-size: 15px;
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+  .dt-tray {
+    gap: 2px;
+    padding: 4px;
+  }
+  .dt-life {
+    width: 22px;
+  }
+  .dt-life svg {
+    width: 22px;
+    height: 22px;
+  }
 }
 /* The minimap: one canvas pixel a tile, shown bigger with each pixel kept square (its fog of war is plain squares), in a window framed
    on you (the canvas moved inside it after a move). A button: a tap opens the big map (Dec 19). */
