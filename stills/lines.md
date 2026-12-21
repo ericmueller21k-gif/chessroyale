@@ -33,7 +33,7 @@
 
 | God King | Reina |
 |---|---|
-| I'm ready when you are. | I'm here whenever you like. |
+| I'm ready when you are. | Say when you need me. |
 | My sword grows restless. | My wand is getting bored. |
 | Think like a king. | Trust your eyes. |
 | Take your time. Not too much. | Take your time. I'll fix my crown. |
@@ -44,7 +44,7 @@
 | God King | Reina |
 |---|---|
 | Need a hand? Tap me. | Want some magic? Tap me. |
-| I'm right here if you need me. | I'm right beside you, you know. |
+| I'm right here if you need me. | I'm right here next to you. |
 | Say the word and I'll strike. | Just ask, and I'll light it up. |
 
 ## queenDanger
@@ -76,7 +76,7 @@
 
 | God King | Reina |
 |---|---|
-| Well struck! | Lovely move! |
+| Well struck! | Love that move! |
 | A fine move. | Oh, I like it. |
 | Now that's a plan. | That's the spirit! |
 | Keep that pressure on. | Nice! Keep on going. |
@@ -104,7 +104,7 @@
 |---|---|
 | Check! Make it squirm. | Check! Make it dance. |
 | Their king is running. Chase it! | Their king is running. After him! |
-| Keep the pressure on. They're cornered! | Don't let up. They've nowhere left to go! |
+| Keep the pressure on. They're cornered! | Don't let up. They have nowhere left to go! |
 
 ## bossCapture
 
@@ -121,7 +121,7 @@
 | The boss blundered! Pounce! | The boss slipped! Go, go, go! |
 | A gift from the enemy. Take it! | Oh, a present for us! Take it! |
 | It slipped. Make it pay. | It tripped. Don't be shy! |
-| It's reeling! Want me to finish it? | It's seeing stars! Shall I finish it? |
+| It's reeling! Want me to finish it? | It's seeing stars! Want me to finish it? |
 | A blunder! Find the punishing move. | What a blunder! Find the best reply. |
 
 ## staggered
@@ -148,14 +148,14 @@
 | Watch and learn. | Watch this one. |
 | Leave this one to me. | May I have this move? |
 | My turn. Watch the board. | My turn. This will be fun. |
-| Let me steady this one. | Let me tidy this one up. |
+| Let me steady this one. | Let me clean this one up. |
 
 ## winning
 
 | God King | Reina |
 |---|---|
 | The tide is ours. | It's going so well! |
-| Victory is close. Don't get careless. | We're nearly there. Keep your eyes open. |
+| Victory is close. Don't get careless. | We're almost there. Keep your eyes open. |
 | We have the upper hand. Hold it. | We're ahead! Let's keep it that way. |
 | Every square we take is a step closer. | Every square is a step closer to the crown. |
 
@@ -163,8 +163,8 @@
 
 | God King | Reina |
 |---|---|
-| Dark days. I'm here if you need me. | Hard times. I'm here if you want me. |
-| We're behind. A charge might turn it. | We're behind. A bit of magic may turn it. |
+| Dark days. I'm here if you need me. | Hard times. I'm here if you need me. |
+| We're behind. A charge might turn it. | We're behind. A little magic could turn it. |
 | We've taken a hit. Stand firm. | That one stung. We're still here. |
 | This stretch is hard. We'll get through it. | The middle of the board is hard. I got through it. |
 
@@ -174,7 +174,7 @@
 |---|---|
 | My strength is spent. The rest is yours. | My wand is all out. You take it from here. |
 | No charges left. I believe in you. | That was my last charge. Go shine! |
-| Every charge is gone. Keep fighting. | I've no charges left. I believe in you. |
+| Every charge is gone. Keep fighting. | I'm out of charges. I believe in you. |
 | The tank is empty. Your moves now. | My magic is gone. It's your turn now. |
 
 ## lastStand
@@ -191,7 +191,7 @@
 | God King | Reina |
 |---|---|
 | Finish… it… for me. | Win it… for the pawns… |
-| Tell the crown I held the line. | I started small. It was lovely. |
+| Tell the crown I held the line. | I started small. Look at me now. |
 | Go on. The throne is yours to win. | Keep walking. The last rank is close. |
 
 ## rise
@@ -216,9 +216,9 @@
 | God King | Reina |
 |---|---|
 | Frozen solid! Only our king can move, for now. | All frozen! Only our king can move, for now. |
-| The storm spared the king alone. Steady, Majesty. | Only the king got away from the storm. Gently now, sir. |
+| The storm spared the king alone. Steady, Majesty. | Only the king got away from the storm. Easy now, sir. |
 | Locked in ice. Only the king stirs. | We're iced in. Only the king can move. |
-| The king alone is free. Steady now. | It's just the king for now. Go gently. |
+| The king alone is free. Steady now. | It's just the king for now. Go easy. |
 
 ## blizzardOne
 
@@ -261,7 +261,7 @@
 | God King | Reina |
 |---|---|
 | A duel we must take. Choose the right one! | We have to take a duel. Pick the right one! |
-| Three duels, and one's a trap. Choose well! | There are three duels and one's a trap. Look well! |
+| Three duels, and one's a trap. Choose well! | There are three duels and one's a trap. Look close! |
 | We must draw. Pick the duel that wins! | We have to draw. Find the winning duel! |
 
 ## fullMoon
@@ -269,7 +269,7 @@
 | God King | Reina |
 |---|---|
 | His strength surges with the moon! Every move counts now. | The moon made him so much stronger! Every move counts now. |
-| I sense his power nearly matching mine. Be on your guard! | He's nearly as strong as I am tonight. Please be careful! |
+| I sense his power nearly matching mine. Be on your guard! | He's almost as strong as I am tonight. Be careful! |
 | The moon made him mighty. He plays his very best now! | He's glowing, and he's playing his very best now! |
 | Moonlight, hold steady. We'll see it through. | It's a pretty moon, but it's his. Hold on tight. |
 
@@ -359,8 +359,8 @@
 | God King | Reina |
 |---|---|
 | Well remembered! | What a memory! |
-| Every piece home. Well done! | All home again. Well done! |
-| Sharp eyes! The board is ours again. | Clever crowd! The board is ours again. |
+| Every piece home. Well done! | All home again. Great job! |
+| Sharp eyes! The board is ours again. | Smart crowd! The board is ours again. |
 
 ## ballNo
 
