@@ -31,4 +31,4 @@ Typecheck clean. Unit tests scenes.test.ts and sound-return.test.ts pass (32). T
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRvb3eTw1CWEYa75sXr
+https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn
