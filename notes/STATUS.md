@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 15:35Z Dec 21
+- #1594 back one step: main green f3ef0ab3 (1565/0/0).
+- #1595 hide puzzles: helper fixed 320 px head (8bff9c4); e2e running.
+- #1596 bundle drop: e2e running (1f217fa9).
+- NEXT xhigh (alone, after these two): boards-trade-equipped, then dungeon-save-nits; Santa N7.
+
 ## 15:12Z Dec 21
 - #1596 bundle drop opened (claude/bundle-drop 1f217fa9; mockup + GIF sent to Eric; key sizes OK; @perf p95 16.8 ms at 4x). Helper waiting on CI.
 - #1595 hide puzzles: red ranked-1v1:1032 (head row 272 > 270 at 320 px); helper fixing.
