@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:06Z Dec 22
+- **#1609 (the friends list stuck on "Loading") MERGED** at 79f59890 (483 passed, 0 flaky, from all 13 shards' own reports; only the summary job had no machine) → **main 1ec853db**, watched.
+- Canceled to free machines (nothing had failed; each gets a new push): e2e of #1606 at 225ca20e, #1610 at aebfcdcf, #1615 at 222dd5bb.
+
 ## 02:00Z Dec 22
 - **#1607 (Royal 2%, Stained Glass 1%) MERGED** at b5c8b906 (489 passed, 0 flaky) → **main 67802a58**; its watcher runs. Main 69782aa7's run never started (all 40 machines on PRs); this one covers both.
 - **The champions' base is now 9f37e1ec1** (main 67802a58 in it, the two conflicts resolved; 39 unit tests, typecheck clean). All champion helpers, shop, tab, reveal, capsule told.
