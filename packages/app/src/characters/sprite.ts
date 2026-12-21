@@ -11,6 +11,8 @@
  * palette swaps (a whole look, or one frame's flash).
  */
 
+import { LEAD, glassCloth, glazed } from "./stained-glass.ts";
+
 /** Rows of pixels; each character is a palette key. `.` and space are transparent. */
 export type Grid = readonly string[];
 
@@ -76,7 +78,7 @@ export interface Character {
   palette: Readonly<Record<string, string>>;
   /** A faint 1-pixel backlight around the whole silhouette, so a dark boss still reads on the dark ground. */
   halo?: string;
-  /** Named recolors (palette changes) for whole looks: "frozen", "enraged". */
+  /** Named recolors (palette changes) for whole looks: "frozen", "enraged". One with panes on its cloth has keys of two characters: stained-glass.ts. */
   looks?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
    * A recolor that changes from battle to battle (Hollow's lights), read as frames are drawn: whatever draws and
@@ -207,13 +209,14 @@ function ring(cells: Cells, key: string): Cells {
  * redoing every part's outline for every frame made a big effect like the blizzard stutter on a phone). Read only.
  */
 const placings = new WeakMap<Part, Map<string, { cells: Cells; dx: number; dy: number }>>();
-function placed(part: Part, layer: Layer): { cells: Cells; dx: number; dy: number } {
+function placed(part: Part, layer: Layer, glass: ReadonlySet<string> | null = null): { cells: Cells; dx: number; dy: number } {
   let byWay = placings.get(part);
   if (!byWay) placings.set(part, (byWay = new Map()));
-  const way = `${layer.flipX ? 1 : 0}|${layer.rot ?? 0}|${layer.wave ? JSON.stringify(layer.wave) : ""}`;
+  const way = `${layer.flipX ? 1 : 0}|${layer.rot ?? 0}|${layer.wave ? JSON.stringify(layer.wave) : ""}${glass ? "|glass" : ""}`;
   let done = byWay.get(way);
   if (done) return done;
   let cells = toCells(part.grid);
+  if (glass) cells = glazed(cells, layer.part, glass);
   if (layer.flipX) cells = cells.map((r) => [...r].reverse());
   if (layer.rot) cells = rotate(cells, layer.rot);
   let dx = 0;
@@ -240,8 +243,8 @@ function placed(part: Part, layer: Layer): { cells: Cells; dx: number; dy: numbe
  */
 export const isGroundShadow = (ch: Character, part: string): boolean => /shadow/i.test(part) && ch.parts[part]?.outline === false;
 
-/** A frame as palette keys (null = transparent), before colors. */
-export function frameKeys(ch: Character, frame: Frame): Cells {
+/** A frame as palette keys (null = transparent), before colors; `glass`: the cloth keys cut into panes (stained-glass.ts). */
+export function frameKeys(ch: Character, frame: Frame, glass: ReadonlySet<string> | null = null): Cells {
   const W = ch.w;
   const H = ch.h;
   const canvas: Cells = Array.from({ length: H }, () => new Array<string | null>(W).fill(null));
@@ -254,7 +257,7 @@ export function frameKeys(ch: Character, frame: Frame): Cells {
     // (A boss's own ground shadow: never drawn, here where every drawing of a frame is made. See `Character.boss`.)
     if (ch.boss && isGroundShadow(ch, layer.part)) continue;
     // (Writing drawn mirrored: its own pixels turned back where it stands, so the whole picture's mirror leaves it reading.)
-    const { cells, dx, dy } = placed(part, ch.mirror && ch.reads?.includes(layer.part) ? { ...layer, flipX: !layer.flipX } : layer);
+    const { cells, dx, dy } = placed(part, ch.mirror && ch.reads?.includes(layer.part) ? { ...layer, flipX: !layer.flipX } : layer, glass);
     const outlined = part.outline !== false;
     const ox = layer.x + dx + sx;
     const oy = layer.y + dy + sy;
@@ -300,14 +303,18 @@ function hex(c: string): [number, number, number, number] {
  * `look` picks a recolor; `swap` swaps colors key by key after everything else (Hollow's lights: see Swap).
  */
 export function renderFrame(ch: Character, frame: Frame, opts: { bg?: string; look?: string; swap?: Swap | null } = {}): { w: number; h: number; data: Uint8ClampedArray } {
-  const pal: Record<string, string> = { ...ch.palette, ...(opts.look ? ch.looks?.[opts.look] : {}), ...frame.pal };
+  const look = opts.look ? ch.looks?.[opts.look] : undefined;
+  const pal: Record<string, string> = { ...ch.palette, ...look, ...frame.pal };
+  const glass = glassCloth(look);
+  // (A frame that recolors the cloth, a blow's flash, recolors every pane of it.)
+  if (glass) for (const [k, c] of Object.entries(frame.pal ?? {})) if (glass.has(k)) for (let p = 0; p <= LEAD; p++) pal[`${k}${p}`] = c;
   if (ch.halo) pal[HALO] = ch.halo;
   for (const [k, to] of Object.entries(opts.swap?.keys ?? {})) {
     const c = pal[k];
     const swapped = c ? to[c.slice(0, 7).toLowerCase()] : undefined;
     if (swapped) pal[k] = swapped + c!.slice(7);
   }
-  const keys = frameKeys(ch, frame);
+  const keys = frameKeys(ch, frame, glass);
   const data = new Uint8ClampedArray(ch.w * ch.h * 4);
   const bg = opts.bg ? hex(opts.bg) : null;
   // Each palette key's pixel, worked out once per frame rather than once per pixel: [r, g, b, a], or null (left empty).
