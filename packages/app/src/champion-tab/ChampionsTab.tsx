@@ -13,12 +13,14 @@ import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.
 import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import { Coin } from "../components/Coin.tsx";
+import { useAccount } from "../screens/Profile.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
 import { play, warmChampion } from "../sound.ts";
 import { Figure, inSlices, Loop, Pictures } from "./figures.ts";
 import { framesOf, MOVES, type MoveId } from "./moves.ts";
 import { championOdds, colorOdds, ON_SHOW } from "./odds.ts";
+import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import "./champions-tab.css";
 
 /** The moves the display picks from (the rest are the preview's). */
@@ -61,6 +63,7 @@ export function ChampionsTab() {
 
 function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {
   const [open, setOpen] = useState<ChampionId | "odds" | null>(null);
+  const { profile } = useAccount();
   const root = useRef<HTMLDivElement>(null);
   const loop = useRef<Loop | null>(null);
   useLayoutEffect(() => {
@@ -113,6 +116,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
   const close = () => setOpen(null);
   return (
     <div class="champions-tab" ref={root}>
+      {profile?.locker?.welcome?.capsule && <WelcomeCapsule xp={profile.xp ?? 0} onOpen={async () => undefined} />}
       <section class="ct-buy" aria-label="One random champion">
         <h2>One random champion</h2>
         <p>in a random color</p>

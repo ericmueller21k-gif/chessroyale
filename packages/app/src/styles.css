@@ -30678,6 +30678,12 @@ body.mo-on .mm-scrim {
   height: 96px;
   margin: 0 auto;
 }
+/* (With the Welcome Champion Capsule beside the crate, Dec 21.) */
+.welcome-notice .welcome-notice-art.both {
+  display: flex;
+  gap: 12px;
+  width: 204px;
+}
 /* "The Stranger is now available in Boss Battle" (UnlockNotice.tsx): the same blue window, his face in it, drawn as pixels. */
 .unlock-notice .unlock-notice-art {
   display: block;
