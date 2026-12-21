@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 06:45Z Dec 21
+- MERGED #1589 balance sim (44ad8496e; 40/0/0). Bloat sweep done (notes/pipeline-audit-2026-12-21.md; auditor archived).
+  - Q1/Q3 done: #1590 (branch-cleanup.yml covers claude/*-stills; light lane) + rules-common.md line 26 fixed (it told helpers `<branch>-stills`: the cause). Other no-PR claude/* branches (49 + 9 closed-unmerged): Eric's to delete in GitHub's Branches page if he wants; not auto (could be lost work).
+  - Q2 (ci-timings.json refresh) skipped: CI overlays main's last green run's live timings, so 13 missing entries cost nothing.
+  - Queued helper PRs (after queue 3, Santa playable boss): H1 town-controls +80% since Dec 17-18 (Opus high); H2 skip PR e2e for docs-only diffs (NOT drafts: open-pr.sh opens drafts); H3 lazy-load two boards/Santa's match/trades (~100-150 kB); H4 runner starvation study.
+- Open flakes (once each): town-afk:248 desktop (server 400), recluse:92 phone (clock tick late). Watch.
+
 ## 06:20Z Dec 21
 - Balance helper done + archived: #1589 (claude/maze-balance-rerun; PR body moved out of docs/ by director, d3b995e0c). 0% causes: Santa now a fight (reach = meeting him), minimap reveal 4->1 left bots blind, Snowman wall not in pathing. 1200 at switch-on start: careful 52 / typical 47 / careless 1%. Fights cap 1200 at 50% (Holly 1200, pair 900, one life). Holly 900 + 2nd extra life -> 89% cap. ASKED ERIC: Holly 900 and/or 2nd life; deep presents. Settings unchanged; limits still off on main.
 - Bloat sweep auditor session_01JuCWRrgr3BFpFs7vq9zY5p (Opus medium, read-only).
