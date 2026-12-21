@@ -232,15 +232,23 @@ minion's Maia and sight are in the maze.
 
 ## Balance
 
-`npm run sim:dungeon` (`packages/sim/src/dungeon/`, about 6 minutes on 4 cores) writes `reports/dungeon-balance.md`: the best line (an exact
-search with the roll as chance: about 23 tokens), then 1,000 runs per bot (careful, typical, careless, under the fog), rating and setting,
-through the game's own `startMove`, `endWalk`, `land`, `settle` and `rollAfter`. Only a fight's result (Elo against the minion's Maia) and the
-match challenges (estimated by kind) are modeled. What it found: [2026-12-19-maze-balance.md](../decisions/2026-12-19-maze-balance.md).
+`npm run sim:dungeon` (`packages/sim/src/dungeon/`, about 2 minutes on 4 cores) writes `reports/dungeon-balance.md`: the best line (an exact
+search with the roll as chance: about 21 tokens to Santa), what the fights alone allow (worked out exactly, model.ts `fightCap`), then 1,000
+runs per bot (careful, typical, careless) and rating at the switch-on settings, with today's live settings beside them, the pair measured and a
+small sweep over the start, through the game's own `startMove`, `endWalk`, `land`, `settle` and `rollAfter`. A run reaches Santa when his sight
+stops its walk; beating him is reported on its own. The bots know what the screen shows round every tile they walk (run.ts `viewBox`: 5 tiles
+ahead, 4 to each side, 2 behind), besides the minimap's one tile, and the wall of ice blocks their paths, so they skip the Snowman's side path
+(breaking the wall spends boss tokens, which the sim doesn't model). Only a fight's result (Elo against the minion's Maia) and the match
+challenges (estimated by kind) are modeled. What it found: [2026-12-19-maze-balance.md](../decisions/2026-12-19-maze-balance.md) and, on
+Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-balance-rerun.md): the fights cap a 1200 player at 50%.
 
 ## Tests
 
 - `packages/sim/test/dungeon.test.ts`: the best line's search on a corridor worked by hand (1.376 tokens), the Holiday maze's minions in
-  order, and the sim's runs going through the real rules (an empty tray, presents by the swept odds, a seed replays).
+  order, and the sim's runs going through the real rules (an empty tray, presents by the swept odds, a seed replays). Since Dec 21 it walks
+  every bot on today's real maze from the start to Santa (every fight won, under 100 moves, 250 for the careless one), so a map change that
+  breaks the sim fails here; the wall of ice keeps them from the Snowman while it stands; Santa's sight counts as reaching him; and the
+  fights' exact cap matches a hand count and the runs.
 - `packages/app/test/dungeon-tokens.test.ts`, the pair: side by side between Sprout and Holly at Maia 900, every way to the goal through
   their sight (with none of Holly's or Sprout's), either one stopping a walk, a win beating both and a loss neither, and their walk-up
   (each to its own tile beside you, never through you). The "no way around a minion" check blocks a pair's two tiles and sights together.

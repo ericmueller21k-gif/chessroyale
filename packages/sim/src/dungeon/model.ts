@@ -4,7 +4,9 @@
  * the player's rating and the minion's Maia rating; everything else is the game's own code (state.ts, rules.ts, challenges.ts).
  */
 import { DUNGEON_TOKENS, MATCH_CHALLENGES, pickChallenges, type ChallengeId, type ChallengePiece } from "@chessroyale/core";
+import { groupOf, type Place } from "../../../app/src/dungeon-tokens/rules.ts";
 import type { Token } from "../../../app/src/dungeon-tokens/state.ts";
+import { mainOrder } from "./bestline.ts";
 
 /** The Elo expected score of `a` against `b`. */
 export const eloScore = (a: number, b: number): number => 1 / (1 + 10 ** ((b - a) / 400));
@@ -119,4 +121,25 @@ export function withKnobs<T>(k: Knobs, fn: () => T): T {
   } finally {
     keys.forEach((key, i) => (s[key] = old[i]));
   }
+}
+
+/**
+ * The fights alone, worked out exactly: the chance a player who never runs out of tokens reaches the maze's boss, and beats him. Each main
+ * fight (a pair's two boards as one: both must be won) is played until it's won, and a run ends at its `lives + 1`-th loss (state.ts
+ * `settle`). Each board won at `winChance`.
+ */
+export function fightCap(p: Place, rating: number, lives: number = DUNGEON_TOKENS.lives): { reach: number; beat: number } {
+  const chance = (id: string) => groupOf(p, p.minions.find((m) => m.id === id)!).reduce((x, m) => x * winChance(rating, m.maia), 1);
+  const order = mainOrder(p);
+  const boss = p.minions.find((m) => m.boss);
+  const fights = order.filter((id) => id !== boss?.id).map(chance);
+  // (dist[k]: the chance of having lost k fights so far and still going.)
+  let dist = [1, ...Array<number>(lives).fill(0)];
+  for (const q of fights) {
+    const next = Array<number>(lives + 1).fill(0);
+    for (let k = 0; k <= lives; k++) for (let j = 0; k + j <= lives; j++) next[k + j]! += dist[k]! * (1 - q) ** j * q;
+    dist = next;
+  }
+  const qb = boss ? chance(boss.id) : 1;
+  return { reach: dist.reduce((a, b) => a + b, 0), beat: dist.reduce((a, d, k) => a + d * (1 - (1 - qb) ** (lives - k + 1)), 0) };
 }

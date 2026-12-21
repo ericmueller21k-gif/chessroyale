@@ -2,11 +2,11 @@
 // going through the game's own rules (state.ts), with the swept settings reaching them.
 import { describe, expect, it } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { placeOf, type MazeData } from "../../app/src/dungeon-tokens/rules.ts";
+import { groupOf, placeOf, type MazeData } from "../../app/src/dungeon-tokens/rules.ts";
 import { HOLIDAY_MAZE } from "../../app/src/dungeon-tokens/maze.ts";
-import { solve } from "../src/dungeon/bestline.ts";
-import { matchRewards, winChance, withKnobs } from "../src/dungeon/model.ts";
-import { Moves, deadEnds, playRun } from "../src/dungeon/run.ts";
+import { mainOrder, solve } from "../src/dungeon/bestline.ts";
+import { fightCap, matchRewards, winChance, withKnobs } from "../src/dungeon/model.ts";
+import { BOTS, Moves, deadEnds, playRun } from "../src/dungeon/run.ts";
 
 // A corridor one tile wide, three tiles from the start to the goal.
 const CORRIDOR: MazeData = { id: "corridor", music: "x", rows: ["###", "#G#", "#.#", "#.#", "#S#", "###"], minions: {} };
@@ -40,7 +40,70 @@ describe("the best line", () => {
     expect(b.order).toEqual(["jingle", "tinsel", "sprout", "cocoa", "holly", "santa"]);
     expect(b.start).toBeGreaterThan(10);
     const runs = Array.from({ length: 20 }, (_, i) => playRun(p, new Moves(p), deadEnds(p), { bot: "careful", rating: 1200, seed: i + 1, policy: b, alwaysWin: true }));
-    expect(runs.every((r) => r.reached && r.side === 0)).toBe(true);
+    expect(runs.every((r) => r.reached && r.end === "goal" && r.side === 0)).toBe(true);
+    // (Its line ends on the move Santa's sight stops: beating him ends the run, so nothing walks on to the door.)
+    expect(runs.every((r) => r.moves === r.movesToSanta)).toBe(true);
+  });
+});
+
+// Dec 21: the maze had changed under the sim (Santa a fight, the minimap down to one tile, the Snowman's wall) and its report read 0%. A map
+// change that breaks the sim fails here, not in a report.
+describe("the sim walks today's real maze", () => {
+  const p = placeOf(HOLIDAY_MAZE);
+  const moves = new Moves(p);
+  const pockets = deadEnds(p);
+
+  it("every bot gets from the start to Santa, every fight won", () => {
+    for (const bot of BOTS)
+      for (let seed = 1; seed <= 8; seed++) {
+        const r = playRun(p, moves, pockets, { bot, rating: 1200, seed, alwaysWin: true });
+        expect({ bot, seed, reached: r.reached, end: r.end }).toEqual({ bot, seed, reached: true, end: "goal" });
+        // (Lost in the maze would show here: on Dec 21 the careful bot paced two tiles for 400 moves.)
+        expect(r.movesToSanta).toBeLessThan(bot === "careless" ? 250 : 100);
+        expect(r.side).toBe(0);
+      }
+  });
+
+  it("the wall of ice keeps every bot from the Snowman and his present while it stands", () => {
+    // (The careless bot goes for the golden present whenever it can: behind the wall it can't.)
+    const standing = Array.from({ length: 10 }, (_, i) => playRun(p, moves, pockets, { bot: "careless", rating: 1600, seed: i + 1, alwaysWin: true }));
+    expect(standing.every((r) => r.reached && r.side === 0 && !r.golden)).toBe(true);
+    const down = new Moves(p, false);
+    const broken = Array.from({ length: 10 }, (_, i) => playRun(p, down, deadEnds(p, false), { bot: "careless", rating: 1600, seed: i + 1, alwaysWin: true }));
+    expect(broken.some((r) => r.side > 0 && r.golden)).toBe(true);
+  });
+
+  it("Santa's sight stopping a walk counts as reaching him, whether his fight is won or not", () => {
+    // (A 1200 player almost never beats him at Maia 1800: on Dec 21 the sim counted only a beaten Santa and read 0%.)
+    const runs = withKnobs({}, () => Array.from({ length: 60 }, (_, i) => playRun(p, moves, pockets, { bot: "careful", rating: 1200, seed: i + 1 })));
+    const met = runs.filter((r) => r.reached);
+    expect(met.length).toBeGreaterThan(15);
+    expect(met.filter((r) => r.end === "goal").length).toBeLessThan(met.length / 4);
+    expect(met.every((r) => (r.lostBy.santa ?? 0) > 0 || r.end === "goal")).toBe(true);
+  });
+});
+
+describe("the fights alone", () => {
+  const p = placeOf(HOLIDAY_MAZE);
+  // (Each main fight's chance, the pair's two boards together, Santa last.)
+  const qs = (rating: number) => mainOrder(p).map((id) => groupOf(p, p.minions.find((m) => m.id === id)!).reduce((x, m) => x * winChance(rating, m.maia), 1));
+
+  it("works out the chance to reach Santa with one extra life, by hand", () => {
+    const q = qs(1200);
+    const before = q.slice(0, -1);
+    const all = before.reduce((a, b) => a * b, 1);
+    // (No loss, or exactly one: lost once at any of the fights before him.)
+    const hand = all * (1 + before.reduce((a, b) => a + (1 - b), 0));
+    expect(fightCap(p, 1200).reach).toBeCloseTo(hand, 10);
+    expect(fightCap(p, 1200, 0).reach).toBeCloseTo(all, 10);
+    // (Beating him: two tries with no loss before him, one with one.)
+    const s = q[q.length - 1]!;
+    expect(fightCap(p, 1200).beat).toBeCloseTo(all * (1 - (1 - s) ** 2) + (hand - all) * s, 10);
+  });
+
+  it("is what the sim's runs reach with tokens unlimited", () => {
+    const runs = withKnobs({}, () => Array.from({ length: 400 }, (_, i) => playRun(p, new Moves(p), deadEnds(p), { bot: "careful", rating: 1200, seed: 500 + i })));
+    expect(Math.abs(runs.filter((r) => r.reached).length / 400 - fightCap(p, 1200).reach)).toBeLessThan(0.08);
   });
 });
 
