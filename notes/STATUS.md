@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:54Z Dec 22
+- **claude/champion-reveal: PR opened** at dc50d2045; videos, strips and all size sheets checked and with Eric. Merges after #1606 (it carries the base) and after the layout
+  watch's check. When it's in, champion-shop (#1605) hooks `<ChampionOpen champion chroma onDone />` to the buy button.
+
 ## 00:50Z Dec 22
 - claude/silly-tips at 92508a81: (b) is built in the voice itself and read; one more push asked (his own teaching lines get plain words too, every line measured as a test, the
   noise dropped where both don't fit). Then: PR, layout watch, and it merges after #1604 and #1606.
