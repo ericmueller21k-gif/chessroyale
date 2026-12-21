@@ -61,9 +61,21 @@ Votes: (to follow at minute 22)
 
 ## H3: packages/app/src/town/paint-gl.ts (WebGL painting)
 
-(nothing yet)
+Read all 2,859 lines (07:40 to 07:43 UTC), plus the area page, the town lessons and the Oct 30 WebGL decision. Looked and found fine (no finding): the sky's gradient (cached by horizon, sky-draw.ts:275); `layer.size` (only on a size change, render.ts:3279); `snow()` (only on a visit change, render.ts:1138); `ground()` (its color bytes rebuilt only when the seams or fills arrays change, which render.ts:1672 keeps stable); `REC` (null unless `?report`); arcs (render.ts's are full turns, so they use the cosine table).
 
+F3.1 (per frame, JS recording and GPU upload; confidence high on the bytes, medium on how much it costs a phone): `emitPoly` (paint-gl.ts:2127-2173) and `quads` (2246-2321) write every quad as six vertices of twelve floats: 288 bytes, the four corners repeated, and six zeroed `p` floats on every solid fill. `flush` (1455-1487) then uploads each range whole with `bufferSubData` (1469). The Oct 30 decision measured the recording at 3.5 to 4.7 ms a frame on the dev machine and lists "indexed quads instead of six vertices a square; a leaner vertex" as still open (docs/decisions/2026-10-30-town-webgl.md, "What's left"). Fix idea: four vertices and a static index buffer (192 bytes a quad, a third less), or one instance a quad (about 48 bytes), plus a solid-only vertex with no `p` floats.
 
+F3.2 (per frame, allocations and a periodic re-parse; high on the mechanism, low on the size): `color()` (paint-gl.ts:2095-2110) with `drawRing` (render.ts:3072 and 3077). Each waiting table builds two new `rgba(...)` strings every frame, because its pulse changes the alpha. Each is a cache miss: `parseColor` allocates an object, an array and substrings, and the key is stored. The cache is cleared whole at 4,000 entries (2102), so every static color (the ground's ~1,300 per the Nov 27 note) is parsed again in one frame. The comment at 2099 says fresh colors "aren't kept"; the code keeps them. Fix idea: keep the pulse out of the color: a constant `fillStyle` with `ctx.globalAlpha = alpha * 0.22 * pulse` (and 0.85 for the stroke). Then fix the comment or the cache, whichever is meant.
+
+F3.3 (per frame, amortized; low, since I can't count vertices per frame): `vboRoom` (paint-gl.ts:740-751). The write cursor `vboAt` is reset only when the buffer is orphaned (746) or made (832), not each frame. So the 4 MB buffer is orphaned (`bufferData`, new storage on the driver) only when it fills: every 87,000 divided by the frame's vertex count, about every few frames in a busy town. Fix idea: a bigger buffer, or a ring of buffers; and a `?report` counter for orphans so the rate is measured.
+
+F3.4 (per picture, per frame; low, since I can't count pictures per frame): `drawImage` (paint-gl.ts:2731-2779) and `entry` (1274-1282). Each picture does two hash lookups (the `layers` Map, then the `reg` WeakMap), four calls to `v()` with thirteen arguments each, then a polygon emit with a clip test and a room check. `quads` (2302-2318) already writes straight into the stream. Fix idea: cache the lookup on the entry and write the four corners directly, as `quads` does.
+
+F3.5 (per event: on a district's release, not per frame; medium that each read stalls, low on how many): `GLPainter.read` (paint-gl.ts:1665-1695), reached through `gpuRead` (Town.tsx:4081) and `baked.release` (baked.ts:333). For each picture a 2D context asks for after its file is let go, it does its own `readPixels`, which waits for the GPU to finish the frame, plus a framebuffer rebind and two new arrays. Fix idea: one readback per page, sliced per picture. (baked.ts is H9's; this is for them.)
+
+F3.6 (low, per frame, not worth a top three): `flush` (1455-1499) sets its state again on every call: FBO, viewport, VAO, two texture units, the buffer, stencil state, and `useProgram` plus up to three uniforms for each segment. That is roughly 100 GL calls a frame at 5 to 10 flushes. Every clip level change also flushes the stream (`stencil` at 1516, `restore` at 1905). `clipToGround` (render.ts:1594) makes a non-rectangular stencil clip; a few draws if it runs once a frame.
+
+Aside, not perf, not checked: `GLCtx.fill` (paint-gl.ts:2442-2461) paints a gradient fill path black, and `GLCtx` has no `createRadialGradient`, which hollow.ts:349 and :359 call. Probably never on the GL canvas, but I didn't check.
 
 
 ## H4: packages/app/src/town/ground-gl.ts, close3d.ts, box-draw.ts, box-geom.ts, boxes.ts
@@ -96,7 +108,23 @@ Votes: (not yet)
 
 ## H5: packages/app/src/town/render.ts, lines 1-2490
 
-(nothing yet)
+Read in full: draw() (1165), lens (1273), statue close-up and quote (1324-1475), tags and ground (1521-1745), drawThings (1747-1930), place, the grid and planBoxes (1935-2250), box fronts, parts and walls (2250-2490). Checked and fine: planInputsSame skips the plans while the camera is still (Dec 3); sortFarFirst is an insertion sort with no allocation; namesMode() is cached in a module variable; setTransform in paint-gl.ts only writes the matrix (no flush); a restore flushes the batch only when a clip is let go (paint-gl.ts:1906); tagList and gridState are test-only; FrameCache.at scans a handful of ends; the item list is only refiltered when the people count changes. Not a finding but known: planBoxes replans every frame the camera moves (its cost scales with the boxes in reach).
+
+F5.1 (per frame, while a statue's quote shows, medium): `quoteFor` (render.ts:1454-1473) walks sizes from floor(fh / CAP) down. It caches a layout only when it fits (line 1465: `if (!lines || h > fh) continue;` skips the cache). Every too-tall size is therefore re-wrapped each frame: the text split, `lineWidth` per word, and `glyph()` calling `toUpperCase()` per character. Line 1459 also builds a new key string per size and lead on every frame, and `drawQuote` (1422-1423) makes a new closure for `svc.ask` each frame. The count depends on the panel size, which I have not measured (CAP is 5 font pixels, but fh is in device pixels, so the walk can start at a large size). How sure: high on the shape, medium on the cost. Fix idea: keep the chosen layout in one slot keyed on (statue, fw, fh) and return it while those hold still; or cache the failed sizes too.
+
+F5.2 (per frame, on every person in the town, low): drawThings pushes every person into `items` (render.ts:1760). Persons are never `still`, so the grid's cull (1766, and the still check in the loop before `place`) never drops them. `place()` (2004: `riderOf`, `soonOf`, `rel`, `drawable`) and the drawing loop (1797) therefore run for every person in the town, not only those in reach. Each is a few operations, so the cost is probably under a millisecond unless the town holds hundreds of people. How sure: high on the shape, low on the cost. Fix idea: check the wrapped distance from the camera (the same test as `reach()`) before `pose()`, and skip the person if it's out of reach.
+
+F5.3 (per frame, per person and boss, low): the walker's pose is worked out twice: in `place()` (1997 for bosses and persons, 2004 onward) and again in drawThings (1817 and 1844). `riderOf` and `soonOf` are called from both places, and each calls `seated()`. For a seated person `seated()` is `stoolAt` (world.ts:244), a linear `TABLES.find` over the stools, so that's about four or five scans per sitter per frame. How sure: high; cost: low. Fix idea: keep the pose and the rider on the item in `place()` and read them in drawThings.
+
+F5.4 (per frame, fill rate on a phone, low to medium): two full-canvas fills. The tint at dusk and night (render.ts:1240, `ctx.fillRect(0, 0, W, H)`) is not clipped, so every pixel is written each frame. The sky-colored skirt in drawGround (1611) is clipped to the rim, but it still covers most of the ground before the squares paint over it again: about one extra full pass over the ground. The sky draws full screen before both (sky-draw.ts, not in my range). How sure: medium that it shows on a 3x phone at night; it's fill rate, not CPU. Fix idea: skip the skirt when the rim covers the canvas (the squares then cover it all), and measure the tint's cost on a slowed phone before anything else.
+
+F5.5 (on each square the camera crosses while walking, low): the seen map's key changes with the look square (render.ts:1663, bumps `sqGen` at 1668). `ground-gl.ts:315-319` then re-uploads the whole town byte map with `texSubImage2D`, and `groundFrame` rebuilds that map square by square in a JS loop over every square of the town. It's roughly 10 KB per crossing, and it only happens while the camera moves. How sure: high; cost: low. Fix idea: update only the squares `seenEither` reports as changed.
+
+@H6: `drawWall` (2464-2482) draws up to `boxStripsFine` (24, feel.ts:264) strips per wall, each calling `coverT`. `coverT` (render.ts ~2612-2614) loops over every lit box (`nLit`) for each strip, so at dusk and night the work is strips times lights, per frame. Please check whether that loop is the cost you see at night.
+
+@H3 (and H4): ground-gl.ts uploads the full town map each time `sqGen` moves (see F5.5), so a texture upload per square crossed. Only if you see it in your numbers.
+
+Votes: (in minute 22 to 28)
 
 
 
