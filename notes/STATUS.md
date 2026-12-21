@@ -1876,6 +1876,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:14Z Dec 22
+- **#1617 (arrival load, claude/arrival-load 2b403f5e, full-e2e) opened;** review running (session_01JuCWRrcgkzVLYtsucUasPf). /api/me 37 trips → 3. It clashes with champion-shop and the capsule
+  in account.ts/accounts.ts, so it goes in before them if clean. **For Eric:** a staging run to prove 1,000 at once (about 12 cents by the helper's count). Next job after it: the session
+  read made twice per call (brief coming: notes/briefs/session-read-once.md).
+- **#1606 at 91326da9** (main and the twelve colors in). NOTHING that touches docs/areas/god-king.md, champions.* or e2e/areas.json's god-king lines merges before it.
+- **Right after #1606 merges:** merge main into the champions' base, push, and send its sha to: reveal (one push: both merges, sound.ts takes #1606's playChampion), champion-fx (d28d1418, the
+  Ninja's stars; clips sent to Eric; open hand asked for his throw), shop, capsule, and every champion. Then their PRs.
+- notes/briefs/dungeon-save-stamp.md is written, its fix tried (server ignores wallDown when comparing): a fresh helper after #1614 and #1610.
+
 ## 02:06Z Dec 22
 - **#1609 (the friends list stuck on "Loading") MERGED** at 79f59890 (483 passed, 0 flaky, from all 13 shards' own reports; only the summary job had no machine) → **main 1ec853db**, watched.
 - Canceled to free machines (nothing had failed; each gets a new push): e2e of #1606 at 225ca20e, #1610 at aebfcdcf, #1615 at 222dd5bb.
