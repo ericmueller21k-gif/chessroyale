@@ -107,7 +107,7 @@ export function runCell(s: Scenario, bot: BotName, rating: number, n: number, se
       stuckMoves: avg((r) => r.stuckMoves),
       brokeMoves: avg((r) => r.brokeMoves),
       income: { start: avg((r) => r.start), presents: avg((r) => r.presents), presentLoss: avg((r) => r.presentLoss), pickups: avg((r) => r.pickups), matches: avg((r) => r.matches), gifts: avg((r) => r.gifts) },
-      spentToLast: avg((r) => r.spentToLast, ok),
+      spentToLast: ok.length ? avg((r) => r.spentToLast, ok) : NaN,
       spent: { pawn: avg((r) => r.spent.pawn), knight: avg((r) => r.spent.knight), bishop: avg((r) => r.spent.bishop), rook: avg((r) => r.spent.rook), queen: avg((r) => r.spent.queen), king: avg((r) => r.spent.king) },
     };
   });

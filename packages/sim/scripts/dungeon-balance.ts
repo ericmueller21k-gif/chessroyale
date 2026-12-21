@@ -56,13 +56,15 @@ const pairLetters = Object.entries(HOLIDAY_MAZE.minions)
 const noPair = (base: MazeData): MazeData => ({ ...base, rows: base.rows.map((r) => [...r].map((ch) => (pairLetters.includes(ch) ? "." : ch)).join("")) });
 const hollyLetter = Object.entries(HOLIDAY_MAZE.minions).find(([, m]) => m.id === HOLIDAY_MAZE.last?.after)![0];
 const HOLLY900 = withMaia(HOLIDAY_MAZE, hollyLetter, 900);
+/** The start sweep's scales (x1 is the switch-on run itself). */
+const SWEEP = [0.5, 0.75, 0.9, 1, 1.5, 2];
 const SCENARIOS: Scenario[] = [
   { id: "on", label: `The switch-on settings: start ${startText(START)}, \`stuck: "held"\`, \`outOfTokens: "over"\`, the maze as on main`, knobs: ON, maze: HOLIDAY_MAZE },
   { id: "today", label: "Today exactly: unlimited tokens, `stuck: \"any\"`, `outOfTokens: \"play\"`", knobs: {}, maze: HOLIDAY_MAZE },
   { id: "nopair", label: "The switch-on settings, the pair taken out", knobs: ON, maze: noPair(HOLIDAY_MAZE) },
   { id: "holly900", label: "The switch-on settings, Holly at 900", knobs: ON, maze: HOLLY900 },
   { id: "holly900-nopair", label: "The switch-on settings, Holly at 900 and the pair taken out", knobs: ON, maze: noPair(HOLLY900) },
-  ...[0.5, 0.75, 1.5, 2].map((k): Scenario => ({ id: `x${k}`, label: `Start x${k} (${startText(scaled(k))})`, knobs: { ...ON, start: scaled(k) }, maze: HOLIDAY_MAZE })),
+  ...SWEEP.filter((k) => k !== 1).map((k): Scenario => ({ id: `x${k}`, label: `Start x${k} (${startText(scaled(k))})`, knobs: { ...ON, start: scaled(k) }, maze: HOLIDAY_MAZE })),
 ];
 /** Which cells each scenario runs: every rating for the switch-on and today's settings, a 1200 player for the rest. */
 const ratingsOf = (id: string) => (id === "on" || id === "today" ? RATINGS : [1200]);
@@ -137,7 +139,7 @@ async function main() {
   say("docs/decisions/2026-12-19-maze-balance.md and docs/decisions/2026-12-21-maze-balance-rerun.md.");
   say();
   say("Every move, roll, present, pickup, fight's result, stuck roll and gift goes through the game's own code (state.ts `startMove`, `endWalk`,");
-  say("`land`, `settle`, `rollAfter`, `openPresent`, `grab`, `wallAs`; rules.ts `reachable`, `stopOf`, `sightOf`, `wallOn`); the settings run are put on");
+  say("`land`, `settle`, `rollAfter`, `openPresent`, `grab`, `wallAs`; rules.ts `reachable`, `stopOf`, `sightOf`, `wallOn`); each run's settings are put on");
   say("the real `DUNGEON_TOKENS` for their runs. Only a fight's result and a match's challenges are modeled (below). **\"Reaches Santa\"** counts a");
   say("run whose walk Santa's sight stops, so his arrival plays and his fight starts; whether the player then beats him is its own column.");
   say();
@@ -280,8 +282,8 @@ async function main() {
   say();
   say("| Start | Careful | Typical | Careless | Careful's tokens left at Santa |");
   say("|---|---|---|---|---|");
-  for (const [id, k] of [["x0.5", 0.5], ["x0.75", 0.75], ["on", 1], ["x1.5", 1.5], ["x2", 2]] as const) {
-    const cs = BOTS.map((b) => cell(id, b, 1200));
+  for (const k of SWEEP) {
+    const cs = BOTS.map((b) => cell(k === 1 ? "on" : `x${k}`, b, 1200));
     say(`| x${k} (${startText(scaled(k))}) | ${cs.map((c) => `${ci(c)}, out ${pct(c.ends.tokens)}`).join(" | ")} | ${f1(cs[0]!.left[0])} |`);
   }
   say();
@@ -315,6 +317,14 @@ async function main() {
   const capHnp = cap(noPair(HOLLY900), 1200).reach;
   const capNp = cap(noPair(HOLIDAY_MAZE), 1200).reach;
   const cl = on("careless");
+  const sweepCell = (k: number, b: BotName) => cell(k === 1 ? "on" : `x${k}`, b, 1200);
+  // (The sweep's start where the typical player's share of the careful one's is nearest the targets' middle: 65% of 87.5%.)
+  const gapK = SWEEP.reduce((a, k) => (Math.abs(sweepCell(k, "typical").reached / sweepCell(k, "careful").reached - 65 / 87.5) < Math.abs(sweepCell(a, "typical").reached / sweepCell(a, "careful").reached - 65 / 87.5) ? k : a));
+  const today = (b: BotName) => cell("today", b, 1200);
+  // (The careless bot's tokens to Santa at its pace: its moves there with tokens unlimited, less its free king moves.)
+  const carelessNeed = today("careless").moves[0] - today("careless").spent.king;
+  const gift = Object.values(HOLIDAY_MAZE.minions).find((m) => m.gives)?.gives?.pawn ?? 0;
+  const deep = detours.filter((d) => d.what.startsWith("present") && d.cost > 5);
   const findings = [
     "## What it found",
     "",
@@ -335,25 +345,32 @@ async function main() {
     "",
     `- Careful reaches Santa ${ci(on("careful"))}, typical ${ci(on("typical"))}, careless ${ci(cl)}. Targets: 85 to 90%, 60 to 70%, 30 to 40%.`,
     `- **The fights cap it at ${pct(capToday)}.** With Holly at 1200, the pair at 900 and one extra life, a 1200 player who never runs out of tokens reaches`,
-    `  Santa ${pct(capToday)} of the time. No token setting can bring the careful or the typical player into range. The careful bot sits at that cap: it ends`,
-    `  with ${f1(on("careful").left[0])} tokens in hand, ${f1(on("careful").spentToLast)} spent before Holly against a start of ${startText(START).split("/").reduce((a, x) => a + Number(x), 0)}.`,
+    `  Santa ${pct(capToday)} of the time. No token setting can bring the careful or the typical player into range. The careful bot sits at that cap: it`,
+    `  meets Santa with ${f1(on("careful").left[0])} tokens in hand, ${gift} of them Holly's gift, having spent ${f1(on("careful").spentToLast)} before her against a start of ${startText(START).split("/").reduce((a, x) => a + Number(x), 0)}.`,
     `- **The pair, measured:** taking it out raises the 1200 player's cap from ${pct(capToday)} to ${pct(capNp)} (careful bot ${pct(cell("nopair", "careful", 1200).reached)}). The director's 87% to 72% was`,
     `  with Holly at 900, where the cap goes from ${pct(capHnp)} to ${pct(capH)} with the pair (careful bot ${pct(cell("holly900-nopair", "careful", 1200).reached)} to ${pct(cell("holly900", "careful", 1200).reached)}): the estimate holds there.`,
     `- **Tokens bind only the careless player.** The typical bot ran out in ${pct(on("typical").ends.tokens)} of its runs; the careless one in ${pct(cl.ends.tokens)}. The careless bot opens`,
     "  every present it sees, and since Dec 20 the pawn can step back south, so it walks into every pocket, one or two tiles a move. Without",
-    "  presents or pickups it needs about 70 moves to reach Santa (unlimited tokens); with them about 140. A present gives 0.6 tokens on average.",
+    `  presents or pickups it needs about 70 moves to reach Santa (unlimited tokens); with them about ${today("careless").moves[0].toFixed(0)}, about ${carelessNeed.toFixed(0)} tokens, three times the`,
+    `  start. A present gives ${(pv.gain - pv.lose).toFixed(1)} tokens on average; even twice the start (x2) brings the careless player to only ${pct(sweepCell(2, "careless").reached)}.`,
     `- **The best line costs ${best.start.toFixed(1)} tokens** on average (${q(0.1)} to ${q(0.9)} over the rolls), ${toLast.toFixed(1)} of them before Holly, so a perfect run keeps more`,
     `  than half the start. Holly's 25 pawns are far more than the last stretch needs (${(mean(used) - toLast).toFixed(1)} on the best line).`,
     "",
     "**What would fix it** (none of it is a plain number in `DUNGEON_TOKENS` that brings the typical 1200 player into range, so this PR changes",
     "no settings):",
     "",
-    `- The fights, for Eric: Holly at 900 puts the cap at ${pct(capH)}, and a second extra life at ${pct(cap(HOLIDAY_MAZE, 1200, DUNGEON_TOKENS.lives + 1).reach)} (both together ${pct(cap(HOLLY900, 1200, DUNGEON_TOKENS.lives + 1).reach)}). Only with one`,
-    "  of them do the Dec 19 targets make sense. Both are Eric's calls (Holly at 1200 and one extra life are his).",
-    "- The careless player: at the switch-on start it almost never reaches Santa. Presents that pay more (or fewer presents deep in pockets)",
-    "  would stop them draining a careless run; a bigger start lifts it only slowly (the sweep).",
-    "- Against the fight cap, the switch-on start leaves the typical player near the careful one. If the gap is wanted, a start about three",
-    "  quarters of the line opens it (the sweep); that's for after the fights are settled.",
+    `- **The fights, for Eric.** Holly at 900 puts the 1200 player's cap at ${pct(capH)}, and a second extra life at ${pct(cap(HOLIDAY_MAZE, 1200, DUNGEON_TOKENS.lives + 1).reach)}; both together at`,
+    `  ${pct(cap(HOLLY900, 1200, DUNGEON_TOKENS.lives + 1).reach)}. The careful target (85 to 90%) needs both; with one of them, the targets would have to come down to about ${pct(capH)} for the`,
+    "  careful player. Holly at 1200 and one extra life are both Eric's calls, so this PR changes neither.",
+    `- **The careless player, for Eric.** Its 30 to 40% can't be met with tokens: a start big enough for it would make the maze free for`,
+    "  everyone else. The presents cost it the run, because the deep ones sit at the ends of long pockets: on the best line, the presents at",
+    `  ${deep.map((d) => `(${d.tile.c}, ${d.tile.r})`).join(", ")} cost ${Math.floor(Math.min(...deep.map((d) => d.cost)))} to ${Math.ceil(Math.max(...deep.map((d) => d.cost)))} tokens each to visit and give ${(pv.gain - pv.lose).toFixed(1)}. Moving those presents to the mouths of their pockets, or`,
+    "  making presents give more, is the fix; both are map or present edits, which this run didn't sweep.",
+    `- **The gap between the careful and typical players.** At the switch-on start the typical one is close to the careful one (${pct(on("typical").reached)} against`,
+    `  ${pct(on("careful").reached)}). In the sweep, x${gapK} (${startText(scaled(gapK))}) gives the typical player ${pct(sweepCell(gapK, "typical").reached)} against the careful one's ${pct(sweepCell(gapK, "careful").reached)}, about the targets' ratio.`,
+    "  That's worth setting once the fights are settled, since it scales with the cap.",
+    `- **Santa himself** (Maia 1800) is almost never beaten by a 1200 player (${pct(winChance(1200, 1800))} a fight); a 1600 player who reaches him beats him in ${pct(on("careful", 1600).beat / on("careful", 1600).reached)} of`,
+    "  runs, the extra life included. Reaching him is what the targets count, so this is only a note.",
     "",
   ];
   lines.splice(findingsAt, 0, ...findings);
