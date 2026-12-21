@@ -168,7 +168,8 @@ export interface BossDef {
   /**
    * A dungeon's own boss (the holiday dungeon's Santa; Eric's brief, Dec 17): a boss with powers who is met where his dungeon starts
    * his match by id (`chooseBoss`'s `wanted`), as its minions are. Never chosen at random, never in the tower's deal, a town home or the
-   * dice (`isPlayable` leaves him out, and every list players pick from is built on it). One also marked `unlock` (Santa, Dec 21) is
+   * dice (`isPlayable` leaves him out, and every list players pick from is built on it, except the Boss Battle picker's cards for a boss
+   * marked `unlock`). One also marked `unlock` (Santa, Dec 21) is
    * a locked card on the Boss Battle picker until his dungeon match is won, then met there like any other (`unlockReady`, `canPick`).
    */
   dungeon?: true;
@@ -381,7 +382,10 @@ export const adminPlayable = (b: BossDef | null | undefined): b is BossDef => !!
 export const isMinion = (b: BossDef | null | undefined): b is BossDef => !!b && !!b.minion;
 /** A dungeon's own boss (`dungeon`: Santa), met only where his dungeon starts his match by id. */
 export const isDungeonBoss = (b: BossDef | null | undefined): b is BossDef => !!b && !!b.dungeon;
-/** Met only in a dungeon, by id: one of its minions, or its own boss. No list players pick from, and no random pick, has one. */
+/**
+ * Met only in a dungeon, by id: one of its minions, or its own boss. No random pick has one, and no list players pick from, except the
+ * Boss Battle picker's cards for a dungeon boss also marked `unlock` (Santa, Dec 21: `unlockBosses`).
+ */
 export const dungeonOnly = (b: BossDef | null | undefined): b is BossDef => isMinion(b) || isDungeonBoss(b);
 /** Every minion, in the roster's order. */
 export const minions = (roster: readonly BossDef[] = BOSS_ROSTER): BossDef[] => roster.filter(isMinion);

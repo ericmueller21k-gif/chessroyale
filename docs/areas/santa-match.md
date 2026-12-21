@@ -130,6 +130,12 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   `unlockBoss`), read by `towerUnlocks` for his card and every online pick. Clean, had, or released; never held, voided or an admin's test.
   Crates won before Dec 21: `SANTA_UNLOCK_BACKFILL` (santa-schema.ts) with the schema's step. Admins: Settings, Testing, "Santa unlocked"
   (`/api/admin/santa-unlock`, santa-unlock.ts; never the crate). Tests: `santa-unlock.test.ts`, `e2e/boss-select.spec.ts`.
+- **The admins' "off" lasts only until something writes his row again** (the review's N2): for an admin who has the crate, the next
+  schema change's backfill or their next Santa win unlocks him again.
+- **A crate granted during a rollout can unlock him late** (the review's N3): if an old version's lobby grants a crate after the new
+  version ran the backfill, that account gets Santa at the next schema change or its next Santa win. It fixes itself.
+- **A locked card shows no win** (the review's S1): a dungeon win that was held, voided or played on the device writes a won result
+  without unlocking him, so his locked card has no ribbon and its title never says "Beaten" (`BossSelect.tsx`, `lockedIds`).
 
 ## Shared with the Abominable Snowman's match (Dec 21)
 

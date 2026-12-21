@@ -263,10 +263,17 @@ export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> 
 
 /**
  * A boss unlocked for this account outside the tower (Santa, Dec 21: by the settle that grants his Claus Crate, santa-match.ts; an admin's
- * test switch, santa-unlock.ts): one row, written once (a retry or a second win changes nothing).
+ * test switch, santa-unlock.ts): one row, written once (a retry or a second win changes nothing), and none for a deleted account.
  */
 export async function unlockBoss(sql: Sql, userId: string, boss: string, now: number): Promise<void> {
-  await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, ?, ?) ON CONFLICT (user_id, boss) DO NOTHING", userId, boss, now);
+  // (Only for an account that still exists, the review's N1: a deletion between a settle's check and this write leaves no row behind.)
+  await sql.run(
+    "INSERT INTO boss_unlocks (user_id, boss, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) ON CONFLICT (user_id, boss) DO NOTHING",
+    userId,
+    boss,
+    now,
+    userId,
+  );
 }
 /** An admin's test switch off (santa-unlock.ts): the boss locked again for this account. Never a win's path. */
 export async function lockBoss(sql: Sql, userId: string, boss: string): Promise<void> {

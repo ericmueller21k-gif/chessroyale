@@ -799,7 +799,7 @@ export async function handleAdmin(
     } else if (action === "claus:grant" || action === "claus:void") {
       // Santa's prize held for a person (santa-match.ts): release it (the crate is granted for the held match) or close it without one.
       const r = action === "claus:grant" ? await releaseClausHold(sql, m[1]!, by, form.get("claus_reason"), now) : await voidClausHold(sql, m[1]!, by, form.get("claus_reason"), now);
-      note = !r.ok ? r.message : action === "claus:void" ? "Hold closed: no Claus Crate for that match." : "granted" in r && r.granted ? "Claus Crate granted." : "Hold closed: the account had its Claus Crate already.";
+      note = !r.ok ? r.message : action === "claus:void" ? "Hold closed: no Claus Crate for that match." : "granted" in r && r.granted ? "Claus Crate granted; Santa unlocked in Boss Battle." : "Hold closed: the account had its Claus Crate already.";
     } else if (action === "present:grant" || action === "present:void") {
       // The Abominable Snowman's golden present held for a person (snowman-quest.ts), as Santa's crate: release it or close it.
       const r = action === "present:grant" ? await releaseHold(GOLDEN_PRESENT, sql, m[1]!, by, form.get("present_reason"), now) : await voidHold(GOLDEN_PRESENT, sql, m[1]!, by, form.get("present_reason"), now);
@@ -1037,7 +1037,7 @@ function clausCard(id: string, hold: ClausHold | null): string {
       ? `<b class="review">Held</b> ${when(hold.held_at)}: ${esc(hold.why)} <span class="muted">(match ${esc(hold.match_id)})</span>
 <form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><input type="text" name="claus_reason" placeholder="Reason (for the record; required)" required minlength="5"><button class="clear" name="action" value="claus:grant">Grant the Claus Crate</button><button class="ban" name="action" value="claus:void">Close without the crate</button></form>`
       : `<span class="${hold.status === "granted" ? "cleared" : "muted"}">${hold.status === "granted" ? "Granted" : "Closed without the crate"}</span> ${when(hold.decided_at)} by ${esc(hold.decided_by)} <span class="muted">(held ${when(hold.held_at)}: ${esc(hold.why)})</span>`;
-  return `<h2>Santa's prize</h2><div class="card">${state}</div><p class="muted">A win against Santa grants the Claus Crate once per account. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run.</p>`;
+  return `<h2>Santa's prize</h2><div class="card">${state}</div><p class="muted">A win against Santa grants the Claus Crate once per account and unlocks him in Boss Battle. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run.</p>`;
 }
 
 /** The Abominable Snowman's golden present on a player's page, when a win of theirs was ever held (snowman-quest.ts), as clausCard. */

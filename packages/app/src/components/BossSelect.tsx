@@ -252,8 +252,9 @@ export function BossSelect({
     return () => obs.forEach((o) => o.disconnect());
   }, [value, drop.n]);
   // (Each boss's tile says whether you've beaten him in its title, Dec 3; its round mark is gone, Dec 4: his platform's ribbon shows it. Not "?".)
+  // (A locked card says nothing of a win, Dec 21: Santa's dungeon win can be held, voided or played on the device without unlocking him.)
   const tile = (id: string, label: string, body: preact.ComponentChildren, cls = "", tint?: string) => (
-    <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} title={id ? markLabel(id) : undefined} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
+    <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} title={id && !lockedIds.has(id) ? markLabel(id) : undefined} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
       <span class={`bs-tile-in${tint ? " bs-tinted" : ""}`} style={tint ? { "--bs-tint": tint } : undefined}>
         {body}
       </span>
@@ -352,7 +353,7 @@ export function BossSelect({
             <div class="bs-spot">
               <span class="dv-st-plat" aria-hidden="true" />
               {/* (His ribbon once you've beaten him at this difficulty, Dec 4: in the platform's own box, so nothing moves.) */}
-              {ribbonAt(value, difficulty) && <BossRibbon />}
+              {!lockedIds.has(value) && ribbonAt(value, difficulty) && <BossRibbon />}
               {/* (Its own key each tap: the drop plays again, from the top.) */}
               <span class="dv-st-pawn bs-fig" key={drop.n}>
                 {def && hasPortrait(def.name) ? (

@@ -7,7 +7,9 @@ import { grantClausCrate } from "../src/locker.ts";
 import { releaseClausHold, settleSantaWin, voidClausHold } from "../src/santa-match.ts";
 import { SANTA_UNLOCK_BACKFILL } from "../src/santa-schema.ts";
 import { handleSantaUnlock } from "../src/santa-unlock.ts";
-import { pendingFarewells, towerUnlocks } from "../src/tower.ts";
+import { pendingFarewells, towerUnlocks, unlockBoss } from "../src/tower.ts";
+import { lobbyOptions } from "../src/lobby-options.ts";
+import { bossPartyOverrides } from "../src/boss-party.ts";
 import type { FairRecord } from "../src/fairplay.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -80,6 +82,32 @@ describe("Santa unlocked in Boss Battle by the win that grants his Claus Crate",
     await sql.run(SANTA_UNLOCK_BACKFILL);
     expect(await sql.all("SELECT user_id, boss, at FROM boss_unlocks ORDER BY user_id")).toEqual([{ user_id: user.id, boss: "santa", at: T0 + 3 }]);
     expect(await unlocked(sql, other.id)).toBe(false);
+  });
+  it("a deleted account is never unlocked: the write needs the account to exist (the review's N1, a deletion mid-settle)", async () => {
+    const { sql, user } = await world();
+    await deleteAccount(sql, user, T0 + 1);
+    await unlockBoss(sql, user.id, "santa", T0 + 2);
+    expect(await sql.all("SELECT 1 FROM boss_unlocks WHERE user_id = ?", user.id)).toEqual([]);
+  });
+});
+
+describe("Santa online: the server's pick gates, as the Stranger's (the review's N8)", () => {
+  it("a raid's ?boss=santa meets him for a creator who unlocked him, on production and a test's server alike; never without the unlock", () => {
+    const raid = new URLSearchParams("mode=raid&boss=santa");
+    for (const test of [false, true]) {
+      expect(lobbyOptions(raid, false, test, []).overrides.bossId).toBeUndefined();
+      expect(lobbyOptions(raid, false, test, ["stranger"]).overrides.bossId).toBeUndefined();
+      expect(lobbyOptions(raid, false, test, ["santa"]).overrides).toMatchObject({ bossId: "santa", bossPicked: "santa" });
+    }
+  });
+
+  it("a Boss Battle party's pick: the same, on the leader's unlock", () => {
+    const start = { boss: "santa", difficulty: "normal" as const };
+    for (const test of [false, true]) {
+      expect(bossPartyOverrides(start, [], test).bossId).toBeUndefined();
+      expect(bossPartyOverrides(start, ["stranger"], test).bossId).toBeUndefined();
+      expect(bossPartyOverrides(start, ["santa"], test)).toMatchObject({ bossId: "santa", bossPicked: "santa" });
+    }
   });
 });
 

@@ -12,7 +12,7 @@ are. The maze and the moment his match starts are the token maze's (`docs/areas/
 ## How it works today
 
 - **On the roster he is his dungeon's own boss.** His entry (`packages/core/src/boss.ts`, id `santa`) has his two powers
-  (`naughtynice`, `sleighride`) and `dungeon: true` in place of a minion's flag: no menu, no random pick, no tower floor, no
+  (`naughtynice`, `sleighride`) and `dungeon: true` in place of a minion's flag: no menu (but Boss Battle's card, below), no random pick, no tower floor, no
   token, no dice face. `chooseBoss` returns him when a match asks for him by id. Since Dec 21 he's also `unlock: "dungeon"`: a card on
   the Boss Battle select, dark until his refereed match is won, then an ordinary boss there, solo and online, with no crate
   ([santa-match.md](santa-match.md), "Santa in Boss Battle").

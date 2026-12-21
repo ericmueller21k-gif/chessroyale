@@ -216,7 +216,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     `BossRibbon.tsx`, `.bs-ribbon`, drawn in the platform's own box so nothing moves; it replaced the tiles' round marks) at the picked
     difficulty when you've beaten him alone on it or a harder one, and on every difficulty for a win with no difficulty kept (`ribbonAt`
     in `unlocks.ts`; [decision](../decisions/2026-12-04-boss-ribbon.md); guard: `e2e/boss-select.spec.ts`, "a boss you've beaten wears a
-    green ribbon"). Boss alone's menu keeps a round mark on each portrait's corner (`BossMark.tsx`: the difficulty's color once beaten
+    green ribbon"). A locked card shows neither the ribbon nor "Beaten" (Santa's held or voided dungeon win, Dec 21:
+    [decision](../decisions/2026-12-21-santa-playable-review-fixes.md)). Boss alone's menu keeps a round mark on each portrait's corner (`BossMark.tsx`: the difficulty's color once beaten
     alone on it, gold beaten another way, a greyed ring until then). The difficulty's name sits centered between its two arrows in one
     width for every level (`.bs-level`, 6.2em; Dec 4). Under them a stage (the 1 v 1 stage's
     platform) with the picked boss in its idle, its name and its strength against you: skulls and Boss alone's level at

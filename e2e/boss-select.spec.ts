@@ -1071,10 +1071,16 @@ test("Santa's card: locked with how to unlock him until his dungeon match is won
   await named(page, "Elf");
   await page.goto("/?debug");
   await openSoloBoss(page);
+  // (A dungeon win that didn't unlock him, held, voided or played on the device, still writes a won result: his locked card shows no
+  // ribbon and its title never says "Beaten", Dec 21, the review's S1.)
+  await localSql(page, "INSERT INTO results (user_id, mode, online, placement, players, team_won, boss_id, played_at) VALUES (?, 'boss', 1, 1, 1, 1, 'santa', 1)", await pageAccountId(page));
+  await page.reload();
   const card = page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio", { name: /^Locked boss: Santa\./ });
   await card.click();
   await expect(page.locator(".bs-line")).toHaveText("Beat him in the Holiday Dungeon");
   await expect(page.locator(".bs-start")).toBeDisabled();
+  await expect(card).not.toHaveAttribute("title", /Beaten/);
+  await expect(page.locator(".bs-spot:not(.bs-mine) .bs-ribbon")).toHaveCount(0);
   // (The row his refereed win writes with the Claus Crate: server santa-match.ts settleWin. The admins' switch writes the same.)
   await localSql(page, "INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'santa', ?)", await pageAccountId(page), Date.now());
   // (The screen's own address, /boss: the reload opens it again, its cards asked of the server afresh.)
@@ -1083,6 +1089,9 @@ test("Santa's card: locked with how to unlock him until his dungeon match is won
   await tile(page, "Santa").click();
   await expect(page.locator(".bs-name")).toHaveText("Santa");
   await expect(page.locator(".bs-start")).toBeEnabled();
+  // (Unlocked, the same win shows as any boss's: his ribbon, and "Beaten" in his tile's title.)
+  await expect(tile(page, "Santa")).toHaveAttribute("title", "Beaten");
+  await expect(page.locator(".bs-spot:not(.bs-mine) .bs-ribbon")).toBeVisible();
   await page.locator(".bs-start").click();
   await expect.poll(() => page.evaluate(() => (window as any).match?.boss?.id ?? null), { timeout: 30_000 }).toBe("santa");
 });
