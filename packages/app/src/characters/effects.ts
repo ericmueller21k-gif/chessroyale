@@ -32,7 +32,7 @@ import { CHANDY_FX, ZAP_HIT } from "./effects/chandy.ts";
 import { BIRDIE_CROSSING, BIRDIE_SMASH, BUMP_HIT } from "./effects/birdie.ts";
 import { CUT_HIT, STRANGER_SQUARE } from "./effects/stranger.ts";
 import { PAGE_HIT } from "./effects/recluse.ts";
-import { CRUMB_HIT, HOOF_HIT, SNOW_HIT } from "../dungeon/holiday/effects.ts";
+import { BIG_SNOW_HIT, CRUMB_HIT, HOOF_HIT, SNOW_HIT } from "../dungeon/holiday/effects.ts";
 import { GIFT_HIT } from "../dungeon/holiday/santa-effects.ts";
 
 // Each boss's effects are drawn in its own file (effects/<boss>.ts); what they share is in effects/common.ts.
@@ -144,6 +144,8 @@ export const EFFECT_SPRITES = {
   snowHit: SNOW_HIT,
   crumbHit: CRUMB_HIT,
   hoofHit: HOOF_HIT,
+  // (The Abominable Snowman's, Dec 21: his big snowball bursting.)
+  bigSnowHit: BIG_SNOW_HIT,
   // (Santa's: a present bursting open on a king. dungeon/holiday/santa-effects.ts.)
   giftHit: GIFT_HIT,
 } as const satisfies Record<string, Character>;

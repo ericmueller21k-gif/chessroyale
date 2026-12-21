@@ -641,7 +641,7 @@ export const lastStandAttackHits = (): number[] => kingAttackHits().map((t) => L
  * Last, the holiday dungeon's minions (Dec 18): the gingerbread man's tags, the little snowman's snowballs, the little reindeer's charge.
  * And the dungeon's boss (Dec 18): Santa's presents from his bag.
  */
-export const KING_ATTACKERS: readonly string[] = ["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "gingerbread-man", "little-snowman", "little-reindeer", "santa"];
+export const KING_ATTACKERS: readonly string[] = ["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman", "santa"];
 export const hasKingAttack = (bossId: string | null | undefined): boolean => !!bossId && KING_ATTACKERS.includes(bossId);
 
 /** The crowd is checkmated on this board (the boss's move mated it). */

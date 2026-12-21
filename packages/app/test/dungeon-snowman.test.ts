@@ -103,7 +103,8 @@ describe("the Abominable Snowman in his match", () => {
   };
 
   it("is the map's figure with a battle's moments and without the map's own", () => {
-    expect([boss.id, boss.w, boss.h, [...boss.foot]]).toEqual([ch.id, ch.w, ch.h, [...ch.foot]]);
+    // (His id in a match is his roster id, as every kit's figure's: boss-kits.test.ts. The map's figure keeps its own.)
+    expect([boss.id, boss.w, boss.h, [...boss.foot]]).toEqual(["abominable-snowman", ch.w, ch.h, [...ch.foot]]);
     expect(boss.parts).toBe(ch.parts);
     expect(boss.boss).toBe(true);
     expect(boss.anims.idle).toBe(ch.anims.idle);

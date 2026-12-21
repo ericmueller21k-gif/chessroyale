@@ -321,9 +321,9 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   { id: "gingerbread-man", name: "Gingerbread Man", icon: "🍬", kit: "Gingerbread Man", offset: 0, powers: null, minion: true, the: true },
   { id: "little-snowman", name: "Little Snowman", icon: "⛄", kit: "Little Snowman", offset: 0, powers: null, minion: true, the: true },
   { id: "little-reindeer", name: "Little Reindeer", icon: "🦌", kit: "Little Reindeer", offset: 0, powers: null, minion: true, the: true },
-  // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): its figure is drawn for the dungeon's map alone so far
-  // (PR #1504), so in a match it shows its icon until it has a battle kit.
-  { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: null, offset: 0, powers: null, minion: true, the: true },
+  // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): his map figure (PR #1504) and his battle kit
+  // (dungeon/holiday/abominable-snowman-kit.ts, Dec 21).
+  { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: "Abominable Snowman", offset: 0, powers: null, minion: true, the: true },
   // The holiday dungeon's boss (Eric's brief, Dec 17): met only where the dungeon starts his match by id (`dungeon`). His passive is
   // naughty and nice (two of his pawns in hats; bosses/santa.ts); his ultimate is the Ultimate Sleigh Ride (at the start of his turn,
   // from the rage meter: his sleigh carries two of his pawns and one other piece into your half; the same file).

@@ -9,6 +9,7 @@
  */
 import { MINION_GOODBYES } from "../dungeon/holiday/lines.ts";
 import { SANTA_GOODBYES } from "../dungeon/holiday/santa-lines.ts";
+import { ABOMINABLE_SNOWMAN_GOODBYES } from "../dungeon/holiday/abominable-snowman-lines.ts";
 import { noteSaid, unsaid } from "./said.ts";
 import type { SoundName } from "../sound.ts";
 
@@ -293,6 +294,7 @@ export const GOODBYE_LINES: Readonly<Record<string, readonly string[]>> = {
   stranger: ["Good game. I'll keep looking for the strongest.", "Good game. I'll keep searching for the strong.", "Farewell. Your world isn't finished with me."],
   // (The holiday dungeon's minions, Dec 17: said as you walk on after its match. dungeon/holiday/lines.ts.)
   ...MINION_GOODBYES,
+  "abominable-snowman": ABOMINABLE_SNOWMAN_GOODBYES,
   ...SANTA_GOODBYES,
 };
 

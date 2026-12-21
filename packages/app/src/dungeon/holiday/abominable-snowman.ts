@@ -23,7 +23,8 @@
  * read, and kept.
  */
 import { canvas, ellipse, inEllipse, roundLight, shade, toGrid, type Canvas } from "../../characters/paint.ts";
-import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part } from "../../characters/sprite.ts";
+import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../../characters/sprite.ts";
+import { attackOnBeats, type Timed } from "./minions/kit.ts";
 
 const W = 64;
 const H = 62;
@@ -276,14 +277,21 @@ function draw(p: Pose): Canvas[] {
 const PARTS: Record<string, Part> = {};
 const byPixels = new Map<string, string>();
 
-/** A frame of canvases, back to front. A canvas drawn before (the same pixels) is the same part. */
-function frame(p: Pose, ms: number, extra: Partial<Frame> = {}): Frame {
-  const layers: Layer[] = draw(p).map((cv) => {
+/** His head's canvas among `draw`'s. */
+const HEAD = 2;
+
+/**
+ * A frame of canvases, back to front. A canvas drawn before (the same pixels) is the same part. `head`: his head's part is named
+ * "head…" (his attack on a king: the facing test finds his face by it), kept apart from the map's and the match's parts.
+ */
+function frame(p: Pose, ms: number, extra: Partial<Frame> = {}, head = false): Frame {
+  const layers: Layer[] = draw(p).map((cv, i) => {
     const grid = toGrid(cv);
-    const key = grid.join("\n");
+    const named = head && i === HEAD;
+    const key = (named ? "head:" : "") + grid.join("\n");
     let name = byPixels.get(key);
     if (!name) {
-      name = `p${byPixels.size}`;
+      name = `${named ? "head" : "p"}${byPixels.size}`;
       byPixels.set(key, name);
       PARTS[name] = { grid };
     }
@@ -434,6 +442,8 @@ export const ABOMINABLE_SNOWMAN: Character = {
  */
 export const ABOMINABLE_SNOWMAN_BOSS: Character = {
   ...ABOMINABLE_SNOWMAN,
+  // (A figure in a match goes by its boss's roster id: boss-kits.test.ts. The map's figure keeps its own.)
+  id: "abominable-snowman",
   // (Drawn in a match as a boss is: the page draws no ground shadow under it. sprite.ts `boss`.)
   boss: true,
   anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory },
@@ -441,3 +451,63 @@ export const ABOMINABLE_SNOWMAN_BOSS: Character = {
 
 /** The part of him a portrait shows (his earmuffs, face and shoulders), in frame pixels. */
 export const ABOMINABLE_SNOWMAN_PORTRAIT = { x: 14, y: 4, w: 36, h: 36 } as const;
+
+// ---- His attack on a king (his kit's `kingAttack`: the God King's save, his mate, the loss screen). His own poses on the shared beats
+// (KING_ATTACK), nothing redrawn: he rears up roaring as he does when he spots you, then hurls ten big snowballs, one a beat, at the
+// king's head and then lower by turns (the board bursts each on the king's square: effects.ts `bigSnowItem`), and
+// beats his chest as he sinks back. The king to our right, where he faces; the board mirrors him when the king is on his left.
+
+/** Where he stands from the king: frame pixels to a square (the minions' 34: he is half again their height), and squares off. */
+export const ABOMINABLE_SNOWMAN_ATTACK_PER_SQUARE = 34;
+export const ABOMINABLE_SNOWMAN_ATTACK_STAND = 1.3;
+/** Room on the right for a snowball's flight to the king. */
+const A_REACH = 26;
+/** The middle of a snowball on the king: a little past the king's middle, at its head or lower. */
+const A_KING_X = FX + Math.round(ABOMINABLE_SNOWMAN_ATTACK_STAND * ABOMINABLE_SNOWMAN_ATTACK_PER_SQUARE) + 2;
+const A_KING_Y = (i: number) => FY - (i % 2 ? 12 : 22);
+/** His throwing hand (on our right) raised over his head with a snowball, and thrown out toward the king. */
+const WIND: Hand = [3, -15];
+const THROW: Hand = [10, -4];
+/** Where the snowball sits in his raised hand, and where it leaves his thrown hand. */
+const A_HELD: readonly [number, number] = [FX + 16 + WIND[0], FY - 27 + WIND[1] - 7];
+const A_LET_GO: readonly [number, number] = [FX + 16 + THROW[0] + 3, FY - 27 + THROW[1] - 4];
+
+/** A big snowball, seven pixels across, lit from the top left, in his own fur's whites and outline. */
+function snowball(x: number, y: number): Speck[] {
+  const rows = [".kkkkk.", "kWWwwsk", "kWwwwsk", "kwwwssk", "kwwssSk", "ksssSSk", ".kkkkk."];
+  return rows.flatMap((row, dy) => [...row].flatMap((k, dx): Speck[] => (k === "." ? [] : [[x - 3 + dx, y - 3 + dy, k]])));
+}
+/** The snowball halfway from his hand to the king, a little above its line. */
+const flying = (i: number): Speck[] => snowball(Math.round((A_LET_GO[0] + A_KING_X) / 2), Math.round((A_LET_GO[1] + A_KING_Y(i)) / 2) - 4);
+const a =
+  (p: Pose, specks?: Speck[], pal: Readonly<Record<string, string>> = DARK.none): Timed =>
+  (ms) =>
+    frame(p, ms, { pal, ...(specks?.length ? { specks } : {}) }, true);
+
+const kingAttack: Anim = attackOnBeats({
+  arrive: [
+    a({ left: [-6, 15], right: [6, 15], blink: true }),
+    a({ rise: 1, mouth: "roar", left: [-6, -5], right: [6, -5] }, undefined, DARK.odd),
+    a(UP, undefined, DARK.even),
+  ],
+  settle: a({ rise: 1, mouth: "grin", left: [-4, 16], right: WIND }, snowball(...A_HELD)),
+  beat: (i) => [
+    [a({ eyes: "wide", mouth: "roar", left: [-5, 14], right: THROW }, snowball(A_KING_X, A_KING_Y(i)), i % 2 ? DARK.odd : DARK.even), 0.35],
+    [a({ mouth: "grin", left: [-4, 16], right: [6, 12] }, undefined, i % 2 ? DARK.even : DARK.odd), 0.3],
+    [i < 9 ? a({ rise: 1, mouth: "grin", left: [-4, 16], right: WIND }, snowball(...A_HELD)) : a({ mouth: "grin" }), 0.35],
+  ],
+  done: a({ ...GRIN, left: [11, 3], right: [-11, 3] }),
+  leave: [a({ mouth: "grin", left: [-6, -5], right: [-11, 3] }), a({ sit: 2, blink: true, mouth: "grin", left: [-5, 16], right: [5, 16] }, undefined, DARK.odd), a({ sit: 4, blink: true, left: [-5, 10], right: [5, 10] }, undefined, DARK.all)],
+});
+
+/**
+ * The Abominable Snowman for his attack on a king: the same drawing, parts and palette, in a frame `A_REACH` wider on the right (his
+ * snowballs' flight). Its `idle`, one still, is for the preview.
+ */
+export const ABOMINABLE_SNOWMAN_ATTACK: Character = {
+  ...ABOMINABLE_SNOWMAN_BOSS,
+  id: "abominable-snowman-attack",
+  name: "Abominable Snowman (his attack)",
+  w: W + A_REACH,
+  anims: { idle: lazyAnim(() => ({ loop: true, frames: [a({})(1000)] })), kingAttack },
+};
