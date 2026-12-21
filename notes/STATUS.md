@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:12Z Dec 21
+- Snowman quest built (claude/snowman-quest 578d4056c; helper archived) but it missed Eric's two changes (5 random tokens; the 3-minute never-stopping clock with the blizzard freeze-and-shatter loss). Fix round: session_01JuCWRvEgo1UG9nqsDDHWR4 (Opus xhigh, brief snowman-fixes.md). Then open the PR (full-e2e) and an independent review.
+- ASKED Eric: OK for the banners.test.ts guard edit (adds the Snowman's UI and Snowball/Avalanche start beats to its tables; nothing loosened; eric.md:338).
+- Conflicts expected with claude/dungeon-save (#1522) and claude/dungeon-gate.
+
 ## 00:45Z Dec 21
 - Eric turned off Stripe Link (Dec 21). Left on payments before going live: one test refund.
 
