@@ -1,5 +1,5 @@
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
 import { KING_ATTACK, MOO_BEATS, SNACK, SNOWMAN_BEATS, bossIntroTimeline, openingSceneMs, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
 import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, ItemBoard, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
@@ -115,14 +115,15 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
   return (
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)
-    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px` }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
+    // (A long name's column may be wider on a phone, where the bar has room: kits.ts barNameRoom.)
+    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
       {char && <BossCharacter match={match!} place="bar" />}
       <span class={`boss-icon${char ? " boss-icon-face" : ""}`} aria-hidden="true">
         <BossFace boss={boss} live />
       </span>
       <span class="boss-main">
         <span class="boss-name">
-          <strong>{boss.name}</strong>
+          <BarName name={boss.name} />
           <BossLevel boss={boss} />
           {meters && (
             <>
@@ -146,6 +147,36 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
       </span>
     </div>
   );
+}
+
+/**
+ * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone: Dec 21, "Abominable
+ * S…" on the smallest) gets a smaller font, half a pixel at a time, only until it fits, down to 70% of its own. Measured as it shows and
+ * once a window's resize settles, never per frame; a name that fits is never touched.
+ */
+function BarName({ name }: { name: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === "undefined") return;
+    const fit = () => {
+      el.style.fontSize = "";
+      const own = parseFloat(getComputedStyle(el).fontSize);
+      for (let size = own; el.scrollWidth > el.clientWidth + 0.5 && size > own * 0.7; ) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    let t = 0;
+    const settle = () => {
+      clearTimeout(t);
+      t = window.setTimeout(fit, 150);
+    };
+    window.addEventListener("resize", settle);
+    return () => (clearTimeout(t), window.removeEventListener("resize", settle));
+  }, [name]);
+  return <strong ref={ref}>{name}</strong>;
 }
 
 /** The lone bar's status at its top right ("Strikes in 3 moves", "58 moves left", the result); a Battle Tower floor's card has it too (TowerBar). */

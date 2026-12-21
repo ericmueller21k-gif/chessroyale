@@ -17909,7 +17909,8 @@ img.qicon {
   .boss-bar.has-char .boss-main {
     /* (The name column only as wide as what it holds, at most 130 px, and "N moves left" never wrapped: a figure drawn as tall as the
        bar (Eric, Nov 12) moves the column right, and the room it takes comes from the empty middle, the boss's own room.) */
-    grid-template-columns: fit-content(130px) minmax(0, 1fr) max-content;
+    /* (A long name's column may grow past 130 px where the bar has room: kits.ts barNameRoom, set on the bar as --bc-name-room.) */
+    grid-template-columns: fit-content(var(--bc-name-room, 130px)) minmax(0, 1fr) max-content;
     /* (A figure that reaches past the usual name column moves it right: kits.ts barName, set on the bar as --bc-name.) */
     padding-left: var(--bc-name, 0px);
   }

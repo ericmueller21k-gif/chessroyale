@@ -1,18 +1,16 @@
-# The Abominable Snowman's wall: what "one of each boss token" means (Dec 21, 2026)
+# The Abominable Snowman's wall: 5 boss tokens at random (Dec 21, 2026)
 
-Eric, Dec 19: "Breaking the wall takes one of each boss token ... So it'll actually cost you something to have to unlock him." Once
-broken, it stays broken.
+Eric, Dec 21: "Make the cost to fight him actually 5 random boss tokens, winning gives you a something we can figure out later or
+whatever it is now is fine". (Dec 19 it was one of each boss's.) Once broken, it stays broken.
 
-**"Each" is every live boss (my call).** That is one token from each boss whose token a player can earn (`isPlayable`, the inventory's
-own list): 14 today. "Every kind you've ever earned" would charge a veteran more than a newcomer, and "every kind you hold" could be cut to
-one token by spending the rest first. One list for everyone is fair and easy to say: "Breaking this wall takes one token from each of the
-14 bosses." The card names up to three missing bosses, or says how many.
+**What counts (my call):** every boss token your inventory shows (core `tokenBosses`), each token once. The server draws 5 at random, so
+a boss you hold several of can give several, and is likelier to. The number is a setting: `SNOWMAN_WALL.tokens`.
 
-**It's expensive on purpose.** Collecting all 14 takes about 45 drops, about two weeks of raids at 3 drops a day. The reward is sized to
-match; a cheaper count is one function (`wallBosses`).
+**On the server:** one ledger op keyed by the account alone, one leg per boss picked, guarded so every picked token is there as it goes
+in, in one transaction. A replay spends nothing and answers what the first break took. If a buy beside it takes a picked token first, the
+guard refuses and it picks again from what's left (at most 3 tries). Under 5: refused (409) with how many you have.
 
-**On the server:** one ledger op, keyed by the account alone, spends one token of each in one guarded transaction. It's spent once and
-never short, and the op is the wall's state. A guest is refused.
+**In the maze:** the card says "Breaking it costs 5 boss tokens. You have N.", Break greyed under 5. As it breaks, the pop-up names
+what it took ("It took 2 tokens from Babur and one each from Alfil, Folio and Moo."), for 4.5 s so the names can be read.
 
-**In the maze:** he moved to a dead end that looks north, as the camera does, so the wall shows in front of him. Next to it he goes wild,
-and a card offers "Break the wall" (greyed until you can) and "Not now".
+**The reward stays as built:** one boss crate of every live boss, once.

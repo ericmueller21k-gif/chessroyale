@@ -20,7 +20,7 @@
  * Maia 900 each (Eric's Dec 17 table: "two minions, 900 each"). The golden present
  * sits at the end of a dead end north of the corridor past Tinsel, behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this
  * boss always run 1800 or higher"), and he waits behind a wall of ice (`=`, Eric, Dec 19) at its mouth, off the way to Santa: breaking it
- * spends one token of each boss from your account, once (docs/areas/snowman-quest.md). The dead end looks north, as the camera does, so
+ * spends 5 boss tokens from your account, picked at random, once (docs/areas/snowman-quest.md). The dead end looks north, as the camera does, so
  * the wall stands in front of him and he behind it (Dec 21: in the west pocket, south of the corridor, he stood in front of it). He sees
  * one tile, the wall's, so once it's down he never watches the corridor; breaking it starts his fight where you stand. Each
  * minion's `sheet` is its kind's roster id: its art in the maze and the boss its fight is played against (state.ts `bossOf`).

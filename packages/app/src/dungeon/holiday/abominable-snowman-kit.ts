@@ -21,6 +21,8 @@ export const ABOMINABLE_SNOWMAN_KIT: BossKit = {
   barScale: 1.73,
   barShift: 15,
   barName: 27,
+  // (His long name's column on a phone, Dec 21: "Abominable S…" was cut off. Where the bar has no room for it, his name's font shrinks.)
+  barNameRoom: 170,
   ch: ABOMINABLE_SNOWMAN_BOSS,
   // (His powers, Dec 21: his Snowball's throw, the Avalanche's warning his check's roar, the Avalanche his big roar.)
   anims: { strike: "capture", power: "throw", ultimateWarn: "check", ultimate: "roar" },

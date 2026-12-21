@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { WALL_BROKE, wallLine, wallTakenLine, tokenBosses } from "@chessroyale/core";
-import { localSql, pageAccountId, settled, test } from "./helpers.ts";
+import { inText, localSql, pageAccountId, settled, test, watchSpans } from "./helpers.ts";
+import { ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../packages/app/src/dungeon/holiday/abominable-snowman-lines.ts";
 
 /**
  * The token maze (Eric, Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md): tap a token and the tiles that piece can
@@ -568,4 +569,53 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect.poll(async () => (await st()).stage).toBe("idle");
   expect(await st()).toMatchObject({ you: { c: 7, r: 21 }, fight: null, lives: 0, wallDown: true, wallShown: false });
+});
+
+test("the Abominable Snowman's clock (a 10 s test clock): it runs on screen through his turns, and at 0:00 his blizzard freezes your pieces at once, he speaks, they shatter, and you lose", async ({ page }) => {
+  test.setTimeout(180_000);
+  // (The corridor past Tinsel beside his wall, as the test above; `?snowclock=10`: his clock 10 s long, here and on the server.)
+  await page.goto("/dungeon-tokens?allpieces&snowclock=10");
+  const user = await pageAccountId(page);
+  await localSql(page, `INSERT INTO boss_tokens (user_id, boss, n) VALUES ('${user}', '${tokenBosses()[0]!.id}', 5) ON CONFLICT (user_id, boss) DO UPDATE SET n = 5`);
+  await page.evaluate(() => {
+    const run = { at: { c: 8, r: 21 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+  });
+  await page.reload();
+  const root = page.locator(".dt-root");
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
+  await page.locator('[data-piece="pawn"]').click();
+  await expect(root).toHaveAttribute("data-stage", "picked");
+  const at = await page.evaluate(() => (window as any).__dungeonTile(7, 21));
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("dt-wall")).toContainText("Breaking it costs 5 boss tokens. You have 5.", { timeout: 10_000 });
+  await page.getByTestId("dt-wall-break").click();
+  await expect(page).toHaveURL(/\/lobby\//, { timeout: 30_000 });
+  await expect(page.getByRole("status", { name: /Abominable Snowman, threat/ })).toBeVisible({ timeout: 60_000 });
+  const spans = await watchSpans(page, {
+    // (His clock in the dock from the first turn: running, at most his 10 s.)
+    clock: { selector: ".dk-clock.running .dk-time", text: /^0:(10|0\d)$/ },
+    zero: { selector: ".dk-clock .dk-time", text: /^0:00$/ },
+    blizzard: { selector: '.pm-timeup[data-timeup="blizzard"] .pw-sweep' },
+    frozen: { selector: '.pm-timeup[data-timeup="freeze"] .pw-ice' },
+    line: { selector: ".bc-bubble", text: inText(ABOMINABLE_SNOWMAN_TIMEUP_LINES) },
+    crack: { selector: '.pm-timeup[data-timeup="crack"] .pw-ice' },
+    shatter: { selector: '.pm-timeup[data-timeup="shatter"]' },
+    gone: { selector: '.pm-timeup[data-timeup="gone"]' },
+    status: { selector: ".boss-dock-status", text: /Time's up!/ },
+  });
+  // (Nothing played: his clock runs out on its own. The result: lost on time.)
+  await expect(page.getByText(/won on time\./)).toBeVisible({ timeout: 60_000 });
+  const s = await spans.spans();
+  for (const k of ["clock", "zero", "blizzard", "frozen", "line", "crack", "shatter", "gone", "status"]) expect(s[k], k).not.toBeNull();
+  // (In order: the clock at 0:00, then the blizzard, every piece frozen, his line, the crack, the shatter, the pieces gone.)
+  expect(s.zero!.first).toBeLessThanOrEqual(s.blizzard!.first + 100);
+  expect(s.blizzard!.first).toBeLessThan(s.frozen!.first);
+  expect(s.frozen!.first).toBeLessThan(s.line!.first);
+  expect(s.line!.first).toBeLessThan(s.crack!.first);
+  expect(s.crack!.first).toBeLessThan(s.shatter!.first);
+  expect(s.shatter!.first).toBeLessThanOrEqual(s.gone!.first);
+  // (Every piece of yours froze at once: the frozen frames held one ice per piece, a whole side's worth.)
+  expect(s.frozen!.last - s.frozen!.first).toBeGreaterThan(1000);
 });

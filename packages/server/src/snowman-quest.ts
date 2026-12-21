@@ -5,9 +5,9 @@ import { serverRandom } from "./boss-tokens.ts";
 import { prizeOf, settleWin, startRefereedMatch, type PrizeKind, type RefereedMatch, type SantaFair, type SantaLimits, type SantaLobbyMaker } from "./santa-match.ts";
 
 /**
- * The Abominable Snowman's side quest in the Holiday Dungeon, on the server (Eric, Dec 19: "He waits behind a wall ... Breaking the wall
- * takes one of each boss token ... So it'll actually cost you something to have to unlock him, but it'll be worth it if you beat him";
- * docs/areas/snowman-quest.md). Three parts, each the account's, each the server's word alone:
+ * The Abominable Snowman's side quest in the Holiday Dungeon, on the server (Eric, Dec 19: "He waits behind a wall ... So it'll actually
+ * cost you something to have to unlock him, but it'll be worth it if you beat him"; Dec 21: "Make the cost to fight him actually 5 random
+ * boss tokens"; docs/areas/snowman-quest.md). Three parts, each the account's, each the server's word alone:
  *
  * - **His wall of ice** (breakSnowmanWall, POST /api/dungeon/snowman/wall): SNOWMAN_WALL.tokens of the account's boss tokens, picked at
  *   random here (core pickWallTokens; Eric, Dec 21: "5 random boss tokens"), spent in one ledger op keyed by the account alone, so it's

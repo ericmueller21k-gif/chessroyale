@@ -204,6 +204,11 @@ export interface BossKit extends BeatLines {
    */
   barName?: number;
   /**
+   * The name column's widest, px, in a phone's bar, for a long name (the Abominable Snowman's: it needs about 164 px at 15 px): where the bar
+   * has room, the column grows to it; where it doesn't, the name's font shrinks until it fits (Boss.tsx BarName). Undefined: 130.
+   */
+  barNameRoom?: number;
+  /**
    * Where the name column's text and meters end, px under a phone bar's top, for a figure whose rest frames may reach past the column under
    * them, through the bar's empty band (Chandy's rifle held out, tipped at the board: Eric, Nov 18, his name "moved too far to the right").
    * barName is then measured only from the rows above it (2 px clear), and no frame reaches past the column above it. Undefined: every row.

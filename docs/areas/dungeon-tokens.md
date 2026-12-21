@@ -60,7 +60,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   Holly stays at Maia 1200 (Eric, Dec 19). The Snowman waits behind his wall of ice (`=`, `MazeData.wall`, Dec 21), at the mouth of a
   dead end north of the corridor past Tinsel (moved there from the west pocket so the camera sees the wall in front of him): while it
   stands it blocks every move and his sight (`Board.wall`, `wallOn`), and next to it he goes wild and its card offers to break it with
-  one token of each boss from your account (`byWall`, stage "wall"). The knight to pick up and a present that stood there went to the
+  5 boss tokens from your account, picked at random (`byWall`, stage "wall"). The knight to pick up and a present that stood there went to the
   old west pocket. The run follows the account's state
   (`Run.wallDown`; the host's `wall` prop). His side quest, its server and its prize: [snowman-quest.md](snowman-quest.md).
 - **The pair** (Eric, Dec 20: "a pair of guys that appear and you play 2"; his Dec 17 design's "two minions at once (two boards)"):

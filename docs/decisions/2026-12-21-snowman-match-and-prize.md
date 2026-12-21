@@ -6,11 +6,12 @@ Dec 17 to 18: the golden present behind him holds a boss crate, once per account
 **Refereed on the server, as Santa's.** The engine server plays his moves and scores your turns. It starts only once the account's wall
 is broken. Santa's route, limits and holds are now written once (`santa-match.ts` `RefereedMatch`, `PrizeKind`); Santa's 50 tests pass.
 
-**3 minutes:** a 3-minute bank plus 2 seconds a move, on the boss clock, so running out is a loss.
+**3 minutes:** one clock for the whole match that never stops (Eric, Dec 21; [2026-12-21-snowman-clock.md](2026-12-21-snowman-clock.md)).
+Running out is a loss.
 
 **The reward (my call): one boss crate of every live boss** (14 today), unopened, once per account ever. Eric settled on "a boss crate"
-before the wall cost anything. The wall now takes 14 tokens, which buy about 4 crates in the shop, so one crate isn't worth the trouble.
-One of each mirrors the wall, uses only what the game already grants, and saves the keys the shop would ask. A flagged win is held for a
-person, as Santa's Claus Crate is.
+before the wall cost anything. It uses only what the game already grants and saves the keys the shop would ask. The wall now costs 5
+random tokens, and Eric kept the reward as built (Dec 21: "whatever it is now is fine"). A flagged win is held for a person, as Santa's
+Claus Crate is.
 
 **A device fight wins nothing.** With no engine server the match plays on the device and wins no present.
