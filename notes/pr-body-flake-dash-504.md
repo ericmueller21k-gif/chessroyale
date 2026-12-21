@@ -28,4 +28,4 @@ Lane: targeted (BossCharacter.tsx logic; no stored data or protocol).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRvwn5hzPiJrnQRTBZx
+https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn

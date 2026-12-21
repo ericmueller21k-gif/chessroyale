@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 17:39Z Dec 21
+- #1597 MERGED d6a043f8 (rerun 1567/0/0); main watcher bqui0v6n9.
+- #1598 flake-dash-504 open (targeted): cause = drawn-frame counting + real lost first cue on a late frame (lookBackFrom in BossCharacter.tsx; bc-cue event). Helper session_01JuCWRvwn5hzPiJrnQRTBZx waits on CI.
+- Then dungeon-save-nits (xhigh alone); then follow-up: coin-shop equip race + #1597 N2/N3.
+
 ## 17:08Z Dec 21
 - #1597 delta review: 0/0/3 nits (N1 older: coin-shop equip accounts.ts:2230 is read-then-write too -> follow-up; N2 pin race test message; N3 wearCopy doc). Merge once rerun of 50846789212 is green 0 flaky.
 - flake-dash-504 helper started (Opus high). Then dungeon-save-nits (xhigh, alone); add a follow-up for coin-shop equip race + #1597 N2/N3 + drop STALE_BOARD_ROWS later.
