@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:12Z Dec 22
+- **#1612 (host-recheck): not to merge at d9f89748 either.** Review: a pair can still lie by up to 60 points unseen. Decided (sent to its author): no checker with a pick of his
+  own among the re-checked moves; no strikes from a re-check; every used one replayed under its own id; waits counted from `sentAt`, never past 15 s; `alone` and `again` gone.
+  Then the same reviewer (session_01JuCWRt28C4U4v62QQiZAuN) reads the change. **Another way to cheat found = we stop and keep main's behavior.** Its e2e run was canceled by me.
+- **#1614 (dungeon easier): delta review clean, 0 blockers, 0 shoulds.** Two small two-tab fixes go in as one push now; I read those lines myself, then merge on green. Then
+  #1610 merges main and pushes once. Reviewer archived.
+- Layout audit's page: https://github.com/ericmueller21k-gif/chessroyale/blob/claude/layout-audit/layout/AUDIT.md (first full run going, no findings yet).
+
 ## 01:06Z Dec 22
 - **The champions' base is claude/gallant-hamilton-laoi45 at 3bba428ed** (main 69782aa7 + pronoun/line fields + the champion-fx slot cb05a85f, read and tested: 37 unit tests,
   typecheck). Told to merge it and draw their own `move`, `strike`, `cant`: Baboon, Goose, Bunny, Reina, Storm Wizard. The Ninja's comes from champion-fx's helper, with the
