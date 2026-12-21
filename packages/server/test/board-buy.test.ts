@@ -165,7 +165,8 @@ describe("the board keeper's boards", () => {
     expect(((await equipItem(sql, id, "admin:christmas-board", true)) as { shop: { board: string } }).shop.board).toBe("admin:christmas-board");
     expect((await shopState(sql, id)).board).toBeNull();
     await equipItem(sql, id, "xmas-1");
-    // (Traded away or deleted: the row stays, but it names no copy of yours, so your boards are back to your free colors.)
+    // (Its copy gone from your locker some other way: the row names no copy of yours, so your boards are back to your free colors. A
+    // trade or a delete takes the row too since Dec 21: trades.test.ts, "a crate board on your boards".)
     db.prepare("UPDATE items SET user_id = ? WHERE id = 'xmas-1'").run(other.user.id);
     expect((await shopState(sql, id)).board).toBeNull();
     // (Taken off: the row goes.)

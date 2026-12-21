@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { HUNCHESS_RIDES, TRADES, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, copyTradeableAt, crateBuyingHere, readOffer, traderHold, tradeDay } from "@chessroyale/core";
-import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { createGuest, ensureSchema, equipItem, getUser, shopState, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { rateLimited } from "../src/limits.ts";
 import { CAPACITY } from "@chessroyale/core";
-import { applyOp, deleteItems, ledgerAccount, ledgerCheck, ledgerMismatches, leg, newId } from "../src/ledger.ts";
+import { applyOp, cond, deleteItems, ledgerAccount, ledgerCheck, ledgerMismatches, leg, moveCopiesStatements, newId } from "../src/ledger.ts";
 import { REVERSAL_LINES, REVERSE_ACTION, oneSided, reversalOpId, reversalPlan, reverseTrade, sideTallies } from "../src/trade-reversal.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { block, removeFriend } from "../src/friends.ts";
@@ -928,5 +928,92 @@ describe("reversing a trade (Dec 17)", () => {
     expect(plan.copies.map((c) => c.fate)).toEqual(["noGiver"]);
     expect(await reverseTrade(sql, ERIC, t.id, { request: "req-gone-001", ...why }, T0 + 4)).toBe(REVERSAL_LINES.nothing);
     expect(await owner(sql, hat)).toBe(bo);
+  });
+});
+
+describe("a crate board on your boards (Dec 21)", () => {
+  /** The board row on `user`'s boards (the shop's `equipped`, slot "board"), or null. */
+  const boardRow = async (sql: Sql, user: string) => (await sql.first<{ item_id: string }>("SELECT item_id FROM equipped WHERE user_id = ? AND slot = 'board'", user))?.item_id ?? null;
+  /** What "Download my data" lists as on `user`'s shop slots. */
+  const downloadedEquipped = async (sql: Sql, user: string, now: number) =>
+    ((await accountDownload(sql, (await getUser(sql, user))!, now)) as { shop: { equipped: { slot: string; item_id: string }[] } }).shop.equipped;
+  async function doneTrade(sql: Sql, a: string, b: string, give: string[], now: number) {
+    const t = await readyTrade(sql, a, b, give, [], now);
+    await confirmTrade(sql, a, t.id, { version: t.version }, ctx(now));
+    expect(await confirmTrade(sql, b, t.id, { version: t.version }, ctx(now))).toMatchObject({ ok: true, done: true });
+    return t;
+  }
+
+  it("traded away, it goes off its giver's boards and out of their download; traded back, it stays off; reversed or deleted, off too", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const board = await copy(sql, ann, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const wait = (TRADES.receivedDays + 1) * DAY;
+    expect((await equipItem(sql, ann, board)).ok).toBe(true);
+    expect(await downloadedEquipped(sql, ann, T0)).toEqual([{ slot: "board", item_id: board }]);
+    // Ann gives it to Bo: her row goes in the trade's own batch.
+    await doneTrade(sql, ann, bo, [board], T0);
+    expect([await owner(sql, board), await boardRow(sql, ann)]).toEqual([bo, null]);
+    expect((await shopState(sql, ann)).board).toBeNull();
+    expect(await downloadedEquipped(sql, ann, T0 + 1)).toEqual([]);
+    // Bo wears it, then gives it back: off Bo's boards, and not on Ann's until she puts it on.
+    expect((await equipItem(sql, bo, board)).ok).toBe(true);
+    const back = await doneTrade(sql, bo, ann, [board], T0 + wait);
+    expect([await owner(sql, board), await boardRow(sql, bo), await boardRow(sql, ann)]).toEqual([ann, null, null]);
+    expect((await shopState(sql, ann)).board).toBeNull();
+    // Ann wears it; the trade back is reversed: it goes to Bo, off Ann's boards.
+    expect((await equipItem(sql, ann, board)).ok).toBe(true);
+    expect(await reverseTrade(sql, "admin:eric@example.com", back.id, { request: "req-board-001", reason: "a test of the board row" }, T0 + wait + DAY)).toBe(REVERSAL_LINES.done(1, 0));
+    expect([await owner(sql, board), await boardRow(sql, ann), await boardRow(sql, bo)]).toEqual([bo, null, null]);
+    // Bo wears it and deletes it from his locker: off his boards in the delete's batch.
+    expect((await equipItem(sql, bo, board)).ok).toBe(true);
+    await deleteItems(sql, (await ledgerAccount(sql, bo))!, [board], T0 + wait + 2 * DAY);
+    expect([await owner(sql, board), await boardRow(sql, bo)]).toEqual([null, null]);
+    for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u)).toEqual([]);
+  });
+
+  it("a trade takes only the moved copy's row: the receiver's own board and an untouched giver's stay on", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const mine = await copy(sql, ann, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const given = await copy(sql, ann, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const bos = await copy(sql, bo, "christmas-board", T0 - 20 * DAY, "claus-1");
+    expect((await equipItem(sql, ann, mine)).ok).toBe(true);
+    expect((await equipItem(sql, bo, bos)).ok).toBe(true);
+    await doneTrade(sql, ann, bo, [given], T0);
+    expect([await boardRow(sql, ann), await boardRow(sql, bo)]).toEqual([mine, bos]);
+    // (By the givers' keys: a search of the table, never a scan of every account's rows.)
+    const m = memoryDb();
+    await ensureSchema(m.sql);
+    const accounts = [{ user: ann, account: "a" }, { user: bo, account: "b" }];
+    const off = moveCopiesStatements({ id: "t", reason: "trade", source: "t", now: T0, when: cond("1") }, accounts, [{ item: given, from: ann, to: bo }], "n").find((x) =>
+      x.sql.startsWith("DELETE FROM equipped WHERE"),
+    )!;
+    const plan = (m.db.prepare(`EXPLAIN QUERY PLAN ${off.sql}`).all(...(off.params as never[])) as { detail: string }[]).map((r) => r.detail).join(" | ");
+    expect(plan).toMatch(/SEARCH equipped USING INDEX sqlite_autoindex_equipped_1 \(user_id=\? AND slot=\?\)/);
+    expect(plan).not.toMatch(/SCAN equipped/);
+  });
+
+  it("rows left before the fix go at the deploy's schema run: one naming a copy traded away or deleted; a keeper's board, an admin copy's and a copy you hold stay; a rerun changes nothing", async () => {
+    const { sql, ids } = await world(["Ann", "Bo", "Cy", "Dee", "Eve"]);
+    const [ann, bo, cy, dee, eve] = ids as [string, string, string, string, string];
+    const traded = await copy(sql, bo, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const held = await copy(sql, dee, "christmas-board", T0 - 20 * DAY, "claus-1");
+    const put = (user: string, item: string) => sql.run("INSERT INTO equipped (user_id, slot, item_id) VALUES (?, 'board', ?)", user, item);
+    // (As main's data can hold them: Ann's names a copy Bo has now; Bo's a copy deleted since.)
+    await put(ann, traded);
+    await put(bo, "c0ffee0c0ffee0c0ffee");
+    await put(cy, "board-walnut");
+    await put(dee, held);
+    await put(eve, "admin:christmas-board");
+    await sql.run("UPDATE meta SET value = 'older' WHERE key = 'schema'");
+    await ensureSchema(sql, {});
+    const rows = async () => (await sql.all<{ item_id: string }>("SELECT item_id FROM equipped WHERE slot = 'board' ORDER BY item_id")).map((r) => r.item_id);
+    expect(await rows()).toEqual(["admin:christmas-board", "board-walnut", held].sort());
+    await sql.run("UPDATE meta SET value = 'older' WHERE key = 'schema'");
+    await ensureSchema(sql, {});
+    expect(await rows()).toEqual(["admin:christmas-board", "board-walnut", held].sort());
   });
 });
