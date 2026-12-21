@@ -218,6 +218,16 @@ export function skippedFrames(at: (t: number) => { anim: string; frame: number; 
   }
   return out;
 }
+/**
+ * Where a drawing looks back from for the frames it skipped (skippedFrames): the last drawing, or just before the start of a run in place
+ * that drawing didn't know of yet (`seen`: the run's key it drew). A moment shown a slow frame after its start (Dash's pop-off as his
+ * thinking screen comes, a busy page, Dec 21) starts its run in the past: from the last drawing only, its first smack was never heard.
+ * Null (the figure's first drawing): no look.
+ */
+export function lookBackFrom(before: number | null, run: { key: string; since: number } | null, seen: string | null): number | null {
+  if (before === null) return null;
+  return run && run.key !== seen && run.since < before ? run.since - SKIP_STEP_MS : before;
+}
 function frameAt(a: Anim, t: number): number {
   let acc = 0;
   for (let i = 0; i < a.frames.length; i++) if (t < (acc += a.frames[i]!.ms)) return i;
@@ -399,6 +409,8 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
   const cv = useRef<HTMLCanvasElement>(null);
   // When the figure was last drawn (kept across a new beat's effect: the frames between still count), null before its first drawing.
   const drawnAt = useRef<number | null>(null);
+  // The run in place the last drawing knew of (its key), kept the same way: lookBackFrom.
+  const runSeen = useRef<string | null>(null);
   // Drawn before the paint (no empty first frame), then on every animation frame that changes the picture.
   useLayoutEffect(() => {
     if (!kit || !beat || !cv.current) return;
@@ -439,13 +451,17 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
         played.add(s.tag);
         play(sound);
         cueHaptic(kit.ch.id, s.anim, c);
+        // (Said as an event too, so a test counts each cue heard: one a slow tick jumped past never shows in data-cue, Dec 21.)
+        box.current?.dispatchEvent(new CustomEvent("bc-cue", { bubbles: true, detail: { anim: s.anim, cue: c } }));
       }
     };
     const draw = () => {
       const now = Date.now();
       // The frames a slow tick jumped past since the last drawing (a busy page skips Smudgy's 60 ms `drip`) still play their cues, a
       // moment late rather than never (skippedFrames; the phone's cast does the same: BossEffect framesSince).
-      const before = drawnAt.current;
+      // (A run in place begun before the last drawing that it didn't know of: from the run's start, lookBackFrom.)
+      const before = lookBackFrom(drawnAt.current, inPlace.run, runSeen.current);
+      runSeen.current = inPlace.run?.key ?? null;
       // (A tick on time can't jump a whole cued frame, every one longer than two steps: no look then.)
       if (before !== null && now - before > 2 * SKIP_STEP_MS) for (const f of skippedFrames((t) => pick(t).s, before, now)) cue(f);
       drawnAt.current = now;

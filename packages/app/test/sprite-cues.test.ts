@@ -3,7 +3,7 @@ import { LATE_CUE_MS, boardFrames, framesSince, spriteFrameAt, type BoardItem } 
 import { PIG } from "../src/characters/pig.ts";
 import { EFFECTS } from "../src/characters/power-art.ts";
 import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
-import { SKIP_STEP_MS, showing, skippedFrames } from "../src/components/BossCharacter.tsx";
+import { SKIP_STEP_MS, lookBackFrom, showing, skippedFrames } from "../src/components/BossCharacter.tsx";
 
 /**
  * A sprite's sounds come from its frames' cues as each frame is drawn. A slow frame on a busy phone can jump past a short
@@ -114,6 +114,20 @@ describe("a boss figure's cue sounds survive a skipped frame", () => {
     expect(cues(-LATE_CUE_MS - 500, cueAt("drip") + LATE_CUE_MS + 100)).not.toContain("drip");
   });
 
+  it("a run begun before the last drawing that didn't know of it (a moment shown a slow frame late): its first cue is still due", () => {
+    // (Dash's pop-off, Dec 21: his three smacks from `since`, the figure last drawn 200 ms in, before the moment showed.)
+    const fit3 = bossKit("Dash")!.ch.anims.fit3!;
+    const first = fit3.frames.findIndex((f) => f.cue === "click");
+    const run = { key: "dash:popOff:9", since: 5_000 };
+    const pick = (t: number) => ({ anim: t < run.since ? "idle" : "fit3", frame: t < run.since ? 0 : frameIn(fit3.frames, t - run.since), tag: t < run.since ? "idle:0" : `${run.key}:0:${frameIn(fit3.frames, t - run.since)}` });
+    const from = lookBackFrom(run.since + 200, run, null)!;
+    expect(skippedFrames(pick, from, run.since + 216).map((s) => s.frame)).toContain(first);
+    // (Once drawn knowing of it, or a run starting after the last drawing: from the last drawing, as ever.)
+    expect(lookBackFrom(run.since + 200, run, run.key)).toBe(run.since + 200);
+    expect(lookBackFrom(run.since - 50, run, null)).toBe(run.since - 50);
+    expect(lookBackFrom(null, run, null)).toBeNull();
+  });
+
   it("every boss's cued frame lasts over two of the look's steps: none falls between two looks, and a tick that short skips none", () => {
     for (const k of Object.values(BOSS_KITS))
       for (const [name, a] of Object.entries(k.ch.anims)) for (const [i, f] of a.frames.entries()) if (f.cue) expect(f.ms, `${k.ch.id} ${name} ${i}`).toBeGreaterThan(2 * SKIP_STEP_MS);
@@ -169,3 +183,10 @@ describe("a board effect's cue sounds survive a skipped frame", () => {
     expect(boardFrames([], a.seen, 1_000 + 11).want).toEqual(new Map());
   });
 });
+
+/** Which of `frames` shows `t` ms in. */
+function frameIn(frames: readonly { ms: number }[], t: number): number {
+  let acc = 0;
+  for (let i = 0; i < frames.length; i++) if (t < (acc += frames[i]!.ms)) return i;
+  return frames.length - 1;
+}
