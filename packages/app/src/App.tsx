@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -78,6 +78,7 @@ import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
+import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, presentLine, snowmanQuestNow, wallCan, wallSay, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
@@ -612,6 +613,26 @@ export function App() {
    */
   const santaAsked = useRef<{ at: number; answer: ReturnType<typeof askSanta> } | null>(null);
   const askSanta = () => Promise.all([askSantaMatch(), santaPrizeNow()]);
+  /**
+   * The Abominable Snowman's side quest for the account (snowman-net.ts; docs/areas/snowman-quest.md): his wall, what it takes, the tokens
+   * held and where the golden present is, asked each time the maze shows (after his fight too, so the golden present's card says where
+   * its crates are). Null: not known yet, or the server can't be asked (the wall stands meanwhile).
+   */
+  const [snowQuest, setSnowQuest] = useState<SnowmanQuest | null>(null);
+  const showingMaze = dungeonTokens && !match;
+  useEffect(() => {
+    if (!showingMaze) return;
+    let alive = true;
+    void snowmanQuestNow().then((q) => alive && q && setSnowQuest(q));
+    return () => void (alive = false);
+  }, [showingMaze]);
+  const breakSnowWall = async (): Promise<string | null> => {
+    const say = await breakWallNow();
+    // (Broken: the maze knows at once. Refused: the quest is asked again, so its card says what's missing now.)
+    if (!say) setSnowQuest((q) => q && { ...q, wall: "broken" });
+    else void snowmanQuestNow().then((q) => q && setSnowQuest(q));
+    return say;
+  };
   /**
    * Back into the token maze from a fight with its result (a draw or a leave counts as a loss). `none`: nothing is won or lost (Santa's
    * refereed match ended with no result; `unmet`: it never reached its battle; `say`: the fight was never made, and why).
@@ -1381,8 +1402,8 @@ export function App() {
    * False: the join was refused or the lobby was gone before the battle. The wait ends there (it sat out the whole wait before: the
    * review of #1560, N4), and you're back in the maze under the same wipe with nothing lost, never on a "Can't join" screen.
    */
-  const santaFight = async (seat: { lobby: string; pass: string; seat: number }): Promise<boolean> => {
-    const m = joinLobby(seat.lobby, { party: { pass: seat.pass, seat: seat.seat, boss: SANTA_MATCH.boss, difficulty: "normal", santa: true } });
+  const santaFight = async (seat: { lobby: string; pass: string; seat: number }, snowman = false): Promise<boolean> => {
+    const m = joinLobby(seat.lobby, { party: { pass: seat.pass, seat: seat.seat, boss: snowman ? SNOWMAN_MATCH.boss : SANTA_MATCH.boss, difficulty: "normal", ...(snowman ? { snowman: true } : { santa: true }) } });
     const off = () => !!m.error || !!m.gone;
     const t0 = Date.now();
     while (m.phase.kind !== "boss" && m.phase.kind !== "results" && !off() && Date.now() - t0 < SANTA_JOIN_WAIT_MS) await new Promise<void>((ok) => setTimeout(ok, 100));
@@ -2186,7 +2207,7 @@ export function App() {
    * Into a lobby by code. A queue lobby (PLAY) brings the queue's own settings (the server's, remembered with the
    * code for a reload); a lobby you made, the mode you made it in.
    */
-  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; hidden?: boolean; /** Santa's refereed match (the token maze's boss): the server's own settings for it. */ santa?: boolean }; crowdPass?: string } = {}): NetMatch => {
+  const joinLobby = (code: string, opts: { queue?: "crowd" | "raid"; mode?: ModeChoiceId; typed?: boolean; resume?: boolean; away?: number; party?: { pass: string; seat: number; boss: string; difficulty: string; hidden?: boolean; /** Santa's refereed match (the token maze's boss): the server's own settings for it. */ santa?: boolean; /** The Abominable Snowman's refereed match (Dec 21), as Santa's. */ snowman?: boolean }; crowdPass?: string } = {}): NetMatch => {
     const key = `brc.queue.${code.toUpperCase()}`;
     let queue = opts.queue;
     try {
@@ -2211,6 +2232,8 @@ export function App() {
       ? { ...DEFAULT_SETTINGS, ...hiddenRoomSettings() }
       : opts.party?.santa
       ? { ...DEFAULT_SETTINGS, ...santaMatchSettings() }
+      : opts.party?.snowman
+      ? { ...DEFAULT_SETTINGS, ...snowmanMatchSettings() }
       : opts.party
       ? { ...DEFAULT_SETTINGS, ...bossPartySettings(opts.party.difficulty), ...(opts.party.boss ? { bossId: opts.party.boss } : {}) }
       : queue
@@ -3049,8 +3072,14 @@ export function App() {
           // (One of the account's two limits refused it, and its answer came after his lines had begun his fight: no fight at all. Back
           // in the maze under the same wipe, with the reason.)
           if (seat && "limit" in seat) return backToDungeon({ won: false, none: true, say: SANTA_REFUSED_LINES[seat.limit] });
+          // (The Abominable Snowman, past his wall (Dec 21; snowman-net.ts): his match refereed by the server as Santa's, on his 3-minute
+          // clock, with the golden present as its prize. No answer: a boss battle on the device, which wins no present.)
+          const snow = !santa && ask.bossId === SNOWMAN_MATCH.boss ? await askSnowmanMatch() : null;
+          if (snow && "limit" in snow) return backToDungeon({ won: false, none: true, say: SNOWMAN_REFUSED_LINES[snow.limit] });
           if (seat) {
             if (!(await santaFight(seat))) return;
+          } else if (snow) {
+            if (!(await santaFight(snow, true))) return;
           } else if (ask.pair) {
             // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
             // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
@@ -3098,6 +3127,7 @@ export function App() {
         }}
         prize={() => santaPrizeLine(santaFought.current)}
         prizeLines={PRIZE_LINES}
+        wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest) }}
       />
     );
   if (!match && showTown) {

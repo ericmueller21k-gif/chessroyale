@@ -221,7 +221,7 @@ describe("how the maze draws him", () => {
     // (The blizzard eases off in sixteen steps while the snow is drawn in, so the fog and the veil are written sixteen times, not every frame.)
     expect(part).toMatch(/lvl \+= \(v\.calm - lvl\) \* \(Math\.round\(ease \* 16\) \/ 16\);/);
     // (His sight isn't marked on the path, and neither map shows him until he's beaten.)
-    expect(screen).toMatch(/filter\(\(m\) => !b\.beaten\.has\(m\.id\) && !m\.boss\)\.flatMap\(\(m\) => sightOf\(m, P\)\)/);
+    expect(screen).toMatch(/filter\(\(m\) => !b\.beaten\.has\(m\.id\) && !m\.boss\)\.flatMap\(\(m\) => sightOf\(m, P, b\)\)/);
     expect(read("dungeon-tokens/minimap.ts")).toMatch(/if \(m && !run\.beaten\.includes\(m\.id\) && !m\.boss\)/);
     expect(read("dungeon-tokens/BigMap.tsx")).toMatch(/if \(seen\(m\.c, m\.r\) && \(!m\.boss \|\| run\.beaten\.includes\(m\.id\)\)\)/);
   });

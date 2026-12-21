@@ -381,6 +381,8 @@ export interface Scene {
   presents: readonly { show: boolean }[];
   /** One slot a piece to pick up, in the maze's order (`show` false: picked up). */
   pickups: readonly { show: boolean }[];
+  /** The wall of ice (`Place.wall`): drawn while it stands (`show`), on its tile, as a figure, so a broken one goes. */
+  wall: { show: boolean };
 }
 
 /**
@@ -682,6 +684,24 @@ export class TokenWorld {
       f.v1 = (pic.y + pic.h) / ART_H;
       e.figure(f);
     });
+    // The wall of ice while it stands (from the art's page, as a figure).
+    const wl = this.place.wall;
+    if (wl && sc.wall.show) {
+      const pic = ART.iceWall;
+      f.x = wl.c + OX;
+      f.y = wl.r + OY;
+      f.z = 0;
+      f.w = pic.w / ART_PX;
+      f.h = pic.h / ART_PX;
+      f.ax = 0.5;
+      f.ay = 1 - 0.5 / pic.h;
+      f.img = this.art;
+      f.u0 = pic.x / ART_W;
+      f.u1 = (pic.x + pic.w) / ART_W;
+      f.v0 = pic.y / ART_H;
+      f.v1 = (pic.y + pic.h) / ART_H;
+      e.figure(f);
+    }
     // The pieces to pick up, each turning slowly: squashed by the cosine of its turn, its darker side shown edge-on.
     this.place.pickups.forEach((k, i) => {
       if (!sc.pickups[i]?.show) return;

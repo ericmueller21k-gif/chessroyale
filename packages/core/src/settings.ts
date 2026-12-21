@@ -1542,6 +1542,39 @@ export function santaMatchSettings(): Partial<Settings> {
 }
 
 /**
+ * The Abominable Snowman's refereed match (Eric, Dec 19: "His match is about 3 minutes. It needs fair-play checks (the engine judge or
+ * the server), as close as we can get"; docs/areas/snowman-quest.md). Refereed on the server as Santa's is (`SANTA_MATCH`): his moves and
+ * your turns' scores come from the engine server alone. `maia`: his strength (the maze's side boss, DUNGEON_TOKENS.sideMaiaMin). Your
+ * clock: a bank of `bankSeconds` and `incrementSeconds` more as each of your moves begins (a blitz game's 3 + 2); out of time is a loss,
+ * as on every boss's clock. Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as
+ * Santa's hold: `atOnce` on at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
+ */
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, bankSeconds: 180, incrementSeconds: 2, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+
+/** The settings of the Abominable Snowman's refereed match (SNOWMAN_MATCH): Santa's match's, on his 3-minute clock. The server's alone. */
+export function snowmanMatchSettings(): Partial<Settings> {
+  const party = bossPartySettings("normal");
+  return {
+    ...party,
+    ...bossClockSettings({ bossMaxMoves: party.bossMaxMoves ?? DEFAULT_SETTINGS.bossMaxMoves }, { bankSeconds: SNOWMAN_MATCH.bankSeconds, incrementSeconds: SNOWMAN_MATCH.incrementSeconds }),
+    lobbySize: 1,
+    groupSize: 1,
+    bossId: SNOWMAN_MATCH.boss,
+    bossHidden: false,
+    bossDifficulty: 0,
+    bossAloneMaia: SNOWMAN_MATCH.maia,
+  };
+}
+
+/**
+ * The golden present behind the Abominable Snowman (Eric, Dec 17 to 18: "the present holds a random boss crate, one per account per
+ * dungeon, ever"; Dec 19: "it'll be worth it if you beat him"; docs/decisions/2026-12-21-snowman-prize.md): a refereed, clean win against
+ * him grants one boss crate of every live boss (core snowman-quest.ts wallBosses: the same bosses whose token his wall took), unopened
+ * in your inventory, once per account ever. A flagged win holds it for a person, as Santa's Claus Crate is held.
+ */
+export const SNOWMAN_PRIZE = { cratesPerBoss: 1 } as const;
+
+/**
  * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
  * curve is flat past them and can't tell such moves apart. Shared, so whatever reads that flatness (the Hidden Boss's window online,
  * bosses/recluse-pick.ts hisChoices) can't drift from the clamp. Dec 7, the review of #1322, M1.

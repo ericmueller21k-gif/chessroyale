@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
-import { groupName, groupOf, lastDirOf, placeOf, reachable, seenBy, sightOf, stopOf, walkOf, walkUps, walkable, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
-import { SPECIALS, canSpend, endWalk, grab, land, loadRun, newRun, openPresent, rollAfter, settle, spend, startMove, themeOf, tread, usable } from "../src/dungeon-tokens/state.ts";
+import { byWall, groupName, groupOf, lastDirOf, placeOf, reachable, seenBy, sightOf, stopOf, walkOf, walkUps, walkable, wallOn, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
+import { SPECIALS, boardOf, breakWall, callOff, canSpend, endWalk, grab, land, loadRun, newRun, openPresent, rollAfter, settle, spend, startMove, themeOf, tread, usable, wallAs } from "../src/dungeon-tokens/state.ts";
 
 /**
  * A small maze, north first (r 6 at the top):
@@ -224,6 +224,66 @@ describe("the Holiday Dungeon's maze", () => {
     expect(a.id).toBe("abominable-snowman");
     expect(Math.max(a.maia, DUNGEON_TOKENS.sideMaiaMin)).toBeGreaterThanOrEqual(1800);
     expect(H.golden).not.toBeNull();
+  });
+});
+
+describe("the Abominable Snowman's wall of ice (Eric, Dec 19: he \"waits behind a wall\")", () => {
+  const H = placeOf(HOLIDAY_MAZE);
+  const a = H.minions.find((m) => m.id === "abominable-snowman")!;
+  const w = H.wall!;
+  /** The corridor's tile north of the wall: where you stand to meet it. */
+  const tip: Tile = { c: w.c, r: w.r + 1 };
+  const goal = `${H.goal[0]!.c},${H.goal[0]!.r}`;
+  /** Every tile a pawn can reach from the start, minions beaten, with the wall as `wall` says. */
+  function reached(wall: boolean): Set<string> {
+    const b = { beaten: new Set(H.minions.map((m) => m.id)), wall };
+    const seen = new Set([`${H.start.c},${H.start.r}`]);
+    const todo: Tile[] = [H.start];
+    while (todo.length) for (const t of reachable("pawn", todo.pop()!, H, b)) if (!seen.has(`${t.c},${t.r}`)) (seen.add(`${t.c},${t.r}`), todo.push(t));
+    return seen;
+  }
+
+  it("stands right in front of him, with his name, off the way to Santa: the goal is reached past it, the golden present isn't", () => {
+    expect([w.guard, w.c, w.r]).toEqual([a.id, a.c, a.r + 1]);
+    expect(reached(true).has(goal)).toBe(true);
+    expect(reached(true).has(`${H.golden!.c},${H.golden!.r}`)).toBe(false);
+    expect(reached(true).has(`${tip.c},${tip.r}`)).toBe(true);
+    // (Broken, the pocket behind him opens: past him, once he's beaten.)
+    expect(reached(false).has(`${H.golden!.c},${H.golden!.r}`)).toBe(true);
+  });
+
+  it("while it stands it blocks every move and his sight, so nobody is stopped at it; next to it, you're by the wall", () => {
+    const up = { beaten: new Set<string>(), wall: true };
+    expect(wallOn(H, up, w.c, w.r)).toBe(true);
+    expect(sightOf(a, H, up)).toEqual([]);
+    expect(seenBy(tip, H, up)).toBeNull();
+    for (const piece of ["pawn", "king", "rook", "queen"] as const) expect(reachable(piece, tip, H, up).some((t) => t.c === w.c && t.r === w.r), piece).toBe(false);
+    expect(byWall(H, up, tip)).toBe(true);
+    expect(byWall(H, up, { c: tip.c + 1, r: tip.r })).toBe(false);
+    // (A run kept before the wall loads with it standing: its board says so.)
+    expect(boardOf(newRun(H, 1)).wall).toBe(true);
+  });
+
+  it("broken, it's path: his sight reaches you at it, so his fight waits right away, with nothing spent; a loss keeps you there", () => {
+    const run = { ...newRun(H, 1), at: tip, beaten: H.minions.filter((m) => m.id !== a.id).map((m) => m.id) };
+    expect(wallAs(run, false)).toBe(run);
+    const down = boardOf({ ...run, wallDown: true });
+    expect(wallOn(H, down, w.c, w.r)).toBe(false);
+    expect(sightOf(a, H, down).map((t) => `${t.c},${t.r}`)).toEqual([`${w.c},${w.r}`, `${tip.c},${tip.r}`]);
+    expect(byWall(H, down, tip)).toBe(false);
+    const met = breakWall(run, H);
+    expect(met.wallDown).toBe(true);
+    expect(met.fight).toMatchObject({ minion: a.id, from: tip, at: tip, piece: "king" });
+    expect(met.tokens).toEqual(run.tokens);
+    const lost = settle(met, H, false).run;
+    expect([lost.at, lost.tokens, lost.wallDown]).toEqual([tip, run.tokens, true]);
+    expect(callOff(met).at).toEqual(tip);
+    expect(settle(met, H, true).run.beaten).toContain(a.id);
+    // (Broken somewhere else in the maze: no fight, the wall just down.)
+    expect(breakWall({ ...run, at: H.start }, H).fight).toBeNull();
+    // (The server's word for the account: the run follows it either way.)
+    expect(wallAs(met, true)).toBe(met);
+    expect(wallAs(met, false).wallDown).toBe(false);
   });
 });
 

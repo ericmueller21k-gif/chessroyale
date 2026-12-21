@@ -15,11 +15,12 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
 import { santaMatchId, settleSantaWin, type SantaFair } from "./santa-match.ts";
+import { settleSnowmanWin } from "./snowman-quest.ts";
 import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin } from "./admin.ts";
@@ -1284,6 +1285,9 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
   // (How many of their turns went unjudged for his powers: the prize's own check, santa-match.ts TOO_MANY_UNCOUNTED.)
   if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });
+  // The Abominable Snowman's golden present (Dec 21; snowman-quest.ts), the same way: a refereed, vouched win against him grants it once
+  // per account ever, or holds it for a person. (His frozen turns are his powers' skips, as Santa's hat rule's are.)
+  if (refereedWin(rec, p, SNOWMAN_MATCH.boss)) await settleSnowmanWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });
 }
 
 /**
@@ -1291,9 +1295,14 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
  * for and Santa played (the result's own boss: the review of #1542, B1); and never one an admin's test trigger touched (`tested`).
  */
 export function santaWin(rec: LobbyRecord, p: PendingResult): boolean {
+  return refereedWin(rec, p, SANTA_MATCH.boss);
+}
+
+/** As santaWin, for any dungeon boss's refereed match (`boss`: the one asked for and played; the Abominable Snowman's too, Dec 21). */
+export function refereedWin(rec: LobbyRecord, p: PendingResult, boss: string): boolean {
   if (!rec.party?.referee || rec.unvouched || rec.overrides?.tested) return false;
   if (p.result.teamWon !== true || p.result.abandoned) return false;
-  return rec.overrides?.bossId === SANTA_MATCH.boss && p.result.bossId === SANTA_MATCH.boss;
+  return rec.overrides?.bossId === boss && p.result.bossId === boss;
 }
 
 /**

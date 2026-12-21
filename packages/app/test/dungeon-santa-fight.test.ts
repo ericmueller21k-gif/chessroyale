@@ -167,7 +167,8 @@ describe("the wiring", () => {
     expect(screen).toMatch(/if \(result\.none\) return calledOff\(result\.say \?\? `Your match with /);
   });
   it("his match is joined as a party battle with the server's own settings, and the wipe waits for the battle or the refusal", () => {
-    expect(app).toMatch(/joinLobby\(seat\.lobby, \{ party: \{ pass: seat\.pass, seat: seat\.seat, boss: SANTA_MATCH\.boss, difficulty: "normal", santa: true \} \}\)/);
+    // (The Abominable Snowman's refereed match joins the same way, with his settings: Dec 21.)
+    expect(app).toMatch(/joinLobby\(seat\.lobby, \{ party: \{ pass: seat\.pass, seat: seat\.seat, boss: snowman \? SNOWMAN_MATCH\.boss : SANTA_MATCH\.boss, difficulty: "normal", \.\.\.\(snowman \? \{ snowman: true \} : \{ santa: true \}\) \} \}\)/);
     expect(app).toMatch(/: opts\.party\?\.santa\n\s+\? \{ \.\.\.DEFAULT_SETTINGS, \.\.\.santaMatchSettings\(\) \}/);
     // (Before: the wait ran its whole 12 s on a refused join. The review of #1560, N4.)
     expect(app).toMatch(/const off = \(\) => !!m\.error \|\| !!m\.gone;/);

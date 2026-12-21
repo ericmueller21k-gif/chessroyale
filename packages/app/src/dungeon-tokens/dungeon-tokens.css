@@ -331,6 +331,26 @@
   font-weight: 800;
   font-size: 16px;
 }
+/* The wall of ice's card (Dec 21): its two buttons side by side at every width, "Not now" the quiet one; "Break the wall" greyed while it
+   can't be broken. */
+.dt-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.dt-row .dt-go {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 180px;
+}
+.dt-go:disabled {
+  opacity: 0.45;
+}
+.dt-go.dt-quiet {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--muted);
+}
 /* Your extra life, in the tray beside the tokens: a heart, greyed once it's used. */
 .dt-life {
   width: 34px;
