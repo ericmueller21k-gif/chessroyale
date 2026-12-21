@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:54Z Dec 22
+- **#1614 (dungeon easier) final at cbe999e8:** both review fixes read by the director; old and new seeds pass (54/54 each). Body updated. **Merge on green with 0 flaky**, then #1610 merges main and pushes once.
+- Queue, after #1614 and #1610: a rare save bug on main too (a stamp sent twice with the ice wall changing between, one answer lost, out of order: the next visit loses play since;
+  7 in 28,500 random orders). Handoff coming: notes/briefs/dungeon-save-stamp.md. One fresh helper, small PR, stored data so FULL with a short review.
+
 ## 01:50Z Dec 22
 - **#1605's review (session_01JuCWRvT9PiepLf1cgQqYuG, standing by): coins, ownership, odds and stored data are right.** Five fixes sent to champion-shop for its next push: the returns
   text, a late wear answer that undoes a buy on screen (equip and board saves too, if they do it), "Get champions" greyed while the roll is empty, a lost pick, the odds sentence.
