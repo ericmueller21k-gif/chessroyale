@@ -449,8 +449,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   // The world: started once, drawn every frame while the screen is up.
   useEffect(() => {
     const cv = canvasRef.current!;
-    // (Built again once drawn: the server's copy of the run, taken as you came in, opened the last stretch. It's drawn under the cover,
-    // as the maze is after a fight.)
+    // (Built again, on a new canvas, once drawn: the server's copy of the run, taken as you came in, opened the last stretch. It's drawn
+    // under the cover, as the maze is after a fight.)
     if (drawnRef.current) {
       drawnRef.current = false;
       setDrawn(false);
@@ -959,7 +959,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
 
   return (
     <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
-      <canvas ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
+      {/* (A canvas a place: a world's dispose gives its WebGL context up for good, so a world built again needs a new one.) */}
+      <canvas key={open ? "whole" : "short"} ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
       {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
       {boss && (
         <div ref={bangRef} class="dt-bang" data-testid="dt-bang" aria-hidden="true" hidden>

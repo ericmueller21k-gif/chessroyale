@@ -57,3 +57,33 @@ test("a guest where sign-in is set up: the run stays on the device, and nothing 
   await page.waitForTimeout(1_000);
   expect(asked).toEqual([]);
 });
+
+test("a copy taken from the server that opens the last stretch: the maze is built again with it under the cover, where the copy stands", async ({ page }) => {
+  test.setTimeout(90_000);
+  const root = page.locator(".dt-root");
+  await page.goto("/dungeon-tokens?allpieces");
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 30_000 });
+  expect((await state(page)).rows).toBe(31);
+  // Another device's run on the server: Holly beaten, two tiles north of her (as dungeon-last-stretch.spec.ts keeps one on the device).
+  const run = { at: { c: 17, r: 27 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+  const savedAt = Date.now();
+  await expect.poll(async () => (await page.request.post("/api/dungeon/run", { data: { dungeon: "holiday", run, savedAt } })).status()).toBe(200);
+  // (Its answer held until this device's maze is drawn, so the world is built a second time, as on a slow connection.)
+  let held = false;
+  await page.route(
+    (url) => url.pathname === "/api/dungeon/run",
+    async (route) => {
+      if (route.request().method() === "GET") {
+        held = true;
+        await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 30_000 });
+      }
+      await route.continue();
+    },
+  );
+  await page.reload();
+  await expect(page.getByTestId("dt-line")).toHaveText("We picked up your saved run.", { timeout: 30_000 });
+  expect(held).toBe(true);
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  expect(await state(page)).toMatchObject({ rows: 48, you: { c: 17, r: 27 }, beaten: ["jingle", "tinsel", "sprout", "holly"] });
+});
