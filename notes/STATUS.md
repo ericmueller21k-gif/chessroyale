@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:25Z Dec 22
+- **Layout watch (Eric, Dec 21): running, several days, one helper at a time in shifts.** Brief layout-watch.md; its file is `layout/AUDIT.md` on branch claude/layout-audit.
+  When a shift reports: check its sheets, batch the fixes to a helper, start the next shift (a fresh session, the same brief, "shift N").
+- **Improvement hunt (Eric, Dec 21): HELD.** Brief improve-hunt.md: five finders, then one checker. Start it when five of tonight's helpers have finished
+  (the director's reading of "until we're clear of 5 helpers"; told Eric).
+
 ## 00:15Z Dec 22
 - **#1612 (host-recheck) is NOT to merge at 23cc776d.** Its author found a cheat: honest quick numbers, then a lie in the re-check, which nothing compares or replays.
   Decided: a lone device never re-checks itself; a pair's re-check is replayed under the audits' own rule; one that can't be replayed never moves a score. One push after
