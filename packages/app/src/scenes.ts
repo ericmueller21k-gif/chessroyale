@@ -92,6 +92,7 @@ export const SCENES: readonly Scene[] = [
   { id: "forger-quest", name: "Item Forger: the quests card, 3 of 5", view: "forgerQuest" },
   { id: "forger-done", name: "Item Forger: Quest complete!", view: "forgerDone" },
   { id: "forge-crate-reveal", name: "Forge Crate: its reveal", view: "forgeCrateReveal" },
+  { id: "bundle-bought", name: "Shop: the Crate + Key Bundle bought (its drop; `&crates=` its crates)", view: "bundleBought" },
 ];
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;

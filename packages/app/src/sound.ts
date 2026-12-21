@@ -2403,6 +2403,9 @@ export function crateSoundsReady(capMs: number): Promise<void> {
   });
 }
 
+/** Whether a crate opening's sound is made (in the cache) for this device's audio: the bundle's drop plays only those (BundleDrop.tsx). */
+export const crateSoundMade = (name: string): boolean => !!ctx && cached(["crate", name], ctx.sampleRate);
+
 /**
  * Plays the crate opening's cues (crate-open/timeline.ts `cues`: each a piece and its time in ms) on the audio clock, starting
  * `leadMs` from now, when the picture's clock starts too: so no click waits on a frame. Returns a stop for all of them (the opening

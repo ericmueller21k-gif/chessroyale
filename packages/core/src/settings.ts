@@ -5377,6 +5377,29 @@ export const PURITY_LOOK = {
 };
 
 /**
+ * The Crate + Key Bundle's drop (Eric, Dec 21: "The 3 crates should drop on top of each other in a stack… then it says underneath like what
+ * you got… put the 3 keys next there in a cool style"; app components/BundleDrop.tsx). Presentation only: the crates and keys are the
+ * server's. Each crate falls as the crate opening's box does (`dropMs`, then a squash and a small hop), one after another; then the keys
+ * fan in beside the stack one by one, then the words fade in. Times in ms from the drop's first frame.
+ */
+export const BUNDLE_DROP = {
+  /** A crate's fall, as the crate opening's box (crate-open/timeline.ts `dropMs`): its landing sound's thud is timed to it. */
+  dropMs: 260,
+  /** Its squash and hop after it lands. */
+  settleMs: 320,
+  /** From one crate's drop to the next's. */
+  crateGapMs: 330,
+  /** After the last crate lands, the first key starts. */
+  keysAfterMs: 220,
+  /** A key's fan-in, and from one key's to the next's. */
+  keyMs: 380,
+  keyGapMs: 120,
+  /** After the last key settles, the words fade in, over `wordsMs`. */
+  wordsAfterMs: 80,
+  wordsMs: 260,
+};
+
+/**
  * Spring Crate #1 (Eric, Dec 17; docs/decisions/2026-12-17-spring-crate.md; core's crates.ts). Its strip and Transcendent odds are the
  * Winter Crate's, written on the crate itself; what's tunable here is the Carrot sword's own color roll.
  */

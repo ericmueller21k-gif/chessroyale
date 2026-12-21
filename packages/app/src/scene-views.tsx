@@ -32,6 +32,7 @@ import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage } from "./components/Trade.tsx";
+import { BuyPop } from "./screens/Shop.tsx";
 import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
@@ -658,6 +659,12 @@ export const VIEWS: Record<string, () => VNode> = {
   forgeCrateReveal: () => (
     <FrontFrame page="shop" nav={NO_NAV}>
       <ForgeCrateRevealScene />
+    </FrontFrame>
+  ),
+  // (The bundle bought, Dec 21: its drop plays as it opens. `&crates=mythic,winter-1,spring-1` for others than 2 Spring and a Winter.)
+  bundleBought: () => (
+    <FrontFrame page="shop" nav={NO_NAV}>
+      <BuyPop offer="bundle" onClose={() => undefined} onCrates={() => undefined} scene={{ crates: new URLSearchParams(location.search).get("crates")?.split(",") ?? ["spring-1", "winter-1", "spring-1"], keys: 3 }} />
     </FrontFrame>
   ),
 };

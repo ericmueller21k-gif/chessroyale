@@ -1,13 +1,14 @@
 import type { ComponentChildren, JSX } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, crateName, keyPrice, offerLine, offerOnSale, offerPrice, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, buyCrateKey, buyShopCrate, buyShopItem, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
-import { play } from "../sound.ts";
+import { play, warmCrateSounds } from "../sound.ts";
+import { BundleDrop } from "../components/BundleDrop.tsx";
 import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
@@ -374,7 +375,7 @@ function ShopPop({ text, label = "Shop", onClose, children, class: cls }: { text
 /** The window's ▶ before a button's word, kept out of its name ("Buy", not "▶ Buy"). */
 const Go = () => <span aria-hidden="true">▶ </span>;
 
-type BuyStep = { at: "ask" } | { at: "busy"; had: number } | { at: "done"; had: number; head: string; text: string } | { at: "refused"; text: string; short: boolean };
+type BuyStep = { at: "ask" } | { at: "busy"; had: number } | { at: "done"; had: number; head: string; text: string; bought?: CratesBought } | { at: "refused"; text: string; short: boolean };
 
 /** A buy's name, its title in the pop-up: "Winter Crate", "Crate Key", "Crate + Key Bundle". */
 const offerName = (offer: Offer): string => (offer === "bundle" ? "Crate + Key Bundle" : (CARDS.find((c) => c.id === offer)?.name ?? "Crate"));
@@ -413,14 +414,21 @@ const count = (n: number): string => n.toLocaleString("en-US");
  * coins before, its price, your coins now), and the buttons are Go to Crates and Done. Refused: the server's line and nothing moved. An
  * answer that never came: "We couldn't reach the server. Tap Buy to try again.", the coins read again, and Buy asks about the same buy
  * (account.ts keeps each offer's request id until the server answers, in this pop-up or a later one), so the server answers the first buy
- * and never charges a second (PR #1218's reviews, M1 and D1). No animation. The pop-up keeps its size through every step: its line sits
+ * and never charges a second (PR #1218's reviews, M1 and D1). No animation but the bundle's drop (Dec 21: its crates stacking and keys fanning in, BundleDrop.tsx). The pop-up keeps its size through every step: its line sits
  * in a box of fixed lines, its rows and note never change, and its two buttons change their words in place.
  */
-function BuyPop({ offer, onClose, onCrates }: { offer: Offer; onClose: () => void; onCrates: () => void }) {
+export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onClose: () => void; onCrates: () => void; /** A scene's (scenes.ts `bundle-bought`): bought already, with these crates, no server. */ scene?: CratesBought }) {
   const { profile } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
   const price = offer === "key" ? keyPrice() : offerPrice(offer);
-  const [step, setStep] = useState<BuyStep>({ at: "ask" });
+  const [step, setStep] = useState<BuyStep>(() =>
+    scene ? { at: "done", had: coins + price, head: "Added to your crates and keys.", text: boughtLine(offer, scene), bought: scene } : { at: "ask" },
+  );
+  const words = useRef<HTMLParagraphElement>(null);
+  // (The bundle's drop plays its crates' landing sounds: made ahead in the sound worker as its pop-up opens, so none is made on its frames.)
+  useEffect(() => {
+    if (offer === "bundle") warmCrateSounds();
+  }, []);
   const sending = useRef(false);
   const closeAfter = useRef(false);
   const busy = step.at === "busy";
@@ -438,9 +446,9 @@ function BuyPop({ offer, onClose, onCrates }: { offer: Offer; onClose: () => voi
         play("sell");
         setStep({ at: "done", had, head: "Added to your keys.", text: `You have ${keys} crate ${keys === 1 ? "key" : "keys"} now.` });
       } else {
-        const text = boughtLine(offer, await buyShopCrate(offer));
+        const bought = await buyShopCrate(offer);
         play("sell");
-        setStep({ at: "done", had, head: offer === "bundle" ? "Added to your crates and keys." : "Added to your crates.", text });
+        setStep({ at: "done", had, head: offer === "bundle" ? "Added to your crates and keys." : "Added to your crates.", text: boughtLine(offer, bought), bought });
       }
     } catch (e) {
       setStep({ at: "refused", text: e instanceof Error ? e.message : "Something went wrong.", short: (e as { status?: number }).status === 402 });
@@ -460,10 +468,8 @@ function BuyPop({ offer, onClose, onCrates }: { offer: Offer; onClose: () => voi
   return (
     <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
       <h2 class="ff-title shop-pop-title">{offerName(offer)}</h2>
-      <span class="shop-pop-art">
-        <Art />
-      </span>
-      <p class="shop-pop-say" role="status">
+      <span class="shop-pop-art">{offer === "bundle" && step.at === "done" && step.bought ? <BundleDrop crates={step.bought.crates} keys={step.bought.keys} words={words} /> : <Art />}</span>
+      <p ref={words} class="shop-pop-say" role="status">
         {step.at === "done" ? (
           <>
             <strong>{step.head}</strong>
