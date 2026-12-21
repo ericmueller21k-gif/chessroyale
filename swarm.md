@@ -206,7 +206,49 @@ Votes: (later)
 
 ## H10: packages/app/src/town/shops/ShopRoom.tsx, shops/intro.ts, shops/challenge.ts (shop interiors)
 
-(nothing yet)
+Started 07:40 UTC. Read the town-square page (inside a shop, rooms on the engine) and the town frame lessons. The engine path is the
+default for rooms (`pen` set, Dec 9), so the frame that matters is the `pen && tcv` branch of `draw` (ShopRoom.tsx:3071). Most
+per-piece work is already cached (tags, glows, bubbles' wrapping, counters kept while the view rests, sign words not).
+
+**F10.1 — ShopRoom.tsx:3071-3083 and 2932 (`drawBack2d`'s floor). Per frame, even at rest.** With the engine layer, `draw` never
+takes the `still` copy: the `else if (still && sameBg(...))` branch is only for the 2D canvas. So every frame the floor is laid again:
+`flat(floor, 0, 0, 0, 0, n, n, B)` with `B = 1` (line 2931, "the engine's layer lays every square"), which for each of the n x n squares
+runs four `P()` projections (flat, ShopRoom.tsx:1800-1801) and two `tri()` calls (each three `vert()`s in pen.ts:1093). That is about
+2 n² triangles and 4 n² projections every frame while the camera doesn't move. Per frame; the cost only grows with the room's size.
+Why it matters: the comment at ShopRoom.tsx:1850 says this was "the most costly drawing of a room's frame" on the 2D path
+(Nov 11, 20 fps against 60 with the floor skipped). The engine batches draw calls, so the win is smaller there, but the CPU side (the
+projections and vertex writes) is still redone every frame. Confidence: high that it runs per frame; medium on size (I didn't measure
+it. Room `n` runs from about 10 to 28 squares (babur-art.ts:930 is one such), so the floor is up to about 1,500 triangles a frame; check with
+`?report` on a phone before we call it a top cost).
+Fix idea: when the view is the same as the last frame's (`sameBg(bgNow, bgLast)`), reuse a picture of the floor. Draw the back once
+with the 2D path into an offscreen canvas and send that as one textured quad through `pen.drawImage` while the view rests (the same
+trick as `keepBack`, but the copy is made from the 2D canvas, not from the engine's canvas, which has no context).
+
+**F10.2 — intro.ts:919-958 (`startStorm`'s `draw`) and intro.ts:1018-1046 (`startWipe`'s `frame`). Per frame, while the cover holds.**
+Both loops keep repainting the full screen after the cover is complete. Storm: `phase === "covered"` sets `edge = W`, so every frame
+does `clearRect`, a `pat.setTransform(new DOMMatrix(...))` (an allocation, intro.ts:934 and 955), and `fillRect` of the whole canvas
+with the storm pattern, at device-pixel size (up to 2x). Wipe: once `wipeAt` is past `flashMs + wipeMs` it returns `wipe = 1`, so every
+frame refills the page with the `wipeBands` black bands. The hold lasts from `covered` until `out()`: `coveredMinMs`, then the battle
+load ("the cover holds while the town closes, Stockfish starts and the battle draws its first frame: a second at most on a slow phone",
+Town.tsx:~690, plus the late card when it's longer). The same content is drawn each frame, and the page's compositor redraws a
+full-screen fixed canvas each frame during the battle load, which is the busiest moment of the boss path. Per frame. Confidence: high
+(the loop is certain); medium on cost (a full-screen fill per frame on a phone, competing with the battle's load).
+Fix idea: when `phase` becomes "covered" (and the wipe is full), draw that frame once and stop the rAF; `out()` starts it again (or
+just draws the out frame). The covered picture only changes on a resize, so `size()` can redraw it then.
+
+**F10.3 — bubble.ts:42-78 (`paintBubble`, used by ShopRoom's `drawBubble` for the boss's line and the chant, and by scenes' lines).
+Per frame while the anchor moves.** The picture cache key (`mk`, line 78) includes `qx` and `qy`, the sub-pixel part of the anchor in
+eighths of a pixel (lines 73-74). While the anchor moves (the camera's spring settling after the walk-in, or the boss's head on his
+hop), the key changes about every frame, so each frame does `document.createElement("canvas")`, `paint()` with `shadowBlur` on the
+2D canvas (lines 46-63), and a new spot in the engine's texture page (pen.ts `spotOf` -> `place`, then `texSubImage2D`, pen.ts:527-540).
+Spots on shared pages aren't freed until the page resets after `PAGES_MOST` pages (pen.ts:115), so this also fills texture memory
+quickly. Per frame, while a line is up and its anchor moves. Confidence: medium (it depends on how long the anchor moves while a line
+shows; I read the code path, I didn't trace a run). Cost: a shadow-blurred paint plus a texture upload each frame.
+Fix idea: key the picture by its size and the tail's offset only, and place it with a whole-pixel offset (`Math.round` the box's corner,
+not 1/8 of a pixel). The shape then stays put while it moves, and `made` changes only when the words, size or DPR change. If the eighth
+of a pixel matters for the text's look, keep it for the text only (the pen already caches each line's words, pen.ts:1635-1660).
+
+Votes: (later)
 
 
 
