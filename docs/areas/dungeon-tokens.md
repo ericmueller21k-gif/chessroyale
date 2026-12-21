@@ -227,8 +227,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 
 - **The device first.** Every change to the run is written on the device at once, with a stamp beside it (`…<maze id>.savedAt.v1`,
   `server-save.ts` `stampDevice`), and the maze always paints from the device's copy as you come in.
-- **The server at checkpoints** (`packages/server/src/dungeon.ts`, table `dungeon_runs`, one row an account and maze): a fight's result,
-  a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing or `pagehide`, sent with `keepalive`). Never on a move
+- **The server at checkpoints** (`packages/server/src/dungeon.ts`, table `dungeon_runs`, one row an account and maze): a fight's result
+  (a minion's or a pair's, the Abominable Snowman's or Santa's, settled the same way), a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing or `pagehide`, sent with `keepalive`). Never on a move
   or from the frame loop. One request at a time, the latest run winning (`Checkpoints`); a failure is silent.
 - **Only a run this device changed is sent** (`stamped`): a run with no stamp was never changed here, so a checkpoint or leaving sends
   nothing. Stamped as it left, a maze opened and closed without a move would go up as the newest copy and replace the account's real run.
@@ -239,12 +239,17 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
   started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
   map), dropping fields it doesn't know. So a field added to `Run` must be added to the server's check too, or it's lost on the way
-  (the maze's second playtest's six fields are there, each optional; a unit test sends a whole run through the check and fails on a
-  field that doesn't come back).
+  (the maze's second playtest's six fields and the wall's `wallDown` are there, each optional; a unit test sends a whole run through the
+  check and fails on a field that doesn't come back). Runs are sized by the whole maze (`Place.full`, its last stretch included); a copy
+  kept before the stretch loads with those rows unseen (state.ts `sized`), and a taken copy that opens it builds the world again under the cover.
+- **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
+  host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent).
+  Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).
-- **Guests** where sign-in is set up keep the run on the device only (the guest gate refuses the route). Where it isn't (local, e2e), a
-  guest's account saves as the tower's does.
+- **Guests** where sign-in is set up keep the run on the device only: the sender asks and sends nothing (`canSync`), the app's guest guard
+  answers any such request unsent, and the server's guest gate refuses the route. Where sign-in isn't set up (local, e2e), a guest's
+  account saves as the tower's does.
 - **Progress only.** A run is the device's word, so nothing that pays, ranks or unlocks reads `dungeon_runs`. "Download my data" lists it
   (`dungeon`) and Delete account removes it (`account-data.ts`).
 
