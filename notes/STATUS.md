@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 11:56Z Dec 21
+- #1522 fix round done + archived (35b05903): S1 via `base` (server saves only over a copy the run grew from; 4 s wait for the GET); S2 per-maze record {user,t,base,sent}; Delete account sweeps all `hunchess.` keys; nits 1-8 done. Decision 2026-12-21-dungeon-save-review-fixes.md. e2e re-run 50790231217 (for the board-colors:284 flaky). Delta reviewer session_01JuCWRrK9opVY78gPEDTJLT (Opus xhigh, read-only). Then merge on 0 flaky; then the board-colors:284 flake helper.
+
 ## 11:55Z Dec 21
 - #1522 CI on 35b059038 (fix round, helper still reporting): 1558/0/1 flaky = board-colors.spec.ts:284 phone, line 348: after pick "Classic" /api/shop board still the Santa copy (5 s). Not in #1522's diff; suspect #1592's nit-3 (locker opens before the account loads: a pick racing the account load?). QUEUED: flake helper at cause (after the xhigh slot frees). Re-run #1522's e2e once the fix helper reports.
 
