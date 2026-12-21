@@ -407,8 +407,22 @@ export async function equipLocker(sql: Sql, userId: string, slot: unknown, itemI
     : typeof itemId === "string" && (await sql.first<{ def: string }>("SELECT def FROM items WHERE id = ? AND user_id = ?", itemId, userId));
   if (!it) return { ok: false, message: "That isn't yours." };
   if (itemDef(it.def)?.slot !== slot) return { ok: false, message: "That doesn't go there." };
-  await sql.run("INSERT INTO equipped_items (user_id, slot, item_id) VALUES (?, ?, ?) ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id", userId, slot, itemId);
+  if (!(await wearCopy(sql, "equipped_items", userId, slot as string, itemId as string))) return { ok: false, message: "That isn't yours." };
   return { ok: true, locker: await lockerState(sql, userId, admin) };
+}
+
+/**
+ * Puts a copy on: its row in `table` (a worn slot's in `equipped_items`, or a crate board's in the shop's `equipped`). A stored copy goes on
+ * only if it is still yours, checked in the statement that writes the row: checked in an earlier read, a trade or a delete landing between
+ * the two left a row naming a copy that isn't yours, back on if the copy came home (the review of #1597, S1, Dec 21). An admin copy is never
+ * stored, so its row goes in as it is. False: nothing written, the copy isn't yours (anymore).
+ */
+export async function wearCopy(sql: Sql, table: "equipped" | "equipped_items", userId: string, slot: string, itemId: string): Promise<boolean> {
+  const upsert = "ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id";
+  const row = isAdminCopy(itemId)
+    ? sql.first(`INSERT INTO ${table} (user_id, slot, item_id) VALUES (?, ?, ?) ${upsert}`, userId, slot, itemId)
+    : sql.first(`INSERT INTO ${table} (user_id, slot, item_id) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM items WHERE id = ? AND user_id = ?) ${upsert}`, userId, slot, itemId, itemId, userId);
+  return !!(await row);
 }
 
 /**

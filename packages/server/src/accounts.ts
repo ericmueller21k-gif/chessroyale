@@ -22,6 +22,8 @@ import {
   adminCopyDef,
   crateBoardOf,
   isAdminCopy,
+  ADMIN_COPY_PREFIX,
+  boardItemId,
   chatPack,
   chatPicks,
   chatPicksAfterGetting,
@@ -63,7 +65,7 @@ import {
   cleanCountry,
   shownFlag,
 } from "@chessroyale/core";
-import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
+import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
@@ -464,6 +466,14 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
   ...SCORESHEETS_COLUMNS,
 ];
+/**
+ * The crate boards on the boards of accounts that no longer hold their copy (Dec 21): a trade or a locker delete before then left the
+ * shop's `equipped` row (slot "board") naming it, and traded back it came on again. Every board row but a board keeper's (`board-…`) and
+ * an admin copy's names a copy of yours or goes, so a rerun finds none. One pass over `equipped` (a row per account per slot worn), each
+ * board row a search of `items` by its key; with the statements after the columns, so only when the schema changes.
+ */
+const STALE_BOARD_ROWS = `DELETE FROM equipped WHERE slot = 'board' AND item_id NOT LIKE '${boardItemId("")}%' AND item_id NOT LIKE '${ADMIN_COPY_PREFIX}%'
+  AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = equipped.item_id AND i.user_id = equipped.user_id)`;
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
   // after the columns, since a table from before Oct 16 is rebuilt first and its indexes would go with it: fairplay-schema.ts IDENTITIES_REKEY.)
@@ -498,6 +508,8 @@ const AFTER_COLUMNS = [
   `UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id IN (SELECT user_id FROM results WHERE online = 0 AND ranked IS NULL AND rating IS NOT NULL)`,
   // Santa in Boss Battle for the accounts that won his Claus Crate before the crate's settle unlocked him too (Dec 21): santa-schema.ts.
   SANTA_UNLOCK_BACKFILL,
+  // A crate board left on the boards of an account that traded or deleted its copy (Dec 21: both take it off since): STALE_BOARD_ROWS.
+  STALE_BOARD_ROWS,
 ];
 
 /**
@@ -2211,10 +2223,8 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item && typeof itemId === "string") {
     const def = isAdminCopy(itemId) ? (admin ? adminCopyDef(itemId)?.id : undefined) : (await sql.first<{ def: string }>("SELECT def FROM items WHERE id = ? AND user_id = ?", itemId, userId))?.def;
-    if (crateBoardOf(def)) {
-      await sql.run("INSERT INTO equipped (user_id, slot, item_id) VALUES (?, 'board', ?) ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id", userId, itemId);
-      return { ok: true, shop: await shopState(sql, userId, admin) };
-    }
+    // (Not written, the copy traded or deleted since the read: answered as any copy that isn't yours. Dec 21.)
+    if (crateBoardOf(def) && (await wearCopy(sql, "equipped", userId, "board", itemId))) return { ok: true, shop: await shopState(sql, userId, admin) };
   }
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId, admin);

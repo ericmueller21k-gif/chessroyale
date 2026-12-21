@@ -116,7 +116,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   the eighth place. A **crate board** is a crate item in slot "board" (core `ItemSlot`; never a `WornSlot`, so never in `ITEM_SLOTS`, a look or
   `equipped_items`): its colors and frame in core `boards.ts` `CRATE_BOARDS`, its tile art in `Items.tsx`. Putting one on writes the same shop
   `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
-  deleted is simply off; its row stays, so the board comes back on if the copy returns: a full-lane fix, Dec 21). While your account loads, the locker opens at once with its frame, tabs and the
+  deleted is off). A trade, a reversal or a locker delete takes the row with the copy, in the same batch, scoped to the giver (ledger.ts
+  `moveCopiesStatements`, `deleteItems`; Dec 21), so a copy traded back comes back off; rows left before then go at the schema run
+  (`STALE_BOARD_ROWS` in `AFTER_COLUMNS`, until a later PR drops it). Putting a copy on (a board or a worn slot) checks it's yours in the
+  statement that writes the row (locker.ts `wearCopy`), so a trade landing mid-equip leaves none. While your account loads, the locker opens at once with its frame, tabs and the
   Boards tab's free three (`LockerLoading`, Dec 21); the other tabs show the loading view until it comes. A free board picked then is kept and saved once it loads, so the load never puts the account's board back (`boardWanted` in `account.ts`: every board save goes one at a time, the latest pick last, and shows until its own answer; Dec 21). Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
   "board"), never hidden by an outfit. The one so far: **Santa's Board** (the Christmas Board until Eric named it, Dec 19; item id still
   `christmas-board`; Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
@@ -637,8 +640,9 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   a changed offer after Ready, an old version refused, Back clearing confirmations; a retry with the same op id, both confirming at once; two
   trades racing on one copy, a copy gifted or deleted mid-trade; not friends, the switch off for a non-admin, no email, a new sign-in, a new
   way in, closed accounts; holds on copies after a purchase and after a trade, the starter and admin copies; expiry, pruning, one open trade a
-  pair, cancel, deleting an account and its download; Belgium's refusals), e2e `e2e/trades.spec.ts` (two signed-in admin friends trade through
-  the API, each copy in the other's locker; a non-admin refused while it's off).
+  pair, cancel, deleting an account and its download; Belgium's refusals; "a crate board on your boards"), e2e `e2e/trades.spec.ts` (two
+  signed-in admin friends trade through the API, each copy in the other's locker; a non-admin refused while it's off; a worn crate board traded
+  away and back stays off).
 - Reversing a trade (Dec 17): unit `trades.test.ts`, "reversing a trade (Dec 17)" (both ways in one op, worn copies, the ledger and the
   daily check clean, the log on both accounts; the same form twice, a new press, two presses at once; partial: deleted, moved on, then the
   later trade reversed first; a forged copy with its etchings, out of an open trade, a banned taker; refusals and a deleted giver; and

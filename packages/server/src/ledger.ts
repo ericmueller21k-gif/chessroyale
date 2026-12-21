@@ -616,6 +616,8 @@ export async function deleteItems(sql: Sql, a: LedgerAccount, ids: readonly stri
       a.account,
     ),
     stmt(`DELETE FROM equipped_items WHERE user_id = ? AND ${ours("equipped_items.item_id")}`, a.user, nonce),
+    // (A crate board on your boards goes off with its copy: the shop's `equipped` row, slot "board", names it (Dec 19). Dec 21.)
+    stmt(`DELETE FROM equipped WHERE user_id = ? AND slot = 'board' AND ${ours("equipped.item_id")}`, a.user, nonce),
     // (Its etchings go with it, counts and all: Dec 17, scoresheets. Their games' rows first, while the etchings still name the copy.)
     // (Each by the copies' ids first, so each is a search by its index, never a scan of every etching: the review of #1441, M2.)
     stmt(`DELETE FROM etching_games WHERE etching_id IN (SELECT e.id FROM etchings e WHERE e.item_id IN (SELECT value FROM json_each(?)) AND ${ours("e.item_id")})`, JSON.stringify(ids), nonce),
@@ -629,8 +631,8 @@ export async function deleteItems(sql: Sql, a: LedgerAccount, ids: readonly stri
  * for each copy a leg out of its giver's ledger account and a leg into its receiver's, so each account's sums stay its balances (the daily
  * check covers trades with no change). The first leg goes in only if `op.when` holds, every copy is still its giver's, both ledger ids
  * are still theirs, and the op isn't there yet (`op.id`: a retry or a race moves the copies once). Every other write goes in only if that
- * first leg is this attempt's: the rest of the legs, the copies taken off if worn, each copy's owner set to its receiver with `got_at`
- * (when a trade brought it), and `op.also`'s rows.
+ * first leg is this attempt's: the rest of the legs, the copies taken off if worn (a crate board off its giver's boards too: Dec 21), each
+ * copy's owner set to its receiver with `got_at` (when a trade brought it), and `op.also`'s rows.
  */
 export function moveCopiesStatements(
   op: Pick<Op, "id" | "reason" | "now" | "also"> & { when: Cond; source: string },
@@ -667,6 +669,14 @@ export function moveCopiesStatements(
     ),
     ...rest.map((l, i) => stmt(`INSERT INTO ledger (${COLS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ours.sql}`, ...row(l, i + 1), ...ours.params)),
     stmt(`DELETE FROM equipped_items WHERE item_id IN (SELECT value FROM json_each(?)) AND ${ours.sql}`, JSON.stringify(moves.map((m) => m.item)), ...ours.params),
+    // (A crate board on its giver's boards: the shop's `equipped` row, slot "board", names the copy (Dec 19). Left, it came on again were the
+    // copy traded back (Dec 21). By the givers' keys, so a search, never a scan.)
+    stmt(
+      `DELETE FROM equipped WHERE user_id IN (SELECT value FROM json_each(?)) AND slot = 'board' AND item_id IN (SELECT value FROM json_each(?)) AND ${ours.sql}`,
+      JSON.stringify([...new Set(moves.map((m) => m.from))]),
+      JSON.stringify(moves.map((m) => m.item)),
+      ...ours.params,
+    ),
     ...moves.map((m) => stmt(`UPDATE items SET user_id = ?, got_at = ? WHERE id = ? AND user_id = ? AND ${ours.sql}`, m.to, op.now, m.item, m.from, ...ours.params)),
     ...(op.also?.(ours) ?? []),
   ];
