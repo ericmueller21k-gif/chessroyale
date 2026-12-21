@@ -10,6 +10,7 @@
 import { championChroma, championColors, championId, retireChampion } from "../champion-on.ts";
 import { BABOON, BABOON_PORTRAIT, BABOON_TIP } from "./baboon.ts";
 import { chromaLook } from "./champion-chromas.ts";
+import { KING_FX, type ChampionFx, type FxAt } from "./champion-fx.tsx";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
 import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
@@ -18,12 +19,18 @@ import type { Anim, Character } from "./sprite.ts";
 
 export interface Champion {
   id: ChampionId;
-  /** His drawing, on the God King's frame (its size, its box and its foot point), with a `black` look: another champion's own secondary colors, the King's armor for Black. */
+  /**
+   * His drawing, on the God King's frame (its size, its box and its foot point; its animations, and if he likes one more, `cant`, played once
+   * in the 400 ms of the shake when he's tapped with no charges left), with a `black` look: another champion's own secondary
+   * colors, the King's armor for Black.
+   */
   ch: Character;
   /** Where his bolts leave from, from the top left of his square, in squares: pointing (Play move) and raised (Strike). */
   tip: { point: readonly [number, number]; raised: readonly [number, number] };
   /** What his banners' portrait shows, in frame pixels: the God King's portrait's size. */
   portrait: { x: number; y: number; w: number; h: number };
+  /** His own effects on the board (champion-fx.tsx); one left out is the God King's. */
+  fx?: Partial<ChampionFx>;
 }
 
 export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
@@ -75,3 +82,19 @@ export function withChampion<T>(draw: (c: Champion) => T): T {
     return draw(CHAMPIONS[DEFAULT_CHAMPION]);
   }
 }
+
+const colorsOf = new Map<string, Readonly<Record<string, string>>>();
+/** The palette he's drawn in now, his look's colors in it. */
+function championPalette(side: "w" | "b", { id, ch }: Champion): Readonly<Record<string, string>> {
+  const look = championLook(side, ch) ?? "";
+  const key = `${id}:${look}`;
+  let colors = colorsOf.get(key);
+  if (!colors) colorsOf.set(key, (colors = { ...ch.palette, ...ch.looks?.[look] }));
+  return colors;
+}
+/** One of his effects at a moment (KingCommand), or the God King's if he has none of his own or it throws. */
+export const championFx = <K extends keyof ChampionFx>(what: K, side: "w" | "b", a: Omit<Parameters<ChampionFx[K]>[0], "colors">) =>
+  withChampion((c) => ((c.fx?.[what] ?? KING_FX[what]) as (a: FxAt) => ReturnType<ChampionFx[K]>)({ ...a, colors: championPalette(side, c) } as FxAt));
+
+/** Whether he has an animation of his own for a tap with no charges left (`cant`). */
+export const championCant = (): boolean => withChampion((c) => !!c.ch.anims.cant);
