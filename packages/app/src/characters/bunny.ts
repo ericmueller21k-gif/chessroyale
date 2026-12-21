@@ -713,18 +713,18 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   raised: like("raised", (_, i, k) => highFrame((((i * 2 + k) / 12) * 2 + 0.5) % 1, { y: i % 3 === 0 ? -3 : -4, ears: i % 3 === 0 ? EARS.up : EARS.perk }), () => 2),
   point: like("point", (_, i, k) => {
     if (i === 0) return draw({ ...WIND, eyes: "wide" });
-    if (i === 1) return draw(THROW, [...rush([8, 28], 34, 30, -36), ...sparkle(POINT, 8, 7, 4)], [egg(1, POINT, -60)]);
-    if (i === 2) return draw(THROW, [...sparkle(POINT, 10, 6 + 4 * k, 4), ...(k ? [] : splat(POINT, 4, 1, 9))]);
+    if (i === 1) return draw(THROW, [...rush([8, 28], 34, 30, -36), ...sparkle(POINT, 8, 5, 4)]);
+    if (i === 2) return draw(THROW, sparkle(POINT, 10, 6 + 4 * k, 4));
     if (i === 3) return draw({ ...THROW, y: k ? 1 : -2, armR: [[10, 36], [4, 45]], open: false, ears: k ? EARS.up : EARS.streamL, legL: [[41, 51], [46, 56]], air: undefined });
     return highFrame(0.5, { y: -1 });
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
-  // One fast throw a slash: wound up, let go, a splat where it lands.
+  // One fast throw a slash: wound up, then let go (it flies and bursts on the board: bunny-fx.tsx).
   slash: like("slash", (_, i, k) => {
-    const far: Pt = [-17, 27];
+    const gone: Pt = [-9, 29];
     if (i === 0) return draw({ ...WIND, egg: 0, armR: [[12, 32], [13, 20]], eyes: "wide" });
-    if (i === 1) return draw(PITCH, rush([10, 34], 27, 10, -88), [egg(0, [-17, 28], -80)]);
-    if (i === 2) return draw(PITCH, splat(far, k ? 10 : 8, 0, 21), k ? [] : [shell(0, [-9, 16], 140)]);
-    if (i === 3) return draw({ ...PITCH, armR: [[11, 40], [6, 47]], open: false, ears: EARS.up }, splat(far, 10, 0, 21, k ? 0.9 : 0.55));
+    if (i === 1) return draw(PITCH, [...rush([10, 34], 27, 10, -88), ...sparkle(gone, 8, 4, 4)]);
+    if (i === 2) return draw(PITCH, sparkle(gone, 8, 6 + 3 * k, 4));
+    if (i === 3) return draw({ ...PITCH, armR: [[11, 40], [6, 47]], open: false, ears: EARS.up, y: k ? 0 : 1 });
     return highFrame(0.5, { y: -1 });
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // The egg caught and laid back in the basket.
