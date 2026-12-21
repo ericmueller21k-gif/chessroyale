@@ -142,6 +142,17 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => [stmt("DELETE FROM equipped_items WHERE user_id = ?", u.id)],
   },
   {
+    // Champions (champions.ts, Dec 21): each champion and color bought, with when, and the one worn (`secondary`: its secondary colors).
+    name: "champions",
+    tables: ["champions", "champion_on"],
+    export: async (sql, u) => ({
+      champions: await all(sql, "SELECT champion, chroma, got_at FROM champions WHERE user_id = ? ORDER BY got_at, champion, chroma", u.id),
+      wearing: await sql.first("SELECT champion, chroma, secondary FROM champion_on WHERE user_id = ?", u.id),
+    }),
+    // (The champions go with the ledger's store, below.)
+    erase: (u) => [stmt("DELETE FROM champion_on WHERE user_id = ?", u.id)],
+  },
+  {
     // Scoresheets (scoresheets-store.ts, Dec 17): the etchings on the player's copies (which, the slot, the counts), the forges they got
     // (the tier, when, and when and on which copy they used it) and what their own games added, by game, while it's kept
     // (TRACKERS.voidDays). Deleting: the etchings go with the copies (before the ledger's erase deletes them), and what their games added

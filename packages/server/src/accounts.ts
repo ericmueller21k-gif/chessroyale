@@ -77,6 +77,7 @@ import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
+import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -301,6 +302,8 @@ const SCHEMA = [
   ...SANTA_SCHEMA,
   // The Abominable Snowman's golden present held for a person's look, and his matches' limits (Dec 21; snowman-quest.ts).
   ...SNOWMAN_SCHEMA,
+  // Champions in their colors, and the one worn (Dec 21; champions.ts).
+  ...CHAMPIONS_SCHEMA,
 ];
 
 /**
@@ -1976,8 +1979,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
  * admin's are what they really own.
  */
 export async function shopState(sql: Sql, userId: string, admin = false): Promise<ShopState> {
-  // (Its four reads at once: every D1 read is a round trip, and /api/me waits on this.)
-  const [inventory, rows, wallet, picks] = await Promise.all([
+  // (Its five reads at once: every D1 read is a round trip, and /api/me waits on this.)
+  const [inventory, rows, wallet, picks, champions] = await Promise.all([
     sql.all<{ item_id: string }>("SELECT item_id FROM inventory WHERE user_id = ?", userId),
     // (A crate board's row names one of your locker's copies, Dec 19: its item read with it, in the same read.)
     sql.all<{ slot: string; item_id: string; def: string | null }>(
@@ -1986,6 +1989,7 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
     ),
     sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", userId),
     storedChatPicks(sql, userId),
+    championsOf(sql, userId),
   ]);
   const stored = inventory.map((r) => r.item_id).filter((id) => shopItem(id));
   const starters = SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id);
@@ -2002,7 +2006,7 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
     else if (!item && r.slot === "board" && crateBoardOf(r.def ?? (admin ? adminCopyDef(r.item_id)?.id : null))) board = r.item_id;
     else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
   }
-  return { coins: wallet?.coins ?? 0, owned, equipped, chat: chatPicks(picks, all), board, ...(copies.length ? { admin: copies } : {}) };
+  return { coins: wallet?.coins ?? 0, owned, equipped, chat: chatPicks(picks, all), board, champions, ...(copies.length ? { admin: copies } : {}) };
 }
 
 /** Quick chat picks as stored (each kind a list, or null for the defaults). */

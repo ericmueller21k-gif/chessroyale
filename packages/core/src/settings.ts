@@ -5512,6 +5512,12 @@ export const SHOP = {
    * costs its coins, as a crate key does (core's boards.ts `boardPrice`).
    */
   boards: { basic: 150, rank: 400 },
+  /**
+   * A random champion in a random color (Dec 21; core champions.ts): its price in coins, a placeholder, and the champions in the roll, by
+   * their ids in the app's champion-voices.ts, each as likely. A champion is sold only once he's listed here, so one still for testers
+   * stays out. Empty: nothing is on sale and the button says so.
+   */
+  champions: { price: 500, roll: [] as readonly string[] },
 };
 
 /**

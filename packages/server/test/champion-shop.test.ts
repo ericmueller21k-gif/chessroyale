@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, mulberry32 } from "@chessroyale/core";
+import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sql } from "../src/accounts.ts";
+import { deleteAccount, accountDownload } from "../src/account-data.ts";
+import { handleAccountApi } from "../src/api.ts";
+import { buyChampion, wearChampion } from "../src/champions.ts";
+import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
+import { returnItem } from "../src/purchases.ts";
+import { memoryDb } from "./memory-db.ts";
+
+/**
+ * A random champion in a random color for coins (Dec 21; champions.ts): one ledger op per request id with its roll stored in it, never one
+ * you have, never charged twice; and the one you wear, on the account. The roll's odds are core's champions.test.ts.
+ */
+const T0 = Date.UTC(2026, 11, 21, 12, 0);
+const ROLL = ["ninja", "storm-wizard"];
+const price = championPrice();
+type Db = ReturnType<typeof memoryDb>["db"];
+
+async function player(coins: number) {
+  const { sql, db, d1 } = memoryDb();
+  await ensureSchema(sql);
+  const { user, token } = await createGuest(sql, T0, "Buyer");
+  if (coins) await grantReward(sql, user.id, coins, 0, undefined, T0);
+  return { sql, db, d1, id: user.id, user, token };
+}
+const rowsOf = (db: Db, id: string) => (db.prepare("SELECT champion, chroma FROM champions WHERE user_id = ? ORDER BY got_at, champion, chroma").all(id) as { champion: string; chroma: string }[]).map((r) => `${r.champion}:${r.chroma}`);
+const opsOf = (db: Db) => db.prepare("SELECT op_id, asset_kind, asset_id, delta FROM ledger WHERE reason = 'champion' ORDER BY op_id, leg").all() as { op_id: string; asset_kind: string; asset_id: string; delta: number }[];
+const tap = (n: number) => `tap-${String(n).padStart(8, "0")}`;
+/** Buys until every pair but `left` is owned. */
+async function collect(sql: Sql, id: string, left: number) {
+  const rng = mulberry32(5);
+  for (let i = 0; i < ROLL.length * CHROMAS.length - left; i++) expect((await buyChampion(sql, id, `collect-${String(i).padStart(4, "0")}`, T0 + i, { rng, roll: ROLL })).ok).toBe(true);
+}
+
+describe("buying a random champion", () => {
+  it("its price off and the champion in, in one op keyed by the tap; SHOP_FREE doesn't make it free", async () => {
+    expect(SHOP_FREE).toBe(true);
+    const { sql, db, id } = await player(price + 10);
+    const got = await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
+    expect(got).toMatchObject({ ok: true, bought: { champion: "ninja", chroma: "red" }, shop: { coins: 10, champions: { owned: [{ champion: "ninja", chroma: "red" }], on: null } } });
+    const legs = opsOf(db);
+    expect(legs.map((l) => [l.asset_kind, l.asset_id, l.delta])).toEqual([
+      ["champion", "ninja:red", 1],
+      ["coins", "", -price],
+    ]);
+    expect(legs[0]!.op_id).toMatch(/^champion:[0-9a-f]+:tap-00000001$/);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("nothing is on sale until a champion is in SHOP.champions.roll", async () => {
+    const { sql, db, id } = await player(price);
+    if (!SHOP.champions.roll.length) expect(await buyChampion(sql, id, tap(1), T0)).toEqual({ ok: false, message: CHAMPION_LINES.soon });
+    expect(await buyChampion(sql, id, tap(2), T0, { roll: [] })).toEqual({ ok: false, message: CHAMPION_LINES.soon });
+    expect(opsOf(db)).toEqual([]);
+  });
+
+  it("a retry answers the first buy, with another roll ready and no coins left; two attempts of one tap at once charge once", async () => {
+    const { sql, db, id } = await player(price * 2);
+    expect((await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL })).ok).toBe(true);
+    const both = await Promise.all([buyChampion(sql, id, tap(2), T0, { rng: () => 0.3, roll: ROLL }), buyChampion(sql, id, tap(2), T0, { rng: () => 0.9, roll: ROLL })]);
+    expect(both.every((r) => r.ok)).toBe(true);
+    expect(both[0]!.ok && both[0]!.bought).toEqual(both[1]!.ok && both[1]!.bought);
+    expect((await shopState(sql, id)).coins).toBe(0);
+    expect(await buyChampion(sql, id, tap(1), T0 + 9, { rng: () => 0.9, roll: ROLL })).toMatchObject({ ok: true, bought: { champion: "ninja", chroma: "red" } });
+    expect(rowsOf(db, id)).toHaveLength(2);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("two buys at once that roll the same: one lands it and the other rolls again, each charged once", async () => {
+    const { sql, db, id } = await player(price * 2);
+    let other = false;
+    const racing: Sql = {
+      ...sql,
+      async batch(statements) {
+        if (!other) {
+          other = true;
+          expect(await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL })).toMatchObject({ ok: true, bought: { champion: "ninja", chroma: "red" } });
+        }
+        return sql.batch(statements);
+      },
+    };
+    const got = await buyChampion(racing, id, tap(2), T0, { rng: () => 0, roll: ROLL });
+    expect(got.ok && championAsset(got.bought)).toBe("ninja:yellow");
+    expect(rowsOf(db, id).sort()).toEqual(["ninja:red", "ninja:yellow"]);
+    expect((await shopState(sql, id)).coins).toBe(0);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("two buys at once with coins for one: one goes through, and the coins never go below zero", async () => {
+    const { sql, db, id } = await player(price);
+    const both = await Promise.all([buyChampion(sql, id, tap(1), T0, { rng: () => 0.1, roll: ROLL }), buyChampion(sql, id, tap(2), T0, { rng: () => 0.8, roll: ROLL })]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(both.find((r) => !r.ok)).toEqual({ ok: false, short: true, message: `You need ${price} coins. You have 0.` });
+    expect(rowsOf(db, id)).toHaveLength(1);
+    expect((await shopState(sql, id)).coins).toBe(0);
+  });
+
+  it("every champion in every color, each once; the last one left; then refused, uncharged", async () => {
+    const all = ROLL.length * CHROMAS.length;
+    const { sql, db, id } = await player(price * (all + 2));
+    await collect(sql, id, 1);
+    // Two taps at once for the last one: one gets it, the other hears there's none left.
+    const both = await Promise.all([buyChampion(sql, id, tap(1), T0 + 99, { roll: ROLL }), buyChampion(sql, id, tap(2), T0 + 99, { roll: ROLL })]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(both.find((r) => !r.ok)).toEqual({ ok: false, message: CHAMPION_LINES.all });
+    expect(new Set(rowsOf(db, id)).size).toBe(all);
+    expect(await buyChampion(sql, id, tap(3), T0 + 100, { roll: ROLL })).toEqual({ ok: false, message: CHAMPION_LINES.all });
+    expect((await shopState(sql, id)).coins).toBe(price * 2);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("short of coins, no request id, or a write that fails: nothing charged and nothing given", async () => {
+    const { sql, db, id } = await player(price - 1);
+    expect(await buyChampion(sql, id, tap(1), T0, { roll: ROLL })).toEqual({ ok: false, short: true, message: `You need ${price} coins. You have ${price - 1}.` });
+    await grantReward(sql, id, 1, 0, undefined, T0);
+    expect(await buyChampion(sql, id, null, T0, { roll: ROLL })).toEqual({ ok: false, message: SPEND_RETRY });
+    await expect(buyChampion({ ...sql, batch: async () => Promise.reject(new Error("D1 is down")) }, id, tap(1), T0, { roll: ROLL })).rejects.toThrow("D1 is down");
+    expect(rowsOf(db, id)).toEqual([]);
+    expect((await shopState(sql, id)).coins).toBe(price);
+  });
+
+  it("can't be returned for its coins", async () => {
+    const { sql, db, id } = await player(price);
+    await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
+    for (const name of ["ninja:red", "ninja", "champion"]) expect(await returnItem(sql, id, name, T0 + 1)).toMatchObject({ ok: false });
+    expect(rowsOf(db, id)).toEqual(["ninja:red"]);
+    expect((await shopState(sql, id)).coins).toBe(0);
+  });
+});
+
+describe("wearing a champion", () => {
+  it("one you own, in a color you own or his own look, primary or secondary; back to the God King", async () => {
+    const { sql, id } = await player(price);
+    await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
+    const wear = async (champion: unknown, chroma?: unknown, second?: unknown) => {
+      const r = await wearChampion(sql, id, { champion, chroma, second });
+      return r.ok ? r.shop.champions!.on : r.message;
+    };
+    expect(await wear("ninja", "red")).toEqual({ champion: "ninja", chroma: "red", second: false });
+    expect(await wear("ninja", "red", true)).toEqual({ champion: "ninja", chroma: "red", second: true });
+    expect(await wear("ninja", null)).toEqual({ champion: "ninja", chroma: null, second: false });
+    for (const [champion, chroma] of [["ninja", "opal"], ["storm-wizard", "red"], ["storm-wizard", null], ["ninja", "gold"], ["god-king", null], [7, null], [undefined, null], ["ninja", 3]] as const)
+      expect(await wear(champion, chroma)).toBe(CHAMPION_LINES.notYours);
+    // (Refused: what was on stays on.)
+    expect((await shopState(sql, id)).champions!.on).toEqual({ champion: "ninja", chroma: null, second: false });
+    expect(await wear(null)).toBeNull();
+  });
+
+  it("a wear that lands after its account is deleted writes nothing; two at once leave one whole choice", async () => {
+    const { sql, db, id, user } = await player(price * 2);
+    await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
+    await buyChampion(sql, id, tap(2), T0, { rng: () => 0.9999, roll: ROLL });
+    expect(rowsOf(db, id)).toEqual(["ninja:red", "storm-wizard:inferno"]);
+    await Promise.all([wearChampion(sql, id, { champion: "ninja", chroma: "red", second: true }), wearChampion(sql, id, { champion: "storm-wizard", chroma: "inferno" })]);
+    expect([
+      { champion: "ninja", chroma: "red", second: true },
+      { champion: "storm-wizard", chroma: "inferno", second: false },
+    ]).toContainEqual((await shopState(sql, id)).champions!.on);
+    const me = (await ledgerAccount(sql, id))!;
+    await deleteAccount(sql, user, T0 + 5);
+    expect(await wearChampion(sql, id, { champion: "ninja", chroma: "red" })).toEqual({ ok: false, message: CHAMPION_LINES.notYours });
+    for (const t of ["champions", "champion_on"]) expect(db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    // Closed in the ledger, each to zero.
+    expect(db.prepare("SELECT asset_id, SUM(delta) AS n FROM ledger WHERE account = ? AND asset_kind = 'champion' GROUP BY asset_id ORDER BY asset_id").all(me.account)).toEqual([
+      { asset_id: "ninja:red", n: 0 },
+      { asset_id: "storm-wizard:inferno", n: 0 },
+    ]);
+  });
+
+  it("the download has the champions and the one worn", async () => {
+    const { sql, id, user } = await player(price);
+    await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
+    await wearChampion(sql, id, { champion: "ninja", chroma: "red", second: true });
+    expect((await accountDownload(sql, user, T0)) as unknown as Record<string, unknown>).toMatchObject({ champions: { champions: [{ champion: "ninja", chroma: "red" }], wearing: { champion: "ninja", chroma: "red", secondary: 1 } } });
+  });
+});
+
+describe("the routes", () => {
+  it("buy and wear; short is a 402; refused in Belgium; the app can't name its own roll outside a test server; the shop resting", async () => {
+    const { d1, token } = await player(price);
+    const origin = "http://localhost";
+    const call = async (path: string, body: object, env: object = {}, country?: string) => {
+      const req = new Request(origin + path, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify(body) });
+      if (country) Object.assign(req, { cf: { country } });
+      const res = (await handleAccountApi(req, { DB: d1, ...env } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    const buy = { request: tap(1), roll: ["ninja"] };
+    expect(await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" }, "BE")).toEqual({ status: 403, body: { message: CHAMPION_LINES.noBuying } });
+    expect((await call("/api/shop/champion", buy, { TEST_SWITCHES: "1", PAUSE_SHOP: "1" })).status).toBe(503);
+    if (!SHOP.champions.roll.length) expect(await call("/api/shop/champion", buy)).toEqual({ status: 400, body: { message: CHAMPION_LINES.soon } });
+    const got = await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" });
+    expect(got).toMatchObject({ status: 200, body: { bought: { champion: "ninja" }, shop: { coins: 0 } } });
+    const { chroma } = got.body.bought as { chroma: string };
+    expect(await call("/api/shop/champion", { ...buy, request: tap(2) }, { TEST_SWITCHES: "1" })).toEqual({ status: 402, body: { message: `You need ${price} coins. You have 0.` } });
+    // (Wearing still works while the shop rests.)
+    expect(await call("/api/shop/champion-on", { champion: "ninja", chroma, second: true }, { PAUSE_SHOP: "1" })).toMatchObject({ status: 200, body: { champions: { on: { champion: "ninja", chroma, second: true } } } });
+    expect(await call("/api/shop/champion-on", { champion: "storm-wizard", chroma })).toEqual({ status: 400, body: { message: CHAMPION_LINES.notYours } });
+  });
+});

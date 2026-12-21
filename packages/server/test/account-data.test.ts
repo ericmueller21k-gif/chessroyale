@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CRATES, GLOBAL_CHAT, SHOP_ITEMS, floorTickets } from "@chessroyale/core";
+import { CRATES, GLOBAL_CHAT, SHOP_ITEMS, championPrice, floorTickets } from "@chessroyale/core";
 import {
   DELETED_ID,
   buyItem,
@@ -30,6 +30,7 @@ import { decideChat } from "../src/chat-mod.ts";
 import { GlobalChat } from "../src/global-chat.ts";
 import { LiveBoard } from "../src/live.ts";
 import { equipLocker, openCrate } from "../src/locker.ts";
+import { buyChampion, wearChampion } from "../src/champions.ts";
 import { countBossBattle, grantTestItems, startSoloBattle } from "../src/boss-tokens.ts";
 import { finishTowerFloor, newTowerRun, seenFarewell, startTowerFloor } from "../src/tower.ts";
 import { saveDungeonRun } from "../src/dungeon.ts";
@@ -94,6 +95,10 @@ async function world() {
   // (An item of Bo's, which stays his.)
   await openCrate(sql, bo.user.id, CRATES[0]!.id, {}, T0 + 4);
   await equipLocker(sql, a.id, "head", null);
+  // A champion bought and worn (Dec 21).
+  await grantReward(sql, a.id, championPrice(), 0);
+  expect((await buyChampion(sql, a.id, "req-champion-1", T0 + 4, { roll: ["ninja"], rng: () => 0 })).ok).toBe(true);
+  expect((await wearChampion(sql, a.id, { champion: "ninja", chroma: "red" })).ok).toBe(true);
   // Boss tokens: a crate key and tokens (an admin's grant), a token a battle dropped, and a solo battle she has open.
   await grantTestItems(sql, a.id, { keys: 1, boss: "tiger", tokens: 2 });
   await countBossBattle(sql, a.id, T0 + 4, { battle: "ABCDE", rng: () => 0 });
@@ -160,6 +165,8 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   boss_unlocks: "user_id boss at",
   boss_token_drops: "id user_id boss at battle",
   boss_tokens: "user_id boss n",
+  champion_on: "user_id champion chroma secondary",
+  champions: "user_id champion chroma got_at",
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
   claus_crate_holds: "user_id match_id held_at why status decided_at decided_by",
