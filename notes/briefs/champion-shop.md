@@ -1,6 +1,6 @@
 # Brief: buying a random champion in a random color (Dec 21)
 
-Fresh helper, after champion-tab has merged. Opus, effort high. Full lane (`full-e2e`, an independent review, a delta review): coins, stored
+Fresh helper, after champion-tab and champion-reveal have merged. Opus, effort high. Full lane (`full-e2e`, an independent review, a delta review): coins, stored
 data and odds. New branch: `git fetch origin main && git checkout -B claude/champion-shop origin/main`. Read
 `notes/briefs/rules-common.md`, docs/areas/shop.md, accounts.md, payments.md, god-king.md, the board keeper's boards (`buyItem`,
 `SHOP.boards`), crates' rolls (server `openCrate`) and #1597's `wearCopy`.
@@ -36,9 +36,8 @@ The director's calls:
   gets "Use" and his owned colors; the locker gets a Champions tab with the same choice. Only you see him, as now. Guests: the God King only.
 - The tester's picker stays for testers and wins on that device.
 
-Do: core (price, roll, odds lines), server (buy, roll, state, wear, migration), the tab's button switched on, the reveal ("It shows you
-which": the champion in his color doing his entrance, his name, the color's name and its chance), Handbook. **Mockup first** (the reveal, the
-owned preview, the locker) to `stills/champion-shop`; report and carry on. Then every key size, each cell checked.
+Do: core (price, roll, odds lines), server (buy, roll, state, wear, migration), the tab's button switched on, the reveal played on
+each buy (champion-reveal's: the big pawn lifted off him; after it, "Use" and Done), Handbook. **Mockup first** (the owned preview, the locker) to `stills/champion-shop`; report and carry on. Then every key size, each cell checked.
 
 Tests: the roll against the weights, never one you have, all owned, the last one left, one charge under races, no return, the wear race, e2e
 buy and wear. Hand off as rules-common says; PR body to notes/pr-body-champion-shop.md; report to the director

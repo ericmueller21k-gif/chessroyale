@@ -1880,7 +1880,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - ERIC (voice): move the 4 presents, yes; Holly NOT to 900; a second extra life, yes if small -> dungeon-easier.md. Champions: no picking, one button,
   random champion (even) in a random color (crate odds), rerolls what you have; a Champions tab with all on display, preview, "Show odds",
   "Loading champions" -> champion-tab.md, champion-shop.md (rewritten; replaces "pick one, bought once").
-- QUEUE, two Opus at once: slot 1 chromas -> champion-tab -> champion-shop. Slot 2 (after the #1602 reviewer) Baboon -> dungeon-easier -> Goose.
+- QUEUE, two Opus at once: slot 1 chromas -> champion-tab -> champion-shop. Slot 2 (after the #1602 reviewer) Baboon -> dungeon-easier ->
+  champion-reveal (ERIC: the big hollow pawn lifted off like a serving dish's lid) -> Goose. champion-shop needs the tab and the reveal.
 - Still open with Eric: the Ninja's sounds; fresh Squads/50v50 play-throughs (he didn't answer; my plan: after the champions).
   Later idea: the Storm Wizard still uses the God King's name, lines and sounds in battle; give him his own before he's sold.
 
