@@ -10,10 +10,10 @@ stands in the God King's place, goes wild, and speaks only gibberish. Only teste
 baboon sounds, and his name on every label. A chroma colors his fur, its trim color his mane, and his face stays red and blue.
 **Shared code:** `ninja-sounds.ts` exports its building blocks so his sounds can use them; the Ninja's own calculation is the same.
 
-**Where he appears** (`stills/champion-baboon`, `stills/sheet-*.png`, every key size): `battle`, `strike`, `last-stand-banner`,
-`last-stand-blows`, `last-stand-fallen`, `santa`, `two-boards`, `hidden-boss-phase-2`, `settings`. The same branch has a GIF of each
-animation, the chroma sheet, the sounds and the lines. No sheet yet: the tower floor. None planned: online raids, parties, the Crowd's
-boss final.
+**Where he appears** (`stills/champion-baboon`, `stills/sheet-*.png`, every key size, each cell checked by eye): `battle`, `strike`,
+`last-stand-banner`, `last-stand-blows`, `last-stand-fallen`, `two-boards`. The same branch has a GIF of each animation, the chroma
+sheet, the sounds and the lines. Still to come: Santa, the hidden boss's phase 2, the tower floor and Settings. None planned: online
+raids, parties, the Crowd's boss final.
 
 **Known gap:** two lines in his bubble are still English, because every champion shares them: the tip for a boss's power
 (`power-tips.ts`) and the Freeze item's line (`dice-lines.ts`).
