@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:36Z Dec 22
+- **#1613 (town items move) at 37440296: frame rate measured, no drop** (+0.15 ms of ours on 7.3, 11 runs each); sheet checked. Merge on green with 0 flaky.
+- Small-fix list: `@perf` "other scripts under 2 ms a frame" fails now and then on main too, locally (2 of 11 runs): find out what that script is.
+
 ## 01:32Z Dec 22
 - **#1605 (champion-shop) at c41a843d:** locker sheets checked, right at 8 sizes; its independent review started (session "Review: buying and owning champions"); a short second pass
   after the preview patch (notes/champion-shop-preview.patch) and the buy button, which wait for #1606. Layout watch has it as its third new thing.
