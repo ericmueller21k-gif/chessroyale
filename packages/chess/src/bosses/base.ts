@@ -389,6 +389,11 @@ export interface BossRules {
   /** Beaten: the board holds this long for its fall before the result screen, solo and online (the Hidden Boss's collapse). */
   fallMs?: number;
   /**
+   * The battle lost on time against him: the board holds this long for his scene before the result screen, solo and online (the
+   * Abominable Snowman's blizzard: your pieces frozen and shattered when his clock runs out; SNOWMAN_BEATS.timeUp).
+   */
+  timeUpMs?: number;
+  /**
    * Its own meter instead of the rage meter (Wrangler's: his moves fill it, nothing else): how full (0-1) as crowd turn
    * `turn` is picked, or null (none shown). The King's strike adds nothing to it.
    */
@@ -480,6 +485,13 @@ export interface BossRules {
    * boss reads its state alone. Without it, such a boss answers as if its power touched the turn (its toys up: a power turn).
    */
   powerTurn?(boss: BossState, fen?: string): boolean;
+  /**
+   * Its powers only hold some of the crowd's pieces for a turn (the board and the judge's numbers are plain chess's): such a power
+   * turn counts for fair play after all when every legal move was scored, the best of them all is a move the crowd may play, and it
+   * may play more than one (the runner's heldTurnCounts). Then the turn is plain chess with some worse moves held, judged as the
+   * player faced it. The Abominable Snowman's (the review of #1587, S1: on his 3-minute clock, a third of your turns are frozen).
+   */
+  heldOnly?: true;
   /**
    * Something of its powers is on the board now that powerTurn, bossStops and crowdFilter don't show (Hollow's dark, the
    * Roman candle's shadows, the carrots): the God King's Last Stand sits out (boardAltered in boss-powers.ts).

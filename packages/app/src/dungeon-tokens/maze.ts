@@ -2,7 +2,7 @@
  * The Holiday Dungeon's maze (Eric, Dec 18: "rebuild the map with more obstacles and more dead ends ... it's a maze, the wrong direction
  * can fuck you over"). One file: change a row to change the maze. North is the top row. The legend (rules.ts `MazeData`): `#` woods,
  * `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden present, `n` `x` `r` `q` a knight, bishop, rook
- * or queen to pick up, `w` Santa's workshop, a capital letter a minion (`C` Santa, the boss). The six pieces to pick up (Dec 19) stand on side paths and near
+ * or queen to pick up, `w` Santa's workshop, `=` the Abominable Snowman's wall of ice, a capital letter a minion (`C` Santa, the boss). The six pieces to pick up (Dec 19) stand on side paths and near
  * dead ends.
  *
  * The last stretch (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa was
@@ -18,7 +18,11 @@
  * dungeon-tokens.test.ts). The pair (Eric, Dec 17 and Dec 20: "a pair of guys that appear and you play 2"), Cocoa and Nutmeg, stand side by
  * side in the corridor north of Sprout, out of Holly's sight; either one seeing you stops you, and their fight is a two-board match at
  * Maia 900 each (Eric's Dec 17 table: "two minions, 900 each"). The golden present
- * sits in the west pocket behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this boss always run 1800 or higher"). Each
+ * sits at the end of a dead end north of the corridor past Tinsel, behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this
+ * boss always run 1800 or higher"), and he waits behind a wall of ice (`=`, Eric, Dec 19) at its mouth, off the way to Santa: breaking it
+ * spends 5 boss tokens from your account, picked at random, once (docs/areas/snowman-quest.md). The dead end looks north, as the camera does, so
+ * the wall stands in front of him and he behind it (Dec 21: in the west pocket, south of the corridor, he stood in front of it). He sees
+ * one tile, the wall's, so once it's down he never watches the corridor; breaking it starts his fight where you stand. Each
  * minion's `sheet` is its kind's roster id: its art in the maze and the boss its fight is played against (state.ts `bossOf`).
  */
 import { SANTA_ARRIVAL, SANTA_ARRIVAL_NOTES } from "../dungeon/holiday/santa-lines.ts";
@@ -28,6 +32,7 @@ export const HOLIDAY_MAZE: MazeData = {
   id: "holiday",
   music: "dungeon-holiday",
   last: { after: "holly", rows: 17 },
+  wall: { guard: "abominable-snowman" },
   rows: [
     "#####################",
     "################www##",
@@ -52,9 +57,9 @@ export const HOLIDAY_MAZE: MazeData = {
     "#########.........###",
     "#########...iii...###",
     "#################H###",
-    "#######p#####p###.###",
-    "#######.#####.###.###",
-    "#######n#####x###KM##",
+    "#######g#####p###.###",
+    "#######A#####.###.###",
+    "#######=#####x###KM##",
     "###........f....P..##",
     "###..b.............##",
     "###T#################",
@@ -65,10 +70,10 @@ export const HOLIDAY_MAZE: MazeData = {
     "###...f....iiiii..###",
     "#.......f.........###",
     "#.###############J###",
-    "#A###############.p##",
+    "#n###############.p##",
     "#.#p#############..##",
     "#.#.#############..##",
-    "#g#x#############..##",
+    "#p#x#############..##",
     "###.........b.n....##",
     "###......b.........##",
     "#####.####.###.######",
@@ -86,6 +91,6 @@ export const HOLIDAY_MAZE: MazeData = {
     M: { id: "nutmeg", name: "Nutmeg", facing: "S", sight: 2, across: [0], maia: 900, sheet: "little-reindeer", pair: "cocoa" },
     H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1200, sheet: "gingerbread-man", gives: { pawn: 25 } },
     C: { id: "santa", name: "Santa Claus", facing: "S", sight: 2, across: [0], maia: 1800, sheet: "santa", theme: "santa", boss: true, intro: SANTA_ARRIVAL, notes: SANTA_ARRIVAL_NOTES },
-    A: { id: "abominable-snowman", name: "The Abominable Snowman", facing: "N", sight: 2, across: [0], maia: 1800, sheet: "abominable-snowman", side: true },
+    A: { id: "abominable-snowman", name: "The Abominable Snowman", facing: "S", sight: 1, across: [0], maia: 1800, sheet: "abominable-snowman", side: true },
   },
 };

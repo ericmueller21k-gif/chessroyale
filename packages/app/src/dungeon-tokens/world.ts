@@ -14,6 +14,7 @@ import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
 import type { YouFigure } from "../town/you-figure.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
+import { ABOMINABLE_SNOWMAN_SHEET } from "../dungeon/holiday/abominable-snowman-sheet.ts";
 import { SANTA_MAZE_SHEET, SANTA_SWIRL_SHEET } from "../dungeon/holiday/santa-maze-sheet.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
 import { Kind, bossIn, isGoal, kindAt, walkable, type PickupPiece, type Place, type Tile } from "./rules.ts";
@@ -85,14 +86,21 @@ export const bakedSheet = (b: Baked, url: string, right: boolean): MinionSheet =
 });
 /** The elf's sheet (town/sidekicks/elf.png, town/sidekick-sheets.ts `elf`): a minion's whose kind has no sheet of its own here. */
 const ELF: MinionSheet = { url: new URL("../town/sidekicks/elf.png", import.meta.url).href, w: 36, h: 44, foot: [17, 41], top: 10, cols: 12, rows: 4, idle: Array<number>(12).fill(170), walk: Array<number>(6).fill(110), spot: null, idleMs: 12 * 170, walkMs: 6 * 110, right: false };
+/** A figure's height from its earmuffs or hat to its feet, in its sheet's pixels: the Abominable Snowman's against a minion's. */
+const tallOf = (b: Pick<Baked, "foot" | "top">) => b.foot[1] - b.top;
 /**
- * Each minion's own sheet by its `sheet` name, its kind's roster id (rules.ts `MinionDef.sheet`). A name not here plays the elf's (the
- * Abominable Snowman's waits for his own work: `bakedSheet(ABOMINABLE_SNOWMAN_SHEET, …)` goes here).
+ * Each minion's own sheet by its `sheet` name, its kind's roster id (rules.ts `MinionDef.sheet`). A name not here plays the elf's. The
+ * Abominable Snowman's (Dec 21: his baked sheet, #1504) stands his own height against the minions (`tall`: his pixels to theirs, about
+ * half again), as his art is drawn.
  */
 export const MINION_SHEETS: Readonly<Record<string, MinionSheet>> = {
   "gingerbread-man": bakedSheet(GINGERBREAD_MAN_SHEET, new URL("../dungeon/holiday/minions/gingerbread-man.png", import.meta.url).href, false),
   "little-snowman": bakedSheet(LITTLE_SNOWMAN_SHEET, new URL("../dungeon/holiday/minions/little-snowman.png", import.meta.url).href, true),
   "little-reindeer": bakedSheet(LITTLE_REINDEER_SHEET, new URL("../dungeon/holiday/minions/little-reindeer.png", import.meta.url).href, true),
+  "abominable-snowman": {
+    ...bakedSheet(ABOMINABLE_SNOWMAN_SHEET, new URL("../dungeon/holiday/abominable-snowman.png", import.meta.url).href, true),
+    tall: tallOf(ABOMINABLE_SNOWMAN_SHEET) / tallOf(LITTLE_SNOWMAN_SHEET),
+  },
 };
 /**
  * The dungeon's boss's sheet by its `sheet` name (rules.ts `MinionDef.boss`): Santa's (dungeon/holiday/santa-maze-sheet.ts, baked by
@@ -381,6 +389,8 @@ export interface Scene {
   presents: readonly { show: boolean }[];
   /** One slot a piece to pick up, in the maze's order (`show` false: picked up). */
   pickups: readonly { show: boolean }[];
+  /** The wall of ice (`Place.wall`): drawn while it stands (`show`), on its tile, as a figure, so a broken one goes. */
+  wall: { show: boolean };
 }
 
 /**
@@ -682,6 +692,24 @@ export class TokenWorld {
       f.v1 = (pic.y + pic.h) / ART_H;
       e.figure(f);
     });
+    // The wall of ice while it stands (from the art's page, as a figure).
+    const wl = this.place.wall;
+    if (wl && sc.wall.show) {
+      const pic = ART.iceWall;
+      f.x = wl.c + OX;
+      f.y = wl.r + OY;
+      f.z = 0;
+      f.w = pic.w / ART_PX;
+      f.h = pic.h / ART_PX;
+      f.ax = 0.5;
+      f.ay = 1 - 0.5 / pic.h;
+      f.img = this.art;
+      f.u0 = pic.x / ART_W;
+      f.u1 = (pic.x + pic.w) / ART_W;
+      f.v0 = pic.y / ART_H;
+      f.v1 = (pic.y + pic.h) / ART_H;
+      e.figure(f);
+    }
     // The pieces to pick up, each turning slowly: squashed by the cosine of its turn, its darker side shown edge-on.
     this.place.pickups.forEach((k, i) => {
       if (!sc.pickups[i]?.show) return;

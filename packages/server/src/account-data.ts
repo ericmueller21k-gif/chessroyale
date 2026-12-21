@@ -244,6 +244,18 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => [stmt("DELETE FROM claus_crate_holds WHERE user_id = ?", u.id), stmt("DELETE FROM santa_matches WHERE user_id = ?", u.id)],
   },
   {
+    // The Abominable Snowman's side quest (snowman-quest.ts, Dec 21), as Santa's: a win whose golden present waits for a person's look, or
+    // waited, and the matches against him started in the last day (snowman-schema.ts). His wall broken, and the present once granted,
+    // are in the ledger and their items.
+    name: "snowmanQuest",
+    tables: ["snowman_prize_holds", "snowman_matches"],
+    export: async (sql, u) => ({
+      goldenPresentHold: await sql.first("SELECT match_id, held_at, status, decided_at FROM snowman_prize_holds WHERE user_id = ?", u.id),
+      snowmanMatches: await all(sql, "SELECT lobby, at AS started_at, over_at FROM snowman_matches WHERE user_id = ? ORDER BY at", u.id),
+    }),
+    erase: (u) => [stmt("DELETE FROM snowman_prize_holds WHERE user_id = ?", u.id), stmt("DELETE FROM snowman_matches WHERE user_id = ?", u.id)],
+  },
+  {
     // The Weekly Cup (events.ts, Dec 3): each event the player signed up for (the name they played under, when they signed up and checked
     // in, paused, withdrew, disqualified, their place), each game they played in one (the round, board, their color, the opponent's name,
     // the result), each prize (place, coins, the chest, paid or not) and their secret chest (when won and opened, the ride it gave: in their

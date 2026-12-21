@@ -278,6 +278,12 @@ export interface NetBoss {
   kills: { id: string; atMove: number }[];
   /** The move number the battle started from (a position from the game just played). */
   startMove: number;
+  /**
+   * The battle's one clock (Settings.bossMatchClockSeconds: the Abominable Snowman's match, Dec 21): when it runs out, in the sender's
+   * clock (the server's online: the app reads it in its own), once it has started. It runs through both sides' turns and never stops.
+   * Missing: no such clock, or not started yet.
+   */
+  clockEndsAt?: number;
   /** The King, the crowd's champion: charges left, the crowd moves he played, and after which he struck the boss. */
   kingCharges: number;
   kingMoves: number[];
@@ -1069,6 +1075,11 @@ export type ServerMessage = { now: number } & (
       boss?: NetBoss;
       /** Scored by two judges (and the engine server where they disagreed): no cross-check needed. */
       judged?: true;
+      /**
+       * A battle that flows as solo's Boss alone (the Abominable Snowman's one seat on his one clock, which never stops): your move is
+       * already on your board, so no reveal shows (`until` is now) and his reply comes next. Never with the God King's move or Last Stand.
+       */
+      flow?: true;
       /** For the cross-check: the group's evaluation as the host computed it. */
       expectedAfter: Record<string, number>;
       bestExpected: number | null;
@@ -1117,6 +1128,11 @@ export type ServerMessage = { now: number } & (
       thinking?: boolean;
       intro?: boolean;
       fall?: boolean;
+      /**
+       * Lost on time against a boss with a scene for it (BossRules.timeUpMs: the Abominable Snowman's blizzard, Dec 21): it plays on the
+       * board until `until`, then the results come (an older app shows the board meanwhile).
+       */
+      timeUp?: boolean;
       rush?: NetRush;
       /** Chandy's Dodge on the server's clock (the crowd's turn waits for it): see NetDodge. */
       dodge?: NetDodge;

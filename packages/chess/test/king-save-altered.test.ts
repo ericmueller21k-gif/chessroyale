@@ -230,6 +230,12 @@ const AUDIT: Record<string, { on: Record<string, Patch>; off: Patch; fen?: strin
     off: () => ({ santa: { naughty: null, nice: "e5" } }),
     fen: "6k1/5ppp/8/4p3/3P4/8/5PPP/6K1 w - - 0 1",
   },
+  // (The Abominable Snowman's freezes, Dec 21: a piece of yours frozen this turn, by his Snowball or his Avalanche, is a turn it limits,
+  // so the save sits it out. Nothing frozen: plain chess.)
+  "abominable-snowman": {
+    on: { "a piece of yours frozen": (f) => ({ snowman: { held: { turn: 1, squares: [crowdPiece(f)] } } }) },
+    off: () => ({ snowman: { held: null } }),
+  },
 };
 
 describe("the God King's Last Stand on a board a boss has changed: every boss", () => {

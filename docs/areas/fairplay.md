@@ -153,7 +153,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **Recording.** During a match the lobby records each human pick's signals (`noteFair`, the `fair` record). Turns a
   boss power touches (`powerTurn`) don't count (Big Boy's toy blocks only on a turn they take one of the crowd's legal moves
   away, Eric's (b), Nov 18: his tower stands nearly every turn, so before that his battles gave no signal turns;
-  [docs/decisions/2026-11-18-bigboy-powerturn.md](../decisions/2026-11-18-bigboy-powerturn.md)), nor a crowd move a power crossed out after it was played (Folio's
+  [docs/decisions/2026-11-18-bigboy-powerturn.md](../decisions/2026-11-18-bigboy-powerturn.md); the Abominable Snowman's frozen turns
+  only when his freeze held the engine's best move of every legal move or left one move, `BossRules.heldOnly`, the runner's
+  `heldTurnCounts`: on his 3-minute clock a third of your turns are frozen, Dec 21,
+  [docs/decisions/2026-12-21-snowman-clock.md](../decisions/2026-12-21-snowman-clock.md)), nor a crowd move a power crossed out after it was played (Folio's
   Revision: the runner asks `BossRules.crossedOut` after the move and marks that round `power` in its report;
   [docs/decisions/2026-10-27-folio-rules.md](../decisions/2026-10-27-folio-rules.md)). Where a boss's judge changes the numbers (Chub & Chirp's carrot race),
   a turn counts only when the engine's best move is also the race's best move, and is then recorded with the engine's

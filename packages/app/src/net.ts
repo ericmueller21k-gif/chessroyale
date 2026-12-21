@@ -92,7 +92,7 @@ import { moveRecordFrom, type GroupReveal } from "./game.ts";
 import { MatchChat } from "./chat.ts";
 import { isAdmin, maiaAllowed } from "./boss-brain.ts";
 import { fastTablet, thisTablet } from "./device-class.ts";
-import { kingSay, resetKingSpeech } from "./godKing.ts";
+import { crowdMoveCues, kingSay, resetKingSpeech } from "./godKing.ts";
 import { resetBeats } from "./components/boss-figure.ts";
 import { noteRejoin } from "./characters/moo-state.ts";
 import { resetBattleBanners } from "./battle-banners.ts";
@@ -701,6 +701,8 @@ export class NetMatch implements GameView {
     // (Dash's pop-off's hold's start, the same: DashView popOff.since.)
     const pop = next.powers?.dash?.popOff;
     if (pop?.since !== undefined) next = { ...next, powers: { ...next.powers!, dash: { ...next.powers!.dash!, popOff: { ...pop, since: this.local(pop.since) } } } };
+    // (The battle's one clock's end (the Abominable Snowman's), the same: NetBoss.clockEndsAt.)
+    if (next.clockEndsAt !== undefined) next = { ...next, clockEndsAt: this.local(next.clockEndsAt) };
     return (this.boss = { ...next, board: this.toView(next.board) });
   }
 
@@ -974,7 +976,7 @@ export class NetMatch implements GameView {
           bossVoice.reset();
           this.phase2Boards = m.phase2Boards ?? [];
         }
-        return this.setPhase({ kind: "boss", boss, until: m.until ? this.local(m.until) : 0, thinking: m.thinking, intro: m.intro, ...(m.fall ? { fall: true } : {}), ...(m.fall && m.toPhase2 ? { toPhase2: true } : {}), ...(this.rush ? { rush: { ...this.rush, places: { ...this.rush.places }, moved: { ...this.rush.moved } } } : {}), ...(this.dodge ? { dodge: { ...this.dodge, votes: { ...this.dodge.votes } } } : {}), ...(this.stack ? { stack: { ...this.stack, taps: [...this.stack.taps] } } : {}) });
+        return this.setPhase({ kind: "boss", boss, until: m.until ? this.local(m.until) : 0, thinking: m.thinking, intro: m.intro, ...(m.fall ? { fall: true } : {}), ...(m.timeUp ? { timeUp: true } : {}), ...(m.fall && m.toPhase2 ? { toPhase2: true } : {}), ...(this.rush ? { rush: { ...this.rush, places: { ...this.rush.places }, moved: { ...this.rush.moved } } } : {}), ...(this.dodge ? { dodge: { ...this.dodge, votes: { ...this.dodge.votes } } } : {}), ...(this.stack ? { stack: { ...this.stack, taps: [...this.stack.taps] } } : {}) });
       case "dodgeVotes":
         // Dodge: the round's counts moved (anyone's vote).
         if (!this.dodge || this.dodge.key !== m.key || this.dodge.round !== m.round || this.phase.kind !== "boss" || !this.boss) return;
@@ -1114,6 +1116,14 @@ export class NetMatch implements GameView {
     };
     const record = moveRecordFrom(m.stage, m.roundsPlayed - 1, mine, (id) => id === this.myId);
     if (record) this.moves.push(record);
+    if (m.flow) {
+      // (A battle that flows as solo's alone, the Abominable Snowman's one seat on his one clock: your move is already on your board, so
+      // no reveal screen; the God King's word on it, as solo's alone says it, and his reply comes next.)
+      const played = mine.result.playedMove;
+      for (const c of crowdMoveCues(mine.fenBefore, played, mine.result.players.find((p) => p.move === played)?.loss ?? null)) if (kingSay(c.cue, c.key)) break;
+      this.emit();
+      return void this.crossCheck(m);
+    }
     this.setPhase({ kind: "reveal", until: this.local(m.until), board: this.toView(this.currentBoard), mine });
     void this.crossCheck(m);
   }

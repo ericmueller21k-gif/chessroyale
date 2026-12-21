@@ -870,6 +870,43 @@ export class MatchRunner {
   }
 
   /**
+   * The battle's one clock (Settings.bossMatchClockSeconds; Eric, Dec 21, the Abominable Snowman: "You have to beat the snowman in 3
+   * minutes, it's a timer that never stops running, there are no turn timers"): started at `now` (the host's clock: the server's online,
+   * the device's alone) as the battle's first turn begins, once; kept in the boss's state (`clockEndsAt`), so a rejoin or a restored lobby
+   * carries it on. It runs through both sides' turns and never stops. The bank is only its mirror: syncMatchClock sets it to what's left,
+   * so the bank's own rules (a turn's deadline, bossOutOfTime, the battle lost on time) are the clock's. Returns when it runs out (null:
+   * no such clock here).
+   */
+  startMatchClock(now: number): number | null {
+    const b = this.state.boss;
+    const s = this.settings.bossMatchClockSeconds;
+    if (!b || !s || b.result) return b?.clockEndsAt ?? null;
+    if (b.clockEndsAt === undefined) this.state = { ...this.state, boss: { ...b, clockEndsAt: now + s * 1000 } };
+    return this.state.boss!.clockEndsAt!;
+  }
+
+  /** The battle's one clock is on (started): its end, else null. */
+  matchClockEndsAt(): number | null {
+    return this.state.boss?.clockEndsAt ?? null;
+  }
+
+  /** The bank set to what's left of the battle's one clock at `now` (none left: 0, so the battle is lost on time). No clock: nothing. */
+  syncMatchClock(now: number): void {
+    const end = this.matchClockEndsAt();
+    if (end !== null) this.setTeamBank(Math.max(0, end - now));
+  }
+
+  /**
+   * A turn on the battle's one clock that ended at `at` (its pick, or its deadline): the time to take off the bank so that it leaves
+   * exactly what the clock has left then (finishRound's `teamMs`), whatever stood still in it meanwhile (the God King's strike stops no
+   * clock here).
+   */
+  matchClockSpent(at: number): number {
+    const end = this.matchClockEndsAt();
+    return end === null ? 0 : Math.max(0, this.teamBankMs() - Math.max(0, end - at));
+  }
+
+  /**
    * The battle's bank has run out: under the Hidden Boss's bullet clock (his ultimate), or on Boss Battle's own clock
    * (`bossClock`, BOSS_CLOCK: 10 + 10), nobody still in the battle has any time left in their bank. The battle is lost on
    * time (finishBossBattle).
@@ -1369,7 +1406,7 @@ export class MatchRunner {
     // (The Dice Block's roll and its holds touch the turn too, as a boss's power does: chess tower-dice.ts diceTurn; and an item used from
     // the God King's menu on this turn (v2, Dec 7: chess tower-uses.ts usedOn), its turn dealt again.)
     const power =
-      (this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen)) ||
+      ((this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen)) && !this.heldTurnCounts(boardId, rawEvaluation, board.fen)) ||
       (!!this.state.towerItems?.length &&
         (diceTurn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0, board.fen, board.history) || usedOn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0)));
     let fairScored: BoardRound["fairScored"];
@@ -1504,6 +1541,25 @@ export class MatchRunner {
       if (next) [bestMove, bestExpected] = next;
     }
     return { picks: clean, evaluation: { ...evaluation, bestMove, bestExpected, expectedAfter } };
+  }
+
+  /**
+   * A power turn of a boss whose powers only hold pieces (BossRules.heldOnly: the Abominable Snowman's) that is still plain chess to
+   * judge, so it counts for fair play (the review of #1587, S1): one boss, no tower items, every legal move scored (`raw`, before the
+   * held moves come out: a refereed turn's every move), the best of them all a move the crowd may play, and more than one it may play
+   * (fair play's forced skip reads every legal move, so a turn left with one is kept out here). The moves left are then scored as plain
+   * chess has them. A frozen piece that held the best, or numbers that don't cover every move: still a power turn, left out.
+   */
+  private heldTurnCounts(boardId: number, raw: BoardEvaluation, fen: string): boolean {
+    const boss = this.state.boss;
+    if (this.several() || !boss || !bossRules(boss)?.heldOnly || this.state.towerItems?.length) return false;
+    const allowed = this.crowdAllowed(boardId);
+    if (!allowed || allowed.length < 2) return false;
+    const after = raw.expectedAfter;
+    const legal = legalMoves(fen);
+    if (!legal.every((m) => after[m] !== undefined)) return false;
+    const top = Math.max(...legal.map((m) => after[m]!));
+    return allowed.some((m) => after[m] === top);
   }
 
   /**
@@ -2026,6 +2082,8 @@ export class MatchRunner {
    * ultimate).
    */
   applyBossMove(move: string, staggered = !!this.state.boss?.staggerNext, extras: BossMoveExtras = {}): string {
+    // (The battle already lost on time (its one clock ran out while he thought, solo's matchClockOut): his move comes too late to play.)
+    if (this.bossTimedOut && this.state.boss?.result) return move;
     const id = this.state.boards[0]!;
     const board = this.boards.get(id)!;
     const legal = this.bossAllowed() ?? legalMoves(board.fen);
@@ -2732,6 +2790,7 @@ export class MatchRunner {
       strikeIn: strikes ? Math.max(0, this.settings.bossKillEvery - b.sinceKill) : null,
       kills: b.kills,
       startMove: Math.floor((b.startPly ?? 0) / 2) + 1,
+      ...(b.clockEndsAt !== undefined ? { clockEndsAt: b.clockEndsAt } : {}),
       kingCharges: b.kingCharges ?? 0,
       kingMoves: b.kingMoves ?? [],
       kingStrikes: b.kingStrikes ?? [],

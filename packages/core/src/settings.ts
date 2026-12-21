@@ -355,6 +355,13 @@ export interface Settings {
    */
   bossClock?: boolean;
   /**
+   * The whole battle on one clock of this many seconds (the Abominable Snowman's match, SNOWMAN_MATCH; Eric, Dec 21: "a timer that
+   * never stops running, there are no turn timers"): it starts as the battle's first turn begins and runs through both sides' turns,
+   * never stopping, not even for the God King's strike. Out of time is a loss, wherever it runs out. The bank (with `bossClock`, no
+   * increment, no move clock of its own) only mirrors it (the runner's startMatchClock). Set by matchClockSettings, never alone.
+   */
+  bossMatchClockSeconds?: number;
+  /**
    * A Boss Battle party (part 2): any one member's call for the God King acts for the team (his move, his strike), as
    * the charges are the team's; a raid needs more than half the crowd.
    */
@@ -1542,6 +1549,65 @@ export function santaMatchSettings(): Partial<Settings> {
 }
 
 /**
+ * The Abominable Snowman's refereed match (Eric, Dec 19: "His match is about 3 minutes. It needs fair-play checks (the engine judge or
+ * the server), as close as we can get"; docs/areas/snowman-quest.md). Refereed on the server as Santa's is (`SANTA_MATCH`): his moves and
+ * your turns' scores come from the engine server alone. `maia`: his strength (the maze's side boss, DUNGEON_TOKENS.sideMaiaMin).
+ * `clockSeconds`: the whole match's one clock (Eric, Dec 21: "You have to beat the snowman in 3 minutes, it's a timer that never stops
+ * running, there are no turn timers"; docs/decisions/2026-12-21-snowman-clock.md): it starts with the battle's first turn, runs through
+ * his turns and yours and never stops; when it runs out, wherever, you lose (his blizzard freezes and shatters your pieces). The device's
+ * fight against him keeps the same clock. `testClockMin`: the shortest clock a test switch may ask for (`?snowclock=`, seconds).
+ * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
+ * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
+ */
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+
+/**
+ * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
+ * its own, so the bank's rules lose the battle on time, and the host keeps the bank to what the clock has left (the runner's
+ * syncMatchClock).
+ */
+export function matchClockSettings(seconds: number): Partial<Settings> {
+  return { ...bossClockSettings({ bossMaxMoves: 0 }, { bankSeconds: seconds, incrementSeconds: 0 }), bossMatchClockSeconds: seconds };
+}
+
+/** His clock in seconds: SNOWMAN_MATCH's, or a test switch's (`?snowclock=`; never under testClockMin nor over his own). */
+export const snowmanClockSeconds = (test?: number | null): number =>
+  test && Number.isFinite(test) ? Math.round(Math.min(SNOWMAN_MATCH.clockSeconds, Math.max(SNOWMAN_MATCH.testClockMin, test))) : SNOWMAN_MATCH.clockSeconds;
+
+/**
+ * The settings of the Abominable Snowman's refereed match (SNOWMAN_MATCH): Santa's match's, on his one clock (`clockSeconds`: a test
+ * switch's shorter one, else his 3 minutes). The server's alone.
+ */
+export function snowmanMatchSettings(clockSeconds: number = SNOWMAN_MATCH.clockSeconds): Partial<Settings> {
+  return {
+    ...bossPartySettings("normal"),
+    ...matchClockSettings(clockSeconds),
+    lobbySize: 1,
+    groupSize: 1,
+    bossId: SNOWMAN_MATCH.boss,
+    bossHidden: false,
+    bossDifficulty: 0,
+    bossAloneMaia: SNOWMAN_MATCH.maia,
+  };
+}
+
+/**
+ * The Abominable Snowman's wall of ice (Eric, Dec 21: "Make the cost to fight him actually 5 random boss tokens";
+ * docs/decisions/2026-12-21-snowman-wall.md): breaking it takes `tokens` boss tokens, picked at random by the server from every boss token
+ * the account holds (core snowman-quest.ts pickWallTokens), once and for good. `brokePopMs`: how long the pop-up that says which tokens it
+ * took shows as it breaks (longer than the maze's usual pop-up, DUNGEON_TOKENS.popMs, so its names can be read).
+ */
+export const SNOWMAN_WALL = { tokens: 5, brokePopMs: 4500 } as const;
+
+/**
+ * The golden present behind the Abominable Snowman (Eric, Dec 17 to 18: "the present holds a random boss crate, one per account per
+ * dungeon, ever"; Dec 19: "it'll be worth it if you beat him"; docs/decisions/2026-12-21-snowman-match-and-prize.md): a refereed, clean
+ * win against him grants one boss crate of every live boss (core pickableBossCrates), unopened in your inventory, once per account ever.
+ * A flagged win holds it for a person, as Santa's Claus Crate is held.
+ */
+export const SNOWMAN_PRIZE = { cratesPerBoss: 1 } as const;
+
+/**
  * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
  * curve is flat past them and can't tell such moves apart. Shared, so whatever reads that flatness (the Hidden Boss's window online,
  * bosses/recluse-pick.ts hisChoices) can't drift from the clamp. Dec 7, the review of #1322, M1.
@@ -2055,7 +2121,7 @@ export const BOSS_POWERS = {
    * the time"): the raid sim at 2.3 saw both in 25 of 40 battles (reports/boss-sim/raid-stranger-storm.jsonl; his Frostfire's strike holds
    * the warning, first storm at turn 12, the second at 23, battles of 29 moves), so 2.5 by estimate for about 70%.
    */
-  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5 } as Readonly<Record<string, number>>,
+  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5, "abominable-snowman": 1.5 } as Readonly<Record<string, number>>,
   /**
    * The Hidden Boss's ultimate, the bullet clock (Eric, Oct 14: "Meter builds starting turn 1, about 7 turns in he says
    * something about how you're thinking too much and to just play pure chess etc, true to him, then for the rest of phase 1
@@ -2951,6 +3017,14 @@ export const BOSS_POWERS = {
     rideServerAtOnce: 4,
     rideServerMs: 30_000,
   },
+  /**
+   * The Abominable Snowman's powers (bosses/snowman.ts; Dec 21, docs/decisions/2026-12-21-snowman-powers.md): his Snowball freezes one
+   * of your pieces for a turn every `snowballEvery` of your turns (from firstPassive), and his Avalanche (the rage meter, at
+   * `rageSpeed["abominable-snowman"]`) the pieces of yours in a 3 x 3 for a turn, at most `avalancheMax` a battle. Estimates for a
+   * 3-minute match (SNOWMAN_MATCH: about 30 of your moves at 4 s each, 26 with the engine server taking 1 s a search; measured Dec 21 on
+   * the server's lobby, docs/decisions/2026-12-21-snowman-clock.md), not sim-tested: about nine snowballs and one or two avalanches.
+   */
+  snowman: { snowballEvery: 3, avalancheMax: 2 },
   /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).
    * - **The locks** (L1-L6): none before his first capture; on that move and his next capture (`teachCaptures` 2; Eric, Nov 18) the

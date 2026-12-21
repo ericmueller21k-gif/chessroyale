@@ -74,6 +74,7 @@ import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_SCHEMA } from "./santa-schema.ts";
+import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -293,6 +294,8 @@ const SCHEMA = [
   ...SCORESHEETS_SCHEMA,
   // Santa's prize held for a person's look (Dec 18): a refereed win whose fair-play check found something (santa-match.ts).
   ...SANTA_SCHEMA,
+  // The Abominable Snowman's golden present held for a person's look, and his matches' limits (Dec 21; snowman-quest.ts).
+  ...SNOWMAN_SCHEMA,
 ];
 
 /**

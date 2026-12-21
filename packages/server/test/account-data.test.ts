@@ -159,6 +159,9 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   chat_picks: "user_id lines emoji",
   claus_crate_holds: "user_id match_id held_at why status decided_at decided_by",
   santa_matches: "user_id lobby at over_at",
+  // (The Abominable Snowman's side quest, Dec 21: snowman-schema.ts, the store "snowmanQuest".)
+  snowman_prize_holds: "user_id match_id held_at why status decided_at decided_by",
+  snowman_matches: "user_id lobby at over_at",
   closed_identities: "kind hash at",
   payment_counts: "kind hash refund_count chargebacks hold_until at",
   anticheat_events: "id at kind user_id game opp points detail",

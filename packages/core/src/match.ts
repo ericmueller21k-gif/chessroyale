@@ -157,6 +157,11 @@ export interface BossState {
   kills: { id: string; atMove: number }[];
   /** How the battle ended (set at the end): the crowd won, the boss won, or a draw. */
   result?: "crowd" | "boss" | "draw";
+  /**
+   * The battle's one clock runs out at this time (the host's clock, ms: the server's online, the device's alone), once it has started
+   * (Settings.bossMatchClockSeconds: the Abominable Snowman's match; the runner's startMatchClock). Missing: no such clock, or not yet.
+   */
+  clockEndsAt?: number;
   /** The King: charges left, and the crowd moves he played. */
   kingCharges?: number;
   kingMoves?: number[];

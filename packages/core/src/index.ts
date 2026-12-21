@@ -9,6 +9,7 @@ export * from "./ranked-leaves.ts";
 export * from "./ladder.ts";
 export * from "./boss.ts";
 export * from "./boss-tokens.ts";
+export * from "./snowman-quest.ts";
 export * from "./tower.ts";
 export * from "./tower-shop.ts";
 export * from "./tower-dice.ts";

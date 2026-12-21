@@ -26,6 +26,8 @@ export const ART = {
   spruceLow: { page: 0, x: 140, y: 236, w: 26, h: 62 },
   // (Santa's workshop at the end of the last stretch: Eric, Dec 19, "a little workshop that sits at the end of the path".)
   workshop: { page: 0, x: 110, y: 0, w: 72, h: 62 },
+  // (The wall of ice the Abominable Snowman waits behind: Eric, Dec 19.)
+  iceWall: { page: 0, x: 186, y: 0, w: 24, h: 16 },
 } satisfies Record<string, Pic>;
 /** Pixels a tile: a picture `w` pixels wide stands `w / ART_PX` tiles wide. */
 export const ART_PX = 24;
@@ -141,6 +143,29 @@ function fence(g: G, x0: number, y0: number) {
 }
 
 /**
+ * The wall of ice in front of the Abominable Snowman (24 by 16, a tile wide and two thirds of one tall, so your pawn behind it shows
+ * over it): two courses of ice blocks laid like bricks, each block with a glint on its top edge, under a cap of snow.
+ */
+function iceWall(g: G, x0: number, y0: number) {
+  const ICE = "#a9d8f0";
+  const LIGHT = "#e4f6fd";
+  const LINE = "#4b8db8";
+  px(g, x0, y0 + 4, 24, 12, ICE);
+  for (const [y, off] of [[4, 0], [10, 4]] as const) {
+    px(g, x0, y0 + y, 24, 1, LINE);
+    for (let x = off; x < 24; x += 8) {
+      px(g, x0 + x, y0 + y, 1, 6, LINE);
+      px(g, x0 + x + 2, y0 + y + 2, 3, 1, LIGHT);
+    }
+  }
+  px(g, x0, y0 + 15, 24, 1, LINE);
+  for (let x = 0; x < 24; x++) {
+    const h = 2 + Math.round(2 * Math.sin((Math.PI * (x + 0.5)) / 24));
+    px(g, x0 + x, y0 + 5 - h, 1, h, "#f4f8fc");
+  }
+}
+
+/**
  * Santa's little workshop, seen from the path (72 by 62): a log cabin under a snowed-in red roof, a brick chimney, a green door with a
  * wreath between two candy-cane posts, a lit window each side, a string of lights under the eave, and snow drifted against its foot.
  */
@@ -227,6 +252,7 @@ export function paintArt(): HTMLCanvasElement {
   px(g, ART.presentGold.x + 12, ART.presentGold.y, 1, 3, "#fff7c2");
   px(g, ART.presentGold.x + 11, ART.presentGold.y + 1, 3, 1, "#fff7c2");
   workshop(g, ART.workshop.x, ART.workshop.y);
+  iceWall(g, ART.iceWall.x, ART.iceWall.y);
   return cv;
 }
 

@@ -489,6 +489,11 @@ export interface LobbyRecord {
    * people then with their ratings, his settings) for its row as the match ends (recluseFight).
    */
   recluseFight?: FightStart;
+  /**
+   * The battle was lost on time and a boss's scene for it holds the board before the results (the Abominable Snowman's blizzard,
+   * BossRules.timeUpMs): kept here, as the runner's `bossTimedOut` isn't stored and a lobby restored during the hold would lose it.
+   */
+  bossTimedOut?: true;
   /** That fight's row, waiting to be written (lobby-do.ts writeResults, beside the results); `failedAt`: its first failed try. */
   recluseRow?: FightRow & { failedAt?: number };
   /** Crowd augments: the move clock as voted (seconds), and this cut's votes. */
@@ -1098,7 +1103,7 @@ export class LobbyCore {
   }
 
   get nextAlarm(): number | null {
-    const times = [this.record.timer?.at, this.awayAt()].filter((t): t is number => typeof t === "number");
+    const times = [this.record.timer?.at, this.awayAt(), this.matchClockAlarm()].filter((t): t is number => typeof t === "number");
     return times.length ? Math.min(...times) : null;
   }
 
@@ -2445,6 +2450,8 @@ export class LobbyCore {
     this.sweepAway();
     if (this.wrapUpIfEmpty()) return;
     if ((this.r.left?.length ?? 0) > before) this.nobodyToWaitFor();
+    // (The battle's one clock run out while it's not a turn of yours: the battle ends now, lost on time.)
+    if (this.matchClockOut()) return this.matchClockEnd();
     const timer = this.r.timer;
     if (!timer || timer.at > this.io.now() + 50) return;
     this.r.timer = null;
@@ -2660,8 +2667,8 @@ export class LobbyCore {
 
   // ---------------- Boss battle ----------------
 
-  private bossMessage(until: number, opts: { thinking?: boolean; justKilled?: string | null; fall?: boolean; rush?: NetRush; dodge?: NetDodge; stack?: NetStack } = {}): Outgoing {
-    return { t: "boss", boss: this.bossViewSent(opts.justKilled ?? null), standings: this.standings(), until, ...(opts.thinking ? { thinking: true } : {}), ...(opts.fall ? { fall: true } : {}), ...(opts.rush ? { rush: opts.rush } : {}), ...(opts.dodge ? { dodge: opts.dodge } : {}), ...(opts.stack ? { stack: opts.stack } : {}) };
+  private bossMessage(until: number, opts: { thinking?: boolean; justKilled?: string | null; fall?: boolean; timeUp?: boolean; rush?: NetRush; dodge?: NetDodge; stack?: NetStack } = {}): Outgoing {
+    return { t: "boss", boss: this.bossViewSent(opts.justKilled ?? null), standings: this.standings(), until, ...(opts.thinking ? { thinking: true } : {}), ...(opts.fall ? { fall: true } : {}), ...(opts.timeUp ? { timeUp: true } : {}), ...(opts.rush ? { rush: opts.rush } : {}), ...(opts.dodge ? { dodge: opts.dodge } : {}), ...(opts.stack ? { stack: opts.stack } : {}) };
   }
 
   /**
@@ -3195,6 +3202,9 @@ export class LobbyCore {
   }
 
   private playBoss(move: string, extras: BossExtras = {}) {
+    // (The battle's one clock already out, the alarm not yet in: his late move, from the engine server or a device, is never played. The
+    // review of #1587, S2: before this, such a move was played, and one that stalemated you made the time-out a draw.)
+    if (this.matchClockOut()) return this.matchClockEnd();
     this.r.bossKey = undefined;
     this.r.bossCheck = undefined;
     this.r.recluse1 = undefined;
@@ -3237,7 +3247,8 @@ export class LobbyCore {
     // plays out before the crowd's clock starts.
     // (At a mate, the boss's attack on the crowd's king, if it has one: the result waits for it.)
     const view = this.runner!.bossView();
-    const until = this.io.now() + bossTurnShowMs(view);
+    // (A battle that flows as solo's alone: his move shows as briefly as there, unless it took your queen. flowsAlone.)
+    const until = this.io.now() + bossTurnShowMs(view, this.flowsAlone());
     this.broadcast(this.bossMessage(until));
     this.setTimer("nextRound", until);
   }
@@ -3296,6 +3307,59 @@ export class LobbyCore {
     if (this.r.step && !this.r.step.crowdMove) return this.playBoss("");
     const legal = this.movesNow() ?? legalMoves(this.bossFen());
     this.playBoss(legal[Math.floor(this.rng() * legal.length)]!);
+  }
+
+  // ---------------- The battle's one clock (the Abominable Snowman's, Dec 21) ----------------
+  //
+  // Settings.bossMatchClockSeconds (Eric, Dec 21: "You have to beat the snowman in 3 minutes, it's a timer that never stops running,
+  // there are no turn timers"): one clock for the whole battle, started as its first turn begins (nextRound: the runner's startMatchClock,
+  // kept in the boss's state, so a restored lobby carries it on). The server's clock decides: each turn the bank is set to what it has
+  // left (syncMatchClock), so your turn's deadline is the clock's end and a turn run out is lost on time by the bank's own rules (lock,
+  // finishRound). The King's strike stops nothing (struckNow). Run out while it isn't a turn of yours (his move, his powers' moments, a
+  // move's reveal), the lobby wakes at the clock's end and ends the battle then (matchClockEnd). A move of yours already in by then (its
+  // scores still coming) is played first: the next round, with nothing left on the clock, ends it, unless that move won.
+
+  /** When the lobby must wake for the battle's one clock: its end, while the battle runs (null: no clock, or nothing to wake for). */
+  private matchClockAlarm(): number | null {
+    const end = this.runner?.matchClockEndsAt() ?? null;
+    if (end === null || this.r.phase === "results" || this.runner?.boss?.result) return null;
+    // (Past its end on a turn of yours: the turn's own timer ends it, at its deadline (the clock's end) or as its scores come.)
+    return end > this.io.now() || this.matchClockOut() ? end : null;
+  }
+
+  /**
+   * A battle that flows as solo's Boss alone (the review of #1587, S1): one seat on the battle's one clock, which never stops, so every
+   * hold is the player's own time. Your move is already on your board: no reveal and no drawn-move hold (the reveal's `flow`), and his
+   * move shows as briefly as alone (bossShowMs' BOSS_MOVE_ALONE_MS, unless it took your queen). The God King's move for you and his Last
+   * Stand still show; so do his powers' moments. Santa's match (a bank that stops on his turn) keeps its reveal.
+   */
+  private flowsAlone(): boolean {
+    return !!this.settings.bossMatchClockSeconds && this.settings.lobbySize === 1;
+  }
+
+  /** The battle's one clock has run out while it isn't a turn of yours (his turn, a moment, a reveal): the battle ends now. */
+  private matchClockOut(): boolean {
+    const end = this.runner?.matchClockEndsAt() ?? null;
+    return end !== null && this.io.now() >= end && !this.runner!.boss?.result && (this.r.phase === "boss" || this.r.phase === "reveal");
+  }
+
+  /**
+   * The battle lost on time at its one clock's end, wherever the battle was (his move asked of the engine server or a device, a step, a
+   * moment): nothing that was waiting is heard any more (as hisNoResult), the bank is emptied, and the battle finishes as lost on time
+   * (nextRound: his blizzard's scene on every screen, then the results with `timeout`).
+   */
+  private matchClockEnd() {
+    const runner = this.runner!;
+    this.r.bossKey = undefined;
+    this.r.bossCheck = undefined;
+    this.r.bossPending = undefined;
+    this.r.bossPendingExtras = undefined;
+    this.r.bossMinAt = undefined;
+    this.r.step = undefined;
+    this.r.timer = null;
+    // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
+    runner.syncMatchClock(this.io.now());
+    this.nextRound();
   }
 
   // ---------------- A refereed match (Santa's, Dec 18) ----------------
@@ -3638,6 +3702,10 @@ export class LobbyCore {
         this.broadcast({ ...this.bossMessage(until), intro: true } as Outgoing);
         return this.setTimer("nextRound", until);
       }
+      // (The battle's one clock, if it has one (the Abominable Snowman's): it starts as the first turn after his entrance begins, and
+      // the bank is set to what it has left, so a clock run out ends the battle here, lost on time.)
+      runner.startMatchClock(this.io.now());
+      runner.syncMatchClock(this.io.now());
       if (runner.stageComplete()) {
         // (A power won it at the start of his turn, Birdie's train on your king: its ride plays as he "thinks", then the results, as solo.)
         const winView = runner.bossView()!;
@@ -3665,6 +3733,16 @@ export class LobbyCore {
           this.r.phase = "boss";
           const until = this.io.now() + fallMs;
           this.broadcast(this.bossMessage(until, { fall: true }));
+          return this.setTimer("nextRound", until);
+        }
+        // (Lost on time against a boss with a scene for it, the Abominable Snowman's blizzard: the board holds while it plays, then the
+        // results, as for a fall.)
+        const timeUpMs = runner.bossTimedOut ? bossRules(runner.boss)?.timeUpMs : undefined;
+        if (timeUpMs) {
+          this.r.bossTimedOut = true;
+          this.r.phase = "boss";
+          const until = this.io.now() + timeUpMs;
+          this.broadcast(this.bossMessage(until, { timeUp: true }));
           return this.setTimer("nextRound", until);
         }
         return this.finishMatch();
@@ -3897,8 +3975,10 @@ export class LobbyCore {
     round.strike = { at: now, until: now + ms };
     // (Dash's stall beats still to come wait for a later move: never after the King's strike on the same move.)
     if (round.stall) round.stall.next = undefined;
-    round.deadline += ms;
-    for (const id of Object.keys(round.deadlines)) round.deadlines[id]! += ms;
+    // (The battle's one clock never stops, not even for his strike (Eric, Dec 21: "a timer that never stops running").)
+    const paused = this.runner?.matchClockEndsAt() === null ? ms : 0;
+    round.deadline += paused;
+    for (const id of Object.keys(round.deadlines)) round.deadlines[id]! += paused;
     for (const [id, at] of Object.entries(round.botsDoneIn ?? {})) if (round.startedAt + at > now) round.botsDoneIn![id] = at + ms;
     // (Only those in the round see the move's clock: nobody watches a boss battle from outside it (`deal()` puts everyone left in
     // the round; a cut player watches only in the 50 v 50 rework, which meets no boss). Should that change, they need the moved
@@ -4175,8 +4255,12 @@ export class LobbyCore {
       // (XP: their time in the match runs to their last move that went in; watching after it adds nothing.)
       (this.r.pickedAt ??= {})[h.id] = this.io.now();
     }
-    // (A party: the turn's length comes out of the team's one bank, up to the clock's end.)
-    if (this.r.party) this.r.round.teamMs = this.thinkTime(this.r.round, Math.min(this.io.now(), this.r.round.deadline));
+    // (A party: the turn's length comes out of the team's one bank, up to the clock's end. On the battle's one clock, whatever the clock
+    // has run, the King's strike too: the runner's matchClockSpent.)
+    if (this.r.party) {
+      const upTo = Math.min(this.io.now(), this.r.round.deadline);
+      this.r.round.teamMs = this.runner.matchClockEndsAt() !== null ? this.runner.matchClockSpent(upTo) : this.thinkTime(this.r.round, upTo);
+    }
     const skills = new Map(this.r.bots.map((b) => [b.id, b.skill]));
     const jobs: ScoreJob[] = [...this.runner.groups.entries()].map(([boardId, ids]) => ({
       boardId,
@@ -4378,7 +4462,9 @@ export class LobbyCore {
     const kingActs = report.boards.some((b) => b.king);
     // The God King's Last Stand plays out in the reveal (the next move's clock starts after it: nobody loses time).
     const stand = report.boards.some((b) => b.lastStand);
-    const until = this.io.now() + (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000 + (kingActs ? kingMoveMs(this.settings) : 0) + (stand ? lastStandMs() : 0);
+    // (A battle that flows as solo's alone, the God King's move and Last Stand aside: no reveal, his reply next. flowsAlone.)
+    const flow = this.flowsAlone() && !kingActs && !stand;
+    const until = this.io.now() + (flow ? 0 : (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000 + (kingActs ? kingMoveMs(this.settings) : 0) + (stand ? lastStandMs() : 0));
     const bossNow = runner.boss ? this.bossViewSent() : undefined;
     const st = this.standings();
     const cutoff = this.cutoff();
@@ -4404,6 +4490,7 @@ export class LobbyCore {
         ...(mine?.lastStand ? { lastStand: mine.lastStand } : {}),
         ...(bossNow ? { boss: bossNow } : {}),
         ...(judged ? { judged: true as const } : {}),
+        ...(flow ? { flow: true as const } : {}),
         expectedAfter: score?.expectedAfter ?? {},
         bestExpected: score?.bestExpected ?? null,
         standings: st,
@@ -6069,6 +6156,8 @@ export class LobbyCore {
 
   private finishMatch() {
     const runner = this.runner!;
+    // (Lost on time before a scene's hold: the results say so, whichever runner finishes it.)
+    if (this.r.bossTimedOut) runner.bossTimedOut = true;
     // (A ride's search the match ended in the middle of: nothing is waiting for it. The review of #1567, N4.)
     this.r.refRide = undefined;
     this.owedAtEnd();

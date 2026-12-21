@@ -14,7 +14,8 @@ import { appFile, secured } from "./security-headers.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
-import { pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
+import { pruneMatches, pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
+import { SNOWMAN, breakWallResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
 import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type User } from "./accounts.ts";
@@ -181,6 +182,8 @@ export default {
         await pruneTrades(sql, Date.now()).catch(failed("trades"));
         // Santa's matches past the day their limit counts them (santa-match.ts).
         await pruneSantaMatches(sql, Date.now()).catch(failed("santa"));
+        // (The Abominable Snowman's, the same way: snowman-quest.ts.)
+        await pruneMatches(sql, Date.now(), SNOWMAN.table).catch(failed("snowman"));
         // Scoresheets: games listed past TRACKERS.voidDays folded into their etchings' counts (scoresheets-store.ts).
         await foldEtchings(sql, Date.now()).catch(failed("etchings"));
         // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
@@ -283,7 +286,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
     {
       ip: request.headers.get("cf-connecting-ip"),
       session: readCookie(request, SESSION_COOKIE),
-      play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party" || url.pathname === "/api/dungeon/santa"),
+      play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party" || url.pathname === "/api/dungeon/santa" || url.pathname === "/api/dungeon/snowman"),
       friends: request.method === "POST" && url.pathname.startsWith("/api/friends/"),
       search: request.method === "GET" && url.pathname === "/api/friends/search",
       trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
@@ -495,6 +498,28 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       // (An account's two limits, SANTA_MATCH.atOnce and perDay: counted in the database, a lobby asked whether its match is still on.)
       const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
       return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits);
+    }
+    // The Abominable Snowman's side quest (Dec 21; snowman-quest.ts): GET → his wall, what it costs and the boss tokens held, and where
+    // the golden present is; POST → his refereed match as Santa's (a one-seat lobby only this account can sit in), once his wall is broken;
+    // POST /wall → his wall broken with 5 boss tokens picked at random, once. His match rests with boss battles or with him; the wall needs an
+    // account alone.
+    if (url.pathname === "/api/dungeon/snowman/wall" && request.method === "POST") {
+      const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+      return breakWallResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
+    }
+    if (url.pathname === "/api/dungeon/snowman" && (request.method === "POST" || request.method === "GET")) {
+      if (request.method === "GET") {
+        const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+        return snowmanQuestResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
+      }
+      if (isPaused(rawEnv, "raid")) return pausedResponse("raid");
+      if (isPaused(rawEnv, `boss:${SNOWMAN.boss}`)) return pausedResponse(`boss:${SNOWMAN.boss}`);
+      const may = await mayPlay(request, env, waitUntil);
+      if (may instanceof Response) return may;
+      const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
+      // (Testing, ?snowclock=N: his clock N seconds long, where the test switches are on.)
+      const testClock = url.searchParams.has("snowclock") && (await testSwitches(request, env, waitUntil)) ? Number(url.searchParams.get("snowclock")) : null;
+      return startSnowmanMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits, Date.now(), testClock);
     }
     // POST /api/lobby → { code }: the creator's choices, and the test switches for those allowed them (lobby-options.ts).
     if (url.pathname === "/api/lobby" && request.method === "POST") {

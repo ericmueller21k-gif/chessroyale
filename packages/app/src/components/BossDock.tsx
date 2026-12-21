@@ -484,6 +484,14 @@ function lineUpWithBoard(dock: HTMLElement, onBeside?: (beside: boolean) => void
 /** Your move's clock (BossDock's `clock`): it runs from `startsAt` to `deadline`, standing still while `frozen`. */
 export type DockClockRun = { startsAt: number; deadline: number; frozen?: { at: number; until: number } };
 
+/**
+ * The battle's one clock as the dock's run (Settings.bossMatchClockSeconds: the Abominable Snowman's, Dec 21: "a timer that never stops
+ * running"), from its start to its end, through both sides' turns and nobody's: what every boss screen shows in place of your move's
+ * clock. None: no such clock, or not started yet (his entrance).
+ */
+export const matchClockRun = (boss: { clockEndsAt?: number } | null | undefined): DockClockRun | undefined =>
+  boss?.clockEndsAt !== undefined ? { startsAt: 0, deadline: boss.clockEndsAt } : undefined;
+
 /** What's left on a running clock at `now` (ms). */
 export const clockLeft = (run: DockClockRun, now: number): number =>
   Math.max(0, run.deadline - (run.frozen && now >= run.frozen.at && now < run.frozen.until ? run.frozen.until : Math.max(now, run.startsAt)));

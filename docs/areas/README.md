@@ -33,9 +33,10 @@ and `docs/history/`.
 | The engine and the judge (scoring, many judges, the engine server) | [engine.md](engine.md) | `engine` |
 | Fair play | [fairplay.md](fairplay.md) | `fairplay` |
 | Ops: hosting, deploy, capacity, limits | [ops.md](ops.md) | `ops` |
-| The holiday dungeon's minions: bosses with no powers, met only in the dungeon (their roster entries, art, lines and kits) | [dungeon-minions.md](dungeon-minions.md) | the director |
+| The holiday dungeon's minions: bosses with no powers, met only in the dungeon (their roster entries, art, lines and kits; the Abominable Snowman's art and kit, his powers on his own page) | [dungeon-minions.md](dungeon-minions.md) | the director |
 | Santa, the holiday dungeon's boss: his roster entry, art, lines, kit and attack, and his missing piece (no roster powers yet) | [dungeon-santa.md](dungeon-santa.md) | the director |
 | Santa's match refereed on the server, and the Claus Crate it grants or holds | [santa-match.md](santa-match.md) | the director |
+| The Abominable Snowman's side quest: his powers, his wall of ice (5 boss tokens at random), his refereed match on one 3-minute clock and the golden present | [snowman-quest.md](snowman-quest.md) | the director |
 | Screen containers: what each match screen and the front door hold, where, per size class, and what the Dec 11 audit found moving | [screen-containers.md](screen-containers.md) | the director |
 
 Rules for every area: `CLAUDE.md` and `.claude/LESSONS.md`. Every tunable is in `packages/core/src/settings.ts`.

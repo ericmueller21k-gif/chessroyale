@@ -93,8 +93,8 @@ export interface Minion extends MinionDef, Tile {}
 /**
  * A maze as data (Eric: "it's a maze, the wrong direction can fuck you over"): `rows` north first, one character a tile:
  * `#` woods, `.` path, `S` the start, `G` the goal, `b` a snowbank, `f` a fence, `i` ice, `p` a present, `g` the golden present, a piece
- * to pick up on the path (`n` a knight, `x` a bishop, `r` a rook, `q` a queen: `PICKUP_LETTER`), `w` a building (Santa's workshop), and a
- * capital letter a minion standing on the path, described in `minions` under that letter.
+ * to pick up on the path (`n` a knight, `x` a bishop, `r` a rook, `q` a queen: `PICKUP_LETTER`), `w` a building (Santa's workshop), `=`
+ * the wall of ice (`wall`), and a capital letter a minion standing on the path, described in `minions` under that letter.
  */
 export interface MazeData {
   id: string;
@@ -109,6 +109,12 @@ export interface MazeData {
    * rows out changes no rule, only what the screen builds and draws.
    */
   last?: { after: string; rows: number };
+  /**
+   * The wall of ice in front of a minion (Eric, Dec 19: the Abominable Snowman "waits behind a wall"; docs/areas/snowman-quest.md), its
+   * tile `=` in `rows`: while it stands it blocks every move and its minion's sight, as woods do; once broken (for the account, on the
+   * server) it's path. `guard`: the minion behind it, who goes wild while you stand next to it.
+   */
+  wall?: { guard: string };
 }
 
 export interface Place {
@@ -129,6 +135,12 @@ export interface Place {
   pickups: readonly (Tile & { piece: PickupPiece })[];
   /** The building's tile (`w`; the middle one of a row of them): Santa's workshop, drawn as one picture standing there. Null: none. */
   workshop: Tile | null;
+  /**
+   * The wall of ice (`=`; Eric, Dec 19: the Abominable Snowman "waits behind a wall"), and the minion behind it (`MazeData.wall`). Its tile
+   * is path in `kind`: whether it stands is the moment's (`Board.wall`), so a wall broken for the account changes no place and builds
+   * no world again. Null: none.
+   */
+  wall: (Tile & { guard: string }) | null;
 }
 
 /**
@@ -195,6 +207,7 @@ export function placeOf(maze: MazeData, open = true): Place {
   const minions: Minion[] = [];
   const pickups: (Tile & { piece: PickupPiece })[] = [];
   const built: Tile[] = [];
+  let wall: Place["wall"] = null;
   rows.forEach((row, i) => {
     const r = d - 1 - i;
     for (let c = 0; c < row.length; c++) {
@@ -206,6 +219,10 @@ export function placeOf(maze: MazeData, open = true): Place {
       else if (ch === "G") goal.push({ c, r });
       else if (ch === "p") presents.push({ c, r });
       else if (ch === "g") golden = { c, r };
+      else if (ch === "=") {
+        if (!maze.wall) throw new Error(`maze ${maze.id}: a wall with no guard`);
+        wall = { c, r, guard: maze.wall.guard };
+      }
       else if (PICKUP_LETTER[ch]) pickups.push({ c, r, piece: PICKUP_LETTER[ch]! });
       else if (/[A-Z]/.test(ch)) {
         const def = maze.minions[ch];
@@ -215,7 +232,7 @@ export function placeOf(maze: MazeData, open = true): Place {
     }
   });
   const workshop = built.length ? built[built.length >> 1]! : null;
-  return { maze, w, d, full, kind, start, goal, presents, golden, minions, pickups, workshop };
+  return { maze, w, d, full, kind, start, goal, presents, golden, minions, pickups, workshop, wall };
 }
 
 export const kindAt = (p: Place, c: number, r: number): Kind => (c >= 0 && r >= 0 && c < p.w && r < p.d ? (p.kind[r * p.w + c] as Kind) : Kind.Wall);
@@ -227,12 +244,20 @@ export const walkable = (p: Place, c: number, r: number): boolean => {
 export const same = (a: Tile, b: Tile): boolean => a.c === b.c && a.r === b.r;
 export const isGoal = (p: Place, t: Tile): boolean => p.goal.some((g) => same(g, t));
 
-/** What stands in the way this moment: the minions not yet beaten (their tiles can't be entered or passed). */
+/**
+ * What stands in the way this moment: the minions not yet beaten (their tiles can't be entered or passed), and the wall of ice
+ * (`Place.wall`) while it stands (`wall`; left out: it doesn't, as in the balance sim, which plays the maze without it).
+ */
 export interface Board {
   beaten: ReadonlySet<string>;
+  wall?: boolean;
 }
 const minionOn = (p: Place, b: Board, c: number, r: number): Minion | undefined => p.minions.find((m) => !b.beaten.has(m.id) && m.c === c && m.r === r);
-const open = (p: Place, b: Board, c: number, r: number): boolean => walkable(p, c, r) && !minionOn(p, b, c, r);
+/** The wall of ice stands on tile (c, r) this moment. */
+export const wallOn = (p: Place, b: Pick<Board, "wall">, c: number, r: number): boolean => !!b.wall && !!p.wall && p.wall.c === c && p.wall.r === r;
+const open = (p: Place, b: Board, c: number, r: number): boolean => walkable(p, c, r) && !minionOn(p, b, c, r) && !wallOn(p, b, c, r);
+/** You stand next to the wall of ice (one tile any of the four ways) while it stands. */
+export const byWall = (p: Place, b: Pick<Board, "wall">, t: Tile): boolean => !!p.wall && wallOn(p, b, p.wall.c, p.wall.r) && Math.abs(p.wall.c - t.c) + Math.abs(p.wall.r - t.r) === 1;
 
 const KNIGHT: readonly (readonly [number, number])[] = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
 const ORTHO: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
@@ -344,9 +369,9 @@ export function walkOf(piece: Piece, from: Tile, to: Tile, p: Place, b: Board): 
 
 /**
  * Minion `m`'s sight line: the tiles it sees, nearest first, `sight` tiles the way it looks and `across` the path's width. It can't see
- * past a tile you can't stand on (woods, a snowbank, a fence).
+ * past a tile you can't stand on (woods, a snowbank, a fence), nor through the wall of ice while it stands (`b.wall`).
  */
-export function sightOf(m: Minion, p: Place): Tile[] {
+export function sightOf(m: Minion, p: Place, b: Pick<Board, "wall"> = {}): Tile[] {
   const [dc, dr] = STEP[m.facing];
   const out: Tile[] = [];
   for (const a of m.across) {
@@ -355,7 +380,7 @@ export function sightOf(m: Minion, p: Place): Tile[] {
     for (let k = 1; k <= m.sight; k++) {
       const c = m.c + dc * k + ac;
       const r = m.r + dr * k + ar;
-      if (!walkable(p, c, r)) break;
+      if (!walkable(p, c, r) || wallOn(p, b, c, r)) break;
       out.push({ c, r });
     }
   }
@@ -364,7 +389,7 @@ export function sightOf(m: Minion, p: Place): Tile[] {
 
 /** The minion not yet beaten that sees tile `t`, or null. */
 export function seenBy(t: Tile, p: Place, b: Board): Minion | null {
-  for (const m of p.minions) if (!b.beaten.has(m.id) && sightOf(m, p).some((s) => same(s, t))) return m;
+  for (const m of p.minions) if (!b.beaten.has(m.id) && sightOf(m, p, b).some((s) => same(s, t))) return m;
   return null;
 }
 

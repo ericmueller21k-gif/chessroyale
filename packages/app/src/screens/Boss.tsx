@@ -1,7 +1,7 @@
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
-import { KING_ATTACK, MOO_BEATS, SNACK, bossIntroTimeline, openingSceneMs, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
+import { KING_ATTACK, MOO_BEATS, SNACK, SNOWMAN_BEATS, bossIntroTimeline, openingSceneMs, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
 import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, ItemBoard, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
 import { CHANDY_FIRE_AT, DashHangOn, DodgeLayer, LightsDock, LightsOutLayer, RushLayer, SHOWDOWN_KING_AT, SnackTime, ZEBRA_BEATS, dodgeDock, dodgeFen, fireLine, hangOnAt, kingBlocked, lightsStatus, noteMooMoments, rushBoard, rushDock, snackPawnShown, zebraGold } from "../components/BossPowers.tsx";
 import { BossMoment } from "../components/BossEffect.tsx";
@@ -25,7 +25,8 @@ import { seenKey, useStillKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
-import { BossDock, Dots } from "../components/BossDock.tsx";
+import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
+import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
@@ -114,14 +115,15 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
   return (
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)
-    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px` }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
+    // (A long name's column may be wider on a phone, where the bar has room: kits.ts barNameRoom.)
+    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
       {char && <BossCharacter match={match!} place="bar" />}
       <span class={`boss-icon${char ? " boss-icon-face" : ""}`} aria-hidden="true">
         <BossFace boss={boss} live />
       </span>
       <span class="boss-main">
         <span class="boss-name">
-          <strong>{boss.name}</strong>
+          <BarName name={boss.name} />
           <BossLevel boss={boss} />
           {meters && (
             <>
@@ -145,6 +147,36 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
       </span>
     </div>
   );
+}
+
+/**
+ * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone: Dec 21, "Abominable
+ * S…" on the smallest) gets a smaller font, half a pixel at a time, only until it fits, down to 70% of its own. Measured as it shows and
+ * once a window's resize settles, never per frame; a name that fits is never touched.
+ */
+function BarName({ name }: { name: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === "undefined") return;
+    const fit = () => {
+      el.style.fontSize = "";
+      const own = parseFloat(getComputedStyle(el).fontSize);
+      for (let size = own; el.scrollWidth > el.clientWidth + 0.5 && size > own * 0.7; ) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    let t = 0;
+    const settle = () => {
+      clearTimeout(t);
+      t = window.setTimeout(fit, 150);
+    };
+    window.addEventListener("resize", settle);
+    return () => (clearTimeout(t), window.removeEventListener("resize", settle));
+  }, [name]);
+  return <strong ref={ref}>{name}</strong>;
 }
 
 /** The lone bar's status at its top right ("Strikes in 3 moves", "58 moves left", the result); a Battle Tower floor's card has it too (TowerBar). */
@@ -244,7 +276,7 @@ function ClaimDark({ boss, since, now }: { boss: BossView; since: number; now: n
  * the boss striking down the crowd's worst recent mover, with a flash and the
  * victim's name crossed out.
  */
-export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, loading, afterLoading, lights, rush, dodge, stack, fall }: { match: GameView; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean }) {
+export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, loading, afterLoading, lights, rush, dodge, stack, fall, timeUp }: { match: GameView; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean; timeUp?: boolean }) {
   const now = useFrameNow();
   const layout = useBossLayout();
   // (Hollow's Lights out comes before his move, Dash's Scramble Rush after it: as far as the rest of the screen goes, nothing new
@@ -315,12 +347,13 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // (While he thinks, only each boss's own moments at the start of his turn (BossUi.turnMoments: Alfil's pieces coming down early, Moo's
   // Full Moon, Birdie's train and fall...): turnMomentsOf.)
   const moments = useMemo(() => {
-    if (intro || victim || fall) return [];
+    // (Lost on time, his scene (the Abominable Snowman's blizzard): nothing of the last turn plays again under it.)
+    if (intro || victim || fall || timeUp) return [];
     if (mating) return mateMomentsOf(boss, until);
     // (A floor of several: each boss's own, from his own part of the view, named his for its banner and words: audit 2, finding 1.)
     if (thinking) return lights || rush || dodge || stacking ? [] : turnMomentsOf(boss);
     return momentsOf(boss, until);
-  }, [boss.board.fen, boss.powers?.events.length, until, thinking, intro, victim, mating, fall]);
+  }, [boss.board.fen, boss.powers?.events.length, until, thinking, intro, victim, mating, fall, timeUp]);
   // (Moo's daze: he's drawn powered up until its `calm`, noted from the moment's start.)
   noteMooMoments(own("moo"), moments);
   const moment = momentAt(moments, now);
@@ -449,7 +482,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // pre-move meanwhile, only shows those waiting.)
   const gagAt = thinking && !intro && !victim ? hangOnAt(moments, now) : undefined;
   // (Dash's Scramble Rush: his sweep, your placements, then the position as it was: the game's never changed.)
-  const boardFen = dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (top?.fen ?? fenShown);
+  // (Lost on time, his scene: it began `timeUpMs` before `until`, and your pieces go as they shatter: SnowmanTimeUp.tsx.)
+  const timeUpAt = timeUp ? until - SNOWMAN_BEATS.timeUp.total : 0;
+  const boardFen = timeUp ? timeUpFen(fenShown, boss.crowdSide, now - timeUpAt) : dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (top?.fen ?? fenShown);
   const rushLines = rush ? rushDock(boss, rush, now) : dodge ? dodgeDock(boss, dodge, now) : stack ? stackDock(own("clown"), stack, now) : null;
   const evalFen = top?.evalFen ?? fenShown;
   // (The board jolts: Big Boy's landings and crash, Sawyer's board saw, Alfil's Slam; BossUi.jolt.)
@@ -493,6 +528,8 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         wide={!!lights && !lightsStart}
         panel={layout.strip ? <BossPanel match={match} hushLast={hush} /> : undefined}
         gagAt={gagAt}
+        // (The battle's one clock (the Abominable Snowman's) runs on through his turn too; any other clock holds where your move left it.)
+        clock={matchClockRun(boss)}
         status={
           lights && !lightsStart ? (
             // (Lights out: the round's prompt, whole, for the whole round, and the crowd's meter.)
@@ -520,6 +557,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : intro ? (
                 <strong>{boss.raid ? (alone ? "You vs the boss." : "All of you vs the boss.") : finalistsLine()}</strong>
+              ) : timeUp ? (
+                // (Lost on time: his blizzard freezes and shatters your pieces before the result.)
+                <strong>Time's up!</strong>
               ) : fall ? (
                 // (Beaten, the Hidden Boss collapses and mumbles before the result.)
                 <>
@@ -614,6 +654,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {lights && <LightsOutLayer boss={claimer} lights={lights} now={now} orientation={orientation} graceMs={match.settings.lateGraceMs} onTap={(sq) => match.lightsTap(sq)} />}
             {wipPower() && <WipPreview fen={fenShown} orientation={orientation} crowd={boss.crowdSide} />}
             <PowerMoment boss={boss} moment={moment} now={now} orientation={orientation} side={boss.crowdSide} />
+            {timeUp && <SnowmanTimeUp fen={fenShown} side={boss.crowdSide} at={timeUpAt} now={now} orientation={orientation} />}
             {/* (Dash's "Hang on" on the board's middle, his whole routine there: a portal on the page's top layer.) */}
             {gagAt !== undefined && <DashHangOn key={gagAt} at={gagAt} />}
             {mateKing && <KingAttack boss={mover} square={mateKing} orientation={orientation} startAt={attackAt} now={now} seed={`mate:${boss.board.fen}`} king={boss.crowdSide} />}

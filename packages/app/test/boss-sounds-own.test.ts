@@ -74,6 +74,8 @@ const PACKS: Record<string, { prefix: string; module: string }> = {
   "gingerbread-man": { prefix: "gingerbreadMan", module: "gingerbreadMan" },
   "little-snowman": { prefix: "littleSnowman", module: "littleSnowman" },
   "little-reindeer": { prefix: "littleReindeer", module: "littleReindeer" },
+  // (The Abominable Snowman, Dec 21: no sounds yet, as the minions.)
+  "abominable-snowman": { prefix: "abominableSnowman", module: "abominableSnowman" },
   // (Santa, Dec 18: no sounds yet. His pack will be named after this and made from its own module.)
   santa: { prefix: "santa", module: "santa" },
 };

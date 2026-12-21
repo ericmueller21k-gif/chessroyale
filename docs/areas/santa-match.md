@@ -124,6 +124,14 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 - **The account's data**: a hold and the last day's started matches are in the download (`account-data.ts`, the store
   `santaPrize`) and go with the account. A win saved after the account is gone settles nothing.
 
+## Shared with the Abominable Snowman's match (Dec 21)
+
+His refereed match and the golden present use this code ([snowman-quest.md](snowman-quest.md)). The limits, the start and the holds
+are written once in `santa-match.ts`: a match's numbers, table and words (`RefereedMatch`: `SANTA`, his `SNOWMAN`), and a prize's table,
+grant and words (`PrizeKind`: `CLAUS`, his `GOLDEN_PRESENT`). Santa's exports (`startSantaMatch`, `settleSantaWin`, `releaseClausHold` …)
+are those with his, unchanged. A watch case opened only by a held prize (Santa's or the Snowman's: `PRIZE_SOURCES`) doesn't hold a later
+clean win of either. The result writer's `refereedWin` is `santaWin` for any dungeon boss.
+
 ## Files
 
 | What | Where |
