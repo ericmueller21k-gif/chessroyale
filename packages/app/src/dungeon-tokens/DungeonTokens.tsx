@@ -14,8 +14,9 @@ import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, bossIn, byWall, groupName, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
+import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, clearRun, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
 import { dungeonSave, playerId, stampDevice, yours } from "./server-save.ts";
+import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
 import { MINION_SHEETS, type Scene, type TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -41,6 +42,8 @@ export interface FightAsk {
 export interface FightResult {
   won: boolean;
   n: number;
+  /** Who the fight was against (`FightAsk.minion`'s id): it settles only that fight (state.ts `isWaiting`). */
+  minion: string;
   /** The match ended with no result (the boss's refereed match, when the server couldn't referee a turn): nothing is won or lost. */
   none?: boolean;
   /** With `none`: the fight never reached its battle (a refused join, a lost connection, backing out of its lobby or loading screen). */
@@ -175,7 +178,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
    * fight: also when its won result is still to be settled (the effect below does it before the first paint), so the world is built
    * once, with the stretch, under the cover. Until then nothing of the stretch is made or drawn.
    */
-  const winning = !!maze.last && !!result?.won && seenResult.current !== result.n && run.fight?.minion === maze.last.after;
+  const winning = !!maze.last && !!result?.won && seenResult.current !== result.n && run.fight?.minion === maze.last.after && result.minion === maze.last.after;
   // (Once open it stays open while this screen is up: Start over, or a run that starts over, never builds the world a second time.)
   const opened = useRef(false);
   const open = opened.current || lastOpen(maze, run.beaten) || winning;
@@ -233,6 +236,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const [mapOpen, setMapOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   /**
+   * The server holds a run saved on another device that this visit couldn't take (you'd played): nothing goes up from here, and the line
+   * says so for the rest of the visit, whatever else it would say (#1522's final delta review, nit 4: a note went at the first tap).
+   */
+  const [elsewhere, setElsewhere] = useState(false);
+  /**
    * A one-off event's words (a present opened, a piece picked up, a minion beaten, a free roll), popped up in the middle of the screen for
    * `DUNGEON_TOKENS.popMs` (Eric, Dec 20). `n` keys it, so the same words twice pop twice. The line under the title meanwhile shows its
    * standing words (docs/decisions/2026-12-20-maze-popup.md).
@@ -248,10 +256,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const [drawn, setDrawn] = useState(false);
   const drawnRef = useRef(false);
   /**
-   * Back from a minion's fight (a result to settle for the fight waiting), the maze opens under black and the black fades off once its
+   * Back from a minion's fight (its result, for the fight waiting), the maze opens under black and the black fades off once its
    * first frame is drawn (Eric, Dec 19: "never have random shit flashing between screens"). Null: no cover.
    */
-  const [cover, setCover] = useState<"on" | "out" | null>(() => (result && run.fight ? "on" : null));
+  const [cover, setCover] = useState<"on" | "out" | null>(() => (result && isWaiting(run, whole, result.minion) ? "on" : null));
   /**
    * Waiting for the server's answer as you come in (#1522's review, S1): the tokens, Start over and a waiting fight's restart stay greyed
    * in place until it answers, or for `DUNGEON_TOKENS.saveWaitMs` at most, so nothing is played on a run the account's saved one would
@@ -395,9 +403,12 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   }, [result?.n]);
   function settleResult() {
     const result = resultRef.current;
-    if (!result || seenResult.current === result.n || !runRef.current.fight) return;
+    if (!result || seenResult.current === result.n) return;
+    // (Settled now, or its fight isn't the one waiting: either way it's never settled again, after a reload either (kept-result.ts).)
+    keepFightResult(null);
     seenResult.current = result.n;
     const f = runRef.current.fight;
+    if (!f || !isWaiting(runRef.current, whole, result.minion)) return;
     // (A pair's both names: "Cocoa and Nutmeg".)
     const fm = P.minions.find((m) => m.id === f.minion);
     const name = fm ? groupName(groupOf(P, fm)) : "The minion";
@@ -440,13 +451,14 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       if (save.arrive(server, mine) !== "take") return settleResult();
       const s = stageRef.current;
       // (Nor once a waiting fight has started again under its wipe (the maze's playtest, Dec 19): its result must find its own run.)
-      if (played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done")) return setNote(SAVED_ELSEWHERE);
+      if (played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done")) return setElsewhere(true);
       // (Checked against the whole maze, as this device's own run is; the wall of ice as the server says it is for the account, when that's
       // known: the run follows it, as it does on this device.)
       const taken = runFrom(whole, server!.run);
       if (!taken) return settleResult();
       // (A fight's result waiting is for this device's run, which the copy replaces.)
       if (resultRef.current) seenResult.current = resultRef.current.n;
+      keepFightResult(null);
       const broken = wallRef.current?.broken;
       const r = typeof broken === "boolean" ? wallAs(taken, broken) : taken;
       runRef.current = r;
@@ -459,7 +471,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     });
     const leave = () => save.leave(runRef.current);
     // (A phone put in the background and closed later by the system often fires neither `pagehide` nor this screen's closing.)
-    const hidden = () => document.visibilityState === "hidden" && leave();
+    // (You may come back to it and play on, so that one is given up as a checkpoint is, and can't hold back the rest of the visit.)
+    const hidden = () => document.visibilityState === "hidden" && save.leave(runRef.current, true);
     addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", hidden);
     return () => {
@@ -980,7 +993,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   /** A test switch: `?allpieces`, every piece usable whatever the roll (the tests' walks through the maze with any piece). */
   const allPieces = testParams().has("allpieces");
   const line =
-    note ??
+    (elsewhere ? SAVED_ELSEWHERE : note) ??
     (stage === "picked"
       ? picked === "pawn"
         ? "Your pawn can move two tiles in a line, but only one the way you last moved."

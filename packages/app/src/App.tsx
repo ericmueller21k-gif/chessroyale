@@ -77,6 +77,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { keepFightResult, keptFightResult } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
 import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, presentLine, snowClockAsked, snowmanQuestNow, wallCan, wallSay, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
@@ -603,16 +604,25 @@ export function App() {
    */
   const [dungeonTokens, setDungeonTokens] = useState(() => location.pathname === "/dungeon-tokens");
   const dungeonReturn = useRef(false);
+  /** Who the last fight was against (its ask's `minion`'s id): its result names them, and settles only that fight. */
+  const dungeonFoe = useRef("");
   /** The minion's fight's theme (its ask's `theme`: the maze's own, carried on from the maze; Santa's his), kept through its result. */
   const dungeonTheme = useRef<string | null>(null);
-  const [dungeonResult, setDungeonResult] = useState<FightResult | null>(null);
+  /**
+   * The last fight's result, handed back into the maze. Kept for the tab until the maze settles it (kept-result.ts), so a reload while it
+   * waits under the black cover still settles it (#1522's final delta review, nit 1): `keptDungeon`, read as the page loads on the maze.
+   */
+  const [keptDungeon] = useState(() => (location.pathname === "/dungeon-tokens" ? keptFightResult() : null));
+  const [dungeonResult, setDungeonResult] = useState<FightResult | null>(keptDungeon?.result ?? null);
+  /** The last result's number: each result handed back takes the next one (the maze settles a number once). */
+  const dungeonN = useRef(dungeonResult?.n ?? 0);
   /**
    * Into the dungeon from Chess Town's west gate (its card's Enter, Dec 18: docs/areas/dungeon-gate.md): where you stood there, for the
    * maze's Back (null: the maze was opened by its address, and Back goes home). A minion's fight in between doesn't clear it.
    */
   const dungeonFromTown = useRef<Stand | null>(null);
   /** How the maze's boss was last fought (the server's refereed match or the device; whether the account had his crate before): the end card's line. */
-  const santaFought = useRef<SantaFought>({ refereed: false, had: null });
+  const santaFought = useRef<SantaFought>(keptDungeon?.fought ?? { refereed: false, had: null });
   /**
    * Santa's match as asked for when he sees you in the maze (its `onMeet`, his "!"), with where the account's Claus Crate is then, and
    * when: his fight takes this answer while it's fresh (`SANTA_ASK_KEEP_MS`), so a refusal is known before his lines and the server
@@ -647,7 +657,9 @@ export function App() {
    */
   const backToDungeon = (r: { won: boolean; none?: boolean; unmet?: boolean; say?: string }) => {
     dungeonReturn.current = false;
-    setDungeonResult((old) => ({ won: r.won && !r.none, n: (old?.n ?? 0) + 1, ...(r.none ? { none: true } : {}), ...(r.unmet ? { unmet: true } : {}), ...(r.say ? { say: r.say } : {}) }));
+    const next: FightResult = { won: r.won && !r.none, n: ++dungeonN.current, minion: dungeonFoe.current, ...(r.none ? { none: true } : {}), ...(r.unmet ? { unmet: true } : {}), ...(r.say ? { say: r.say } : {}) };
+    keepFightResult({ result: next, fought: santaFought.current });
+    setDungeonResult(next);
     setDungeonTokens(true);
     history.replaceState(null, "", "/dungeon-tokens");
   };
@@ -1381,6 +1393,7 @@ export function App() {
    */
   const enterDungeon = (stand: Stand | null) => {
     dungeonFromTown.current = stand ?? { c: -1, r: -1, facing: 1, view: 0 };
+    keepFightResult(null);
     setDungeonResult(null);
     setShowTown(false);
     setTownSeat(null);
@@ -3069,7 +3082,10 @@ export function App() {
           // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
           // set, so nothing (home) is ever drawn between them; then two frames, the battle drawn under the cover before it slides off.)
           dungeonReturn.current = true;
+          dungeonFoe.current = ask.minion.id;
           dungeonTheme.current = ask.theme;
+          // (A fight starts: no result kept for the tab can settle it, after a reload during its match say. The maze settled the last one.)
+          keepFightResult(null);
           history.replaceState(null, "", "/");
           // (The maze's boss, Santa: his match is refereed by the server when it can be had (Eric, Dec 18: "make sure that those matches
           // should probably get run on our server"), joined as a party battle of one. No answer: a boss battle on the
@@ -3124,6 +3140,7 @@ export function App() {
         onLeave={() => {
           setDungeonTokens(false);
           // (The last fight's result goes with the screen: come back in, it must not settle a fight it wasn't for.)
+          keepFightResult(null);
           setDungeonResult(null);
           // In by the town's gate: back to the town, where you stood at it. By its address: home, as before.
           const back = dungeonFromTown.current;
