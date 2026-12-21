@@ -345,6 +345,9 @@ test("the win that gave the Claus Crate: the end card says so, then \"Santa is n
   test.setTimeout(120_000);
   await page.route("**/api/dungeon/santa", (route) => (route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ prize: "granted" }) }) : route.continue()));
   await page.goto("/dungeon-tokens?allpieces");
+  // (The maze open and the server's answer in first: as it opens it drops a result kept for the tab, this one too.)
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Start over" })).toBeEnabled({ timeout: 15_000 });
   // (Back from his refereed match, won: the run waiting on him and the fight's result kept for the tab, as a reload finds them.)
   await keepMazeRun(page, { at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion: "santa", from: { c: 17, r: 40 }, at: { c: 17, r: 43 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false }, { onServer: true });
   await page.evaluate(() => sessionStorage.setItem("hunchess.tokenMaze.result.v1", JSON.stringify({ result: { won: true, n: 9, minion: "santa" }, fought: { refereed: true, had: false } })));
@@ -359,7 +362,7 @@ test("the win that gave the Claus Crate: the end card says so, then \"Santa is n
   await notice.getByRole("button", { name: /OK/ }).click();
   await expect(notice).toHaveCount(0);
   // Once: the end card is still there with its line, and loaded again it says the crate is yours and shows no notice.
-  await expect(page.getByRole("button", { name: "Start over" })).toBeEnabled();
+  await expect(page.getByRole("dialog", { name: "The end of the dungeon" }).getByRole("button", { name: "Start over" })).toBeEnabled();
   await page.reload();
   await expect(page.getByTestId("dt-prize")).toHaveText("The Claus Crate is yours. Each account can win it once.", { timeout: 60_000 });
   await page.waitForTimeout(2500);
