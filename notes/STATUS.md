@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:06Z Dec 22
+- **The champions' base is claude/gallant-hamilton-laoi45 at 3bba428ed** (main 69782aa7 + pronoun/line fields + the champion-fx slot cb05a85f, read and tested: 37 unit tests,
+  typecheck). Told to merge it and draw their own `move`, `strike`, `cant`: Baboon, Goose, Bunny, Reina, Storm Wizard. The Ninja's comes from champion-fx's helper, with the
+  fix for the strike landing low on "tablet across". God Queen after Eric picks her look.
+- **#1610 review in: one fix** (an honest win can wait forever after the app was closed in a lost match; the server's lives count goes to the device), 2 notes. One push after
+  #1614 merges, then a delta review by the same reviewer (session_01JuCWRryg588uKt5NFwCwXe).
+- **#1616 opened** (claude/test-leftovers a6c606e4, tests and docs only), after #1609.
+
 ## 00:58Z Dec 22
 - **#1604 (ten chromas) merged, main 69782aa7**; its helper archived. Main c9292c56 before it: 1577 passed, 0 failed, 0 flaky, live. Next: #1609, #1608, #1607, #1606.
 - Eric on bubbles: smaller text, not a bigger box. The subtitled bubble is capped at the God King's largest at each size; text 12 px down to 11 px, then a short noise, then no
