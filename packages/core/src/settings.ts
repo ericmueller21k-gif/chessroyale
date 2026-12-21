@@ -9179,6 +9179,8 @@ export const DUNGEON_TOKENS = {
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,
+  /** The end card says you won the Claus Crate, then this long after (ms), "Santa is now available in Boss Battle" shows over it, once (Dec 21). */
+  unlockNoticeMs: 1500,
   /**
    * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
    * fades off over this (ms) once its first frame is drawn.
