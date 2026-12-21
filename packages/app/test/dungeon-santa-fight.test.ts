@@ -177,7 +177,8 @@ describe("the wiring", () => {
   });
   it("a match with no result goes back to the maze as one, never as a loss", () => {
     expect(app).toMatch(/const none = match\?\.phase\.kind === "results" && !!match\.phase\.noResult;/);
-    expect(app).toMatch(/setDungeonResult\(\(old\) => \(\{ won: r\.won && !r\.none, n: \(old\?\.n \?\? 0\) \+ 1, \.\.\.\(r\.none \? \{ none: true \} : \{\}\)/);
+    // (A new number for each, kept for the tab until the maze settles it: #1522's final delta review, nit 1.)
+    expect(app).toMatch(/const next: FightResult = \{ won: r\.won && !r\.none, n: \+\+dungeonN\.current, \.\.\.\(r\.none \? \{ none: true \} : \{\}\)[\s\S]{0,160}\n\s+keepFightResult\(\{ result: next, fought: santaFought\.current \}\);\n\s+setDungeonResult\(next\);/);
     expect(screen).toMatch(/const calledOff = \(say: string\) => \{\n\s+const back = callOff\(runRef\.current\);[\s\S]{0,420}setNote\(say\);\n\s+\};/);
   });
   it("a fight that never reached its battle costs nothing: left from its lobby or loading screen, refused, or gone", () => {
