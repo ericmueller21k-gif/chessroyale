@@ -4,13 +4,13 @@
  * bottom center).
  *
  * Only the God King's timing is his (`likeKing`: the frames' times and cues); every move is his own (Eric, Dec 21: "goes ape"): he
- * bounces, scratches and thumps his chest, leaps up shaking both fists, hurls a fist for the bolt, swipes and slams for a strike, pounds
- * the ground under the blows of his Last Stand and drops flat. A pose gives his hips, his hands and his feet, and his elbows and knees
- * follow (`joint`), so his arms stretch and his body squashes. The bolt leaves his raised fist. His fur is the cloth of a chroma, his mane
- * the trim; the `black` look, his own secondary colors, darkens his fur only.
+ * bounces, scratches and thumps his chest, hops shaking both fists, hurls a banana to move a piece, slams both fists for each blow of a
+ * strike (what lands on the board: baboon-fx.tsx), pounds the ground under the blows of his Last Stand and drops flat. A pose gives his
+ * hips, his hands and his feet, and his elbows and knees follow (`joint`), so his arms stretch and his body squashes. His fur is the cloth
+ * of a chroma, his mane the trim; the `black` look, his own secondary colors, darkens his fur only.
  */
 import { canvas, ellipse, toGrid, type Canvas } from "./paint.ts";
-import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
@@ -238,6 +238,8 @@ const HANDS = {
   fist: plainPart([".p.p.P.", "pPkPkPQ", "pPkPkPQ", "PQkQkQQ", "PPPPPPQ", ".PPPQQ."], [-3, -3]),
   open: plainPart(["p.p..P.", "p.pP.PP", "pppP.PQ", ".pPPPPQ", "PpPPPQ.", ".PPPQQ.", "..PQQ.."], [-3, -4]),
   knuckles: plainPart([".pPPP..", "pPPPPQ.", "pPPPPQQ", "PkPkPkQ", "Q.Q.Q.Q"], [-3, -2]),
+  // A banana in his fist, about to go.
+  banana: plainPart([".....yY", "....yyY", "p.p.yyY", "pPkykYQ", "PyyyYPQ", "yyYPPPQ", ".PPPQQ."], [-3, -3]),
 } as const;
 type Hand = keyof typeof HANDS;
 /** His long foot, its toes to the left, flat; and dangling in the air. */
@@ -501,10 +503,10 @@ function turned(d: Drawn, quarters: number, [cx, cy]: Pt, [dx, dy]: Pt = [0, 0])
 const BASE: Pose = { handR: [11, 55], handL: [49, 55], R: "knuckles", L: "knuckles" };
 /** Coiled low on his fists, about to spring. */
 const COILED: Pose = { ...BASE, y: 5, tall: -5, handR: [8, 56], handL: [52, 56], wild: 1, curl: 24 };
-/** At the top of a leap, both fists over his head. */
-const UP: Pose = { y: -9, tall: 4, handR: [11, -21], handL: [49, -17], R: "fist", L: "fist", footR: [22, 50], footL: [38, 51], air: true, eyes: "wide", mouth: "scream", wild: 3, curl: 8 };
+/** Up off the ground, his arms bent and both fists beside his head: in the dock, nothing of him goes higher than the God King at rest (clear of the clock and his bubble). */
+const UP: Pose = { y: -3, tall: 1, handR: [4, 5], handL: [56, 6], R: "fist", L: "fist", footR: [22, 53], footL: [38, 54], air: true, eyes: "wide", mouth: "scream", wild: 2, curl: 8 };
 /** The bolt: the whole of him hurled after his fist. */
-const HURL: Pose = { x: -6, y: -3, tall: 3, lean: -7, nod: [-1, 0], handR: [-15, -1], handL: [53, 40], R: "fist", L: "open", footR: [13, 54], footL: [47, 52], air: true, eyes: "wide", mouth: "scream", wild: 3, curl: 4 };
+const HURL: Pose = { x: -6, y: -2, tall: 0, lean: -7, nod: [-1, 0], handR: [-15, 10], handL: [53, 40], R: "open", L: "open", footR: [13, 54], footL: [47, 52], air: true, eyes: "wide", mouth: "scream", wild: 2, curl: 4 };
 /** Both fists slammed on the ground before him. */
 const SLAM: Pose = { x: -1, y: 5, tall: -5, lean: -2, nod: [0, -1], handR: [15, 56], handL: [43, 56], R: "knuckles", L: "knuckles", front: "both", eyes: "wide", mouth: "scream", wild: 4, curl: 26 };
 /** Flung down beaten: his arms hang, his tongue's out. */
@@ -531,19 +533,19 @@ function idleFrame(i: number, k: number): Drawn {
     return draw({ ...BASE, y: 1, tall: -1, lean: 1, nod: [2, 1], handR: [23 + (n % 2) * 3, 12 + (n % 4 > 1 ? 1 : 0)], R: "open", bendR: 1, front: "R", mouth: n < 6 ? "shut" : "ooh", eyes: n < 5 ? "shut" : "open", phase: i }, n % 2 ? tufts([25, 10], 3, 7, n) : []);
   }
   if (i === 11 || i === 12) return draw({ ...COILED, y: i === 11 ? 3 : 6, tall: i === 11 ? -3 : -6, mouth: "ooh", eyes: "wide", phase: i });
-  if (i === 13) return draw({ ...UP, y: -7, tall: 5, handR: [6, 8], handL: [54, 8], R: "open", L: "open", phase: i }, dust(30, 0.5, 2));
-  if (i === 14) return draw({ ...UP, y: -12, tall: 1, handR: [3, 12], handL: [57, 12], R: "open", L: "open", footR: [18, 45], footL: [42, 45], phase: i });
-  if (i === 15) return draw({ ...UP, y: -6, tall: 3, handR: [4, 5], handL: [56, 5], R: "open", L: "open", footR: [21, 51], footL: [39, 51], phase: i });
+  if (i === 13) return draw({ ...UP, y: -1, tall: 2, handR: [5, 9], handL: [55, 9], R: "open", L: "open", footR: [22, 54], footL: [38, 54], phase: i }, dust(30, 0.5, 2));
+  if (i === 14) return draw({ ...UP, y: -6, tall: -3, handR: [3, 11], handL: [57, 11], R: "open", L: "open", footR: [18, 50], footL: [42, 50], phase: i });
+  if (i === 15) return draw({ ...UP, y: -2, tall: 1, handR: [4, 6], handL: [56, 6], R: "open", L: "open", footR: [21, 53], footL: [39, 53], phase: i });
   if (i === 16) return draw({ ...COILED, y: 6, tall: -6, wild: 3, eyes: "shut", phase: i }, dust(30, 0.1, 3));
   const n = (i - 17) * 2 + k;
   return draw(thump(n), knock(n));
 }
 
-/** Up on his toes, hopping, shaking both fists over his head. His right fist stays where the bolts leave it. */
+/** Up on his toes, hopping, shaking both fists beside his head. */
 function shaking(n: number, p: Partial<Pose> = {}): Pose {
-  const hop = [0, -4, -7, -8, -7, -4][n % 6]!;
-  const low = hop > -3;
-  return { ...UP, y: hop - 2, tall: low ? 5 : 3, handR: [10 + (n % 2), -21 + (n % 2)], handL: [51 - (n % 2) * 4, -10 - (n % 3) * 4], footR: low ? [20, 56] : [21, 55 + hop + 1], footL: low ? [40, 56] : [39, 57 + hop], air: !low, phase: n, wild: 2 + (n % 2), nod: [n % 2 ? 1 : -1, 0], ...p };
+  const hop = [0, -2, -4, -5, -4, -2][n % 6]!;
+  const low = hop > -2;
+  return { ...UP, y: hop + 2, tall: low ? 2 : 0, handR: [4 + (n % 2), 4 + (n % 2) * 6], handL: [55 + (n % 2), 10 - (n % 2) * 6], footR: low ? [20, 56] : [21, 55 + hop], footL: low ? [40, 56] : [39, 56 + hop], air: !low, phase: n, wild: 1 + (n % 2), nod: [n % 2 ? 1 : -1, 1], ...p };
 }
 
 /** Fallen: flat on his side, his tongue out, scratched all over; now and then a foot twitches. */
@@ -595,39 +597,36 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
 }
 
 const like = (name: GodKingAnim, frame: (b: KingBeat, i: number, k: number) => Drawn, split?: (i: number) => number) => likeKing(name, frame, split);
-const FIST: Pt = [-18, -4];
+const FIST: Pt = [-18, 9];
 
 const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   idle: like("idle", (_, i, k) => idleFrame(i, k), (i) => ((i > 5 && i < 11) || (i > 16 && i < 22) ? 2 : 1)),
   // Dropped in from above: flattened on landing, sprung up screaming, and down on his knuckles.
   appear: like("appear", (_, i) => [draw({ ...COILED, y: 7, tall: -7, eyes: "shut", wild: 4 }, dust(30, 0, 1)), draw({ ...UP, y: -5, tall: 6, handR: [3, 10], handL: [57, 10], R: "open", L: "open", footR: [20, 53], footL: [40, 53] }, dust(30, 0.5, 1)), draw({ ...BASE, y: 3, tall: -3, mouth: "scream", wild: 1 }, dust(30, 0.85, 1))][i]!),
-  // Coiled on his fists, then a leap straight up with both of them over his head.
-  raise: like("raise", (_, i, k) => [draw({ ...COILED, y: 7, tall: -7, mouth: "ooh", eyes: "wide" }), draw({ ...UP, y: -6, tall: 8, handR: [12, -15], handL: [48, -13], footR: [23, 53], footL: [37, 54] }, [...dust(30, 0.3, 5), ...streak([13, 20], [12, -8]), ...streak([47, 20], [48, -8])]), draw({ ...UP, y: -10 + k }, [...(k ? [] : star([11, -25], 6, 20)), ...shoutLines(mouthOf(UP), 20, 5 - k * 2)])][i]!, (i) => (i === 2 ? 2 : 1)),
+  // Coiled on his fists, then up off them, both fists beside his head.
+  raise: like("raise", (_, i, k) => [draw({ ...COILED, y: 7, tall: -7, mouth: "ooh", eyes: "wide" }), draw({ ...UP, y: -2, tall: 2, footR: [23, 55], footL: [37, 55] }, [...dust(30, 0.3, 5), ...streak([4, 40], [4, 10]), ...streak([56, 40], [56, 11])]), draw({ ...UP, y: -3 + k }, [...(k ? [] : star([4, 4], 5, 20)), ...shoutLines(mouthOf(UP), 20, 5 - k * 2)])][i]!, (i) => (i === 2 ? 2 : 1)),
   raised: like("raised", (_, i, k) => {
     const n = i * 2 + k;
     const p = shaking(n);
-    return draw(p, [...(n % 6 ? [] : dust(30, 0.7, n)), ...(n % 3 ? [] : sparks([11, -22], 4, 9, n)), ...(n % 6 === 3 ? shoutLines(mouthOf(p), 20, 4) : [])]);
+    return draw(p, [...(n % 6 ? [] : dust(30, 0.7, n)), ...(n % 6 === 3 ? shoutLines(mouthOf(p), 20, 4) : [])]);
   }, () => 2),
-  // Wound up behind his head, his fist hurled out (the bolt), then both fists hammered down, and up again.
+  // A banana from behind his head, hurled with the whole of him after it; then his fists hammered down, and up again.
   point: like("point", (_, i, k) => {
-    if (i === 0) return draw({ ...COILED, x: 3, y: 3, tall: -3, lean: 5, handR: [23, -3], handL: [55, 38], R: "fist", L: "open", eyes: "wide", mouth: "ooh", wild: 2 });
-    if (i < 3) return draw({ ...HURL, phase: i + k }, [...streak([18, 26], [-10, 2]), ...star(FIST, i === 1 ? 6 : 8 - 2 * k, k * 22), ...sparks(FIST, 7, i === 1 ? 6 : 8 + 2 * k, i + k)]);
-    if (i === 3) return k ? draw(SLAM, dust(29, 0.1, 9)) : draw({ ...UP, y: -5, tall: 1, lean: -4, handR: [2, 6], handL: [48, 4] }, [...streak([-2, -18], [2, 1]), ...streak([50, -20], [48, -1])]);
-    return draw(shaking(1, { tall: 7 }), dust(30, 0.6, 9));
+    if (i === 0) return draw({ ...COILED, x: 3, y: 3, tall: -3, lean: 5, handR: [49, 6], handL: [55, 38], R: "banana", L: "open", eyes: "wide", mouth: "ooh", wild: 1 });
+    if (i < 3) return draw({ ...HURL, phase: i + k }, i === 1 ? [...streak([24, 16], [-8, 11]), ...sparks(FIST, 5, 5, 1)] : []);
+    if (i === 3) return k ? draw(SLAM, dust(29, 0.1, 9)) : draw({ ...UP, y: 0, tall: 0, lean: -3 });
+    return draw(shaking(1), dust(30, 0.6, 9));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
-  // A flurry: a claw across, the other back, then both fists slammed down.
+  // One pounding blow, as a fist lands on the boss's king (baboon-fx.tsx): up beside his head, down on the ground with both, and up again.
   slash: like("slash", (_, i, k) => {
-    const c: Pt = [14, 26];
-    const low: Pose = { x: -3, y: 3, tall: -1, lean: -5, handR: [0, 0], handL: [0, 0], R: "open", L: "open", eyes: "wide", mouth: "scream", wild: 3, curl: 26, footR: [13, 56] };
-    if (i === 0) return draw({ ...COILED, x: 3, y: 2, tall: 1, lean: 5, handR: [20, -6], handL: [56, 34], R: "open", L: "open", eyes: "wide", mouth: "ooh", wild: 2 });
-    if (i === 1) return draw({ ...low, handR: [-9, 30], handL: [51, 22] }, claws(c, 32, 25, -100, false));
-    if (i === 2 && !k) return draw({ ...low, lean: -3, handR: [4, 44], handL: [1, 33], front: "L" }, claws([26, 26], 30, 65, -95, false));
-    if (i === 2) return draw({ ...low, lean: -6, handR: [-10, 14], handL: [30, 40] }, [...claws(c, 32, -140, -50, false)]);
-    if (i === 3) return k ? draw(SLAM, [...dust(29, 0.1, 6), ...sparks([29, 56], 7, 16, 4)]) : draw({ ...UP, x: -2, y: -6, tall: 3, lean: -3, handR: [10, -14], handL: [44, -14] }, claws(c, 32, -110, -40, true));
-    return draw(shaking(1, { tall: 7 }), dust(30, 0.6, 6));
+    if (i === 0) return draw({ ...UP, y: 0, tall: 2, handR: [6, 4], handL: [54, 4], footR: [21, 56], footL: [39, 56], air: false });
+    if (i === 1) return draw({ ...SLAM, y: 7, tall: -7 }, [...dust(29, 0, 6), ...sparks([29, 56], 9, 18, 4), ...streak([13, 18], [13, 50]), ...streak([45, 18], [45, 50])]);
+    if (i === 2) return draw({ ...SLAM, y: 6 - k, tall: -6 + k }, dust(29, 0.25 + 0.2 * k, 6));
+    if (i === 3) return draw(k ? { ...UP, y: 0, tall: 0, wild: 3 } : { ...SLAM, y: 3, tall: -3 }, dust(30, 0.65 + 0.2 * k, 6));
+    return draw(shaking(1), dust(30, 0.9, 6));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // Dropped back to the ground, squashed, and hunched on his knuckles again.
-  lower: like("lower", (_, i, k) => (i ? draw({ ...BASE, y: 1, tall: -2 }) : k ? draw({ ...COILED, y: 6, tall: -6, eyes: "shut" }, dust(30, 0.4, 7)) : draw({ ...UP, y: -3, tall: 2, handR: [3, 14], handL: [57, 14], R: "open", L: "open", footR: [20, 54], footL: [40, 54], mouth: "ooh", wild: 4 })), (i) => (i ? 1 : 2)),
+  lower: like("lower", (_, i, k) => (i ? draw({ ...BASE, y: 1, tall: -2 }) : k ? draw({ ...COILED, y: 6, tall: -6, eyes: "shut" }, dust(30, 0.4, 7)) : draw({ ...UP, y: 0, tall: 1, handR: [3, 14], handL: [57, 14], R: "open", L: "open", footR: [20, 55], footL: [40, 55], mouth: "ooh", wild: 3 })), (i) => (i ? 1 : 2)),
   // A crouch, a spring, and head over heels up out of the dock, his rear going by.
   leap: like("leap", (_, i, k) => {
     if (i === 0) return draw({ ...COILED, y: 7, tall: -7, mouth: "scream", eyes: "wide" });
@@ -644,12 +643,20 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
     if (i === 1) return draw({ ...SPENT, y: 8 - k * 2, tall: -7 + k * 2, hurt: 1, nod: [k ? 3 : -3, 3], eyes: k ? "shut" : "out", mouth: "shut", handR: [7, 56], handL: [53, 56] }, dizzy([30, 28], k * 60));
     if (i === 2) return draw({ ...COILED, hurt: 1, nod: [k ? -3 : 3, 1], eyes: "shut", mouth: "grin", wild: 2 + k * 2 }, tufts([30, 18], 5, 16, k));
     if (i === 3) return k ? draw({ ...SLAM, hurt: 1 }, dust(29, 0.1, 8)) : draw({ ...UP, y: -3, tall: 4, handR: [9, -10], handL: [51, -10], hurt: 1 });
-    return k < 2 ? draw(thump(k, { hurt: 1 }), knock(k)) : draw({ ...UP, y: k === 2 ? -9 : 0, tall: k === 2 ? 6 : 4, hurt: 1, ...(k === 3 ? { air: false, footR: [19, 56] as const, footL: [41, 56] as const, handR: [9, -16] as const } : {}) }, k === 2 ? star([11, -25], 7, 20) : shoutLines([30, 28], 20, 5));
+    return k < 2 ? draw(thump(k, { hurt: 1 }), knock(k)) : draw({ ...UP, y: k === 2 ? -4 : 0, tall: 2, hurt: 1, ...(k === 3 ? { air: false, footR: [19, 56] as const, footL: [41, 56] as const, handR: [4, 6] as const } : {}) }, k === 2 ? star([5, 2], 6, 20) : shoutLines([30, 28], 20, 5));
   }, (i) => (i === 0 ? 1 : i === 4 ? 4 : 2)),
   // His portraits: a scream, both fists up beside his face; and battle-worn.
   portrait: like("portrait", () => draw({ y: 2, tall: 1, handR: [8, 25], handL: [52, 25], bendR: 1, bendL: 1, R: "fist", L: "fist", eyes: "wide", mouth: "scream", wild: 3, phase: 2 })),
   portraitHurt: like("portraitHurt", () => draw({ ...BASE, y: 1, nod: [-1, 1], eyes: "hurt", mouth: "tongue", hurt: 3, phase: 3 }, ([[21, 17, "v"], [21, 18, "V"], [37, 20, "v"], [37, 21, "V"], [24, 40, "v"]] as const).map(([x, y, k]) => speck(x, y, k)))),
 };
+
+/** No charges left (`cant`): palms up and shoulders high, he looks one way, then the other. */
+const CANT_MS = [60, 90, 90, 90, 70] as const;
+const cantFrame = (i: number): Drawn =>
+  i === 4
+    ? draw({ ...BASE, y: 1, tall: -1, mouth: "shut" })
+    : draw({ y: i ? 0 : 2, tall: i ? 0 : -3, handR: i ? [1, 28 - (i % 2)] : [6, 42], handL: i ? [59, 28 - (i % 2)] : [54, 42], R: "open", L: "open", bendR: -1, bendL: -1, nod: [[0, -3, 3, -3][i]!, i ? 3 : 1], eyes: i === 3 ? "shut" : "open", mouth: i ? "ooh" : "shut", wild: i ? 1 : 0, phase: i });
+const CANT = lazyAnim(() => ({ loop: false, frames: CANT_MS.map((ms, i) => ({ ms, ...cantFrame(i) })) }));
 
 export const BABOON: Character = {
   id: "baboon",
@@ -663,10 +670,10 @@ export const BABOON: Character = {
   // A chroma: his fur in its color, his mane in its partner's, and his belly in the pale color of the two that have one.
   looks: { black: BABOON_BLACK, ...chromaLooks(({ cloth: [a, b, c, d], trim: [m, M, n, N], wraps }) => ({ a, b, c, d, m, M, n, N, ...(wraps && { s: wraps[0], S: wraps[2] }) })) },
   parts: PARTS,
-  anims: ANIMS,
+  anims: { ...ANIMS, cant: CANT },
 };
 
-/** Where his bolts leave from, from the top left of his square, in squares: his fist hurled out, and over his head (KING_TIP). */
-export const BABOON_TIP = { point: [FIST[0] / SIZE, FIST[1] / SIZE], raised: [11 / SIZE, -25 / SIZE] } as const;
+/** Where his bolts leave from, from the top left of his square, in squares: his hand as he hurls, and just over his fist (KING_TIP). */
+export const BABOON_TIP = { point: [FIST[0] / SIZE, FIST[1] / SIZE], raised: [4 / SIZE, -1 / SIZE] } as const;
 /** The part of him his banners show. */
 export const BABOON_PORTRAIT = { x: OX + 5, y: OY + 2, w: 50, h: 37 } as const;

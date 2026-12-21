@@ -395,7 +395,7 @@
         "packages/app/src/characters/*-fx.tsx",
         "packages/app/src/characters/storm-wizard.ts",
         "packages/app/src/characters/ninja*.ts",
-        "packages/app/src/characters/baboon*.ts",
+        "packages/app/src/characters/baboon*",
         "packages/app/src/champion-on.ts",
         "packages/app/public/sounds/god-king/**"
       ],

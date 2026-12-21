@@ -37,7 +37,7 @@ export const BABOON_LINES: ChampionLines = {
   queenDanger: ["EEK EEK EEK! Ooh! SKREEE!", "SKREE! Eek eek!", "Eek? EEK! Ooh ooh! SKREE SKREE!", "Eek eek! Hrrk! EEK EEK! Ooh ooh ooh! SKREEEE!"],
   inCheck: ["EEEK! Ooh ooh! Hrrk, SKREE!", "Eek! SKREE! Ook ook!", "SKREEE! Eek eek eek, ooh ooh, EEK!"],
   greatMove: ["HOO-HAA! Ooh ooh ooh, AAAH!", "Ooh ooh ooh... WAAAH! HAA!", "Haa haa! Eek eek, HOO-HAA!"],
-  goodMove: ["Ooh! Haa haa!", "Hoo-hoo! Ook.", "Ooh ooh aah! Ook!", "Ook ook! Hoo-haa, ooh!"],
+  goodMove: ["Hoo-haa!!", "Ook! Ook!", "Ooh ooh aah! Ook!", "Ook ook! Hoo-haa, ooh!"],
   badMove: ["Hrrm. Oook... ook.", "Eeee... hrrk, hrrk.", "Hrrk! Eeeh... Ook ook.", "Eek... grrk, eek... hrrk hrrk."],
   crowdCapture: ["Haa! Eek eek!", "Hoo-haa! Ook ook! Haa haa haa!", "Ooh ooh, AAAH! Hoo-haa!"],
   crowdCheck: ["Ooh ooh! HRRAAH! Eek!", "Eek eek eek! Ooh ooh! HOO-HAA!", "WRAA! WRAA! Ooh ooh, hoo-haa, SKREEE!"],

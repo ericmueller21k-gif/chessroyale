@@ -73,16 +73,17 @@ const MADE: Record<ChampionCue, Made> = {
     length: 0.32,
     make: (rate, len) => finish(rate, len, mix(at(0.7, call(rate, 0, 0.07, [380, 450], "ooh", "ooh", 61)), at(0.8, call(rate, 0.08, 0.07, [450, 540], "ooh", "ooh", 62)), call(rate, 0.16, 0.16, [620, 880, 740], "ooh", "aah", 63, { rasp: 0.45, tail: 0.5 }))),
   },
-  // The bolt leaves: his whole arm hurled through the air, a crack at the end of it, a yelp behind it.
-  bolt: { drive: 3, length: 0.325, make: (rate, len) => finish(rate, len, mix(at(2.6, puff(rate, 0.002, 0.18, 7500, 71)), at(0.8, drum(0.003, 98, 0.07)), at(0.8, swish(rate, 0.02, 0.29, 3800, 500, 73, 0.2)), at(0.8, call(rate, 0.02, 0.2, [900, 1150, 700], "aah", "eee", 74, { rasp: 0.5, tail: 0.6 })))) },
+  // His banana: a yelp as he hurls it, the air as it turns end over end, and a wet splat where it lands (baboon-fx.tsx, 200 ms after it leaves).
+  bolt: {
+    drive: 3,
+    length: 0.325,
+    make: (rate, len) =>
+      finish(rate, len, mix(at(0.7, call(rate, 0, 0.12, [900, 1150, 820], "aah", "eee", 74, { rasp: 0.5, tail: 0.6 })), ...[0.01, 0.07, 0.13].map((t0, i) => at(0.8, swish(rate, t0, 0.07, 1500 + 500 * i, 3200 + 500 * i, 71 + i, 0.5))), at(3.2, puff(rate, 0.19, 0.09, 2600, 76)), drum(0.19, 210, 0.03), at(1.4, swish(rate, 0.2, 0.1, 1800, 500, 77, 0.15)))),
+  },
   // The boss is hurt: a fist landing flat.
   hit: { drive: 12, length: 0.114, make: (rate, len) => finish(rate, len, mix(drum(0, 120, 0.035), at(3.4, puff(rate, 0, 0.09, 6500, 81)), at(0.4, drum(0, 310, 0.015)))) },
-  // One strike's flurry: a claw across, the other back, snarling, then both fists slammed down.
-  slash: {
-    drive: 2,
-    length: 0.408,
-    make: (rate, len) => finish(rate, len, mix(at(1.1, swish(rate, 0, 0.1, 5200, 1600, 91, 0.25)), at(1.1, swish(rate, 0.07, 0.11, 1800, 5400, 92, 0.5)), at(0.65, call(rate, 0, 0.17, [520, 760, 900], "aah", "eee", 93, { rasp: 0.6, tail: 0.2 })), at(1.1, pound(rate, 0.175, 94, 78)))),
-  },
+  // One blow of a strike: both his fists on the ground as one lands on the boss's king, a snarl with it, the ground still shaking after.
+  slash: { drive: 5, length: 0.408, make: (rate, len) => finish(rate, len, mix(at(1.3, pound(rate, 0.018, 94, 74)), at(0.7, call(rate, 0, 0.2, [700, 560, 380], "aah", "ooh", 93, { rasp: 0.65, tail: 0.5 })), at(0.45, drum(0.15, 52, 0.12)))) },
   // His banner: two thumps on his chest and a scream over them.
   cutIn: { drive: 1.5, length: 0.47, make: (rate, len) => finish(rate, len, mix(chest(0, 140), chest(0.085, 160), at(0.7, chest(0.17, 175)), call(rate, 0.1, 0.36, [560, 980, 1080, 820], "ooh", "aah", 101, { rasp: 0.5, tail: 0.45 }))) },
   // He's gone: hoots going away, each lower and further.
@@ -134,7 +135,7 @@ const MADE: Record<ChampionCue, Made> = {
 
 /** Each one's peak as a share of a move's, set by measuring as the Ninja's are (ninja-sounds.ts PEAK): as loud to the ear as the God King's. */
 const PEAK: Record<ChampionCue, number> = {
-  cant: 0.144, warn: 0.172, summon: 0.304, appear: 0.362, shout: 0.318, bolt: 0.686, hit: 0.861, slash: 0.89, cutIn: 0.548, leave: 0.569,
+  cant: 0.144, warn: 0.172, summon: 0.304, appear: 0.362, shout: 0.318, bolt: 0.582, hit: 0.861, slash: 0.843, cutIn: 0.548, leave: 0.569,
   lastLeap: 0.45, lastCrash: 0.918, lastSlashes: 0.799, lastGrunt1: 0.328, lastGrunt2: 0.313, lastGroan: 0.872,
 };
 
