@@ -1876,6 +1876,28 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 22:55Z Dec 21 — THE WAVE (Eric lifted the two-at-once cap for this week; RULES.md last entry; wave-dec21.md holds for all)
+Helpers started 22:54Z, all claude-opus-5-6 high, reporting to session_01JuCWRvS8s1R844zXALBNfq:
+| Job | Session | Branch | Lane / next |
+|---|---|---|---|
+| Baboon (champions-3) | session_01JuCWRsTHjPsKW4q5bfuaga | claude/champion-baboon | targeted; mockup to Eric |
+| Goose (champions-4) | session_01JuCWRtySyuetrSJEgTXjxD | claude/champion-goose | targeted; mockup to Eric |
+| Bunny (champions-5) | session_01JuCWRuSYtkKCnuTShq77tC | claude/champion-bunny | targeted; mockup to Eric |
+| God Queen (champions-7) | session_01JuCWRsdHFRZfKyetDUvTe7 | claude/champion-god-queen | targeted; owns she/her texts; mockup to Eric |
+| Reina (champions-6) | session_01JuCWRt3yZjxEGrVzPziHj9 | claude/champion-reina | targeted; 3 looks to Eric first |
+| Champions tab | session_01JuCWRsdtTh1L9ta3vrBeAg | claude/champion-tab | targeted; mockup to Eric |
+| The big-pawn reveal | session_01JuCWRtvhHU8Z6tjP8gyt7R | claude/champion-reveal | targeted; video to Eric |
+| Buying a random champion | session_01JuCWRsXhA14seUVbetQzp8 | claude/champion-shop | FULL lane: review + delta; merges last |
+| Dungeon easier + #1602's review follow-ups | session_01JuCWRtNF9pgGXXfqjMhJkZ | claude/dungeon-easier (from #1602's branch) | full-e2e + short delta; after #1602 |
+| Accounts leftovers (equip race, N2/N3, Santa notice) | session_01JuCWRvkF3aByjWtixQyGmV | claude/account-smalls | FULL lane + short review |
+| Queue check + launch check | session_01JuCWRum9LW91qKCr13xby1 | notes only | read-only; feeds the next wave |
+| Play-through 50 v 50, Squads | session_01JuCWRrYJ6TYHAYqELX6DDo | notes only | read-only |
+Already running: chromas session_01JuCWRv8AsecmnqCYs29j9y; Ninja helper session_01JuCWRuE9mP6kTtv3L9kAX5 (last line measurement);
+#1602's author session_01JuCWRtoTD8A6WEZfuSYS5q (waits on CI).
+**Merge order:** #1602 -> chromas -> each champion as it's green (merge main in between) -> tab, reveal -> champion-shop. dungeon-easier after #1602.
+**The champions' base** is my branch claude/gallant-hamilton-laoi45 (3b823538: main + chromas + `pronoun`/`line` + the Ninja's one-word fix). NO PR of its own:
+it lands inside the first champion's PR. Don't reset it until then. claude/champion-ninja (fcf2dd8f) can go once that's in main.
+
 ## 22:47Z Dec 21 (the three entries below are stamped up to 40 min ahead of the real clock)
 - ERIC: two more champions: the Bunny (champions-5.md), Reina the anime heroine (champions-6.md; the name and "a pawn that promoted" are mine).
   Slot 2 is now: Baboon -> dungeon-easier -> champion-reveal -> Goose -> Bunny -> God Queen (champions-7.md) -> Reina.
