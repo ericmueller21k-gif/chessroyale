@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 08:00Z Dec 21
+- #1591: review 0 Blocker / 1 Should / 9 Nits (notes/review-santa-playable.md; reviewer archived). Fix helper done + archived: S1, N1, N5 (privacy policy Holiday Dungeon), N8, N2-4, N6, N9 + the CI fail (Santa's admin switch inside .test-ladder broke ranked-1v1:249; own box now). Head 6f0726276, full CI running. Left: N7 unlock notice (follow-up). Merge on green 0 flaky.
+- Town swarm running (started 07:39Z); fallback check trig_01MWXVXcMo2wMct94cHHMG55 at 08:26Z.
+
 ## 07:40Z Dec 21
 - ERIC: 10 Haiku (high) swarm on the town + its 3D engine for frame drops; one shared file (branch swarm/town-perf, swarm.md); ~30 min; H1 writes Top 3 and reports; archive all (Eric doesn't want to see them); then a Fable (default effort) reviews the Top 3. IDs: notes/swarm-town-dec21.txt. Brief: briefs/town-swarm.md.
 - #1591 review (Opus xhigh) running; CI running.
