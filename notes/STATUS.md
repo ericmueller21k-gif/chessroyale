@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 10:47Z Dec 21
+- #1522 dungeon-save: helper done + archived; own CI GREEN on bca59332 (1553/0/0, full-e2e). PR body updated. Calls: decision 2026-12-21-dungeon-save-snowman-santa.md. Reviewer session_01JuCWRvgWpFwVbwf7HuhdL9 (Opus xhigh, read-only, brief review-dungeon-save.md). Merge after review (fix round + delta if needed).
+
 ## 10:35Z Dec 21
 - Main GREEN on 273def547 (#1592 polish) 1547/0/0. Dungeon-save helper running.
 
