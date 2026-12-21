@@ -19,7 +19,7 @@
  *   --access           sends Cloudflare Access headers from CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (staging)
  *   --until S          stop the whole run after this long (default: when every player is done)
  *   --signed-in KEY    players signed in, their accounts written straight to the local database first (KEY: the server's E2E_SQL key, so
- *                      only ever a local server; start it with a RESEND_API_KEY of any value, so sign-in counts as set up)
+ *                      only ever a local server, started with --var E2E_SQL:KEY, 32 characters or more, and no RESEND_API_KEY)
  *   --procs N          split the players over N Node processes (one core each; about 1,500 players a process)
  */
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -79,7 +79,8 @@ if (sqlKey && !/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(base)) {
   console.error("--signed-in writes accounts to the database: a local server only.");
   process.exit(1);
 }
-const sessionOf = (i: number) => `load-${opts.pool}-${i}`;
+// (Shaped like a real session's token, so each player has their own rate limits: limits.ts isSessionToken.)
+const sessionOf = (i: number) => `load-${opts.pool}-${i}`.padEnd(43, "_");
 async function signUpAll() {
   const [at, day] = [Date.now(), 86_400_000];
   for (let from = 0; from < players; from += 100) {
