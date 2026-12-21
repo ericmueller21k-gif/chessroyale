@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:23Z Dec 22
+- **#1617 conflicts with main in friends.ts (#1609); no CI yet.** Its helper merges main locally (main's version, no second ask on "busy") and pushes once with the review's fixes.
+- #1615's run at 5dfd8347 canceled on purpose (its next push after #1606 replaces it).
+
 ## 02:20Z Dec 22
 - **Capsule built:** claude/champion-capsule 33e87d07 (body: notes/pr-body-champion-capsule.md; full-e2e). It holds shop, tab and reveal, so its PR opens after #1606, #1615 and #1605.
   Its server part is in review now (session_01JuCWRvT9PiepLf1cgQqYuG, the shop's reviewer). Two small screen fixes sent (title in one row, the notice's last sentence).
