@@ -97,21 +97,28 @@ export function deadEnds(p: Place): Int16Array {
   return id;
 }
 
-/** The game's own move lists, remembered (they're pure: the same tile, piece, way and beaten minions give the same tiles). */
+/**
+ * The game's own move lists, remembered (they're pure: the same tile, piece, way and beaten minions give the same tiles). With the
+ * Abominable Snowman's wall of ice standing (`wall`, Dec 21): a run is an account's that hasn't broken it, as the game's own steps
+ * (state.ts `boardOf`) play it.
+ */
 export class Moves {
   private reach = new Map<string, Tile[]>();
   private stops = new Map<string, ReturnType<typeof stopOf>>();
-  constructor(readonly p: Place) {}
+  constructor(
+    readonly p: Place,
+    readonly wall = true,
+  ) {}
   reachable(piece: Piece, from: Tile, beaten: readonly string[], last: Run["last"]): Tile[] {
     const k = `${piece}|${from.c},${from.r}|${last}|${beaten.join(",")}`;
     let v = this.reach.get(k);
-    if (!v) this.reach.set(k, (v = reachable(piece, from, this.p, { beaten: new Set(beaten) }, last)));
+    if (!v) this.reach.set(k, (v = reachable(piece, from, this.p, { beaten: new Set(beaten), wall: this.wall }, last)));
     return v;
   }
   stop(piece: Piece, from: Tile, to: Tile, beaten: readonly string[]): ReturnType<typeof stopOf> {
     const k = `${piece}|${from.c},${from.r}|${to.c},${to.r}|${beaten.join(",")}`;
     let v = this.stops.get(k);
-    if (!v) this.stops.set(k, (v = stopOf(piece, from, to, this.p, { beaten: new Set(beaten) })));
+    if (!v) this.stops.set(k, (v = stopOf(piece, from, to, this.p, { beaten: new Set(beaten), wall: this.wall })));
     return v;
   }
 }
@@ -174,7 +181,7 @@ export function playRun(p: Place, moves: Moves, pockets: Int16Array, o: RunOpts)
   const sideIdx = new Set<number>();
   if (side) {
     sideIdx.add(side.r * p.w + side.c);
-    for (const t of sightOf(side, p)) sideIdx.add(t.r * p.w + t.c);
+    for (const t of sightOf(side, p, { wall: moves.wall })) sideIdx.add(t.r * p.w + t.c);
   }
   const maxMoves = o.maxMoves ?? 400;
   const n = p.w * p.d;

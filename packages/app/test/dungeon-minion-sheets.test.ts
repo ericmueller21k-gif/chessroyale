@@ -11,6 +11,8 @@ import { MINION_GINGERBREAD_MAN } from "../src/dungeon/holiday/minions/gingerbre
 import { MINION_LITTLE_REINDEER } from "../src/dungeon/holiday/minions/little-reindeer.ts";
 import { MINION_LITTLE_SNOWMAN } from "../src/dungeon/holiday/minions/little-snowman.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../src/dungeon/holiday/minions/sheets.ts";
+import { ABOMINABLE_SNOWMAN } from "../src/dungeon/holiday/abominable-snowman.ts";
+import { ABOMINABLE_SNOWMAN_SHEET } from "../src/dungeon/holiday/abominable-snowman-sheet.ts";
 
 // The Holiday Dungeon's minions in the token maze (Eric, Dec 18: "plug them into that module"): each stands in the maze as its own
 // baked sheet, and its fight is its own kind's boss. docs/areas/dungeon-minions.md, docs/areas/dungeon-tokens.md.
@@ -61,18 +63,22 @@ describe("the minions' baked sheets (the maze loads one picture each, once)", ()
 describe("the minions in the token maze", () => {
   const kinds = Object.values(HOLIDAY_MAZE.minions);
 
-  it("every kind the maze stands on the way to the goal has its own sheet; only a kind with no sheet of its own plays the elf's", () => {
-    // (The boss has a sheet of his own kind, with his own rows: world.ts `BOSS_SHEETS`, dungeon-santa-arrival.test.ts.)
-    for (const m of kinds.filter((k) => !k.side && !k.boss)) expect(MINION_SHEETS, m.name).toHaveProperty(m.sheet!);
+  it("every kind the maze stands has its own sheet, the Abominable Snowman's too; only a kind with no sheet of its own plays the elf's", () => {
+    // (The boss has a sheet of his own kind, with his own rows: world.ts `BOSS_SHEETS`, dungeon-santa-arrival.test.ts. The Snowman's is
+    // his baked map figure, #1504, in the maze since Dec 21.)
+    for (const m of kinds.filter((k) => !k.boss)) expect(MINION_SHEETS, m.name).toHaveProperty(m.sheet!);
     for (const [id, s] of Object.entries(MINION_SHEETS)) {
-      const ch = ALL.find(([c]) => c.id === id)![0];
+      const ch = id === "abominable-snowman" ? ABOMINABLE_SNOWMAN : ALL.find(([c]) => c.id === id)![0];
       expect([s.w, s.h, [...s.foot], s.rows]).toEqual([ch.w, ch.h, [...ch.foot], 3]);
       expect(s.cols).toBe(Math.max(s.idle.length, s.walk.length, s.spot!.length));
       expect([s.idleMs, s.walkMs]).toEqual([s.idle.reduce((a, b) => a + b, 0), s.walk.reduce((a, b) => a + b, 0)]);
       expect(s.url).toContain(`${id}.png`);
     }
     // (Front on, the gingerbread man is never mirrored; the other two are drawn facing our right.)
-    expect(Object.entries(MINION_SHEETS).map(([id, s]) => [id, s.right])).toEqual([["gingerbread-man", false], ["little-snowman", true], ["little-reindeer", true]]);
+    expect(Object.entries(MINION_SHEETS).map(([id, s]) => [id, s.right])).toEqual([["gingerbread-man", false], ["little-snowman", true], ["little-reindeer", true], ["abominable-snowman", true]]);
+    // (He stands his own height against them, about half again: his earmuffs to his feet against a minion's hat to its feet.)
+    expect(MINION_SHEETS["abominable-snowman"]!.tall).toBeGreaterThan(1.2);
+    expect(MINION_SHEETS["little-snowman"]!.tall).toBeUndefined();
   });
 
   it("picks a frame by time: a loop goes round, the moment it sees you holds its last frame", () => {
@@ -80,8 +86,12 @@ describe("the minions in the token maze", () => {
     expect([0, 99, 100, 149, 150, 349].map((t) => frameAt(ms, t, 350))).toEqual([0, 0, 1, 1, 2, 2]);
     expect([350, 460, 700 + 120].map((t) => frameAt(ms, t, 350))).toEqual([0, 1, 1]);
     expect([0, 120, 349, 350, 5000].map((t) => frameAt(ms, t, 0))).toEqual([0, 1, 2, 2, 2]);
-    // The moment a minion sees you is done before it starts to walk up (the maze waits `spotMs`): its hop shows whole.
-    for (const s of Object.values(MINION_SHEETS)) expect(s.spot!.slice(0, -1).reduce((a, b) => a + b, 0)).toBeLessThan(DUNGEON_TOKENS.spotMs);
+    // The moment a minion sees you is done before it starts to walk up (the maze waits `spotMs`): its hop shows whole. (The Snowman's is
+    // his roar, longer: it has begun by then, and the wall of ice plays it whole, over and over.)
+    for (const [id, s] of Object.entries(MINION_SHEETS)) {
+      const upTo = id === "abominable-snowman" ? ABOMINABLE_SNOWMAN_SHEET.roarAt + 1 : s.spot!.length - 1;
+      expect(s.spot!.slice(0, upTo).reduce((a, b) => a + b, 0), id).toBeLessThan(DUNGEON_TOKENS.spotMs);
+    }
   });
 
   it("a minion's fight is its own kind's boss; a kind with no battle kit yet keeps the stand-in", () => {

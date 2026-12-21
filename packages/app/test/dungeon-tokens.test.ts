@@ -231,8 +231,8 @@ describe("the Abominable Snowman's wall of ice (Eric, Dec 19: he \"waits behind 
   const H = placeOf(HOLIDAY_MAZE);
   const a = H.minions.find((m) => m.id === "abominable-snowman")!;
   const w = H.wall!;
-  /** The corridor's tile north of the wall: where you stand to meet it. */
-  const tip: Tile = { c: w.c, r: w.r + 1 };
+  /** The corridor's tile in front of the wall, the side away from him: where you stand to meet it. */
+  const tip: Tile = { c: w.c, r: 2 * w.r - a.r };
   const goal = `${H.goal[0]!.c},${H.goal[0]!.r}`;
   /** Every tile a pawn can reach from the start, minions beaten, with the wall as `wall` says. */
   function reached(wall: boolean): Set<string> {
@@ -244,7 +244,9 @@ describe("the Abominable Snowman's wall of ice (Eric, Dec 19: he \"waits behind 
   }
 
   it("stands right in front of him, with his name, off the way to Santa: the goal is reached past it, the golden present isn't", () => {
-    expect([w.guard, w.c, w.r]).toEqual([a.id, a.c, a.r + 1]);
+    expect([w.guard, w.c, Math.abs(w.r - a.r)]).toEqual([a.id, a.c, 1]);
+    // (South of him: the camera looks north, so the wall is drawn in front of him and he behind it. The golden present is behind him.)
+    expect([w.r < a.r, H.golden!.c === a.c && H.golden!.r > a.r, a.facing]).toEqual([true, true, "S"]);
     expect(reached(true).has(goal)).toBe(true);
     expect(reached(true).has(`${H.golden!.c},${H.golden!.r}`)).toBe(false);
     expect(reached(true).has(`${tip.c},${tip.r}`)).toBe(true);
@@ -264,12 +266,13 @@ describe("the Abominable Snowman's wall of ice (Eric, Dec 19: he \"waits behind 
     expect(boardOf(newRun(H, 1)).wall).toBe(true);
   });
 
-  it("broken, it's path: his sight reaches you at it, so his fight waits right away, with nothing spent; a loss keeps you there", () => {
+  it("broken, it's path: he comes through it at once, his fight waiting with nothing spent; a loss keeps you there; his sight is its tile alone", () => {
     const run = { ...newRun(H, 1), at: tip, beaten: H.minions.filter((m) => m.id !== a.id).map((m) => m.id) };
     expect(wallAs(run, false)).toBe(run);
     const down = boardOf({ ...run, wallDown: true });
     expect(wallOn(H, down, w.c, w.r)).toBe(false);
-    expect(sightOf(a, H, down).map((t) => `${t.c},${t.r}`)).toEqual([`${w.c},${w.r}`, `${tip.c},${tip.r}`]);
+    // (Down, he sees its tile alone: never the corridor, which is on the way to Santa.)
+    expect(sightOf(a, H, down).map((t) => `${t.c},${t.r}`)).toEqual([`${w.c},${w.r}`]);
     expect(byWall(H, down, tip)).toBe(false);
     const met = breakWall(run, H);
     expect(met.wallDown).toBe(true);

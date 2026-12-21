@@ -45,7 +45,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 
 - **Its art** is that kind's sheet in `world.ts` `MINION_SHEETS`: one small picture a kind, baked from the minion's own drawing
   (`scripts/bake-dungeon-minions.ts`), rows idle, walk and "it saw you", a frame a column, each frame's time beside it
-  (`bakedSheet`, `frameAt`). A kind with no sheet there plays the elf's. A figure drawn facing east is mirrored when it looks or
+  (`bakedSheet`, `frameAt`). A kind with no sheet there plays the elf's. The Abominable Snowman's is his own since Dec 21 (#1504's
+  baked sheet), drawn half again a minion's height (`MinionSheet.tall`). A figure drawn facing east is mirrored when it looks or
   walks west. The "it saw you" row plays once, in the `spotMs` before the minion walks up.
 - **Its match** is `state.ts` `bossOf(minion)`: the kind itself when the roster calls it a minion and it has its own attack on a
   king (`hasKingAttack`), and `DUNGEON_TOKENS.standIn` otherwise. The Abominable Snowman fights as himself since Dec 21 (his kit is on
@@ -56,9 +57,11 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
   present, a capital letter a minion. Dead ends hold a present, nothing, or a trap. The way to the goal passes all four minions and the
   pair, and the golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
-  Holly stays at Maia 1200 (Eric, Dec 19). The Snowman waits behind his wall of ice (`=`, `MazeData.wall`, Dec 21), at the west end of the
-  long corridor: while it stands it blocks every move and his sight (`Board.wall`, `wallOn`), and next to it he goes wild and its card
-  offers to break it with one token of each boss from your account (`byWall`, stage "wall"). The run follows the account's state
+  Holly stays at Maia 1200 (Eric, Dec 19). The Snowman waits behind his wall of ice (`=`, `MazeData.wall`, Dec 21), at the mouth of a
+  dead end north of the corridor past Tinsel (moved there from the west pocket so the camera sees the wall in front of him): while it
+  stands it blocks every move and his sight (`Board.wall`, `wallOn`), and next to it he goes wild and its card offers to break it with
+  one token of each boss from your account (`byWall`, stage "wall"). The knight to pick up and a present that stood there went to the
+  old west pocket. The run follows the account's state
   (`Run.wallDown`; the host's `wall` prop). His side quest, its server and its prize: [snowman-quest.md](snowman-quest.md).
 - **The pair** (Eric, Dec 20: "a pair of guys that appear and you play 2"; his Dec 17 design's "two minions at once (two boards)"):
   Cocoa (a little snowman, `K`) and Nutmeg (a little reindeer, `M`) stand side by side at (17, 22) and (18, 22), in the corridor north of

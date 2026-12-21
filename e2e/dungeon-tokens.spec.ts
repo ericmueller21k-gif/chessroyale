@@ -486,7 +486,8 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   test.setTimeout(180_000);
   type S = { stage: string; you: { c: number; r: number }; fight: { minion: string } | null; lives: number; wallShown: boolean; wild: boolean; wallDown: boolean };
   const st = () => page.evaluate(() => (window as any).__dungeonTokens() as S);
-  // (The corridor's west end, one tile east of the tile in front of his wall; his wall at (1, 12), him at (1, 11).)
+  // (The corridor past Tinsel, one tile east of the tile in front of his wall; his wall at (7, 22) north of it, him at (7, 23) behind it,
+  // the golden present at (7, 24) behind him.)
   const open = async (at: { c: number; r: number }) => {
     await page.goto("/dungeon-tokens?allpieces");
     // (The page's own account, made by its first requests, before the maze asks for the quest.)
@@ -511,16 +512,16 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   const breakIt = page.getByTestId("dt-wall-break");
 
   // No tokens: its card says what it takes, its button greyed, and he goes wild behind it while you stand there.
-  let root = await open({ c: 2, r: 13 });
+  let root = await open({ c: 8, r: 21 });
   expect(await st()).toMatchObject({ wallShown: true, wild: false, wallDown: false });
-  await step(root, { c: 1, r: 13 });
+  await step(root, { c: 7, r: 21 });
   await expect(card).toBeVisible({ timeout: 10_000 });
   await expect(card).toContainText("A wall of ice");
   await expect(card).toContainText(/Breaking this wall takes one token from each of the \d+ bosses\. You still need tokens from \d+ of them\./);
   await expect(breakIt).toBeDisabled();
   await expect.poll(async () => (await st()).wild).toBe(true);
   // (Nobody stopped you: his sight doesn't pass the wall.)
-  expect(await st()).toMatchObject({ stage: "wall", you: { c: 1, r: 13 }, fight: null });
+  expect(await st()).toMatchObject({ stage: "wall", you: { c: 7, r: 21 }, fight: null });
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId("dt-line")).toHaveText("The Abominable Snowman is behind this wall of ice.");
@@ -530,8 +531,8 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   const cost = ((await (await page.request.get("/api/dungeon/snowman")).json()) as { cost: string[] }).cost;
   expect(cost.length).toBeGreaterThan(10);
   await localSql(page, `INSERT INTO boss_tokens (user_id, boss, n) VALUES ${cost.map((b) => `('${user}', '${b}', 1)`).join(", ")} ON CONFLICT (user_id, boss) DO UPDATE SET n = 1`);
-  root = await open({ c: 2, r: 13 });
-  await step(root, { c: 1, r: 13 });
+  root = await open({ c: 8, r: 21 });
+  await step(root, { c: 7, r: 21 });
   await expect(card).toContainText("You have one from each, so you can break it now.");
   await expect(breakIt).toBeEnabled();
 
@@ -558,5 +559,5 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   if (await back.isVisible()) await back.click();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect.poll(async () => (await st()).stage).toBe("idle");
-  expect(await st()).toMatchObject({ you: { c: 1, r: 13 }, fight: null, lives: 0, wallDown: true, wallShown: false });
+  expect(await st()).toMatchObject({ you: { c: 7, r: 21 }, fight: null, lives: 0, wallDown: true, wallShown: false });
 });

@@ -4,7 +4,7 @@
  */
 import { hasKingAttack } from "@chessroyale/chess";
 import { DUNGEON_TOKENS, bossDef, dungeonOnly, mulberry32 } from "@chessroyale/core";
-import { DIRS, groupOf, isGoal, lastDirOf, reachable, same, seenBy, stopOf, type Board, type Dir, type MazeData, type Minion, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
+import { DIRS, byWall, groupOf, isGoal, lastDirOf, reachable, same, stopOf, type Board, type Dir, type MazeData, type Minion, type MinionDef, type Piece, type PickupPiece, type Place, type Tile } from "./rules.ts";
 
 /**
  * The boss a minion's fight is played against: its kind's roster id (`MinionDef.sheet`), once that kind is a minion on the roster
@@ -270,13 +270,13 @@ export function wallAs(r: Run, broken: boolean): Run {
 }
 
 /**
- * The wall of ice just broken (the server spent its tokens): it's down for this run from now on, and if its guard sees you where you
- * stand (next to the wall, where its card was), his fight waits, as for a move he stopped: he walks up and it starts. The move is the
+ * The wall of ice just broken (the server spent its tokens): it's down for this run from now on, and if you stand next to it (where its
+ * card was) its guard comes through at once: his fight waits, as for a move he stopped, and he walks up and it starts. The move is the
  * king's, which costs nothing, from where you stand: a loss or a meeting called off leaves you on this tile.
  */
 export function breakWall(r: Run, p: Place): Run {
   const run: Run = { ...r, wallDown: true };
-  const m = run.fight ? null : seenBy(run.at, p, boardOf(run));
+  const m = !run.fight && p.wall && byWall(p, boardOf(r), r.at) ? p.minions.find((x) => x.id === p.wall!.guard && !r.beaten.includes(x.id)) : undefined;
   return m ? { ...run, fight: { minion: m.id, from: { ...run.at }, at: { ...run.at }, piece: "king", dir: run.last } } : run;
 }
 

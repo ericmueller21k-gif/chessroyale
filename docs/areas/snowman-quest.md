@@ -21,14 +21,18 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
     "bossPower" skip for fair play. Neither asks an engine, so his refereed match stays on the server's word.
   - On screen (`dungeon/holiday/SnowmanPowers.tsx`): SNOWBALL! and AVALANCHE!, his `throw` and `roar`, Ginger's ice bolt, ice on a piece
     and Super Freeze block. Beats: `SNOWMAN_BEATS`.
-- **His wall of ice** (the maze's `=`, `MazeData.wall`, in front of him at the west end of the long corridor, off the way to Santa).
+- **His wall of ice** (the maze's `=`, `MazeData.wall`): at the mouth of a dead end north of the corridor past Tinsel, off the way to
+  Santa, with him behind it and the golden present behind him. The dead end looks north, as the camera does, so the wall is drawn in
+  front of him (Dec 21: his old pocket, south of the corridor, put him in front of it). In the maze he's his own baked figure (#1504's
+  sheet, in `MINION_SHEETS` with `tall` so he stands half again a minion's height), no longer the elf. He sees one tile, the wall's.
   - While it stands it blocks every move and his sight (rules.ts `Board.wall`, `wallOn`, `sightOf`). Its tile is path in the place, so
     breaking it builds no world again. The run keeps the account's state (`Run.wallDown`, following the host's `wall.broken`).
   - Next to it (`byWall`), he goes wild behind it: his "it saw you" row over and over. The line says "The Abominable Snowman is behind
     this wall of ice.", and the card shows "A wall of ice" with what breaking it takes and what you still need (core `wallLine`). Its
     buttons are "Break the wall", greyed until you hold one token of each, and "Not now".
-  - Broken, he sees you where you stand, walks up and his fight starts (state.ts `breakWall`: the move is the king's, which costs nothing,
-    so a loss leaves you there). The pop-up says "You broke the wall of ice!".
+  - Broken, he comes through at once if you stand next to it: he walks up and his fight starts (state.ts `breakWall`: the move is the
+    king's, which costs nothing, so a loss leaves you there). The pop-up says "You broke the wall of ice!". Later, his sight is the wall's
+    tile alone, so he never watches the corridor.
   - **The cost**: one token of each live boss (core `wallBosses`: `isPlayable`, the inventory's own list; 14 today). On the server it's
     one ledger op keyed by the account alone (`opKeys.snowmanWall`), guarded so every token is there as it goes in, all in one transaction.
     So it's spent once, never short, and the op is the wall's state (`snowmanWallBroken`).
@@ -70,6 +74,8 @@ Ginger's drawings, made on first use. The requests are a few a visit, never in a
   routes, his match's start (no account, the wall standing, his settings, his limits), his refereed lobby with his powers vouched,
   the golden present (once, held, released, voided) and the account's data.
 - `packages/app/test/dungeon-tokens.test.ts`: the wall in the maze (in front of him, off Santa's way, blocking moves and sight, broken).
+  `dungeon-minion-sheets.test.ts`: his baked sheet in the maze, his height against the minions. The balance sim plays the maze with
+  the wall standing, as an account that hasn't broken it (`Moves.wall`).
 - `e2e/dungeon-tokens.spec.ts`: by the wall with no tokens (the card, the greyed button, him wild), with one of each (broken, the
   tokens spent, his refereed lobby), and a resign back in front of the broken wall.
 
