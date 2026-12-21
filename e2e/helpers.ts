@@ -903,6 +903,31 @@ export async function pageAccountId(page: Page): Promise<string> {
 }
 
 /**
+ * Keeps `run` as this page's account's run of the Holiday maze, as the maze keeps a run you played here: on the device, with its record
+ * beside it (the app's dungeon-tokens/server-save.ts `Kept`: a run with no record is nobody's, and the maze starts a new one over it).
+ * The record names the server's copy as the one it grew from, so it's kept as you come in and goes up only once it changes. `onServer`:
+ * the run is saved there too first, so the server holds it as it is and nothing goes up at all until you play.
+ */
+export async function keepMazeRun(page: Page, run: object, opts: { onServer?: boolean } = {}): Promise<void> {
+  const user = await pageAccountId(page);
+  const read = async () => ((await (await page.request.get("/api/dungeon/run?dungeon=holiday")).json()) as { savedAt: number | null }).savedAt;
+  let held = await read();
+  if (opts.onServer) {
+    const savedAt = Math.max(Date.now(), (held ?? 0) + 1);
+    const res = await page.request.post("/api/dungeon/run", { data: { dungeon: "holiday", run, savedAt, base: held === null ? [] : [held] } });
+    expect(((await res.json()) as { saved?: boolean }).saved, "the run saved on the server").toBe(true);
+    held = savedAt;
+  }
+  await page.evaluate(
+    ([r, u, t]) => {
+      localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(r));
+      localStorage.setItem("hunchess.tokenMaze.holiday.save.v1", JSON.stringify({ user: u, t, base: t, sent: [] }));
+    },
+    [run, user, held ?? 1] as const,
+  );
+}
+
+/**
  * Puts `email` on this page's account in the local database (taking it off any other account first). Answers the id. A signed-in
  * account's first visit is given its first Welcome Crate, with a one-time notice over home (Nov 27, welcome-crate.spec.ts): given and
  * closed here (its /api/me, then "seen"), so it never covers what a test taps; `welcomeNotice` leaves it to show.

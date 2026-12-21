@@ -36,7 +36,7 @@ saved on the server at checkpoints (see Saving below). Today App.tsx is the host
 `DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
 result's "Back to the dungeon" (its only button: no Play again, Eric, Dec 19; also Leave) hands `result` back. Back from a fight (a `result` for the fight waiting), the maze
 opens under black (`.dt-cover`), which fades off over `DUNGEON_TOKENS.coverOutMs` once the world has drawn its first frame
-(`data-drawn="1"` on `.dt-root`). A fight waiting as the maze opens with no result for it (the page loaded again) starts again once drawn.
+(`data-drawn="1"` on `.dt-root`) and the server has answered (Saving). A fight waiting as the maze opens with no result for it (the page loaded again) starts again then.
 Chess Town's west gate is the second way in (its card's Enter, `docs/areas/dungeon-gate.md`): from there `onLeave` puts you back in the
 town where you stood, and by the address it goes home as before. Leaving drops the last `result`, so coming back in can't settle a fight
 it wasn't for.
@@ -227,19 +227,22 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 
 - **The device first.** Every change to the run is written on the device at once, with a record beside it (`…<maze id>.save.v1`,
   `server-save.ts` `Kept`: whose run it is, its stamp, the server's copies it grew from), and the maze paints from it as you come in
-  when it's yours (`yours`). Another account's run, or a guest's, is never shown or sent: the maze starts a new one. The host opens the
-  maze only once the account is known. Delete account forgets every `hunchess.` key, these among them.
+  when it's yours (`yours`). Another account's run, a guest's, or one with no record is never shown or sent: the maze starts a new one.
+  The host opens the maze only once the account is known. Delete account forgets every `hunchess.` key, these among them.
 - **The server at checkpoints** (`packages/server/src/dungeon.ts`, table `dungeon_runs`, one row an account and maze): a fight's result
   (a minion's or a pair's, the Abominable Snowman's or Santa's, settled the same way), a present opened, a piece picked up or the goal reached, Start over (yours, or the run's own when the tokens run out), and leaving (the screen closing, the page hidden, or `pagehide`, sent with `keepalive`). Never on a move
-  or from the frame loop. One request at a time, the latest run winning (`Checkpoints`); a failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
+  or from the frame loop. One request at a time, the latest run winning (`Checkpoints`), leaving too: it goes at once, or right after the answer
+  of one on its way. A failure is silent. POSTs have their own rate limit (`CAPACITY.rateLimits.dungeonSaves`).
 - **Only a run you changed here is sent** (`stamped`), and only when the server doesn't hold it as it is already. A maze opened and
   closed without a move sends nothing.
 - **A save goes in only over the copy it grew from** (#1522's review, Dec 21). `POST /api/dungeon/run {dungeon, run, savedAt, base}`:
   `base` names the server's copies this run grew from (the one agreed on, and sends since with no answer), and the server saves only
   when it holds one of them, or nothing. As you come in, `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
-  until it answers (`DUNGEON_TOKENS.saveWaitMs` at most). `weigh` keeps this device's run when the server's copy is one it grew from or
-  its own, and takes any other (only before you've played: else nothing goes up that visit, and the next takes it). No answer, nothing
-  goes up that visit. Taken, the line reads "We picked up your saved run."
+  until it answers (`DUNGEON_TOKENS.saveWaitMs` at most), Start over and a fight's restart too, and a fight's result under the cover.
+  `weigh` keeps this device's run when the server's copy is one it grew from or its own, and takes any other ("We picked up your saved
+  run.", a result waiting dropped). An answer after the wait, once you've played, can't be: nothing goes up, and the line says "Your run
+  was saved on another device. Leave and come back in to pick it up." No answer, nothing goes up. Above a copy from a fast clock a stamp
+  steps up at random (under a second); a save refused for a stamp the server holds from elsewhere is stamped again.
 - **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
   started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
   map), dropping fields it doesn't know. So a field added to `Run` must be added to the server's check too, or it's lost on the way
@@ -248,7 +251,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   kept before the stretch loads with those rows unseen (state.ts `sized`), and a taken copy that opens it builds the world again on a new canvas
   (a disposed world gives its WebGL context up for good), under the cover.
 - **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
-  host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent).
+  host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent,
+  and written on the device only over a run of yours, `followed`).
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).

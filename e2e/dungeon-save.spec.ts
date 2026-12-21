@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pageAccountId, test } from "./helpers.ts";
+import { keepMazeRun, test } from "./helpers.ts";
 
 /**
  * The dungeon's run on the server (docs/areas/dungeon-tokens.md, "Saving"; the app's dungeon-tokens/server-save.ts and the server's
@@ -100,7 +100,7 @@ test("a copy taken from the server that opens the last stretch: the maze is buil
   expect(await state(page)).toMatchObject({ rows: 48, you: { c: 17, r: 27 }, beaten: ["jingle", "tinsel", "sprout", "holly"] });
 });
 
-test("a move before the server answers can't replace the account's run: the tokens wait for its answer, and past the wait a run that never saw it isn't saved over it", async ({ page }) => {
+test("a move before the server answers can't replace the account's run: the tokens and Start over wait for its answer; past the wait, a run that never saw it isn't saved over it, and the line says so", async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto("/dungeon-tokens?seed=6");
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -118,14 +118,62 @@ test("a move before the server answers can't replace the account's run: the toke
   );
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  const over = page.getByRole("button", { name: "Start over" });
   await expect(page.locator('[data-piece="pawn"]')).toBeDisabled();
+  await expect(over).toBeDisabled();
   await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 15_000 });
+  await expect(over).toBeEnabled();
   await step(page);
-  await page.goto("/");
+  // (The answer comes now: its copy can't be taken under a run you've played, so the line says what to do. In the line's own place, in
+  // two rows at most: nothing shifts.)
+  const line = page.getByTestId("dt-line");
+  const was = (await line.boundingBox())!;
   answer();
+  await expect(line).toHaveText("Your run was saved on another device. Leave and come back in to pick it up.");
+  const box = (await line.boundingBox())!;
+  expect(box.y).toBeCloseTo(was.y, 0);
+  expect(box.height).toBeLessThan(3 * 14 * 1.3 + 12);
+  await page.goto("/");
   await page.unroute((url) => url.pathname === "/api/dungeon/run");
   await page.waitForTimeout(500);
   expect((await held(page)).run).toMatchObject({ at: { c: 17, r: 13 }, beaten: ["jingle"] });
+});
+
+test("back from a fight, its result waits for the server's answer: a run saved meanwhile on another device is picked up, the fight's result going with the run it replaces", async ({ page }) => {
+  test.setTimeout(180_000);
+  const root = page.locator(".dt-root");
+  await page.goto("/dungeon-tokens?allpieces");
+  // A run of yours, saved, standing where the queen sent north walks into Jingle's line (dungeon-tokens.spec.ts plays it).
+  await keepMazeRun(page, { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false }, { onServer: true });
+  await page.reload();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Start over" })).toBeEnabled({ timeout: 15_000 });
+  // (Another device saves over the same copy meanwhile (#1522's delta review, S2): it stands just north of the start.)
+  const was = await held(page);
+  const other = { at: { c: 10, r: 2 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+  expect((await (await page.request.post("/api/dungeon/run", { data: { dungeon: "holiday", run: other, savedAt: was.savedAt! + 1, base: [was.savedAt] } })).json()).saved).toBe(true);
+  // Jingle's fight, resigned: a loss.
+  await page.locator('[data-piece="queen"]').click();
+  await page.waitForTimeout(300);
+  const t = await page.evaluate(() => (window as any).__dungeonTile(17, 10));
+  await page.mouse.click(t.x, t.y);
+  await expect.poll(async () => (await state(page)).fight?.minion, { timeout: 15_000 }).toBe("jingle");
+  await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  const back = page.getByRole("button", { name: "Back to the dungeon" });
+  await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  if (await back.isVisible()) await back.click();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  // The copy saved meanwhile is the run now, its extra life still there; nothing more goes up until you play.
+  await expect(page.getByTestId("dt-line")).toHaveText("We picked up your saved run.");
+  expect(await state(page)).toMatchObject({ you: { c: 10, r: 2 }, fight: null, lives: 1, beaten: [] });
+  await page.goto("/");
+  await page.waitForTimeout(500);
+  expect((await held(page)).savedAt).toBe(was.savedAt! + 1);
 });
 
 test("another account's run on this device is never shown or sent: the next account opens the maze to a new run", async ({ page }) => {
@@ -149,12 +197,8 @@ test("following the account's wall of ice isn't play: the run follows it, and no
   const posts: string[] = [];
   page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/dungeon/run" && posts.push(r.url())));
   await page.goto("/dungeon-tokens");
-  // (The page's own account, made by its first requests, before the maze asks for the quest: its wall still stands.)
-  await pageAccountId(page);
-  await page.evaluate(() => {
-    const run = { at: { c: 10, r: 1 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, wallDown: true };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-  });
+  // (A run of the page's own account, saved, with the wall down; the account's wall still stands.)
+  await keepMazeRun(page, { at: { c: 10, r: 1 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, wallDown: true }, { onServer: true });
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect.poll(async () => (await state(page)).wallDown).toBe(false);

@@ -135,7 +135,7 @@ function prizeLine(p: Prize): string {
  * The line when the server holds a run saved on another device that this one can't take, because you've played since you came in (the
  * answer came after the wait): nothing goes up from here this visit (#1522's delta review, S2). The next visit takes it.
  */
-const SAVED_ELSEWHERE = "Your run was saved on another device. Leave the dungeon and come back to pick it up.";
+const SAVED_ELSEWHERE = "Your run was saved on another device. Leave and come back in to pick it up.";
 /** The line when you pick up a piece on a tile (Dec 19). */
 const gotLine = (p: PickupPiece) => `You picked up a ${PLURAL[p]} token, and the ${PLURAL[p]} is lit for your next move.`;
 /** The roll's explanation, shown in the line until your first move on this device (Dec 19). */

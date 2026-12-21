@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { WALL_BROKE, wallLine, wallTakenLine, tokenBosses } from "@chessroyale/core";
-import { inText, localSql, pageAccountId, pickMove, settled, submitMove, test, watchSpans } from "./helpers.ts";
+import { inText, keepMazeRun, localSql, pageAccountId, pickMove, settled, submitMove, test, watchSpans } from "./helpers.ts";
 import { ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../packages/app/src/dungeon/holiday/abominable-snowman-lines.ts";
 
 /**
@@ -403,11 +403,8 @@ test("the token maze: a present's words pop up in the middle of the screen, then
   // (Eric, Dec 20: "these kind of pop-ups ... needs to be just like in the center of the screen ... a bit boxier". A run standing just
   // north of the start room's west present, at (5, 1).)
   await page.goto("/dungeon-tokens?allpieces");
-  await page.evaluate(() => {
-    const run = { at: { c: 5, r: 2 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-    localStorage.setItem("hunchess.tokenMaze.rollTold", "1");
-  });
+  await keepMazeRun(page, { at: { c: 5, r: 2 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
+  await page.evaluate(() => localStorage.setItem("hunchess.tokenMaze.rollTold", "1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   const line = page.getByTestId("dt-line");
@@ -454,10 +451,7 @@ test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight i
   // (Eric, Dec 20: "a pair of guys that appear and you play 2". A run with Sprout beaten, standing west of where he stood, kept as the
   // device keeps a run.)
   await page.goto("/dungeon-tokens?allpieces");
-  await page.evaluate(() => {
-    const run = { at: { c: 15, r: 21 }, beaten: ["jingle", "tinsel", "sprout"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-  });
+  await keepMazeRun(page, { at: { c: 15, r: 21 }, beaten: ["jingle", "tinsel", "sprout"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
   await page.reload();
   const root = page.locator(".dt-root");
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -495,11 +489,7 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   const open = async (at: { c: number; r: number }) => {
     await page.goto("/dungeon-tokens?allpieces");
     // (The page's own account, made by its first requests, before the maze asks for the quest.)
-    await pageAccountId(page);
-    await page.evaluate((a) => {
-      const run = { at: a, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
-      localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-    }, at);
+    await keepMazeRun(page, { at, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
     await page.reload();
     const root = page.locator(".dt-root");
     await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -580,10 +570,7 @@ test("the Abominable Snowman's clock (a 20 s test clock): your move goes straigh
   await page.goto("/dungeon-tokens?allpieces&snowclock=20&debug");
   const user = await pageAccountId(page);
   await localSql(page, `INSERT INTO boss_tokens (user_id, boss, n) VALUES ('${user}', '${tokenBosses()[0]!.id}', 5) ON CONFLICT (user_id, boss) DO UPDATE SET n = 5`);
-  await page.evaluate(() => {
-    const run = { at: { c: 8, r: 21 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-  });
+  await keepMazeRun(page, { at: { c: 8, r: 21 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
   await page.reload();
   const root = page.locator(".dt-root");
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });

@@ -253,7 +253,7 @@ describe("this device's run and its record", () => {
     expect(stamped(P, "ann", run)).toEqual({ run, savedAt: t });
   });
 
-  it("only a run you changed here is sent: not one kept before the records, nor another account's (S2), nor one the server holds as it is (nit 6)", () => {
+  it("only a run you changed here is sent: not one with no record, nor another account's (S2), nor one the server holds as it is (nit 6)", () => {
     const run = newRun(P);
     saveRun(P, run);
     expect(stamped(P, "ann", run)).toBeNull();
