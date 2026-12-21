@@ -1,4 +1,4 @@
-import { WELCOME_GIFT, XP } from "@chessroyale/core";
+import { CAPACITY, WELCOME_GIFT, XP } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { keyFor, opKeys } from "./ledger.ts";
 
@@ -19,6 +19,30 @@ export const orElse = <T, F>(part: Promise<T>, fallback: F, log?: string): Promi
     if (log) console.log(`${log}: ${String(e)}`);
     return fallback;
   });
+
+const BUSY = { busy: true, message: "Servers are busy. Try again in a moment.", retryMs: CAPACITY.overload.retry.firstMs };
+/** The answer to a read the overloaded database refused: the app asks again by itself, a little later (account.ts). `headers`: the answer's own (a cookie). */
+export function busyAnswer(headers = new Headers()): Response {
+  headers.set("content-type", "application/json");
+  headers.set("cache-control", "no-store");
+  headers.set("retry-after", String(Math.ceil(BUSY.retryMs / 1000)));
+  return new Response(JSON.stringify(BUSY), { status: 503, headers });
+}
+/**
+ * What a request the overload stopped is answered (index.ts): a read, and the app's load (POST /api/me), "busy"; PLAY, a place in line, as
+ * its own queue answers (asked again with the ticket). Any other action isn't asked again by itself, so it's the plain failure it was
+ * (500; the shop reads a 503 as resting), in words that say why.
+ */
+export function overloadAnswer(method: string, path: string, ticket: string | null): Response {
+  if (method === "GET" || method === "HEAD" || path === "/api/me") return busyAnswer();
+  const json = (body: object, status: number) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  if (path === "/api/play" || path === "/api/squads/play") {
+    const { maxMs, waitSeconds } = CAPACITY.overload.retry;
+    // (Each told its own time, so those turned away together don't ask again together.)
+    return json({ ...BUSY, ticket: ticket || crypto.randomUUID(), waitSeconds, retryMs: Math.round(maxMs * (0.5 + Math.random())) }, 200);
+  }
+  return json({ message: BUSY.message }, 500);
+}
 
 const TOGETHER = Symbol("reads together");
 type Row = Record<string, unknown>;
@@ -113,10 +137,11 @@ export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> 
        r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at
      FROM (SELECT ? AS id) me LEFT JOIN users u ON u.id = me.id LEFT JOIN wallets w ON w.user_id = me.id LEFT JOIN chat_picks c ON c.user_id = me.id LEFT JOIN ranked_1v1 r ON r.user_id = me.id`,
     userId,
-  ))!;
+    // (The guest profile's empty database answers nothing: guest-profile.ts.)
+  )) ?? ({ known: 0 } as AccountRow);
 
 /** The ranked 1 v 1 record of an account's row, or null: never played one. */
-export const rankedRow = (a: AccountRow) => (a.games === null ? null : { games: a.games, wins: a.wins ?? 0, losses: a.losses ?? 0, draws: a.draws ?? 0, ladder: a.ladder, peak: a.peak, streak: a.streak, last_at: a.last_at });
+export const rankedRow = (a: AccountRow) => (a.games == null ? null : { games: a.games, wins: a.wins ?? 0, losses: a.losses ?? 0, draws: a.draws ?? 0, ladder: a.ladder, peak: a.peak, streak: a.streak, last_at: a.last_at });
 
 /**
  * A `results` row is a finished game, in SQL: a game that reached a result, in any mode or against any boss.

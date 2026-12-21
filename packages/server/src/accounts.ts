@@ -785,14 +785,16 @@ export interface User {
 export async function createGuest(sql: Sql, now: number, name = "Player"): Promise<{ user: User; token: string }> {
   const id = randomToken(12);
   // (A guest is never staff: "HunChess" and staff's words in its name are refused, Eric Nov 27 and Dec 3: isReservedName.)
-  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now);
-  const token = await createSession(sql, id, now);
+  // (The account and its session in one trip, both or neither.)
+  const token = randomToken();
+  await sql.batch([stmt("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now), sessionInsert(await sha256(token), id, now)]);
   return { user: (await getUser(sql, id))!, token };
 }
 
+const sessionInsert = (hash: string, userId: string, now: number) => stmt("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hash, userId, now, now + SESSION_DAYS * DAY);
 export async function createSession(sql: Sql, userId: string, now: number): Promise<string> {
   const token = randomToken();
-  await sql.run("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", await sha256(token), userId, now, now + SESSION_DAYS * DAY);
+  await sql.batch([sessionInsert(await sha256(token), userId, now)]);
   return token;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
-import { account, mustSignInToPlayOnline, onAccountChange } from "./account.ts";
+import { account, api, mustSignInToPlayOnline, onAccountChange } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 import { onTradesChange, tradesWaiting } from "./trades.ts";
 
@@ -202,16 +202,18 @@ export async function loadFriends(): Promise<void> {
   const asked = forAccount;
   const since = acted;
   try {
-    const res = await fetch("/api/friends", { credentials: "same-origin" });
+    // (`api`: asked again by itself while the servers are busy.)
+    const answer = await api<FriendsAnswer>("/api/friends");
     if (since !== acted) again = true;
-    else if (res.ok && asked === forAccount) {
+    else if (asked === forAccount) {
       load = "done";
-      takeAnswer((await res.json()) as FriendsAnswer);
+      takeAnswer(answer);
       loadedAt = Date.now();
-    } else if (asked === forAccount) failedLoad();
+    }
   } catch {
     // Offline, or no server (local dev): the list stays as it was.
-    if (asked === forAccount) failedLoad();
+    if (since !== acted) again = true;
+    else if (asked === forAccount) failedLoad();
   } finally {
     inFlight = false;
     if (again) {

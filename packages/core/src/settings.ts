@@ -6344,6 +6344,13 @@ export const CAPACITY = {
      * line: about N s") until others finish. Players already in a lobby or a match are never affected.
      */
     maxPlayers: 20_000,
+    /**
+     * The database overloaded (Dec 21): a read is answered "busy" and the app asks again by itself. First after about `firstMs`, then
+     * about twice as long each time, up to `maxMs`; each wait is a random one between half and one and a half times that, so the players
+     * turned away together don't come back together. `tries`: how often any other read is asked in all. Your account's load goes on for
+     * `accountMs`, with the splash's line saying so, then says it couldn't load, with Try again. `waitSeconds`: what PLAY's line says.
+     */
+    retry: { firstMs: 2_000, maxMs: 10_000, tries: 3, accountMs: 120_000, waitSeconds: 10 },
   },
   presence: {
     /** `users.last_seen` (profiles' "last seen") is written to D1 at most this often per account. */
