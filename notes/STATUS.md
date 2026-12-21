@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 11:55Z Dec 21
+- #1522 CI on 35b059038 (fix round, helper still reporting): 1558/0/1 flaky = board-colors.spec.ts:284 phone, line 348: after pick "Classic" /api/shop board still the Santa copy (5 s). Not in #1522's diff; suspect #1592's nit-3 (locker opens before the account loads: a pick racing the account load?). QUEUED: flake helper at cause (after the xhigh slot frees). Re-run #1522's e2e once the fix helper reports.
+
 ## 10:57Z Dec 21
 - #1522 review (archived): 0 Blocker / 2 Should / 8 Nits (notes/review-dungeon-save.md). No cheating path. S1 a move before the GET answers replaces the account's deep run; S2 device run not tied to an account (shared device; Delete account sweep misses hunchess.tokenMaze.). Fix helper session_01JuCWRs2sou6hMDWzbCUrfR (Opus xhigh, brief dungeon-save-fixes.md). Then delta re-review, merge on green.
 
