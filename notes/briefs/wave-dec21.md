@@ -23,3 +23,6 @@ one before. Model claude-opus-5-6, effort high.
    director opens a draft PR at once, and every push after that is tested on GitHub while you go on. Read its failures with
    notes/tools/ci-fail.sh. Push in useful steps, not every few minutes: a new push cancels the run before it. Say "done" when it's finished.
 8. Report with send_message to session_01JuCWRvS8s1R844zXALBNfq: short, what's done, what's left, what you couldn't check.
+
+**Before "ready for CI" (Dec 21, 23:13Z):** run `node e2e/ci-select.mjs unmapped origin/main`. Every new source file needs a place in `e2e/areas.json`, or the `unit` check fails before
+its tests run (#1605).

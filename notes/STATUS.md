@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:21Z Dec 21
+- #1605 (champion-shop) `unit` red at a8d184e9: champions.ts missing from e2e/areas.json; its helper fixes it in the next push. Rule added to wave-dec21.md.
+- The reveal's two videos SENT to Eric (stills/champion-reveal). Only the Goose's mockup is still to come.
+
 ## 23:20Z Dec 21
 - BASE is now f9a9a33a (claude/gallant-hamilton-laoi45): + the chromas' load fix (043712a66). champions, lazy-art-paint, test-switches and the app typecheck pass here.
 - Mockups SENT to Eric: Baboon, Bunny, Reina (full), God Queen, Royal + Stained Glass. Waiting on: Goose, the reveal.
