@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:37Z Dec 21
+- Baboon: lines measured, all fit at all 8 sizes. Known gap: the power tips and the Freeze line are English in his bubble (the Goose too). Own job:
+  silly-tips.md, branch claude/silly-tips; it lands before either silly champion goes on sale.
+
 ## 23:35Z Dec 21
 - NEW from Eric: a free, non-tradeable Welcome Champion Capsule for each new account, at the top of the Champions tab. Brief champion-capsule.md, branch
   claude/champion-capsule from claude/champion-shop; merges after it. champion-shop adds `no_trade` to its `champions` table now.
