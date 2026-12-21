@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 14:46Z Dec 21
+- MERGED #1594 back one step (f3ef0ab3; own run 471/0/0; Eric's rule in eric.md + guard; helper archived). Left: reload with a crate page open leaves a dead step; a profile inside "Requests sent and blocked" backs to Friends.
+- #1595 hide puzzles opened (claude/hide-puzzles 37b79c42; stills sent to Eric; kept on the device, told Eric). Helper session_01JuCWRt6zNrKuoCDwsASsZL waiting on CI.
+- Bundle-drop helper session_01JuCWRvb3eTw1CWEYa75sXr (Opus high, mockup first). Check-in trig_019hgZ1w9942PCvme1SN1XfP 15:19.
+
 ## 14:23Z Dec 21
 - MERGED #1593 board pick wins over the load (5a375855; own run 1563/0/0; helper archived). Main watcher bb2xm3p3r.
 - Running (2 high): back-one-step session_01JuCWRt5supPywtMXwR7n1E; hide-puzzles session_01JuCWRt6zNrKuoCDwsASsZL. NEXT high slot: bundle-drop.md (mockup first). Then xhigh: boards-trade-equipped, dungeon-save-nits; Santa N7.
