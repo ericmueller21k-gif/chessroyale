@@ -2055,7 +2055,7 @@ export const BOSS_POWERS = {
    * the time"): the raid sim at 2.3 saw both in 25 of 40 battles (reports/boss-sim/raid-stranger-storm.jsonl; his Frostfire's strike holds
    * the warning, first storm at turn 12, the second at 23, battles of 29 moves), so 2.5 by estimate for about 70%.
    */
-  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5 } as Readonly<Record<string, number>>,
+  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5, "abominable-snowman": 1.5 } as Readonly<Record<string, number>>,
   /**
    * The Hidden Boss's ultimate, the bullet clock (Eric, Oct 14: "Meter builds starting turn 1, about 7 turns in he says
    * something about how you're thinking too much and to just play pure chess etc, true to him, then for the rest of phase 1
@@ -2951,6 +2951,13 @@ export const BOSS_POWERS = {
     rideServerAtOnce: 4,
     rideServerMs: 30_000,
   },
+  /**
+   * The Abominable Snowman's powers (bosses/snowman.ts; Dec 21, docs/decisions/2026-12-21-snowman-powers.md): his Snowball freezes one
+   * of your pieces for a turn every `snowballEvery` of your turns (from firstPassive), and his Avalanche (the rage meter, at
+   * `rageSpeed["abominable-snowman"]`) the pieces of yours in a 3 x 3 for a turn, at most `avalancheMax` a battle. Estimates for a
+   * 3-minute match (SNOWMAN_MATCH: about 30 of your moves), not sim-tested: about nine snowballs and one or two avalanches.
+   */
+  snowman: { snowballEvery: 3, avalancheMax: 2 },
   /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).
    * - **The locks** (L1-L6): none before his first capture; on that move and his next capture (`teachCaptures` 2; Eric, Nov 18) the

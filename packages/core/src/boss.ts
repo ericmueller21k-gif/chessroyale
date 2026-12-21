@@ -78,7 +78,7 @@ export interface BossInfo {
 }
 
 /** The boss powers there are: a passive (or opening) and an ultimate per boss. */
-export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm" | "stack" | "naughtynice" | "sleighride";
+export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm" | "stack" | "naughtynice" | "sleighride" | "snowball" | "avalanche";
 /**
  * Every power, for the test switch (?power=<id>: a boss's ultimate comes early; its passive as usual, but for Wrangler's
  * drag and Alfil's Tusks, which come sooner and more often, the hopper's Leapfrog, whose battle starts with a hop due
@@ -105,7 +105,7 @@ export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | 
  * never an empty line); ?power=fall brings his fall at the start of his turn after the crowd's second move (the warning's train first,
  * if it rides then).
  */
-export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack", "naughtynice", "sleighride"];
+export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack", "naughtynice", "sleighride", "snowball", "avalanche"];
 /**
  * Test switches that aren't a power of their own (?power=<id>), for one boss's moments: Dash's stall skit early (`stall`: its slam and
  * fake move a few seconds into the first move it can come on), his lying-down clock tap from the first move (`clocktap`) and his
@@ -322,8 +322,10 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   { id: "little-snowman", name: "Little Snowman", icon: "⛄", kit: "Little Snowman", offset: 0, powers: null, minion: true, the: true },
   { id: "little-reindeer", name: "Little Reindeer", icon: "🦌", kit: "Little Reindeer", offset: 0, powers: null, minion: true, the: true },
   // The mini boss by the gold present (Eric, Dec 18: "really just a glorified minion"): his map figure (PR #1504) and his battle kit
-  // (dungeon/holiday/abominable-snowman-kit.ts, Dec 21).
-  { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: "Abominable Snowman", offset: 0, powers: null, minion: true, the: true },
+  // (dungeon/holiday/abominable-snowman-kit.ts, Dec 21). Met only where the dungeon starts his match by id, once his wall is broken.
+  // His powers (Dec 21; bosses/snowman.ts): Snowball, one of your pieces frozen for a turn every few turns; Avalanche, from the rage
+  // meter, your pieces in a 3 x 3 frozen for a turn. With them he's his dungeon's own boss as Santa is (`dungeon`), behind his wall.
+  { id: "abominable-snowman", name: "Abominable Snowman", icon: "❄️", kit: "Abominable Snowman", offset: 0, powers: { passive: "snowball", ultimate: "avalanche" }, dungeon: true, the: true },
   // The holiday dungeon's boss (Eric's brief, Dec 17): met only where the dungeon starts his match by id (`dungeon`). His passive is
   // naughty and nice (two of his pawns in hats; bosses/santa.ts); his ultimate is the Ultimate Sleigh Ride (at the start of his turn,
   // from the rage meter: his sleigh carries two of his pawns and one other piece into your half; the same file).
@@ -822,6 +824,11 @@ export interface BossPowerState {
   santa?: SantaHats | null;
   /** Santa's Ultimate Sleigh Ride (his ultimate, at the start of his turn, after the crowd's move): what it did, once it has. */
   ride?: RideResult | null;
+  /**
+   * The Abominable Snowman's freezes (Dec 21; chess bosses/snowman.ts): the crowd's pieces his Snowball or his Avalanche hold on crowd
+   * turn `turn` (`target`: the Avalanche's middle piece). Null: none.
+   */
+  snowman?: { held: { turn: number; squares: string[]; target?: string } | null };
   /**
    * Big Boy's tower of toy blocks (Nov 18): its square (empty; nothing slides through it, and nothing moves onto it but a crowd
    * piece once it's BOSS_POWERS.towerEnter tall, which topples it, or rarely one of his: hisToppleOpen), its height in blocks (1
@@ -2071,6 +2078,10 @@ export type PowerEventKind =
   | "bounce"
   // Santa's Ultimate Sleigh Ride (Dec 18): at the start of his turn, before his move (what it moved: `ride`).
   | "sleigh"
+  // The Abominable Snowman's (Dec 21; chess bosses/snowman.ts), each as a crowd turn begins: his Snowball (`square`, the piece frozen
+  // for that turn) and his Avalanche (`square`, the piece whose 3 x 3 it froze; `squares`, the crowd's pieces frozen; neither: it missed).
+  | "snowball"
+  | "avalanche"
   | "split"
   | "cut"
   | "boardsaw"

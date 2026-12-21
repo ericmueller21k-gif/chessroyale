@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hasKingAttack } from "@chessroyale/chess";
-import { DUNGEON_TOKENS, bossDef, isMinion } from "@chessroyale/core";
+import { DUNGEON_TOKENS, bossDef, dungeonOnly } from "@chessroyale/core";
 import { MINION_SHEET_ANIMS, MINION_SPRITES, minionSheet, minionSheetHash } from "../../../scripts/bake-dungeon-minions.ts";
 import { frameKeys, type Character } from "../src/characters/sprite.ts";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
@@ -87,10 +87,11 @@ describe("the minions in the token maze", () => {
   it("a minion's fight is its own kind's boss; a kind with no battle kit yet keeps the stand-in", () => {
     const by = (id: string) => bossOf(kinds.find((k) => k.id === id)!);
     expect(["jingle", "tinsel", "sprout", "holly"].map(by)).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "gingerbread-man"]);
-    // The Abominable Snowman joins the day his kit does (the director, Dec 18: nothing wires a dungeon boss in before his kit).
+    // The Abominable Snowman joined the day his kit did (Dec 21): he fights as himself, his dungeon's own boss with his powers.
     const snowman = bossDef("abominable-snowman")!;
-    // (bossOf's own condition: a minion on the roster with an attack of its own on a king, the sign of a kit.)
-    expect(by("abominable-snowman")).toBe(isMinion(snowman) && hasKingAttack(snowman.id) ? snowman.id : DUNGEON_TOKENS.standIn);
+    // (bossOf's own condition: a dungeon's minion or own boss on the roster with an attack of its own on a king, the sign of a kit.)
+    expect(dungeonOnly(snowman) && hasKingAttack(snowman.id)).toBe(true);
+    expect(by("abominable-snowman")).toBe("abominable-snowman");
     // A name the roster doesn't know, no name, and a boss who isn't a minion: the stand-in.
     expect([bossOf({ sheet: "nobody" }), bossOf({}), bossOf({ sheet: "clown" })]).toEqual([DUNGEON_TOKENS.standIn, DUNGEON_TOKENS.standIn, DUNGEON_TOKENS.standIn]);
     // (Every minion's fight is against a boss the roster has.)

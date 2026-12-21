@@ -91,6 +91,7 @@ export * from "./bosses/chandy.ts";
 export * from "./bosses/birdie.ts";
 export * from "./bosses/stranger.ts";
 export * from "./bosses/santa.ts";
+export * from "./bosses/snowman.ts";
 export * from "./bosses/index.ts";
 
 /** A battle's powers as it starts (nothing has happened yet; the first turn is set up by prepareTurn). */

@@ -23,7 +23,8 @@ export const ABOMINABLE_SNOWMAN_LINES: { readonly spot: readonly string[]; reado
 /**
  * What he says in his match: three short lines for each of a boss battle's moments (characters/boss-beats.ts), as the three minions
  * have (docs/rules/eric.md, "Every boss moment has several lines"). Each fits the boss bar's bubble in two rows on a small phone
- * (packages/app/test/boss-bar-lines.test.ts: 20 characters a row, words whole). He has no powers, so no power or ultimate lines.
+ * (packages/app/test/boss-bar-lines.test.ts: 20 characters a row, words whole). His powers' lines (Dec 21) are his Snowball's (`power`),
+ * the Avalanche's warning (`ultimateWarn`) and the Avalanche's (`ultimate`).
  */
 export const ABOMINABLE_SNOWMAN_BATTLE_LINES: Partial<Record<Beat, readonly string[]>> = {
   entrance: ["Nobody gets my present!", "You woke me up for this?", "I guard this present."],
@@ -37,6 +38,10 @@ export const ABOMINABLE_SNOWMAN_BATTLE_LINES: Partial<Record<Beat, readonly stri
   defeat: ["You earned the present.", "I need a long nap now.", "Good game, little pawn."],
   victory: ["The present stays here!", "Nobody gets past me!", "Try again next winter!"],
   strike: ["I caught your king!", "Your king met my foot!", "That was one big stomp!"],
+  // (His powers, Dec 21: the Snowball, the Avalanche's warning, the Avalanche.)
+  power: ["Catch this snowball!", "Stay put and chill!", "Have a snowball!"],
+  ultimateWarn: ["Do you hear a rumble?", "The snow is moving!", "Look up the hill!"],
+  ultimate: ["Avalanche! Stay put!", "Here comes the snow!", "Everybody freeze!"],
 };
 
 /**
@@ -55,6 +60,9 @@ export const ABOMINABLE_SNOWMAN_CHANCE: Partial<Record<Beat, number>> = {
   defeat: 1,
   victory: 1,
   strike: 0.8,
+  power: 0.6,
+  ultimateWarn: 1,
+  ultimate: 1,
 };
 
 /** What he says as you walk on after his match (characters/boss-select.ts GOODBYE_LINES keeps the rule: under 60 characters). */

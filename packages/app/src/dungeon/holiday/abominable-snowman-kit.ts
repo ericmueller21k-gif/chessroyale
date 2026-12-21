@@ -1,6 +1,6 @@
 /**
- * The Abominable Snowman as a match draws him: a boss kit with nothing a power would need, in the form of the three minions'
- * (dungeon/holiday/kits.ts). His figure, his lines, his portrait and his attack on a king.
+ * The Abominable Snowman as a match draws him: a boss kit in the form of the three minions' (dungeon/holiday/kits.ts), with his two
+ * powers' moments (Dec 21: his Snowball's throw and his Avalanche's roar; their screen is SnowmanPowers.tsx). His figure, his lines, his portrait and his attack on a king.
  *
  * - No sounds yet: his battle frames have no cue, so `sounds` is empty (he never borrows a boss's sound: boss-sounds-own.test.ts).
  * - His `strike` moment is his capture's clap.
@@ -20,9 +20,10 @@ export const ABOMINABLE_SNOWMAN_KIT: BossKit = {
   // (His size and place in a phone's bar, measured from his art: npx tsx scripts/bar-fit.ts.)
   barScale: 1.73,
   barShift: 15,
-  barName: 23,
+  barName: 27,
   ch: ABOMINABLE_SNOWMAN_BOSS,
-  anims: { strike: "capture" },
+  // (His powers, Dec 21: his Snowball's throw, the Avalanche's warning his check's roar, the Avalanche his big roar.)
+  anims: { strike: "capture", power: "throw", ultimateWarn: "check", ultimate: "roar" },
   sounds: {},
   lines: ABOMINABLE_SNOWMAN_BATTLE_LINES,
   chance: ABOMINABLE_SNOWMAN_CHANCE,

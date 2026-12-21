@@ -29,6 +29,7 @@ import { CHANDY_UI } from "./Chandy.tsx";
 import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { santaDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SANTA_UI, hatsShown } from "../dungeon/holiday/SantaSleigh.tsx";
+import { SNOWMAN_UI } from "../dungeon/holiday/SnowmanPowers.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
 import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
 import { DICE_CAST_MOMENT, DICE_MOMENT, DiceHover, diceDecor, diceShownBoard } from "./DiceBlock.tsx";
@@ -85,7 +86,7 @@ export { kingBlocked } from "./Recluse.tsx";
 let bossUis: ReadonlyMap<string, BossUi> | null = null;
 // (Made on first use, not as this file loads: a boss's own file can load first (its figure, BossCharacter, asks this file for his
 // prewarm), before his sheet exists.)
-const BOSS_UI = (): ReadonlyMap<string, BossUi> => (bossUis ??= new Map(([CHANDY_UI, STRANGER_UI, GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, ZEBRA_UI, BIRDIE_UI, DASH_UI, SANTA_UI] as BossUi[]).map((u) => [u.id, u])));
+const BOSS_UI = (): ReadonlyMap<string, BossUi> => (bossUis ??= new Map(([CHANDY_UI, STRANGER_UI, GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, ZEBRA_UI, BIRDIE_UI, DASH_UI, SANTA_UI, SNOWMAN_UI] as BossUi[]).map((u) => [u.id, u])));
 /** A boss's own UI (its moments, bar pieces, props); null without one. */
 export const bossUi = (boss: Pick<BossView, "id"> | null | undefined): BossUi | null => (boss?.id ? (BOSS_UI().get(boss.id) ?? null) : null);
 /** Every boss's screen, in the screens' order. */
@@ -177,6 +178,7 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   ...BIRDIE_UI.moments,
   ...STRANGER_UI.moments,
   ...SANTA_UI.moments,
+  ...SNOWMAN_UI.moments,
   // (A Battle Tower piece item's landing, Dec 5: not a boss's power; TowerItem.tsx.)
   item: ITEM_MOMENT,
   // (The Dice Block's roll landing, Dec 6: a piece, or a boss move cast for you; DiceBlock.tsx.)

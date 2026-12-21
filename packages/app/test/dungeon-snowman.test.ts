@@ -151,8 +151,17 @@ describe("the Abominable Snowman in his match", () => {
         expect(/\p{Extended_Pictographic}/u.test(l), l).toBe(false);
       }
     }
-    // (He has no powers: no power or ultimate line.)
-    for (const beat of ["power", "powerHit", "ultimateWarn", "ultimate", "ultimateHit"] as const) expect(kit.lines[beat]).toBeUndefined();
+    // (His powers, Dec 21: three lines each for his Snowball, the Avalanche's warning and the Avalanche; none for a hit they don't have.)
+    for (const beat of ["power", "ultimateWarn", "ultimate"] as const) {
+      const lines = kit.lines[beat] ?? [];
+      expect(lines.length, beat).toBe(3);
+      for (const l of lines) {
+        expect(l, l).toMatch(/^[A-Z].*[.?!]$/);
+        expect(rowsOf(l), l).toBeLessThanOrEqual(2);
+      }
+      expect(kit.ch.anims[kit.anims[beat]!], beat).toBeTruthy();
+    }
+    for (const beat of ["powerHit", "ultimateHit"] as const) expect(kit.lines[beat]).toBeUndefined();
     // The result screen always says his line, and his goodbyes fit the town's bubble (test/boss-result-lines.test.ts).
     expect([kit.chance.victory, kit.chance.defeat, kit.chance.entrance]).toEqual([1, 1, 1]);
     expect(ABOMINABLE_SNOWMAN_GOODBYES.length).toBe(3);

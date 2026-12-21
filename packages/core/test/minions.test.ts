@@ -26,9 +26,10 @@ import {
 describe("a dungeon's minions", () => {
   const ids = minions().map((b) => b.id);
 
-  it("are the holiday dungeon's three and its mini boss, each with no powers", () => {
-    // (Its boss, Santa, was one while he had no powers, until Dec 18: he's the dungeon's own boss now, `dungeon`, below.)
-    expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman"]);
+  it("are the holiday dungeon's three, each with no powers", () => {
+    // (Its boss, Santa, was one while he had no powers, until Dec 18; its mini boss, the Abominable Snowman, until Dec 21: each is a
+    // dungeon's own boss now, `dungeon`, below.)
+    expect(ids).toEqual(["gingerbread-man", "little-snowman", "little-reindeer"]);
     for (const b of minions()) expect(b.powers, b.id).toBeNull();
     expect(BOSS_ROSTER.filter((b) => b.minion).every(isMinion)).toBe(true);
     expect(isMinion(bossDef("gingerbread"))).toBe(false);
@@ -79,7 +80,15 @@ describe("a dungeon's minions", () => {
     expect(isPlayable(chooseBoss(0.5, "little-snowman", null, BOSS_ROSTER.filter((b) => b.id !== "little-snowman")))).toBe(true);
   });
 
-  it("a dungeon's own boss, Santa, has his powers and is met the same way: by id, in no list, never at random", () => {
+  it("a dungeon's own bosses, Santa and the Abominable Snowman, have their powers and are met the same way: by id, in no list, never at random", () => {
+    expect(BOSS_ROSTER.filter(isDungeonBoss).map((b) => b.id)).toEqual(["abominable-snowman", "santa"]);
+    expect(bossDef("abominable-snowman")!.powers).toEqual({ passive: "snowball", ultimate: "avalanche" });
+    for (const id of ["abominable-snowman", "santa"]) {
+      const b = bossDef(id)!;
+      expect(isDungeonBoss(b) && dungeonOnly(b) && !isMinion(b) && !isPlayable(b) && !canPick(b, [id], true, true), id).toBe(true);
+      for (let i = 0; i <= 200; i++) expect(chooseBoss(i / 200).id).not.toBe(id);
+      expect(chooseBoss(0.5, id)).toBe(b);
+    }
     const santa = bossDef("santa")!;
     expect(santa.powers).toEqual({ passive: "naughtynice", ultimate: "sleighride" });
     expect(isDungeonBoss(santa) && dungeonOnly(santa) && !isMinion(santa)).toBe(true);
@@ -99,7 +108,7 @@ describe("a dungeon's minions", () => {
       dropBosses().map((b) => b.id),
       tokenBosses().map((b) => b.id),
     ];
-    for (const list of lists) expect(list).not.toContain("santa");
+    for (const list of lists) for (const id of ["abominable-snowman", "santa"]) expect(list).not.toContain(id);
     for (let i = 0; i <= 200; i++) expect(chooseBoss(i / 200).id).not.toBe("santa");
     expect(chooseBoss(0.5, "santa")).toBe(santa);
     expect(chooseBoss(0.5, "santa", "santa")).toBe(santa);

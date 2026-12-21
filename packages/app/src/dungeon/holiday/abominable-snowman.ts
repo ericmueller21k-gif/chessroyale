@@ -10,9 +10,10 @@
  * - `idle` (loops): a breath, a blink, his arms swinging a little, the lights blinking in turn.
  * - `walk` (loops): he lumbers on the spot, a foot lifting at a time and his arms swinging (whatever shows him moves him).
  * - `spot` (once): he sees you. He ducks, rears up with both arms over his head and roars (cue "roar"), then settles with a grin.
- * - In his match (`ABOMINABLE_SNOWMAN_BOSS`), a boss battle's moments (boss-beats.ts), each small, since he has no powers:
+ * - In his match (`ABOMINABLE_SNOWMAN_BOSS`), a boss battle's moments (boss-beats.ts), each small:
  *   `thinking`, `smug`, `rattled` and `victory` loop; `entrance`, `move`, `capture`, `hurt`, `check` and `defeat` play once
- *   (beaten, he sits down with a thump, his lights go out and his earmuffs slip, and he holds that).
+ *   (beaten, he sits down with a thump, his lights go out and his earmuffs slip, and he holds that); and his powers' (Dec 21):
+ *   `throw` (his Snowball) and `roar` (his Avalanche), each once.
  *
  * Nothing here runs each frame. The canvases are painted the first time an animation is read (`lazyAnim`), a canvas with the
  * same pixels is one part however many frames use it, and the lights blink by a frame's palette (`pal`), not by new pictures.
@@ -424,6 +425,26 @@ const victory = loop(() => [
   frame({ ...GRIN, rise: 1, left: [-6, -10], right: [6, -10] }, 130, { pal: DARK.even }),
 ]);
 
+// His powers (Dec 21; his rules: packages/chess/src/bosses/snowman.ts). His Snowball: he winds up over his head and hurls it (the
+// board flies Ginger's ice bolt onto your piece). His Avalanche: he rears up and roars, as when he spots you, and the snow comes down.
+const THROW_UP: Hand = [3, -15];
+const throwBall = once(() => [
+  frame({ rise: 1, mouth: "grin", left: [-4, 16], right: THROW_UP }, 220, { pal: DARK.even }),
+  frame({ rise: 1, mouth: "grin", left: [-4, 16], right: [5, -12] }, 120, { pal: DARK.even }),
+  frame({ eyes: "wide", mouth: "roar", left: [-5, 14], right: [7, -4] }, 160, { pal: DARK.odd, shake: [-1, 0] }),
+  frame({ mouth: "grin", left: [-4, 16], right: [6, 12] }, 260, { pal: DARK.none }),
+]);
+const roar = once(() => [
+  frame({ left: [-6, 15], right: [6, 15], blink: true }, 140, { pal: DARK.none }),
+  frame({ rise: 1, mouth: "roar", left: [-6, -5], right: [6, -5] }, 100, { pal: DARK.none }),
+  frame(UP, 160, { pal: DARK.odd, shake: [1, 0] }),
+  frame(UP, 120, { pal: DARK.even, shake: [-1, 0] }),
+  frame(UP, 120, { pal: DARK.odd, shake: [1, 0] }),
+  frame(UP, 360, { pal: DARK.none }),
+  frame({ rise: 1, mouth: "grin", left: [-5, 10], right: [5, 10] }, 140, { pal: DARK.none }),
+  frame({ ...GRIN }, 400, { pal: DARK.none }),
+]);
+
 export const ABOMINABLE_SNOWMAN: Character = {
   id: "minion-abominable-snowman",
   name: "The Abominable Snowman",
@@ -446,7 +467,7 @@ export const ABOMINABLE_SNOWMAN_BOSS: Character = {
   id: "abominable-snowman",
   // (Drawn in a match as a boss is: the page draws no ground shadow under it. sprite.ts `boss`.)
   boss: true,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory, throw: throwBall, roar },
 };
 
 /** The part of him a portrait shows (his earmuffs, face and shoulders), in frame pixels. */
