@@ -731,7 +731,7 @@ export const REINA: Character = {
   // A chroma: her jacket, boots and the skirt's dark squares in its color; her ribbons, edging and the wand's gem in its partner's.
   looks: {
     black: REINA_BLACK,
-    ...chromaLooks(({ cloth: [a, b, c, d], trim: [t0, t1, t2, t3], cloak: [, x, X, w] }) => ({ a, b, c, d, n: c, N: d, r: t0, R: t1, q: t3, y: t0, Y: t2, z: t0, Z: t1, x, X, w })),
+    ...chromaLooks(({ cloth: [a, b, c, d], trim: [t0, t1, t2, t3], cloak: [, x, X, w] }) => ({ a, b, c, d, n: d, N: d, r: t0, R: t1, q: t3, y: t0, Y: t2, z: t0, Z: t1, x, X, w })),
   },
   parts: PARTS,
   anims: ANIMS,
