@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 08:28Z Dec 21
+- Town swarm done: 65 findings, Top 3 by H1 at 08:08 (F4.3 statue quote re-wrap per frame; F10.1 shop floor laid per frame; F6.9 old tag pictures on 3D path per arrival). H1's send_message hung on a permission prompt (Haiku sessions: send_message may need approval; next swarm: have H1 only write the file). All 10 archived. Cost ~$8 total (Haiku). Fable reviewer session_01JuCWRsMTkG1rTCUWVpUh4E (brief review-town-swarm.md).
+- #1591 full CI on 6f0726276 running.
+
 ## 08:00Z Dec 21
 - #1591: review 0 Blocker / 1 Should / 9 Nits (notes/review-santa-playable.md; reviewer archived). Fix helper done + archived: S1, N1, N5 (privacy policy Holiday Dungeon), N8, N2-4, N6, N9 + the CI fail (Santa's admin switch inside .test-ladder broke ranked-1v1:249; own box now). Head 6f0726276, full CI running. Left: N7 unlock notice (follow-up). Merge on green 0 flaky.
 - Town swarm running (started 07:39Z); fallback check trig_01MWXVXcMo2wMct94cHHMG55 at 08:26Z.
