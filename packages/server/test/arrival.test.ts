@@ -81,7 +81,7 @@ it("count", async () => {
       const r = await call(m, p, cookie);
       all += n.statements;
       out += `${who} ${m} ${p} ${r.status} ${n.statements}/${n.trips}\n`;
-      if (p.startsWith("/api/me")) out += n.asked.map((q) => "    " + q.slice(0, 130)).join("\n") + "\n";
+      if (p.startsWith("/api/me") || p === "/api/events" || p === "/api/friends" || p === "/api/quests" || p === "/api/trades") out += n.asked.map((q) => "    " + q.slice(0, 130)).join("\n") + "\n";
     }
     out += `${who} total ${all}\n`;
   };

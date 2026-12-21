@@ -21,6 +21,7 @@ import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
@@ -576,11 +577,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const stale = soloStaleBefore(now);
       const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
       const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
-      const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
-      const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
+      let open: Promise<boolean> | null = null;
+      const after = (reads: Sql) => {
+        const settled = orElse(abandonSoloGame(reads, current.id, which), false, "solo game left");
+        if (resume) (open = settled.then(() => soloGameOpen(reads, current.id, resume))).catch(() => undefined);
+        return settled;
+      };
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
       // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
-      const me = await profile(sql, current, admins, { ...leaves, after: settled, country: countryOf(request) });
+      const me = await profile(sql, current, admins, { ...leaves, after, country: countryOf(request) });
       return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)

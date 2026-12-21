@@ -1,5 +1,6 @@
 import { SOLO_PAY, STREAK, XP, bestStreak, bossCrateDef, dayStreak, isPickableBossCrate, levelOf, levelReward, streakDays, streakPrize, xpDayStart, type LevelsWaiting, type QuestPaid, type StreakPrizes, type StreakView, type XpRewards } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
+import { accountRow, profileOps, stockRows } from "./reads.ts";
 import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStatements, type LedgerAccount, type Op } from "./ledger.ts";
 
 /**
@@ -84,12 +85,9 @@ export function streakView(days: readonly number[], now: number): StreakView {
 
 /** A user's streak (GET /api/me), in one read beside the profile's others: their ledger id's daily ops (none yet: no streak). */
 export async function userStreak(sql: Sql, userId: string, now: number): Promise<StreakView> {
-  const rows = await sql.all<{ op_id: string }>(
-    "SELECT op_id FROM ledger WHERE account = (SELECT account FROM ledger_accounts WHERE user_id = ?) AND reason = 'daily' AND leg = 0",
-    userId,
-  );
+  const ops = await profileOps(sql, userId);
   return streakView(
-    rows.map((r) => Number(r.op_id.split(":")[1])).filter((d) => Number.isInteger(d) && d > 0),
+    ops.filter((id) => id.startsWith("daily:")).map((id) => Number(id.split(":")[1])).filter((d) => Number.isInteger(d) && d > 0),
     now,
   );
 }
@@ -468,22 +466,16 @@ export async function seriesHoldings(
   sql: Sql,
   userId: string,
 ): Promise<{ seriesCrates: Record<string, number>; seriesBonus: Record<string, number>; bossPicks: number; boostCrates: number; boostMinutes: number; crateBonus: number }> {
-  const [rows, wallet] = await Promise.all([
-    sql.all<{ crate: string; n: number }>("SELECT crate, n FROM series_crates WHERE user_id = ? AND n > 0 ORDER BY crate", userId),
-    sql.first<{ boss_picks: number | null; boost_crates: number | null; boost_minutes: number | null; crate_bonus: number | null }>(
-      "SELECT boss_picks, boost_crates, boost_minutes, crate_bonus FROM wallets WHERE user_id = ?",
-      userId,
-    ),
-  ]);
+  const [stock, wallet] = await Promise.all([stockRows(sql, userId, "series"), accountRow(sql, userId)]);
   // (Bonus crates, Nov 24: counted with their crate's, and how many of them are bonus ones: ledger.ts foldBonus.)
-  const { all, bonus } = foldBonus(Object.fromEntries(rows.map((r) => [r.crate, r.n])));
+  const { all, bonus } = foldBonus(stock);
   return {
     seriesCrates: all,
     seriesBonus: bonus,
-    bossPicks: wallet?.boss_picks ?? 0,
-    boostCrates: wallet?.boost_crates ?? 0,
-    boostMinutes: wallet?.boost_minutes ?? 0,
-    crateBonus: wallet?.crate_bonus ?? 0,
+    bossPicks: wallet.boss_picks ?? 0,
+    boostCrates: wallet.boost_crates ?? 0,
+    boostMinutes: wallet.boost_minutes ?? 0,
+    crateBonus: wallet.crate_bonus ?? 0,
   };
 }
 
@@ -493,7 +485,7 @@ export async function seriesHoldings(
  * reads at once: one of them moves them). Nothing to do for almost everyone: one read.
  */
 export async function seriesFromWallet(sql: Sql, userId: string, now: number): Promise<void> {
-  const n = (await sql.first<{ crates: number | null }>("SELECT crates FROM wallets WHERE user_id = ?", userId))?.crates ?? 0;
+  const n = (await accountRow(sql, userId)).crates ?? 0;
   if (!(n > 0)) return;
   const me = await ledgerAccount(sql, userId);
   if (!me) return;
