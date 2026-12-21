@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:35Z Dec 21 (b)
+- MERGED #1587 Snowman quest (779f7556c; re-run 1543/0/0). Main run watcher bwnwytrb0. Check-in trigger deleted.
+- Balance helper session_01JuCWRvpyJmzKFzvF9S1yr6 (Opus xhigh, brief dungeon-balance-rerun.md, branch claude/maze-balance-rerun). The one Opus.
+- #1588 ranked-1v1 flakes: CI running (subscribed). Merge on green 0 flaky.
+
 ## 05:35Z Dec 21
 - Flake helper done + archived: #1588 opened (claude/ranked-1v1-flakes-dec21, 859d2963e). :814 was a real bug (search sent before the stage's chunk loaded, versus moment ran behind the loading screen; App.tsx searchOnceDrawn). :325 test read a moving zone (zone-win scale); test-only fix. Targeted lane. Merge on green 0 flaky.
 - #1587 re-run (attempt 2) in progress, watcher buhhsqm05.
