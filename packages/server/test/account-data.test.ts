@@ -127,7 +127,7 @@ async function world() {
   // (And his farewell seen in the floor room after: its own row, `farewell:stranger` (tower.ts seenFarewell), Nov 29.)
   await seenFarewell(sql, a.id, "stranger", T0 + 19);
   // The Holiday Dungeon (dungeon.ts, Dec 18): her run saved at a checkpoint.
-  expect((await saveDungeonRun(sql, a.id, { dungeon: "holiday", run: DUNGEON_RUN, savedAt: T0 + 19 }, T0 + 19)).status).toBe(200);
+  expect((await saveDungeonRun(sql, a.id, { dungeon: "holiday", run: DUNGEON_RUN, savedAt: T0 + 19, base: [] })).status).toBe(200);
   // A fight against the Hidden Boss with Bo (recluse-stats.ts, Dec 14): beaten in phase 2, 3 of 4 boards won.
   await writeFight(
     sql,

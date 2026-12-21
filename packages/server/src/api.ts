@@ -37,7 +37,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -1360,9 +1360,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
 
   // The Holiday Dungeon's saving (Dec 18; dungeon.ts): GET /api/dungeon/run?dungeon=<id>, POST /api/dungeon/run. Progress only, written
-  // at the device's checkpoints; nothing that pays, ranks or unlocks reads it.
+  // at the device's checkpoints; nothing that pays, ranks or unlocks reads it. A guest where sign-in is set up is refused here too, as the
+  // quests are: the guest gate lets a request through when its own read fails.
   if (path === "/api/dungeon/run") {
-    const dungeon = await dungeonResponse(request, sql, current.id, now);
+    if (signInRequired(env) && !isSignedIn(current)) return signUpFirst(GUEST_LINES.account);
+    const dungeon = await dungeonResponse(request, sql, current.id);
     if (dungeon) return dungeon;
   }
 

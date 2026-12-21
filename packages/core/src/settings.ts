@@ -6353,6 +6353,8 @@ export const CAPACITY = {
     search: { limit: 40, windowMs: 60_000 },
     /** Friend trades' changes (an offer, Ready, Confirm, Cancel), per account; an open window's reads aren't counted here. */
     trades: { limit: 60, windowMs: 60_000 },
+    /** The Holiday Dungeon's saves (POST /api/dungeon/run), per account: an honest run makes about 25, one at each checkpoint. */
+    dungeonSaves: { limit: 60, windowMs: 60_000 },
   },
 } as const;
 

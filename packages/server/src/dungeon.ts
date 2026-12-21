@@ -17,12 +17,12 @@ import { jsonBody } from "./body.ts";
  * stood before the move that met the minion (the app's server-save.ts), and a `fight` sent anyway is stored as null.
  *
  * Table (an account's: account-data.ts, "dungeon"):
- *   - `dungeon_runs`: one row an account and dungeon (the maze's id, one of core's `DUNGEON_TOKENS.saved`). `run`: the checked run as JSON; `saved_at`: when the device saved it
- *     (its clock, held to the server's at most), so an older device's copy never replaces a newer one.
+ *   - `dungeon_runs`: one row an account and dungeon (the maze's id, one of core's `DUNGEON_TOKENS.saved`). `run`: the checked run as JSON;
+ *     `saved_at`: the device's stamp for it (when it last changed there), which names this copy: a save names the copies it grew from.
  *
- * Routes (api.ts, for the signed-in account; where sign-in is set up a guest never gets here: guest-gate.ts):
+ * Routes (api.ts, for the signed-in account; where sign-in is set up a guest never gets here: guest-gate.ts, and the route checks again):
  *   GET /api/dungeon/run?dungeon=<id> → {run, savedAt} (both null: nothing saved) | 400
- *   POST /api/dungeon/run {dungeon, run, savedAt} → {saved, run, savedAt}, what the server holds after it | 400
+ *   POST /api/dungeon/run {dungeon, run, savedAt, base} → {saved, run, savedAt}, what the server holds after it | 400
  * (Only types come from accounts.ts: it imports this file's schema while it loads.)
  */
 export const DUNGEON_SCHEMA = [
@@ -83,6 +83,8 @@ export const DUNGEON_LIMITS = {
   run: 8192,
   /** The request's body, in bytes. */
   body: 16_384,
+  /** The copies a save names as grown from (`base`): the device's last agreed with the server, and the few it sent since unanswered. */
+  base: 8,
 } as const;
 
 const TOKENS = ["pawn", "knight", "bishop", "rook", "queen"] as const;
@@ -183,38 +185,47 @@ export async function dungeonRun(sql: Sql, userId: string, dungeon: string): Pro
   return run && row ? { run, savedAt: row.saved_at } : { run: null, savedAt: null };
 }
 
+const stampOf = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+/** A save's `base` (the copies its run grew from), checked: distinct stamps, at most `DUNGEON_LIMITS.base`; null when it's off. */
+const baseOf = (v: unknown): number[] | null => (Array.isArray(v) && v.length <= DUNGEON_LIMITS.base && v.every(stampOf) && new Set(v).size === v.length ? [...(v as number[])] : null);
+
 /**
- * Saves a run when it's newer than the one held (`savedAt` above the stored one's; a tie keeps what's there). A `savedAt` ahead of the
- * server's clock is held to `now`, so a device whose clock runs fast can't put a save out of every other device's reach. Answers what the
- * server holds afterwards, and whether it was this save.
+ * Saves a run only over the copy it grew from (S1 of #1522's review, Dec 21): `base` names the copies this device's run grew from (the
+ * one it last agreed with the server on, taken or saved, and any it sent since without an answer), and the save goes in only when the
+ * server holds one of them, or nothing yet. A copy saved meanwhile from another device isn't in it, so a run that never saw that copy
+ * (a new device that played before the server answered, or one that played offline) can't replace it: that device takes the server's
+ * copy on its next visit (the app's server-save.ts `weigh`). `savedAt` is kept as sent: it's the device's name for this copy, and stamps
+ * only rise along a device's run, so it's above the copy it grew from. Answers what the server holds afterwards, and whether it was this save.
  */
 export async function saveDungeonRun(
   sql: Sql,
   userId: string,
   body: Record<string, unknown>,
-  now: number,
   kept: readonly string[] = DUNGEON_TOKENS.saved,
 ): Promise<{ status: 200; body: { saved: boolean; run: DungeonRun | null; savedAt: number | null } } | { status: 400; body: { message: string } }> {
   const dungeon = dungeonIdOf(body.dungeon, kept);
   const run = dungeonRunOf(body.run);
-  const at = body.savedAt;
-  if (!dungeon || !run || typeof at !== "number" || !Number.isSafeInteger(at) || at < 0) return { status: 400, body: { message: BAD } };
-  const savedAt = Math.min(at, now);
+  const savedAt = body.savedAt;
+  const base = baseOf(body.base);
+  if (!dungeon || !run || !stampOf(savedAt) || !base) return { status: 400, body: { message: BAD } };
   const text = JSON.stringify(run);
+  // (No base: the run grew from no copy of the server's, so it goes in only where there's none.)
+  const grewFrom = base.length ? `dungeon_runs.saved_at IN (${base.map(() => "?").join(", ")})` : "0";
   await sql.run(
     `INSERT INTO dungeon_runs (user_id, dungeon, run, saved_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (user_id, dungeon) DO UPDATE SET run = excluded.run, saved_at = excluded.saved_at WHERE excluded.saved_at > dungeon_runs.saved_at`,
+     ON CONFLICT (user_id, dungeon) DO UPDATE SET run = excluded.run, saved_at = excluded.saved_at WHERE excluded.saved_at > dungeon_runs.saved_at AND ${grewFrom}`,
     userId,
     dungeon,
     text,
     savedAt,
+    ...base,
   );
   const held = await dungeonRun(sql, userId, dungeon);
   return { status: 200, body: { saved: held.savedAt === savedAt && JSON.stringify(held.run) === text, ...held } };
 }
 
 /** The dungeon's routes (api.ts), for the signed-in account `userId`; null for any other path or method. */
-export async function dungeonResponse(request: Request, sql: Sql, userId: string, now: number): Promise<Response | null> {
+export async function dungeonResponse(request: Request, sql: Sql, userId: string): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/dungeon/run") return null;
   if (request.method === "GET") {
@@ -222,7 +233,7 @@ export async function dungeonResponse(request: Request, sql: Sql, userId: string
     return dungeon ? json(await dungeonRun(sql, userId, dungeon)) : json({ message: BAD }, 400);
   }
   if (request.method !== "POST") return null;
-  const a = await saveDungeonRun(sql, userId, await jsonBody(request, DUNGEON_LIMITS.body), now);
+  const a = await saveDungeonRun(sql, userId, await jsonBody(request, DUNGEON_LIMITS.body));
   return json(a.body, a.status);
 }
 
