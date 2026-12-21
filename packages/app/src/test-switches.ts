@@ -263,12 +263,19 @@ const TOWN_RIDE_ASKED = (() => {
  */
 export const townRideAsked = (): string | null => (TOWN_RIDE_ASKED && testSwitchesAllowed() ? TOWN_RIDE_ASKED : null);
 
-/** `?champion=<id>` and `?chroma=<id>` (test switches, Dec 21: champion-on.ts) as the page opened, read as `pool` is: the battle's code loads after the address changed. */
-export const [CHAMPION_ASKED, CHROMA_ASKED] = (() => {
+/** `?champion=<id>` (a test switch, Dec 21: champion-on.ts) as the page opened, read as `pool` is: the battle's code loads after the address changed. */
+export const CHAMPION_ASKED = (() => {
   try {
-    const q = new URLSearchParams(globalThis.location?.search ?? "");
-    return [q.get("champion"), q.get("chroma")];
+    return new URLSearchParams(globalThis.location?.search ?? "").get("champion");
   } catch {
-    return [null, null];
+    return null;
+  }
+})();
+/** `?chroma=<id>` (a test switch, Dec 21: champion-on.ts), read as `champion` is. */
+export const CHROMA_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("chroma");
+  } catch {
+    return null;
   }
 })();
