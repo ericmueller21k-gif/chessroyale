@@ -3,6 +3,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useInnerStep } from "../back-steps.ts";
 import {
   BOSS_CRATES,
   CRATES,
@@ -572,6 +573,8 @@ function BossPickRow({ picks, onOpen }: { picks: number; onOpen: () => void }) {
 
 /** Choosing a level's boss crate (Nov 9): every live boss's crate, each a tap (greyed with none to choose); the answer under them. */
 function BossPickPage({ onBack }: { onBack: () => void }) {
+  // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21.)
+  useInnerStep(onBack);
   const picks = useAccount().profile?.locker?.bossPicks ?? 0;
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -831,6 +834,8 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
  * everything closed it fits a phone's screen.
  */
 function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen; onBack: () => void }) {
+  // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21.)
+  useInnerStep(onBack);
   // A boss crate opens only one you hold (the server's, once each), never with a test switch; a series crate one you hold, with a key.
   const boss = isBossCrate(crate) ? crate : null;
   const { profile } = useAccount();
@@ -1046,6 +1051,8 @@ const CrateOdds = memo(
  * with no purity anywhere. "▶ Open" opens a ready one (greyed until then, and once it's opened), with the Crates tab's own strip and reveal.
  */
 function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Unseen; onBack: () => void }) {
+  // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21.)
+  useInnerStep(onBack);
   const [opening, setOpening] = useState(!!resume);
   const [peek, openPeek] = usePeek();
   useEffect(() => warmCrateSounds(), []);

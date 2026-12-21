@@ -150,6 +150,12 @@ export function syncStep(v: FrontView): void {
     history.replaceState({ front: v }, "", url);
     return;
   }
+  // (The step on top is a pop-up's or an inner view's (PageLayer.tsx: a crate's page, home's Quests), going with its page: the new page
+  // takes it, so no dead step is left that Back would have to take twice. Dec 21.)
+  if (s?.pageLayer) {
+    history.replaceState({ front: v, under: cur }, "", url);
+    return;
+  }
   history.pushState({ front: v, under: cur }, "", url);
 }
 

@@ -134,6 +134,15 @@ removed (old → new) and says whether any of them guards a rule here.
     is listed, never failed, by `packages/app/test/i18n.test.ts` and by the guard, which says for each whether a screen it measures
     showed it. `i18n.test.ts` still fails a file with a key English doesn't have, or a placeholder that differs.
   - Decision: [2026-12-18-language-length.md](../decisions/2026-12-18-language-length.md).
+- **Back goes one screen back, everywhere** (Eric, Dec 21, on the shop with a crate open: "This back button should always go one screen
+  back, right now it goes back to homepage"). A screen's top Back goes to the screen you were on just before, as the phone's back gesture
+  does. A view opened inside a screen that takes its place (a crate's page from the Crates list, Friends' "Requests sent and blocked") is
+  a screen too: Back closes it first. Tabs in one screen (Shop, Crates, Locker) are not steps. Opened from a link or a reload with nothing
+  before it, Back goes to the screen's parent (home for a top-level page), never off the site. Leaving Chess Town still asks first.
+  - Guard: `e2e/home-layout.spec.ts`, "Back is one screen back (Eric, Dec 21)": home → Shop → Crates → a crate, Back is the Crates list,
+    then home; Profile → Open locker → Crates → a crate, Back is the list, then Profile, and the back gesture closes a crate's page the
+    same way. With it, "every page is a step in the history (Dec 3)" (Profile → Settings, Back is Profile).
+  - Decision: [2026-12-21-back-one-step.md](../decisions/2026-12-21-back-one-step.md).
 
 ## Home
 

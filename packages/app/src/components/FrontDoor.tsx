@@ -6,6 +6,7 @@ import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
 import { liveLineParts, type LiveCounts } from "../live.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
+import { closeInner } from "../back-steps.ts";
 
 /**
  * The front door's shared pieces (home, queue, profiles, the desktop frame), in the approved look: dark ground,
@@ -309,10 +310,13 @@ export function LevelRing({ xp }: { xp: number }) {
 /** The order worn items are listed in (a ride last, Oct 31; an outfit first, Nov 10: with one on, only it and eyewear show). */
 export const WORN_ORDER: readonly WornSlot[] = ["outfit", "skin", "head", "face", "weapon", "ride"];
 
-/** The 44 px back button at the top left of a front-door page. */
+/**
+ * The 44 px back button at the top left of a front-door page. One screen back (Eric, Dec 21): an inner view open on top (a crate's page)
+ * closes first; else its own `onClick` (a page's `pageBack`: the step before, else its parent).
+ */
 export function BackButton({ onClick, label = "Back" }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" class="fd-back" aria-label={label} onClick={onClick}>
+    <button type="button" class="fd-back" aria-label={label} onClick={() => closeInner() || onClick()}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M15 5l-7 7 7 7" />
       </svg>

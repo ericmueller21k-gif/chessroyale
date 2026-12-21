@@ -8,6 +8,7 @@ import { UserIcon } from "../components/PixelIcon.tsx";
 import { answerFriend, cancelFriendRequest, findPlayers, inviteMode, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
 import { openProfile } from "../profile-nav.ts";
 import { watchLive } from "../live.ts";
+import { useInnerStep } from "../back-steps.ts";
 
 /**
  * Friends (/friends; Eric, Nov 11: "We just need this friends page", docs/decisions/2026-11-11-friends-page.md): a page, with Back,
@@ -301,6 +302,8 @@ function PlayerResult({ p, stale }: { p: PlayerSearchEntry; stale: boolean }) {
 
 /** "Requests sent and blocked ›": the requests you sent (Cancel) and who you've blocked (Unblock), with Back to the friends page. */
 function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Promise<unknown>) => void; note: { text: string; error: boolean } | null }) {
+  // (A screen of its own: Back and the back gesture close it to Friends. Dec 21.)
+  useInnerStep(onBack);
   const { state } = useFriends();
   if (!state) return null;
   return (

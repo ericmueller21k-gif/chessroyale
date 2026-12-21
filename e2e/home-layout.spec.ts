@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { chatTyper, named, test, pickMode, leaveQueue, expectSameBoxes, quickLine } from "./helpers.ts";
+import { asSignedIn, chatTyper, named, test, pickMode, leaveQueue, expectSameBoxes, quickLine } from "./helpers.ts";
 
 /**
  * Light or dark, and the computer's home with its queue in place (DECISIONS.md, "Light and dark, a switch", "A cleaner
@@ -805,6 +805,55 @@ test("every page is a step in the history (Dec 3): Profile → Settings, the bac
   await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
   await expect(page.locator("canvas.town-canvas")).toBeVisible();
   expect(path()).toBe("/town");
+});
+
+test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a crate's page, Back is the Crates list, again home; Profile → Open locker → Crates → a crate, Back is the list, then Profile; a crate's page is a step of the back gesture too", async ({ page }) => {
+  await asSignedIn(page, "oneback");
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await expect(play).toBeVisible();
+  const path = () => new URL(page.url()).pathname;
+  const back = page.locator(".fd-center").getByRole("button", { name: "Back", exact: true }).first();
+  const list = page.getByRole("region", { name: "More crates" });
+  const crate = page.locator('.series-crate-row[data-crate="mythic"]');
+  const cratePage = page.locator(".crate-page");
+  // A crate's page from the Crates tab (tabs aren't steps): Back closes it to the list, the next Back is home.
+  const openCrate = async () => {
+    await page.getByRole("tab", { name: "Shop", exact: true }).click();
+    await page.getByRole("tab", { name: "Crates", exact: true }).click();
+    const unowned = page.getByRole("checkbox", { name: "Show unowned" });
+    if (!(await unowned.isChecked())) await unowned.check();
+    await crate.click();
+    await expect(cratePage).toBeVisible();
+    await expect(list).toHaveCount(0);
+  };
+  await (desktop() ? page.getByRole("navigation", { name: "Menu" }) : page.locator(".fd-top")).getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+  await openCrate();
+  await back.click();
+  await expect(cratePage).toHaveCount(0);
+  await expect(list).toBeVisible();
+  expect(path()).toBe("/shop");
+  await back.click();
+  await expect(play).toBeVisible();
+  expect(path()).toBe("/");
+  // From a page that isn't home: Profile → Open locker (the shop on its Locker tab) → Crates → a crate. Back: the list, then Profile.
+  const profile = page.locator(".fd-center").getByRole("button", { name: "Open locker", exact: true });
+  await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
+  await profile.click();
+  await openCrate();
+  // (The back gesture takes the crate's step as Back does: the list, the shop still on screen.)
+  await page.goBack();
+  await expect(cratePage).toHaveCount(0);
+  await expect(list).toBeVisible();
+  await crate.click();
+  await expect(cratePage).toBeVisible();
+  await back.click();
+  await expect(list).toBeVisible();
+  await back.click();
+  await expect(profile).toBeVisible();
+  expect(path()).toBe("/profile");
+  await back.click();
+  await expect(play).toBeVisible();
 });
 
 test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card from 360 px", async ({ page }) => {

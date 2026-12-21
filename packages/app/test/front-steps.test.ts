@@ -103,3 +103,19 @@ describe("a reload on a page's own address (#1216's run 47190686658)", () => {
     expect(viewOfAddress("/profile")).toEqual({ page: "profile", target: { you: true, name: "" } });
   });
 });
+
+describe("one screen back (Eric, Dec 21): an inner view's step", () => {
+  it("a new page over an inner view's or a pop-up's step takes that step's place, so Back never has a dead step to take; over a page's, it pushes", async () => {
+    const { syncStep } = await steps();
+    const push = vi.spyOn(hist, "pushState");
+    hist.replaceState({ front: { page: "home" } }, "", "/");
+    syncStep({ page: "shop" });
+    expect(push).toHaveBeenCalledTimes(1);
+    // (A crate's page open over the Crates list: its step is the shop's with the layer's key, PageLayer.tsx's useInnerStep.)
+    hist.replaceState({ ...(entry.state as object), pageLayer: true }, "", entry.url.href);
+    syncStep({ page: "settings" });
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(entry.state).toEqual({ front: { page: "settings" }, under: { page: "shop" } });
+    expect(path()).toBe("/settings");
+  });
+});

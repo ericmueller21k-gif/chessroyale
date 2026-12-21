@@ -3,6 +3,9 @@ import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { ShopScreen } from "../screens/Shop.tsx";
 import { play } from "../sound.ts";
+import { useBackStep } from "../back-steps.ts";
+
+export { BackStep, layerTakesPop, useBackStep, useInnerStep } from "../back-steps.ts";
 
 /**
  * A page as a layer (Nov 22): a page's own screen over whatever you're on, so nothing underneath unmounts (a Battle Tower run, a party,
@@ -20,62 +23,6 @@ import { play } from "../sound.ts";
  * docs/decisions/2026-11-22-inventory-layer.md, 2026-11-22-town-desktop-layers.md.
  */
 
-/** The layer's history step: the state it pushes carries this (and whatever the step under it carried: the town's `townStep`). */
-const STEP = "pageLayer";
-/** Pops of our own step to let pass (a close by Back or Escape, or the layer going with its screen, goes back itself). */
-let skip = 0;
-/** The open layer's close, for the back gesture. */
-let active: (() => void) | null = null;
-
-/**
- * The app's popstate (App.tsx) asks this first: true when the pop was the layer's (the back gesture closing it, or the layer's own
- * `history.back()`), so nothing else acts on it.
- */
-export function layerTakesPop(): boolean {
-  if (skip > 0) {
-    skip--;
-    return true;
-  }
-  if (!active) return false;
-  const close = active;
-  active = null;
-  close();
-  return true;
-}
-
-const ours = () => !!(history.state as Record<string, unknown> | null)?.[STEP];
-
-/**
- * A layer's or a pop-up's own step in the history: pushed as it shows (the address stays), the back gesture closes it, and closed any
- * other way (its Back, Escape, its screen moving on) its step goes too. Every page layer's, and home's Quests and Chat pop-ups'
- * (`BackStep`; Dec 3, docs/decisions/2026-12-03-history-steps.md). A front-door page's step is front-steps.ts's: it carries its page.
- */
-export function useBackStep(onClose: () => void) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  // (A layout effect, as every pop-up's: its step is there in the commit that shows it. LESSONS.md, Nov 11.)
-  useLayoutEffect(() => {
-    history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
-    const mine = () => closeRef.current();
-    // (A layer over a layer (the coin pop-up over the inventory): closing it gives the back gesture back to the one under it.)
-    const under = active;
-    active = mine;
-    return () => {
-      if (active === mine || active === null) active = under;
-      // (Closed by its Back, Escape or its screen moving on: its step goes too. Closed by the back gesture: that took it already.)
-      if (ours()) {
-        skip++;
-        history.back();
-      }
-    };
-  }, []);
-}
-
-/** A pop-up's step for a pop-up that isn't a page layer (home's Quests and Chat): drawn beside it, nothing on screen. */
-export function BackStep({ onClose }: { onClose: () => void }) {
-  useBackStep(onClose);
-  return null;
-}
 /** A key for typing (a field, a text box): its own, wherever it is. */
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || !!t.closest('[role="textbox"]'));
