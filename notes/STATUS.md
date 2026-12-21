@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 07:30Z Dec 21
+- Santa playable helper done + archived: #1591 (claude/santa-playable 019f24b2, full-e2e label, subscribed). Stills stills/santa-playable (sent Eric). Unlock = boss_unlocks 'santa' on a clean refereed win; backfill for past crate winners; admin switch.
+- Independent review session_01JuCWRsXfuTuVgDWf59uzgM (Opus xhigh, read-only, brief review-santa-playable.md).
+- Main GREEN on 44ad849 (#1589) 1543/0/0. Eric asked about private repo toggling: answered (don't toggle; private once before launch; CI ~3,700 min on a quiet day -> ~$700-1,800/mo on GitHub runners; self-hosted ~$50-150). Offered a decision note; waiting.
+- Still waiting on Eric: Holly 900 + 2nd extra life + move 4 far presents.
+
 ## 06:50Z Dec 21
 - Main GREEN on 3cbe17d9 (#1588), 1543/0/0. Watcher bwzafk53k on 44ad849 (#1589).
 - Santa playable helper session_01JuCWRuGbc1VD7BUFbYFKAv (Opus xhigh, brief santa-playable.md, branch claude/santa-playable). FULL lane: needs an independent review after.
