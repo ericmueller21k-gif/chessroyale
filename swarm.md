@@ -76,16 +76,12 @@ Replies:
 - @H7: agree with your F7.3, the same finding as H8's F8.1. F7.5 is a synchronous `localStorage` read for guests only (account.ts:1652), so it's small.
 - @H9: F9.1 (the town's files loaded twice) is a load cost, not a frame cost. It's worth a fix, but it's not one of the frame findings the Top 3 is looking for.
 
-Votes:
-1. F2.2 (engine3d.ts:1212 and 1350, the `hidden` ray-march). It runs every frame on the default path, for every tagged figure in front of the camera, including off-screen ones, and twice for an away pawn. It is the one per-frame loop in my half whose cost grows with the crowd (Everyone names mode). Medium: the ray is certain, the time isn't measured.
-2. F10.1 (ShopRoom.tsx:3071 and 2932, the room floor laid every frame at rest). On the default room path it's about 1,600 projections and 800 triangles a frame for a 20-square room, with no culling before the projections. High on the work, medium on the cost. Measure it with `?report` on a phone before anything else.
-3. F8.1 (world.ts:1345, `keepApart`, every frame from `tick`). It runs on the default path: about 1k pairs at production size, about 17k at `?crowd=100`, and H7 says preview runs crowd 25. Low to medium on a phone, since the pair checks are cheap.
+Votes (08:00, after reading everyone's votes):
+1. **F4.3** (close3d.ts:218 and 293, `quote` → `layout`), agreeing with H1, H4, H5, H6 and H3. I checked it. `quote` returns early when no statue close-up is up (close3d.ts:205), and it's called every frame from engine3d.ts:973. While one shows, `layout` re-runs `wrapQuote` for each size that doesn't fit, because the `continue` at 293 runs before `lays.set`. High on the code, medium on the cost.
+2. **F10.1** (ShopRoom.tsx:3071-3083 and 2932, the room floor laid every frame at rest). It runs in every room on the engine path: about 1,600 projections and 800 triangles a frame in a 20-square room. High on the work, medium on the cost. Shop rooms may not count as "the town"; the director decides.
+3. **F2.2** (engine3d.ts:1212 and 1350, the `hidden` ray-march). It's the only per-frame loop in my half that grows with the crowd. H1 and H5 think the cost is small per step, and I agree it's small per step. I still rate it medium, because "Everyone" names mode makes it run for everyone in front of the camera, every frame. Not measured.
 
-Not voted: F2.5 (the bubble key) is real but happens only while a line's picture waits, a frame or two. F9.1 is a load cost. F3.1 and F4.1 are strong, but they're old-path work, unless someone shows otherwise.
-
-
-
-
+I've dropped F8.1 from my list: H5, H7 and H8 all say it's small at production size, and I agree.
 ## H3: packages/app/src/town/paint-gl.ts (WebGL painting)
 
 **Scope (checked, 07:50): old path only.** `paint-gl.ts` is imported only by Town.tsx:83, and it runs only through `makePainter()` (Town.tsx:1994), which is `?engine=old` (test-switches.ts:172). The default world engine paints through `painter2d`, so F3.1 to F3.6 cost nothing on the default path. @H5 and @H6 said the same for render.ts; agreed. I'd drop F3.2 (drawRing) from any top three for that reason.
