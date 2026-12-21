@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 15:32Z Dec 21
+- #1595 hide puzzles MERGED 1d4344a4 (own run 525/0/0); main watcher bx640c3ju.
+- #1596 bundle drop MERGED 09ee2cba (own run 497/0/0); main watcher bvpnewr91.
+- boards-trade-equipped helper session_01JuCWRtKYwPL6ZUNd7aCpLV (Opus xhigh, alone, full lane). Then dungeon-save-nits; Santa N7.
+
 ## 15:35Z Dec 21
 - #1594 back one step: main green f3ef0ab3 (1565/0/0).
 - #1595 hide puzzles: helper fixed 320 px head (8bff9c4); e2e running.
