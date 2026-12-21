@@ -6,7 +6,7 @@ import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
 import { liveLineParts, type LiveCounts } from "../live.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
-import { closeInner } from "../front-steps.ts";
+import { closeInner } from "../back-steps.ts";
 
 /**
  * The front door's shared pieces (home, queue, profiles, the desktop frame), in the approved look: dark ground,

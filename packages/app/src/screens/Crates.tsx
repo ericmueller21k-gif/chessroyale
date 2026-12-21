@@ -3,7 +3,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { useInnerStep } from "../components/PageLayer.tsx";
+import { useInnerStep } from "../back-steps.ts";
 import {
   BOSS_CRATES,
   CRATES,

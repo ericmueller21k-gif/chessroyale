@@ -8,7 +8,7 @@ import { UserIcon } from "../components/PixelIcon.tsx";
 import { answerFriend, cancelFriendRequest, findPlayers, inviteMode, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
 import { openProfile } from "../profile-nav.ts";
 import { watchLive } from "../live.ts";
-import { useInnerStep } from "../components/PageLayer.tsx";
+import { useInnerStep } from "../back-steps.ts";
 
 /**
  * Friends (/friends; Eric, Nov 11: "We just need this friends page", docs/decisions/2026-11-11-friends-page.md): a page, with Back,
