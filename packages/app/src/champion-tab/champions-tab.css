@@ -118,7 +118,7 @@
 .ct-odds dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 22px;
+  gap: 2px 14px;
   margin: 0;
   font-size: 14px;
   line-height: 1.4;
@@ -127,6 +127,9 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+.ct-odds dt {
+  white-space: nowrap;
 }
 .ct-odds dd {
   margin: 0;
