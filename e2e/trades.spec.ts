@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { TRADE_LINES, pausedLine } from "@chessroyale/core";
+import { TRADES, TRADE_LINES, pausedLine } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, giveItems, localSql, named, test } from "./helpers.ts";
 
 /**
@@ -87,6 +87,54 @@ test("two signed-in friends trade: an offer, both Ready, both confirm, each copy
   await localSql(cy.page, `INSERT INTO friends (user_id, friend_id, since) VALUES ('${cy.id}', '${bo.id}', 1), ('${bo.id}', '${cy.id}', 1)`);
   await settled(cy.page, cy.id);
   expect(await api(cy.page, "POST", "/api/trades", { with: bo.id })).toEqual({ status: 403, body: { message: TRADE_LINES.off } });
+});
+
+/** `from` gives `items` to `to` through the API, as the window does: open, the offer, both Ready, both confirm. */
+async function gift(from: { page: Page }, to: { page: Page; id: string }, items: string[]) {
+  const open = await api(from.page, "POST", "/api/trades", { with: to.id });
+  const id = open.body.trade!.id;
+  const v = (await api(from.page, "PUT", `/api/trades/${id}`, { version: open.body.trade!.version, give: items, get: [] })).body.trade!.version;
+  for (const p of [from.page, to.page]) expect((await api(p, "POST", `/api/trades/${id}/ready`, { version: v, ready: true })).status).toBe(200);
+  expect((await api(from.page, "POST", `/api/trades/${id}/confirm`, { version: v })).status).toBe(200);
+  expect((await api(to.page, "POST", `/api/trades/${id}/confirm`, { version: v })).body).toMatchObject({ done: true });
+}
+/** The board on the account's boards, as the server keeps it (null: the device's free colors). */
+const shopBoard = (page: Page) => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board));
+
+test("a crate board on your boards traded away and back (Dec 21): off its giver's boards from the trade on, and back in the locker it stays off, never shown in its colors", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const ann = await player(browser, "Ann Board");
+  const bo = await player(browser, "Bo Board");
+  await asServerAdmin(ann.page, "ops");
+  await asServerAdmin(bo.page, "chat");
+  await localSql(ann.page, `INSERT INTO friends (user_id, friend_id, since) VALUES ('${ann.id}', '${bo.id}', 1), ('${bo.id}', '${ann.id}', 1)`);
+  await settled(ann.page, ann.id);
+  await settled(bo.page, bo.id);
+  const [board] = await giveItems(ann.page, [{ def: "christmas-board", color: "holly" }]);
+  const wear = (page: Page) => page.evaluate((item) => fetch("/api/shop/equip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item }) }).then((r) => r.status), board!);
+  // Ann wears Santa's Board and gives it to Bo: off her boards at once. Bo wears it and gives it back (once a received copy may trade).
+  expect(await wear(ann.page)).toBe(200);
+  expect(await shopBoard(ann.page)).toBe(board);
+  await gift(ann, bo, [board!]);
+  expect(await shopBoard(ann.page)).toBeNull();
+  expect(await wear(bo.page)).toBe(200);
+  await localSql(bo.page, `UPDATE items SET got_at = got_at - ${(TRADES.receivedDays + 1) * 86_400_000} WHERE id = ?`, board!);
+  await gift(bo, ann, [board!]);
+  expect([await shopBoard(bo.page), await shopBoard(ann.page)]).toEqual([null, null]);
+  // Ann's locker: Santa's Board is hers again, off, a free board on; and her boards never took its colors while the page loaded.
+  await ann.page.addInitScript(() => {
+    const seen: (string | null)[] = [];
+    (window as unknown as { __boardSeen: (string | null)[] }).__boardSeen = seen;
+    new MutationObserver(() => seen.push(document.documentElement.getAttribute("data-board-colors"))).observe(document.documentElement, { attributeFilter: ["data-board-colors"] });
+  });
+  await ann.page.goto("/shop?nolanding");
+  await ann.page.getByRole("tab", { name: "Locker" }).click();
+  await ann.page.getByRole("tab", { name: "Boards", exact: true }).click();
+  const boards = ann.page.getByRole("radiogroup", { name: "Boards" });
+  await expect(boards.getByRole("radio", { name: "Santa's Board" })).toHaveAttribute("aria-checked", "false");
+  await expect(boards.getByRole("radio", { checked: true })).toHaveAccessibleName(/^(Classic|Green|Classic Gold)/);
+  const seen = await ann.page.evaluate(() => [...(window as unknown as { __boardSeen: (string | null)[] }).__boardSeen, document.documentElement.getAttribute("data-board-colors")]);
+  expect(seen).not.toContain("christmas");
 });
 
 /** A copy in the trade page's locker by its name and color ("Santa Hat, Sage"): its button. */
