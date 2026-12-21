@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:36Z Dec 22
+- #1605 (champion-shop) at 3c55f10d: the locker's Champions tab and wearing are in; mockups checked and with Eric. Its preview patch and buy button wait for #1606, the
+  reveal for champion-reveal. **When #1606 merges, tell session_01JuCWRsXhA14seUVbetQzp8.** Asked: a shorter stage on the small phone, "Original" in Settings.
+
 ## 00:32Z Dec 22
 - claude/dungeon-easier: PR opened (full-e2e) at db9d7f89; stills checked; its reviewer is the session "Delta review: the dungeon's save". #1610 edits settings.ts and
   dungeon-save.test.ts too: whichever merges second takes a small merge.
