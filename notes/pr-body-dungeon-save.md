@@ -34,6 +34,8 @@ copy saved meanwhile (fails with the result settled at once), the late answer's 
 a record (`keepMazeRun`). No `eric.md` guard touched.
 Run here: typecheck; touched unit tests (147); e2e `dungeon-save.spec.ts` (7) and three reseeded maze tests (phone). CI: the full suite.
 
+**Final delta review (round 2):** 0 Blockers, 0 Shoulds, 4 Nits (notes/delta2-review-dungeon-save.md). On the first visit after this deploys, an admin's current maze run starts over: it has no record and the server has no copy yet. Nits left for a follow-up: a pending fight result kept across a reload during the hold; a timeout on checkpoint sends so a lost answer can't hold back the leave; the "saved on another device" line kept for the visit.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn

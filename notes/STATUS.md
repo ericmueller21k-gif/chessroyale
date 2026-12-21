@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 13:16Z Dec 21
+- MERGED #1522 dungeon save (5be371c9; own run 1561/0/0; final delta review 0 Blocker/0 Should/4 nits). Main watcher started. Admin maze runs start over on first visit after deploy (no record yet).
+- Follow-up QUEUED (xhigh, dungeon-save nits): pending fight result kept across a reload (sessionStorage); timeout on checkpoint sends; "saved on another device" line kept for the visit. With boards nit 4 (equipped row after trade, full lane) and Santa N7 notice.
+- Flake helper board-colors:284 starting (Opus high, brief flake-board-colors-284.md).
+
 ## 13:06Z Dec 21
 - #1522 round 2 done + archived (6f0ea458; own CI 1561/0/0). Should 1/2 + nits 1-4 fixed; new player line "Your run was saved on another device. Leave and come back in to pick it up." (key sizes checked: fits, nothing moves). Final delta reviewer started (Opus xhigh, brief delta2-review-dungeon-save.md). Merge if no Blocker/Should.
 
