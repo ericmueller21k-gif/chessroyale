@@ -10348,6 +10348,10 @@ body:has(.gk-command) > .dk-plus {
   color: #000;
   text-shadow: -1px 0 #fff, 1px 0 #fff, 0 -1px #fff, 0 1px #fff;
 }
+.locker-pawn-letter:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .locker-pawn-letter:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
@@ -10468,16 +10472,16 @@ body:has(.gk-command) > .dk-plus {
   padding-left: 4px;
   padding-right: 4px;
 }
-/* Seven tabs since the Boards tab (Dec 19), eight with the secret Outfit tab (only once you own an outfit, Nov 10): two even rows of
-   four on a phone, one row of eight places on a wider screen. Outfit takes the eighth place, so nothing moves when it comes; never a
-   lone stretched tab. */
+/* Eight tabs since Champions (Dec 21), nine with the secret Outfit tab (only once you own an outfit, Nov 10): three rows of three on a
+   phone, one row of nine places on a wider screen, Champions' a little wider. Outfit takes the ninth place, so nothing moves when it
+   comes; never a lone stretched tab. */
 .locker-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
 }
 @media (min-width: 600px) {
   .locker-tabs {
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
   }
 }
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's

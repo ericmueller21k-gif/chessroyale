@@ -4,7 +4,7 @@ import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sq
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { buyChampion, wearChampion } from "../src/champions.ts";
-import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
+import { applyOp, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { returnItem } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -15,6 +15,8 @@ import { memoryDb } from "./memory-db.ts";
 const T0 = Date.UTC(2026, 11, 21, 12, 0);
 const ROLL = ["ninja", "storm-wizard"];
 const price = championPrice();
+/** The color a draw at the very end gives. */
+const LAST = CHROMAS.at(-1)!.id;
 type Db = ReturnType<typeof memoryDb>["db"];
 
 async function player(coins: number) {
@@ -151,11 +153,11 @@ describe("wearing a champion", () => {
     const { sql, db, id, user } = await player(price * 2);
     await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
     await buyChampion(sql, id, tap(2), T0, { rng: () => 0.9999, roll: ROLL });
-    expect(rowsOf(db, id)).toEqual(["ninja:red", "storm-wizard:inferno"]);
-    await Promise.all([wearChampion(sql, id, { champion: "ninja", chroma: "red", colors: "secondary" }), wearChampion(sql, id, { champion: "storm-wizard", chroma: "inferno" })]);
+    expect(rowsOf(db, id)).toEqual(["ninja:red", `storm-wizard:${LAST}`]);
+    await Promise.all([wearChampion(sql, id, { champion: "ninja", chroma: "red", colors: "secondary" }), wearChampion(sql, id, { champion: "storm-wizard", chroma: LAST })]);
     expect([
       { champion: "ninja", chroma: "red", colors: "secondary" },
-      { champion: "storm-wizard", chroma: "inferno", colors: "primary" },
+      { champion: "storm-wizard", chroma: LAST, colors: "primary" },
     ]).toContainEqual((await shopState(sql, id)).champions!.on);
     const me = (await ledgerAccount(sql, id))!;
     await deleteAccount(sql, user, T0 + 5);
@@ -164,7 +166,7 @@ describe("wearing a champion", () => {
     // Closed in the ledger, each to zero.
     expect(db.prepare("SELECT asset_id, SUM(delta) AS n FROM ledger WHERE account = ? AND asset_kind = 'champion' GROUP BY asset_id ORDER BY asset_id").all(me.account)).toEqual([
       { asset_id: "ninja:red", n: 0 },
-      { asset_id: "storm-wizard:inferno", n: 0 },
+      { asset_id: `storm-wizard:${LAST}`, n: 0 },
     ]);
   });
 
@@ -173,6 +175,20 @@ describe("wearing a champion", () => {
     await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
     await wearChampion(sql, id, { champion: "ninja", chroma: "red", colors: "secondary" });
     expect((await accountDownload(sql, user, T0)) as unknown as Record<string, unknown>).toMatchObject({ champions: { champions: [{ champion: "ninja", chroma: "red" }], wearing: { champion: "ninja", chroma: "red", colors: "secondary" } } });
+  });
+
+  it("a copy never tradeable says so in the shop's state and the download, and is worn like any; a bought one isn't marked", async () => {
+    const { sql, id, user } = await player(price);
+    await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
+    const me = (await ledgerAccount(sql, id))!;
+    await applyOp(sql, me, { id: "test:free-champion", reason: "champion", now: T0 + 1, legs: [leg.champion(id, { champion: "storm-wizard", chroma: "opal", noTrade: true }, T0 + 1)] });
+    expect((await shopState(sql, id)).champions!.owned).toEqual([
+      { champion: "ninja", chroma: "red" },
+      { champion: "storm-wizard", chroma: "opal", noTrade: true },
+    ]);
+    expect(await wearChampion(sql, id, { champion: "storm-wizard", chroma: "opal" })).toMatchObject({ ok: true });
+    expect(((await accountDownload(sql, user, T0)) as unknown as { champions: { champions: { no_trade: number }[] } }).champions.champions.map((c) => c.no_trade)).toEqual([0, 1]);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
   });
 });
 

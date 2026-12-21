@@ -146,7 +146,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
     name: "champions",
     tables: ["champions", "champion_on"],
     export: async (sql, u) => ({
-      champions: await all(sql, "SELECT champion, chroma, got_at FROM champions WHERE user_id = ? ORDER BY got_at, champion, chroma", u.id),
+      champions: await all(sql, "SELECT champion, chroma, got_at, no_trade FROM champions WHERE user_id = ? ORDER BY got_at, champion, chroma", u.id),
       wearing: await sql.first("SELECT champion, chroma, colors FROM champion_on WHERE user_id = ?", u.id),
     }),
     // (The champions go with the ledger's store, below.)

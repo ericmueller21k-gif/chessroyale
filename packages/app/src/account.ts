@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -842,6 +842,41 @@ export const accountBoardColors = (): string | null => {
   if (!on) return null;
   return boardOfItem(on)?.id ?? crateBoardOf(state.profile?.locker?.items.find((i) => i.id === on)?.def)?.id ?? null;
 };
+/**
+ * The champion you wear in the God King's place (Dec 21; server champions.ts), or null: the God King. Your latest pick while it's saving
+ * (championWanted), saved as a board's is: one at a time, the latest last; one that fails puts back what the account has. (Tapped through
+ * champion-shop/wear.ts.)
+ */
+let championWanted: { by: string; on: ChampionWorn | null } | null = null;
+let championSaving: Promise<void> | null = null;
+// (By account: signed out, or in as another, the last one's pick is gone at once.)
+export const championWorn = (): ChampionWorn | null => (championWanted && championWanted.by === state.profile?.user.id ? championWanted.on : (state.profile?.shop?.champions?.on ?? null));
+export const championsOwned = (): ChampionCopy[] => state.profile?.shop?.champions?.owned ?? [];
+export function wearChampion(on: ChampionWorn | null): Promise<void> {
+  if (!state.profile) return Promise.resolve();
+  championWanted = { by: state.profile.user.id, on };
+  set({});
+  return (championSaving ??= saveChampion());
+}
+async function saveChampion(): Promise<void> {
+  try {
+    while (championWanted && championWanted.by === state.profile?.user.id) {
+      const want = championWanted;
+      const shop = await api<ShopState>("/api/shop/champion-on", { method: "POST", body: JSON.stringify(want.on ?? { champion: null }), keepalive: true });
+      if (championWanted !== want) continue;
+      championWanted = null;
+      if (state.profile?.user.id === want.by) set({ profile: { ...state.profile, shop } });
+    }
+  } catch (e) {
+    championWanted = null;
+    set({});
+    throw e;
+  } finally {
+    championSaving = null;
+    // (Signed out or in as another meanwhile: the last one's pick is let go.)
+    if (championWanted?.by !== state.profile?.user.id) championWanted = null;
+  }
+}
 /** The tier of your best rank ever in ranked 1 v 1 ("Sublime"; your profile's peak), or null: never ranked. */
 export const peakTierOf = (): string | null => {
   const peak = state.profile?.ranked1v1?.peak;
@@ -1085,13 +1120,13 @@ const asked = new Map<string, string>();
  * have bought it) throws with `lost` and reads your coins again; its line is KEY_LOST_LINE, in place of the browser's or a bare error's
  * words, except the gate's and the resting shop's own (the review's N1).
  */
-async function buyInShop<T extends { shop: ShopState; locker: Locker }>(what: string, path: string, body: object): Promise<T> {
+async function buyInShop<T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> {
   const request = asked.get(what) ?? newRequestId();
   asked.set(what, request);
   try {
     const r = await postOnce<T>(path, body, request);
     asked.delete(what);
-    if (state.profile) set({ profile: { ...state.profile, shop: r.shop, locker: r.locker } });
+    if (state.profile) set({ profile: { ...state.profile, shop: r.shop, ...(r.locker ? { locker: r.locker } : {}) } });
     return r;
   } catch (e) {
     const status = (e as { status?: number }).status;
@@ -1126,6 +1161,13 @@ export interface CratesBought {
 export async function buyShopCrate(offer: string): Promise<CratesBought> {
   const r = await buyInShop<{ shop: ShopState; locker: Locker; bought: CratesBought }>(offer, "/api/shop/crate", { offer });
   return { crates: Array.isArray(r.bought?.crates) ? r.bought.crates : [], keys: typeof r.bought?.keys === "number" ? r.bought.keys : 0 };
+}
+/**
+ * Buys a random champion in a random color (Dec 21; server champions.ts buyChampion), as buyInShop says. Answers what the server rolled;
+ * a retry answers the first buy's. `roll`: a test's own champions, which only a test server takes. (Tapped through champion-shop/wear.ts.)
+ */
+export async function buyRandomChampion(roll?: readonly string[]): Promise<ChampionCopy> {
+  return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", roll ? { roll } : {})).bought;
 }
 /** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */
 export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again.";

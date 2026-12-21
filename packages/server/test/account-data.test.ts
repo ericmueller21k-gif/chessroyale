@@ -166,7 +166,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   boss_token_drops: "id user_id boss at battle",
   boss_tokens: "user_id boss n",
   champion_on: "user_id champion chroma colors",
-  champions: "user_id champion chroma got_at",
+  champions: "user_id champion chroma got_at no_trade",
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
   claus_crate_holds: "user_id match_id held_at why status decided_at decided_by",
