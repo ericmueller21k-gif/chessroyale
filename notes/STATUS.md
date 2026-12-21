@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:15Z Dec 22
+- **#1612 (host-recheck) is NOT to merge at 23cc776d.** Its author found a cheat: honest quick numbers, then a lie in the re-check, which nothing compares or replays.
+  Decided: a lone device never re-checks itself; a pair's re-check is replayed under the audits' own rule; one that can't be replayed never moves a score. One push after
+  the review (session_01JuCWRt28C4U4v62QQiZAuN). Its e2e run on 23cc776d is canceled.
+
 ## 00:12Z Dec 22
 - **#1606 at 225ca20e:** names now under the feet, `SHOP.champions.price`, twelve colors fit the odds. All sheets checked; merge on green, after #1604 and #1607.
 - Small fix for later: every shop window on a computer leaves the live panel's "Turn on chat" button bright above the dimming (the shop's windows open inside the
