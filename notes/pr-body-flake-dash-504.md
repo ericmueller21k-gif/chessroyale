@@ -25,3 +25,7 @@ On a busy phone, the first smack's click of a moment shown late is now heard (a 
 - Dash's clock tests at normal CPU, 20× each (phone): 60/60 passed. Unit tests sprite-cues and boss-character, and typecheck: green.
 
 Lane: targeted (BossCharacter.tsx logic; no stored data or protocol).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRvwn5hzPiJrnQRTBZx
