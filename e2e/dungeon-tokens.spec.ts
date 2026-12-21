@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { WALL_BROKE, wallLine, wallTakenLine, tokenBosses } from "@chessroyale/core";
 import { localSql, pageAccountId, settled, test } from "./helpers.ts";
 
 /**
@@ -482,7 +483,7 @@ test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight i
   await expect(page.getByTestId("dt-line")).toContainText("Cocoa and Nutmeg won this time");
 });
 
-test("the Abominable Snowman's wall: he goes wild behind it, its card says what it takes, and broken, his refereed match starts", async ({ page }) => {
+test("the Abominable Snowman's wall: he goes wild behind it, its card says what it costs, and broken (5 tokens at random), his refereed match starts", async ({ page }) => {
   test.setTimeout(180_000);
   type S = { stage: string; you: { c: number; r: number }; fight: { minion: string } | null; lives: number; wallShown: boolean; wild: boolean; wallDown: boolean };
   const st = () => page.evaluate(() => (window as any).__dungeonTokens() as S);
@@ -511,13 +512,14 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   const card = page.getByTestId("dt-wall");
   const breakIt = page.getByTestId("dt-wall-break");
 
-  // No tokens: its card says what it takes, its button greyed, and he goes wild behind it while you stand there.
+  // No tokens: its card says what it costs and that you have none, its button greyed, and he goes wild behind it while you stand there.
   let root = await open({ c: 8, r: 21 });
   expect(await st()).toMatchObject({ wallShown: true, wild: false, wallDown: false });
   await step(root, { c: 7, r: 21 });
   await expect(card).toBeVisible({ timeout: 10_000 });
   await expect(card).toContainText("A wall of ice");
-  await expect(card).toContainText(/Breaking this wall takes one token from each of the \d+ bosses\. You still need tokens from \d+ of them\./);
+  await expect(card).toContainText("Breaking it costs 5 boss tokens. You have 0.");
+  expect(wallLine(0)).toBe("Breaking it costs 5 boss tokens. You have 0.");
   await expect(breakIt).toBeDisabled();
   await expect.poll(async () => (await st()).wild).toBe(true);
   // (Nobody stopped you: his sight doesn't pass the wall.)
@@ -526,24 +528,30 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId("dt-line")).toHaveText("The Abominable Snowman is behind this wall of ice.");
 
-  // One token of each boss on the account (as a boss raid drops them), then back to the wall.
+  // Seven boss tokens on the account (as boss raids drop them: three of one boss, two of another, one each of two more), then back.
   const user = await pageAccountId(page);
-  const cost = ((await (await page.request.get("/api/dungeon/snowman")).json()) as { cost: string[] }).cost;
-  expect(cost.length).toBeGreaterThan(10);
-  await localSql(page, `INSERT INTO boss_tokens (user_id, boss, n) VALUES ${cost.map((b) => `('${user}', '${b}', 1)`).join(", ")} ON CONFLICT (user_id, boss) DO UPDATE SET n = 1`);
+  const [a, b, c, d] = tokenBosses().map((x) => x.id);
+  const given: Record<string, number> = { [a!]: 3, [b!]: 2, [c!]: 1, [d!]: 1 };
+  await localSql(page, `INSERT INTO boss_tokens (user_id, boss, n) VALUES ${Object.entries(given).map(([id, n]) => `('${user}', '${id}', ${n})`).join(", ")} ON CONFLICT (user_id, boss) DO UPDATE SET n = excluded.n`);
   root = await open({ c: 8, r: 21 });
   await step(root, { c: 7, r: 21 });
-  await expect(card).toContainText("You have one from each, so you can break it now.");
+  await expect(card).toContainText("Breaking it costs 5 boss tokens. You have 7.");
   await expect(breakIt).toBeEnabled();
 
-  // Broken: the tokens spent on the server, the wall gone, and he sees you, walks up and his refereed match starts in its own lobby.
+  // Broken: 5 of the 7 spent on the server at random, the pop-up naming them, the wall gone, and he sees you, walks up and his refereed
+  // match starts in its own lobby.
+  const broke = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/snowman/wall") && r.request().method() === "POST", { timeout: 30_000 });
   const asked = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/snowman") && r.request().method() === "POST", { timeout: 60_000 });
   await breakIt.click();
-  await expect(page.getByTestId("dt-pop")).toHaveText("You broke the wall of ice!");
+  const taken = ((await (await broke).json()) as { taken: string[] }).taken;
+  expect(taken).toHaveLength(5);
+  await expect(page.getByTestId("dt-pop")).toHaveText(`${WALL_BROKE} ${wallTakenLine(taken)}`);
   await expect.poll(async () => (await st()).wallDown).toBe(true);
   expect((await st()).wallShown).toBe(false);
-  const left = await localSql<{ n: number }>(page, `SELECT SUM(n) AS n FROM boss_tokens WHERE user_id = ?`, user);
-  expect(left[0]!.n).toBe(0);
+  const left = await localSql<{ boss: string; n: number }>(page, `SELECT boss, n FROM boss_tokens WHERE user_id = ?`, user);
+  const spent = Object.fromEntries(Object.entries(given).map(([id, n]) => [id, n - (left.find((r) => r.boss === id)?.n ?? 0)]));
+  expect(Object.values(spent).reduce((x, y) => x + y, 0)).toBe(5);
+  for (const id of Object.keys(given)) expect(spent[id], id).toBe(taken.filter((t) => t === id).length);
   const seat = (await (await asked).json()) as { lobby?: string; seat?: number };
   expect(seat.lobby).toMatch(/^[A-Z0-9]+$/);
   await expect(page).toHaveURL(new RegExp(`/lobby/${seat.lobby}`), { timeout: 20_000 });

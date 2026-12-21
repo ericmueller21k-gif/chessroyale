@@ -499,9 +499,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
       return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits);
     }
-    // The Abominable Snowman's side quest (Dec 21; snowman-quest.ts): GET → his wall, what it takes and the tokens held, and where the
-    // golden present is; POST → his refereed match as Santa's (a one-seat lobby only this account can sit in), once his wall is broken;
-    // POST /wall → his wall broken with one token of each boss, once. His match rests with boss battles or with him; the wall needs an
+    // The Abominable Snowman's side quest (Dec 21; snowman-quest.ts): GET → his wall, what it costs and the boss tokens held, and where
+    // the golden present is; POST → his refereed match as Santa's (a one-seat lobby only this account can sit in), once his wall is broken;
+    // POST /wall → his wall broken with 5 boss tokens picked at random, once. His match rests with boss battles or with him; the wall needs an
     // account alone.
     if (url.pathname === "/api/dungeon/snowman/wall" && request.method === "POST") {
       const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;

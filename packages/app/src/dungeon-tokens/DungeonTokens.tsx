@@ -8,7 +8,7 @@
  * Admins reach it at /dungeon-tokens (`DungeonTokensScreen`, App.tsx) until the dungeon opens.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { DUNGEON_TOKENS, WALL_BROKE, WALL_NOTE, WALL_TITLE } from "@chessroyale/core";
+import { DUNGEON_TOKENS, SNOWMAN_WALL, WALL_BROKE, WALL_NOTE, WALL_TITLE, wallTakenLine } from "@chessroyale/core";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
@@ -71,15 +71,15 @@ export interface TokenMazeProps {
 
 /**
  * The wall of ice for the account (the host's: App.tsx, from GET /api/dungeon/snowman). `broken`: the server's word (null: not known yet;
- * it stands meanwhile). `say`: its card's words (what breaking it takes, and what you still need); `can`: you may break it now.
- * `onBreak`: breaks it on the server, answering null once it's broken, else the line saying why not. `present`: the golden present's
- * card's words behind him.
+ * it stands meanwhile). `say`: its card's words (what breaking it costs, and how many boss tokens you have); `can`: you may break it now.
+ * `onBreak`: breaks it on the server, answering the tokens it took once it's broken (their bosses' ids), else the line saying why not.
+ * `present`: the golden present's card's words behind him.
  */
 export interface MazeWall {
   broken: boolean | null;
   say: string;
   can: boolean;
-  onBreak: () => Promise<string | null>;
+  onBreak: () => Promise<{ taken: string[] } | string>;
   /** The golden present's card's words behind him (where its prize is for the account). */
   present: string;
   /** Ask the server again (the wall's card opening: what you hold may have changed since the maze opened). */
@@ -209,10 +209,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
    * `DUNGEON_TOKENS.popMs` (Eric, Dec 20). `n` keys it, so the same words twice pop twice. The line under the title meanwhile shows its
    * standing words (docs/decisions/2026-12-20-maze-popup.md).
    */
-  const [pop, setPop] = useState<{ text: string; n: number } | null>(null);
-  const popUp = (text: string) => {
+  const [pop, setPop] = useState<{ text: string; n: number; ms?: number } | null>(null);
+  const popUp = (text: string, ms?: number) => {
     setNote(null);
-    setPop((p) => ({ text, n: (p?.n ?? 0) + 1 }));
+    setPop((p) => ({ text, n: (p?.n ?? 0) + 1, ...(ms ? { ms } : {}) }));
   };
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -296,7 +296,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
 
   /**
    * The wall of ice (`MazeData.wall`; Eric, Dec 19). The run follows the server's word for the account as the host learns it. Breaking it
-   * is the host's (`wall.onBreak`: the server spends one token of each boss); once it's down its guard sees you where you stand, walks up
+   * is the host's (`wall.onBreak`: the server spends 5 boss tokens picked at random); once it's down its guard sees you where you stand, walks up
    * and his fight starts, as when he stops a move (state.ts `breakWall`). One break at a time.
    */
   const wallRef = useRef(wall);
@@ -312,16 +312,17 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     if (!w || breaking || stageRef.current !== "wall") return;
     setBreaking(true);
     void w.onBreak().then(
-      (say) => {
+      (got) => {
         setBreaking(false);
         if (stageRef.current !== "wall") return;
-        if (say) {
+        if (typeof got === "string") {
           setStage("idle");
-          return setNote(say);
+          return setNote(got);
         }
         const r = breakWall(runRef.current, P);
         setRun(r);
-        popUp(WALL_BROKE);
+        // (Which tokens it took, said as it breaks (Eric, Dec 21), shown a little longer than a usual pop-up so the names can be read.)
+        popUp(`${WALL_BROKE} ${wallTakenLine(got.taken)}`.trim(), SNOWMAN_WALL.brokePopMs);
         const m = r.fight ? P.minions.find((x) => x.id === r.fight!.minion) : undefined;
         if (!m) return setStage("idle");
         anim.current = { kind: "spot", minion: m, group: groupOf(P, m), t0: performance.now() };
@@ -944,7 +945,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
         </span>
       </div>
       {pop && (
-        <p key={pop.n} class="dt-pop" role="status" data-testid="dt-pop" style={{ animationDuration: `${DUNGEON_TOKENS.popMs}ms` }} onAnimationEnd={() => setPop(null)}>
+        <p key={pop.n} class="dt-pop" role="status" data-testid="dt-pop" style={{ animationDuration: `${pop.ms ?? DUNGEON_TOKENS.popMs}ms` }} onAnimationEnd={() => setPop(null)}>
           {pop.text}
         </p>
       )}

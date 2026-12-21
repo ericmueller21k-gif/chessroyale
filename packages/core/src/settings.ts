@@ -1567,10 +1567,18 @@ export function snowmanMatchSettings(): Partial<Settings> {
 }
 
 /**
+ * The Abominable Snowman's wall of ice (Eric, Dec 21: "Make the cost to fight him actually 5 random boss tokens";
+ * docs/decisions/2026-12-21-snowman-wall.md): breaking it takes `tokens` boss tokens, picked at random by the server from every boss token
+ * the account holds (core snowman-quest.ts pickWallTokens), once and for good. `brokePopMs`: how long the pop-up that says which tokens it
+ * took shows as it breaks (longer than the maze's usual pop-up, DUNGEON_TOKENS.popMs, so its names can be read).
+ */
+export const SNOWMAN_WALL = { tokens: 5, brokePopMs: 4500 } as const;
+
+/**
  * The golden present behind the Abominable Snowman (Eric, Dec 17 to 18: "the present holds a random boss crate, one per account per
  * dungeon, ever"; Dec 19: "it'll be worth it if you beat him"; docs/decisions/2026-12-21-snowman-prize.md): a refereed, clean win against
- * him grants one boss crate of every live boss (core snowman-quest.ts wallBosses: the same bosses whose token his wall took), unopened
- * in your inventory, once per account ever. A flagged win holds it for a person, as Santa's Claus Crate is held.
+ * him grants one boss crate of every live boss (core pickableBossCrates), unopened in your inventory, once per account ever. A flagged
+ * win holds it for a person, as Santa's Claus Crate is held.
  */
 export const SNOWMAN_PRIZE = { cratesPerBoss: 1 } as const;
 

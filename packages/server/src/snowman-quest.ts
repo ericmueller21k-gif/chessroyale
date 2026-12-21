@@ -1,6 +1,7 @@
-import { SNOWMAN_MATCH, SNOWMAN_PRIZE, WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, pickableBossCrates, snowmanMatchSettings, wallBosses, wallMissing } from "@chessroyale/core";
+import { SNOWMAN_MATCH, SNOWMAN_PRIZE, WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, pickWallTokens, pickableBossCrates, snowmanMatchSettings, wallCost, wallHave } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, opKeys } from "./ledger.ts";
+import { serverRandom } from "./boss-tokens.ts";
 import { prizeOf, settleWin, startRefereedMatch, type PrizeKind, type RefereedMatch, type SantaFair, type SantaLimits, type SantaLobbyMaker } from "./santa-match.ts";
 
 /**
@@ -8,9 +9,10 @@ import { prizeOf, settleWin, startRefereedMatch, type PrizeKind, type RefereedMa
  * takes one of each boss token ... So it'll actually cost you something to have to unlock him, but it'll be worth it if you beat him";
  * docs/areas/snowman-quest.md). Three parts, each the account's, each the server's word alone:
  *
- * - **His wall of ice** (breakSnowmanWall, POST /api/dungeon/snowman/wall): one token of each live boss (core wallBosses) spent in one
- *   ledger op, keyed by the account alone, so it's spent once ever and the op itself is the wall's state (snowmanWallBroken). The op's
- *   guard checks every token is there as its first leg goes in, in the same transaction as the spends: two taps, two devices or a buy
+ * - **His wall of ice** (breakSnowmanWall, POST /api/dungeon/snowman/wall): SNOWMAN_WALL.tokens of the account's boss tokens, picked at
+ *   random here (core pickWallTokens; Eric, Dec 21: "5 random boss tokens"), spent in one ledger op keyed by the account alone, so it's
+ *   spent once ever and the op itself is the wall's state (snowmanWallBroken) and says which tokens it took (wallTaken). The op's guard
+ *   checks every picked token is there as its first leg goes in, in the same transaction as the spends: two taps, two devices or a buy
  *   beside it spend at most once, and a refused one spends nothing.
  * - **His refereed match** (startSnowmanMatch, POST /api/dungeon/snowman): Santa's match's route (santa-match.ts startRefereedMatch,
  *   its two limits in `snowman_matches`) with his settings (core SNOWMAN_MATCH: Maia 1800, 3 minutes and 2 seconds a move), refused
@@ -39,35 +41,69 @@ async function tokensHeld(sql: Sql, userId: string): Promise<Record<string, numb
   return Object.fromEntries(rows.map((r) => [r.boss, r.n]));
 }
 
-/**
- * Breaks the account's wall: one token of each of the wall's bosses, in one ledger op, once ever. "broken": this call broke it;
- * "had": it was broken already (a retry, or another device first: nothing spent now); "short": a token is missing (`missing`: whose;
- * nothing spent); "gone": no such account.
- */
-export async function breakSnowmanWall(sql: Sql, userId: string, now: number): Promise<{ wall: "broken" | "had" } | { wall: "short"; missing: string[] } | { wall: "gone" }> {
-  const me = await ledgerAccount(sql, userId);
-  if (!me) return { wall: "gone" };
-  const bosses = wallBosses().map((b) => b.id);
-  const op = keyFor(opKeys.snowmanWall, me);
-  const done = await applyOp(sql, me, {
-    id: op,
-    reason: "snowman wall",
-    now,
-    when: cond(bosses.map(() => "EXISTS (SELECT 1 FROM boss_tokens WHERE user_id = ? AND boss = ? AND n >= 1)").join(" AND "), ...bosses.flatMap((b) => [userId, b])),
-    legs: bosses.map((b) => leg.tokens(userId, b, -1, "snowman-wall")),
-  });
-  if (done === "applied") return { wall: "broken" };
-  if (done === "replay") return { wall: "had" };
-  return { wall: "short", missing: wallMissing(await tokensHeld(sql, userId)) };
+/** The tokens breaking the account's wall took (one boss id per token, in the roster's order, as picked), or null: not broken. */
+export async function wallTaken(sql: Sql, userId: string): Promise<string[] | null> {
+  const prefix = keyFor(opKeys.snowmanWall, { user: userId, account: "" });
+  const rows = await sql.all<{ asset_id: string; delta: number }>(
+    "SELECT l.asset_id, l.delta FROM ledger_accounts a JOIN ledger l ON l.op_id = ? || a.account WHERE a.user_id = ? ORDER BY l.leg",
+    prefix,
+    userId,
+  );
+  return rows.length ? rows.flatMap((r) => Array.from({ length: Math.max(0, -r.delta) }, () => r.asset_id)) : null;
 }
 
-/** POST /api/dungeon/snowman/wall: breaks the account's wall, answering { wall: "broken" }, or why not. An account is needed (401). */
-export async function breakWallResponse(sql: Sql | null, userId: string | undefined, now = Date.now()): Promise<Response> {
+/** How many times a break picks again when the tokens it picked went (spent beside it) between its look and its spend. */
+const WALL_TRIES = 3;
+
+/**
+ * Breaks the account's wall: SNOWMAN_WALL.tokens of its boss tokens, picked at random (`random`, the server's), in one ledger op, once
+ * ever: one leg per boss picked, its count spent. "broken": this call broke it; "had": it was broken already (a retry, or another device
+ * first: nothing spent now). Either way `taken` is what the break took. "short": fewer tokens than it costs (`have`: how many; nothing
+ * spent); "gone": no such account.
+ */
+export async function breakSnowmanWall(
+  sql: Sql,
+  userId: string,
+  now: number,
+  random: () => number = serverRandom,
+): Promise<{ wall: "broken" | "had"; taken: string[] } | { wall: "short"; have: number } | { wall: "gone" }> {
+  const me = await ledgerAccount(sql, userId);
+  if (!me) return { wall: "gone" };
+  const op = keyFor(opKeys.snowmanWall, me);
+  for (let i = 0; i < WALL_TRIES; i++) {
+    const held = await tokensHeld(sql, userId);
+    const taken = pickWallTokens(held, random);
+    if (!taken) {
+      // (Broken already, by another device or a tap before: what it took then. Else short, by the count held now.)
+      const had = await wallTaken(sql, userId);
+      return had ? { wall: "had", taken: had } : { wall: "short", have: wallHave(held) };
+    }
+    const counts = [...taken.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>())];
+    const done = await applyOp(sql, me, {
+      id: op,
+      reason: "snowman wall",
+      now,
+      when: cond(counts.map(() => "EXISTS (SELECT 1 FROM boss_tokens WHERE user_id = ? AND boss = ? AND n >= ?)").join(" AND "), ...counts.flatMap(([b, n]) => [userId, b, n])),
+      legs: counts.map(([b, n]) => leg.tokens(userId, b, -n, "snowman-wall")),
+    });
+    if (done === "applied") return { wall: "broken", taken };
+    if (done === "replay") return { wall: "had", taken: (await wallTaken(sql, userId)) ?? [] };
+    // (Refused: a token it picked went between the look and the spend. It looks again and picks from what's there now.)
+  }
+  // (Its tokens kept going as it spent them: nothing spent; the route says try again.)
+  throw new Error("snowman wall: the tokens it picked kept going");
+}
+
+/**
+ * POST /api/dungeon/snowman/wall: breaks the account's wall, answering { wall: "broken", taken } (taken: the tokens it took), or why not:
+ * 409 with `have` (how many boss tokens the account holds) when they're fewer than it costs. An account is needed (401).
+ */
+export async function breakWallResponse(sql: Sql | null, userId: string | undefined, now = Date.now(), random?: () => number): Promise<Response> {
   if (!sql || !userId) return json({ message: WALL_SIGN_IN }, 401);
-  const r = await breakSnowmanWall(sql, userId, now).catch(() => null);
+  const r = await breakSnowmanWall(sql, userId, now, random).catch(() => null);
   if (!r || r.wall === "gone") return json({ message: WALL_NOT_BROKEN }, r ? 401 : 500);
-  if (r.wall === "short") return json({ message: WALL_SHORT, missing: r.missing }, 409);
-  return json({ wall: "broken" });
+  if (r.wall === "short") return json({ message: WALL_SHORT, have: r.have, cost: wallCost() }, 409);
+  return json({ wall: "broken", taken: r.taken });
 }
 
 // ---------------- The golden present behind him ----------------
@@ -130,14 +166,13 @@ export async function startSnowmanMatch(userId: string | undefined, make: SantaL
 }
 
 /**
- * GET /api/dungeon/snowman: the account's quest for the maze: its wall ("broken" or "standing"), what the wall takes (`cost`: the live
- * bosses' ids) and the tokens held of them (`held`), and where the golden present is (`prize`). With no account: a standing wall and
- * nothing held.
+ * GET /api/dungeon/snowman: the account's quest for the maze: its wall ("broken" or "standing"), what the wall costs (`cost`: how many boss
+ * tokens) and how many the account has (`have`), the tokens breaking it took once it's broken (`taken`), and where the golden present is
+ * (`prize`). With no account: a standing wall and none held.
  */
 export async function snowmanQuestResponse(sql: Sql | null, userId: string | undefined): Promise<Response> {
-  const cost = wallBosses().map((b) => b.id);
-  if (!sql || !userId) return json({ wall: "standing", cost, held: {}, prize: "open", signedIn: false });
-  const [broken, held, prize] = await Promise.all([snowmanWallBroken(sql, userId), tokensHeld(sql, userId), prizeOf(GOLDEN_PRESENT, sql, userId)]);
-  const mine = Object.fromEntries(cost.filter((id) => held[id]).map((id) => [id, held[id]!]));
-  return json({ wall: broken ? "broken" : "standing", cost, held: mine, prize, signedIn: true });
+  const cost = wallCost();
+  if (!sql || !userId) return json({ wall: "standing", cost, have: 0, prize: "open", signedIn: false });
+  const [taken, held, prize] = await Promise.all([wallTaken(sql, userId), tokensHeld(sql, userId), prizeOf(GOLDEN_PRESENT, sql, userId)]);
+  return json({ wall: taken ? "broken" : "standing", cost, have: wallHave(held), ...(taken ? { taken } : {}), prize, signedIn: true });
 }

@@ -627,12 +627,12 @@ export function App() {
     void snowmanQuestNow().then((q) => alive && q && setSnowQuest(q));
     return () => void (alive = false);
   }, [showingMaze]);
-  const breakSnowWall = async (): Promise<string | null> => {
-    const say = await breakWallNow();
-    // (Broken: the maze knows at once. Refused: the quest is asked again, so its card says what's missing now.)
-    if (!say) setSnowQuest((q) => q && { ...q, wall: "broken" });
+  const breakSnowWall = async (): Promise<{ taken: string[] } | string> => {
+    const r = await breakWallNow();
+    // (Broken: the maze knows at once, and what it took. Refused: the quest is asked again, so its card says how many you have now.)
+    if (typeof r !== "string") setSnowQuest((q) => q && { ...q, wall: "broken", taken: r.taken });
     else askSnowQuest();
-    return say;
+    return r;
   };
   /**
    * Back into the token maze from a fight with its result (a draw or a leave counts as a loss). `none`: nothing is won or lost (Santa's

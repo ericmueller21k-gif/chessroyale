@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, FAIRPLAY, SNOWMAN_MATCH, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickableBossCrates, snowmanMatchSettings, wallBosses, type BossDef, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY, SNOWMAN_MATCH, SNOWMAN_WALL, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickWallTokens, pickableBossCrates, snowmanMatchSettings, tokenBosses, wallHave, wallLine, wallTakenLine, type BossDef, type Settings } from "@chessroyale/core";
 import { legalMoves, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
@@ -11,7 +11,7 @@ import { caseOf, type FairRecord } from "../src/fairplay.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import { lockerState } from "../src/locker.ts";
 import { holdOf, prizeOf, refereedParty, releaseHold, voidHold, type SantaLimits } from "../src/santa-match.ts";
-import { GOLDEN_PRESENT, SNOWMAN, SNOWMAN_WALL_FIRST, breakSnowmanWall, breakWallResponse, grantGoldenPresent, settleSnowmanWin, snowmanQuestResponse, snowmanWallBroken, startSnowmanMatch } from "../src/snowman-quest.ts";
+import { GOLDEN_PRESENT, SNOWMAN, SNOWMAN_WALL_FIRST, breakSnowmanWall, breakWallResponse, grantGoldenPresent, settleSnowmanWin, snowmanQuestResponse, snowmanWallBroken, startSnowmanMatch, wallTaken } from "../src/snowman-quest.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it. As santa-match.test.ts.)
@@ -43,72 +43,143 @@ const presentCrates = async (sql: Sql, id: string) => (await lockerState(sql, id
 const clean: FairRecord = { summary: { score: 0, counted: 30, perf: 1500 } as FairRecord["summary"], verdict: { level: "none", reasons: [] } as FairRecord["verdict"], acted: "none" };
 const flagged: FairRecord = { ...clean, summary: { ...clean.summary, score: FAIRPLAY.levels.watch } };
 
-describe("his wall: one token of each live boss, spent once", () => {
-  it("costs one token of every live boss, the same list the inventory shows players", () => {
-    const ids = wallBosses().map((b) => b.id);
-    expect(ids.length).toBeGreaterThan(10);
-    expect(ids).not.toContain("abominable-snowman");
-    expect(ids).not.toContain("santa");
-    expect(ids).not.toContain("recluse");
+/** The bosses whose tokens the tests hand out: the inventory's own list (core tokenBosses), the first `n` of it. */
+const bosses = (n?: number): BossDef[] => tokenBosses().slice(0, n);
+/** Enough tokens to break the wall: one each of the first five bosses. */
+const five = () => bosses(SNOWMAN_WALL.tokens);
+
+describe("his wall: 5 boss tokens picked at random, spent once", () => {
+  it("costs 5 tokens, a setting, and the card says so with how many you have", () => {
+    expect(SNOWMAN_WALL.tokens).toBe(5);
+    expect(wallLine(0)).toBe("Breaking it costs 5 boss tokens. You have 0.");
+    expect(wallLine(12)).toBe("Breaking it costs 5 boss tokens. You have 12.");
+    expect(WALL_SHORT).toBe("You need 5 boss tokens to break this wall.");
   });
 
-  it("refuses with a token missing, spending nothing, and names the bosses missing", async () => {
+  it("picks 5 of the tokens held, each token once, at random, in the roster's order; fewer than 5 is no pick", () => {
+    const [a, b, c] = bosses(3).map((x) => x.id);
+    const held = { [a!]: 3, [b!]: 1, [c!]: 2 };
+    expect(wallHave(held)).toBe(6);
+    // (A token of no boss in the inventory's list never counts.)
+    expect(wallHave({ ...held, "not-a-boss": 4 })).toBe(6);
+    expect(pickWallTokens({ [a!]: 4 }, mulberry32(1))).toBeNull();
+    const order = new Map(tokenBosses().map((x, i) => [x.id, i]));
+    const seen = new Set<string>();
+    const rand = mulberry32(7);
+    for (let i = 0; i < 200; i++) {
+      const p = pickWallTokens(held, rand)!;
+      expect(p).toHaveLength(5);
+      // (Never more of a boss than held, and in the roster's order.)
+      for (const id of [a!, b!, c!]) expect(p.filter((x) => x === id).length).toBeLessThanOrEqual(held[id]!);
+      expect([...p].sort((x, y) => order.get(x)! - order.get(y)!)).toEqual(p);
+      seen.add(p.join(","));
+    }
+    // (Random: each of the three ways to leave one token behind (one of a's, b's or c's) comes up, as a uniform pick of 5 of 6 does.)
+    expect(seen.size).toBe(3);
+    // (Exactly 5 held: all of them.)
+    expect(pickWallTokens({ [a!]: 2, [b!]: 3 }, mulberry32(3))).toEqual([a, a, b, b, b]);
+  });
+
+  it("says which tokens it took", () => {
+    const [a, b, c, d, e] = bosses(5).map((x) => x.id);
+    const name = (id: string) => tokenBosses().find((x) => x.id === id)!;
+    expect(wallTakenLine([a!, b!, c!, d!, e!])).toMatch(/^It took one token each from [^,]+, [^,]+, [^,]+, [^,]+ and [^,]+\.$/);
+    expect(wallTakenLine([a!, a!, a!, a!, a!])).toMatch(/^It took 5 of your .+ tokens\.$/);
+    expect(wallTakenLine([a!, a!, b!, c!, d!])).toMatch(/^It took 2 tokens from .+ and one each from .+, .+ and .+\.$/);
+    expect(wallTakenLine([a!, a!, a!, b!, b!])).toMatch(/^It took 3 tokens from .+ and 2 from .+\.$/);
+    expect(wallTakenLine([a!, a!, a!, a!, b!])).toMatch(/^It took 4 tokens from .+ and one from .+\.$/);
+    expect(name(a!)).toBeTruthy();
+  });
+
+  it("refuses under 5, spending nothing, and says how many you have", async () => {
     const { sql, user } = await world();
-    expect(await breakSnowmanWall(sql, user.id, T0)).toEqual({ wall: "short", missing: wallBosses().map((b) => b.id) });
-    const all = wallBosses();
-    await give(sql, user.id, all.slice(1), 2);
+    expect(await breakSnowmanWall(sql, user.id, T0)).toEqual({ wall: "short", have: 0 });
+    await give(sql, user.id, bosses(2), 2);
     const before = await tokens(sql, user.id);
-    expect(await breakSnowmanWall(sql, user.id, T0)).toEqual({ wall: "short", missing: [all[0]!.id] });
+    expect(await breakSnowmanWall(sql, user.id, T0)).toEqual({ wall: "short", have: 4 });
     expect(await tokens(sql, user.id)).toEqual(before);
     expect(await snowmanWallBroken(sql, user.id)).toBe(false);
+    expect(await wallTaken(sql, user.id)).toBeNull();
     expect(await ledgerMismatches(sql, user.id)).toEqual([]);
   });
 
-  it("with every token, breaks it: exactly one of each spent, the ledger agreeing, and broken for good", async () => {
+  it("with 5 or more, spends exactly 5 of them at random, the ledger agreeing, broken for good; a replay spends nothing", async () => {
     const { sql, user } = await world();
-    const all = wallBosses();
-    await give(sql, user.id, all, 2);
-    // (Tokens of a boss not on the wall are never touched: an admin's grant of Santa's isn't possible, so one of a live boss counts here.)
-    expect(await breakSnowmanWall(sql, user.id, T0)).toEqual({ wall: "broken" });
-    expect(await tokens(sql, user.id)).toEqual(Object.fromEntries(all.map((b) => [b.id, 1])));
+    await give(sql, user.id, bosses(4), 3);
+    const before = await tokens(sql, user.id);
+    const r = await breakSnowmanWall(sql, user.id, T0, mulberry32(11));
+    expect(r.wall).toBe("broken");
+    const taken = (r as { taken: string[] }).taken;
+    expect(taken).toHaveLength(5);
+    const after = await tokens(sql, user.id);
+    for (const id of Object.keys(before)) expect(before[id]! - after[id]!, id).toBe(taken.filter((t) => t === id).length);
     expect(await snowmanWallBroken(sql, user.id)).toBe(true);
+    expect(await wallTaken(sql, user.id)).toEqual(taken);
     expect(await ledgerMismatches(sql, user.id)).toEqual([]);
-    // Again (a retry, another device): nothing more is spent.
-    expect(await breakSnowmanWall(sql, user.id, T0 + 1)).toEqual({ wall: "had" });
-    expect(await tokens(sql, user.id)).toEqual(Object.fromEntries(all.map((b) => [b.id, 1])));
+    // Again (a retry, another device): nothing more is spent, and it says what the break took.
+    expect(await breakSnowmanWall(sql, user.id, T0 + 1, mulberry32(99))).toEqual({ wall: "had", taken });
+    expect(await tokens(sql, user.id)).toEqual(after);
+    // (And with fewer than 5 left by then: still what it took, never "short".)
+    await sql.run("UPDATE boss_tokens SET n = 0 WHERE user_id = ?", user.id);
+    expect(await breakSnowmanWall(sql, user.id, T0 + 2)).toEqual({ wall: "had", taken });
   });
 
   it("two taps at once spend once", async () => {
     const { sql, user } = await world();
-    await give(sql, user.id, wallBosses(), 1);
+    await give(sql, user.id, bosses(10), 1);
     const both = await Promise.all([breakSnowmanWall(sql, user.id, T0), breakSnowmanWall(sql, user.id, T0)]);
     expect(both.map((r) => r.wall).sort()).toEqual(["broken", "had"]);
-    expect(Object.values(await tokens(sql, user.id)).every((n) => n === 0)).toBe(true);
+    // (Both answer the one break's tokens.)
+    expect((both[0] as { taken: string[] }).taken).toEqual((both[1] as { taken: string[] }).taken);
+    expect(Object.values(await tokens(sql, user.id)).reduce((x, y) => x + y, 0)).toBe(5);
     expect(await ledgerMismatches(sql, user.id)).toEqual([]);
   });
 
-  it("its route: an account needed, the missing named, then broken", async () => {
+  it("a token spent beside it between its look and its spend: it picks again from what's there, never short of 5", async () => {
+    const { sql, user } = await world();
+    await give(sql, user.id, bosses(6), 1);
+    // (Its first pick, from the same random numbers: one of those tokens goes as the op goes in, as a buy beside it would, so its guard
+    // fails and nothing of that try is spent.)
+    const gone = pickWallTokens(await tokens(sql, user.id), mulberry32(5))![0]!;
+    const realBatch = sql.batch.bind(sql);
+    let tries = 0;
+    sql.batch = async (stmts) => {
+      if (++tries === 1) await sql.run("UPDATE boss_tokens SET n = 0 WHERE user_id = ? AND boss = ?", user.id, gone);
+      return realBatch(stmts);
+    };
+    const r = await breakSnowmanWall(sql, user.id, T0, mulberry32(5));
+    sql.batch = realBatch;
+    expect(tries).toBe(2);
+    expect(r.wall).toBe("broken");
+    expect((r as { taken: string[] }).taken).toHaveLength(5);
+    expect((r as { taken: string[] }).taken).not.toContain(gone);
+    // (No ledger check here: the token taken beside it was this test's own write, outside the ledger.)
+    expect(Object.values(await tokens(sql, user.id)).reduce((x, y) => x + y, 0)).toBe(0);
+  });
+
+  it("its route: an account needed, under 5 refused with how many you have, then broken with what it took", async () => {
     const { sql, user } = await world();
     expect((await breakWallResponse(sql, undefined, T0)).status).toBe(401);
     expect(await body(await breakWallResponse(null, user.id, T0))).toEqual({ message: WALL_SIGN_IN });
+    await give(sql, user.id, bosses(3), 1);
     const short = await breakWallResponse(sql, user.id, T0);
     expect(short.status).toBe(409);
-    expect(await body(short)).toMatchObject({ message: WALL_SHORT, missing: wallBosses().map((b) => b.id) });
-    await give(sql, user.id, wallBosses(), 1);
+    expect(await body(short)).toEqual({ message: WALL_SHORT, have: 3, cost: 5 });
+    await give(sql, user.id, bosses(3), 1);
     const ok = await breakWallResponse(sql, user.id, T0);
     expect(ok.status).toBe(200);
-    expect(await body(ok)).toEqual({ wall: "broken" });
+    const got = await body(ok);
+    expect(got.wall).toBe("broken");
+    expect(got.taken).toHaveLength(5);
   });
 
-  it("GET says the wall, what it takes, the tokens held of it, and where the golden present is", async () => {
+  it("GET says the wall, what it costs, how many you have, what it took once broken, and where the golden present is", async () => {
     const { sql, user } = await world();
-    const cost = wallBosses().map((b) => b.id);
-    expect(await body(await snowmanQuestResponse(null, undefined))).toEqual({ wall: "standing", cost, held: {}, prize: "open", signedIn: false });
-    await give(sql, user.id, wallBosses().slice(0, 2), 3);
-    expect(await body(await snowmanQuestResponse(sql, user.id))).toEqual({ wall: "standing", cost, held: { [cost[0]!]: 3, [cost[1]!]: 3 }, prize: "open", signedIn: true });
-    await give(sql, user.id, wallBosses(), 1);
-    await breakSnowmanWall(sql, user.id, T0);
-    expect(await body(await snowmanQuestResponse(sql, user.id))).toMatchObject({ wall: "broken", prize: "open" });
+    expect(await body(await snowmanQuestResponse(null, undefined))).toEqual({ wall: "standing", cost: 5, have: 0, prize: "open", signedIn: false });
+    await give(sql, user.id, bosses(2), 3);
+    expect(await body(await snowmanQuestResponse(sql, user.id))).toEqual({ wall: "standing", cost: 5, have: 6, prize: "open", signedIn: true });
+    const r = (await breakSnowmanWall(sql, user.id, T0)) as { taken: string[] };
+    expect(await body(await snowmanQuestResponse(sql, user.id))).toEqual({ wall: "broken", cost: 5, have: 1, taken: r.taken, prize: "open", signedIn: true });
   });
 });
 
@@ -128,7 +199,7 @@ describe("his refereed match: only past a broken wall, on his 3-minute clock", (
     expect(standing.status).toBe(403);
     expect(await body(standing)).toEqual({ message: SNOWMAN_WALL_FIRST, wall: "standing" });
     expect(made).toEqual([]);
-    await give(sql, user.id, wallBosses(), 1);
+    await give(sql, user.id, five(), 1);
     await breakSnowmanWall(sql, user.id, T0);
     const r = await startSnowmanMatch(user.id, make, limits, T0 + 10);
     expect(r.status).toBe(200);
@@ -200,7 +271,7 @@ describe("the golden present: a boss crate of every live boss, once, or a hold f
     await settleSnowmanWin(sql, { userId: user.id, matchId: "lobby:AAAAA:1", at: T0, fair: flagged });
     const data = (await accountDownload(sql, user, T0 + 20)) as { snowmanQuest: { goldenPresentHold: Record<string, unknown>; snowmanMatches: Record<string, unknown>[] } };
     expect(data.snowmanQuest.goldenPresentHold).toEqual({ match_id: "lobby:AAAAA:1", held_at: new Date(T0).toISOString(), status: "held", decided_at: null });
-    await give(sql, user.id, wallBosses(), 1);
+    await give(sql, user.id, five(), 1);
     await breakSnowmanWall(sql, user.id, T0 + 5);
     expect((await startSnowmanMatch(user.id, async () => true, { sql, live: async () => true }, T0 + 10)).status).toBe(200);
     const d2 = (await accountDownload(sql, user, T0 + 20)) as typeof data;
