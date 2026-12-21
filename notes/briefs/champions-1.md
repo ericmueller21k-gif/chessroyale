@@ -17,6 +17,16 @@ anything".** So, above all:
   King silently, never a blank dock or a thrown error.
 - The swap touches only what's drawn: no rules, timings, protocol, server, stored data or sizes change. Keep the diff as small as that allows.
 
+**Eric, Dec 21 (later): "Have a helper build a few new guys lets keep the timings the same but swap the sounds and animation. You can do
+the wizard first as is, then try to make one that's a ninja with those stick thingies, you can just come up with his animation and sound
+swaps, we can swap his text lines too since it should be super easy just keep the lengths roughly equal".** So the registry built here
+must carry, per champion: its Character (own animations, the God King's timings), its **sound pack** (same cue names and lengths as
+`god-king-sounds.ts`; default: the God King's), its **lines** (same keys as `KING_LINES` in packages/app/src/godKing.ts; default: his) and
+its **name** where his name shows (banners, menu title, Handbook mentions if any; default "God King"). The contract test also checks a
+champion's sounds (same cues, each within 10% of his length) and lines (same keys and count per key, each line within 25% of the matching
+line's length, since the bubbles are sized for his). The Storm Wizard ships with the God King's sounds, lines and name for now (Eric: "the
+wizard first as is"); the next helper adds the Ninja as a second champion with all four swapped (notes/briefs/champions-2.md).
+
 Director's calls (record them in one decision note, docs/decisions/2026-12-21-champions.md):
 - **Name:** they're **Champions** (the area page already calls him "the crowd's champion"). The God King is the default champion, free,
   always owned. Only the figure changes: his name in menus/banners, lines, sounds, powers, menu, crowns and timings stay the God King's for
