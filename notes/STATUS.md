@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:35Z Dec 21
+- Flake helper done + archived: #1588 opened (claude/ranked-1v1-flakes-dec21, 859d2963e). :814 was a real bug (search sent before the stage's chunk loaded, versus moment ran behind the loading screen; App.tsx searchOnceDrawn). :325 test read a moving zone (zone-win scale); test-only fix. Targeted lane. Merge on green 0 flaky.
+- #1587 re-run (attempt 2) in progress, watcher buhhsqm05.
+
 ## 05:05Z Dec 21
 - #1587 Snowman: Eric OK'd the banners guard edit ("Yeah, bro, do whatever you got to do"). Run on dda20ff10: 1541/0/2 flaky, both ranked-1v1 (:325 at :366, 0.1 px; :814 at :849, Bo's stage name), unrelated to #1587. Whole e2e re-run (run 50728811678 attempt 2), watcher buhhsqm05. Merge on 0 flaky.
 - Flake helper session_01JuCWRvrAjw3pfdyzBy3TH9 (Opus high, brief ranked-1v1-flakes-dec21.md, branch claude/ranked-1v1-flakes-dec21).
