@@ -25,6 +25,16 @@
 - e2e locally (phone): the new select check, the select's first test, boss-smoke for Santa.
 - Key-size sheets and his sounds as WAV: branch `stills/santa-playable` (commit ef6faf2e): the select unlocked, the select locked, his fight.
 
+## Review fixes (commit 8d7cf0e9; docs/decisions/2026-12-21-santa-playable-review-fixes.md)
+- S1: a locked boss card never wears the ribbon, and its title never says "Beaten" (a held, voided or on-device dungeon win writes a won result without unlocking him). Once unlocked, the same win shows as any boss's.
+- N1: `unlockBoss` writes only for an account that still exists (`WHERE EXISTS` on `users`).
+- N5: the privacy policy (Last updated December 21): "the bosses you've unlocked" moves from The Battle Tower to Your locker and rewards; a new item, The Holiday Dungeon (each Santa and Snowman match's start and end, kept about a day for the daily limits; a held prize's match, when and the decision, kept with the account; the maze run is on the device only). The download's comment too.
+- N8: server checks of `lobbyOptions` and `bossPartyOverrides` with "santa", locked and unlocked.
+- N2, N3: two lines in santa-match.md (the admins' "off" can be undone by the backfill or a win; a rollout-time crate unlocks him late). N4: the `isPlayable`/`dungeonOnly` comments and dungeon-santa.md's "no menu". N6: the case page's note and card line say the grant unlocks him. N9: `santa-unlock.ts` moves from the shared foundation to Santa's area in `e2e/areas.json`.
+- Left: N7 (a "Santa is now available in Boss Battle" notice). The Stranger's is the town's, started by a server-pending farewell so it never claims a boss you had; the dungeon has no first-unlock signal yet, so it's a follow-up. The optional "your win is being checked" line on a held win, too.
+- Changed checks (old → new): e2e `boss-select.spec` "Santa's card…": adds a won Santa result before the unlock, then expects no ribbon and no "Beaten" title while locked, and the ribbon and "Beaten" once unlocked (checked failing without the fix). server `santa-match.test`: the case page's note "Claus Crate granted." → "Claus Crate granted; Santa unlocked in Boss Battle.". server `santa-unlock.test`: two new tests (N1, N8). None guards a rule in docs/rules/eric.md; the ribbon's guard test is unchanged.
+- Tests: typecheck; server santa-unlock, santa-match, tower-party-do, accounts-audit; core minions; app boss-select, handbook, internal-handbook: all pass. e2e (phone) "Santa's card…" passes.
+
 ## Lane
 Full lane (stored data: the unlock row and its backfill): label `full-e2e`, and an independent review.
 
