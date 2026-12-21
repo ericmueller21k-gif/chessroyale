@@ -81,7 +81,7 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, type Town3D } from "./engine3d.ts";
+import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
 import type { Engine } from "../world/engine.ts";
 import type { GlPen } from "../world/pen.ts";
 import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
@@ -3617,7 +3617,8 @@ function startTown(
         dressed: r.botArt.has(p.id) || r.riders.has(p.id),
         tag: tagged.has(i),
         // (Nov 28: how many pictures the picture service holds for them, their tags and their look: none once they've left.)
-        pics: r.picsOf(p),
+        // (On the world engine's path its own tags, Dec 21: the old renderer makes none for newcomers there.)
+        pics: r.picsOf(p) + (eng?.tagsOf(p) ?? 0),
         // (Nov 27: seated at a table (its number), and the ranked game it's in there, if any.)
         table: seated(p)?.i ?? null,
         match: p.match ?? null,
@@ -4206,7 +4207,7 @@ function startTown(
       }
       r.forgetTags();
       // (The world engine's tags of whoever left let go too.)
-      eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => o.name)));
+      eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => tagWho(o))));
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags. Not while the street sleeps, `dressLater`: its
       // load makes everyone's, under its card. Not on the world engine's path, Dec 21: it makes its own tags, engine3d.ts, and the old
       // renderer's are never drawn there; the pump still runs, for the chips' faces and your dressed pawn.)
