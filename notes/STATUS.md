@@ -1876,6 +1876,24 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 22:15Z Dec 21 — HANDOFF to a new director session (Eric is opening one)
+Old director: session_01JuCWRsjucXVmvWfxQAC7Dn. Every running helper reports to it by send_message; the new director must send each
+running helper its own session id ("report to <new id> from now on") as its first act.
+**In flight:**
+- #1601 the Ninja (champions-2.md), helper session_01JuCWRuE9mP6kTtv3L9kAX5 waits on CI (it holds the PR's GitHub events). Open ask:
+  prove his longest lines fit whole once typed (sheet-battle showed cut bubbles, probably the typewriter mid-line). Merge on green 0 flaky.
+  Eric still to listen to his sounds (stills/champion-ninja: stills/sounds/shout.wav first). Bosses' "your majesty" lines left as is.
+- dungeon-save-followups.md, helper session_01JuCWRtoTD8A6WEZfuSYS5q (xhigh, full lane): not yet reported. Open its PR with
+  full-e2e, then a short delta review (fresh xhigh), merge.
+**Queue:** champions-3.md (Baboon, after #1601 merges) -> champions-4.md (Goose, after the Baboon). Both `line: "silly"`.
+Then: coin-shop equip race (accounts.ts ~2230, read-then-write; from #1597's delta review N1) + #1597 N2/N3 + drop STALE_BOARD_ROWS
+later; Santa N7 "now available in Boss Battle" notice; champions shop part (a `champion` slot bought with coins, full lane, xhigh).
+**Today merged and green on main:** #1592 #1522 #1593 #1594 #1595 #1596 #1597 #1598 #1599 #1600 (Storm Wizard, testers-only:
+Settings > Testing > Champion).
+**Awaiting Eric:** Holly 900 + 2nd extra life + moving 4 far presents; go-private-before-launch note; fresh Squads/50v50
+play-throughs; hide-puzzles per device vs account; the Ninja's sounds.
+**Tools:** notes/tools/judge.sh <pr> <sha> (PR 0 for a main sha), open-pr.sh, flaky.sh. Helpers can't open PRs; merge = merge commit.
+
 ## 21:55Z Dec 21
 - Champions queue (Eric): Ninja (running) -> Baboon (champions-3.md) -> Goose (champions-4.md); Baboon + Goose are the "silly" line (`line` field). Each starts after the previous merges.
 - dungeon-save-followups helper session_01JuCWRtoTD8A6WEZfuSYS5q (xhigh).
