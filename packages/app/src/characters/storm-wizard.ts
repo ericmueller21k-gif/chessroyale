@@ -4,7 +4,7 @@
  * in the God King's frame (god-king.ts: 60 x 60, his feet at the bottom center) and to his size.
  *
  * He plays the God King's beats: every animation has his frames' times and cues (`likeKing`), each drawn in the wizard's
- * own pose. His bolt leaves the crystal. The `black` look recolors his robes and hat only.
+ * own pose. His bolt leaves the crystal. The `black` look, his own secondary colors, recolors his robes and hat only.
  */
 import { canvas, edge, inEllipse, line, poly, shade, toGrid } from "./paint.ts";
 import { lieDown, partSize, partsOnUse, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";

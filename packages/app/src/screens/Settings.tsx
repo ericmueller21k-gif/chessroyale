@@ -15,7 +15,7 @@ import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
-import { championChroma, championId, setChampion, setChampionChroma } from "../champion-on.ts";
+import { championChroma, championColors, championId, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
 import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
@@ -175,11 +175,13 @@ function ChampionOpening() {
 
 /**
  * The champion who fights beside you in a boss battle (admins; Eric, Dec 21; characters/champions.ts): the God King or another, on this
- * device only, from the next boss battle on. Under him, his chroma (core `CHROMAS`): grayed for the God King, who has none.
+ * device only, from the next boss battle on. Under him, his chroma (core `CHROMAS`) and
+ * its two colorings, swapped with a tap: grayed for the God King, who has neither.
  */
 function ChampionChoice() {
   const [on, setOn] = useState(championId);
   const [chroma, setChroma] = useState(championChroma);
+  const [colors, setColors] = useState(championColors);
   const none = on === DEFAULT_CHAMPION;
   return (
     <>
@@ -200,6 +202,7 @@ function ChampionChoice() {
                 setChampion(id);
                 setOn(championId());
                 setChroma(championChroma());
+                setColors(championColors());
               }}
             >
               {CHAMPION_VOICES[id].title}
@@ -208,10 +211,24 @@ function ChampionChoice() {
         </div>
       </div>
       <div class="tower-jump">
-        <span class="fd-toggle-text">
-          <strong>Chroma</strong>
-          <span>Your champion's colors, on this device. The God King has only his own.</span>
-        </span>
+        <div class="tower-jump-row chroma-head">
+          <span class="fd-toggle-text">
+            <strong>Chroma</strong>
+            <span>Your champion's colors, on this device. The God King has only his own.</span>
+          </span>
+          <button
+            type="button"
+            class="fd-btn small"
+            disabled={none}
+            onClick={() => {
+              setChampionColors(colors === "primary" ? "secondary" : "primary");
+              setColors(championColors());
+            }}
+          >
+            Swap colors
+            <small>{colors === "primary" ? "Primary" : "Secondary"}</small>
+          </button>
+        </div>
         <div class="fd-seg" role="radiogroup" aria-label="Chroma">
           {[null, ...CHROMAS].map((c) => (
             <button

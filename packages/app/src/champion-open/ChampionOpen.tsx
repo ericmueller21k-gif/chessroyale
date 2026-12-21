@@ -44,7 +44,7 @@ const VIEW = "7 6 31 37";
 /** His frames in his primary color, drawn ahead (`warm`) and kept while the opening is up. */
 function figure(id: ChampionId, chroma: ChromaId) {
   const { ch } = CHAMPIONS[id];
-  const look = chromaLook(chroma, "w");
+  const look = chromaLook(chroma, "primary");
   const made = new Map<Frame, ImageData>();
   const image = (f: Frame) => {
     let img = made.get(f);

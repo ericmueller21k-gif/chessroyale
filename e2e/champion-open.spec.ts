@@ -16,7 +16,7 @@ async function pictured(page: Page): Promise<string[]> {
   const shown = await page.getByTestId("champion-open-figure").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data].join());
   return (["storm-wizard", "ninja"] as const).flatMap((id: ChampionId) =>
     (["red", "opal", "inferno"] as const)
-      .filter((c: ChromaId) => CHAMPIONS[id].ch.anims.idle!.frames.some((f) => [...renderFrame(CHAMPIONS[id].ch, f, { look: chromaLook(c, "w") }).data].join() === shown))
+      .filter((c: ChromaId) => CHAMPIONS[id].ch.anims.idle!.frames.some((f) => [...renderFrame(CHAMPIONS[id].ch, f, { look: chromaLook(c, "primary") }).data].join() === shown))
       .map((c) => `${id} ${c}`),
   );
 }
