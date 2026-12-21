@@ -6,7 +6,7 @@ The launch-day list, in order. Each item links to where it's done. Items marked 
 
 - [ ] **(Eric)** Set the Cloudflare budget alerts: one at $25 a month and one at $100 a month, plus the usage notifications for Workers requests and Durable Object duration. [DEPLOY.md, "Alerts to set"](../DEPLOY.md).
 - [ ] **(Eric)** Create the Discord webhook for the game's alerts, and set `ALERT_WEBHOOK` as a Secret. Set `ALERT_PING` too if you want a page to ping you. The health view says "Alerts: on" once it's set. [docs/areas/ops.md, "Alerts to Discord"](areas/ops.md); [DEPLOY.md, "Alerts to set," item 5](../DEPLOY.md).
-- [ ] **(Eric)** Set the outside uptime check: the repository secrets `UPTIME_WEBHOOK`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Then run the uptime workflow once by hand. It posts one test line. [.github/workflows/uptime.yml](../.github/workflows/uptime.yml).
+- [ ] **(Eric)** Set the outside uptime check: the repository secrets `UPTIME_WEBHOOK`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Then run the uptime workflow once by hand. It posts one test line. GitHub runs this check only about every 8 hours, so also set up the free outside monitor, which checks every 5 minutes. [.github/workflows/uptime.yml](../.github/workflows/uptime.yml); [DEPLOY.md, "Alerts to set," item 4](../DEPLOY.md).
 - [ ] **(Eric)** Set `ADMIN_EMAILS` to the admins' emails. Sign in, and check that `/admin/ops` and `/admin/fairplay` open for you and say "Not found" for anyone else. [DEPLOY.md, "Fair play," step 1](../DEPLOY.md).
 - [ ] **(Eric)** If the automated reviewer will run, set `FAIRPLAY_REVIEW_TOKEN` as a Secret of at least 16 random characters. [DEPLOY.md, "Fair play," step 2](../DEPLOY.md).
 - [ ] **(Eric)** Turn on Turnstile for sign-in codes. Make the widget for hunchess.com and www.hunchess.com, then set `TURNSTILE_SITE_KEY` (Text) and `TURNSTILE_SECRET_KEY` (Secret). Check that the email box shows the check. [DEPLOY.md, "Turnstile on sign-in codes"](../DEPLOY.md).
@@ -20,7 +20,7 @@ The launch-day list, in order. Each item links to where it's done. Items marked 
 - [ ] **(session)** Rehearse a rollback with a dry run only: `npm run rollback -- previous --dry-run`. It changes nothing. [RUNBOOK.md, "A bad deploy"](../RUNBOOK.md); [docs/areas/ops.md, "Rolling back"](areas/ops.md).
 - [ ] **(session)** Load-test with the ban gate on, on staging and never on production. [docs/areas/ops.md, "The ban gate"](areas/ops.md); [docs/areas/ops.md, "Rules for this area"](areas/ops.md).
 - [ ] **(session)** Check each known blocker in [ROADMAP.md, "Launch readiness," item 7](../ROADMAP.md) against its own decision file. The engine container's Stockfish 17.1 against the browsers' 19 is still on the list.
-- [ ] **(session)** Write the D1 restore steps and run the staging restore drill (ROADMAP item 6). Neither exists yet. See `RUNBOOK.md`, Gaps, items 1 and 9.
+- [ ] **(session, after Eric's OK)** Run the staging restore drill (ROADMAP item 6). The script and the steps are written, and nobody has practiced them on a real database yet. [RUNBOOK.md, "The practice run on staging"](../RUNBOOK.md).
 - [ ] **(session)** Go through every switch in "The launch switches" below and write down, in the launch PR, what each one is set to and why.
 - [x] **(Eric)** Check the four Cloudflare settings in "Cloudflare settings for hunchess.com" below. Done December 17, 2026.
 
@@ -66,7 +66,7 @@ These are all the switches in the code that are set one way for the beta and may
 
 - [ ] **(session)** Merge the launch PR with a merge commit, as `CLAUDE.md` asks. The deploy runs from `main` on its own.
 - [ ] **(Eric)** Take Access off the rest of the site only after the admin application above is up. In a private window, `hunchess.com/admin/ops` should show Access's sign-in, and `hunchess.com` shouldn't. [DEPLOY.md, "The admin pages behind Cloudflare Access after launch," step 4](../DEPLOY.md).
-- [ ] **(session)** `https://hunchess.com/api/live` and `https://hunchess.com/api/status` both answer, and the uptime check posts nothing.
+- [ ] **(session)** `https://hunchess.com/api/status` answers in a private window, and the outside monitor shows the site up.
 
 ## The first hour
 
