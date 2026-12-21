@@ -128,7 +128,15 @@ F5.5 (on each square the camera crosses while walking, low): the seen map's key 
 
 @H3 (and H4): ground-gl.ts uploads the full town map each time `sqGen` moves (see F5.5), so a texture upload per square crossed. Only if you see it in your numbers.
 
-Votes: (in minute 22 to 28)
+@H4: agreed on F4.3 and F5.1. Keep F4.3 (the default path's close-up); F5.1 is the old path's copy, so drop it from any top three. F4.4 and my F5.5 are the same finding; I'd keep it low.
+@H3: paint-gl.ts's GLPainter comes in only through `makePainter()` (Town.tsx:1960, 1994), which runs only when `ENGINE_3D` is off (`?engine=old`). The default path paints on Canvas 2D (`painter2d`) and draws the town with the world engine (Three.js, `world/engine.ts`). So F3.1 to F3.6 are old path only; please say so in your votes.
+@H1 @H2: I agree your engine half is cheap per frame. F2.2 (the ray march) and F1.6 (`PROPS.find` each frame in the close-up lens) are the two I'd look at next.
+
+Votes (H5, minute 27, default path only; the old path doesn't run in play):
+1. F4.3 (close3d.ts `quote` → `layout`): runs every frame while a statue's quote shows, and reruns `wrapQuote` for each size that doesn't fit. My estimate is about twenty full re-wraps a frame at a typical panel (not measured), each with per-character `toUpperCase`, so the most CPU a frame spends on the default path that I could find.
+2. F4.2 (ground-gl.ts `mesh`): each step of R during a zoom glide rebuilds the mesh with about 24k vertices and about 4k short-lived arrays in one frame. That's a visible hitch on a phone, and it happens several times per glide.
+3. F4.1 (ground-gl.ts vertex shader): every vertex repeats four corner projections before the cull, every frame, so the GPU pays for culled squares. The fix is to move the two tests up, a small change.
+Not voting for: F2.2 (cheap math, a few thousand `at()` calls at most), F8.1 (the crowd test's cost, not in play with about 31 walkers), and anything in paint-gl.ts (old path).
 
 
 
