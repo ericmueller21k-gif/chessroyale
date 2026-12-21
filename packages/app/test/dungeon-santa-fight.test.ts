@@ -126,7 +126,7 @@ describe("a match that ends with no result", () => {
     const off = callOff(run);
     expect(off).toMatchObject({ at: { c: SANTA.c, r: SANTA.r - 4 }, fight: null, lives: run.lives, beaten: run.beaten });
     expect(off.tokens.rook).toBe(3);
-    // (A loss, for comparison, spends the extra life.)
+    // (A loss, for comparison, spends an extra life.)
     expect(settle(run, WHOLE, false).run.lives).toBe(run.lives - 1);
     // (With no fight waiting it changes nothing.)
     expect(callOff(off)).toBe(off);

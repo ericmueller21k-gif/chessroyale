@@ -420,7 +420,7 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
       run = runFrom(P, server!.run)!;
       saveRun(P, run);
       save.took(server!.savedAt!);
-    }
+    } else if (how === "device" && !played) run = save.joined();
     return { how, run: () => run, move, follow, checkpoint: () => save.checkpoint(run), leave: () => save.leave(run), hide: () => save.leave(run, true) };
   }
   const deep = { ...newRun(P), beaten: ["jingle", "tinsel", "sprout", "holly"] };
@@ -1002,6 +1002,69 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel"]);
   });
 
+  it("a tab opened before the first one's first move, its answer read after a save of the first one's: it takes the device's newer run, not that older save, and closing either loses nothing (#1602's review, nit 1)", async () => {
+    const c = await cloud();
+    const b = dungeonSave(P, "ann");
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    a.checkpoint();
+    await settle();
+    const server = await b.fetch();
+    a.move({ ...a.run(), beaten: ["jingle", "tinsel"] });
+    const kept = readKept(P);
+    expect(b.arrive(server, false)).toBe("device");
+    expect(b.joined().beaten).toEqual(["jingle", "tinsel"]);
+    expect([loadRun(P).beaten, readKept(P)]).toEqual([["jingle", "tinsel"], kept]);
+    // The first tab is closed with no other move: its play goes up, and the second tab still saves over it.
+    a.leave();
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel"]);
+    expect(b.changed({ ...loadRun(P), beaten: ["jingle", "tinsel", "sprout"] })).toBe(true);
+    b.checkpoint(loadRun(P));
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel", "sprout"]);
+  });
+
+  it("a fight waiting in the first tab is that tab's: the second one stands where its move started, and the device's run keeps the fight", async () => {
+    await cloud();
+    const b = dungeonSave(P, "ann");
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    a.checkpoint();
+    await settle();
+    const server = await b.fetch();
+    a.move({ ...a.run(), at: { c: 17, r: 7 }, fight: { minion: "tinsel", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "pawn" } });
+    expect(b.arrive(server, false)).toBe("device");
+    expect(b.joined()).toMatchObject({ at: { c: 17, r: 7 }, fight: null });
+    expect(loadRun(P).fight?.minion).toBe("tinsel");
+  });
+
+  it("the wall of ice changing the run between two sends of one stamp, the first one's answer lost: the save is this device's own, and its play is kept (#1602's review, the Should)", async () => {
+    const c = await cloud();
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    c.cut(true);
+    a.checkpoint();
+    await settle();
+    c.cut(false);
+    // The account's word reaches the maze: the same run, the same stamp, with the wall down. The phone locks before the next move.
+    a.follow(true);
+    a.hide();
+    await settle();
+    expect(c.posts.map((x) => x.savedAt)).toEqual([c.posts[0]!.savedAt, c.posts[0]!.savedAt]);
+    // Back in the page, you play on: it still saves, and the next visit has all of it.
+    for (const m of ["tinsel", "sprout"]) {
+      a.move({ ...a.run(), beaten: [...a.run().beaten, m] });
+      a.checkpoint();
+      await settle();
+    }
+    a.leave();
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel", "sprout"]);
+    const next = await visit();
+    expect([next.how, next.run().beaten]).toEqual(["keep", ["jingle", "tinsel", "sprout"]]);
+  });
+
   it("two tabs and another device: once one tab has picked up the other device's run, the older tab neither sends its own nor writes it on the device", async () => {
     const c = await cloud();
     const phone = device();
@@ -1161,11 +1224,16 @@ describe("any order of play over a bad network", () => {
         v.asking = false;
         const how = v.save.arrive(server, mine);
         v.sends = how === "keep" || (how === "take" && !v.played);
+        if (how === "device" && !v.played) {
+          v.run = v.save.joined();
+          v.sends = true;
+        }
         if (how !== "take" || v.played) return;
         v.run = runFrom(P, server!.run)!;
         saveRun(P, v.run);
         v.save.took(server!.savedAt!);
-        t.on.last = v.run.beaten;
+        // (With no other device, a copy taken is never what must be kept: it can only be an older one of this device's own.)
+        if (!alone) t.on.last = v.run.beaten;
       });
     };
     const play = (t: Tab, name: string) => {
@@ -1199,18 +1267,24 @@ describe("any order of play over a bad network", () => {
         play(t, `d${d.n}-${i}`);
         if (random() < 0.6) v.save.checkpoint(v.run);
       } else if (what < 0.29) v.save.leave(v.run, true);
-      else if (what < 0.38) {
+      else if (what < 0.31) {
+        // (The account's wall of ice, followed: the run changes under the stamp it has. Real play hears of it about once a run; here it
+        // comes and goes, so it often falls between two sends.)
+        v.run = wallAs(v.run, !v.run.wallDown);
+        v.save.followed(v.run);
+      }
+      else if (what < 0.4) {
         out(t);
         // (A reload: the page's requests may still land, but nothing of it hears their answers.)
-        if (what < 0.32) for (const q of asks) q.gone ||= q.by === t;
+        if (what < 0.34) for (const q of asks) q.gone ||= q.by === t;
         come(t);
-      } else if (what < 0.46 && d.tabs.length > 1) {
+      } else if (what < 0.48 && d.tabs.length > 1) {
         // (The other tab: this one's hidden, or closed.)
         if (random() < 0.7) v.save.leave(v.run, true);
         else out(t);
         d.at = 1 - d.at;
         if (!d.tabs[d.at]!.v) come(d.tabs[d.at]!);
-      } else if (what < 0.5) d.down = seed % 2 === 1 && !d.down;
+      } else if (what < 0.52) d.down = seed % 2 === 1 && !d.down;
       else if (asks.length) {
         const q = any();
         const luck = random();

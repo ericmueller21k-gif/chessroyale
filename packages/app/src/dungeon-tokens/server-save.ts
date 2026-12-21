@@ -16,7 +16,7 @@
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { account, limitedGuest } from "../account.ts";
 import type { Place } from "./rules.ts";
-import { saveRun, spend, storeKey, type Run } from "./state.ts";
+import { loadRun, saveRun, spend, storeKey, type Run } from "./state.ts";
 
 /** A run and its stamp. */
 export interface Stamped {
@@ -276,7 +276,10 @@ export function dungeonSave(p: Place, me: string | null) {
     if (!res.ok) return false;
     const b = (await res.json()) as { saved?: unknown; savedAt?: unknown };
     const now = readKept(p);
-    if (b.saved !== true) {
+    // (Not saved, but the server holds this very stamp and this device had sent it before: that send landed with its answer lost, and the
+    // run has changed since under the same stamp (the account's wall of ice, `followed`). It's this device's own copy: #1602's review.)
+    const landed = b.savedAt === s.savedAt && base.includes(s.savedAt);
+    if (b.saved !== true && !landed) {
       const held = b.savedAt;
       const known = follows(now) && typeof held === "number";
       // (The two were on their way at once, and the later one landed first: it's this device's own, still named or saved over since, so the
@@ -333,17 +336,31 @@ export function dungeonSave(p: Place, me: string | null) {
     /**
      * The server's answer as you came in (`fetch`), weighed against this device's run (`mine`: `yours` as the maze opened). "keep": saving
      * goes from here, from the copy agreed on. "take": the screen takes the server's copy (`took`), or, when it can't (you've played,
-     * the answer coming after the wait), nothing goes this visit and its line says so. "none": nothing goes this visit.
+     * the answer coming after the wait), nothing goes this visit and its line says so. "device": this visit opened with no run of yours, and
+     * another tab has played here since, past the copy in the answer, which is its own: the screen takes this device's run (`joined`), not
+     * that older copy (#1602's review, nit 1). "none": nothing goes this visit.
      */
-    arrive(server: ServerCopy | null, mine: boolean): "take" | "keep" | "none" {
+    arrive(server: ServerCopy | null, mine: boolean): "take" | "device" | "keep" | "none" {
       const how = weigh(readKept(p), mine, server);
-      if (how !== "keep" || !ours()) return how;
       const k = readKept(p);
-      const s = server!.savedAt;
+      const s = server?.savedAt ?? null;
+      if (how === "take" && !mine && s !== null && k && k.t > s && k.t !== own && yours(p, me) && weigh(k, true, server) === "keep") return "device";
+      if (how !== "keep" || !ours()) return how;
       // (Nothing on the server yet, or an answer out of date: the record stays as it is. A send of this device's may still land after it.)
       if (mine && k && k.user === me && s !== null && !outdated(k, s)) writeKept(p, { ...k, base: s, sent: k.sent.filter((x) => x > s) });
       points.open();
       return how;
+    },
+    /**
+     * This device's run, played in another tab since this one opened ("device" from `arrive`): this visit's from now on, its record left
+     * as it is. A fight waiting there is that tab's, so this one stands where the fight's move started.
+     */
+    joined(): Run {
+      const k = readKept(p)!;
+      own = k.t;
+      from = k.took;
+      if (ours()) points.open();
+      return forServer(loadRun(p));
     },
     /** The server's copy taken (its stamp): it's this device's run now, and yours. */
     took(savedAt: number) {
