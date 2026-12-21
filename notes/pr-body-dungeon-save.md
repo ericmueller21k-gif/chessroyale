@@ -31,6 +31,8 @@ and guest tests (146), all passing; `e2e/dungeon-save.spec.ts` (3, phone). CI: t
 
 **For the reviewer.** Switching devices drops a waiting fight (progress only). Two devices' clocks can disagree by their skew.
 
+
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRvbWBHer1ycxKBnTo7
+https://claude.ai/code/session_01JuCWRsjucXVmvWfxQAC7Dn
