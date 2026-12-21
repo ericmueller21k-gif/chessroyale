@@ -433,13 +433,21 @@ type ClockSeen = {
   samples: { t: number; rows: number; ring: boolean; last: string; phase: string }[];
   /** The figure's clicks: `anim:click` counted as the figure enters each click frame (a smack is one click frame). */
   cues: Record<string, number>;
+  /** The boss figure's cues heard (its `bc-cue`, `anim:cue`): one a slow tick jumped past is heard late, never drawn (Dec 21). */
+  heard: Record<string, number>;
 };
 const ALL_CLOCK_LINES = [...DASH_FIT_LINES, ...DASH_POPOFF_LINES, ...DASH_LOVE_LINES, ...Object.values(DASH_HANG_ON_LINES).flat()];
 async function watchClock(page: Page) {
   await page.evaluate((lines: string[]) => {
     const w = window as any;
-    const seen = { moments: {} as Record<string, { kind: string; count: string; at: number }>, lines: [] as string[], plays: [] as number[], lineAt: {} as Record<string, number>, samples: [] as { t: number; rows: number; ring: boolean; last: string; phase: string }[], cues: {} as Record<string, number> };
+    const seen = { moments: {} as Record<string, { kind: string; count: string; at: number }>, lines: [] as string[], plays: [] as number[], lineAt: {} as Record<string, number>, samples: [] as { t: number; rows: number; ring: boolean; last: string; phase: string }[], cues: {} as Record<string, number>, heard: {} as Record<string, number> };
     w.__clock = seen;
+    // (Every cue the boss figure plays, each once: a busy page's slow tick can jump past a 90 ms click frame, so it never shows in
+    // data-cue below, but the figure still plays it, late (BossCharacter's skippedFrames). CI, Dec 21: a pop-off read 2 smacks of 3.)
+    document.addEventListener("bc-cue", (e) => {
+      const d = (e as CustomEvent<{ anim: string; cue: string }>).detail;
+      seen.heard[`${d.anim}:${d.cue}`] = (seen.heard[`${d.anim}:${d.cue}`] ?? 0) + 1;
+    });
     // (Every smack: the figure's frame cue set as its frame changes; a click is one smack. Only the figure on screen counts: the
     // boss screen mounts a second figure beside the board (BossSide, display none on a phone) that runs the same frames, so
     // counting every element would count each smack twice.)
@@ -548,8 +556,8 @@ test.describe("Dash's clock", () => {
     expect(landed!).toBeGreaterThanOrEqual(beatEnd - 300);
     // (The move list doesn't grow while the beats play: his move isn't in it until it lands.)
     for (const x of seen.samples) if (x.t >= beatStart && x.t < landed! - 50) expect(x.rows, `rows at ${x.t - beatStart} ms`).toBe(before);
-    expect(seen.cues["fit10:click"]).toBe(BOSS_POWERS.dashPopOff.hits);
-    expect(seen.cues["fit3:click"]).toBe(BOSS_POWERS.dashPopOff.smacks);
+    expect(seen.heard["fit10:click"]).toBe(BOSS_POWERS.dashPopOff.hits);
+    expect(seen.heard["fit3:click"]).toBe(BOSS_POWERS.dashPopOff.smacks);
     expect(errors).toEqual([]);
   });
 

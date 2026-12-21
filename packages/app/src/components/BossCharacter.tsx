@@ -439,6 +439,8 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
         played.add(s.tag);
         play(sound);
         cueHaptic(kit.ch.id, s.anim, c);
+        // (Said as an event too, so a test counts each cue heard: one a slow tick jumped past never shows in data-cue, Dec 21.)
+        box.current?.dispatchEvent(new CustomEvent("bc-cue", { bubbles: true, detail: { anim: s.anim, cue: c } }));
       }
     };
     const draw = () => {
