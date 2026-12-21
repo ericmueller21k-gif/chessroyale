@@ -1879,6 +1879,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 22:25Z Dec 21 — NEW DIRECTOR: session_01JuCWRvS8s1R844zXALBNfq (newest entries go here, above the handoff)
 - Took over from session_01JuCWRsjucXVmvWfxQAC7Dn. Both running helpers (Ninja, dungeon-save-followups) told to report here. env.sh and
   briefs champions-3/4 now name this session. The two bloat-sweep schedules move to this session (old ones turned off).
+- New sweep schedules: trig_01ATasvDjLBMMsFn6typEGNx (Mon), trig_01LAmkp41JCYWXrTikExbahi (Thu). Old two disabled, not deleted.
+- Main a651f6e3 (#1599) green 1571/0/0.
+- #1601 at 50982d5b: director read the diff and checked key poses, battle, strike and last-stand-fallen sheets: good. The strike sheet shows
+  the lines that were cut in sheet-battle whole at 360, 1024 and 900 (typewriter, not a cut). Left: the helper's proof for his longest lines, CI.
+- hunchessclaudetext (conversation log) NOT attached: add_repo was refused in this session, so this session's chat isn't being logged.
 
 ## 22:15Z Dec 21 — HANDOFF to a new director session (Eric is opening one)
 Old director: session_01JuCWRsjucXVmvWfxQAC7Dn. Every running helper reports to it by send_message; the new director must send each
