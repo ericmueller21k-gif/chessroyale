@@ -24,6 +24,9 @@ Do, by the recipe (one file + one registry line):
 3. **His lines are quacks only** (Eric: "just quacks, no words"): every `KING_LINES` key, same count per key, each within 25% of the God
    King's matching line's length, made of "Quack", "QUACK!", "Quack quack?", "Quaaack…" and the like, the mood carried by caps and
    punctuation. No other words. His name where the God King's shows: "Goose" ("The Goose has fallen").
+   **His ten chromas** (Eric, Dec 21: "add 10 chromas to each champion"): read notes/briefs/champion-chromas.md. Build his cloth or coat
+   and his trim as their own palette keys. If claude/champion-chromas has merged, add his ten in this PR (the contract test asks for them) and
+   put them on the mockup sheet; if it hasn't yet, merge main again before you report and add them then.
 4. The contract test passes for him (`line: "silly"`); the God King stays pixel- and timing-identical; the other champions unchanged.
 5. Mockup first: GIFs beside the God King and the other champions, his sounds as .wav (plus all-in-order.wav), lines.md, pushed to
    `stills/champion-goose`; report to the director, then carry on. Then every mode he appears in x every key size, with him on. @perf once.

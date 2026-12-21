@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 22:45Z Dec 21
+- ERIC: ten chromas per champion, a random one with the buy, crate color odds. Briefs champion-chromas.md (starting now, from the Ninja's branch;
+  Opus high) then champion-shop.md (full lane). Calls: crate's nine colors + Inferno 0.5%; own look always kept; none for the God King; 500 coins; no returns.
+- QUEUE: chromas -> Baboon (when a slot frees and #1601 is in) -> Goose -> champion-shop (after chromas). Two Opus at once.
+- Sent Eric the Ninja pack; waiting: his sounds, Holly/2nd life (I suggest 1200 + 2nd life), 4 far presents (I suggest moving), fresh play-throughs.
+
 ## 22:35Z Dec 21
 - ERIC: "Moving forward all work goes on 5.6 high too" -> RULES.md (end). CLAUDE.md to follow in a light PR (branch claude/gallant-hamilton-laoi45).
 - ERIC: "Send me whatever I need to review here": sending the Ninja (GIF, poses, sounds), Holly/2nd life, far presents, fresh play-throughs.

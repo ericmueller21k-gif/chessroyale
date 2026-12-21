@@ -29,6 +29,9 @@ Do, by the recipe (one file + one registry line; if he needs more, fix the recip
    don't all read the same, with the mood of the God King's line carried by punctuation and caps (a warning sounds urgent, a win
    triumphant). No real words, no names. (docs/rules/writing.md applies to English text; for him only American spelling of any sound
    and no tag-on fragments.) His name where the God King's shows: "Baboon" ("The Baboon has fallen").
+   **His ten chromas** (Eric, Dec 21: "add 10 chromas to each champion"): read notes/briefs/champion-chromas.md. Build his cloth or coat
+   and his trim as their own palette keys. If claude/champion-chromas has merged, add his ten in this PR (the contract test asks for them) and
+   put them on the mockup sheet; if it hasn't yet, merge main again before you report and add them then.
 4. The contract test passes for him; the God King's path stays pixel- and timing-identical; the Wizard and the Ninja unchanged.
 5. Mockup first: a GIF of each anim beside the God King, the Wizard and the Ninja, his sounds as .wav (plus all-in-order.wav), and
    lines.md beside the God King's, pushed to `stills/champion-baboon`; report to the director, then carry on. Then every mode he appears
