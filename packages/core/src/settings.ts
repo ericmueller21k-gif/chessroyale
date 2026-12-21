@@ -6353,6 +6353,8 @@ export const CAPACITY = {
     search: { limit: 40, windowMs: 60_000 },
     /** Friend trades' changes (an offer, Ready, Confirm, Cancel), per account; an open window's reads aren't counted here. */
     trades: { limit: 60, windowMs: 60_000 },
+    /** The Holiday Dungeon's saves (POST /api/dungeon/run), per account: an honest run makes about 25, one at each checkpoint. */
+    dungeonSaves: { limit: 60, windowMs: 60_000 },
   },
 } as const;
 
@@ -9128,6 +9130,17 @@ export const DUNGEON_TOKENS = {
     { kind: "lose", weight: 14 },
     { kind: "trap", weight: 14 },
   ] as readonly ({ kind: "tokens"; piece: "pawn" | "knight" | "bishop" | "rook" | "queen"; n: number; weight: number } | { kind: "coal" | "lose" | "trap"; weight: number })[],
+  /**
+   * The mazes whose runs the server keeps for a signed-in player (their ids: the app's dungeon-tokens/maze.ts; server dungeon.ts). A save
+   * for any other id is refused, so an account holds one row a maze and no more. A new maze adds its id here.
+   */
+  saved: ["holiday"] as readonly string[],
+  /**
+   * How long the maze waits, at most, for the server's copy of your run as it opens (ms): the tokens stay greyed until it answers, so no
+   * move is played on a run the account's saved one would have replaced (the app's server-save.ts). Past it you play on: the run goes up
+   * only if the server, once it answers, holds a copy this run grew from.
+   */
+  saveWaitMs: 4_000,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
   /** How long your pawn takes to walk one tile (ms). */

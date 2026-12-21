@@ -41,6 +41,7 @@ import { barCutoff, closedBefore, closedIdentityRows, countRows, purchasesDownlo
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
 import { towerShopDeletes, towerShopDownload } from "./tower-shop.ts";
+import { dungeonDeletes, dungeonDownload } from "./dungeon.ts";
 import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 import { fightsDownload, fightsErase } from "./recluse-stats.ts";
 import { tradeErase, tradesDownload } from "./trades.ts";
@@ -204,6 +205,15 @@ export const ACCOUNT_STORES: AccountStore[] = [
     export: async (sql, u) => ({ ...(await towerDownload(sql, u.id)), shop: await towerShopDownload(sql, u.id) }),
     // (The tickets and carried items go with the ledger's store, below.)
     erase: (u) => [...towerDeletes(u.id), ...towerShopDeletes(u.id)],
+  },
+  {
+    // The Holiday Dungeon (dungeon.ts, Dec 18): your run through each dungeon's maze as last saved (where you stand, the minions beaten,
+    // your tokens and extra life, the presents opened, the tiles seen and walked, the piece lit and your last move's way, the pieces picked
+    // up, the wall of ice down) and when. Never a fight under way. Deleting: they go.
+    name: "dungeon",
+    tables: ["dungeon_runs"],
+    export: (sql, u) => dungeonDownload(sql, u.id),
+    erase: (u) => dungeonDeletes(u.id),
   },
   {
     // The engine server's per-account cap (engine-calls.ts, Nov 10): how many times today the account called its open routes.

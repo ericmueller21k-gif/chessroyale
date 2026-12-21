@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { keepMazeRun, test } from "./helpers.ts";
 
 /**
  * The maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "The last stretch"): the path from Holly straight north to
@@ -39,10 +39,7 @@ test("the maze's last stretch: not built until Holly is beaten, then walked nort
   await expect(page.locator(".dt-storm")).toHaveCount(0);
 
   // A run with Holly beaten, standing two tiles north of her (kept as the device keeps a run): the stretch is part of the maze.
-  await page.evaluate(() => {
-    const run = { at: { c: 17, r: 27 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-  });
+  await keepMazeRun(page, { at: { c: 17, r: 27 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   const s = await state(page);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { account, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
 import { testSwitchesAllowed } from "../src/test-switches.ts";
@@ -492,6 +492,28 @@ describe("the account's load and a solo game left (SOLO_ABANDON, Nov 22)", () =>
     expect(other.calls.some((c) => c.startsWith("/api/results"))).toBe(false);
     await loadAccount();
     expect(other.calls.filter((c) => c.startsWith("/api/me")).at(-1)).toBe("/api/me?settle=1");
+  });
+});
+
+describe("Delete account", () => {
+  it("this device forgets the account too: every key the app keeps, the maze's run and its record among them (#1522's review, S2); a \"too young\" answer stays", async () => {
+    // (Its own keys as a page's storage has them, the methods beside them.)
+    const store = Object.create({
+      getItem(this: Record<string, string>, k: string) {
+        return Object.hasOwn(this, k) ? this[k]! : null;
+      },
+      removeItem(this: Record<string, string>, k: string) {
+        delete this[k];
+      },
+    }) as Record<string, string>;
+    Object.assign(store, { "hunchess.tokenMaze.holiday.v1": "{}", "hunchess.tokenMaze.holiday.save.v1": "{}", "hunchess.quests.shown": "1", "hunchess-hint": "1", "brc.name": "Ann", "brc.tooYoung": "1", "other.site": "x" });
+    vi.stubGlobal("localStorage", store);
+    const replace = vi.fn();
+    vi.stubGlobal("location", { replace });
+    vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
+    await deleteMyAccount();
+    expect(Object.keys(store).sort()).toEqual(["brc.tooYoung", "other.site"]);
+    expect(replace).toHaveBeenCalledWith("/");
   });
 });
 

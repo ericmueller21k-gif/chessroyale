@@ -25,6 +25,7 @@ import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
+import { dungeonResponse } from "./dungeon.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
@@ -36,7 +37,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -361,6 +362,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     !path.startsWith("/api/xp") &&
     path !== "/api/quests" &&
     !path.startsWith("/api/quests/") &&
+    path !== "/api/dungeon/run" &&
     path !== "/api/tower" &&
     // (A Battle Tower party's own routes, /api/tower/party… and the open parties' /api/tower/parties, are the Worker's: index.ts.)
     (!path.startsWith("/api/tower/") || path.startsWith("/api/tower/party") || path === "/api/tower/parties")
@@ -1355,6 +1357,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       now,
     );
     if (tower) return tower;
+  }
+
+  // The Holiday Dungeon's saving (Dec 18; dungeon.ts): GET /api/dungeon/run?dungeon=<id>, POST /api/dungeon/run. Progress only, written
+  // at the device's checkpoints; nothing that pays, ranks or unlocks reads it. A guest where sign-in is set up is refused here too, as the
+  // quests are: the guest gate lets a request through when its own read fails.
+  if (path === "/api/dungeon/run") {
+    if (signInRequired(env) && !isSignedIn(current)) return signUpFirst(GUEST_LINES.account);
+    const dungeon = await dungeonResponse(request, sql, current.id);
+    if (dungeon) return dungeon;
   }
 
   // POST /api/results: a solo match's result, from the browser. Its XP (Nov 9) is the server's: the time between the game's start

@@ -291,6 +291,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
       friends: request.method === "POST" && url.pathname.startsWith("/api/friends/"),
       search: request.method === "GET" && url.pathname === "/api/friends/search",
       trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
+      dungeonSaves: request.method === "POST" && url.pathname === "/api/dungeon/run",
     },
     t,
     rawEnv.LOAD_TEST === "1",

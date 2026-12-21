@@ -2,7 +2,7 @@ import { devices, expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { ITEM_DEFS, RECLUSE_PHASE2, TRACKERS, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, giveItems, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, giveItems, keepMazeRun, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
@@ -1291,10 +1291,7 @@ test("the maze's blizzard at its thickest on a slow phone: the last tiles before
   // (A run with Holly beaten, standing at row `r` of the stretch, kept as the device keeps a run: e2e/dungeon-last-stretch.spec.ts.)
   const standing = async (p: Page, r: number) => {
     await p.goto("/dungeon-tokens?allpieces");
-    await p.evaluate((r) => {
-      const run = { at: { c: 17, r }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
-      localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-    }, r);
+    await keepMazeRun(p, { at: { c: 17, r }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
     await p.reload();
     await expect(p.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
   };

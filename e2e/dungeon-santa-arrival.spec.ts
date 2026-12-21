@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { keepMazeRun, test } from "./helpers.ts";
 
 /**
  * Santa's arrival at the end of the maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "Santa's arrival"). Your walk north
@@ -21,10 +21,7 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   test.setTimeout(240_000);
   // A run with Holly beaten, standing four tiles short of Santa (kept as the device keeps a run).
   await page.goto("/dungeon-tokens?allpieces");
-  await page.evaluate(() => {
-    const run = { at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-  });
+  await keepMazeRun(page, { at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
   await page.reload();
   const root = page.locator(".dt-root");
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -191,10 +188,7 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
 /** The maze open on a run kept as the device keeps one (its place, who's beaten, whether it's done). */
 async function openRun(page: Page, run: { at: { c: number; r: number }; beaten: string[]; done: boolean }) {
   await page.goto("/dungeon-tokens?allpieces");
-  await page.evaluate((r) => {
-    const kept = { ...r, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48) };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(kept));
-  }, run);
+  await keepMazeRun(page, { ...run, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48) });
   await page.reload();
   const root = page.locator(".dt-root");
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });

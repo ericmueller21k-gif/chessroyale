@@ -229,12 +229,14 @@ export function Privacy() {
         what={
           <p>
             When each match you start against Santa or the Abominable Snowman began and ended. If the prize for a win (the Claus Crate or the
-            golden present) waits for a person to check the match, we keep which match it was, when, and what they decided. Your way through
-            the maze is kept on your device only.
+            golden present) waits for a person to check the match, we keep which match it was, when, and what they decided. When you're signed
+            in, we also keep your run through the maze so it follows you to another device: where you stand, the minions you've beaten, your
+            tokens and extra life, the presents you've opened, the pieces you've picked up, the part of the map you've seen and the way you've
+            walked.
           </p>
         }
-        why="to limit how many of these matches you can play in a day, because our server plays the boss's side of each one, and to give each prize only for a fair win."
-        kept="each match for about a day, and a prize's check until you delete your account."
+        why="to limit how many of these matches you can play in a day, because our server plays the boss's side of each one, to give each prize only for a fair win, and so you can carry on with your run on any device."
+        kept="each match for about a day, and a prize's check and your maze run until you delete your account."
       />
       <Item
         title="Chat"

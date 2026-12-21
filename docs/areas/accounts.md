@@ -445,6 +445,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | App side: Settings → ACCOUNT's download link and delete confirmation | `packages/app/src/components/AccountData.tsx`, `account.ts` (`deleteMyAccount`) |
 | Fair play's tables (made with the rest of the schema) | `packages/server/src/fairplay-schema.ts` |
 | The Battle Tower's climbs, bests and bosses unlocked there (`tower_runs`, `tower_best`, `boss_unlocks`), `/api/tower*`, the download and deleting | `packages/server/src/tower.ts`, routed from `api.ts`; [battle-tower.md](battle-tower.md) |
+| The Holiday Dungeon's saved runs (`dungeon_runs`, Dec 18), `/api/dungeon/run`, the download and deleting | `packages/server/src/dungeon.ts`, routed from `api.ts`; [dungeon-tokens.md](dungeon-tokens.md) |
 | Friends: requests, blocks, invites, settings, caps (D1); the API (`/api/friends`, its kill switch) | `packages/server/src/friends.ts`, `friends-api.ts`; shared types `packages/core/src/friends.ts` |
 | App side: the friends list, actions, the toast for an invite, a request or your request accepted, who's blocked | `packages/app/src/friends.ts`; screens on [hub.md](hub.md) |
 

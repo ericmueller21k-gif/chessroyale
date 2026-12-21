@@ -145,6 +145,10 @@
   font-weight: 700;
   box-shadow: var(--shadow);
 }
+/* Start over while the server's answer is awaited as you come in (DungeonTokens.tsx `asking`): greyed in place. */
+.dt-btn:disabled {
+  opacity: 0.45;
+}
 /* The one line under the bar: always its height, so nothing moves as it changes. */
 .dt-line {
   position: absolute;

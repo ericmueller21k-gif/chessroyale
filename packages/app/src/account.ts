@@ -1366,7 +1366,8 @@ export async function deleteMyAccount(): Promise<void> {
   await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) });
   try {
     // (Except a "too young" answer: it's this device's, not the account's.)
-    for (const k of Object.keys(localStorage)) if ((k.startsWith("brc.") || k.startsWith("hunchess-")) && k !== TOO_YOUNG_KEY) localStorage.removeItem(k);
+    // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
+    for (const k of Object.keys(localStorage)) if ((k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess.")) && k !== TOO_YOUNG_KEY) localStorage.removeItem(k);
   } catch {
     // No storage to clear.
   }

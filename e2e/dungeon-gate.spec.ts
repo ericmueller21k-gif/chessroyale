@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { TRAIL_LINES } from "../packages/app/src/town/candy-trail.ts";
 import { DUNGEON_PLACE, onDungeonGate } from "../packages/app/src/town/world.ts";
-import { tapInTown, test, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
+import { keepMazeRun, tapInTown, test, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
 
 /**
  * The Holiday Dungeon's way in from Chess Town (Dec 18; docs/areas/dungeon-gate.md): the west gate, on a phone and a computer. Open
@@ -149,14 +149,10 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   const errors = watchErrors(page);
   // (A run kept on the device, standing where the queen's move north walks into Jingle's line, as dungeon-tokens.spec.ts plays it: he
   // looks south from (17, 12), so the queen sent to (17, 10) stops at (17, 9) and he walks up. The run itself is that spec's business.)
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem("gate-run")) return;
-    sessionStorage.setItem("gate-run", "1");
-    const run = { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, roll: "queen", seed: 6 };
-    localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
-  });
+  // (Kept once the town is up and its account known, before the maze opens: a run is its account's, docs/areas/dungeon-tokens.md.)
   await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await keepMazeRun(page, { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, roll: "queen", seed: 6 });
 
   const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
   await tapInTown(page, GATE, 0, card, { glide: [door.c, door.r] });

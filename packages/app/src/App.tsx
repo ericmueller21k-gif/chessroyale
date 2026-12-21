@@ -3058,6 +3058,8 @@ export function App() {
   if (!match && watching) return <DuelWatch session={watching.session} onBack={backFromWatch} />;
   // The dungeon is for admins and the test switches for now (docs/areas/dungeon-tokens.md): its page, and the town gate's Enter with it.
   const dungeonAllowed = testSwitchesAllowed();
+  // (Opened once the account is known, as the splash below waits: the maze's run is the account's, and another's is never shown. #1522.)
+  if (!match && dungeonTokens && (config === null || (config.accounts && !profile))) return pageLoading;
   if (!match && dungeonTokens)
     return (
       <DungeonTokensScreen

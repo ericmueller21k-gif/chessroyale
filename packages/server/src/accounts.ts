@@ -87,6 +87,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
+import { DUNGEON_SCHEMA } from "./dungeon.ts";
 import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
 import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA, countStatements, type EtchingView } from "./scoresheets-store.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
@@ -280,6 +281,8 @@ const SCHEMA = [
   ...TOWER_SCHEMA,
   // The Battle Tower's shop (Dec 5): the items you carry and the seal's counter's roll (tower-shop.ts). Tickets are the wallet's, below.
   ...TOWER_SHOP_SCHEMA,
+  // The Holiday Dungeon (Dec 18): each account's run through a token maze, saved at checkpoints so it follows the account (dungeon.ts).
+  ...DUNGEON_SCHEMA,
   // The boss results guard (Nov 30): each boss battle's result and the flags it raised (fairplay-bosses.ts).
   ...FAIRPLAY_BOSSES_SCHEMA,
   // The judges' checks replayed on the residents' host once the day's are spent (Dec 4): the queue (judge-replays.ts).

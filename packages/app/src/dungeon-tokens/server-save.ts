@@ -1,0 +1,312 @@
+/**
+ * A signed-in player's dungeon run, kept on the server too (server dungeon.ts; docs/decisions/2026-12-18-dungeon-server-save.md), so it
+ * follows the account to another device. This device's copy (state.ts) stays the truth here: the maze paints from it at once when it's
+ * yours, and the server's copy is weighed against it as you come in, before your first move (`weigh`).
+ *
+ * Saved at checkpoints only (a fight's result, a present opened, a piece picked up, the end, a new run, leaving), never on a move and
+ * never from the frame loop. One request at a time, the latest run winning; leaving goes with `keepalive`, so it still goes as the page
+ * closes. A guest sends nothing, nor does a visit the server couldn't answer as you came in, and a failure is silent: the next
+ * checkpoint carries the latest run anyway.
+ *
+ * Beside the run, this device keeps a record of it (`Kept`): whose it is, its stamp, and the server's copies it grew from. A save names
+ * those copies (`base`), and the server takes it only over one of them, so a run that never saw the account's newer copy (a new device
+ * played before the server answered, or a device played offline) can't replace it (#1522's review, S1). And a run of another account's,
+ * or a guest's, is never shown or sent (S2).
+ */
+import { account, limitedGuest } from "../account.ts";
+import type { Place } from "./rules.ts";
+import { saveRun, spend, storeKey, type Run } from "./state.ts";
+
+/** A run and its stamp. */
+export interface Stamped {
+  run: Run;
+  savedAt: number;
+}
+/** The server's copy as it answers (both null: nothing saved). The run is checked against the maze before it's used (state.ts runFrom). */
+export interface ServerCopy {
+  run: unknown;
+  savedAt: number | null;
+}
+
+/**
+ * What this device keeps beside its run of a maze. `user`: the account that played it (null: none was known). `t`: its stamp, when it
+ * last changed here (or the server's copy's, taken). `base`: the server's copy this device last agreed on (taken, saved, or found to be
+ * its own as it came in; null: none). `sent`: the stamps it sent since then with no answer yet, any of which the server may now hold.
+ */
+export interface Kept {
+  user: string | null;
+  t: number;
+  base: number | null;
+  sent: number[];
+}
+/** The sends kept unanswered, at most: with `base`, under the server's cap on a save's `base` (server dungeon.ts `DUNGEON_LIMITS.base`). */
+export const SENT_KEPT = 4;
+
+/**
+ * The server's answer as you come in, against this device's run (`mine`: there is one, and it's yours: `yours`). "take" the server's
+ * copy; "keep" this device's, saving from here; "none": the server couldn't answer (offline, a guest, an error), so this visit sends
+ * nothing. This device's run is kept only when the server's copy is one it grew from (`base`, or a send of its own that landed), or its
+ * very own (`t`). Any other copy was saved meanwhile from somewhere else, so it's taken, and this device's play since its base goes: the
+ * server would refuse it anyway.
+ */
+export function weigh(k: Kept | null, mine: boolean, server: ServerCopy | null): "take" | "keep" | "none" {
+  if (!server) return "none";
+  const s = server.savedAt;
+  if (server.run === null || server.run === undefined || s === null) return "keep";
+  if (!mine || !k) return "take";
+  return s === k.t || s === k.base || k.sent.includes(s) ? "keep" : "take";
+}
+
+/**
+ * The run as the server keeps it: never with a fight waiting for its result (that's played on this device). A run waiting on a fight goes
+ * as it stood before the move that met the minion: where the move started, its token given back.
+ */
+export function forServer(r: Run): Run {
+  const f = r.fight;
+  return f ? { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), fight: null } : r;
+}
+
+/**
+ * The checkpoints' sender: nothing goes until it's opened (the server answered as you came in, and this device's run follows its copy);
+ * then one request at a time, and while one is on its way, a newer run waits and replaces any run waiting before it. Checkpoints in the
+ * same moment (a won fight that lands on a present) go as one. A run no newer than the last one sent isn't sent again. Leaving sends at
+ * once (the page may be closing) when nothing is on its way, and right after its answer when something is (#1522's delta review, nit
+ * 1: two at once could land in either order), with `keepalive`; once is enough.
+ */
+export class Checkpoints {
+  private waiting: Stamped | null = null;
+  /** The run waiting goes as the page leaves. */
+  private leaving = false;
+  private busy = false;
+  private queued = false;
+  private sent = 0;
+  private opened = false;
+  constructor(private readonly send: (s: Stamped, leaving: boolean) => Promise<boolean>) {}
+
+  /** Saving may go from now on: a checkpoint waiting goes. */
+  open(): void {
+    this.opened = true;
+    if (this.waiting) this.schedule();
+  }
+
+  save(s: Stamped): void {
+    if (s.savedAt <= this.sent) return;
+    this.waiting = s;
+    if (this.opened) this.schedule();
+  }
+
+  leave(s: Stamped): void {
+    if (!this.opened || s.savedAt <= this.sent) return;
+    this.waiting = s;
+    this.leaving = true;
+    // (Its request starts before this returns when nothing is on its way: a page closing runs nothing after.)
+    void this.flush();
+  }
+
+  private schedule(): void {
+    if (this.busy || this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      void this.flush();
+    });
+  }
+
+  private async flush(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      for (let s = this.waiting; s; s = this.waiting) {
+        const leaving = this.leaving;
+        this.waiting = null;
+        this.leaving = false;
+        if (s.savedAt <= this.sent) continue;
+        // (Leaving goes once, whatever its answer: the page may be gone. A checkpoint not sent, offline say, is left unmarked, so the next
+        // checkpoint or leaving sends the latest run.)
+        if (leaving) this.sent = s.savedAt;
+        if (await this.send(s, leaving).catch(() => false)) this.sent = Math.max(this.sent, s.savedAt);
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+}
+
+const keptKey = (p: Place) => `hunchess.tokenMaze.${p.maze.id}.save.v1`;
+/** The records this page couldn't write to storage: read in its place (#1522's review, nit 7: with no storage, nothing was ever sent). */
+const memo = new Map<string, Kept>();
+/** The latest stamp written on this page, so two writes in the same millisecond still go up. */
+let lastStamp = 0;
+
+const stampOf = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
+/** This device's record of its run of this maze, or null: none. */
+export function readKept(p: Place): Kept | null {
+  const kept = memo.get(keptKey(p));
+  if (kept) return kept;
+  try {
+    const raw = localStorage.getItem(keptKey(p));
+    const k = raw ? (JSON.parse(raw) as Partial<Kept> | null) : null;
+    return k && (k.user === null || typeof k.user === "string") && stampOf(k.t) && (k.base === null || stampOf(k.base)) && Array.isArray(k.sent) && k.sent.every(stampOf) ? (k as Kept) : null;
+  } catch {
+    return null;
+  }
+}
+function writeKept(p: Place, k: Kept): void {
+  lastStamp = Math.max(lastStamp, k.t);
+  try {
+    localStorage.setItem(keptKey(p), JSON.stringify(k));
+    memo.delete(keptKey(p));
+  } catch {
+    memo.set(keptKey(p), k);
+  }
+}
+
+/** Whether this device keeps a run of this maze. */
+export function hasDeviceRun(p: Place): boolean {
+  try {
+    return localStorage.getItem(storeKey(p)) !== null;
+  } catch {
+    return false;
+  }
+}
+/**
+ * Whether this device's run of this maze is yours (`me`: the account playing now, null: none known): its record says you played it here,
+ * or took it from your server copy. Another account's run, a guest's, or one with no record (#1522's delta review, nit 3) isn't: it's
+ * never shown, sent, weighed or written over by following the account's wall.
+ */
+export function yours(p: Place, me: string | null): boolean {
+  if (!hasDeviceRun(p)) return false;
+  const k = readKept(p);
+  return !!k && k.user === me;
+}
+
+/**
+ * A new stamp above `floor` (the record's own, this page's latest). This device's clock when it's past it. When it isn't (a copy taken
+ * from a device whose clock runs ahead), a step above it of up to a second, drawn at random, so two devices playing on from the same
+ * copy don't name their runs alike (#1522's delta review, nit 2: one would keep the other's copy as its own).
+ */
+function freshStamp(floor: number): number {
+  const now = Date.now();
+  return now > floor ? now : floor + 1 + Math.floor(Math.random() * 1000);
+}
+
+/**
+ * Stamps this device's run as changed now by `me`, and answers the stamp. Stamps keep rising across page loads (above the record's own,
+ * so above a copy taken from a device whose clock runs ahead). A run that wasn't yours starts its own record: it grew from no copy of
+ * the server's that this device knows.
+ */
+export function stampDevice(p: Place, me: string | null): number {
+  const k = readKept(p);
+  const mine = k && k.user === me ? k : null;
+  const t = freshStamp(Math.max(k?.t ?? 0, lastStamp));
+  writeKept(p, { user: me, t, base: mine?.base ?? null, sent: mine?.sent ?? [] });
+  return t;
+}
+
+/**
+ * The run with this device's stamp, as a checkpoint or leaving sends it, or null: nothing to send. That's a run with no record of yours
+ * (never changed here by you), and a run the server already holds as it is (`t` is its `base`: no write that changes nothing, nit 6).
+ * Stamped as it left instead, a run nobody has played (you open the maze on a new device and leave before the server answers) would go
+ * up and replace the account's real run.
+ */
+export function stamped(p: Place, me: string | null, run: Run): Stamped | null {
+  const k = readKept(p);
+  return k && k.user === me && k.t !== k.base ? { run, savedAt: k.t } : null;
+}
+
+/** Who's playing: the account's id, or null when none is known (offline, local dev). */
+export const playerId = (): string | null => account().profile?.user.id ?? null;
+/** An account the server keeps a run for: signed in, or a guest's account where sign-in isn't set up (as the tower's). */
+const canSync = () => !!account().profile && !limitedGuest();
+const PATH = "/api/dungeon/run";
+
+/**
+ * The maze's saving to the server for `me` (the account playing as the maze opened): its checkpoints, leaving, and the server's copy
+ * asked for once as you come in (`fetch`, then `arrive` with the answer; `took` once its copy is taken).
+ */
+export function dungeonSave(p: Place, me: string | null) {
+  /** A save was refused: the server holds a copy saved from somewhere else meanwhile. Nothing more goes this visit. */
+  let stale = false;
+  const ours = () => !stale && me !== null && canSync() && playerId() === me;
+  const points = new Checkpoints(async (s, leaving) => {
+    const k = readKept(p);
+    if (!ours() || !k || k.user !== me) return false;
+    // (The copies this run grew from: the one agreed on and the sends since. This one joins them, as it may land without an answer.)
+    const base = [...new Set([...(k.base === null ? [] : [k.base]), ...k.sent])];
+    writeKept(p, { ...k, sent: [...k.sent.filter((x) => x !== s.savedAt), s.savedAt].slice(-SENT_KEPT) });
+    const res = await fetch(PATH, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dungeon: p.maze.id, run: forServer(s.run), savedAt: s.savedAt, base }),
+      ...(leaving ? { keepalive: true } : {}),
+    });
+    if (!res.ok) return false;
+    const b = (await res.json()) as { saved?: unknown; savedAt?: unknown };
+    const now = readKept(p);
+    if (b.saved !== true) {
+      stale = true;
+      // (Refused, and the server holds a copy named as one of this device's: another device's, stamped alike. This device's run is named
+      // again, so its next visit takes that copy rather than keep it as its own: nit 2.)
+      const held = b.savedAt;
+      if (now && now.user === me && typeof held === "number" && (now.t === held || now.sent.includes(held)))
+        writeKept(p, { ...now, t: now.t === held ? freshStamp(Math.max(now.t, lastStamp)) : now.t, sent: now.sent.filter((x) => x !== held) });
+      return false;
+    }
+    // (Saved: it's the copy agreed on now, unless a later one of this device's already is. A change since stays to send.)
+    if (now && now.user === me && (now.base === null || s.savedAt > now.base)) writeKept(p, { ...now, base: s.savedAt, sent: now.sent.filter((x) => x > s.savedAt) });
+    return true;
+  });
+  return {
+    /** Whether the server is asked as you come in (an account it keeps runs for): the maze waits for its answer only then. */
+    asks: ours(),
+    checkpoint: (run: Run) => {
+      const s = !stale ? stamped(p, me, run) : null;
+      if (s) points.save(s);
+    },
+    leave: (run: Run) => {
+      const s = !stale ? stamped(p, me, run) : null;
+      if (s) points.leave(s);
+    },
+    /** The server's copy, or null (a guest, offline, an error). */
+    async fetch(): Promise<ServerCopy | null> {
+      try {
+        if (!ours()) return null;
+        const res = await fetch(`${PATH}?dungeon=${encodeURIComponent(p.maze.id)}`, { credentials: "same-origin" });
+        if (!res.ok) return null;
+        const b = (await res.json()) as { run?: unknown; savedAt?: unknown };
+        return { run: b.run ?? null, savedAt: typeof b.savedAt === "number" ? b.savedAt : null };
+      } catch {
+        return null;
+      }
+    },
+    /**
+     * The server's answer as you came in (`fetch`), weighed against this device's run (`mine`: `yours` as the maze opened). "keep": saving
+     * goes from here, from the copy agreed on. "take": the screen takes the server's copy (`took`), or, when it can't (you've played,
+     * the answer coming after the wait), nothing goes this visit and its line says so. "none": nothing goes this visit.
+     */
+    arrive(server: ServerCopy | null, mine: boolean): "take" | "keep" | "none" {
+      const how = weigh(readKept(p), mine, server);
+      if (how !== "keep" || !ours()) return how;
+      const k = readKept(p);
+      const s = server!.savedAt;
+      // (Nothing on the server yet: no copy agreed on, but a send of this device's may still land after this answer, so it's kept.)
+      if (mine && k && k.user === me) writeKept(p, s === null ? { ...k, base: null } : { ...k, base: s, sent: k.sent.filter((x) => x > s) });
+      points.open();
+      return how;
+    },
+    /** The server's copy taken (its stamp): it's this device's run now, and yours. */
+    took(savedAt: number) {
+      writeKept(p, { user: me, t: savedAt, base: savedAt, sent: [] });
+      if (ours()) points.open();
+    },
+    /**
+     * The run following the account's word (the wall of ice), not played: kept on this device only when its run is yours (#1522's delta
+     * review, S1). Over another account's run it would go up into theirs as they came back. The screen keeps it meanwhile, and your
+     * first move writes it as yours.
+     */
+    followed(run: Run) {
+      if (yours(p, me)) saveRun(p, run);
+    },
+  };
+}

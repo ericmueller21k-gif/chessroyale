@@ -23,9 +23,15 @@ const state = (page) => page.evaluate(() => window.__dungeonTokens());
 /** The maze opened on a run with Holly beaten, standing on the stretch at row `r` (as the device keeps a run), drawn and settled. */
 async function standing(page, r) {
   await page.goto(`${BASE}/dungeon-tokens?allpieces`);
-  await page.evaluate((r) => {
+  // (Kept as the account's own run: its record beside it, naming the server's copy as the one it grew from (e2e/helpers.ts keepMazeRun).
+  // The maze opens once the account is known.)
+  await page.waitForSelector(".dt-root", { timeout: 60_000 });
+  await page.evaluate(async (r) => {
     const run = { at: { c: 17, r }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+    const user = (await (await fetch("/api/me")).json()).user.id;
+    const t = (await (await fetch("/api/dungeon/run?dungeon=holiday")).json()).savedAt ?? 1;
     localStorage.setItem("hunchess.tokenMaze.holiday.v1", JSON.stringify(run));
+    localStorage.setItem("hunchess.tokenMaze.holiday.save.v1", JSON.stringify({ user, t, base: t, sent: [] }));
   }, r);
   await page.reload();
   await page.waitForSelector('.dt-root[data-drawn="1"]', { timeout: 60_000 });
