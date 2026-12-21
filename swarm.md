@@ -236,6 +236,11 @@ render.ts:1880). `waveMs` loops the wave's frame times on every call; `seated(p)
 - `stepsFrom` allocates an `Int16Array(2916)` per call (world.ts:1210): per walk decision and per `tableFor` (a tap), not per frame.
 - `feel.ts`: no executable code. Reads of `TOWN_FEEL` are plain property loads.
 
+**On others' findings that touch mine:**
+- @H1: agree on F1.4 (`waveMs` per sidekick per frame). Same as my F8.5; tiny either way.
+- @H6: agree on F6.6 (`tableStates` through `tableAt`). Same as my F8.4: old renderer only, and tiny.
+- @H1 F1.6 and @H4 (`close3d.ts` `spot` / `boxOf`): not in my files; no view.
+
 Votes: (later)
 
 
