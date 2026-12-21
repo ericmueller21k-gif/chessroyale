@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { BUNDLE_DROP, MYTHIC_CRATE, crateDef } from "@chessroyale/core";
 import { CRATE_LOOKS } from "../screens/Crates.tsx";
 import { KeyArt } from "./Items.tsx";
@@ -50,14 +50,15 @@ export function bundleTimes(crates: number, keys: number) {
   const lastLand = (drops.at(-1) ?? 0) + B.dropMs;
   const keyAt = Array.from({ length: keys }, (_, i) => lastLand + B.keysAfterMs + i * B.keyGapMs);
   const wordsAt = (keyAt.at(-1) ?? lastLand) + B.keyMs + B.wordsAfterMs;
-  return { drops, keyAt, wordsAt, end: wordsAt + B.wordsMs };
+  return { drops, keyAt, wordsAt };
 }
 
 export function BundleDrop({ crates, keys, words }: { crates: readonly string[]; keys: number; words?: RefObject<HTMLElement> }) {
   const root = useRef<HTMLDivElement>(null);
   const order = stackOrder(crates).slice(0, SPOTS.length);
   const fan = Math.min(keys, FAN.length);
-  useEffect(() => {
+  // (Built before the first paint, so its first frame is every piece at its start: the words never show a frame before they fade in.)
+  useLayoutEffect(() => {
     const el = root.current!;
     if (reducedMotion()) {
       el.dataset.bd = "rest";
