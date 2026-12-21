@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:00Z Dec 21
+- #1587 review done (archived): no blockers; S1 (reveal holds eat the 3:00, so most wins get held for review), S2 (his late move after 0:00), N1-N5. Fix helper session_01JuCWRsoNy3DsGtjZkfFFzd (Opus xhigh, brief snowman-review-fixes.md). Then a delta read by me, CI, Eric's banners OK, merge.
+
 ## 03:58Z Dec 21
 - Snowman fix round done (helper archived): PR #1587 (claude/snowman-quest 3c701716d, full-e2e) open, subscribed. Independent review: session_01JuCWRs7LBi76U1Q4cqoMhp (Opus xhigh, read-only, brief snowman-review.md). Stills of the wall and the 0:00 freeze sent to Eric.
 - Still waiting on Eric's OK for the banners.test.ts guard edit before #1587 merges.
