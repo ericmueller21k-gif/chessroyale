@@ -144,6 +144,47 @@ test("a move before the server answers can't replace the account's run: the toke
   expect((await held(page)).run).toMatchObject({ at: { c: 17, r: 13 }, beaten: ["jingle"] });
 });
 
+test("the maze open in two tabs, and one picks up a run saved on another device: the other tab says so at its next move, and never saves its older run over it", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.goto("/dungeon-tokens?seed=6");
+  await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 30_000 });
+  const run = { at: { c: 17, r: 13 }, beaten: ["jingle"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+  const savedAt = Date.now();
+  expect((await (await page.request.post("/api/dungeon/run", { data: { dungeon: "holiday", run, savedAt, base: [] } })).json()).saved).toBe(true);
+  const other = await context.newPage();
+  await other.goto("/dungeon-tokens");
+  await expect(other.getByTestId("dt-line")).toHaveText("We picked up your saved run.", { timeout: 30_000 });
+  await page.bringToFront();
+  await step(page);
+  await expect(page.getByTestId("dt-line")).toHaveText("Your run was saved on another device. Leave and come back in to pick it up.");
+  await page.goto("/");
+  await page.waitForTimeout(500);
+  expect(await held(page)).toMatchObject({ run: { at: { c: 17, r: 13 }, beaten: ["jingle"] }, savedAt });
+  // (Back in, it's the run picked up.)
+  await page.goto("/dungeon-tokens");
+  await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 30_000 });
+  expect(await state(page)).toMatchObject({ you: { c: 17, r: 13 }, beaten: ["jingle"] });
+});
+
+test("a page the browser may bring back with Back isn't left for good: a save lost as it went away is sent again", async ({ page }) => {
+  await page.goto("/dungeon-tokens?seed=6");
+  await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 30_000 });
+  await step(page);
+  // (The save as the page goes away never gets through. The page's own fetch, stubbed for that one.)
+  const lost = await page.evaluate(async () => {
+    const real = window.fetch;
+    let sent = 0;
+    window.fetch = (u, i) => (String(u) === "/api/dungeon/run" && !sent++ ? Promise.reject(new TypeError("offline")) : real.call(window, u, i));
+    dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    await new Promise((r) => setTimeout(r, 100));
+    return sent;
+  });
+  expect(lost).toBe(1);
+  expect((await held(page)).run).toBeNull();
+  await page.goto("/");
+  await expect.poll(async () => (await held(page)).run?.at).toEqual({ c: 10, r: 2 });
+});
+
 test("back from a fight, its result waits for the server's answer: a run saved meanwhile on another device is picked up, the fight's result going with the run it replaces", async ({ page }) => {
   test.setTimeout(180_000);
   const root = page.locator(".dt-root");
