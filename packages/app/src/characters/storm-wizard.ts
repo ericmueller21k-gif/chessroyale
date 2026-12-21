@@ -9,6 +9,7 @@
 import { canvas, edge, inEllipse, line, poly, shade, toGrid } from "./paint.ts";
 import { lieDown, partSize, partsOnUse, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type ArmPose, type GodKingAnim, type KingBeat } from "./god-king.ts";
+import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
 export const STORM_WIZARD_PALETTE = {
@@ -543,7 +544,8 @@ export const STORM_WIZARD: Character = {
   foot: GOD_KING.foot,
   palette: STORM_WIZARD_PALETTE,
   halo: "#26314f",
-  looks: { black: STORM_WIZARD_BLACK },
+  // A chroma: his robes and hat in its color, their silver in its partner's, his cloak in its deep one.
+  looks: { black: STORM_WIZARD_BLACK, ...chromaLooks(({ cloth: [a, b, c, d], trim: [y, g, G, h], cloak: [p, P, q] }) => ({ a, b, c, d, y, g, G, h, p, P, q })) },
   parts: PARTS,
   anims: ANIMS,
 };
