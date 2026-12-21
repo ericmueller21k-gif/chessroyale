@@ -101,6 +101,7 @@
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
     "packages/server/src/santa-match.ts",
+    "packages/server/src/santa-unlock.ts",
     "packages/server/src/snowman-quest.ts",
     "packages/server/src/bosses/santa-ride.ts",
     "packages/server/src/boss-tokens.ts",
@@ -1133,12 +1134,13 @@
       "paths": ["packages/app/src/dungeon/holiday/kits.ts", "packages/app/src/dungeon/holiday/lines.ts", "packages/app/src/dungeon/holiday/effects.ts", "packages/app/src/dungeon/holiday/minions/**"],
       "specs": ["e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts"]
     },
-    "Santa, the holiday dungeon's boss (Dec 18: his figure, lines, kit and his attack on a king; his missing piece, its rules and its scene before START!; his naughty and nice pawns' hats; his Ultimate Sleigh Ride, its rules and its sleigh, reindeer and reins on the board)": {
+    "Santa, the holiday dungeon's boss (Dec 18: his figure, lines, kit and his attack on a king; his missing piece, its rules and its scene before START!; his naughty and nice pawns' hats; his Ultimate Sleigh Ride, its rules and its sleigh, reindeer and reins on the board; Dec 21: his sounds, and his card in Boss Battle)": {
       "paths": [
         "packages/app/src/characters/santa.ts",
         "packages/app/src/dungeon/holiday/santa-kit.ts",
         "packages/app/src/dungeon/holiday/santa-lines.ts",
         "packages/app/src/dungeon/holiday/santa-effects.ts",
+        "packages/app/src/dungeon/holiday/santa-sounds.ts",
         "packages/app/src/dungeon/holiday/SantaMissing.tsx",
         "packages/app/src/dungeon/holiday/santa-missing.css",
         "packages/app/src/dungeon/holiday/SantaHats.tsx",
@@ -1154,7 +1156,7 @@
         "packages/app/src/dungeon/holiday/santa-swirl.png",
         "scripts/bake-dungeon-santa.ts"
       ],
-      "specs": ["e2e/santa.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts", "e2e/dungeon-santa-arrival.spec.ts"]
+      "specs": ["e2e/santa.spec.ts", "e2e/boss-character.spec.ts", "e2e/boss-bar-same.spec.ts", "e2e/boss-bubble.spec.ts", "e2e/boss-side.spec.ts", "e2e/king-attack.spec.ts", "e2e/dungeon-santa-arrival.spec.ts", "e2e/boss-select.spec.ts", "e2e/boss-smoke.spec.ts"]
     },
     "the Abominable Snowman, the holiday dungeon's mini boss (Dec 21: his figure, lines, kit and attack on a king; his Snowball and Avalanche; his wall of ice in the maze, his refereed match and the golden present)": {
       "paths": [
