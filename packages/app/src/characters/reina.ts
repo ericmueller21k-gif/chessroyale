@@ -9,7 +9,7 @@
  * jacket, boots and cape only.
  */
 import { canvas, toGrid } from "./paint.ts";
-import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
@@ -661,6 +661,18 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
 
 /** Where her strike's three lines cross. */
 const CROSS: Pt = [-1, 20];
+/** No charges left (400 ms): she gives the wand a shake, it only fizzles, and she shows an empty hand. */
+const CANT: Anim = {
+  loop: false,
+  get frames() {
+    return (cantFrames ??= [-34, 6, -28, 0, -8].map((wand, i): Frame => {
+      const p: Pose = { ...STAND, y: 1, wand, armR: [[18, 26], [12, i < 4 ? 20 : 22]], blow: [i % 2 ? 3 : -3, 0], phase: i, eyes: i < 2 ? "open" : "shut", ...(i > 1 ? { armL: [[44, 26], [50, 21]], openL: true } : {}) };
+      const [x, y] = endAt(p);
+      return { ms: 80, ...draw(i < 4 ? p : { ...p, y: 0 }, i < 4 ? [[-3, -1], [2, -3], [0, -6], [4, -5]].slice(i % 2, 2 + i).map(([dx, dy], n) => speck(x + dx!, y + dy! - i, n % 2 ? "i" : "I")) : []) };
+    }));
+  },
+};
+let cantFrames: Frame[] | undefined;
 const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   idle: like("idle", (_, i, k) => idleFrame(i, k), (i) => (i >= 9 && i <= 16 ? 2 : 1)),
   // A pawn spins in a column of light, turns to light itself, and she steps out of it a queen.
@@ -735,7 +747,7 @@ export const REINA: Character = {
     ...chromaLooks(({ cloth: [a, b, c, d], trim: [t0, t1, t2, t3], cloak: [, x, X, w] }) => ({ a, b, c, d, n: d, N: d, r: t0, R: t1, q: t3, y: t0, Y: t2, z: t0, Z: t1, x, X, w })),
   },
   parts: PARTS,
-  anims: ANIMS,
+  anims: { ...ANIMS, cant: CANT },
 };
 
 /** Where the wand's end is, from the top-left of her square, in squares: thrown out, and held high (KING_TIP). */
