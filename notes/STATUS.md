@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:02Z Dec 21
+- ERIC: two more chromas (2% and a multicolor 1%), odds from the top end -> Royal, Stained Glass: helper session_01JuCWRtHMik8PTW5pFzpxCQ, branch
+  claude/chromas-two-more (from #1604's branch), chromas-two-more.md. Mockup to Eric. Merges right after #1604.
+- #1604 champion chromas OPEN (draft, targeted, subscribed); its helper finishes the primary/secondary checks.
+- The champions' base is now b35d2479 (contract test fixed, chromas with the swap merged); every wave helper told to merge it.
+- ERIC: no research on a private repo, it's settled for now (RULES.md). Launch-check helper told to drop it.
+
 ## 22:55Z Dec 21 — THE WAVE (Eric lifted the two-at-once cap for this week; RULES.md last entry; wave-dec21.md holds for all)
 Helpers started 22:54Z, all claude-opus-5-6 high, reporting to session_01JuCWRvS8s1R844zXALBNfq:
 | Job | Session | Branch | Lane / next |
