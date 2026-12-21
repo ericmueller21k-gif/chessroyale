@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 09:50Z Dec 21
+- MERGED #1592 polish batch (273def547; own run 694/0/0; helper archived). First run red at town-afk:126 (own cause: pics read old tags); fix also found engine forgetTags matched by name only (now kind|name, tagWho). Main watcher bu956sp4t.
+- Helper started: dungeon-save finish session_01JuCWRvbWBHer1ycxKBnTo7 (Opus xhigh, alone; brief dungeon-save-finish.md; #1522, full lane). Conflicts: areas.json, DungeonTokens.tsx, state.ts, Legal.tsx. NEXT: independent review of #1522 (xhigh), then boards nit 4 (full lane), Santa N7 notice.
+
 ## 09:15Z Dec 21
 - Polish helper done: PR #1592 (claude/polish-dec21 4c2a19cb1; targeted; subscribed). Director checked key-size sheets (end card, maze): OK; 320 before/after sent to Eric. Helper waits on CI and fixes red.
 - Boards nit 4 REAL (full lane job): ledger.ts moveCopiesStatements ~669 and deleteItems ~618 leave the shop `equipped` row slot='board' naming a moved crate-board copy; hidden today by shopState's LEFT JOIN, but it re-equips if traded back and shows in data export. Fix: DELETE FROM equipped WHERE slot='board' AND item_id IN (moved) AND ours, in both; server trades test.
