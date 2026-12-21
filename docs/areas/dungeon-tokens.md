@@ -251,7 +251,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   `weigh` keeps this device's run when the server's copy is one it grew from or its own, or older than the one agreed on (an answer that
   crossed a save's), and takes any other ("We picked up your saved run.", a result waiting dropped). An answer after the wait, once you've played, can't be: nothing goes up, and for the rest of the visit
   the line says "Your run was saved on another device. Leave and come back in to pick it up." A tab that opened with no run of yours, answered
-  with an older copy of what another tab here has played since, takes this device's run instead (`joined`). No answer, nothing goes up. Above a copy from a fast clock a stamp
+  with a copy of what another tab here has played, takes this device's run instead (`joined`), and that tab's waiting fight stays. No answer, nothing goes up. Above a copy from a fast clock a stamp
   steps up at random (under a second); a save refused for a stamp the server holds from elsewhere is stamped again.
 - **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
   started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
@@ -262,7 +262,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (a disposed world gives its WebGL context up for good), under the cover.
 - **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
   host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent,
-  and written on the device only over a run of yours, `followed`). The run's stamp stays, so a save refused for one sent before counts as landed.
+  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so a save refused for one sent before counts as landed.
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).
@@ -317,8 +317,8 @@ two extra lives (Dec 21) they cap it at 70% ([2026-12-21-dungeon-easier.md](../d
   coming back from the server's check as it was sent (a copy kept before the newer fields or the last stretch still loads), the checkpoints'
   sender (nothing before it's opened, one at a time, the latest winning, leaving at once, a stalled checkpoint given up, a hidden page's leave too), a kept result only for its own fight, the record (whose run, stamps rising across loads,
   kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2; #1599's: an old visit's leave, two tabs, an answer out of date, a run played offline), and
-  2,720 random orders over a bad network with offline spells and the wall of ice changing, on one or two devices with one or two tabs: no save may replace another device's
-  play, no tab may write an older copy over newer play here, your own is kept, and the tab you're in never goes silent (more by hand: `DUNGEON_ORDERS=<first seed>:<how many>`). `e2e/dungeon-save.spec.ts`:
+  2,720 random orders over a bad network with offline spells, fights waiting and the wall of ice changing, on one or two devices with one or two tabs: no save may replace another
+  device's play, no tab may write an older copy over newer play here or drop another tab's waiting fight, your own is kept, and the tab you're in never goes silent (more by hand: `DUNGEON_ORDERS=<first seed>:<how many>`). `e2e/dungeon-save.spec.ts`:
   up as you leave (a move sends nothing, an unchanged run isn't sent again), picked up on a device with none, a guest's never sent, a copy
   that opens the last stretch built again on a new canvas, the tokens waiting for the server, a fight's result settled once after a reload
   under the cover (never another fight's), and another account's run never shown.
