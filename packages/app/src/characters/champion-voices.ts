@@ -23,12 +23,13 @@ export interface ChampionVoice {
   sounds: ChampionSounds | null;
 }
 
-export type ChampionId = "god-king" | "storm-wizard";
+export type ChampionId = "god-king" | "storm-wizard" | "ninja";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   "god-king": { title: "God King", name: "God King", lines: null, sounds: null },
   "storm-wizard": { title: "Storm Wizard", name: "God King", lines: null, sounds: null },
+  ninja: { title: "Ninja", name: "Ninja", lines: null, sounds: null },
 };
 export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
 
