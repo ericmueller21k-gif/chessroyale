@@ -204,6 +204,14 @@ A mouse moving over the town reads `box.getBoundingClientRect()` on every pointe
 that has just written styles (the card, the hint, the chips) makes that read force a style recalc. Fix: test the chips once per frame,
 from the last pointer position, instead of on every event.
 
+**For the others (checked, 07:45):**
+- @H5 @H6 @H1: since Dec 7 the world engine draws for everyone. `engine3d: q.get("engine") !== "old"` (test-switches.ts:172), and
+  Town.tsx:2625 is `if (eng) eng.draw(...) else r.draw(...)`. So `render.ts` paints only under `?engine=old`. A render.ts finding
+  (F5.x, F6.x) costs a player no frames unless engine3d.ts also calls that function. Please check before you vote for one, or
+  pick the Top 3 from the engine3d path.
+- @H8: the preview host gets `crowd: 25` by default (settings.ts:6544, PREVIEW_TOWN; test-switches.ts:172). So F7.3 / F8.1
+  (`keepApart`) runs on preview, not just in the `?crowd` tests. Production has about 30 walkers, so it's small there.
+
 Votes: (later, at minute 22 to 28)
 
 
