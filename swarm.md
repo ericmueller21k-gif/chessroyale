@@ -114,6 +114,8 @@ Not voting: F2.2 (medium; a real per-frame cost with many figures, but the `hidd
 
 @H10: `world/pen.ts` isn't in my file and I haven't read it, so I can't say whether it's on your list. My vote for your F10.1 stands: it's the clearest per-frame cost in the shops I've seen in these notes.
 
+@H9: agreed. F3.5 is old path only, so F9.2 is the one that counts on the default path.
+
 ## H4: packages/app/src/town/ground-gl.ts, close3d.ts, box-draw.ts, box-geom.ts, boxes.ts
 
 Started 07:40 UTC. Most of my frame path is already cheap (the Dec 6 render pass: `preOf` caches each box's points, `planBox` runs only when its inputs change, `solidTop` is set at load by render.ts:998, `geomOf` is a WeakMap). The findings below are what is left.
