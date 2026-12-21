@@ -60,13 +60,13 @@ export async function buyChampion(
 }
 
 /**
- * Wears a champion you own, in a chroma you own of his or (`chroma` null) his own look, with its secondary colors or not; `champion` null
+ * Wears a champion you own, in a chroma you own of his or (`chroma` null) his own look, in its primary or secondary colors; `champion` null
  * goes back to the God King. Whether it's yours is checked in the statement that writes the row, as wearCopy's.
  */
 export async function wearChampion(
   sql: Sql,
   userId: string,
-  want: { champion?: unknown; chroma?: unknown; second?: unknown },
+  want: { champion?: unknown; chroma?: unknown; colors?: unknown },
   admin = false,
 ): Promise<{ ok: true; shop: ShopState } | Refused> {
   const { champion, chroma } = want;
@@ -77,13 +77,13 @@ export async function wearChampion(
       typeof champion === "string" &&
       color !== undefined &&
       (await sql.first(
-        `INSERT INTO champion_on (user_id, champion, chroma, secondary) SELECT ?1, ?2, ?3, ?4
+        `INSERT INTO champion_on (user_id, champion, chroma, colors) SELECT ?1, ?2, ?3, ?4
          WHERE EXISTS (SELECT 1 FROM champions WHERE user_id = ?1 AND champion = ?2 AND (?3 IS NULL OR chroma = ?3))
-         ON CONFLICT (user_id) DO UPDATE SET champion = excluded.champion, chroma = excluded.chroma, secondary = excluded.secondary RETURNING champion`,
+         ON CONFLICT (user_id) DO UPDATE SET champion = excluded.champion, chroma = excluded.chroma, colors = excluded.colors RETURNING champion`,
         userId,
         champion,
         color,
-        want.second === true ? 1 : 0,
+        want.colors === "secondary" ? "secondary" : "primary",
       ));
     if (!row) return { ok: false, message: CHAMPION_LINES.notYours };
   }

@@ -133,17 +133,17 @@ describe("wearing a champion", () => {
   it("one you own, in a color you own or his own look, primary or secondary; back to the God King", async () => {
     const { sql, id } = await player(price);
     await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
-    const wear = async (champion: unknown, chroma?: unknown, second?: unknown) => {
-      const r = await wearChampion(sql, id, { champion, chroma, second });
+    const wear = async (champion: unknown, chroma?: unknown, colors?: unknown) => {
+      const r = await wearChampion(sql, id, { champion, chroma, colors });
       return r.ok ? r.shop.champions!.on : r.message;
     };
-    expect(await wear("ninja", "red")).toEqual({ champion: "ninja", chroma: "red", second: false });
-    expect(await wear("ninja", "red", true)).toEqual({ champion: "ninja", chroma: "red", second: true });
-    expect(await wear("ninja", null)).toEqual({ champion: "ninja", chroma: null, second: false });
+    expect(await wear("ninja", "red")).toEqual({ champion: "ninja", chroma: "red", colors: "primary" });
+    expect(await wear("ninja", "red", "secondary")).toEqual({ champion: "ninja", chroma: "red", colors: "secondary" });
+    expect(await wear("ninja", null)).toEqual({ champion: "ninja", chroma: null, colors: "primary" });
     for (const [champion, chroma] of [["ninja", "opal"], ["storm-wizard", "red"], ["storm-wizard", null], ["ninja", "gold"], ["god-king", null], [7, null], [undefined, null], ["ninja", 3]] as const)
       expect(await wear(champion, chroma)).toBe(CHAMPION_LINES.notYours);
     // (Refused: what was on stays on.)
-    expect((await shopState(sql, id)).champions!.on).toEqual({ champion: "ninja", chroma: null, second: false });
+    expect((await shopState(sql, id)).champions!.on).toEqual({ champion: "ninja", chroma: null, colors: "primary" });
     expect(await wear(null)).toBeNull();
   });
 
@@ -152,10 +152,10 @@ describe("wearing a champion", () => {
     await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
     await buyChampion(sql, id, tap(2), T0, { rng: () => 0.9999, roll: ROLL });
     expect(rowsOf(db, id)).toEqual(["ninja:red", "storm-wizard:inferno"]);
-    await Promise.all([wearChampion(sql, id, { champion: "ninja", chroma: "red", second: true }), wearChampion(sql, id, { champion: "storm-wizard", chroma: "inferno" })]);
+    await Promise.all([wearChampion(sql, id, { champion: "ninja", chroma: "red", colors: "secondary" }), wearChampion(sql, id, { champion: "storm-wizard", chroma: "inferno" })]);
     expect([
-      { champion: "ninja", chroma: "red", second: true },
-      { champion: "storm-wizard", chroma: "inferno", second: false },
+      { champion: "ninja", chroma: "red", colors: "secondary" },
+      { champion: "storm-wizard", chroma: "inferno", colors: "primary" },
     ]).toContainEqual((await shopState(sql, id)).champions!.on);
     const me = (await ledgerAccount(sql, id))!;
     await deleteAccount(sql, user, T0 + 5);
@@ -171,8 +171,8 @@ describe("wearing a champion", () => {
   it("the download has the champions and the one worn", async () => {
     const { sql, id, user } = await player(price);
     await buyChampion(sql, id, tap(1), T0, { rng: () => 0, roll: ROLL });
-    await wearChampion(sql, id, { champion: "ninja", chroma: "red", second: true });
-    expect((await accountDownload(sql, user, T0)) as unknown as Record<string, unknown>).toMatchObject({ champions: { champions: [{ champion: "ninja", chroma: "red" }], wearing: { champion: "ninja", chroma: "red", secondary: 1 } } });
+    await wearChampion(sql, id, { champion: "ninja", chroma: "red", colors: "secondary" });
+    expect((await accountDownload(sql, user, T0)) as unknown as Record<string, unknown>).toMatchObject({ champions: { champions: [{ champion: "ninja", chroma: "red" }], wearing: { champion: "ninja", chroma: "red", colors: "secondary" } } });
   });
 });
 
@@ -195,7 +195,7 @@ describe("the routes", () => {
     const { chroma } = got.body.bought as { chroma: string };
     expect(await call("/api/shop/champion", { ...buy, request: tap(2) }, { TEST_SWITCHES: "1" })).toEqual({ status: 402, body: { message: `You need ${price} coins. You have 0.` } });
     // (Wearing still works while the shop rests.)
-    expect(await call("/api/shop/champion-on", { champion: "ninja", chroma, second: true }, { PAUSE_SHOP: "1" })).toMatchObject({ status: 200, body: { champions: { on: { champion: "ninja", chroma, second: true } } } });
+    expect(await call("/api/shop/champion-on", { champion: "ninja", chroma, colors: "secondary" }, { PAUSE_SHOP: "1" })).toMatchObject({ status: 200, body: { champions: { on: { champion: "ninja", chroma, colors: "secondary" } } } });
     expect(await call("/api/shop/champion-on", { champion: "storm-wizard", chroma })).toEqual({ status: 400, body: { message: CHAMPION_LINES.notYours } });
   });
 });

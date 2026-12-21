@@ -992,9 +992,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, ...(testRoll ? { roll: testRoll } : {}) });
     return r.ok ? json({ shop: r.shop, bought: r.bought }) : json({ message: r.message }, r.short ? 402 : 400);
   }
-  // POST /api/shop/champion-on {champion, chroma, second}: wears a champion you own (`champion` null: the God King). Answers your shop.
+  // POST /api/shop/champion-on {champion, chroma, colors}: wears a champion you own (`champion` null: the God King). Answers your shop.
   if (path === "/api/shop/champion-on" && request.method === "POST") {
-    const r = await wearChampion(sql, current.id, ((await jsonBody(request)) as { champion?: unknown; chroma?: unknown; second?: unknown }) ?? {}, admin);
+    const r = await wearChampion(sql, current.id, ((await jsonBody(request)) as { champion?: unknown; chroma?: unknown; colors?: unknown }) ?? {}, admin);
     return r.ok ? json(r.shop) : json({ message: r.message }, 400);
   }
   // (A board, Dec 12: short of coins is a 402 with its line, as a crate key's; a rank board not reached, a 400 with "Reach … to buy.".)

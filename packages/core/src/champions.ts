@@ -3,7 +3,7 @@
  * The champion is drawn evenly and his color by `CHROMAS`' weights; a champion and color you already have rolls again. Which champions are
  * in the roll is one setting, `SHOP.champions.roll`. The God King is everyone's, so he's never in it. The server rolls (accounts' champions.ts).
  */
-import { CHROMAS, isChroma, type ChromaId } from "./crates.ts";
+import { CHROMAS, isChroma, type ChampionColors, type ChromaId } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { SHOP } from "./settings.ts";
 import { shopPrice } from "./shop.ts";
@@ -14,13 +14,13 @@ export interface ChampionCopy {
   chroma: ChromaId;
 }
 /**
- * The champion you wear: in a chroma you own of his, or `chroma` null for his own look, which comes with any of them. `second`: the chroma's
- * secondary colors instead of its primary ones (Eric, Dec 21: "you can just tap to swap it"); the side you play never changes it.
+ * The champion you wear: in a chroma you own of his, or `chroma` null for his own look, which comes with any of them, and in which of that
+ * look's two colorings (Eric, Dec 21: "you can just tap to swap it"). The side you play never changes it.
  */
 export interface ChampionWorn {
   champion: string;
   chroma: ChromaId | null;
-  second: boolean;
+  colors: ChampionColors;
 }
 /** An account's champions: the colors it owns, in the order it got them, and the one it wears (null: the God King). */
 export interface ChampionsState {
