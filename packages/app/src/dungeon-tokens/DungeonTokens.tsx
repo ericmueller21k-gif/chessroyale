@@ -136,7 +136,8 @@ function prizeLine(p: Prize): string {
 
 /**
  * The line when the server holds a run saved on another device that this one can't take, because you've played since you came in (the
- * answer came after the wait): nothing goes up from here this visit (#1522's delta review, S2). The next visit takes it.
+ * answer came after the wait), or another tab picked it up meanwhile: nothing goes up from here this visit (#1522's delta review, S2).
+ * The next visit has it.
  */
 const SAVED_ELSEWHERE = "Your run was saved on another device. Leave and come back in to pick it up.";
 /** The line when you pick up a piece on a tile (Dec 19). */
@@ -192,7 +193,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const played = useRef(false);
   const setRun = (r: Run) => {
     runRef.current = r;
-    // (Not written once another tab has picked up a run saved on another device: this tab's is older, and the line says so.)
+    // (Not kept once another tab has picked up a run saved on another device: this tab's is older, and the line says so.)
     if (!sync.current!.changed(r)) setElsewhere(true);
     played.current = true;
     setRunState(r);

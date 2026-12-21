@@ -243,23 +243,23 @@ export function dungeonSave(p: Place, me: string | null) {
   /** The copies a record names: the one agreed on and the sends since, which its run grew from. */
   const named = (k: Kept) => [...new Set([...(k.base === null ? [] : [k.base]), ...k.sent])];
   /**
-   * This visit's run, as the device's record names it: its stamp (`own`) and the last copy taken that it grew from (`from`). The record is
-   * the device's, and another visit writes it too: another tab, or this tab's next visit while a leave of this one still waits. So a stamp
-   * that isn't `own` is another visit's run, which this one never sends as its own (`mineNow`). And once another visit has taken another
-   * device's copy, this one's run is older than it, and is neither sent nor written on the device (`follows`): it would name that copy as
-   * its base and replace it (#1599's follow-ups). Another tab's own play stops nothing: the tab played last wins.
+   * This visit's run as the device's record names it: its stamp (`own`), and the last copy of another device's it grew from (`from`).
+   * The record is the device's, and another visit writes it too: another tab, or the next visit while a leave of this one still waits.
+   * A stamp that isn't `own` is that visit's run, so this one has nothing to send (`toSend`). And once that visit has taken another
+   * device's copy, this visit's run is older than it: it's neither sent nor written on the device (`follows`), or it would name that copy
+   * as its base and replace it. Another tab's own play stops nothing: the tab played last wins (#1599's reviews).
    */
   const was = readKept(p);
   let own = was?.user === me ? was.t : null;
   let from = was?.user === me ? was.took : undefined;
   const follows = (k: Kept | null): k is Kept => !!k && k.user === me && k.took === from;
-  const mineNow = (run: Run): Stamped | null => (!stale && readKept(p)?.t === own && follows(readKept(p)) ? stamped(p, me, run) : null);
+  const toSend = (run: Run): Stamped | null => (!stale && readKept(p)?.t === own ? stamped(p, me, run) : null);
   const points = new Checkpoints(async (s, leaving, hidden) => {
     const k = readKept(p);
     if (!ours() || !follows(k)) return false;
     const base = named(k);
-    // (A later run of this device's went up meanwhile, another tab's say: the server's stamps only rise, so this one would be refused, and
-    // nothing more would go this visit.)
+    // (A later run of this device's went up while this one waited, from another tab: the server's stamps only rise, so it would refuse this
+    // one, and the visit would go silent. The next checkpoint goes over it.)
     if (base.some((t) => t > s.savedAt)) return false;
     // (This one joins them, as it may land without an answer.)
     writeKept(p, { ...k, sent: [...k.sent.filter((x) => x !== s.savedAt), s.savedAt].slice(-SENT_KEPT) });
@@ -278,14 +278,14 @@ export function dungeonSave(p: Place, me: string | null) {
     const now = readKept(p);
     if (b.saved !== true) {
       const held = b.savedAt;
-      const ofOurs = follows(now) && typeof held === "number";
-      // (A later save of this device's own, another tab's, landed first: nobody else's copy is there, so this visit's next save goes over it.)
-      if (ofOurs && held !== s.savedAt && named(now).includes(held)) return false;
+      const known = follows(now) && typeof held === "number";
+      // (The two were on their way at once, and the later one landed first: it's this device's own, so the next checkpoint goes over it.)
+      if (known && held !== s.savedAt && named(now).includes(held)) return false;
       stale = true;
       // (Refused, and the server holds a copy named as this device's run: another device's, stamped alike. This device's run is named
       // again, so its next visit takes that copy rather than keep it as its own: nit 2. Not once the record is a
       // later visit's, which took that copy: named again, it would go up over it with nothing changed.)
-      if (ofOurs && (now.t === held || now.sent.includes(held)))
+      if (known && (now.t === held || now.sent.includes(held)))
         writeKept(p, { ...now, t: now.t === held ? freshStamp(Math.max(now.t, lastStamp)) : now.t, sent: now.sent.filter((x) => x !== held) });
       return false;
     }
@@ -298,7 +298,7 @@ export function dungeonSave(p: Place, me: string | null) {
     asks: ours(),
     /**
      * The run changed (a move, a result, a new run): written on this device and stamped as yours. False: another tab has taken another
-     * device's copy since, so nothing is written and this visit saves nothing more (`from`).
+     * device's copy meanwhile, so nothing is written, and nothing goes up from here for the rest of the visit (`from`).
      */
     changed(run: Run): boolean {
       const k = readKept(p);
@@ -309,12 +309,12 @@ export function dungeonSave(p: Place, me: string | null) {
       return true;
     },
     checkpoint: (run: Run) => {
-      const s = mineNow(run);
+      const s = toSend(run);
       if (s) points.save(s);
     },
     /** `hidden`: the page was only hidden, and may be shown again (`Checkpoints`). */
     leave: (run: Run, hidden = false) => {
-      const s = mineNow(run);
+      const s = toSend(run);
       if (s) points.leave(s, hidden);
     },
     /** The server's copy, or null (a guest, offline, an error). */
@@ -346,17 +346,21 @@ export function dungeonSave(p: Place, me: string | null) {
     },
     /** The server's copy taken (its stamp): it's this device's run now, and yours. */
     took(savedAt: number) {
-      own = from = savedAt;
-      writeKept(p, { user: me, t: savedAt, base: savedAt, sent: [], took: savedAt });
+      const k = readKept(p);
+      // (This device's own: another tab's first moves here, saved since this one opened with no run. It's no other device's copy then.)
+      const itsOwn = k?.user === me && (k.t === savedAt || named(k).includes(savedAt));
+      own = savedAt;
+      from = itsOwn ? k.took : savedAt;
+      writeKept(p, { user: me, t: savedAt, base: savedAt, sent: itsOwn ? k.sent.filter((x) => x > savedAt) : [], ...(from === undefined ? {} : { took: from }) });
       if (ours()) points.open();
     },
     /**
      * The run following the account's word (the wall of ice), not played: kept on this device only when its run is yours (#1522's delta
-     * review, S1). Over another account's run it would go up into theirs as they came back. The screen keeps it meanwhile, and your
-     * first move writes it as yours.
+     * review, S1), and this visit's (another tab's play isn't written over). Over another account's run it would go up into theirs as they
+     * came back. The screen keeps it meanwhile, and your first move writes it as yours.
      */
     followed(run: Run) {
-      if (yours(p, me)) saveRun(p, run);
+      if (yours(p, me) && readKept(p)?.t === own) saveRun(p, run);
     },
   };
 }
