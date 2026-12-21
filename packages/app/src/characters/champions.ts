@@ -46,9 +46,12 @@ export function championLook(side: "w" | "b", ch: Character): string | undefined
 }
 
 type Step = Anim | (() => readonly Step[] | void);
-/** A champion's drawing-ahead steps (BossEffect.tsx artSteps), one that throws retiring him the same way; the God King's as they are. */
+/**
+ * A champion's drawing-ahead steps (BossEffect.tsx artSteps) and one that works out his chosen look's colors (champion-chromas.ts), one
+ * that throws retiring him the same way; the God King's as they are.
+ */
 export function championSteps<S extends Step>(steps: readonly S[]): S[] {
-  const { id } = championOn();
+  const { id, ch } = championOn();
   if (id === DEFAULT_CHAMPION) return [...steps];
   const guard = (step: Step): Step => () => {
     try {
@@ -57,7 +60,8 @@ export function championSteps<S extends Step>(steps: readonly S[]): S[] {
       retireChampion(id);
     }
   };
-  return steps.map(guard) as S[];
+  const look = () => void Object.keys(ch.looks?.[championLook("w", ch) ?? ""] ?? {});
+  return [...steps, look].map(guard) as S[];
 }
 
 /** Runs `draw` for the champion on. One that throws is retired for the page and the God King drawn instead, so a battle never breaks. */
