@@ -62,7 +62,7 @@ function puff(rate: number, at: number, len: number, top: number, seed: number):
  * His voice: a buzz at `f0(t)` with a throat's roughness (`rasp`) and breath (`air(t)`, 0 to 1), through three resonances whose
  * places `mouth` gives in Hz at `t`: an "ee" is about 300, 2300 and 3000, an "ah" 800, 1250 and 2600.
  */
-function cry(rate: number, f0: (t: number) => number, mouth: readonly [(t: number) => number, (t: number) => number, (t: number) => number], air: (t: number) => number, rasp: number, seed: number): Voice {
+export function cry(rate: number, f0: (t: number) => number, mouth: readonly [(t: number) => number, (t: number) => number, (t: number) => number], air: (t: number) => number, rasp: number, seed: number): Voice {
   const r = rng(seed);
   const n = noise(seed + 1);
   let [phase, rough, bend] = [0, 1, 0];

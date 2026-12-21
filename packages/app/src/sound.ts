@@ -2537,7 +2537,7 @@ const KING_CUES: Partial<Record<SoundName, ChampionCue>> = {
  */
 export function playKing(name: SoundName) {
   const cue = KING_CUES[name];
-  if (!cue || !championVoice().sounds) return play(name);
+  if (!cue || !championVoice().sounds?.[cue]) return play(name);
   play(name, undefined, (t) => {
     let data: Float32Array;
     try {
@@ -2550,7 +2550,8 @@ export function playKing(name: SoundName) {
 }
 /** A champion's own sounds made ahead, as the God King's are (warmSounds); nothing to do for one with the God King's. */
 export function warmChampion() {
-  if (championVoice().sounds) warmMade(Object.values(KING_CUES).map((cue): BossSound => ["champion", `${championId()}:${cue}`]));
+  const { sounds } = championVoice();
+  if (sounds) warmMade(Object.values(KING_CUES).filter((cue) => sounds[cue]).map((cue): BossSound => ["champion", `${championId()}:${cue}`]));
 }
 
 // ---- The sound report (Eric, Nov 3: on his computer the sound died after fast clicks on the bosses, and a test browser can't make
