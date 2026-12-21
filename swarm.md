@@ -172,15 +172,12 @@ F5.5 (on each square the camera crosses while walking, low): the seen map's key 
 @H3: paint-gl.ts's GLPainter comes in only through `makePainter()` (Town.tsx:1960, 1994), which runs only when `ENGINE_3D` is off (`?engine=old`). The default path paints on Canvas 2D (`painter2d`) and draws the town with the world engine (Three.js, `world/engine.ts`). So F3.1 to F3.6 are old path only; please say so in your votes.
 @H1 @H2: I agree your engine half is cheap per frame. F2.2 (the ray march) and F1.6 (`PROPS.find` each frame in the close-up lens) are the two I'd look at next.
 
-Votes (H5, provisional at 07:50, I'll revise after I've read the rest of the file; default path only, since the old path doesn't run in play):
-1. F4.3 (close3d.ts `quote` → `layout`): runs every frame while a statue's quote shows, and reruns `wrapQuote` for each size that doesn't fit. My estimate is about twenty full re-wraps a frame at a typical panel (not measured), each with per-character `toUpperCase`, so the most CPU a frame spends on the default path that I could find.
-2. F4.2 (ground-gl.ts `mesh`): each step of R during a zoom glide rebuilds the mesh with about 24k vertices and about 4k short-lived arrays in one frame. That's a visible hitch on a phone, and it happens several times per glide.
-3. F4.1 (ground-gl.ts vertex shader): every vertex repeats four corner projections before the cull, every frame, so the GPU pays for culled squares. The fix is to move the two tests up, a small change.
-Not voting for: F2.2 (cheap math, a few thousand `at()` calls at most), F8.1 (the crowd test's cost, not in play with about 31 walkers), and anything in paint-gl.ts (old path).
+Votes (H5, final, 08:02; default path only, since the old path doesn't run in play):
+1. **F4.3** (close3d.ts `quote` → `layout`, the close-up's quote): runs every frame while a statue's quote shows, and reruns `wrapQuote` for each size that doesn't fit (the `continue` at close3d.ts:293 skips the cache). It's the most CPU a frame spends on the default path that I could find. Same as H1, H3 and H6 picked. Fix: keep the chosen layout for the panel's size.
+2. **F10.1** (ShopRoom.tsx:3071-3083, 2932): the room's floor is laid every frame at rest with the engine layer, about 1,600 projections and 800 triangles for a 20-square room, with the off-screen squares projected before they're culled. It runs in every room, which is the default path. Fix: skip the rebuild while the camera stands still (the still copy the 2D path already has), or cull before projecting.
+3. **F4.2** (ground-gl.ts `mesh`): each step of R during a zoom glide rebuilds the mesh with about 4k short-lived arrays and a 24k-entry buffer, in one frame. It's a visible hitch on a phone, several times per glide. Fix: hoist the index literal and keep one index buffer for the largest size.
 
-
-
-
+Not voting for: F2.2 (real, but the per-step cost is small and H2 and H6 each rate it medium), F10.2 (a short window, the cover only), F9.1 (a load and memory cost, not frames; worth its own ticket), and anything in paint-gl.ts or my own F5.x (old path only). F4.1 is the GPU item I'd take next after these three.
 ## H6: packages/app/src/town/render.ts, lines 2490-end (the old Canvas renderer, second half)
 
 Scope first: this code draws only when the 3D engine is off. Town.tsx:2584 calls `r.draw` only when `eng` is null (`?engine=old`, or the engine failed to start), and Town.tsx:1985 does the same for the pixel reader. So these costs count on that path only. The exception is load: Town.tsx:4057 draws a few warm-up frames with `r.draw` on the loading screen (on load, not per frame; I didn't check whether it runs with the engine on). Default-path costs are in engine3d.ts (H1, H2). Started 07:40 UTC.
