@@ -54,3 +54,7 @@ body (what changed, player-visible, checks changed old -> new, lane).
 are no turn timers ... after 3 min he freezes all your pieces left at once in a blizzard and says an epic line about frozen forever or
 something, then they all crack and shatter and you lose". One 3-minute match clock, never paused, no turn timers; win inside it or the
 blizzard freezes and shatters your pieces and you lose; the server's clock decides.
+
+**Changed by Eric, Dec 21 (sent to the helper):** "Make the cost to fight him actually 5 random boss tokens, winning gives you a
+something we can figure out later or whatever it is now is fine". The wall costs 5 boss tokens picked at random by the server from the
+account's own, spent once; fewer than 5 can't break it. The reward stays as the helper designs it.
