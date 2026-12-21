@@ -77,7 +77,7 @@ function spun(grid: Grid, deg: number): { grid: Grid; r: number } {
 // ---- Parts.
 
 /** An ear, its foot at (24, 34) of its canvas, going `from` one angle at the foot `to` another at its tip; the accent inside it. */
-const EAR = { w: 49, h: 60, x: 24, y: 34, long: 23 } as const;
+const EAR = { w: 49, h: 60, x: 24, y: 34, long: 19 } as const;
 function paintEar(from: number, to: number): Part {
   const cv = canvas(EAR.w, EAR.h);
   const spine: (readonly [x: number, y: number, half: number, t: number, nx: number, ny: number])[] = [];
@@ -330,6 +330,8 @@ interface Pose {
   /** Knee and foot, on the ground's own place. */
   legR: Limb;
   legL: Limb;
+  /** His trunk drawn in as he settles, so his feet still show under it. */
+  settled?: boolean;
   /** Down low: his legs before his trunk. */
   squat?: boolean;
   /** Feet off the ground, their soles showing. */
@@ -368,7 +370,7 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
   const y = p.y ?? 0;
   const sx = x + (p.lean ?? 0);
   const [nx, ny] = p.nod ?? [0, 0];
-  const squash = Math.max(0, Math.ceil(y) - 6);
+  const squash = Math.max(0, Math.ceil(y) - (p.settled ? 1 : 6));
   const limb = (name: string, root: Pt, l: Limb, dx: number, dy: number, bones: (root: Pt, l: Limb) => Bone[]): Layer => {
     const m = part(`${name}:${keyOf([root, root])}:${keyOf(l)}`, () => paintBones(bones(root, l)));
     return at(m.part, m.x + dx, m.y + dy);
@@ -481,8 +483,12 @@ function draw(p: Pose, extra: readonly Speck[] = [], loose: readonly Layer[] = [
 }
 
 const HANG: Basket = { at: [48, 45] };
+/** How far he settles on his haunches to stand by: his ear tips no higher than the God King's crown, clear of the clock over him. */
+const REST = 5;
 /** Standing by: his basket on his left arm, his right paw at his side. */
 const READY: Pose = {
+  y: REST,
+  settled: true,
   armR: [[16, 43], [16, 49]],
   armL: [[47, 41], [41, 37]],
   legR: [[22, 53], [21, 57]],
@@ -577,7 +583,7 @@ const tossed = (kind: EggKind, [x, y]: Pt, high: number, s: number, drift = 0): 
 /** Standing by: he breathes, an ear twitches, he looks through his basket (and shakes his head over it), and he juggles two eggs. */
 function idleFrame(i: number, k: number): Drawn {
   const breath = i >= 3 && i < 9 ? 1 : i >= 15 && i < 21 ? 1 : 0;
-  const base: Pose = { ...READY, y: breath, eyes: i === 6 ? "shut" : "open", ears: i === 2 || i === 4 ? EARS.twitch : i === 21 ? EARS.twitchL : EARS.up };
+  const base: Pose = { ...READY, y: REST + breath, eyes: i === 6 ? "shut" : "open", ears: i === 2 || i === 4 ? EARS.twitch : i === 21 ? EARS.twitchL : EARS.up };
   if (i < 7 || i > 21) return draw(base);
   // His paw in among the eggs, his head shaking a little: this one, no, that one.
   if (i < 12) return draw({ ...base, lean: 1, nod: [[2, 3, 2, 3, 2][i - 7]!, 2], eyes: "down", ears: EARS.one, armR: [[23, 47], [[33, 34, 37, 38, 35][i - 7]!, [43, 42, 43, 42, 42][i - 7]!]] });
@@ -586,7 +592,7 @@ function idleFrame(i: number, k: number): Drawn {
   const t = (i - 13) * 2 + k;
   const s = (t % 8) / 8;
   const hand: Pt = [12, 42 + (t % 4 === 0 ? 2 : t % 4 === 1 ? -1 : 0)];
-  const up = (kind: EggKind, u: number) => tossed(kind, [11, 37 + breath], 30, u, -2.5);
+  const up = (kind: EggKind, u: number) => tossed(kind, [11, 37 + REST + breath], 30, u, -2.5);
   const n = t < 4 ? [up(0, s)] : t >= 16 ? [] : [up(0, s), up(1, (s + 0.5) % 1)];
   return draw({ ...base, nod: [-1, 0], eyes: i % 3 === 0 ? "wide" : "open", armR: [[15, 45], hand] }, [], n);
 }
@@ -683,11 +689,11 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   appear: like("appear", (_, i) => [
     draw({ ...LANDED, basket: { at: [51, 39], eggs: 1 } }, dust(0, 1), [egg(0, [45, 22], 20), egg(2, [57, 24], -30)]),
     draw({ ...READY, y: -3, ears: EARS.droop, eyes: "wide", basket: { at: [48, 44], eggs: 2 } }, dust(0.6, 1), [egg(0, [46, 30], 60)]),
-    draw({ ...READY, y: 1 }),
+    draw({ ...READY, y: REST + 1 }),
   ][i]!),
   // His paw goes into the basket and comes out over his head with an egg.
   raise: like("raise", (_, i, k) => [
-    draw({ ...READY, y: 3, lean: 2, nod: [2, 2], eyes: "down", ears: EARS.one, armR: [[24, 47], [37, 42]] }),
+    draw({ ...READY, y: REST + 1, lean: 2, nod: [2, 2], eyes: "down", ears: EARS.one, armR: [[24, 47], [37, 42]] }),
     draw({ ...HIGH, egg: 1, armR: [[12, 27], [11, 10]] }, sparkle([10, 1], 10, 8, 3)),
     highFrame(0.12 + 0.2 * k),
   ][i]!, (i) => (i === 2 ? 2 : 1)),
@@ -709,7 +715,7 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
     return highFrame(0.5, { y: -1 });
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // The egg caught and laid back in the basket.
-  lower: like("lower", (_, i, k) => (i ? draw({ ...READY, y: 1, lean: 1, nod: [2, 1], eyes: "down", egg: undefined, armR: [[24, 47], [36, 42]] }) : draw({ ...READY, egg: 1, armR: k ? [[14, 42], [20, 39]] : [[12, 34], [10, 24]], ears: EARS.perk })), (i) => (i ? 1 : 2)),
+  lower: like("lower", (_, i, k) => (i ? draw({ ...READY, y: REST, lean: 1, nod: [2, 1], eyes: "down", egg: undefined, armR: [[24, 47], [36, 42]] }) : draw({ ...READY, y: k ? REST - 1 : 1, egg: 1, armR: k ? [[14, 42], [20, 39]] : [[12, 34], [10, 24]], ears: EARS.perk })), (i) => (i ? 1 : 2)),
   // Down on his haunches, then one great hop, his ears beating like wings.
   leap: like("leap", (_, i, k) => {
     if (i === 0) return draw({ ...LANDED, y: 9, ears: EARS.back, eyes: "wide", armL: [[47, 41], [43, 36]], basket: { at: [50, 42] } });
