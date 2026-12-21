@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 23:35Z Dec 21
+- NEW from Eric: a free, non-tradeable Welcome Champion Capsule for each new account, at the top of the Champions tab. Brief champion-capsule.md, branch
+  claude/champion-capsule from claude/champion-shop; merges after it. champion-shop adds `no_trade` to its `champions` table now.
+
 ## 23:25Z Dec 21
 - **God Queen REJECTED by Eric** (too wide and heavy, bulky curly hair; he wants her beautiful, one he'd want to use). Her helper redraws the figure: three new
   looks (tall, slender, elegant, fitted armor, sleek hair, fully dressed) to stills/champion-god-queen/three-looks-2.png. I check them hard at board size,
