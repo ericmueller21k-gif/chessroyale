@@ -150,6 +150,12 @@ export function syncStep(v: FrontView): void {
     history.replaceState({ front: v }, "", url);
     return;
   }
+  // (The step on top is a pop-up's or an inner view's (PageLayer.tsx: a crate's page, home's Quests), going with its page: the new page
+  // takes it, so no dead step is left that Back would have to take twice. Dec 21.)
+  if (s?.pageLayer) {
+    history.replaceState({ front: v, under: cur }, "", url);
+    return;
+  }
   history.pushState({ front: v, under: cur }, "", url);
 }
 
@@ -173,6 +179,22 @@ export function pageBack(close: () => void): void {
     return;
   }
   close();
+}
+
+/** The top step's close when it's an inner view's (PageLayer.tsx `useInnerStep`; null: none, or a layer or pop-up is over it). */
+let innerTop: (() => void) | null = null;
+export function setInnerTop(close: (() => void) | null): void {
+  innerTop = close;
+}
+
+/**
+ * A screen's top Back (`BackButton`), first thing (Eric, Dec 21: "This back button should always go one screen back"): an inner view
+ * open on top (a crate's page over the Crates list) closes, as the back gesture would close it, and nothing else moves. False: none.
+ */
+export function closeInner(): boolean {
+  if (!innerTop) return false;
+  innerTop();
+  return true;
 }
 
 /** The page under this step (the Handbook's "Back to Settings" reads it). */
