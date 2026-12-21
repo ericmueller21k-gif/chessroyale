@@ -156,7 +156,11 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   window (`ff-window locker-dialog`, as `RewardBox` and `TokenBox`). A buy shows the item's name, its card's art, a line in a four-line box, the rows (your coins,
   price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; the key's card line) and ▶ Buy / ▶ Cancel
   (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got. No
-  animation; one size through every step (shop.spec measures the crate's and the key's). CSS: `.shop-pop*` in styles.css.
+  animation but the bundle's drop; one size through every step (shop.spec measures the crate's, the key's and the bundle's). CSS: `.shop-pop*` in styles.css.
+- **The bundle's drop** (Dec 21; [2026-12-21-bundle-drop.md](../decisions/2026-12-21-bundle-drop.md)): bought, the bundle's art box (196 × 124 at every step) shows
+  `BundleDrop` (components/BundleDrop.tsx; timings `BUNDLE_DROP`): the crates it gave, in their own art, fall onto a stack (a Mythic Crate on top) with the crate
+  opening's landing sound, then the 3 keys fan in and the words fade in, about 2.1 s. Web Animations on transforms and opacity, started two frames after its sounds
+  are made (warmed as the pop-up opens); reduced motion: at rest. Scene `bundle-bought` (`&crates=`, `&crates=ask`); tests: shop.spec, perf.spec "the bundle's drop".
 - **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
   `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
   (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, crate keys, refunds' and chargebacks' take-backs, erases).

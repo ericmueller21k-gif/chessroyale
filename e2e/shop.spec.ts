@@ -2131,13 +2131,25 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   // The bundle: 3 keys and 3 crates, each a Winter, Beta, Spring (Dec 17) or Mythic Crate, said in its bought line.
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await page.locator(".shop-offer .shop-price").click();
+  // (Its drop, Dec 21: the words, the coin rows and the buttons keep their places from asking, through the drop, to its end.)
+  const still = () => Promise.all([".shop-pop-say", ".shop-pop-rows", ".locker-dialog-actions", ".shop-pop-art"].map((s) => pop.locator(s).boundingBox()));
+  const placed = await still();
   await buy();
+  const drop = pop.locator(".bundle-drop");
+  await expect(drop).toHaveAttribute("data-bd", "run");
+  expectSameBoxes(await still(), placed, "the words, rows and buttons as the drop plays");
   // (Its words follow the roll: "3 crate keys, a Mythic Crate and 2 Winter Crates" or "3 crate keys and 3 Beta Crates".)
   await expect(pop).toContainText(/Added to your crates and keys\.You got 3 crate keys(, | and )[^.]*Crates?\./);
   const after = await locker();
   expect(after.keys).toBe(SHOP.bundle.keys);
   const held = ["winter-1", "beta-001", "spring-1", "mythic"].reduce((n, id) => n + (after.seriesCrates[id] ?? 0), 0);
   expect(held).toBe(1 + SHOP.bundle.crates);
+  // The stack is the three crates the server gave (the Winter Crate bought first aside), and three keys fan in beside it.
+  const granted = Object.entries(after.seriesCrates).flatMap(([id, n]) => Array<string>(n - (id === "winter-1" ? 1 : 0)).fill(id));
+  expect((await drop.locator(".bd-crate").evaluateAll((els) => els.map((e) => e.getAttribute("data-crate")))).sort()).toEqual(granted.sort());
+  await expect(drop.locator(".bd-key")).toHaveCount(SHOP.bundle.keys);
+  await expect(drop).toHaveAttribute("data-bd", "rest");
+  expectSameBoxes(await still(), placed, "the words, rows and buttons once it's at rest");
   await pop.getByRole("button", { name: "Done" }).click();
   // The Boss Crate: a released boss's crate, into the inventory unopened; the coins are all spent.
   await page.locator('.shop-card[data-offer="boss"] .shop-price').click();

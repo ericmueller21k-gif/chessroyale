@@ -7391,7 +7391,7 @@ body:has(.gk-command) > .dk-plus {
  * The shop's pop-ups (Shop.tsx ShopPop, BuyPop; Dec 13, Eric: "same kind of blue visual style"): the locker's dialog in the crate
  * screens' blue window. A buy: the item's name, its art on the reward card's glow, a line in a box of fixed lines, the coin rows, what it
  * gives, then the buttons. Every step keeps the box's size: the line's box is four lines tall whatever it says, and the rest never
- * changes. No animation.
+ * changes. No animation but the bundle's drop (BundleDrop.tsx).
  */
 .shop-pop {
   gap: 8px;
@@ -7417,9 +7417,84 @@ body:has(.gk-command) > .dk-plus {
   border-radius: 12px;
   background: radial-gradient(circle, rgba(253, 224, 71, 0.35) 0%, transparent 70%);
 }
-/* (The bundle's picture is wide, 200 × 140: the same height.) */
+/*
+ * (The bundle's picture is wide, 200 × 140, in a bigger box: its bought step's drop (BundleDrop.tsx) plays on a 184 × 112 stage in it,
+ * the same box at every step, so nothing moves.)
+ */
 .shop-pop-bundle .shop-pop-art {
-  width: 120px;
+  width: 196px;
+  height: 124px;
+}
+/* The bundle's drop (Dec 21): the crates' stack and the keys' fan, laid out once; only transforms and opacity animate. */
+.bundle-drop {
+  position: relative;
+  width: 184px;
+  height: 112px;
+}
+.bundle-drop > * {
+  position: absolute;
+}
+.bd-glow {
+  left: -6px;
+  right: -6px;
+  top: 18px;
+  bottom: -6px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 211, 107, 0.55), rgba(242, 167, 27, 0.18) 60%, transparent);
+}
+.bd-sparks {
+  inset: 0;
+}
+.bd-sparks .stage-spark.s1 {
+  left: 0;
+  top: 14px;
+}
+.bd-sparks .stage-spark.s2 {
+  left: 176px;
+  top: 30px;
+}
+.bd-sparks .stage-spark.s3 {
+  left: 110px;
+  top: 4px;
+}
+.bd-crate {
+  display: block;
+  transform-origin: 50% 86%;
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.45));
+}
+.bd-crate .item-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bd-puff {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 70%;
+  height: 32%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 244, 200, 0.95), rgba(255, 211, 107, 0.5) 55%, transparent);
+  opacity: 0;
+}
+.bd-key {
+  display: block;
+  transform-origin: 32% 50%;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+.bd-key .item-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bd-key-flash {
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 250, 225, 0.95), rgba(255, 211, 107, 0.45) 50%, transparent);
+  opacity: 0;
 }
 .shop-pop-say {
   display: grid;
