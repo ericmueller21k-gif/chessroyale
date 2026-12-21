@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { CHAT } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
-import { asServerAdmin, asSignedIn, chatOnFor, test, anotherPlayer, enterTown, expectSameBoxes, settled } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, settled } from "./helpers.ts";
 
 /**
  * This file: the box itself (its place and look, the stream and its scrolling, what's kept, moving it, the edge chips, the
@@ -133,7 +133,7 @@ const scrollOf = (p: Page) => p.locator(".tc-log").evaluate((el) => ({ top: el.s
 /**
  * The town, open, with the bosses' and kids' own chatter stopped (it speaks every 20 to 45 s: a test looks at its own lines). By day
  * unless told (`sky`: the town's own `?sky=` override: day, dawn, dusk or night).
- * (`enterTown`: the other towns held while it loads, and another player's, `anotherPlayer`, for good.)
+ * (`enterTown`: any other town open here is held while it loads.)
  */
 async function open(page: Page, query = "", sky = "day") {
   await enterTown(page, `/town?sky=${sky}&townroom=${room}${query}`);
