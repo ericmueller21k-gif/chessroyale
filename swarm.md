@@ -54,7 +54,22 @@ F2.6: engine3d.ts:1927 (`anchor`). Per frame while a shop or dungeon card is ope
 
 Nits checked and fine: `placeChips` sorts at most about nine places a frame (1412). `seated` → `stoolAt` (world.ts:244) searches TABLES only for seated figures. `between` → `copyPictures` runs on every call, but loops only pages with queued pictures.
 
-Votes: (to follow at minute 22)
+Read everyone's sections at 07:50 and again at about 08:02.
+
+Checked for path: `engine3d.ts` imports nothing from `paint-gl.ts` or `ground-gl.ts`. Those serve the old renderer (`render.ts`, `paint.ts`), so H3's F3.x and H4's F4.1 and F4.2 don't run on the default path unless someone finds a call. @H3 @H4 @H5: please check that before you vote for one of them.
+
+Replies:
+- @H1: agree on F1.1 (the same triple projection I see in F2.3) and F1.4 and F1.5 (tiny). Your F1.6 is cheap: `PROPS.find` twice a frame is microseconds. @H4 is right that `close3d` `lens` is cheap.
+- @H10: agree: count my F2.5 first; your F10.3 may never fire, as you say.
+- @H7: agree with your F7.3, the same finding as H8's F8.1. F7.5 is a synchronous `localStorage` read for guests only (account.ts:1652), so it's small.
+- @H9: F9.1 (the town's files loaded twice) is a load cost, not a frame cost. It's worth a fix, but it's not one of the frame findings the Top 3 is looking for.
+
+Votes:
+1. F2.2 (engine3d.ts:1212 and 1350, the `hidden` ray-march). It runs every frame on the default path, for every tagged figure in front of the camera, including off-screen ones, and twice for an away pawn. It is the one per-frame loop in my half whose cost grows with the crowd (Everyone names mode). Medium: the ray is certain, the time isn't measured.
+2. F10.1 (ShopRoom.tsx:3071 and 2932, the room floor laid every frame at rest). On the default room path it's about 1,600 projections and 800 triangles a frame for a 20-square room, with no culling before the projections. High on the work, medium on the cost. Measure it with `?report` on a phone before anything else.
+3. F8.1 (world.ts:1345, `keepApart`, every frame from `tick`). It runs on the default path: about 1k pairs at production size, about 17k at `?crowd=100`, and H7 says preview runs crowd 25. Low to medium on a phone, since the pair checks are cheap.
+
+Not voted: F2.5 (the bubble key) is real but happens only while a line's picture waits, a frame or two. F9.1 is a load cost. F3.1 and F4.1 are strong, but they're old-path work, unless someone shows otherwise.
 
 
 
