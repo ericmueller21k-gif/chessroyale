@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
+import { CHROMAS, ITEM_COLORS, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
-import { championId, setChampion } from "../src/champion-on.ts";
-import { CHAMPIONS, championOn, withChampion } from "../src/characters/champions.ts";
+import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
+import { chromaLook, oklab } from "../src/characters/champion-chromas.ts";
+import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
@@ -21,7 +23,11 @@ const cues = (a: Anim) => {
     return f.cue ? [`${f.cue}@${at}`] : [];
   });
 };
-afterEach(() => setChampion(DEFAULT_CHAMPION));
+afterEach(() => {
+  setChampion(DEFAULT_CHAMPION);
+  setChampionChroma(null);
+  setChampionColors("primary");
+});
 
 describe("the God King, everyone's champion, is unchanged", () => {
   // (Each animation's frames, times, cues and pixels, white and black, as main drew them on Dec 21, 2026, before champions. A change here
@@ -144,6 +150,78 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
     });
   });
 }
+
+describe("a champion's ten chromas (Eric, Dec 21)", () => {
+  /** How far apart two colors, or two looks, must be at least (OKLab): the crates' own closest pair is farther. */
+  const FLOOR = 0.09;
+  const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
+  it("are the crates' nine colors, by name, hex and odds, and Inferno, which Red and Yellow make room for", () => {
+    expect(CHROMAS.map((c) => c.id)).toEqual([...ITEM_COLORS.map((c) => c.id), "inferno"]);
+    for (const c of ITEM_COLORS) {
+      const weight = c.weight - (c.id === "red" || c.id === "yellow" ? 0.25 : 0);
+      expect(CHROMAS.find((x) => x.id === c.id)).toEqual({ ...c, weight });
+    }
+    expect(CHROMAS.at(-1)).toMatchObject({ name: "Inferno", weight: 0.5 });
+    expect(CHROMAS.reduce((t, c) => t + c.weight, 0)).toBe(100);
+    const closest = Math.min(...ITEM_COLORS.flatMap((a, i) => ITEM_COLORS.slice(i + 1).map((b) => apart(oklab(a.hex), oklab(b.hex)))));
+    expect(closest).toBeGreaterThan(FLOOR);
+  });
+  it("the God King has none", () => {
+    expect(Object.keys(GOD_KING.looks ?? {})).toEqual(["black"]);
+    setChampionChroma("opal");
+    expect(championChroma()).toBeNull();
+  });
+  for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
+    it(`${CHAMPION_VOICES[id].title} has all ten, primary and secondary, no two alike, and only colors changed`, () => {
+      const frame = ch.anims.idle!.frames[0]!;
+      const looks = CHROMAS.flatMap((c) => [chromaLook(c.id, "primary"), chromaLook(c.id, "secondary")]);
+      const own = renderFrame(ch, frame).data;
+      const drawn = looks.map((look) => {
+        expect(ch.looks?.[look], look).toBeDefined();
+        for (const [key, color] of Object.entries(ch.looks![look]!)) {
+          expect(ch.palette[key], `${look} ${key}`).toBeDefined();
+          expect(color, `${look} ${key}`).toMatch(/^#[0-9a-f]{6}$/);
+        }
+        return renderFrame(ch, frame, { look }).data;
+      });
+      // The pixels a chroma colors, each look's as OKLab.
+      const lab = new Map<string, readonly number[]>();
+      const at = (data: Uint8ClampedArray, i: number) => {
+        const hex = `#${[0, 1, 2].map((j) => data[i + j]!.toString(16).padStart(2, "0")).join("")}`;
+        if (!lab.has(hex)) lab.set(hex, oklab(hex));
+        return lab.get(hex)!;
+      };
+      const colored = Array.from({ length: own.length / 4 }, (_, i) => i * 4).filter((i) => drawn.some((d) => [0, 1, 2].some((j) => d[i + j] !== own[i + j])));
+      expect(colored.length).toBeGreaterThan(200);
+      const colors = drawn.map((d) => colored.map((i) => at(d, i)));
+      const mean = (of: (n: number) => number) => colored.reduce((t, _, n) => t + of(n), 0) / colored.length;
+      looks.forEach((a, i) => {
+        for (let j = i + 1; j < looks.length; j++) expect(mean((n) => apart(colors[i]![n]!, colors[j]![n]!)), `${a} and ${looks[j]}`).toBeGreaterThan(FLOOR);
+      });
+    });
+  it("one is on when chosen with a champion, and one the game doesn't know is his own look", () => {
+    setChampion("ninja");
+    expect(championChroma()).toBeNull();
+    setChampionChroma("opal");
+    expect(championChroma()).toBe("opal");
+    setChampionChroma("rainbow" as ChromaId);
+    expect(championChroma()).toBeNull();
+  });
+  it("the player's choice of primary or secondary holds whichever side they play; the God King's armor follows the side", () => {
+    const looks = () => (["w", "b"] as const).map((side) => championLook(side, championOn().ch));
+    setChampion("ninja");
+    expect(looks()).toEqual([undefined, undefined]);
+    setChampionColors("secondary");
+    expect(looks()).toEqual(["black", "black"]);
+    setChampionChroma("opal");
+    expect(looks()).toEqual(["opal-secondary", "opal-secondary"]);
+    setChampionColors("primary");
+    expect(looks()).toEqual(["opal-primary", "opal-primary"]);
+    setChampionColors("secondary");
+    setChampion(DEFAULT_CHAMPION);
+    expect(looks()).toEqual([undefined, "black"]);
+  });
+});
 
 describe("a champion never breaks a battle", () => {
   it("is on when chosen, and one the game doesn't know is the God King", () => {

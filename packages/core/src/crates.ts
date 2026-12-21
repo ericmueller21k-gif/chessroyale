@@ -91,6 +91,30 @@ export const CARROT_COLORS: readonly { id: string; name: string; hex: string; we
  */
 export const CHRISTMAS_BOARD_COLORS: readonly { id: string; name: string; hex: string; weight: number }[] = [{ id: "holly", name: "Red & Green", hex: "#c8362f", weight: 100 }];
 
+/**
+ * A champion's chromas (Eric, Dec 21: "10 chromas to each champion ... same rarities as crate color scheme"): the crates' nine colors, read
+ * from ITEM_COLORS so their names, hexes and odds never part, and Inferno, a champion's only, as rare as Pearl: Red and Yellow give up
+ * its half between them, so the ten total 100. One roll gives a chroma with both of its colorings (`ChampionColors`). How each colors a
+ * champion: the app's characters/champion-chromas.ts.
+ */
+export type ChromaId = "red" | "yellow" | "sage" | "opal" | "cobalt" | "midnight" | "emerald" | "oceanic" | "pearl" | "inferno";
+export interface Chroma {
+  id: ChromaId;
+  name: string;
+  hex: string;
+  hex2?: string;
+  weight: number;
+}
+const INFERNO: Chroma = { id: "inferno", name: "Inferno", hex: "#241619", hex2: "#ff6a1a", weight: 0.5 };
+const GIVES_TO_INFERNO: ReadonlySet<string> = new Set(["red", "yellow"]);
+export const CHROMAS: readonly Chroma[] = [
+  ...ITEM_COLORS.map((c) => ({ ...c, id: c.id as ChromaId, weight: GIVES_TO_INFERNO.has(c.id) ? c.weight - INFERNO.weight / GIVES_TO_INFERNO.size : c.weight })),
+  INFERNO,
+];
+/** Every look of a champion but the God King's comes in two colorings, and the player taps to swap them, whichever side they play (Eric, Dec 21). */
+export type ChampionColors = "primary" | "secondary";
+export const isChroma = (id: string | null | undefined): id is ChromaId => !!id && CHROMAS.some((c) => c.id === id);
+
 /** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword, and Santa's Board's one. */
 const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; hex: string; weight: number }[]>> = { "carrot-sword": CARROT_COLORS, "christmas-board": CHRISTMAS_BOARD_COLORS };
 /** An item's own color list (the Carrot sword's), or undefined: it rolls the usual colors. */
