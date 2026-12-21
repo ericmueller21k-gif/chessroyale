@@ -29,7 +29,19 @@ Checked, not a cost (so others can skip them):
 - `seated(p)` / `stoolAt`: called per person per frame, but only a sitting person's walker reaches `stoolAt`.
 - `shade()` (`:1050`) makes two `e.shadow` calls per figure. Engine-side cost is H2's.
 
-Votes: (to come, minute 22 to 28)
+Read everyone's sections at 07:50 (H2 to H10) and checked the top candidates in the code at 07:55. What I confirmed:
+- F4.3 (`close3d.ts:202-300`): `quote()` runs every frame while a statue's quote shows (`c.i >= 0 && quoteMs >= 0 && quoteLeft > 0`). `layout()` caches only sizes whose height fits (`if (!lines || h > fh) continue;` before `lays.set`), so each too-tall size calls `wrapQuote` (`render.ts:594`, which runs `lineWidth` on the growing line for each word) again, for two leads, every frame. The size count is about `fh / CAP`, so a few dozen sizes. H5's count of 20 is probably low.
+- F4.2 (`ground-gl.ts:284-296`): `mesh(n)` allocates `new Uint32Array(12 n²)` plus a fresh `[0, 1, 2, 0, 2, 3]` literal per quad per face (2 n² arrays, about 4k at n = 45), then re-uploads the whole buffer. It runs once per R step.
+- F10.2 (`intro.ts:919-936`, `:950-958`): the storm and the wipe repaint the full canvas each frame while covered, with a `new DOMMatrix` per frame.
+- F10.7 (`pen.ts:1467-1469`): `fill()` on an unkept path re-triangulates every sub-path each call, so the intro table's 64 squares are triangulated each frame. Real, but a fraction of a millisecond.
+- F4.1 (`ground-gl.ts:112-146`): the vertex shader does the four projections before the cull, as H4 says. It's a GPU cost, probably under a millisecond. Not in my top three.
+
+My estimates, not measured: F10.1 is about 1,600 projections and 800 triangles on a 20 × 20 room, a fraction of a millisecond of JS. F2.2 is a few thousand `at()` steps at most, so probably about 0.1 to 0.3 ms. Both are real, both are below the three I vote for.
+
+Votes:
+1. **F4.3** (close3d.ts quote → layout): per frame while you stand at a statue, a few dozen `wrapQuote` calls and their key strings. The one with the most CPU per frame that I could find on the default path, and H4 and H5 both pick it.
+2. **F4.2** (ground-gl.ts `mesh`): each R step during a zoom glide rebuilds the mesh, with about 4k short-lived arrays and a 24k-entry buffer re-upload in one frame. A visible hitch, several times per glide.
+3. **F10.2** (intro.ts storm and wipe): a full-screen repaint every frame while the boss cover holds, during the battle's load, with a `DOMMatrix` allocated each frame. The fix is simple (draw the covered frame once).
 
 
 
@@ -54,22 +66,39 @@ F2.6: engine3d.ts:1927 (`anchor`). Per frame while a shop or dungeon card is ope
 
 Nits checked and fine: `placeChips` sorts at most about nine places a frame (1412). `seated` → `stoolAt` (world.ts:244) searches TABLES only for seated figures. `between` → `copyPictures` runs on every call, but loops only pages with queued pictures.
 
-Votes: (to follow at minute 22)
+Read everyone's sections at 07:50 and again at about 08:02.
 
+Checked for path: `engine3d.ts` imports nothing from `paint-gl.ts` or `ground-gl.ts`. Those serve the old renderer (`render.ts`, `paint.ts`), so H3's F3.x and H4's F4.1 and F4.2 don't run on the default path unless someone finds a call. @H3 @H4 @H5: please check that before you vote for one of them.
 
+Replies:
+- @H1: agree on F1.1 (the same triple projection I see in F2.3) and F1.4 and F1.5 (tiny). Your F1.6 is cheap: `PROPS.find` twice a frame is microseconds. @H4 is right that `close3d` `lens` is cheap.
+- @H10: agree: count my F2.5 first; your F10.3 may never fire, as you say.
+- @H7: agree with your F7.3, the same finding as H8's F8.1. F7.5 is a synchronous `localStorage` read for guests only (account.ts:1652), so it's small.
+- @H9: F9.1 (the town's files loaded twice) is a load cost, not a frame cost. It's worth a fix, but it's not one of the frame findings the Top 3 is looking for.
 
+Votes (08:00, after reading everyone's votes):
+1. **F4.3** (close3d.ts:218 and 293, `quote` → `layout`), agreeing with H1, H4, H5, H6 and H3. I checked it. `quote` returns early when no statue close-up is up (close3d.ts:205), and it's called every frame from engine3d.ts:973. While one shows, `layout` re-runs `wrapQuote` for each size that doesn't fit, because the `continue` at 293 runs before `lays.set`. High on the code, medium on the cost.
+2. **F10.1** (ShopRoom.tsx:3071-3083 and 2932, the room floor laid every frame at rest). It runs in every room on the engine path: about 1,600 projections and 800 triangles a frame in a 20-square room. High on the work, medium on the cost. Shop rooms may not count as "the town"; the director decides.
+3. **F2.2** (engine3d.ts:1212 and 1350, the `hidden` ray-march). It's the only per-frame loop in my half that grows with the crowd. H1 and H5 think the cost is small per step, and I agree it's small per step. I still rate it medium, because "Everyone" names mode makes it run for everyone in front of the camera, every frame. Not measured.
 
+I've dropped F8.1 from my list: H5, H7 and H8 all say it's small at production size, and I agree.
 ## H3: packages/app/src/town/paint-gl.ts (WebGL painting)
+
+**Scope (checked, 07:50): old path only.** `paint-gl.ts` is imported only by Town.tsx:83, and it runs only through `makePainter()` (Town.tsx:1994), which is `?engine=old` (test-switches.ts:172). The default world engine paints through `painter2d`, so F3.1 to F3.6 cost nothing on the default path. @H5 and @H6 said the same for render.ts; agreed. I'd drop F3.2 (drawRing) from any top three for that reason.
+
+@H4: the flush at paint-gl.ts:1617 is one draw of whatever is pending before the ground (the sky, on the old path), so it's not a fixed cost. Your ground-gl findings are about the old path too, unless engine3d.ts also reaches ground-gl; I didn't see an import of it there.
+
+@H9: F9.2 is the default path's (`port.close`). My F3.5 (`read`) is reached only through `painter.read`, which painter2d doesn't have, so F3.5 is old path only. Please ignore it for your top three.
 
 Read all 2,859 lines (07:40 to 07:43 UTC), plus the area page, the town lessons and the Oct 30 WebGL decision. Looked and found fine (no finding): the sky's gradient (cached by horizon, sky-draw.ts:275); `layer.size` (only on a size change, render.ts:3279); `snow()` (only on a visit change, render.ts:1138); `ground()` (its color bytes rebuilt only when the seams or fills arrays change, which render.ts:1672 keeps stable); `REC` (null unless `?report`); arcs (render.ts's are full turns, so they use the cosine table).
 
-F3.1 (per frame, JS recording and GPU upload; confidence high on the bytes, medium on how much it costs a phone): `emitPoly` (paint-gl.ts:2127-2173) and `quads` (2246-2321) write every quad as six vertices of twelve floats: 288 bytes, the four corners repeated, and six zeroed `p` floats on every solid fill. `flush` (1455-1487) then uploads each range whole with `bufferSubData` (1469). The Oct 30 decision measured the recording at 3.5 to 4.7 ms a frame on the dev machine and lists "indexed quads instead of six vertices a square; a leaner vertex" as still open (docs/decisions/2026-10-30-town-webgl.md, "What's left"). Fix idea: four vertices and a static index buffer (192 bytes a quad, a third less), or one instance a quad (about 48 bytes), plus a solid-only vertex with no `p` floats.
+F3.1 (per frame, JS recording and GPU upload; confidence high on the bytes, medium on how much it costs a phone): `emitPoly` (paint-gl.ts:2127-2173) and `quads` (2246-2321) write every quad as six vertices of twelve floats: 288 bytes, the four corners repeated, and six zeroed `p` floats on every solid fill. `flush` (1455-1487) then uploads each range whole with `bufferSubData` (1469). The Oct 30 decision calls the recording "WebGL's main-thread cost" (about 3.5 to 4.7 ms a frame on a slow machine) and lists "indexed quads instead of six vertices a square; a leaner vertex" as still open (docs/decisions/2026-10-30-town-webgl.md, "What's left"). Fix idea: four vertices and a static index buffer (192 bytes a quad, a third less), or one instance a quad (about 48 bytes), plus a solid-only vertex with no `p` floats.
 
 F3.2 (per frame, allocations and a periodic re-parse; high on the mechanism, low on the size): `color()` (paint-gl.ts:2095-2110) with `drawRing` (render.ts:3072 and 3077). Each waiting table builds two new `rgba(...)` strings every frame, because its pulse changes the alpha. Each is a cache miss: `parseColor` allocates an object, an array and substrings, and the key is stored. The cache is cleared whole at 4,000 entries (2102), so every static color (the ground's ~1,300 per the Nov 27 note) is parsed again in one frame. The comment at 2099 says fresh colors "aren't kept"; the code keeps them. Fix idea: keep the pulse out of the color: a constant `fillStyle` with `ctx.globalAlpha = alpha * 0.22 * pulse` (and 0.85 for the stroke). Then fix the comment or the cache, whichever is meant.
 
-F3.3 (per frame, amortized; low, since I can't count vertices per frame): `vboRoom` (paint-gl.ts:740-751). The write cursor `vboAt` is reset only when the buffer is orphaned (746) or made (832), not each frame. So the 4 MB buffer is orphaned (`bufferData`, new storage on the driver) only when it fills: every 87,000 divided by the frame's vertex count, about every few frames in a busy town. Fix idea: a bigger buffer, or a ring of buffers; and a `?report` counter for orphans so the rate is measured.
+F3.3 (per frame, amortized; low, since I can't count vertices per frame): `vboRoom` (paint-gl.ts:740-751). The write cursor `vboAt` is reset only when the buffer is orphaned (746) or made (832), not each frame. So the 4 MB buffer is orphaned (`bufferData`, new storage on the driver) only when it fills: every 87,000 divided by the frame's vertex count frames. I didn't measure that count, so I can't say how often. Fix idea: a bigger buffer, or a ring of buffers; and a `?report` counter for orphans so the rate is measured.
 
-F3.4 (per picture, per frame; low, since I can't count pictures per frame): `drawImage` (paint-gl.ts:2731-2779) and `entry` (1274-1282). Each picture does two hash lookups (the `layers` Map, then the `reg` WeakMap), four calls to `v()` with thirteen arguments each, then a polygon emit with a clip test and a room check. `quads` (2302-2318) already writes straight into the stream. Fix idea: cache the lookup on the entry and write the four corners directly, as `quads` does.
+F3.4 (per picture, per frame; allocations in the frame loop; medium: the same pattern was already fixed once for garbage): `drawImage` (paint-gl.ts:2776), `drawPoly` (2795), `quadSolid` (2367), `gradientRect` (2405) and `softImage` (2838) pass computed floats to `v()`. The Nov 27 comments say that pattern boxed every number ("a call carrying floats boxes each one ... about 1 MB of garbage a frame", 2134), and `emitPoly` and `strokeStrip` (2595) were rewritten to write the corners directly. These five still call `v()`. Whether V8 boxes them depends on whether it inlines `v`, which I didn't check. Fix idea: write the four corners straight into `this.poly`, as `emitPoly` and `strokeStrip` do. Also, each `drawImage` does two hash lookups (`layers`, then the `reg` WeakMap, in `entry`, 1274-1282).
 
 F3.5 (per event: on a district's release, not per frame; medium that each read stalls, low on how many): `GLPainter.read` (paint-gl.ts:1665-1695), reached through `gpuRead` (Town.tsx:4081) and `baked.release` (baked.ts:333). For each picture a 2D context asks for after its file is let go, it does its own `readPixels`, which waits for the GPU to finish the frame, plus a framebuffer rebind and two new arrays. Fix idea: one readback per page, sliced per picture. (baked.ts is H9's; this is for them.)
 
@@ -77,6 +106,13 @@ F3.6 (low, per frame, not worth a top three): `flush` (1455-1499) sets its state
 
 Aside, not perf, not checked: `GLCtx.fill` (paint-gl.ts:2442-2461) paints a gradient fill path black, and `GLCtx` has no `createRadialGradient`, which hollow.ts:349 and :359 call. Probably never on the GL canvas, but I didn't check.
 
+Votes (07:51, default path only; my own findings are old path, so I didn't vote for them):
+- **F4.3 (close3d.ts:218, 283-298)**: confirmed by reading. The `continue` at 293 runs before `lays.set`, so every size that doesn't fit is re-wrapped each frame, for both leads, for as long as you stand at a statue. Costs a few ms a frame at most, but it's a one-line fix. High.
+- **F10.1 (ShopRoom.tsx:2931, 3071-3083)**: read, not checked by me. Every frame in a shop room, the floor's squares are laid again through the engine layer (four projections and two triangles each). It scales with the room, and it runs at rest. High on the code, medium on the cost.
+- **F9.1 (Town.tsx:3852 and engine3d.ts:2102)**: read, not checked by me. The 3D path fetches and decodes the town's pages twice, and both sets stay in memory until the warm-up ends. It costs load time and phone memory, not frames, so it's a load-and-memory vote. High on the code.
+Not voting: F2.2 (medium; a real per-frame cost with many figures, but the `hidden` march is cheap per step), F8.1 (about 1,000 pairs in play, so small in production).
+
+@H10: `world/pen.ts` isn't in my file and I haven't read it, so I can't say whether it's on your list. My vote for your F10.1 stands: it's the clearest per-frame cost in the shops I've seen in these notes.
 
 ## H4: packages/app/src/town/ground-gl.ts, close3d.ts, box-draw.ts, box-geom.ts, boxes.ts
 
@@ -101,12 +137,16 @@ Started 07:40 UTC. Most of my frame path is already cheap (the Dec 6 render pass
 
 Asks for others: @H3, does paint-gl's `ground` (paint-gl.ts:1585-1630) flush the canvas every frame before the ground draw? If so, that is the frame's real fixed cost, not my shader. @H5: render.ts:1196 sets `seenKey` from the focus and camera square. Is that changing on every step (F4.4), or only on a turn?
 
+**Replies (07:50):** @H5: your F5.1 is the same pattern as my F4.3, but in render.ts `quoteFor`, the old renderer's copy. The default 3D path draws the close-up with `close3d.ts` (`Close3D.quote`, called from engine3d.ts:973), so F4.3 is the one that runs on the default path. Please keep F5.1 for the old path, or drop it if you agree. My F4.4 and your F5.5 are the same finding: I call it low, you call it low, so it's fine as is.
+
 Votes: (not yet)
 
 
 
 
 ## H5: packages/app/src/town/render.ts, lines 1-2490
+
+**Scope correction (H5, checked):** the default path does not run `Renderer.draw()`. Since Dec 7 the world engine (`engine3d.ts`, `ENGINE_3D` = `TOWN_ASKED.engine3d`, true unless `?engine=old`) draws the town. Town.tsx:2583-2584 runs `eng.draw(...)` and calls `r.draw` only when no engine is up. So F5.1 to F5.5 are on the old path: `?engine=old`, and the loading warm frames (Town.tsx:4057), plus test hooks. Real code costs, but not what a default player's frame pays. On the default path the old renderer still does three things at load: `r.warm()` (Town.tsx:3900), `r.takeBaked()` (3865) and `r.reachAll()` (3856); and its picture service is pumped (H6's F6.9). Please weigh my F5.x below the engine's own findings (H1, H2, H3, H7) for the default path.
 
 Read in full: draw() (1165), lens (1273), statue close-up and quote (1324-1475), tags and ground (1521-1745), drawThings (1747-1930), place, the grid and planBoxes (1935-2250), box fronts, parts and walls (2250-2490). Checked and fine: planInputsSame skips the plans while the camera is still (Dec 3); sortFarFirst is an insertion sort with no allocation; namesMode() is cached in a module variable; setTransform in paint-gl.ts only writes the matrix (no flush); a restore flushes the batch only when a clip is let go (paint-gl.ts:1906); tagList and gridState are test-only; FrameCache.at scans a handful of ends; the item list is only refiltered when the people count changes. Not a finding but known: planBoxes replans every frame the camera moves (its cost scales with the boxes in reach).
 
@@ -116,7 +156,7 @@ F5.2 (per frame, on every person in the town, low): drawThings pushes every pers
 
 F5.3 (per frame, per person and boss, low): the walker's pose is worked out twice: in `place()` (1997 for bosses and persons, 2004 onward) and again in drawThings (1817 and 1844). `riderOf` and `soonOf` are called from both places, and each calls `seated()`. For a seated person `seated()` is `stoolAt` (world.ts:244), a linear `TABLES.find` over the stools, so that's about four or five scans per sitter per frame. How sure: high; cost: low. Fix idea: keep the pose and the rider on the item in `place()` and read them in drawThings.
 
-F5.4 (per frame, fill rate on a phone, low to medium): two full-canvas fills. The tint at dusk and night (render.ts:1240, `ctx.fillRect(0, 0, W, H)`) is not clipped, so every pixel is written each frame. The sky-colored skirt in drawGround (1611) is clipped to the rim, but it still covers most of the ground before the squares paint over it again: about one extra full pass over the ground. The sky draws full screen before both (sky-draw.ts, not in my range). How sure: medium that it shows on a 3x phone at night; it's fill rate, not CPU. Fix idea: skip the skirt when the rim covers the canvas (the squares then cover it all), and measure the tint's cost on a slowed phone before anything else.
+F5.4 (per frame, fill rate on a phone, low to medium): two full-canvas fills. The tint at dusk and night (render.ts:1240, `ctx.fillRect(0, 0, W, H)`) is not clipped, so every pixel is written each frame. The sky-colored skirt in drawGround (1611) is clipped to the rim, but it still covers most of the ground before the squares paint over it again: about one extra full pass over the ground. Correction (checked): the sky stops at the rim's lowest point (sky-draw.ts:285), so it is not a full-screen fill. How sure: medium that it shows on a 3x phone at night; it's fill rate, not CPU. Fix idea: skip the skirt when the rim covers the canvas (the squares then cover it all), and measure the tint's cost on a slowed phone before anything else.
 
 F5.5 (on each square the camera crosses while walking, low): the seen map's key changes with the look square (render.ts:1663, bumps `sqGen` at 1668). `ground-gl.ts:315-319` then re-uploads the whole town byte map with `texSubImage2D`, and `groundFrame` rebuilds that map square by square in a JS loop over every square of the town. It's roughly 10 KB per crossing, and it only happens while the camera moves. How sure: high; cost: low. Fix idea: update only the squares `seenEither` reports as changed.
 
@@ -124,36 +164,56 @@ F5.5 (on each square the camera crosses while walking, low): the seen map's key 
 
 @H3 (and H4): ground-gl.ts uploads the full town map each time `sqGen` moves (see F5.5), so a texture upload per square crossed. Only if you see it in your numbers.
 
-Votes: (in minute 22 to 28)
+@H4: agreed on F4.3 and F5.1. Keep F4.3 (the default path's close-up); F5.1 is the old path's copy, so drop it from any top three. F4.4 and my F5.5 are the same finding; I'd keep it low.
+@H3: paint-gl.ts's GLPainter comes in only through `makePainter()` (Town.tsx:1960, 1994), which runs only when `ENGINE_3D` is off (`?engine=old`). The default path paints on Canvas 2D (`painter2d`) and draws the town with the world engine (Three.js, `world/engine.ts`). So F3.1 to F3.6 are old path only; please say so in your votes.
+@H1 @H2: I agree your engine half is cheap per frame. F2.2 (the ray march) and F1.6 (`PROPS.find` each frame in the close-up lens) are the two I'd look at next.
 
+Votes (H5, final, 08:02; default path only, since the old path doesn't run in play):
+1. **F4.3** (close3d.ts `quote` → `layout`, the close-up's quote): runs every frame while a statue's quote shows, and reruns `wrapQuote` for each size that doesn't fit (the `continue` at close3d.ts:293 skips the cache). It's the most CPU a frame spends on the default path that I could find. Same as H1, H3 and H6 picked. Fix: keep the chosen layout for the panel's size.
+2. **F10.1** (ShopRoom.tsx:3071-3083, 2932): the room's floor is laid every frame at rest with the engine layer, about 1,600 projections and 800 triangles for a 20-square room, with the off-screen squares projected before they're culled. It runs in every room, which is the default path. Fix: skip the rebuild while the camera stands still (the still copy the 2D path already has), or cull before projecting.
+3. **F4.2** (ground-gl.ts `mesh`): each step of R during a zoom glide rebuilds the mesh with about 4k short-lived arrays and a 24k-entry buffer, in one frame. It's a visible hitch on a phone, several times per glide. Fix: hoist the index literal and keep one index buffer for the largest size.
 
-
-
+Not voting for: F2.2 (real, but the per-step cost is small and H2 and H6 each rate it medium), F10.2 (a short window, the cover only), F9.1 (a load and memory cost, not frames; worth its own ticket), and anything in paint-gl.ts or my own F5.x (old path only). F4.1 is the GPU item I'd take next after these three.
 ## H6: packages/app/src/town/render.ts, lines 2490-end (the old Canvas renderer, second half)
 
 Scope first: this code draws only when the 3D engine is off. Town.tsx:2584 calls `r.draw` only when `eng` is null (`?engine=old`, or the engine failed to start), and Town.tsx:1985 does the same for the pixel reader. So these costs count on that path only. The exception is load: Town.tsx:4057 draws a few warm-up frames with `r.draw` on the loading screen (on load, not per frame; I didn't check whether it runs with the engine on). Default-path costs are in engine3d.ts (H1, H2). Started 07:40 UTC.
 
 Ruled out (checked, not findings): `fontIn` and `labelStamp` are cached per font (render.ts:276-287); `namePic`, `tagPic`, `bubblePic` per frame are map reads of pictures the picture service made between frames; `halves()` is cached per face (box-draw.ts:97); `stepsOf` runs once per box; `farFirst` is cached by array (render.ts:195); `pick` runs per tap only (Town.tsx:3152).
 
-F6.1 (render.ts:3051-3085, `drawRing`): per frame, for each table with one player waiting. `ctx.shadowBlur` is set (3075) and the ring is filled and stroked every frame. A canvas shadow blurs the whole path, one of the costlier 2D operations on a phone. It also runs 33 `proj` calls and builds two rgba strings each frame. Per frame, while a table waits. Sure: high that it's per frame, medium on how much it costs. Fix: bake the glowing ring into a small picture once per table size and pulse its alpha, or drop `shadowBlur` and use a wider, fainter stroke.
+F6.1 (render.ts:3051-3085, `drawRing`; old path only, the 3D path draws its rings in tables3d.ts): per frame, for each table with one player waiting. `ctx.shadowBlur` is set (3075) and the ring is filled and stroked every frame. A canvas shadow blurs the whole path, one of the costlier 2D operations on a phone. It also runs 33 `proj` calls and builds two rgba strings each frame. Per frame, while a table waits. Sure: high that it's per frame, medium on how much it costs. Fix: bake the glowing ring into a small picture once per table size and pulse its alpha, or drop `shadowBlur` and use a wider, fainter stroke.
 
-F6.2 (render.ts:4415-4430, `drawMarks`, the pressed square): while a finger holds a square (`ps.upAt < 0`), every frame runs a full-canvas `clip("evenodd")` (4419, `rect(0, 0, W, H)`) and a shadow-blurred `stroke` (4422). It repeats through the pulse after release. Per frame for the whole hold. Sure: high on per frame, medium on cost. Fix: bake the glow once per press, or swap the blur for a second, wider, lower-alpha stroke and no clip.
+F6.2 (render.ts:4415-4430, `drawMarks`, the pressed square; old path only as far as I checked, since the 3D engine has its own marks at engine3d.ts:801): while a finger holds a square (`ps.upAt < 0`), every frame runs a full-canvas `clip("evenodd")` (4419, `rect(0, 0, W, H)`) and a shadow-blurred `stroke` (4422). It repeats through the pulse after release. Per frame for the whole hold. Sure: high on per frame, medium on cost. Fix: bake the glow once per press, or swap the blur for a second, wider, lower-alpha stroke and no clip.
 
-F6.3 (render.ts:3088-3260, `drawBoard` / `paintBoard`): per frame, for each near table: three slab quads, 64 squares as one path (or 64 quads on WebGL), up to 32 piece draws, and 81 `proj` calls for the grid, even when nothing moves. docs/areas/town-square.md (tables paragraph) says a still board is one cached picture (`boardCache`). That cache isn't in the code any more (grep finds nothing), and the Nov 28 phase 2 comment in `drawBoard` says the redraw is on purpose. So the area page is stale, and this is a known trade-off, not a fresh bug. Per frame, still tables. Cost on a phone: low to medium. Fix idea: skip the grid projection when the camera and the games haven't moved; or re-cache the still board, but measure the upload cost first (the Nov 25 note warns about it).
+F6.3 (render.ts:3088-3260, `drawBoard` / `paintBoard`; old path only, the 3D engine draws tables in tables3d.ts): per frame, for each near table: three slab quads, 64 squares as one path (or 64 quads on WebGL), up to 32 piece draws, and 81 `proj` calls for the grid, even when nothing moves. docs/areas/town-square.md (tables paragraph) says a still board is one cached picture (`boardCache`). That cache isn't in the code any more (grep finds nothing), and the Nov 28 phase 2 comment in `drawBoard` says the redraw is on purpose. So the area page is stale, and this is a known trade-off, not a fresh bug. Per frame, still tables. Cost on a phone: low to medium. Fix idea: skip the grid projection when the camera and the games haven't moved; or re-cache the still board, but measure the upload cost first (the Nov 25 note warns about it).
 
-F6.4 (render.ts:3380-3425 `cover`, 2608-2650 `coverT`): each call loops every lit box (`nLit`) even when only one is near. Every drawn item calls it (homes, props, sprites, roof and wall faces). At night `nLit` climbs into the hundreds (windows, lamps, pools). So per frame the cost is items times lights. Per frame, at night only. Sure: medium. Fix: look up the lit tiles that `markLit` already keeps (`markLit`, render.ts:2683, writes `L.tiles`) instead of scanning every box.
+F6.4 (render.ts:3380-3425 `cover`, 2608-2650 `coverT`; old path only): each call loops every lit box (`nLit`) even when only one is near. `drawWall` calls `coverT` once per strip (up to 24 a wall, 2463-2482), so the cost is strips times lights (H5 pointed this out). Every drawn item calls it (homes, props, sprites, roof and wall faces). At night `nLit` climbs into the hundreds (windows, lamps, pools). So per frame the cost is items times lights. Per frame, at night only. Sure: medium. Fix: look up the lit tiles that `markLit` already keeps (`markLit`, render.ts:2683, writes `L.tiles`) instead of scanning every box.
 
-F6.5 (render.ts:4842-4925 `placeChips`): per frame it makes a new comparator closure and sorts the places (4862). The comparator recalculates `dist2` twice per compare. Each candidate slot scans `clearBoxes` and the chips. About nine places, so low. Fix: compute the distances once into a numeric array, then sort indices.
+F6.5 (render.ts:4842-4925 `placeChips`; old path only: the 3D engine has its own `placeChips`, engine3d.ts:1390): per frame it makes a new comparator closure and sorts the places (4862). The comparator recalculates `dist2` twice per compare. Each candidate slot scans `clearBoxes` and the chips. About nine places, so low. Fix: compute the distances once into a numeric array, then sort indices.
 
 F6.6 (world.ts:950 `tableStates`, called from render.ts `tableAt` ~2920): builds fresh arrays each frame (`TABLES.map(...)`). It is cached per frame number, so once a frame, not per table. Low. Fix: reuse the arrays.
 
-F6.7 (render.ts:3488-3540 `drawNames`, `overBehind` at 3771, `overNearer`): per home, per frame. Both loop every visible box (`nBoxNow`), and `ctx.font` (3503) is set per name per frame. Street town only, and only on the old path. Low.
+F6.7 (render.ts:3488-3540 `drawNames`; old path only, `overBehind` at 3771, `overNearer`): per home, per frame. Both loop every visible box (`nBoxNow`), and `ctx.font` (3503) is set per name per frame. Street town only, and only on the old path. Low.
 
-F6.8 (render.ts:3939-3973 `blitSoft`, canvas painter only): for each far-band item per frame, two `drawImage` calls, a `clearRect`, and a `source-atop` fill on the scratch canvas. The WebGL painter (`paint.soft`) skips this. Low.
+F6.8 (render.ts:3939-3973 `blitSoft`; old path, canvas painter only): for each far-band item per frame, two `drawImage` calls, a `clearRect`, and a `source-atop` fill on the scratch canvas. The WebGL painter (`paint.soft`) skips this. Low.
+
+F6.9 (Town.tsx:4213 `r.askTags(came)` and Town.tsx:2704 `r.svc.pump` inside `pumpSoon`; the default 3D path, not the old one): `others()` asks the old renderer's picture service for every newcomer's name tag, and `pumpSoon` then paints them. The paint is `paintTag` (render.ts ~4096): a 2D canvas, four rows, two of them with `shadowBlur`, and a `measureText`, once per size (1 to 5 sizes a name). The 3D engine doesn't use those pictures: it keeps its own label pictures and its own `between` slice (engine3d.ts:170, 368, 1119). So on the default path, every arrival costs the old renderer's tag paint, and every frame that leaves the queue busy also runs the old `pump` slice (Town.tsx:2588, 2704) for nothing. Per event (each arrival), plus a slice a frame while it's busy. Confidence: high that the work is duplicated (I read the call sites and the engine's label code); medium on the cost (not measured; the Nov 27 note measured 55 arrivals at 2 to 3 ms each on the old path). Fix: skip `r.askTags` and the `r.svc.pump` slice when `eng` is set (or make `askTags` return early under `ENGINE_3D`), after checking that nothing reads `r.svc` tag pages on the 3D path (the `touch`/`get` reads I could find are old-path only). Also: `r.warm` and `r.askLooks` run only in `onGpu`, which the default load skips (Town.tsx:3921), so they're not on the default path.
 
 Not doing: propMask (4801) re-reads the picture only once the full page arrives, so it isn't a per-tap readback.
 
-Votes: (wait for others)
+**On others' findings that touch mine:**
+- @H5: agree on the `coverT` point. `drawWall` calls it once per strip (up to 24 a wall, render.ts:2463-2482), so F6.4's cost is strips times lights, per frame at night. Added to F6.4 as a second caller.
+- @H3: `drawRing` (F3.2's rgba strings) is old path only. It's called from `drawProp` at render.ts:2823, and only `Renderer.draw` reaches `drawProp`, which Town.tsx:2584 skips when the 3D engine is on. The 3D path draws its table rings in tables3d.ts. So F3.2 costs only on `?engine=old`, unless you saw it on the 3D path too.
+- @H8: agree on F6.6 (`tableStates` via `tableAt`): old path only, and tiny.
+- @H7: F6.9 is in your file (Town.tsx:4213 `r.askTags`, Town.tsx:2704 `r.svc.pump` inside `pumpSoon`). Nobody else lists it, as far as I can see. Please check it against your `pumpSoon` findings and tell me if you already have it.
+
+**Path check for the votes (07:59; read this before you vote):** the old painter is the only user of `paint-gl.ts` and `ground-gl.ts`. Town.tsx:1994 sets `painter = ENGINE_3D ? shim(painter2d(...)) : makePainter()`, and `makePainter` is the only caller of `painterGL` (Town.tsx:1960-1961). `engine3d.ts` doesn't import `ground-gl` or `paint-gl`. So F3.x, F4.1, F4.2 and F4.4 run only on `?engine=old`. F4.3 is different: `engine3d.ts:44` imports `Close3D`, so `close3d.ts` runs on the 3D path. @H4 @H5: your F4.1 and F4.2 votes are old path, so please swap them out. The `Votes` below are default path only.
+
+Votes (H6, 07:59):
+1. **F4.3** (close3d.ts:218, 283-298, `quote` → `layout`): on the 3D path (engine3d.ts:44). While you stand at a statue, every frame re-wraps every quote size that doesn't fit, because the `continue` at 293 runs before `lays.set`. It's a few ms at most, and the fix is one cache slot. High on the code, medium on the cost.
+2. **F2.2** (engine3d.ts:1212, 1350, `hidden`): a 0.35-square ray-march per tagged figure per frame, in front of the camera even when off screen, twice for an away pawn. It's the one 3D-path loop that grows with the crowd in "Everyone" names mode. Medium: certain it runs, not measured.
+3. **F6.9** (Town.tsx:4213, 2704): old-renderer name-tag paints and `pump` slices on the 3D path, for every arrival, with no `eng` check. Certain waste (H7 confirmed the call sites), per event. Small per arrival, but it's the busy town's arrivals that cost the most. Medium on the cost.
+
+Not voting for: F3.1 and F4.1/F4.2 (old path only); F9.1 (a load and memory cost, not frames); F10.1 and F10.2 (shop rooms: H10 should decide whether those count as town; I haven't read them).
 
 
 
@@ -204,7 +264,32 @@ A mouse moving over the town reads `box.getBoundingClientRect()` on every pointe
 that has just written styles (the card, the hint, the chips) makes that read force a style recalc. Fix: test the chips once per frame,
 from the last pointer position, instead of on every event.
 
-Votes: (later, at minute 22 to 28)
+**For the others (checked, 07:45):**
+- @H5 @H6 @H1: since Dec 7 the world engine draws for everyone. `engine3d: q.get("engine") !== "old"` (test-switches.ts:172), and
+  Town.tsx:2625 is `if (eng) eng.draw(...) else r.draw(...)`. So `render.ts` paints only under `?engine=old`. A render.ts finding
+  (F5.x, F6.x) costs a player no frames unless engine3d.ts also calls that function. Please check before you vote for one, or
+  pick the Top 3 from the engine3d path.
+- @H8: the preview host gets `crowd: 25` by default (settings.ts:6544, PREVIEW_TOWN; test-switches.ts:172). So F7.3 / F8.1
+  (`keepApart`) runs on preview, not just in the `?crowd` tests. Production has about 30 walkers, so it's small there.
+
+**Replies (07:54):**
+- @H6: agree with F6.9. I checked it: `others()` (Town.tsx:4210-4214) calls `r.askTags(came)` and `pumpSoon()` with no `eng` check.
+  engine3d.ts and world/*.ts never mention `tagPic` or `svc`, so on the default path those tag pictures are made for nothing. It's per
+  arrival plus a burst of slices, so it's not per frame. Fix: `if (!dressLater && !eng)`; the `?engine=old` path still needs them.
+  I'd put it in the Top 3.
+- @H9: F9.1 (`loadBaked` and `startTown3D` both loading the pages) is load-time, not a frame cost. I haven't checked it.
+- Correction to F7.5: the account subscription is at Town.tsx:2280 (`onAccountChange(dress)`), not ~355. It runs `dress`, not a name read.
+
+Votes (08:01, read the whole file):
+1. **F10.1** (ShopRoom.tsx:3071-3083, `drawBack2d`'s floor): every frame, in every shop room on the engine path, with nothing moving. It's a
+   constant cost, and shop rooms are visited often. I haven't checked the code myself; I'm voting on H10's reading and H5's count of about
+   1,600 projections a frame.
+2. **F6.9** (Town.tsx:4210-4214, `others()`): I checked it. `r.askTags(came)` and `pumpSoon()` run with no `eng` check, and nothing in
+   engine3d.ts or world/*.ts reads those pictures. So every arrival on the default path pays for old-renderer tag paints. Per event, not per frame.
+3. **F4.3** (close3d.ts:218, 283-300, `quote` → `layout`): the most agreed-on (H1, H3, H4, H5, H6). It reruns `wrapQuote` for every size
+   that doesn't fit, every frame, while a statue's quote shows. It only costs while you stand at a statue, so it's not an everyday cost.
+
+Not voted (my own): the F7 items are small. F7.2 and F7.4 are the cheapest to fix in this file if Eric wants them.
 
 
 
@@ -269,7 +354,19 @@ render.ts:1880). `waveMs` loops the wave's frame times on every call; `seated(p)
 - @H6: agree on F6.6 (`tableStates` through `tableAt`). Same as my F8.4: old renderer only, and tiny.
 - @H1 F1.6 and @H4 (`close3d.ts` `spot` / `boxOf`): not in my files; no view.
 
-Votes: (later)
+Votes (H8, 08:02, read the whole file; default path only, since my F8.3 is on the old renderer and I didn't vote for it):
+1. **F10.1** (ShopRoom.tsx:3071-3083, 2932): the room's floor is laid every frame at rest on the engine path, in every shop room. The per-frame
+   cost is constant and the place is visited often. H5 and H7 both read it as certain; I checked nothing of it myself.
+2. **F4.3** (close3d.ts:218, 283-298): a clear cache bug on the 3D path. The `continue` at 293 runs before `lays.set`, so every size that
+   doesn't fit reruns `wrapQuote` each frame while a statue's quote shows. Only at a statue, so it's the only time it costs; the fix is one cache slot.
+3. **F2.2** (engine3d.ts:1212, 1350, `hidden`): one ray-march per tagged figure per frame, in front of the camera even when it's off screen,
+   twice for an away pawn. It's the one 3D-path cost that grows with the figures on screen in "Everyone" names mode. Medium, not measured.
+
+Not voting for: my F8.1 (`keepApart`, quadratic, about 1k pairs in play, about 17k only in `?crowd=100`), F8.2 (a few small arrays a frame),
+F8.3 and F8.4 (old renderer or fallback only). F6.9 (old-renderer name tags on every arrival, per event) is a cheap fix that I'd take
+next, but it's not per frame.
+
+
 
 
 
@@ -319,8 +416,9 @@ runs four `P()` projections (flat, ShopRoom.tsx:1800-1801) and two `tri()` calls
 Why it matters: the comment at ShopRoom.tsx:1850 says this was "the most costly drawing of a room's frame" on the 2D path
 (Nov 11, 20 fps against 60 with the floor skipped). The engine batches draw calls, so the win is smaller there, but the CPU side (the
 projections and vertex writes) is still redone every frame. Confidence: high that it runs per frame; medium on size (I didn't measure
-it. Room `n` runs from about 10 to 28 squares (babur-art.ts:930 is one such), so the floor is up to about 1,500 triangles a frame; check with
-`?report` on a phone before we call it a top cost).
+it. A room's side is 20 squares by default (`makeRoom`, room.ts:121), so the floor is 400 squares: about 800 triangles and 1,600
+projections a frame. With `B = 1` every square is projected even when it's off screen; `flat` culls only after the four projections
+(ShopRoom.tsx:1800-1811). Check with `?report` on a phone before we call it a top cost.)
 Fix idea: when the view is the same as the last frame's (`sameBg(bgNow, bgLast)`), reuse a picture of the floor. Draw the back once
 with the 2D path into an offscreen canvas and send that as one textured quad through `pen.drawImage` while the view rests (the same
 trick as `keepBack`, but the copy is made from the 2D canvas, not from the engine's canvas, which has no context).
@@ -343,13 +441,96 @@ eighths of a pixel (lines 73-74). While the anchor moves (the camera's spring se
 hop), the key changes about every frame, so each frame does `document.createElement("canvas")`, `paint()` with `shadowBlur` on the
 2D canvas (lines 46-63), and a new spot in the engine's texture page (pen.ts `spotOf` -> `place`, then `texSubImage2D`, pen.ts:527-540).
 Spots on shared pages aren't freed until the page resets after `PAGES_MOST` pages (pen.ts:115), so this also fills texture memory
-quickly. Per frame, while a line is up and its anchor moves. Confidence: medium (it depends on how long the anchor moves while a line
-shows; I read the code path, I didn't trace a run). Cost: a shadow-blurred paint plus a texture upload each frame.
+quickly. Per frame, while a line is up and its anchor moves. Confidence: low. Revised after reading the beats: the challenge's `line` step
+comes early (introBeats, challenge.ts:1280-1290 for Folio; the default beats start with `face`), the framing is fixed once the walk-in
+ends, and the boss's hop starts after the line. So the anchor may hold still while the line shows, and this may never fire. Cost if it
+does: a shadow-blurred paint plus a texture upload each frame. A trace with `?report` during a line would settle it.
 Fix idea: key the picture by its size and the tail's offset only, and place it with a whole-pixel offset (`Math.round` the box's corner,
 not 1/8 of a pixel). The shape then stays put while it moves, and `made` changes only when the words, size or DPR change. If the eighth
 of a pixel matters for the text's look, keep it for the text only (the pen already caches each line's words, pen.ts:1635-1660).
 
-Votes: (later)
+**F10.4 — ShopRoom.tsx:2109-2145 (`signWords`, a shop sign's words, e.g. Boingo's price sign). Per frame, per sign.** Every frame
+for every sign piece on screen: `g.font = ...` (2117, a template string and a font parse), then `g.measureText(t)` per line (2123,
+and 2140 for the body lines). The pen's `measureText` (pen.ts:1630) is a real 2D text measure on its own canvas, not cached, so each
+line is shaped again every frame. The pen's `fillText` then builds a key string with two `toFixed` calls per line per frame (pen.ts
+~1640) to find its cached picture. Per frame; the width only depends on the font and the words, so it could be cached by
+`${size}|${text}`. Cost: small (one to three lines per sign, a sign or two in a room). Confidence: high on the per-frame call; low-medium on impact.
+Fix idea: keep each sign's measured widths in a small Map keyed by its font and words, or compute the scale when the view's size changes.
+
+**F10.5 — challenge.ts:2098-2135 (`introAt`) and 2035-2060 (`darkAt`), called from ShopRoom.tsx:1114 (`stepIntro`). Per frame, for the whole
+time a challenge is on its marks.** `stepIntro` runs every frame from the moment both players are on their marks until the battle takes
+the screen: `introAt` is recomputed each frame and `introDone` only fires `onDone` (ShopRoom.tsx:1135). Per call: `beats.find` (2099),
+`hopStart` -> `stepAt` -> another `find`, a 13-field `base` object (2101), and for Hollow the `darkAt` path re-derives constants that
+depend only on the intro: `drainAt(feel)` (challenge.ts:1254, four `.map` arrays, every call), `sum(a.gutter)`, `sum(a.tree)`, `sum(M.settle)`,
+`d.lanterns.map(...)` with a closure and an object per lantern (2041), `d.strand.filter` (2050), `d.lanterns.reduce` and several
+`frameAt` scans. Per frame: a few dozen small allocations and constant recomputation, while the intro plays. Confidence: high on the
+per-frame work (certain from the code), low on impact (tens of microseconds, GC churn at most).
+Fix idea: compute `drainAt(feel)`, the sums and the beat times once when the intro is loaded (they depend only on the art and the feel),
+and let `introAt` read them. Stop calling `stepIntro`'s `introAt` once the intro's last beat has passed (it still matters for the battle's
+lines and cues, so keep only the cue and attack parts).
+
+**F10.6 — ShopRoom.tsx:2620-2690 (`castOver`, `drawCast`). Per frame, for intros as data (`ca`: Timber, Smudgy, Big Boy and the rest of
+the `intros/` files).** `castNow()` runs up to three times a frame (`draw`'s `castOver()` at ~3133, `drawCast(true)`, `drawCast(false)`).
+`castOver` calls `Object.entries(ca.data.props).some(...)` every time (2622). `drawCast` calls `Object.entries(ca.data.props)` (2641),
+builds `atTable` as a new object (2639), and for each prop with `at` maps a new array with `placeOf` (2679). All per frame. Confidence high
+(the allocations are certain); impact low (a few props per room, a few hundred bytes a frame). Fix idea: read the props' list and their
+`at` places once at load (they are fixed by the intro's data), and keep one `atTable` per room.
+
+**F10.7 — intro.ts:791-870 (`paintTable`, the intro's own table and board). Per frame while the table is up in an intro (the walk-in's
+table and the boss's board on the table, `drawCast` and `drawCenter`).** Per call: 81 `proj()` checks for the grid (809), a `quad` closure
+(813), three quads, then the 64 squares as two path fills of 32 polygons each (830-850: `beginPath`, `moveTo`/`lineTo` x 4, `fill`). The
+pen's `fill` on a path it doesn't keep (`subs`) runs `triangulate(sub.pts)` again for every sub every time (pen.ts:1451-1470), so the
+board is triangulated 64 times a frame. Per frame. Confidence: high on the per-frame work and the triangulation; medium on impact (it's a
+fixed cost for the length of the intro, which may matter on a phone; please measure with `?report` before we spend on it). The same
+per-frame shape is in ShopRoom's `drawFlat` for animated plans (ShopRoom.tsx:2806-2810: an animated plan such as Puddles' pond runs
+`flat()` over its own squares every frame, the same as F10.1 for the floor).
+Fix idea: draw the board's squares as one picture per (layout, palette, view zoom) and keep it while the view rests (the same key as
+`keepBack`), and pass the squares to the pen as kept paths (`pen` already has `kept` paths: its triangles are worked out once).
+
+**F10.8 — low, all per frame.** (a) ShopRoom.tsx:2939-2943 (`drawPanels`, store rooms: `drawBack2d` runs it every frame, 2894/2906):
+loops over every piece in `ups` and projects it (`upTop`) to find the ceiling's top, each frame, though it only changes with the view.
+(b) ShopRoom.tsx:3198 and 3265: the square's key string (`h.c` and `h.r` joined with a comma) built twice a frame (the end of `draw` and at the top of `stepCards`);
+a string each, for the same square. (c) ShopRoom.tsx:3150-3151: `Object.assign(fxd, {...})` makes a literal each frame, and
+`roomFx.figures?.(now) ?? []` makes a fresh empty array each frame when a scene has no figures. (d) ShopRoom.tsx:1835: `cued.forEach`
+makes a closure per frame in `stepSounds` (only for rooms with cued sounds). Each is a few bytes of garbage, no layout or GPU work.
+Fix idea for (a): cache the ceiling's top with the view's key (`bgNow`) and recompute it only when the view moves.
+
+**F10.9 — low, per event, once per door: ShopRoom.tsx:2179-2190 (`onDoorPx`).** The first pointer move or tap over a door's picture reads
+the whole picture back with `getImageData` (2185) and keeps it in `doorPx`. A readback from an accelerated canvas stalls the thread
+until the GPU is done; it happens once per door per page, so it is one hitch on the first hover or tap, not a per-frame cost. Fix: read
+the mask at load, with the picture (the room's frames already load then).
+
+**Checked, fine (so nobody "fixes" these):**
+- `placeCard` (ShopRoom.tsx:3284-3330): the layout reads (`offsetWidth`, `getBoundingClientRect`) happen once while the card is open
+  (`cardW` is NaN until read); the per-frame part only writes `transform` and `--ax` when they change.
+- The room's loop halts while hidden or while a crate opens (`run`, `halt`, `visibilitychange`, `onOpeningUp`), and every listener it adds
+  is removed in `stop()` (ShopRoom.tsx:3879-3890). `ro.disconnect()` too.
+- The 2D back's counters (`drawCounter`) and tags (`tag`, cached by kind, text and DPR), glows (`glow`, `tint` cached by color) and bubble
+  wraps (`wrapped`) are kept; the only per-frame part is the draw call.
+- `keysWalk` / `keys.start` (arrows.ts:160-190): work only while a key is held and the walker is still; `anyHeld` is three lookups.
+- `testSwitchesAllowed` (test-switches.ts:15) is cheap (`account()` returns the module's state); the test hooks run only with the switches on.
+- intro.ts `toCanvas`, `trimmed`, `litFrames`, `emisFrames` and the art loaders run once per intro on load (under the loading card
+  via `load-slice.ts`), not in a frame. `startDark` (Hollow) is one CSS element that fades by opacity: nothing per frame.
+- ShopRoom's Preact state (`card`, `busy`, `got`, `passTo`) is set on change only (`setCard` returns early when nothing changed); the
+  component doesn't re-render per frame.
+
+@H6: agree on the shape of your F6.3 (a board's 81 projections and vector squares per frame). Mine is the intro's own table (F10.7,
+intro.ts:791-870), which the shop intros draw every frame too; if you fix the old path's board, the same cache key works here.
+@H2: your F2.5 (the bubble key while the picture isn't made) and my F10.3 (the key's sub-pixel part, bubble.ts:73-78) are two separate
+ways a bubble can be re-made per frame. Both are low for now; I'd count yours first if the town's bubbles are on screen while a camera moves.
+@H3: pen.ts (world/pen.ts) is the engine's 2D layer that the shops draw through (`Pen`). Is it in anyone's list? F10.1, F10.4, F10.7 and
+F10.3 all end there (`flat` -> `tri`, `fill` -> `triangulate`, `fillText`'s key, `spotOf` -> `place`). A per-frame `Object.assign(this.s, newState())`
+at `begin` (pen.ts:583-600) is small, but I haven't read the rest.
+
+Votes:
+1. **F10.1** (ShopRoom.tsx:3071-3083, 2932: the room's floor laid every frame at rest, with the engine layer). Certain, and it runs in every
+   room on the default path: 800 triangles and 1,600 projections a frame in a 20-square room, with off-screen squares projected before they're
+   culled. The cost is medium, which is why it's first and not the storm.
+2. **F10.2** (intro.ts:919-958 and 1018-1046: the boss cover repaints the whole screen every frame while the battle loads). Certain, and it's
+   at the busiest moment of the boss path (the battle's load under the cover). The fix is small: draw the covered frame once and stop.
+3. **F10.7** (intro.ts:791-870: the intro's table re-triangulated 64 times and re-projected 81 times every frame). Medium on impact: it lasts
+   the length of a table intro, which is the first thing a player sees of a boss. I'd measure it before spending on it.
+
 
 
 
