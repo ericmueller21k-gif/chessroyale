@@ -1,0 +1,15 @@
+// The nine sizes the layout watch looks at: the eight key sizes and Eric's own laptop (1536 x 730). Copied into scripts/screen-stills/ by setup.sh.
+import LIST from "../../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+export type Viewport = { id: string; label: string; width: number; height: number; scale: number; phone: boolean };
+const id = (n: string, w: number, h: number) => `${n.replace(/ /g, "-")}-${w}x${h}`;
+export const SIX: readonly Viewport[] = [...LIST, { name: "eric laptop", width: 1536, height: 730, mobile: false }].map((s) => ({
+  id: id(s.name, s.width, s.height),
+  label: `${s.name} ${s.width}×${s.height}`,
+  width: s.width,
+  height: s.height,
+  scale: s.mobile ? (s.width < 600 ? 3 : 2) : s.name === "eric laptop" ? 1.25 : 1,
+  phone: s.mobile,
+}));
+export const THEME = (process.env.STILLS_THEME === "dark" ? "dark" : "light") as "dark" | "light";
+export const viewportContext = (browser: import("@playwright/test").Browser, v: Viewport, extra: import("@playwright/test").BrowserContextOptions = {}) =>
+  browser.newContext({ viewport: { width: v.width, height: v.height }, deviceScaleFactor: v.scale, isMobile: v.phone, hasTouch: v.phone, colorScheme: THEME, ...extra });
