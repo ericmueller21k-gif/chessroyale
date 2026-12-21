@@ -41,7 +41,7 @@ changes beyond the engine's own messages, write up the proposal and stop; that's
     (settings `recheckLoss`, `recheckMax`, `recheckNodes` 700k). It only runs for groups with a human pick.
   - The re-check goes first to the **engine server**: native Stockfish 17.1 in a Cloudflare Container
     (`engine/Dockerfile`, `engine/server.mjs`, `packages/server/src/engine.ts`, class `EngineServer`, binding `ENGINE`,
-    instance `standard-2`) at 2M nodes. If the server doesn't answer in time, the host re-checks it on its own device.
+    instance `standard-2`) at 2M nodes. If the server can't, two devices do, checked against each other (a host scoring alone, itself).
 - **Engine budget:**
   - Server searches are capped per day by `ENGINE_DAILY_SEARCHES` (3000), counted in D1 table `engine_usage`.
   - `ENGINE_OFF=1` disables the server (local dev, e2e).

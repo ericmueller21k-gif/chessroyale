@@ -5417,7 +5417,7 @@ export class LobbyCore {
 
   /**
    * A device check's node count: what the slower device does in JUDGES.deepWindowMs by the speed the lobby measured, at most the engine
-   * server's for two computers and the game's own re-check (recheckNodes) with a phone; at least 400k, more than the quick search it checks.
+   * server's for two computers and the game's own re-check (recheckNodes) with a phone; at least deepFloorNodes.
    */
   private checkNodes(pair: readonly string[]): number {
     const cfg = this.jcfg;
@@ -5425,7 +5425,7 @@ export class LobbyCore {
     const computers = pair.every((id) => this.human(id)?.device === "computer");
     const boards = Object.keys(this.r.judges?.tasks ?? {}).length || 1;
     const fit = (cfg.deepHeadroom * cfg.deepWindowMs * Math.min(...pair.map((id) => measuredNps(devices[id], cfg)))) / 1000;
-    return Math.max(400_000, Math.floor(Math.min((computers ? cfg.deepNodes : this.settings.recheckNodes) / boards, fit) / 100_000) * 100_000);
+    return Math.max(cfg.deepFloorNodes, Math.floor(Math.min((computers ? cfg.deepNodes : this.settings.recheckNodes) / boards, fit) / 100_000) * 100_000);
   }
 
   private sendCheck(check: DeviceCheck, to: readonly string[]) {

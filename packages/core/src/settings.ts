@@ -4528,6 +4528,7 @@ export interface JudgeConfig {
   jobNodes: number;
   deepOnDevices: boolean;
   deepNodes: number;
+  deepFloorNodes: number;
   deepWindowMs: number;
   deepHeadroom: number;
   deepMinNodes: number;
@@ -4688,8 +4689,12 @@ export const JUDGES: JudgeConfig = {
   // (Before turning this on: two accounts claiming "computer" at a fast speed would make deepMode() true and the judging
   // pool only the capable devices, the two of them, in a lobby of phones. Delta review 2 of PR #601, Nov 10.)
   deepOnDevices: false,
+  // The next six also time the devices' re-check of a settled job's close calls when the engine server can't make it (lobby.ts
+  // `deviceCheck`; docs/decisions/2026-12-21-host-recheck.md), whatever deepOnDevices says.
   /** The re-check's node count at most: the engine server's (shared by the round's boards, as the server's is). */
   deepNodes: 2_000_000,
+  /** The least a device check searches, however slow its devices: more than the quick search it checks (jobNodes). */
+  deepFloorNodes: 400_000,
   /**
    * The time the re-check may take on a device: what the engine server takes today (2M nodes at about 700k nodes/s),
    * so no round waits longer. A job's node count is what the slower of its two devices does in this time, with
@@ -4702,9 +4707,9 @@ export const JUDGES: JudgeConfig = {
    * least this many nodes in the window (so 1M nodes: about 390k nodes/s on its speed check).
    */
   deepMinNodes: 1_000_000,
-  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server. */
+  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server (a device check: a third device). */
   deepWaitMs: 3_500,
-  /** A dispute settled two of three: how long it waits for the third device's answer. */
+  /** A dispute settled two of three, or a device check's two that differ: how long it waits for the third device's answer. */
   refereeWaitMs: 5_000,
 };
 
