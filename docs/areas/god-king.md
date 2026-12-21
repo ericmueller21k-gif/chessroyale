@@ -21,6 +21,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   **Chromas** (Dec 21; [2026-12-21-champion-chromas.md](../decisions/2026-12-21-champion-chromas.md)): every champion but the God King has ten, a palette change each with a White and a Black look: core `CHROMAS` (the crates'
   colors and odds, and Inferno), shaded and paired with a trim in `characters/champion-chromas.ts`. His drawing's `looks` take `chromaLooks(...)`, which says which of his palette's keys are cloth, trim, cloak and wraps; keep skin, eyes
   and blood on keys of their own. `championChroma()` says which is on: Settings, Testing, "Chroma", or `?champion=ninja&chroma=opal`. The test wants all ten, each clearly unlike the others.
+  **Opening one** (Dec 21; [2026-12-21-champion-reveal.md](../decisions/2026-12-21-champion-reveal.md)): `champion-open/`, his figure under the big pawn; its beats and light are `timeline.ts`; try it with `?champion-open=ninja:opal`, look at it with `scripts/frames-champion-open.mjs`; test `e2e/champion-open.spec.ts`.
 - **Charges.** He has up to `kingChargesMax` (3) charges. Power-ups convert to charges (`kingPowerUpsPerCharge`).
   Tapping him opens his command menu (150 px wide at its own size, each row as Eric drew it on Dec 9: the icon and the bold name centered as
   one, the note centered under them, his commands without an icon; beside the board, twice its own size where it fits, else the largest step down that is whole in the screen, off the

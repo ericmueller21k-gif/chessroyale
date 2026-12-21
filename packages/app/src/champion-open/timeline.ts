@@ -8,6 +8,8 @@ import type { GodKingAnim } from "../characters/god-king.ts";
 import type { CrateCue } from "../crate-open/timeline.ts";
 
 export const OPEN = {
+  /** Before the first frame, the pawn standing still: the browser makes the moving parts' layers in it (one frame of about 60 ms). */
+  leadMs: 160,
   /** The spotlight comes up on the pawn. */
   spotMs: 350,
   /** The two rattles, the second harder. */

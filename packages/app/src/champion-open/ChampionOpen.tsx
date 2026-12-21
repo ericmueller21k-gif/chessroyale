@@ -170,7 +170,7 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
     };
     raf = requestAnimationFrame(() => {
       raf = requestAnimationFrame(() => {
-        const lead = 60;
+        const lead = OPEN.leadMs;
         const start = performance.now() + lead;
         for (const a of all) a.startTime = start;
         stopSound = playCrateCues(reduced ? openCues(chroma).filter((c) => c.sound.startsWith("sting")) : openCues(chroma), lead);
