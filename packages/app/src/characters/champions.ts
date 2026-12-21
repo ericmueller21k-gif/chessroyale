@@ -7,7 +7,8 @@
  * his lines and sounds, or null for the King's) and his files in e2e/areas.json ("the God King"). The build stops on a missing row, and
  * test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes, and all ten chromas.
  */
-import { championId, retireChampion } from "../champion-on.ts";
+import { championChroma, championColors, championId, retireChampion } from "../champion-on.ts";
+import { chromaLook } from "./champion-chromas.ts";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
 import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
@@ -16,7 +17,7 @@ import type { Anim, Character } from "./sprite.ts";
 
 export interface Champion {
   id: ChampionId;
-  /** His drawing, on the God King's frame (its size, its box and its foot point), with a `black` look. */
+  /** His drawing, on the God King's frame (its size, its box and its foot point), with a `black` look: another champion's own secondary colors, the King's armor for Black. */
   ch: Character;
   /** Where his bolts leave from, from the top left of his square, in squares: pointing (Play move) and raised (Strike). */
   tip: { point: readonly [number, number]; raised: readonly [number, number] };
@@ -31,6 +32,16 @@ export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
 };
 
 export const championOn = (): Champion => CHAMPIONS[championId()];
+
+/**
+ * The look (sprite.ts `looks`; undefined, his palette as it is) he's drawn in: the God King's armor follows the crowd's side; another
+ * champion's look and coloring are the player's choice, whichever side they play.
+ */
+export function championLook(side: "w" | "b", ch: Character): string | undefined {
+  if (ch === GOD_KING) return side === "b" ? "black" : undefined;
+  const [chroma, colors] = [championChroma(), championColors()];
+  return chroma ? chromaLook(chroma, colors) : colors === "secondary" ? "black" : undefined;
+}
 
 type Step = Anim | (() => readonly Step[] | void);
 /** A champion's drawing-ahead steps (BossEffect.tsx artSteps), one that throws retiring him the same way; the God King's as they are. */
