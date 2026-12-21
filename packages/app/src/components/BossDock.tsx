@@ -9,6 +9,7 @@ import { aloneFrame, bossAlone, bossTeam, type GameView, type StrikeState } from
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { championName, championWords } from "../champion-on.ts";
+import { championCant } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
@@ -788,6 +789,8 @@ const GodKingUnit = memo(function GodKingUnit({
   const now = Date.now();
   const [nopeAt, setNopeAt] = useState(0);
   const nope = nopeAt > 0 && now - nopeAt < NOPE_MS;
+  // (Another champion's own animation for it, in the shake's place and time.)
+  const cant = nope && championCant();
   useFrameNow(!!command || nope);
   // Commanding from his spot: his sword raised, then his bolt or his slashes (in step with KingCommand on the board).
   const act = command ? kingCommandAct(command.mode, command.startAt, now) : undefined;
@@ -841,7 +844,7 @@ const GodKingUnit = memo(function GodKingUnit({
       </div>
     );
   return (
-    <div class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope ? " nope" : ""}`}>
+    <div class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope && !cant ? " nope" : ""}`}>
       {menu}
       <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden={!!menu || away || leaping} />
       <button
@@ -857,9 +860,9 @@ const GodKingUnit = memo(function GodKingUnit({
       >
         <GodKingSprite
           side={side}
-          anim={leaping ? "leap" : (act?.anim ?? "idle")}
-          since={leaping ? leapAt : (act?.since ?? 0)}
-          then={leaping ? undefined : act?.then}
+          anim={leaping ? "leap" : (act?.anim ?? (cant ? "cant" : "idle"))}
+          since={leaping ? leapAt : (act?.since ?? (cant ? nopeAt : 0))}
+          then={leaping ? undefined : (act?.then ?? (cant ? "idle" : undefined))}
           class={leaping ? "leap" : act ? "act" : "idle"}
         />
       </button>
