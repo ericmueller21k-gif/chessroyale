@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:40Z Dec 22
+- claude/boss-banter at 40314d52: built; PR waits for its clip, stills and 8-size sheet (body ready: notes/pr-body-boss-banter.md, boss lane), then the layout watch.
+- claude/storm-wizard-2 at ec45786e: his own storm and `cant` are in; waits for American lines, line-fit, sheets, clips.
+
 ## 01:36Z Dec 22
 - **#1613 (town items move) at 37440296: frame rate measured, no drop** (+0.15 ms of ours on 7.3, 11 runs each); sheet checked. Merge on green with 0 flaky.
 - Small-fix list: `@perf` "other scripts under 2 ms a frame" fails now and then on main too, locally (2 of 11 runs): find out what that script is.
