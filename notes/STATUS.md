@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 14:20Z Dec 21
+- ERIC two asks: (1) bundle buy: the 3 real crates drop into a stack in the crate-opening style, keys beside, words under; start only when fully loaded, no dropped frames (brief bundle-drop.md, Opus high, mockup first). (2) 1v1 search puzzles: "[ ] Hide puzzles" top right (replaces Retry), stays checked, puzzles don't load when checked, no spam; Retry → text + icon at the board's bottom right, flush (brief hide-puzzles.md, Opus high). Both start as the #1593 flake helper and back-one-step free the two high slots; ahead of the xhigh jobs (trade equipped, dungeon-save nits, Santa N7).
+
 ## 14:11Z Dec 21
 - ERIC (screenshot of the shop, Crates tab, a crate open): "This back button should always go one screen back, right now it goes back to homepage." Standing rule, every top Back. Helper session_01JuCWRt5supPywtMXwR7n1E (Opus high, brief back-one-step.md, branch claude/back-one-step). Call: tabs aren't steps; inner views are; link/reload falls back to the natural parent. Runs beside the #1593 flake helper (both high).
 - Eric asked about the Squads/50v50 play-throughs: done Dec 17 (Fable; Crowd 16, Squads 18, ranked 18 findings; all fixes merged, #1488 via #1498). Offered a fresh round; no answer yet.
