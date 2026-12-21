@@ -3202,6 +3202,9 @@ export class LobbyCore {
   }
 
   private playBoss(move: string, extras: BossExtras = {}) {
+    // (The battle's one clock already out, the alarm not yet in: his late move, from the engine server or a device, is never played. The
+    // review of #1587, S2: before this, such a move was played, and one that stalemated you made the time-out a draw.)
+    if (this.matchClockOut()) return this.matchClockEnd();
     this.r.bossKey = undefined;
     this.r.bossCheck = undefined;
     this.r.recluse1 = undefined;
@@ -3244,7 +3247,8 @@ export class LobbyCore {
     // plays out before the crowd's clock starts.
     // (At a mate, the boss's attack on the crowd's king, if it has one: the result waits for it.)
     const view = this.runner!.bossView();
-    const until = this.io.now() + bossTurnShowMs(view);
+    // (A battle that flows as solo's alone: his move shows as briefly as there, unless it took your queen. flowsAlone.)
+    const until = this.io.now() + bossTurnShowMs(view, this.flowsAlone());
     this.broadcast(this.bossMessage(until));
     this.setTimer("nextRound", until);
   }
@@ -3321,6 +3325,16 @@ export class LobbyCore {
     if (end === null || this.r.phase === "results" || this.runner?.boss?.result) return null;
     // (Past its end on a turn of yours: the turn's own timer ends it, at its deadline (the clock's end) or as its scores come.)
     return end > this.io.now() || this.matchClockOut() ? end : null;
+  }
+
+  /**
+   * A battle that flows as solo's Boss alone (the review of #1587, S1): one seat on the battle's one clock, which never stops, so every
+   * hold is the player's own time. Your move is already on your board: no reveal and no drawn-move hold (the reveal's `flow`), and his
+   * move shows as briefly as alone (bossShowMs' BOSS_MOVE_ALONE_MS, unless it took your queen). The God King's move for you and his Last
+   * Stand still show; so do his powers' moments. Santa's match (a bank that stops on his turn) keeps its reveal.
+   */
+  private flowsAlone(): boolean {
+    return !!this.settings.bossMatchClockSeconds && this.settings.lobbySize === 1;
   }
 
   /** The battle's one clock has run out while it isn't a turn of yours (his turn, a moment, a reveal): the battle ends now. */
@@ -4448,7 +4462,9 @@ export class LobbyCore {
     const kingActs = report.boards.some((b) => b.king);
     // The God King's Last Stand plays out in the reveal (the next move's clock starts after it: nobody loses time).
     const stand = report.boards.some((b) => b.lastStand);
-    const until = this.io.now() + (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000 + (kingActs ? kingMoveMs(this.settings) : 0) + (stand ? lastStandMs() : 0);
+    // (A battle that flows as solo's alone, the God King's move and Last Stand aside: no reveal, his reply next. flowsAlone.)
+    const flow = this.flowsAlone() && !kingActs && !stand;
+    const until = this.io.now() + (flow ? 0 : (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000 + (kingActs ? kingMoveMs(this.settings) : 0) + (stand ? lastStandMs() : 0));
     const bossNow = runner.boss ? this.bossViewSent() : undefined;
     const st = this.standings();
     const cutoff = this.cutoff();
@@ -4474,6 +4490,7 @@ export class LobbyCore {
         ...(mine?.lastStand ? { lastStand: mine.lastStand } : {}),
         ...(bossNow ? { boss: bossNow } : {}),
         ...(judged ? { judged: true as const } : {}),
+        ...(flow ? { flow: true as const } : {}),
         expectedAfter: score?.expectedAfter ?? {},
         bestExpected: score?.bestExpected ?? null,
         standings: st,

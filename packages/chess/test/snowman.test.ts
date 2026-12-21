@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_POWERS, bossDef, type BossPowerSettings, type BossState } from "@chessroyale/core";
-import { POWER_FX, SNOWMAN_BEATS, SNOWMAN_FX, bossRules, crowdAllowed, heldIn, icedSquares, initPowers, legalMoves, pieceAt, powerTurn, prepareTurn, snowmanHeldOn, superBox } from "../src/index.ts";
+import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, bossDef, mulberry32, type BossPowerSettings, type BossState, type Settings } from "@chessroyale/core";
+import { MatchRunner, POWER_FX, SNOWMAN_BEATS, SNOWMAN_FX, bossRules, crowdAllowed, heldIn, icedSquares, initPowers, legalMoves, pieceAt, powerTurn, prepareTurn, sanLineToUci, snowmanHeldOn, superBox, type EngineLike, type Opening } from "../src/index.ts";
 
 /**
  * The Abominable Snowman's powers (bosses/snowman.ts; docs/decisions/2026-12-21-snowman-powers.md): his Snowball (one of your pieces
@@ -126,5 +126,58 @@ describe("his moments", () => {
     expect(POWER_FX.avalanche).toBe(SNOWMAN_FX.avalanche);
     expect(SNOWMAN_BEATS.snowball.iceAt).toBeLessThan(SNOWMAN_BEATS.snowball.total);
     expect(SNOWMAN_BEATS.avalanche.settleAt).toBeLessThan(SNOWMAN_BEATS.avalanche.total);
+  });
+});
+
+describe("fair play on his frozen turns (the review of #1587, S1: a third of your turns on his 3-minute clock)", () => {
+  const RUY = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7"]);
+  // (RUY's line: the battle's board is set to RUY_FEN, its end, before the turn is dealt.)
+  const opening: Opening = { id: "o", eco: "", name: "Test", family: "Test", unusual: false, moves: RUY, namedPlies: RUY.length, expected: { [RUY.length]: 0.52 } };
+  const idle: EngineLike = { topMoves: async () => [], scoreMoves: async () => [], playAtElo: async (fen) => legalMoves(fen).sort()[0]! };
+  /** His battle on the Ruy Lopez (RUY_FEN) with a snowball every turn (the test switch), your turn dealt: a piece of yours frozen. */
+  function frozenTurn() {
+    const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1800, bossId: ID, bossPowerTest: "snowball", lastStandFrom: 999 } as Settings;
+    const r = new MatchRunner({ settings, rng: mulberry32(3), engines: [idle], library: [opening], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    const id = r.state.boards[0]!;
+    const board = r.boards.get(id)!;
+    r.boards.set(id, { ...board, fen: RUY_FEN, bases: [...(board.bases ?? []).filter((x) => x.ply !== board.history.length), { ply: board.history.length, fen: RUY_FEN }] });
+    r.deal();
+    const fen = r.boards.get(id)!.fen;
+    const legal = legalMoves(fen);
+    const allowed = r.crowdAllowed(id)!;
+    expect(allowed.length).toBeLessThan(legal.length);
+    expect(powerTurn(r.state.boss, fen)).toBe(true);
+    const frozenMove = legal.find((m) => !allowed.includes(m))!;
+    /** The judge's numbers: `best` tops every move, the rest a little under it, one after another (`only`: just these moves scored). */
+    const judge = (best: string, only: readonly string[] = legal) => {
+      const expectedAfter = Object.fromEntries(only.map((m, i) => [m, m === best ? 0.6 : 0.5 - i * 0.001]));
+      const may = only.filter((m) => allowed.includes(m)).sort((a, b) => expectedAfter[b]! - expectedAfter[a]!)[0]!;
+      return { bestMove: may, bestExpected: expectedAfter[may]!, expectedAfter };
+    };
+    return { r, id, fen, legal, allowed, frozenMove, judge };
+  }
+
+  it("counts when every move was scored and the engine's best of them all wasn't frozen: plain chess with worse moves held", () => {
+    const t = frozenTurn();
+    const best = t.allowed[0]!;
+    const round = t.r.resolveBoard(t.id, ["h0"], { h0: t.allowed[1]! }, t.judge(best));
+    expect(round.power).toBeUndefined();
+    expect(round.bestMove).toBe(best);
+    // (Your pick's loss is what plain chess gives it: against the best of every move, the one you could play.)
+    expect(round.result.players[0]!.loss).toBeGreaterThan(0);
+  });
+
+  it("is left out when the frozen piece held the best move, when not every move was scored, or when it left you one move", () => {
+    const t = frozenTurn();
+    expect(t.r.resolveBoard(t.id, ["h0"], { h0: t.allowed[0]! }, t.judge(t.frozenMove)).power).toBe(true);
+    // (A device judge's top moves only: whether a frozen move was best can't be told.)
+    expect(t.r.resolveBoard(t.id, ["h0"], { h0: t.allowed[0]! }, t.judge(t.allowed[0]!, t.allowed)).power).toBe(true);
+    // (Every piece of yours frozen but the king, whose one move is Kh1: forced, never counted, whatever the numbers.)
+    const boss = t.r.state.boss!;
+    const held = boss.powers!.snowman!.held!;
+    const mine = ["a2", "b2", "c2", "d2", "f2", "g2", "h2", "e4", "f3", "a4", "b1", "c1", "d1", "f1"];
+    t.r.state = { ...t.r.state, boss: { ...boss, powers: { ...boss.powers!, snowman: { held: { ...held, squares: mine } } } } };
+    expect(t.r.crowdAllowed(t.id)).toEqual(["g1h1"]);
+    expect(t.r.resolveBoard(t.id, ["h0"], { h0: "g1h1" }, t.judge("g1h1")).power).toBe(true);
   });
 });

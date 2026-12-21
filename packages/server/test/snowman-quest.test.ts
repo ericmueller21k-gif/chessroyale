@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, FAIRPLAY, SNOWMAN_MATCH, SNOWMAN_WALL, snowmanClockSeconds, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickWallTokens, pickableBossCrates, snowmanMatchSettings, tokenBosses, wallHave, wallLine, wallTakenLine, type BossDef, type Settings } from "@chessroyale/core";
-import { SNOWMAN_BEATS, legalMoves, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { BOSS_MOVE_ALONE_MS, SNOWMAN_BEATS, bossTurnShowMs, legalMoves, type MatchRunner, type MoveScore, type NetBoss, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { library } from "./lobby-fixture.ts";
@@ -285,15 +285,16 @@ describe("the golden present: a boss crate of every live boss, once, or a hold f
 
 describe("his match on the server: refereed as Santa's, his powers at work, the device asked nothing", () => {
   /**
-   * His refereed lobby (as santa-match.test.ts's harness), every search answered at once by a stand-in engine server (`hold`: none
-   * answered while it's set). `clock`: his clock's seconds (a test switch's shorter one), else his 3 minutes.
+   * His refereed lobby (as santa-match.test.ts's harness), every search answered at once by a stand-in engine server (`hold.on`: none
+   * answered while it's set; `hold.his`: his moves' searches alone held). `clock`: his clock's seconds (a test switch's shorter one), else
+   * his 3 minutes. `jump`: time passes with no alarm (a Durable Object's alarm can come late); `answerHeld`: the held searches answered now.
    */
   function snowmanMatch(clock?: number) {
     let now = 1_000_000;
     const inbox: ServerMessage[] = [];
     const searches: Phase2SearchRequest[] = [];
     const asked: Phase2SearchRequest[] = [];
-    const hold = { on: false };
+    const hold = { on: false, his: false };
     const overrides = JSON.parse(JSON.stringify(snowmanMatchSettings(clock)));
     const core = new LobbyCore(
       newLobbyRecord("SNOWY", now, overrides, refereedParty(SNOWMAN, "u0", "pass0", now)),
@@ -312,7 +313,11 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     const advance = (ms: number) => {
       const to = now + ms;
       const drain = () => {
-        for (let i = 0; i < 20 && searches.length && !hold.on; i++) for (const q of searches.splice(0)) answer(q);
+        for (let i = 0; i < 20 && !hold.on; i++) {
+          const due = searches.filter((q) => !(hold.his && q.id.startsWith("p1-")));
+          if (!due.length) break;
+          for (const q of due) (searches.splice(searches.indexOf(q), 1), answer(q));
+        }
       };
       drain();
       while (core.nextAlarm !== null && core.nextAlarm <= to) {
@@ -329,7 +334,11 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
       for (let i = 0; i < 200 && !(core.record.phase === "play" && core.record.round && !core.record.round.picks["p1"]); i++) advance(500);
       return core.record.phase === "play";
     };
-    return { core, inbox, asked, advance, runner, fen, toTurn, hold, now: () => now };
+    const jump = (ms: number) => void (now += ms);
+    const answerHeld = () => {
+      for (const q of searches.splice(0)) answer(q);
+    };
+    return { core, inbox, asked, advance, jump, answerHeld, runner, fen, toTurn, hold, now: () => now };
   }
 
   it("plays his moves and scores your turns from the engine server's searches alone, freezes your pieces, and stays the server's word", () => {
@@ -421,21 +430,72 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
     // (Your move in with a second left, then the engine server slow with his reply past the clock's end.)
     m.advance(end - m.now() - 1000);
+    m.hold.his = true;
     m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: [...allowed].sort()[0]! });
     m.advance(500);
-    m.hold.on = true;
+    expect(m.core.record.phase).toBe("boss");
     m.advance(2000);
     // (His scene starts at the clock's end exactly, his move still out.)
     expect(scene(m)?.now).toBe(end);
     const plies = m.runner().boards.get(m.runner().state.boards[0]!)!.history.length;
     // (His move's answer after the end: nothing changes.)
-    m.hold.on = false;
+    m.hold.his = false;
+    m.answerHeld();
     m.advance(SNOWMAN_BEATS.timeUp.total + 5000);
     const r = results(m);
     expect(r).toMatchObject({ timeout: true, bossResult: "boss" });
     expect(r!.now).toBe(end + SNOWMAN_BEATS.timeUp.total);
     expect(m.runner().boards.get(m.runner().state.boards[0]!)!.history.length).toBe(plies);
     expect(m.inbox.filter((x) => x.t === "results")).toHaveLength(1);
+  });
+
+  it("his move answered after 0:00, before the clock's alarm comes, is never played: lost on time, his scene (the review of #1587, S2)", () => {
+    const m = snowmanMatch(10);
+    expect(m.toTurn()).toBe(true);
+    const end = m.runner().matchClockEndsAt()!;
+    const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+    const ply = () => m.runner().boards.get(m.runner().state.boards[0]!)!.history.length;
+    const before = ply();
+    m.advance(end - m.now() - 1000);
+    m.hold.his = true;
+    m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: [...allowed].sort()[0]! });
+    m.advance(500);
+    // (Your move played, his out to the engine server.)
+    expect([m.core.record.phase, ply()]).toEqual(["boss", before + 1]);
+    // (The clock's end passes with no alarm yet (a Durable Object's alarm can come late), then his answer lands 50 ms after it.)
+    m.jump(end + 50 - m.now());
+    m.answerHeld();
+    expect(ply()).toBe(before + 1);
+    const sc = scene(m)!;
+    expect(sc.now).toBe(end + 50);
+    expect((sc as unknown as { boss: { result?: string } }).boss.result).toBe("boss");
+    m.advance(SNOWMAN_BEATS.timeUp.total + 3000);
+    expect(results(m)).toMatchObject({ timeout: true, bossResult: "boss" });
+    expect(ply()).toBe(before + 1);
+  });
+
+  it("flows as solo's Boss alone: no reveal hold, his move shown as briefly; at 4 s a move you get about 30 moves in 3 minutes (the review of #1587, S1)", () => {
+    const m = snowmanMatch();
+    expect(m.toTurn()).toBe(true);
+    let moves = 0;
+    for (let t = 0; t < 60 && m.toTurn(); t++) {
+      m.advance(4000);
+      if (!m.toTurn()) break;
+      // (The engine's best each time, so the game lasts: the stand-in scores the first legal move best.)
+      const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+      m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: allowed[0]! });
+      moves++;
+    }
+    const reveals = m.inbox.filter((x) => x.t === "reveal") as (ServerMessage & { t: "reveal"; now: number })[];
+    expect(reveals.length).toBeGreaterThan(10);
+    // (Your move straight to his reply: the reveal says so and holds nothing; before, 4 s on every move.)
+    expect(reveals.every((x) => x.flow === true && x.until === x.now)).toBe(true);
+    // (His move: solo's alone time, BOSS_MOVE_ALONE_MS, plus his powers' moments; it was 1.8 s.)
+    const shows = m.inbox.filter((x) => x.t === "boss" && !x.thinking && !x.timeUp && !x.intro && x.boss.lastMove) as (ServerMessage & { t: "boss"; now: number; until: number; boss: NetBoss })[];
+    expect(shows.some((x) => x.until - x.now === BOSS_MOVE_ALONE_MS)).toBe(true);
+    for (const x of shows) expect(x.until - x.now).toBe(bossTurnShowMs(x.boss as Parameters<typeof bossTurnShowMs>[0], true));
+    // (Measured with this stand-in engine server, which answers at once: 16 moves at 4 s before.)
+    expect(moves).toBeGreaterThanOrEqual(26);
   });
 
   it("the God King's strike stops nothing: your turn's deadline stays the clock's end", () => {

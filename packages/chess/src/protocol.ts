@@ -1075,6 +1075,11 @@ export type ServerMessage = { now: number } & (
       boss?: NetBoss;
       /** Scored by two judges (and the engine server where they disagreed): no cross-check needed. */
       judged?: true;
+      /**
+       * A battle that flows as solo's Boss alone (the Abominable Snowman's one seat on his one clock, which never stops): your move is
+       * already on your board, so no reveal shows (`until` is now) and his reply comes next. Never with the God King's move or Last Stand.
+       */
+      flow?: true;
       /** For the cross-check: the group's evaluation as the host computed it. */
       expectedAfter: Record<string, number>;
       bestExpected: number | null;

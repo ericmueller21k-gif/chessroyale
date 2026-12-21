@@ -486,6 +486,13 @@ export interface BossRules {
    */
   powerTurn?(boss: BossState, fen?: string): boolean;
   /**
+   * Its powers only hold some of the crowd's pieces for a turn (the board and the judge's numbers are plain chess's): such a power
+   * turn counts for fair play after all when every legal move was scored, the best of them all is a move the crowd may play, and it
+   * may play more than one (the runner's heldTurnCounts). Then the turn is plain chess with some worse moves held, judged as the
+   * player faced it. The Abominable Snowman's (the review of #1587, S1: on his 3-minute clock, a third of your turns are frozen).
+   */
+  heldOnly?: true;
+  /**
    * Something of its powers is on the board now that powerTurn, bossStops and crowdFilter don't show (Hollow's dark, the
    * Roman candle's shadows, the carrots): the God King's Last Stand sits out (boardAltered in boss-powers.ts).
    */

@@ -1601,9 +1601,9 @@ export const SNOWMAN_WALL = { tokens: 5, brokePopMs: 4500 } as const;
 
 /**
  * The golden present behind the Abominable Snowman (Eric, Dec 17 to 18: "the present holds a random boss crate, one per account per
- * dungeon, ever"; Dec 19: "it'll be worth it if you beat him"; docs/decisions/2026-12-21-snowman-prize.md): a refereed, clean win against
- * him grants one boss crate of every live boss (core pickableBossCrates), unopened in your inventory, once per account ever. A flagged
- * win holds it for a person, as Santa's Claus Crate is held.
+ * dungeon, ever"; Dec 19: "it'll be worth it if you beat him"; docs/decisions/2026-12-21-snowman-match-and-prize.md): a refereed, clean
+ * win against him grants one boss crate of every live boss (core pickableBossCrates), unopened in your inventory, once per account ever.
+ * A flagged win holds it for a person, as Santa's Claus Crate is held.
  */
 export const SNOWMAN_PRIZE = { cratesPerBoss: 1 } as const;
 
@@ -3021,7 +3021,8 @@ export const BOSS_POWERS = {
    * The Abominable Snowman's powers (bosses/snowman.ts; Dec 21, docs/decisions/2026-12-21-snowman-powers.md): his Snowball freezes one
    * of your pieces for a turn every `snowballEvery` of your turns (from firstPassive), and his Avalanche (the rage meter, at
    * `rageSpeed["abominable-snowman"]`) the pieces of yours in a 3 x 3 for a turn, at most `avalancheMax` a battle. Estimates for a
-   * 3-minute match (SNOWMAN_MATCH: about 30 of your moves), not sim-tested: about nine snowballs and one or two avalanches.
+   * 3-minute match (SNOWMAN_MATCH: about 30 of your moves at 4 s each, 26 with the engine server taking 1 s a search; measured Dec 21 on
+   * the server's lobby, docs/decisions/2026-12-21-snowman-clock.md), not sim-tested: about nine snowballs and one or two avalanches.
    */
   snowman: { snowballEvery: 3, avalancheMax: 2 },
   /**

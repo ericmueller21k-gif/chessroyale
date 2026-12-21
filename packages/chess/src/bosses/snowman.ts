@@ -18,8 +18,9 @@
  * - At most `snowman.avalancheMax` a battle (ultimateMax).
  *
  * How your moves leave the frozen pieces out is the held pieces' one rule (heldBy, on the board layer: a frozen rook doesn't castle), as
- * Ginger's freeze's: the judge scores, the bots pick and the God King plays only the moves left, and a turn with a frozen piece doesn't
- * count for fair play (powerTurn).
+ * Ginger's freeze's: the judge scores, the bots pick and the God King plays only the moves left. A turn with a frozen piece is a power
+ * turn (powerTurn), left out of fair play only when the engine's best move was frozen or it left you one move (`heldOnly`: the review of
+ * #1587, S1; on his 3-minute clock a third of your turns are frozen).
  */
 import { BOSS_POWERS, type BossPowerState, type BossState, type PowerEvent } from "@chessroyale/core";
 import { pieceAt, sideToMove } from "../rules.ts";
@@ -101,6 +102,8 @@ export const SNOWMAN: BossRules = {
   // Frozen pieces can't move this turn, nor castle with a frozen rook (held on the board layer).
   layer: (boss) => heldBy(boss, "frozen", snowmanHeldOn(boss.powers, turnOf(boss))),
   powerTurn: (boss) => snowmanHeldOn(boss.powers, turnOf(boss)).length > 0,
+  // (A frozen turn still counts for fair play when the engine's best move wasn't frozen: the runner's heldTurnCounts.)
+  heldOnly: true,
   // The ice shows on your pieces it holds, through your turn (gone as his starts).
   iced(boss: BossState, fen: string) {
     const p = boss.powers!;

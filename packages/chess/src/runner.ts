@@ -1406,7 +1406,7 @@ export class MatchRunner {
     // (The Dice Block's roll and its holds touch the turn too, as a boss's power does: chess tower-dice.ts diceTurn; and an item used from
     // the God King's menu on this turn (v2, Dec 7: chess tower-uses.ts usedOn), its turn dealt again.)
     const power =
-      (this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen)) ||
+      ((this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen)) && !this.heldTurnCounts(boardId, rawEvaluation, board.fen)) ||
       (!!this.state.towerItems?.length &&
         (diceTurn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0, board.fen, board.history) || usedOn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0)));
     let fairScored: BoardRound["fairScored"];
@@ -1541,6 +1541,25 @@ export class MatchRunner {
       if (next) [bestMove, bestExpected] = next;
     }
     return { picks: clean, evaluation: { ...evaluation, bestMove, bestExpected, expectedAfter } };
+  }
+
+  /**
+   * A power turn of a boss whose powers only hold pieces (BossRules.heldOnly: the Abominable Snowman's) that is still plain chess to
+   * judge, so it counts for fair play (the review of #1587, S1): one boss, no tower items, every legal move scored (`raw`, before the
+   * held moves come out: a refereed turn's every move), the best of them all a move the crowd may play, and more than one it may play
+   * (fair play's forced skip reads every legal move, so a turn left with one is kept out here). The moves left are then scored as plain
+   * chess has them. A frozen piece that held the best, or numbers that don't cover every move: still a power turn, left out.
+   */
+  private heldTurnCounts(boardId: number, raw: BoardEvaluation, fen: string): boolean {
+    const boss = this.state.boss;
+    if (this.several() || !boss || !bossRules(boss)?.heldOnly || this.state.towerItems?.length) return false;
+    const allowed = this.crowdAllowed(boardId);
+    if (!allowed || allowed.length < 2) return false;
+    const after = raw.expectedAfter;
+    const legal = legalMoves(fen);
+    if (!legal.every((m) => after[m] !== undefined)) return false;
+    const top = Math.max(...legal.map((m) => after[m]!));
+    return allowed.some((m) => after[m] === top);
   }
 
   /**
