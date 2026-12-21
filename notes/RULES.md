@@ -406,3 +406,8 @@ Paste into every helper brief, under "Before you start":
   these different as their own chats ... if you want to start up any more that were in the queue for anything, go ahead and start those too").**
   Lifts the two-at-once cap for this week only; Opus at high stays. *(mine: back to two when the week's usage resets or he says so; still no API-credit
   helpers; brief wave-dec21.md holds for all of them.)*
+
+- **KEEP THE 40 MACHINES BUSY (Eric, Dec 21, "it should always be known"; first said Dec 17):** GitHub Pro runs 40 jobs at once. "make sure 40 machines are
+  always being put to use." So: draft PRs open as soon as a branch works end to end, many tested side by side. The repo is public only because
+  the same compute on a private one costs "thousands a month that I don't have"; he'd like it private, perhaps on our own test machines (cost asked of the
+  launch check, Dec 21). *(mine: at each merge or report, count the busy machines; idle ones with work waiting is a mistake to fix.)*

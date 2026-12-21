@@ -15,5 +15,8 @@ one before. Model claude-opus-5-6, effort high.
 4. **Small, separate edits:** add your row at the end of each list, one line on god-king.md, your own files for the rest. Reformat nothing.
 5. **Merge main** (never rebase) when the director says something landed, and once before you report.
 6. **The mockup goes to the director the moment it's pushed:** Eric looks at every one. Carry on meanwhile.
-7. The director opens your PR once you report done: CI is shared by everyone, so report only when your own checks pass.
+7. **CI early (Eric, Dec 21: "we have 40 machines we should always be cranking out when we can").** As soon as your branch typechecks and does the job
+   end to end, finished or not, push it, write a first PR body to your notes file and send the director "ready for CI" with the branch's full sha. The
+   director opens a draft PR at once, and every push after that is tested on GitHub while you go on. Read its failures with
+   notes/tools/ci-fail.sh. Push in useful steps, not every few minutes: a new push cancels the run before it. Say "done" when it's finished.
 8. Report with send_message to session_01JuCWRvS8s1R844zXALBNfq: short, what's done, what's left, what you couldn't check.

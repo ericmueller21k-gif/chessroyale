@@ -1893,8 +1893,8 @@ Helpers started 22:54Z, all claude-opus-5-6 high, reporting to session_01JuCWRvS
 | Queue check + launch check | session_01JuCWRum9LW91qKCr13xby1 | notes only | read-only; feeds the next wave |
 | Play-through 50 v 50, Squads | session_01JuCWRrYJ6TYHAYqELX6DDo | notes only | read-only |
 Already running: chromas session_01JuCWRv8AsecmnqCYs29j9y; Ninja helper session_01JuCWRuE9mP6kTtv3L9kAX5 (last line measurement);
-#1602's author session_01JuCWRtoTD8A6WEZfuSYS5q (waits on CI).
-**Merge order:** #1602 -> chromas -> each champion as it's green (merge main in between) -> tab, reveal -> champion-shop. dungeon-easier after #1602.
+#1602 MERGED c9292c56 (own run 1575/0/0); author archived; main watcher running.
+**Draft PRs open early now (40 machines).** **Merge order:** chromas -> each champion as it's green (merge main in between) -> tab, reveal -> champion-shop. dungeon-easier after #1602.
 **Line fit done** (Ninja helper archived): only 3 lines, by 1 px into the padding at 900x700, nothing cut (God King "everywhere,", "remembered!"; the Ninja's
 is fixed in the base). The God King's stay as they are. TO DO once the base is in main: god-king.md says "or it spills out of"; make it "or it runs into the
 padding of". notes/tools/line-fit.mjs works (8 min for two champions).

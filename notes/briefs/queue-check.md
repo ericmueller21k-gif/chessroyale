@@ -12,6 +12,11 @@ launch-roadmap.md, launch-audit.md; and on main ROADMAP.md, DEPLOY.md, docs/area
    switches and testers-only features, admin pages and Access, monitoring and alerts, backups and a restore drill, load (last tested when, how many
    players), rate limits, moderation, bots and what players are told about them, anything in CLAUDE.md marked pre-launch only, and the repo being
    public. End with the shortest path to a small public beta, in order. Eric's "not yet" and "never raise again" calls in the notes stand.
+   **Also: what going private costs.** Eric, Dec 21: the repo is public only because the same compute on a private one costs "thousands a month that I don't
+   have", and "there's a way where we could use our own private test or something, and it would be cheaper". Measure our real use (Actions minutes a
+   week from the API, 40 at once at peak) and price, from today's official pages with links: a private repo on GitHub's own runners; our own
+   runners (self-hosted) on rented servers, any fee GitHub charges for them included; other runner services. Say what each takes to set up and run, and
+   the risks. A recommendation, no sign-ups.
 3. Fix ASKS.md's lines you proved wrong (commit to claude/director-notes with your proof in the line).
 
 Never print a secret; presence yes or no only. Report the ten lines that matter to the director. About 1.5 hours.
