@@ -4,6 +4,8 @@
  */
 import type { KingCue } from "../godKing.ts";
 import type { GodKingSound } from "./god-king-sounds.ts";
+import { NINJA_LINES } from "./ninja-lines.ts";
+import { NINJA_SOUNDS } from "./ninja-sounds.ts";
 import { soundCache } from "./synth.ts";
 
 /** A champion's sounds, by the God King's cue: his made ones (god-king-sounds.ts; START! is the battle's, not his) and his three files. */
@@ -23,12 +25,13 @@ export interface ChampionVoice {
   sounds: ChampionSounds | null;
 }
 
-export type ChampionId = "god-king" | "storm-wizard";
+export type ChampionId = "god-king" | "storm-wizard" | "ninja";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   "god-king": { title: "God King", name: "God King", lines: null, sounds: null },
   "storm-wizard": { title: "Storm Wizard", name: "God King", lines: null, sounds: null },
+  ninja: { title: "Ninja", name: "Ninja", lines: NINJA_LINES, sounds: NINJA_SOUNDS },
 };
 export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
 
