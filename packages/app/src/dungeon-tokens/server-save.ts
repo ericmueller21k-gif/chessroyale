@@ -13,6 +13,7 @@
  * played before the server answered, or a device played offline) can't replace it (#1522's review, S1). And a run of another account's,
  * or a guest's, is never shown or sent (S2).
  */
+import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { account, limitedGuest } from "../account.ts";
 import type { Place } from "./rules.ts";
 import { saveRun, spend, storeKey, type Run } from "./state.ts";
@@ -71,7 +72,8 @@ export function forServer(r: Run): Run {
  * then one request at a time, and while one is on its way, a newer run waits and replaces any run waiting before it. Checkpoints in the
  * same moment (a won fight that lands on a present) go as one. A run no newer than the last one sent isn't sent again. Leaving sends at
  * once (the page may be closing) when nothing is on its way, and right after its answer when something is (#1522's delta review, nit
- * 1: two at once could land in either order), with `keepalive`; once is enough.
+ * 1: two at once could land in either order), with `keepalive`; once is enough. The sender gives a checkpoint up after
+ * `DUNGEON_TOKENS.saveSendMs` (`dungeonSave`), so the queue always moves (final delta review, nit 2).
  */
 export class Checkpoints {
   private waiting: Stamped | null = null;
@@ -239,7 +241,9 @@ export function dungeonSave(p: Place, me: string | null) {
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ dungeon: p.maze.id, run: forServer(s.run), savedAt: s.savedAt, base }),
-      ...(leaving ? { keepalive: true } : {}),
+      // (A checkpoint is given up after `saveSendMs`, so one whose answer never comes can't hold back the sends after it, leaving among them:
+      // #1522's final delta review, nit 2. Leaving goes with `keepalive` and no limit, as the page may be closing.)
+      ...(leaving ? { keepalive: true } : typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(DUNGEON_TOKENS.saveSendMs) } : {}),
     });
     if (!res.ok) return false;
     const b = (await res.json()) as { saved?: unknown; savedAt?: unknown };

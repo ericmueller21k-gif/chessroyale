@@ -16,6 +16,7 @@ import { MAP_SPAN, Minimap } from "./minimap.ts";
 import { PIECES, bossIn, byWall, groupName, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
 import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, clearRun, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
 import { dungeonSave, playerId, stampDevice, yours } from "./server-save.ts";
+import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
 import { MINION_SHEETS, type Scene, type TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
@@ -233,6 +234,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const [mapOpen, setMapOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   /**
+   * The server holds a run saved on another device that this visit couldn't take (you'd played): nothing goes up from here, and the line
+   * says so for the rest of the visit, whatever else it would say (#1522's final delta review, nit 4: a note went at the first tap).
+   */
+  const [elsewhere, setElsewhere] = useState(false);
+  /**
    * A one-off event's words (a present opened, a piece picked up, a minion beaten, a free roll), popped up in the middle of the screen for
    * `DUNGEON_TOKENS.popMs` (Eric, Dec 20). `n` keys it, so the same words twice pop twice. The line under the title meanwhile shows its
    * standing words (docs/decisions/2026-12-20-maze-popup.md).
@@ -395,7 +401,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   }, [result?.n]);
   function settleResult() {
     const result = resultRef.current;
-    if (!result || seenResult.current === result.n || !runRef.current.fight) return;
+    if (!result || seenResult.current === result.n) return;
+    // (Settled now, or with no fight waiting for it: either way it's never settled again, after a reload either (kept-result.ts).)
+    keepFightResult(null);
+    if (!runRef.current.fight) return;
     seenResult.current = result.n;
     const f = runRef.current.fight;
     // (A pair's both names: "Cocoa and Nutmeg".)
@@ -440,13 +449,14 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       if (save.arrive(server, mine) !== "take") return settleResult();
       const s = stageRef.current;
       // (Nor once a waiting fight has started again under its wipe (the maze's playtest, Dec 19): its result must find its own run.)
-      if (played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done")) return setNote(SAVED_ELSEWHERE);
+      if (played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done")) return setElsewhere(true);
       // (Checked against the whole maze, as this device's own run is; the wall of ice as the server says it is for the account, when that's
       // known: the run follows it, as it does on this device.)
       const taken = runFrom(whole, server!.run);
       if (!taken) return settleResult();
       // (A fight's result waiting is for this device's run, which the copy replaces.)
       if (resultRef.current) seenResult.current = resultRef.current.n;
+      keepFightResult(null);
       const broken = wallRef.current?.broken;
       const r = typeof broken === "boolean" ? wallAs(taken, broken) : taken;
       runRef.current = r;
@@ -980,7 +990,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   /** A test switch: `?allpieces`, every piece usable whatever the roll (the tests' walks through the maze with any piece). */
   const allPieces = testParams().has("allpieces");
   const line =
-    note ??
+    (elsewhere ? SAVED_ELSEWHERE : note) ??
     (stage === "picked"
       ? picked === "pawn"
         ? "Your pawn can move two tiles in a line, but only one the way you last moved."
