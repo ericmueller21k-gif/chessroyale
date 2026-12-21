@@ -19,6 +19,9 @@ Do, by the recipe (one file + one registry line; if he needs more, fix the recip
    from his raised fist at the frame and spot the God King's sword tip does), the strike (a flurry of wild swipes and a two-fist slam on the
    slashes' beats), the Last Stand (screaming, flailing, pounding the ground as the blows land), falling over, the "can't" (an annoyed
    shrug and a head-scratch shake). Big motion and squash-and-stretch, but he stays inside the box the dock sizes the God King by.
+   **All 14 of the God King's animations, each his own** (the contract test fails without any one): idle, appear, raise, raised, point,
+   slash, lower, leap, lastStand (the save), lastStandAttacked (hit by the blows), fallen (the death: down and out), rise, portrait,
+   portraitHurt. Eric, Dec 21: "They all need death animations too like when they do a save and get attacked".
 2. **His sounds**: synthesized like `god-king-sounds.ts` (no samples), same cue names and lengths, loudness matched: hoots, screeches,
    chest thumps, a fast "ooh-ooh-AAH" rise for the shout, ground pounds, a grumpy two-note "can't".
 3. **His lines are gibberish, never English** (Eric): every `KING_LINES` key, same count per key, each within 25% of the God King's

@@ -16,6 +16,9 @@ Do, by the recipe (one file + one registry line):
    thrust forward: the bolt leaves from his beak at the frame and spot the God King's sword tip does), the strike (fast neck jabs and wing
    slaps on the slashes' beats), the Last Stand (honking wings-wide defiance, flapping against the blows), falling (a feathery flop), rise,
    and the "can't" (an offended head-shake, goggles askew). Silly and springy, the neck doing most of the acting.
+   **All 14 of the God King's animations, each his own** (the contract test fails without any one): idle, appear, raise, raised, point,
+   slash, lower, leap, lastStand (the save), lastStandAttacked (hit by the blows), fallen (the death: down and out), rise, portrait,
+   portraitHurt. Eric, Dec 21: "They all need death animations too like when they do a save and get attacked".
 2. **His sounds**: synthesized like `god-king-sounds.ts`, same cue names and lengths, loudness matched: quacks for everything (short,
    long, angry, triumphant, a rapid quack-quack-QUACK for the shout), wing flaps and a goggle snap; a deflated two-note quack for "can't".
 3. **His lines are quacks only** (Eric: "just quacks, no words"): every `KING_LINES` key, same count per key, each within 25% of the God
