@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 22:35Z Dec 21
+- ERIC: "Moving forward all work goes on 5.6 high too" -> RULES.md (end). CLAUDE.md to follow in a light PR (branch claude/gallant-hamilton-laoi45).
+- ERIC: "Send me whatever I need to review here": sending the Ninja (GIF, poses, sounds), Holly/2nd life, far presents, fresh play-throughs.
+  Hide-puzzles per device is a call already made and live, not a question.
+
 ## 22:30Z Dec 21
 - #1602 dungeon-save-followups open (abf34150, full-e2e, CI running). Review starting (Opus xhigh, brief delta-review-dungeon-save-followups.md).
   Its author session_01JuCWRtoTD8A6WEZfuSYS5q waits on CI. Merge on green 0 flaky + review clean.

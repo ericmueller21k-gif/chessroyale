@@ -396,3 +396,8 @@ Paste into every helper brief, under "Before you start":
 - (Dec 17) Every create_session brief, inline or not, ends with: "Read `git show origin/claude/director-notes:notes/briefs/rules-common.md` and keep it." Inline briefs that skipped it left 4 of 5 helpers over the decision-note cap or with stills under docs/, each costing a round.
 
 - **GitHub Pro: 40 machines (Eric, Dec 17).** Actions runs up to 40 jobs at once for the whole account. Always plan CI for 40; if far fewer run, look for another repo on the account using slots and tell Eric.
+
+- **ALL WORK ON OPUS 5.6 AT HIGH (Eric, Dec 21, ~22:30Z: "Moving forward all work goes on 5.6 high too").** Every helper from now on: `model`
+  opus (5.6), `effort` high. Replaces the xhigh/medium tiers, Haiku for simple jobs and "Haiku at xhigh". With nothing at xhigh, the cap
+  that applies is two Opus at once. The #1602 reviewer was already running at xhigh and finishes as is. *(mine: Fable on API credits stays
+  as it was, only when he asks.)*
