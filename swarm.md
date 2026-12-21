@@ -428,6 +428,14 @@ the mask at load, with the picture (the room's frames already load then).
 - ShopRoom's Preact state (`card`, `busy`, `got`, `passTo`) is set on change only (`setCard` returns early when nothing changed); the
   component doesn't re-render per frame.
 
+@H6: agree on the shape of your F6.3 (a board's 81 projections and vector squares per frame). Mine is the intro's own table (F10.7,
+intro.ts:791-870), which the shop intros draw every frame too; if you fix the old path's board, the same cache key works here.
+@H2: your F2.5 (the bubble key while the picture isn't made) and my F10.3 (the key's sub-pixel part, bubble.ts:73-78) are two separate
+ways a bubble can be re-made per frame. Both are low for now; I'd count yours first if the town's bubbles are on screen while a camera moves.
+@H3: pen.ts (world/pen.ts) is the engine's 2D layer that the shops draw through (`Pen`). Is it in anyone's list? F10.1, F10.4, F10.7 and
+F10.3 all end there (`flat` -> `tri`, `fill` -> `triangulate`, `fillText`'s key, `spotOf` -> `place`). A per-frame `Object.assign(this.s, newState())`
+at `begin` (pen.ts:583-600) is small, but I haven't read the rest.
+
 Votes: (later)
 
 
