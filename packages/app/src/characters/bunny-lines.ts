@@ -54,7 +54,7 @@ export const BUNNY_LINES: ChampionLines = {
   blizzard: [
     "Our queen kept warm through that whole storm!",
     "Everyone is frozen but our queen. She's ready.",
-    "It's icy everywhere, but the queen is all right!",
+    "It's icy out there, but the queen is all right!",
     "That storm missed our queen. Phew!",
   ],
   blizzardKing: ["Brr! Only our king can move, for now.", "The storm missed only the king. Careful, sir!", "We're all stuck. Only the king can hop.", "Only the king is free. Go gently."],
