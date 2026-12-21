@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:28Z Dec 22
+- **The champions' base is now 8a681152f** (3bba428ed + the Bunny's fairer chroma check, f4af8f70 cherry-picked). Baboon and Goose told.
+- Bunny (claude/champion-bunny f4af8f70): shorter ears clear of the clock; lines read, a dozen Britishisms sent back. PR waits for its own effects, clips and sheets in one push.
+- Waiting on tests: #1609 (then merge), #1607 (then merge after #1609 and its main run is judged).
+
 ## 01:24Z Dec 22
 - Reina (claude/champion-reina d4e70da6): lines and effects read, very good; the PR waits for her effects seen on a real board, line-fit, @perf and every mode's sheets, in one push.
 
