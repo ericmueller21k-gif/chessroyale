@@ -1160,6 +1160,7 @@
       "paths": [
         "packages/app/src/dungeon/holiday/abominable-snowman*",
         "packages/app/src/dungeon/holiday/SnowmanPowers.tsx",
+        "packages/app/src/dungeon/holiday/SnowmanTimeUp.tsx",
         "packages/app/src/dungeon/holiday/snowman-net.ts",
         "packages/chess/src/bosses/snowman.ts",
         "scripts/bake-dungeon-snowman.ts"

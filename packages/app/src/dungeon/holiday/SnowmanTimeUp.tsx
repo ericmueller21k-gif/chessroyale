@@ -68,7 +68,8 @@ const animLengthOf = (name: "blizzardSweep" | "strangerSquare", anim = "sweep") 
 
 /**
  * The scene over the board (inside Board, as a power's moment): from `at` (when the battle was lost on time, the hold's start), your
- * pieces on `fen` (the battle's last position, `side`'s). His line is said once, at its beat, over whatever he was saying.
+ * pieces on `fen` (the battle's last position, `side`'s). His line is said once, at its beat, over whatever he was saying. He stays in his
+ * place, roaring (`pm-stay`: he casts nothing on the board, so his figure isn't hidden for a cast).
  */
 export function SnowmanTimeUp({ fen, side, at, now, orientation }: { fen: string; side: "w" | "b"; at: number; now: number; orientation: "white" | "black" }) {
   const t = now - at;
@@ -78,7 +79,7 @@ export function SnowmanTimeUp({ fen, side, at, now, orientation }: { fen: string
   const ice = EFFECTS.iceOverlay;
   const shatter = EFFECTS.strangerSquare;
   return (
-    <div class="power-moment pm-timeup" data-timeup={parts.gone ? "gone" : parts.shatter ? "shatter" : parts.ice !== "none" ? parts.ice : parts.blizzard ? "blizzard" : "line"}>
+    <div class="power-moment pm-timeup pm-stay" data-timeup={parts.shatter ? "shatter" : parts.gone ? "gone" : parts.ice !== "none" ? parts.ice : parts.blizzard ? "blizzard" : "line"}>
       {parts.blizzard && (
         <span class="pw-clip">
           <span class="pw-sweep">

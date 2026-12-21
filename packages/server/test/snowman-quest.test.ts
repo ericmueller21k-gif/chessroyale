@@ -396,12 +396,17 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     expect(m.toTurn()).toBe(true);
     const end = m.runner().matchClockEndsAt()!;
     const plies = m.runner().boards.get(m.runner().state.boards[0]!)!.history.length;
-    m.advance(end - m.now() + SNOWMAN_BEATS.timeUp.total + 5000);
+    m.advance(end - m.now() + 2000);
     // (At its end, give or take the late pick's grace and the round's scores: never seconds later.)
     const sc = scene(m)!;
     expect(sc.now - end).toBeLessThan(2000);
     expect(sc.until - sc.now).toBe(SNOWMAN_BEATS.timeUp.total);
     expect((sc as unknown as { boss: { result?: string } }).boss.result).toBe("boss");
+    expect(results(m)).toBeUndefined();
+    // (A lobby restored during the hold has a fresh runner, which never saw the battle end on time: the results still say so. The browser
+    // check found it: the Durable Object restores its lobby between events.)
+    m.runner().bossTimedOut = false;
+    m.advance(SNOWMAN_BEATS.timeUp.total + 3000);
     const r = results(m);
     expect(r).toMatchObject({ timeout: true, bossResult: "boss" });
     expect(r!.now).toBe(sc.until);

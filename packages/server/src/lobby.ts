@@ -489,6 +489,11 @@ export interface LobbyRecord {
    * people then with their ratings, his settings) for its row as the match ends (recluseFight).
    */
   recluseFight?: FightStart;
+  /**
+   * The battle was lost on time and a boss's scene for it holds the board before the results (the Abominable Snowman's blizzard,
+   * BossRules.timeUpMs): kept here, as the runner's `bossTimedOut` isn't stored and a lobby restored during the hold would lose it.
+   */
+  bossTimedOut?: true;
   /** That fight's row, waiting to be written (lobby-do.ts writeResults, beside the results); `failedAt`: its first failed try. */
   recluseRow?: FightRow & { failedAt?: number };
   /** Crowd augments: the move clock as voted (seconds), and this cut's votes. */
@@ -3720,6 +3725,7 @@ export class LobbyCore {
         // results, as for a fall.)
         const timeUpMs = runner.bossTimedOut ? bossRules(runner.boss)?.timeUpMs : undefined;
         if (timeUpMs) {
+          this.r.bossTimedOut = true;
           this.r.phase = "boss";
           const until = this.io.now() + timeUpMs;
           this.broadcast(this.bossMessage(until, { timeUp: true }));
@@ -6133,6 +6139,8 @@ export class LobbyCore {
 
   private finishMatch() {
     const runner = this.runner!;
+    // (Lost on time before a scene's hold: the results say so, whichever runner finishes it.)
+    if (this.r.bossTimedOut) runner.bossTimedOut = true;
     // (A ride's search the match ended in the middle of: nothing is waiting for it. The review of #1567, N4.)
     this.r.refRide = undefined;
     this.owedAtEnd();
