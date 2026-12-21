@@ -8,6 +8,7 @@
  * test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes, and all ten chromas.
  */
 import { championId, retireChampion } from "../champion-on.ts";
+import { BABOON, BABOON_PORTRAIT, BABOON_TIP } from "./baboon.ts";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
 import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
@@ -28,6 +29,7 @@ export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
   "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT },
   ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT },
+  baboon: { id: "baboon", ch: BABOON, tip: BABOON_TIP, portrait: BABOON_PORTRAIT },
 };
 
 export const championOn = (): Champion => CHAMPIONS[championId()];
