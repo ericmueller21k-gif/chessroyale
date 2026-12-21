@@ -298,11 +298,12 @@ function SantaUnlock() {
     } else setLine(a?.message ?? "That didn't work. Try again.");
   };
   return (
-    <div class="test-ladder">
+    // (Its own box, not the test ladder's: `.test-ladder` holds only the ladder's switch, which ranked-1v1.spec finds by it.)
+    <div class="santa-unlock">
       <Toggle title="Santa unlocked" checked={!!on} disabled={on === null || busy} onChange={(v) => void set(v)}>
         Santa is in Boss Battle for your account, as if you had beaten him in the Holiday Dungeon. It never gives you the Claus Crate.
       </Toggle>
-      <p class="fd-note test-ladder-line" role="status">
+      <p class="fd-note santa-unlock-line" role="status">
         {line}
       </p>
     </div>

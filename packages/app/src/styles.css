@@ -29923,8 +29923,10 @@ body.mo-on .mm-scrim {
   min-height: 1.4em;
   margin: 0;
 }
-/* An admin's 1 v 1 test ladder (Settings, testing): its switch, Reset under it, and a line that keeps its height. */
-.test-ladder {
+/* An admin's 1 v 1 test ladder (Settings, testing): its switch, Reset under it, and a line that keeps its height. Santa's switch, the
+   same in its own box (Dec 21). */
+.test-ladder,
+.santa-unlock {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -29932,7 +29934,8 @@ body.mo-on .mm-scrim {
 .test-ladder > .fd-btn {
   align-self: flex-start;
 }
-.test-ladder-line {
+.test-ladder-line,
+.santa-unlock-line {
   min-height: 1.4em;
   margin: 0;
 }
