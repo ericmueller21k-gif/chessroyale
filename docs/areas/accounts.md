@@ -434,6 +434,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | What | Where |
 | --- | --- |
 | Accounts, sessions, identities, profiles, results (D1, behind a tiny SQL interface) | `packages/server/src/accounts.ts` |
+| The profile's shared reads, one statement a table (`readTogether`), and an overload's "busy" answer (`orElse`: a part's fallback, never on an overload) | `packages/server/src/reads.ts` |
 | The account API (`/api/me`, `/api/auth/*`, `/api/profile/*`, `/api/results`, …) | `packages/server/src/api.ts`, routed from `index.ts` |
 | Throwaway email addresses: the bundled list and its refresh, the check (`throwawayAddress`, `newThrowaway`, `THROWAWAY_LINE`), the relays never refused (`PRIVACY_RELAYS`) | `packages/server/src/throwaway-domains.ts` (`scripts/throwaway-domains.mjs`), `throwaway-emails.ts`; used by `api.ts`'s email start and check |
 | App side: your account, signing in | `packages/app/src/account.ts`, `components/SignIn.tsx` |

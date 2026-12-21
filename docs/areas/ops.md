@@ -796,6 +796,9 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   `down` checks the Worker and the database are gone by a positive sign (wrangler's "does not exist", or a 404 from its address). A local run at 500 ([report](../../reports/load/local-500-dec.md)) found the same first choke point (the arrival path, about
   78 D1 statements a player), `SELECT sessions` as the biggest steady cost (3.35 per player per minute, `userFromToken` uncached), and
   no away removals with D1 healthy.
+  **Since Dec 21** ([decision](../decisions/2026-12-21-arrival-reads.md)): a load of `/api/me` is 16 statements in 3 trips (`reads.ts`;
+  every arrival call's number is held by `arrival.test.ts`), an overloaded D1 is answered "busy" (`overloadAnswer`) and the app waits in
+  line on the splash. `run.ts --signed-in KEY` load-tests signed-in players on a local server.
 
 ## Rules for this area
 
