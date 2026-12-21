@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:58Z Dec 21
+- Snowman fix round done (helper archived): PR #1587 (claude/snowman-quest 3c701716d, full-e2e) open, subscribed. Independent review: session_01JuCWRs7LBi76U1Q4cqoMhp (Opus xhigh, read-only, brief snowman-review.md). Stills of the wall and the 0:00 freeze sent to Eric.
+- Still waiting on Eric's OK for the banners.test.ts guard edit before #1587 merges.
+- Next in the queue after #1587: the balance sim fix.
+
 ## 02:12Z Dec 21
 - Snowman quest built (claude/snowman-quest 578d4056c; helper archived) but it missed Eric's two changes (5 random tokens; the 3-minute never-stopping clock with the blizzard freeze-and-shatter loss). Fix round: session_01JuCWRvEgo1UG9nqsDDHWR4 (Opus xhigh, brief snowman-fixes.md). Then open the PR (full-e2e) and an independent review.
 - ASKED Eric: OK for the banners.test.ts guard edit (adds the Snowman's UI and Snowball/Avalanche start beats to its tables; nothing loosened; eric.md:338).
