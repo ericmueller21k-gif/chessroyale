@@ -7,7 +7,12 @@ import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
 import { newRun, runFrom, saveRun, type Run } from "../src/dungeon-tokens/state.ts";
 import { dungeonRunOf } from "../../server/src/dungeon.ts";
-import { Checkpoints, deviceStamp, forServer, hasDeviceRun, stampDevice, stamped, takeServer, type Stamped } from "../src/dungeon-tokens/server-save.ts";
+import { Checkpoints, deviceStamp, dungeonSave, forServer, hasDeviceRun, stampDevice, stamped, takeServer, type Stamped } from "../src/dungeon-tokens/server-save.ts";
+
+/** Who's playing, for the sender's own check (server-save.ts `canSync`): an account, and whether it's a guest where sign-in is set up. */
+const who = vi.hoisted(() => ({ limited: false }));
+vi.mock("../src/account.ts", () => ({ account: () => ({ profile: { user: { id: "u1" } } }), limitedGuest: () => who.limited }));
+vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
 
 /**
  * The token maze's server copy (dungeon-tokens/server-save.ts; server dungeon.ts): which copy is taken as you come in, the run as the
@@ -166,6 +171,31 @@ describe("this device's copy and its stamp", () => {
     expect(deviceStamp(P)).toBe(b);
     stampDevice(P, 1234);
     expect(deviceStamp(P)).toBe(1234);
+  });
+
+  it("a guest where sign-in is set up asks nothing and sends nothing, whatever it plays; a signed-in player's checkpoint goes", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      return new Response(JSON.stringify({ run: null, savedAt: null }));
+    });
+    const settle = async () => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    };
+    saveRun(P, newRun(P));
+    stampDevice(P);
+    who.limited = true;
+    const guest = dungeonSave(P);
+    expect(await guest.fetch()).toBeNull();
+    guest.checkpoint(newRun(P));
+    guest.leave(newRun(P));
+    await settle();
+    expect(calls).toEqual([]);
+    who.limited = false;
+    const player = dungeonSave(P);
+    player.checkpoint(newRun(P));
+    await settle();
+    expect(calls).toEqual(["POST /api/dungeon/run"]);
   });
 
   it("a run that never changed on this device has no stamp and is never sent, by a checkpoint or by leaving: a new device's untouched run can't replace the account's real one", () => {
