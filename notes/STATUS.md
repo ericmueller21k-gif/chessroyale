@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 01:32Z Dec 22
+- **#1605 (champion-shop) at c41a843d:** locker sheets checked, right at 8 sizes; its independent review started (session "Review: buying and owning champions"); a short second pass
+  after the preview patch (notes/champion-shop-preview.patch) and the buy button, which wait for #1606. Layout watch has it as its third new thing.
+
 ## 01:28Z Dec 22
 - **The champions' base is now 8a681152f** (3bba428ed + the Bunny's fairer chroma check, f4af8f70 cherry-picked). Baboon and Goose told.
 - Bunny (claude/champion-bunny f4af8f70): shorter ears clear of the clock; lines read, a dozen Britishisms sent back. PR waits for its own effects, clips and sheets in one push.
