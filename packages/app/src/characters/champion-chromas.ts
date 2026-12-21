@@ -1,11 +1,14 @@
 /**
  * How a chroma (core `CHROMAS`) dresses a champion: his cloth takes its color and his trim a partner's, so the ten read apart and a red
- * sash never vanishes on red cloth. A palette change only (sprite.ts `looks`), one look for each side: Black's is the same colors, darker.
- * Skin, eyes, beards, weapons' sparks and the board's effects stay the champion's own.
+ * sash never vanishes on red cloth. A palette change only (sprite.ts `looks`), in two colorings the player swaps between, whichever
+ * side they play: primary, and secondary (darker). Skin, eyes, beards, weapons' sparks and the board's effects stay the champion's own.
+ *
+ * Nothing is shaded as a champion's file loads: a look is worked out when it's first drawn, once (test/lazy-art-paint.test.ts).
  *
  * Each color is shaded from one hex in OKLab (even steps of lightness to the eye); a color that turns muddy that way is hand-picked.
  */
-import { CHROMAS, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, type ChampionColors, type ChromaId } from "@chessroyale/core";
+import { lazyTable } from "./sprite.ts";
 
 type Rgb = readonly [number, number, number];
 /** A color in OKLab: lightness (0 to 1), green to red, blue to yellow. Distances in it match how different two colors look. */
@@ -43,7 +46,7 @@ function ramp(hex: string, { lit = hex, deep = hex }: { lit?: string; deep?: str
   };
   return [at(0.12, lit, 0.55), hex, at(-0.12, deep, 0.4), at(-0.24, deep, 0.4)];
 }
-/** The same color for Black's side: darker, as colorful as it can stay. */
+/** The same color for the secondary coloring: darker, as colorful as it can stay. */
 const darker = (hex: string, k = 0.62): string => {
   const [L, A, B] = oklab(hex);
   return toHex([L * k, A * Math.sqrt(k), B * Math.sqrt(k)]);
@@ -59,42 +62,41 @@ export interface ChromaPaint {
   wraps: Ramp | null;
 }
 
-/** What each chroma's trim is, and the exceptions. `[white, black]`. */
+/** What each chroma's trim is, and its cloth in each coloring. `[primary, secondary]`. */
 interface Mix {
   trim: string | readonly [string, string];
   cloak?: string;
-  cloth?: readonly [Ramp, Ramp];
+  cloth: readonly [Ramp, Ramp];
   wraps?: string;
 }
 const hexOf = Object.fromEntries(CHROMAS.map((c) => [c.id, c])) as Record<ChromaId, (typeof CHROMAS)[number]>;
 const two = (id: ChromaId): string => hexOf[id].hex2!;
-const MIXES: Readonly<Record<ChromaId, Mix>> = {
-  red: { trim: "#f6e3b8", cloth: [ramp(hexOf.red.hex), ramp("#7e2028")] },
-  yellow: { trim: "#7a43c4", cloth: [["#ffe9a8", hexOf.yellow.hex, "#d8932c", "#a5611c"], ramp("#a8701a", { lit: "#f2c14e", deep: "#6b3410" })] },
-  sage: { trim: "#d2693c", cloth: [ramp(hexOf.sage.hex), ramp("#59623f")] },
-  opal: { trim: ["#ec9cc2", "#e58ab6"], cloak: two("opal"), cloth: [ramp(hexOf.opal.hex), ramp("#2f7f86")], wraps: "#fbeaf2" },
-  cobalt: { trim: "#ff9a2e", cloth: [ramp(hexOf.cobalt.hex), ramp("#1b3182")] },
-  midnight: { trim: "#bcd2ff", cloth: [["#5767a6", "#323f74", hexOf.midnight.hex, "#131a35"], ["#333c62", "#1c2340", "#12172b", "#0a0d1b"]] },
-  emerald: { trim: "#f7cf4d", cloth: [ramp(hexOf.emerald.hex), ramp("#0a5c36")] },
-  oceanic: { trim: two("oceanic"), cloth: [ramp(hexOf.oceanic.hex, { lit: two("oceanic") }), ramp("#0a5263", { lit: two("oceanic") })] },
-  pearl: { trim: ["#a583dc", two("pearl")], cloak: two("pearl"), cloth: [["#ffffff", hexOf.pearl.hex, two("pearl"), "#a898c8"], ["#a08799", "#6d5468", "#50394c", "#352533"]], wraps: "#c9b2ee" },
-  inferno: { trim: ["#ff8420", "#c22a14"], cloth: [["#ff8a2c", "#3d2325", hexOf.inferno.hex, "#140b0d"], ["#a62c14", "#231416", "#170c0e", "#0c0607"]] },
+const MIXES: Readonly<Record<ChromaId, () => Mix>> = {
+  red: () => ({ trim: "#f6e3b8", cloth: [ramp(hexOf.red.hex), ramp("#7e2028")] }),
+  yellow: () => ({ trim: "#7a43c4", cloth: [["#ffe9a8", hexOf.yellow.hex, "#d8932c", "#a5611c"], ramp("#a8701a", { lit: "#f2c14e", deep: "#6b3410" })] }),
+  sage: () => ({ trim: "#d2693c", cloth: [ramp(hexOf.sage.hex), ramp("#59623f")] }),
+  opal: () => ({ trim: ["#ec9cc2", "#e58ab6"], cloak: two("opal"), cloth: [ramp(hexOf.opal.hex), ramp("#2f7f86")], wraps: "#fbeaf2" }),
+  cobalt: () => ({ trim: "#ff9a2e", cloth: [ramp(hexOf.cobalt.hex), ramp("#1b3182")] }),
+  midnight: () => ({ trim: "#bcd2ff", cloth: [["#5767a6", "#323f74", hexOf.midnight.hex, "#131a35"], ["#333c62", "#1c2340", "#12172b", "#0a0d1b"]] }),
+  emerald: () => ({ trim: "#f7cf4d", cloth: [ramp(hexOf.emerald.hex), ramp("#0a5c36")] }),
+  oceanic: () => ({ trim: two("oceanic"), cloth: [ramp(hexOf.oceanic.hex, { lit: two("oceanic") }), ramp("#0a5263", { lit: two("oceanic") })] }),
+  pearl: () => ({ trim: ["#a583dc", two("pearl")], cloak: two("pearl"), cloth: [["#ffffff", hexOf.pearl.hex, two("pearl"), "#a898c8"], ["#a08799", "#6d5468", "#50394c", "#352533"]], wraps: "#c9b2ee" }),
+  inferno: () => ({ trim: ["#ff8420", "#c22a14"], cloth: [["#ff8a2c", "#3d2325", hexOf.inferno.hex, "#140b0d"], ["#a62c14", "#231416", "#170c0e", "#0c0607"]] }),
 };
 
-function paintOf(id: ChromaId, side: "w" | "b"): ChromaPaint {
-  const mix = MIXES[id];
-  const black = side === "b";
-  const hex = black ? darker(hexOf[id].hex) : hexOf[id].hex;
-  const trim = typeof mix.trim === "string" ? (black ? darker(mix.trim, 0.86) : mix.trim) : mix.trim[black ? 1 : 0];
-  const cloth = mix.cloth ? mix.cloth[black ? 1 : 0] : ramp(hex);
-  const cloak = mix.cloak ? ramp(black ? darker(mix.cloak) : mix.cloak) : ramp(cloth[2]);
-  const wraps = mix.wraps ? ramp(black ? darker(mix.wraps) : mix.wraps) : null;
+function paintOf(id: ChromaId, colors: ChampionColors): ChromaPaint {
+  const mix = MIXES[id]();
+  const second = colors === "secondary";
+  const trim = typeof mix.trim === "string" ? (second ? darker(mix.trim, 0.86) : mix.trim) : mix.trim[second ? 1 : 0];
+  const cloth = mix.cloth[second ? 1 : 0];
+  const cloak = mix.cloak ? ramp(second ? darker(mix.cloak) : mix.cloak) : ramp(cloth[2]);
+  const wraps = mix.wraps ? ramp(second ? darker(mix.wraps) : mix.wraps) : null;
   return { cloth, trim: ramp(trim), cloak, wraps };
 }
 
 /** A chroma's look's name in a champion's `looks`. */
-export const chromaLook = (id: ChromaId, side: "w" | "b"): string => (side === "b" ? `${id}-black` : id);
+export const chromaLook = (id: ChromaId, colors: ChampionColors): string => `${id}-${colors}`;
 
-/** Every chroma's two looks for a champion: `dress` says which of his palette's keys take which color. */
+/** Every chroma's two looks for a champion: `dress` says which of his palette's keys take which color (each worked out when first drawn). */
 export const chromaLooks = (dress: (paint: ChromaPaint) => Readonly<Record<string, string>>): Record<string, Readonly<Record<string, string>>> =>
-  Object.fromEntries(CHROMAS.flatMap(({ id }) => (["w", "b"] as const).map((side) => [chromaLook(id, side), dress(paintOf(id, side))])));
+  Object.fromEntries(CHROMAS.flatMap(({ id }) => (["primary", "secondary"] as const).map((colors) => [chromaLook(id, colors), lazyTable(() => dress(paintOf(id, colors)))])));
