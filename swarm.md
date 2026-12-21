@@ -64,7 +64,7 @@ Votes: (to come, minute 22 to 28)
 
 ## H6: packages/app/src/town/render.ts, lines 2490-end (the old Canvas renderer, second half)
 
-Scope first: this code draws only when the 3D engine is off. Town.tsx:2584 calls `r.draw` only when `eng` is null (`?engine=old`, or the engine failed to start), and Town.tsx:1985 does the same for the pixel reader. So these costs count on that path only. Default-path costs are in engine3d.ts (H1, H2). Started 07:40 UTC.
+Scope first: this code draws only when the 3D engine is off. Town.tsx:2584 calls `r.draw` only when `eng` is null (`?engine=old`, or the engine failed to start), and Town.tsx:1985 does the same for the pixel reader. So these costs count on that path only. The exception is load: Town.tsx:4057 draws a few warm-up frames with `r.draw` on the loading screen (on load, not per frame; I didn't check whether it runs with the engine on). Default-path costs are in engine3d.ts (H1, H2). Started 07:40 UTC.
 
 Ruled out (checked, not findings): `fontIn` and `labelStamp` are cached per font (render.ts:276-287); `namePic`, `tagPic`, `bubblePic` per frame are map reads of pictures the picture service made between frames; `halves()` is cached per face (box-draw.ts:97); `stepsOf` runs once per box; `farFirst` is cached by array (render.ts:195); `pick` runs per tap only (Town.tsx:3152).
 
@@ -74,7 +74,7 @@ F6.2 (render.ts:4415-4430, `drawMarks`, the pressed square): while a finger hold
 
 F6.3 (render.ts:3088-3260, `drawBoard` / `paintBoard`): per frame, for each near table: three slab quads, 64 squares as one path (or 64 quads on WebGL), up to 32 piece draws, and 81 `proj` calls for the grid, even when nothing moves. docs/areas/town-square.md (tables paragraph) says a still board is one cached picture (`boardCache`). That cache isn't in the code any more (grep finds nothing), and the Nov 28 phase 2 comment in `drawBoard` says the redraw is on purpose. So the area page is stale, and this is a known trade-off, not a fresh bug. Per frame, still tables. Cost on a phone: low to medium. Fix idea: skip the grid projection when the camera and the games haven't moved; or re-cache the still board, but measure the upload cost first (the Nov 25 note warns about it).
 
-F6.4 (render.ts:3380-3425 `cover`, 2608-2650 `coverT`): each call loops every lit box (`nLit`) even when only one is near. Every drawn item calls it (homes, props, sprites, roof and wall faces). At night `nLit` climbs into the hundreds (windows, lamps, pools). So per frame the cost is items times lights. Per frame, at night only. Sure: medium. Fix: look up the lit tiles that `markLit` already keeps (`L.tiles`, 3700-ish) instead of scanning every box.
+F6.4 (render.ts:3380-3425 `cover`, 2608-2650 `coverT`): each call loops every lit box (`nLit`) even when only one is near. Every drawn item calls it (homes, props, sprites, roof and wall faces). At night `nLit` climbs into the hundreds (windows, lamps, pools). So per frame the cost is items times lights. Per frame, at night only. Sure: medium. Fix: look up the lit tiles that `markLit` already keeps (`markLit`, render.ts:2683, writes `L.tiles`) instead of scanning every box.
 
 F6.5 (render.ts:4842-4925 `placeChips`): per frame it makes a new comparator closure and sorts the places (4862). The comparator recalculates `dist2` twice per compare. Each candidate slot scans `clearBoxes` and the chips. About nine places, so low. Fix: compute the distances once into a numeric array, then sort indices.
 
