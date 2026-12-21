@@ -1,0 +1,11 @@
+# Town swarm Dec 21 (started 07:39Z; branch swarm/town-perf, swarm.md). Archive all when H1 reports.
+H1 session_01JuCWRrVgpdcHtcvvBii6y5
+H2 session_01JuCWRtG6Kvxj6fKuT9S5sj
+H3 session_01JuCWRtutRJFN4ixgaKCuxu
+H4 session_01JuCWRsMQGuueNuZxjQpCqs
+H5 session_01JuCWRvr7m3h4ZcC2B6PAxs
+H6 session_01JuCWRtGKTUi2zydEBThAVP
+H7 session_01JuCWRuYqQmDJtbdfkZXoF9
+H8 session_01JuCWRvLhSLvGuoMr91SWUP
+H9 session_01JuCWRsVYvbDBRMvDygkcci
+H10 session_01JuCWRuQwepFbzRBUyTHSFF

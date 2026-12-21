@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 07:40Z Dec 21
+- ERIC: 10 Haiku (high) swarm on the town + its 3D engine for frame drops; one shared file (branch swarm/town-perf, swarm.md); ~30 min; H1 writes Top 3 and reports; archive all (Eric doesn't want to see them); then a Fable (default effort) reviews the Top 3. IDs: notes/swarm-town-dec21.txt. Brief: briefs/town-swarm.md.
+- #1591 review (Opus xhigh) running; CI running.
+
 ## 07:30Z Dec 21
 - Santa playable helper done + archived: #1591 (claude/santa-playable 019f24b2, full-e2e label, subscribed). Stills stills/santa-playable (sent Eric). Unlock = boss_unlocks 'santa' on a clean refereed win; backfill for past crate winners; admin switch.
 - Independent review session_01JuCWRsXfuTuVgDWf59uzgM (Opus xhigh, read-only, brief review-santa-playable.md).
