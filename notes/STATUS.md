@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:05Z Dec 21
+- #1587 Snowman: Eric OK'd the banners guard edit ("Yeah, bro, do whatever you got to do"). Run on dda20ff10: 1541/0/2 flaky, both ranked-1v1 (:325 at :366, 0.1 px; :814 at :849, Bo's stage name), unrelated to #1587. Whole e2e re-run (run 50728811678 attempt 2), watcher buhhsqm05. Merge on 0 flaky.
+- Flake helper session_01JuCWRvrAjw3pfdyzBy3TH9 (Opus high, brief ranked-1v1-flakes-dec21.md, branch claude/ranked-1v1-flakes-dec21).
+- Next Opus after it: dungeon balance re-run (brief dungeon-balance-rerun.md, xhigh), after #1587 merges.
+
 ## 04:40Z Dec 21
 - #1587 Snowman: helper 3 done and archived. Review S1/S2/N1-N5 fixed; typecheck fix pushed (head dda20ff10). Full CI run going. PR body updated.
 - Still waiting: Eric's OK on the banners.test.ts guard edit. Merge only on green, 0 flaky, plus that OK.
