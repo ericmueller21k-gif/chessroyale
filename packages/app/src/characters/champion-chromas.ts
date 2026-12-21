@@ -1,5 +1,5 @@
 /**
- * How a chroma (core `CHROMAS`) dresses a champion: his cloth takes its color and his trim a partner's, so the ten read apart and a red
+ * How a chroma (core `CHROMAS`) dresses a champion: his cloth takes its color and his trim a partner's, so they all read apart and a red
  * sash never vanishes on red cloth. A palette change only (sprite.ts `looks`), in two colorings the player swaps between, whichever
  * side they play: primary, and secondary (darker). Skin, eyes, beards, weapons' sparks and the board's effects stay the champion's own.
  *
