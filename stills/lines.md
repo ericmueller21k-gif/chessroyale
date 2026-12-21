@@ -208,7 +208,7 @@
 |---|---|
 | Looks like our queen withstood the storm! | Our queen walked through that storm untouched! |
 | Frozen solid, all but our queen. She's ready. | All is frozen except our queen. She is ready. |
-| Ice everywhere, yet the queen still stands! | There is ice everywhere, but the queen is free! |
+| Ice everywhere, yet the queen still stands! | There is ice all around, but the queen is free! |
 | That storm couldn't touch our queen. | The cold never found our queen. |
 
 ## blizzardKing
