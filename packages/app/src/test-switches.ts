@@ -279,3 +279,11 @@ export const CHROMA_ASKED = (() => {
     return null;
   }
 })();
+/** `?colors=primary|secondary` (a test switch, Dec 21: champion-on.ts), read as `champion` is. */
+export const COLORS_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("colors");
+  } catch {
+    return null;
+  }
+})();
