@@ -11,6 +11,7 @@ import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
 import { KING_REACH } from "../src/characters/side-size.ts";
 import { frameKeys, renderFrame, type Anim } from "../src/characters/sprite.ts";
+import { LEAD, glassCloth } from "../src/characters/stained-glass.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
 const ms = (a: Anim) => a.frames.reduce((t, f) => t + f.ms, 0);
@@ -151,17 +152,14 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
   });
 }
 
-describe("a champion's ten chromas (Eric, Dec 21)", () => {
+describe("a champion's chromas (Eric, Dec 21)", () => {
   /** How far apart two colors, or two looks, must be at least (OKLab): the crates' own closest pair is farther. */
   const FLOOR = 0.09;
   const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
-  it("are the crates' nine colors, by name, hex and odds, and Inferno, which Red and Yellow make room for", () => {
-    expect(CHROMAS.map((c) => c.id)).toEqual([...ITEM_COLORS.map((c) => c.id), "inferno"]);
-    for (const c of ITEM_COLORS) {
-      const weight = c.weight - (c.id === "red" || c.id === "yellow" ? 0.25 : 0);
-      expect(CHROMAS.find((x) => x.id === c.id)).toEqual({ ...c, weight });
-    }
-    expect(CHROMAS.at(-1)).toMatchObject({ name: "Inferno", weight: 0.5 });
+  it("are the crates' nine colors, by name, hex and odds, and three of their own, which Red and Yellow make room for", () => {
+    const own = CHROMAS.slice(ITEM_COLORS.length);
+    expect(own.map((c) => [c.name, c.weight])).toEqual([["Inferno", 0.5], ["Royal", 2], ["Stained Glass", 1]]);
+    for (const [i, c] of ITEM_COLORS.entries()) expect(CHROMAS[i]).toEqual({ ...c, weight: c.id === "red" || c.id === "yellow" ? 28.25 : c.weight });
     expect(CHROMAS.reduce((t, c) => t + c.weight, 0)).toBe(100);
     const closest = Math.min(...ITEM_COLORS.flatMap((a, i) => ITEM_COLORS.slice(i + 1).map((b) => apart(oklab(a.hex), oklab(b.hex)))));
     expect(closest).toBeGreaterThan(FLOOR);
@@ -172,14 +170,15 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
     expect(championChroma()).toBeNull();
   });
   for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
-    it(`${CHAMPION_VOICES[id].title} has all ten, primary and secondary, no two alike, and only colors changed`, () => {
+    it(`${CHAMPION_VOICES[id].title} has all ${CHROMAS.length}, primary and secondary, no two alike, and only colors changed`, () => {
       const frame = ch.anims.idle!.frames[0]!;
       const looks = CHROMAS.flatMap((c) => [chromaLook(c.id, "primary"), chromaLook(c.id, "secondary")]);
       const own = renderFrame(ch, frame).data;
       const drawn = looks.map((look) => {
         expect(ch.looks?.[look], look).toBeDefined();
         for (const [key, color] of Object.entries(ch.looks![look]!)) {
-          expect(ch.palette[key], `${look} ${key}`).toBeDefined();
+          // (Stained Glass's panes: a cloth key and its pane's number.)
+          expect(ch.palette[key.replace(/^(.)[0-5]$/, "$1")], `${look} ${key}`).toBeDefined();
           expect(color, `${look} ${key}`).toMatch(/^#[0-9a-f]{6}$/);
         }
         return renderFrame(ch, frame, { look }).data;
@@ -198,6 +197,38 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
       looks.forEach((a, i) => {
         for (let j = i + 1; j < looks.length; j++) expect(mean((n) => apart(colors[i]![n]!, colors[j]![n]!)), `${a} and ${looks[j]}`).toBeGreaterThan(FLOOR);
       });
+    });
+  for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
+    it(`${CHAMPION_VOICES[id].title}'s cloth, and only that, is cut into panes of Stained Glass, which keep their colors in every pose`, () => {
+      const look = ch.looks![chromaLook("stained-glass", "primary")]!;
+      const cloth = glassCloth(look)!;
+      const idle = ch.anims.idle!.frames[0]!;
+      const [plain, glass] = [frameKeys(ch, idle), frameKeys(ch, idle, cloth)];
+      const seen = new Set<string>();
+      plain.forEach((row, y) =>
+        row.forEach((k, x) => {
+          const g = glass[y]![x]!;
+          if (!k || !cloth.has(k)) return expect(g).toBe(k);
+          expect(g[0]).toBe(k);
+          seen.add(g[1]!);
+        }),
+      );
+      expect([...seen].sort()).toEqual(["0", "1", "2", "3", "4", `${LEAD}`]);
+      // One part, however it's posed, shows the same pane most: its colors don't jump from frame to frame.
+      const most = new Map<string, Set<string>>();
+      for (const f of ch.anims.idle!.frames)
+        for (const l of f.layers) {
+          const n: Record<string, number> = {};
+          for (const g of frameKeys(ch, { ms: 0, layers: [l] }, cloth).flat()) if (g?.length === 2 && g[1] !== `${LEAD}`) n[g[1]!] = (n[g[1]!] ?? 0) + 1;
+          const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+          const part = l.part.split(":")[0]!;
+          if (top) most.set(part, (most.get(part) ?? new Set()).add(top[0]));
+        }
+      for (const [part, panes] of most) expect(panes.size, part).toBe(1);
+      // A blow's flash covers the panes as it does plain cloth.
+      const hit = Object.values(ch.anims).flatMap((a) => a.frames).find((f) => [...cloth].every((k) => f.pal?.[k]))!;
+      const flashed = renderFrame(ch, hit, { look: chromaLook("stained-glass", "primary") }).data;
+      expect(flashed).toEqual(renderFrame(ch, { ...hit, pal: { ...look, ...hit.pal } }).data);
     });
   it("one is on when chosen with a champion, and one the game doesn't know is his own look", () => {
     setChampion("ninja");
