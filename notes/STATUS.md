@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 00:58Z Dec 22
+- **#1604 (ten chromas) merged, main 69782aa7**; its helper archived. Main c9292c56 before it: 1577 passed, 0 failed, 0 flaky, live. Next: #1609, #1608, #1607, #1606.
+- Eric on bubbles: smaller text, not a bigger box. The subtitled bubble is capped at the God King's largest at each size; text 12 px down to 11 px, then a short noise, then no
+  noise (claude/silly-tips told).
+
 ## 00:54Z Dec 22
 - **claude/champion-reveal: PR opened** at dc50d2045; videos, strips and all size sheets checked and with Eric. Merges after #1606 (it carries the base) and after the layout
   watch's check. When it's in, champion-shop (#1605) hooks `<ChampionOpen champion chroma onDone />` to the buy button.
