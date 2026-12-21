@@ -701,6 +701,8 @@ export class NetMatch implements GameView {
     // (Dash's pop-off's hold's start, the same: DashView popOff.since.)
     const pop = next.powers?.dash?.popOff;
     if (pop?.since !== undefined) next = { ...next, powers: { ...next.powers!, dash: { ...next.powers!.dash!, popOff: { ...pop, since: this.local(pop.since) } } } };
+    // (The battle's one clock's end (the Abominable Snowman's), the same: NetBoss.clockEndsAt.)
+    if (next.clockEndsAt !== undefined) next = { ...next, clockEndsAt: this.local(next.clockEndsAt) };
     return (this.boss = { ...next, board: this.toView(next.board) });
   }
 
@@ -974,7 +976,7 @@ export class NetMatch implements GameView {
           bossVoice.reset();
           this.phase2Boards = m.phase2Boards ?? [];
         }
-        return this.setPhase({ kind: "boss", boss, until: m.until ? this.local(m.until) : 0, thinking: m.thinking, intro: m.intro, ...(m.fall ? { fall: true } : {}), ...(m.fall && m.toPhase2 ? { toPhase2: true } : {}), ...(this.rush ? { rush: { ...this.rush, places: { ...this.rush.places }, moved: { ...this.rush.moved } } } : {}), ...(this.dodge ? { dodge: { ...this.dodge, votes: { ...this.dodge.votes } } } : {}), ...(this.stack ? { stack: { ...this.stack, taps: [...this.stack.taps] } } : {}) });
+        return this.setPhase({ kind: "boss", boss, until: m.until ? this.local(m.until) : 0, thinking: m.thinking, intro: m.intro, ...(m.fall ? { fall: true } : {}), ...(m.timeUp ? { timeUp: true } : {}), ...(m.fall && m.toPhase2 ? { toPhase2: true } : {}), ...(this.rush ? { rush: { ...this.rush, places: { ...this.rush.places }, moved: { ...this.rush.moved } } } : {}), ...(this.dodge ? { dodge: { ...this.dodge, votes: { ...this.dodge.votes } } } : {}), ...(this.stack ? { stack: { ...this.stack, taps: [...this.stack.taps] } } : {}) });
       case "dodgeVotes":
         // Dodge: the round's counts moved (anyone's vote).
         if (!this.dodge || this.dodge.key !== m.key || this.dodge.round !== m.round || this.phase.kind !== "boss" || !this.boss) return;

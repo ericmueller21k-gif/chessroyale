@@ -300,6 +300,8 @@ export function bossOver(phase: Phase, boss: Pick<BossView, "result">): "crowd" 
 
 /** Where the battle is, from the screen's phase. */
 export function bossStage(phase: Phase, boss: BossView): Stage {
+  // (Lost on time, his scene before the result: BossRules.timeUpMs.)
+  if (phase.kind === "boss" && phase.timeUp) return "timeUp";
   if (boss.result || phase.kind === "results") return "over";
   // (The loading step before the intro: the boss at rest, saying nothing; its entrance is the intro's.)
   if (phase.kind === "boss") return phase.loading ? "loading" : phase.intro ? "intro" : boss.justKilled ? "strike" : phase.thinking || phase.lights ? "thinking" : "bossMove";

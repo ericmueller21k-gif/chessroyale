@@ -1,5 +1,6 @@
 import { WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, wallCost, wallLine } from "@chessroyale/core";
 import { api } from "../../account.ts";
+import { testSwitchesAllowed } from "../../test-switches.ts";
 
 /**
  * The Abominable Snowman's side quest, the app's side (the server's: server/src/snowman-quest.ts; docs/areas/snowman-quest.md). The
@@ -83,13 +84,28 @@ export const SNOWMAN_REFUSED_LINES = {
 } as const;
 
 /**
+ * Testing, `?snowclock=N` as the page opened (the maze's address; the fight's start leaves it): his clock N seconds long, online (the
+ * server checks the test switches again) and on the device. Null: his own 3 minutes.
+ */
+const CLOCK_ASKED = (() => {
+  try {
+    const v = new URLSearchParams(globalThis.location?.search ?? "").get("snowclock");
+    return v && Number.isFinite(Number(v)) ? Number(v) : null;
+  } catch {
+    return null;
+  }
+})();
+export const snowClockAsked = (): number | null => (CLOCK_ASKED !== null && testSwitchesAllowed() ? CLOCK_ASKED : null);
+
+/**
  * Asks the server for his match (POST /api/dungeon/snowman). A limit's refusal: the caller calls the fight off and says why. Null: it
  * can't be had now (no answer, him or boss battles resting, the wall standing): the caller plays him on the device instead, which wins
  * no golden present.
  */
 export async function askSnowmanMatch(): Promise<SnowmanSeat | { limit: "on" | "day" } | null> {
   try {
-    const r = await api<Partial<SnowmanSeat>>("/api/dungeon/snowman", { method: "POST" });
+    const clock = snowClockAsked();
+    const r = await api<Partial<SnowmanSeat>>(`/api/dungeon/snowman${clock !== null ? `?snowclock=${clock}` : ""}`, { method: "POST" });
     return typeof r.lobby === "string" && !!r.lobby && typeof r.pass === "string" && typeof r.seat === "number" ? { lobby: r.lobby, pass: r.pass, seat: r.seat } : null;
   } catch (e) {
     const limit = (e as { limit?: unknown } | null)?.limit;

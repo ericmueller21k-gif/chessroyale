@@ -389,6 +389,11 @@ export interface BossRules {
   /** Beaten: the board holds this long for its fall before the result screen, solo and online (the Hidden Boss's collapse). */
   fallMs?: number;
   /**
+   * The battle lost on time against him: the board holds this long for his scene before the result screen, solo and online (the
+   * Abominable Snowman's blizzard: your pieces frozen and shattered when his clock runs out; SNOWMAN_BEATS.timeUp).
+   */
+  timeUpMs?: number;
+  /**
    * Its own meter instead of the rage meter (Wrangler's: his moves fill it, nothing else): how full (0-1) as crowd turn
    * `turn` is picked, or null (none shown). The King's strike adds nothing to it.
    */

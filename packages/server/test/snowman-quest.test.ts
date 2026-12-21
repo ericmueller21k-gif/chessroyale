@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, FAIRPLAY, SNOWMAN_MATCH, SNOWMAN_WALL, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickWallTokens, pickableBossCrates, snowmanMatchSettings, tokenBosses, wallHave, wallLine, wallTakenLine, type BossDef, type Settings } from "@chessroyale/core";
-import { legalMoves, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { DEFAULT_SETTINGS, FAIRPLAY, SNOWMAN_MATCH, SNOWMAN_WALL, snowmanClockSeconds, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickWallTokens, pickableBossCrates, snowmanMatchSettings, tokenBosses, wallHave, wallLine, wallTakenLine, type BossDef, type Settings } from "@chessroyale/core";
+import { SNOWMAN_BEATS, legalMoves, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { library } from "./lobby-fixture.ts";
@@ -184,9 +184,9 @@ describe("his wall: 5 boss tokens picked at random, spent once", () => {
 });
 
 describe("his refereed match: only past a broken wall, on his 3-minute clock", () => {
-  it("is his own settings: him at Maia 1800, a 3-minute bank with 2 seconds a move", () => {
+  it("is his own settings: him at Maia 1800, on one 3-minute clock for the whole match", () => {
     const s = snowmanMatchSettings();
-    expect([s.bossId, s.bossAloneMaia, s.timeBankSeconds, s.timeIncrementSeconds, s.bossClock, s.lobbySize]).toEqual([SNOWMAN_MATCH.boss, 1800, 180, 2, true, 1]);
+    expect([s.bossId, s.bossAloneMaia, s.bossMatchClockSeconds, s.timeBankSeconds, s.timeIncrementSeconds, s.bossClock, s.lobbySize]).toEqual([SNOWMAN_MATCH.boss, 1800, 180, 180, 0, true, 1]);
   });
 
   it("refuses with no account, and with the wall standing; starts a refereed lobby of one past it", async () => {
@@ -284,13 +284,17 @@ describe("the golden present: a boss crate of every live boss, once, or a hold f
 });
 
 describe("his match on the server: refereed as Santa's, his powers at work, the device asked nothing", () => {
-  /** His refereed lobby (as santa-match.test.ts's harness), every search answered at once by a stand-in engine server. */
-  function snowmanMatch() {
+  /**
+   * His refereed lobby (as santa-match.test.ts's harness), every search answered at once by a stand-in engine server (`hold`: none
+   * answered while it's set). `clock`: his clock's seconds (a test switch's shorter one), else his 3 minutes.
+   */
+  function snowmanMatch(clock?: number) {
     let now = 1_000_000;
     const inbox: ServerMessage[] = [];
     const searches: Phase2SearchRequest[] = [];
     const asked: Phase2SearchRequest[] = [];
-    const overrides = JSON.parse(JSON.stringify(snowmanMatchSettings()));
+    const hold = { on: false };
+    const overrides = JSON.parse(JSON.stringify(snowmanMatchSettings(clock)));
     const core = new LobbyCore(
       newLobbyRecord("SNOWY", now, overrides, refereedParty(SNOWMAN, "u0", "pass0", now)),
       {
@@ -308,7 +312,7 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     const advance = (ms: number) => {
       const to = now + ms;
       const drain = () => {
-        for (let i = 0; i < 20 && searches.length; i++) for (const q of searches.splice(0)) answer(q);
+        for (let i = 0; i < 20 && searches.length && !hold.on; i++) for (const q of searches.splice(0)) answer(q);
       };
       drain();
       while (core.nextAlarm !== null && core.nextAlarm <= to) {
@@ -325,14 +329,14 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
       for (let i = 0; i < 200 && !(core.record.phase === "play" && core.record.round && !core.record.round.picks["p1"]); i++) advance(500);
       return core.record.phase === "play";
     };
-    return { core, inbox, asked, advance, runner, fen, toTurn };
+    return { core, inbox, asked, advance, runner, fen, toTurn, hold, now: () => now };
   }
 
   it("plays his moves and scores your turns from the engine server's searches alone, freezes your pieces, and stays the server's word", () => {
     const m = snowmanMatch();
     expect(m.toTurn()).toBe(true);
     expect(m.runner().boss?.id).toBe(SNOWMAN_MATCH.boss);
-    expect([m.core.record.overrides?.timeBankSeconds, m.core.record.overrides?.timeIncrementSeconds]).toEqual([180, 2]);
+    expect([m.core.record.overrides?.timeBankSeconds, m.core.record.overrides?.timeIncrementSeconds, m.core.record.overrides?.bossMatchClockSeconds]).toEqual([180, 0, 180]);
     const kinds = new Set<string>();
     let frozenTurns = 0;
     for (let t = 0; t < 16 && m.toTurn(); t++) {
@@ -354,5 +358,98 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     expect(m.core.record.unvouched).toBeUndefined();
     // (Your turns' fair record, the frozen turns among them as his powers' skips.)
     expect(m.core.record.fair!["p1"]!.length).toBeGreaterThan(5);
+  });
+
+  /** The results message, if the match has ended. */
+  const results = (m: ReturnType<typeof snowmanMatch>) => m.inbox.find((x) => x.t === "results") as (ServerMessage & { t: "results"; now: number; timeout?: boolean; bossResult?: string }) | undefined;
+  /** Your turn's round message, the latest. */
+  const lastRound = (m: ReturnType<typeof snowmanMatch>) => m.inbox.filter((x) => x.t === "round").at(-1) as ServerMessage & { t: "round"; deadline: number; startsAt: number };
+
+  it("starts with the first turn after his entrance and runs through his turns: every turn's deadline is the clock's one end", () => {
+    const m = snowmanMatch();
+    expect(m.toTurn()).toBe(true);
+    const end = m.runner().matchClockEndsAt()!;
+    expect(end).toBeGreaterThan(0);
+    // (Started as that turn began: all 3 minutes from then, the bank all of it.)
+    expect(end - lastRound(m).startsAt).toBeLessThanOrEqual(180_000);
+    expect(lastRound(m).deadline).toBe(end);
+    // (The app reads it from his view.)
+    expect((lastRound(m) as unknown as { boss: { clockEndsAt?: number } }).boss.clockEndsAt).toBe(end);
+    for (let t = 0; t < 3 && m.toTurn(); t++) {
+      m.advance(4000);
+      const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+      m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: [...allowed].sort()[0]! });
+      m.advance(3000);
+      expect(m.toTurn()).toBe(true);
+      // (No increment, no reset after his move: the same end, the bank what's left of it.)
+      expect(lastRound(m).deadline).toBe(end);
+      expect(m.runner().teamBankMs()).toBe(end - lastRound(m).startsAt);
+    }
+    expect(m.runner().matchClockEndsAt()).toBe(end);
+  });
+
+  /** His scene's message: the board held for his blizzard, lost on time, until the results. */
+  const scene = (m: ReturnType<typeof snowmanMatch>) => m.inbox.find((x) => x.t === "boss" && (x as { timeUp?: boolean }).timeUp) as (ServerMessage & { t: "boss"; now: number; until: number }) | undefined;
+
+  it("run out on your turn: lost on time at the clock's end, no move played for you; his scene, then the results", () => {
+    const m = snowmanMatch(10);
+    expect(m.toTurn()).toBe(true);
+    const end = m.runner().matchClockEndsAt()!;
+    const plies = m.runner().boards.get(m.runner().state.boards[0]!)!.history.length;
+    m.advance(end - m.now() + SNOWMAN_BEATS.timeUp.total + 5000);
+    // (At its end, give or take the late pick's grace and the round's scores: never seconds later.)
+    const sc = scene(m)!;
+    expect(sc.now - end).toBeLessThan(2000);
+    expect(sc.until - sc.now).toBe(SNOWMAN_BEATS.timeUp.total);
+    expect((sc as unknown as { boss: { result?: string } }).boss.result).toBe("boss");
+    const r = results(m);
+    expect(r).toMatchObject({ timeout: true, bossResult: "boss" });
+    expect(r!.now).toBe(sc.until);
+    expect(m.runner().boards.get(m.runner().state.boards[0]!)!.history.length).toBe(plies);
+    expect(m.runner().bossTimedOut).toBe(true);
+  });
+
+  it("run out during his turn: the battle ends then and there, lost on time, and his move coming later is never played", () => {
+    const m = snowmanMatch(10);
+    expect(m.toTurn()).toBe(true);
+    const end = m.runner().matchClockEndsAt()!;
+    const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+    // (Your move in with a second left, then the engine server slow with his reply past the clock's end.)
+    m.advance(end - m.now() - 1000);
+    m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: [...allowed].sort()[0]! });
+    m.advance(500);
+    m.hold.on = true;
+    m.advance(2000);
+    // (His scene starts at the clock's end exactly, his move still out.)
+    expect(scene(m)?.now).toBe(end);
+    const plies = m.runner().boards.get(m.runner().state.boards[0]!)!.history.length;
+    // (His move's answer after the end: nothing changes.)
+    m.hold.on = false;
+    m.advance(SNOWMAN_BEATS.timeUp.total + 5000);
+    const r = results(m);
+    expect(r).toMatchObject({ timeout: true, bossResult: "boss" });
+    expect(r!.now).toBe(end + SNOWMAN_BEATS.timeUp.total);
+    expect(m.runner().boards.get(m.runner().state.boards[0]!)!.history.length).toBe(plies);
+    expect(m.inbox.filter((x) => x.t === "results")).toHaveLength(1);
+  });
+
+  it("the God King's strike stops nothing: your turn's deadline stays the clock's end", () => {
+    const m = snowmanMatch();
+    expect(m.toTurn()).toBe(true);
+    const end = m.runner().matchClockEndsAt()!;
+    expect(m.runner().boss!.kingCharges).toBeGreaterThan(0);
+    m.core.message("p1", { t: "king", key: m.core.record.round!.key, strike: true });
+    m.advance(100);
+    expect(m.core.record.round!.strike).toBeDefined();
+    expect(m.core.record.round!.deadline).toBe(end);
+  });
+});
+
+describe("his clock: one 3-minute clock for the whole match, never stopping, and run out is a loss (Eric, Dec 21)", () => {
+  it("is one clock: the whole of it in the bank, no increment, no move clock of its own, and a test switch only shortens it", () => {
+    const s = snowmanMatchSettings();
+    expect([s.bossClock, s.bossMatchClockSeconds, s.timeBankSeconds, s.timeIncrementSeconds, s.moveClockSeconds]).toEqual([true, 180, 180, 0, 180]);
+    expect(snowmanMatchSettings(10).bossMatchClockSeconds).toBe(10);
+    expect([snowmanClockSeconds(), snowmanClockSeconds(10), snowmanClockSeconds(1), snowmanClockSeconds(999), snowmanClockSeconds(Number.NaN)]).toEqual([180, 10, SNOWMAN_MATCH.testClockMin, 180, 180]);
   });
 });

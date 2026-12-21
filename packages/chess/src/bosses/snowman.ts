@@ -37,6 +37,11 @@ export const SNOWMAN_ID = "abominable-snowman";
  *   (Ginger's freeze's own beats and length, his throw in place of Ginger's cast).
  * - **avalanche**: his roar at `slideAt`, and the snow slides down over the 3 x 3 as Ginger's Super Freeze's block grows (`growMs`, its
  *   hold), settling into each frozen piece's own ice at `settleAt`.
+ * - **timeUp** (his clock run out, Eric, Dec 21: "after 3 min he freezes all your pieces left at once in a blizzard and says an epic line
+ *   about frozen forever or something, then they all crack and shatter and you lose"): the board held after the battle is lost on time,
+ *   before the results. Ginger's blizzard sweeps the board from 0; every piece of yours ices over at once at `freezeAt` (the ice's
+ *   forming); his line at `lineAt`; the ice cracks at `crackAt` (the ice's crack) and shatters at `shatterAt` (the Stranger's ice
+ *   shattering), the pieces gone with it at `goneAt`; the results at `total`.
  */
 export const SNOWMAN_BEATS = (() => {
   const throwAt = 1300;
@@ -46,6 +51,7 @@ export const SNOWMAN_BEATS = (() => {
   return {
     snowball: { throwAt, flyMs, iceAt: throwAt + flyMs, total: 2300 },
     avalanche: { slideAt, growMs: SUPER_FREEZE_BEATS.growMs, settleAt, total: settleAt + SUPER_FREEZE_BEATS.settleMs },
+    timeUp: { freezeAt: 900, lineAt: 1400, crackAt: 4000, shatterAt: 4450, goneAt: 4520, total: 5500 },
   } as const;
 })();
 export const SNOWMAN_FX = { snowball: SNOWMAN_BEATS.snowball.total, avalanche: SNOWMAN_BEATS.avalanche.total } as const;
@@ -78,6 +84,8 @@ export const SNOWMAN: BossRules = {
     return true;
   },
   ultimateMax: BOSS_POWERS.snowman.avalancheMax,
+  // His clock run out: his blizzard's scene before the results.
+  timeUpMs: SNOWMAN_BEATS.timeUp.total,
   // The Snowball: every few turns, one of your pieces frozen for this turn.
   passive(next, t) {
     if (!snowballDue(next, t.turn, t.test)) return;

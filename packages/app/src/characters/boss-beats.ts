@@ -114,7 +114,8 @@ export type Beat =
 export type Loop = "idle" | "thinking" | "smug" | "rattled" | "defeat" | "victory" | "ready";
 
 /** Where the battle is: the boss's entrance, the crowd's move, the boss thinking, its move, its strike, the end. */
-export type Stage = "loading" | "intro" | "crowd" | "thinking" | "bossMove" | "strike" | "over";
+/** Where the battle is. `timeUp`: lost on time, a boss's scene for it playing before the result (the Abominable Snowman's blizzard). */
+export type Stage = "loading" | "intro" | "crowd" | "thinking" | "bossMove" | "strike" | "timeUp" | "over";
 
 export interface BeatState {
   stage: Stage;
@@ -229,6 +230,9 @@ export function bossBeat(cfg: BeatLines, s: BeatState): BeatResult {
   const fen = see(s.fen);
   const now = mood(fen, s.crowdSide);
   const out = (anim: Beat, loop: Loop, key: string, talks = true): BeatResult => ({ anim, loop, key, talks });
+  // (Lost on time, his scene playing (the Abominable Snowman's blizzard): his ultimate's roar, then his victory's loop; its line is the
+  // scene's own (SnowmanTimeUp.tsx), so none here. His victory's beat and line come with the result after it.)
+  if (s.stage === "timeUp") return out("ultimate", "victory", "timeUp", false);
   if (s.stage === "over" || s.result) {
     const o = overBeat(s.result ?? "draw");
     return out(o.anim, o.loop, o.key, o.line);

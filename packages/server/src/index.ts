@@ -517,7 +517,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const may = await mayPlay(request, env, waitUntil);
       if (may instanceof Response) return may;
       const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
-      return startSnowmanMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits);
+      // (Testing, ?snowclock=N: his clock N seconds long, where the test switches are on.)
+      const testClock = url.searchParams.has("snowclock") && (await testSwitches(request, env, waitUntil)) ? Number(url.searchParams.get("snowclock")) : null;
+      return startSnowmanMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits, Date.now(), testClock);
     }
     // POST /api/lobby → { code }: the creator's choices, and the test switches for those allowed them (lobby-options.ts).
     if (url.pathname === "/api/lobby" && request.method === "POST") {

@@ -355,6 +355,13 @@ export interface Settings {
    */
   bossClock?: boolean;
   /**
+   * The whole battle on one clock of this many seconds (the Abominable Snowman's match, SNOWMAN_MATCH; Eric, Dec 21: "a timer that
+   * never stops running, there are no turn timers"): it starts as the battle's first turn begins and runs through both sides' turns,
+   * never stopping, not even for the God King's strike. Out of time is a loss, wherever it runs out. The bank (with `bossClock`, no
+   * increment, no move clock of its own) only mirrors it (the runner's startMatchClock). Set by matchClockSettings, never alone.
+   */
+  bossMatchClockSeconds?: number;
+  /**
    * A Boss Battle party (part 2): any one member's call for the God King acts for the team (his move, his strike), as
    * the charges are the team's; a raid needs more than half the crowd.
    */
@@ -1544,19 +1551,37 @@ export function santaMatchSettings(): Partial<Settings> {
 /**
  * The Abominable Snowman's refereed match (Eric, Dec 19: "His match is about 3 minutes. It needs fair-play checks (the engine judge or
  * the server), as close as we can get"; docs/areas/snowman-quest.md). Refereed on the server as Santa's is (`SANTA_MATCH`): his moves and
- * your turns' scores come from the engine server alone. `maia`: his strength (the maze's side boss, DUNGEON_TOKENS.sideMaiaMin). Your
- * clock: a bank of `bankSeconds` and `incrementSeconds` more as each of your moves begins (a blitz game's 3 + 2); out of time is a loss,
- * as on every boss's clock. Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as
- * Santa's hold: `atOnce` on at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
+ * your turns' scores come from the engine server alone. `maia`: his strength (the maze's side boss, DUNGEON_TOKENS.sideMaiaMin).
+ * `clockSeconds`: the whole match's one clock (Eric, Dec 21: "You have to beat the snowman in 3 minutes, it's a timer that never stops
+ * running, there are no turn timers"; docs/decisions/2026-12-21-snowman-clock.md): it starts with the battle's first turn, runs through
+ * his turns and yours and never stops; when it runs out, wherever, you lose (his blizzard freezes and shatters your pieces). The device's
+ * fight against him keeps the same clock. `testClockMin`: the shortest clock a test switch may ask for (`?snowclock=`, seconds).
+ * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
+ * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, bankSeconds: 180, incrementSeconds: 2, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
-/** The settings of the Abominable Snowman's refereed match (SNOWMAN_MATCH): Santa's match's, on his 3-minute clock. The server's alone. */
-export function snowmanMatchSettings(): Partial<Settings> {
-  const party = bossPartySettings("normal");
+/**
+ * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
+ * its own, so the bank's rules lose the battle on time, and the host keeps the bank to what the clock has left (the runner's
+ * syncMatchClock).
+ */
+export function matchClockSettings(seconds: number): Partial<Settings> {
+  return { ...bossClockSettings({ bossMaxMoves: 0 }, { bankSeconds: seconds, incrementSeconds: 0 }), bossMatchClockSeconds: seconds };
+}
+
+/** His clock in seconds: SNOWMAN_MATCH's, or a test switch's (`?snowclock=`; never under testClockMin nor over his own). */
+export const snowmanClockSeconds = (test?: number | null): number =>
+  test && Number.isFinite(test) ? Math.round(Math.min(SNOWMAN_MATCH.clockSeconds, Math.max(SNOWMAN_MATCH.testClockMin, test))) : SNOWMAN_MATCH.clockSeconds;
+
+/**
+ * The settings of the Abominable Snowman's refereed match (SNOWMAN_MATCH): Santa's match's, on his one clock (`clockSeconds`: a test
+ * switch's shorter one, else his 3 minutes). The server's alone.
+ */
+export function snowmanMatchSettings(clockSeconds: number = SNOWMAN_MATCH.clockSeconds): Partial<Settings> {
   return {
-    ...party,
-    ...bossClockSettings({ bossMaxMoves: party.bossMaxMoves ?? DEFAULT_SETTINGS.bossMaxMoves }, { bankSeconds: SNOWMAN_MATCH.bankSeconds, incrementSeconds: SNOWMAN_MATCH.incrementSeconds }),
+    ...bossPartySettings("normal"),
+    ...matchClockSettings(clockSeconds),
     lobbySize: 1,
     groupSize: 1,
     bossId: SNOWMAN_MATCH.boss,

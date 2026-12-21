@@ -1,13 +1,21 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, SNOWMAN_MATCH, matchClockSettings, type Settings } from "@chessroyale/core";
+import { SNOWMAN, SNOWMAN_BEATS, legalMoves, type UciEngine } from "@chessroyale/chess";
+import { loadOpenings, SoloMatch } from "../src/solo.ts";
+import { piecesOf, timeUpFen, timeUpLine, timeUpParts } from "../src/dungeon/holiday/SnowmanTimeUp.tsx";
+import { rowsOf } from "./boss-bar-lines.test.ts";
 import { SNOWMAN_SHEET_ANIMS, snowmanSheetHash } from "../../../scripts/bake-dungeon-snowman.ts";
 import { animsMade, frameKeys, renderFrame } from "../src/characters/sprite.ts";
 import type { Beat } from "../src/characters/boss-beats.ts";
 import { ABOMINABLE_SNOWMAN as ch, ABOMINABLE_SNOWMAN_BOSS as boss } from "../src/dungeon/holiday/abominable-snowman.ts";
 import { ABOMINABLE_SNOWMAN_KIT as kit } from "../src/dungeon/holiday/abominable-snowman-kit.ts";
-import { ABOMINABLE_SNOWMAN_GOODBYES, ABOMINABLE_SNOWMAN_LINES } from "../src/dungeon/holiday/abominable-snowman-lines.ts";
+import { ABOMINABLE_SNOWMAN_GOODBYES, ABOMINABLE_SNOWMAN_LINES, ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../src/dungeon/holiday/abominable-snowman-lines.ts";
 import { ABOMINABLE_SNOWMAN_SHEET as sheet } from "../src/dungeon/holiday/abominable-snowman-sheet.ts";
 import { barFit, extentOf, momentOk, restExtent, restOk } from "./bar-fit.ts";
+
+// (The opening library is its own chunk, loaded on first use: solo.ts.)
+beforeAll(() => loadOpenings());
 
 // The Holiday Dungeon's mini boss (Eric, Dec 18: "an abominable snowman, it really just a glorified minion"): a minion's sprite and
 // lines with more to them. docs/decisions/2026-12-18-abominable-snowman.md.
@@ -199,5 +207,121 @@ describe("the Abominable Snowman in his match", () => {
     const after = animsMade();
     expect(boss.anims.victory!.frames.length).toBe(again);
     expect(animsMade()).toBe(after);
+  });
+});
+
+// ---------------- His clock and his scene (Dec 21) ----------------
+
+/** A stand-in engine: its searches answer at once with the first legal moves (boss-clock.test.ts's). `slow`: his move takes that long. */
+const clockEngine = (slow = { ms: 0 }) =>
+  ({
+    topMoves: async (fen: string, n: number) => legalMoves(fen).slice(0, n).map((move) => ({ move, expected: 0.5 })),
+    scoreMoves: async (_fen: string, moves: string[]) => moves.map((move) => ({ move, expected: 0.5 })),
+    topMovesAt: async (fen: string) => legalMoves(fen).slice(0, 1).map((move) => ({ move, expected: 0.5 })),
+    playAtElo: async (fen: string) => (slow.ms ? await new Promise((r) => setTimeout(r, slow.ms)) : null, legalMoves(fen)[0]!),
+  }) as unknown as UciEngine;
+
+describe("his clock on the device (his server's match out of reach): the same one clock (Eric, Dec 21)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    vi.stubGlobal("location", { search: "" });
+    vi.stubGlobal("Worker", class { onmessage = null; onerror = null; postMessage() {} terminate() {} });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  /** His fight on this device as the maze starts it (App.tsx startSolo), on a `seconds` clock. */
+  const fight = (seconds: number, slow = { ms: 0 }) => {
+    const m = new SoloMatch([clockEngine(slow)], "Ann", { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: SNOWMAN_MATCH.boss, bossHidden: false, bossDifficulty: 0, bossFixedElo: 1600, ...matchClockSettings(seconds) } as Settings);
+    m.start();
+    return m;
+  };
+  const until = async (m: SoloMatch, ok: () => boolean, ms = 60_000) => {
+    for (let t = 0; t < ms && !ok(); t += 50) await vi.advanceTimersByTimeAsync(50);
+    return ok();
+  };
+  const plies = (m: SoloMatch) => m.runner.boards.get(m.runner.state.boards[0]!)!.history.length;
+
+  it("runs through his turns with no increment: every turn ends at the clock's one end; run out on your turn, his scene, then the loss", async () => {
+    const m = fight(20);
+    expect(await until(m, () => m.phase.kind === "play")).toBe(true);
+    const end = m.runner.matchClockEndsAt()!;
+    expect(end).toBeGreaterThan(Date.now());
+    expect((m.phase as { deadline: number }).deadline).toBe(end);
+    // (Two moves of yours, and his replies: the same end each turn, the clock never stopped nor topped up.)
+    for (let i = 0; i < 2; i++) {
+      await vi.advanceTimersByTimeAsync(1500);
+      const p = m.phase as { kind: string; board: { fen: string } };
+      m.submit((m.runner.crowdAllowed() ?? legalMoves(p.board.fen))[0]!);
+      expect(await until(m, () => m.phase.kind === "play" && plies(m) > 0 && (m.phase as { deadline: number }).deadline === end)).toBe(true);
+    }
+    expect(m.runner.matchClockEndsAt()).toBe(end);
+    // (Then nothing: at the clock's end the turn is out, lost on time, no move played for you.)
+    const before = plies(m);
+    expect(await until(m, () => m.phase.kind === "boss" && !!(m.phase as { timeUp?: boolean }).timeUp)).toBe(true);
+    expect(Date.now() - end).toBeLessThan(1000);
+    expect(plies(m)).toBe(before);
+    const scene = m.phase as { until: number };
+    expect(scene.until - Date.now()).toBeGreaterThan(SNOWMAN_BEATS.timeUp.total - 1000);
+    expect(await until(m, () => m.phase.kind === "results")).toBe(true);
+    expect(Date.now()).toBeGreaterThanOrEqual(scene.until);
+    expect(m.phase).toMatchObject({ kind: "results", timeout: true, bossResult: "boss" });
+    m.dispose();
+  });
+
+  it("run out while he thinks: the battle ends at the clock's end, and his move, late, is never played", async () => {
+    const slow = { ms: 0 };
+    const m = fight(10, slow);
+    expect(await until(m, () => m.phase.kind === "play")).toBe(true);
+    const end = m.runner.matchClockEndsAt()!;
+    // (Your move with two seconds left, and his reply takes ten.)
+    await vi.advanceTimersByTimeAsync(end - Date.now() - 2000);
+    slow.ms = 10_000;
+    const p = m.phase as { board: { fen: string } };
+    m.submit((m.runner.crowdAllowed() ?? legalMoves(p.board.fen))[0]!);
+    expect(await until(m, () => m.phase.kind === "boss" && !!(m.phase as { timeUp?: boolean }).timeUp)).toBe(true);
+    expect(Date.now() - end).toBeLessThan(200);
+    const after = plies(m);
+    expect(await until(m, () => m.phase.kind === "results", 20_000)).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(plies(m)).toBe(after);
+    expect(m.phase).toMatchObject({ kind: "results", timeout: true, bossResult: "boss" });
+  });
+});
+
+describe("his scene as his clock runs out (Eric, Dec 21): a blizzard, every piece frozen at once, his line, then they crack and shatter", () => {
+  const T = SNOWMAN_BEATS.timeUp;
+  it("plays in that order, all within its hold", () => {
+    const at = (t: number) => timeUpParts(t);
+    expect(at(0)).toMatchObject({ blizzard: true, ice: "none", line: false, shatter: false, gone: false });
+    expect(at(T.freezeAt)).toMatchObject({ ice: "freeze", line: false });
+    expect(at(T.lineAt)).toMatchObject({ ice: "freeze", line: true, shatter: false });
+    expect(at(T.crackAt)).toMatchObject({ ice: "crack", shatter: false, gone: false });
+    expect(at(T.shatterAt)).toMatchObject({ ice: "none", shatter: true, gone: false });
+    expect(at(T.goneAt)).toMatchObject({ shatter: true, gone: true });
+    expect(at(T.total - 1)).toMatchObject({ blizzard: false, shatter: false, gone: true });
+    expect(T.freezeAt < T.lineAt && T.lineAt < T.crackAt && T.crackAt < T.shatterAt && T.shatterAt < T.goneAt && T.goneAt < T.total).toBe(true);
+    expect(T.total).toBe(SNOWMAN.timeUpMs);
+  });
+
+  it("freezes every piece of yours left at once, and they go as they shatter: his stay", () => {
+    const fen = "4k3/8/8/8/8/8/PPP5/R3K2r w - - 0 1";
+    expect(piecesOf(fen, "w")).toEqual(["a1", "e1", "a2", "b2", "c2"]);
+    expect(timeUpFen(fen, "w", T.goneAt - 1)).toBe(fen);
+    expect(timeUpFen(fen, "w", T.goneAt)).toBe("4k3/8/8/8/8/8/8/7r w - - 0 1");
+    expect(timeUpFen(fen.replace(" w ", " b "), "b", T.goneAt).split(" ")[0]).toBe("8/8/8/8/8/8/PPP5/R3K3");
+  });
+
+  it("says one of four lines about being frozen forever, each fitting his bubble, the same for a position everywhere", () => {
+    expect(ABOMINABLE_SNOWMAN_TIMEUP_LINES.length).toBeGreaterThanOrEqual(4);
+    for (const l of ABOMINABLE_SNOWMAN_TIMEUP_LINES) {
+      expect(rowsOf(l), l).toBeLessThanOrEqual(2);
+      expect(l.toLowerCase()).toMatch(/froz|freeze/);
+    }
+    const fen = "4k3/8/8/8/8/8/PPP5/R3K2r w - - 0 1";
+    expect(ABOMINABLE_SNOWMAN_TIMEUP_LINES).toContain(timeUpLine(fen));
+    expect(timeUpLine(fen)).toBe(timeUpLine(fen));
   });
 });

@@ -19,7 +19,7 @@ import { LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx"
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
 import { PowerUps } from "../components/PowerUpButton.tsx";
-import { BossDock, Dots } from "../components/BossDock.tsx";
+import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
@@ -377,8 +377,9 @@ export function PlayScreen({
           strike={strike}
           // After his Last Stand: the power-ups he left you (the engine's top 3 moves, as in Crowd).
           powerUp={{ enabled: canMove, inUse: hint !== null }}
-          // Your clock, at the status box's right: running on your move; once it's in, it holds (DockClock).
-          clock={!waiting && deadline > 0 ? { startsAt, deadline, frozen } : undefined}
+          // Your clock, at the status box's right: running on your move; once it's in, it holds (DockClock). The battle's one clock (the
+          // Abominable Snowman's) runs on all the while instead, the King's strike too.
+          clock={matchClockRun(match.boss) ?? (!waiting && deadline > 0 ? { startsAt, deadline, frozen } : undefined)}
           status={
             striking ? (
               <span>

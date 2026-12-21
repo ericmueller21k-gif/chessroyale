@@ -870,6 +870,43 @@ export class MatchRunner {
   }
 
   /**
+   * The battle's one clock (Settings.bossMatchClockSeconds; Eric, Dec 21, the Abominable Snowman: "You have to beat the snowman in 3
+   * minutes, it's a timer that never stops running, there are no turn timers"): started at `now` (the host's clock: the server's online,
+   * the device's alone) as the battle's first turn begins, once; kept in the boss's state (`clockEndsAt`), so a rejoin or a restored lobby
+   * carries it on. It runs through both sides' turns and never stops. The bank is only its mirror: syncMatchClock sets it to what's left,
+   * so the bank's own rules (a turn's deadline, bossOutOfTime, the battle lost on time) are the clock's. Returns when it runs out (null:
+   * no such clock here).
+   */
+  startMatchClock(now: number): number | null {
+    const b = this.state.boss;
+    const s = this.settings.bossMatchClockSeconds;
+    if (!b || !s || b.result) return b?.clockEndsAt ?? null;
+    if (b.clockEndsAt === undefined) this.state = { ...this.state, boss: { ...b, clockEndsAt: now + s * 1000 } };
+    return this.state.boss!.clockEndsAt!;
+  }
+
+  /** The battle's one clock is on (started): its end, else null. */
+  matchClockEndsAt(): number | null {
+    return this.state.boss?.clockEndsAt ?? null;
+  }
+
+  /** The bank set to what's left of the battle's one clock at `now` (none left: 0, so the battle is lost on time). No clock: nothing. */
+  syncMatchClock(now: number): void {
+    const end = this.matchClockEndsAt();
+    if (end !== null) this.setTeamBank(Math.max(0, end - now));
+  }
+
+  /**
+   * A turn on the battle's one clock that ended at `at` (its pick, or its deadline): the time to take off the bank so that it leaves
+   * exactly what the clock has left then (finishRound's `teamMs`), whatever stood still in it meanwhile (the God King's strike stops no
+   * clock here).
+   */
+  matchClockSpent(at: number): number {
+    const end = this.matchClockEndsAt();
+    return end === null ? 0 : Math.max(0, this.teamBankMs() - Math.max(0, end - at));
+  }
+
+  /**
    * The battle's bank has run out: under the Hidden Boss's bullet clock (his ultimate), or on Boss Battle's own clock
    * (`bossClock`, BOSS_CLOCK: 10 + 10), nobody still in the battle has any time left in their bank. The battle is lost on
    * time (finishBossBattle).
@@ -2026,6 +2063,8 @@ export class MatchRunner {
    * ultimate).
    */
   applyBossMove(move: string, staggered = !!this.state.boss?.staggerNext, extras: BossMoveExtras = {}): string {
+    // (The battle already lost on time (its one clock ran out while he thought, solo's matchClockOut): his move comes too late to play.)
+    if (this.bossTimedOut && this.state.boss?.result) return move;
     const id = this.state.boards[0]!;
     const board = this.boards.get(id)!;
     const legal = this.bossAllowed() ?? legalMoves(board.fen);
@@ -2732,6 +2771,7 @@ export class MatchRunner {
       strikeIn: strikes ? Math.max(0, this.settings.bossKillEvery - b.sinceKill) : null,
       kills: b.kills,
       startMove: Math.floor((b.startPly ?? 0) / 2) + 1,
+      ...(b.clockEndsAt !== undefined ? { clockEndsAt: b.clockEndsAt } : {}),
       kingCharges: b.kingCharges ?? 0,
       kingMoves: b.kingMoves ?? [],
       kingStrikes: b.kingStrikes ?? [],

@@ -45,6 +45,19 @@ export const ABOMINABLE_SNOWMAN_BATTLE_LINES: Partial<Record<Beat, readonly stri
 };
 
 /**
+ * His line as his clock runs out (Eric, Dec 21: "he freezes all your pieces left at once in a blizzard and says an epic line about frozen
+ * forever or something"; SnowmanTimeUp.tsx), once your pieces have frozen and before they shatter: one of these, by the battle's last
+ * position. Four, as a power's announce has (docs/rules/eric.md, "Every boss moment has several lines"); each fits the bar's bubble in two
+ * rows on a small phone (boss-bar-lines.test.ts).
+ */
+export const ABOMINABLE_SNOWMAN_TIMEUP_LINES: readonly string[] = [
+  "Time's up! You're frozen forever!",
+  "Winter always wins. Freeze forever!",
+  "Out of time! Now you freeze forever!",
+  "Stay still. Stay frozen. Forever!",
+];
+
+/**
  * How often a moment gets a line (0 to 1), the minions' own numbers: always as he comes in and as the match ends, often on a capture
  * or a check, rarely on a quiet move or while he thinks, so he never talks over the game.
  */

@@ -1,4 +1,4 @@
-import { SNOWMAN_MATCH, SNOWMAN_PRIZE, WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, pickWallTokens, pickableBossCrates, snowmanMatchSettings, wallCost, wallHave } from "@chessroyale/core";
+import { SNOWMAN_MATCH, SNOWMAN_PRIZE, WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, pickWallTokens, pickableBossCrates, snowmanClockSeconds, snowmanMatchSettings, wallCost, wallHave } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, opKeys } from "./ledger.ts";
 import { serverRandom } from "./boss-tokens.ts";
@@ -15,8 +15,9 @@ import { prizeOf, settleWin, startRefereedMatch, type PrizeKind, type RefereedMa
  *   checks every picked token is there as its first leg goes in, in the same transaction as the spends: two taps, two devices or a buy
  *   beside it spend at most once, and a refused one spends nothing.
  * - **His refereed match** (startSnowmanMatch, POST /api/dungeon/snowman): Santa's match's route (santa-match.ts startRefereedMatch,
- *   its two limits in `snowman_matches`) with his settings (core SNOWMAN_MATCH: Maia 1800, 3 minutes and 2 seconds a move), refused
- *   until the account's wall is broken. The lobby referees it as Santa's (lobby.ts, "A refereed match").
+ *   its two limits in `snowman_matches`) with his settings (core SNOWMAN_MATCH: Maia 1800, one 3-minute clock for the whole match that
+ *   never stops), refused until the account's wall is broken. The lobby referees it as Santa's (lobby.ts, "A refereed match") and keeps
+ *   his clock by its own (lobby.ts, "The battle's one clock").
  * - **The golden present behind him** (settleSnowmanWin, from the lobby's result writer): a refereed, clean win grants one boss crate of
  *   every live boss (core SNOWMAN_PRIZE, pickableBossCrates), once per account ever; a flagged win holds it for a person, as Santa's
  *   crate is held (santa-match.ts settleWin, `snowman_prize_holds`).
@@ -147,7 +148,7 @@ export const SNOWMAN_WALL_FIRST = "Break the wall of ice before you face the Abo
 export const SNOWMAN: RefereedMatch = {
   ...SNOWMAN_MATCH,
   table: "snowman_matches",
-  settings: snowmanMatchSettings,
+  settings: () => snowmanMatchSettings(),
   signIn: SIGN_IN_FOR_SNOWMAN,
   on: "Your match against the Abominable Snowman is still going.",
   dayFull: `You can face the Abominable Snowman ${SNOWMAN_MATCH.perDay} times a day. Come back tomorrow.`,
@@ -157,12 +158,13 @@ export const SNOWMAN: RefereedMatch = {
 /**
  * POST /api/dungeon/snowman: a new refereed match against him for this account, answered as {lobby, pass, seat}, as Santa's. Refused
  * (403, `wall: "standing"`) until the account's wall is broken: that is what the wall costs. An account is needed (401); the Worker
- * has already checked pauses, the guest gate and fair play's ban.
+ * has already checked pauses, the guest gate and fair play's ban. `testClock`: a test switch's shorter clock (`?snowclock=`, seconds),
+ * which the Worker passes only where the test switches are on.
  */
-export async function startSnowmanMatch(userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now()): Promise<Response> {
+export async function startSnowmanMatch(userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now(), testClock?: number | null): Promise<Response> {
   if (!userId || !limits) return json({ message: SIGN_IN_FOR_SNOWMAN }, 401);
   if (!(await snowmanWallBroken(limits.sql, userId))) return json({ message: SNOWMAN_WALL_FIRST, wall: "standing" }, 403);
-  return startRefereedMatch(SNOWMAN, userId, make, limits, now);
+  return startRefereedMatch(testClock ? { ...SNOWMAN, settings: () => snowmanMatchSettings(snowmanClockSeconds(testClock)) } : SNOWMAN, userId, make, limits, now);
 }
 
 /**
