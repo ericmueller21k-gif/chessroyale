@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 17:56Z Dec 21
+- #1598 flake-dash-504 MERGED 439de2f8 (own run 281/0/0); main watcher b1nrcqtx8. #1597 main watcher bqui0v6n9 (d6a043f8).
+- dungeon-save-nits helper session_01JuCWRrTdoBKi8wt4EMmhTb (Opus xhigh, alone, full lane + short delta).
+- Then: follow-up coin-shop equip race (accounts.ts:2230) + #1597 N2/N3; Santa N7.
+
 ## 17:39Z Dec 21
 - #1597 MERGED d6a043f8 (rerun 1567/0/0); main watcher bqui0v6n9.
 - #1598 flake-dash-504 open (targeted): cause = drawn-frame counting + real lost first cue on a late frame (lookBackFrom in BossCharacter.tsx; bc-cue event). Helper session_01JuCWRvwn5hzPiJrnQRTBZx waits on CI.
