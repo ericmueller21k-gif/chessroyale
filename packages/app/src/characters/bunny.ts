@@ -5,9 +5,10 @@
  *
  * Only the God King's timing is his (`likeKing`: the frames' times and cues); every move is his own (Eric, Dec 21: "he picks them up and
  * throws them. He does everything with the eggs in the basket"). A pose is a set of joints (`Pose`), so his arms, legs, ears and basket
- * go anywhere. His fur is white, or black in the `black` look and every chroma's; a chroma colors his accents (inside the ears,
+ * go anywhere. His fur is white, or black in the `black` look and every chroma's secondary colors; a chroma colors his accents (inside the ears,
  * nose, pads, bow, the basket's cloth and ribbon) and his eggs.
  */
+import type { ChampionColors } from "@chessroyale/core";
 import { canvas, ellipse, shade, toGrid } from "./paint.ts";
 import { lieDown, type Character, type Frame, type Grid, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
@@ -746,9 +747,9 @@ const LIT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 };
 const CHROMA_LOOKS = Object.fromEntries(
   Object.keys(dressed).map((look) => {
-    const id = look.replace(/-black$/, "");
-    const colors = { ...dressed[id], ...(id === "pearl" && PEARL) };
-    return [look, look === id ? colors : { ...colors, ...LIT[id], ...BUNNY_BLACK }];
+    const [id, side] = look.split("-") as [string, ChampionColors];
+    const colors = { ...dressed[`${id}-primary`], ...(id === "pearl" && PEARL) };
+    return [look, side === "primary" ? colors : { ...colors, ...LIT[id], ...BUNNY_BLACK }];
   }),
 );
 
