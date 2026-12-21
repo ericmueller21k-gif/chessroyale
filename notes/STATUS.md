@@ -1895,6 +1895,9 @@ Helpers started 22:54Z, all claude-opus-5-6 high, reporting to session_01JuCWRvS
 Already running: chromas session_01JuCWRv8AsecmnqCYs29j9y; Ninja helper session_01JuCWRuE9mP6kTtv3L9kAX5 (last line measurement);
 #1602's author session_01JuCWRtoTD8A6WEZfuSYS5q (waits on CI).
 **Merge order:** #1602 -> chromas -> each champion as it's green (merge main in between) -> tab, reveal -> champion-shop. dungeon-easier after #1602.
+**Line fit done** (Ninja helper archived): only 3 lines, by 1 px into the padding at 900x700, nothing cut (God King "everywhere,", "remembered!"; the Ninja's
+is fixed in the base). The God King's stay as they are. TO DO once the base is in main: god-king.md says "or it spills out of"; make it "or it runs into the
+padding of". notes/tools/line-fit.mjs works (8 min for two champions).
 **The champions' base** is my branch claude/gallant-hamilton-laoi45 (3b823538: main + chromas + `pronoun`/`line` + the Ninja's one-word fix). NO PR of its own:
 it lands inside the first champion's PR. Don't reset it until then. claude/champion-ninja (fcf2dd8f) can go once that's in main.
 
