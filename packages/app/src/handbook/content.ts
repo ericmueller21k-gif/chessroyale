@@ -17,6 +17,7 @@
 import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import { CHAMPION_VOICES, isChampion } from "../characters/champion-voices.ts";
 import {
+  CHAMPION_LINES,
   SHOP,
   championOdds,
   championPrice,
@@ -497,7 +498,7 @@ function crates(src: HandbookSources): HandbookSection {
   const odds = championOdds([], C.roll);
   const champion = C.roll.length
     ? `
-- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. You get ${C.roll.length === 1 ? "" : `one of ${n(C.roll.length, "champion")}, each as likely: `}${list(odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id)), C.roll.length === 1 ? "and" : "or")}. Its color is ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}. If you already have that champion in that color, it rolls again. In Belgium, the Shop doesn't sell champions.`
+- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. You get ${C.roll.length === 1 ? "" : `one of ${n(C.roll.length, "champion")}, each as likely: `}${list(odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id)), C.roll.length === 1 ? "and" : "or")}. Its color is ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}. ${CHAMPION_LINES.again} In Belgium, the Shop doesn't sell champions.`
     : "";
   return {
     id: "crates",
@@ -604,7 +605,7 @@ function refunds(src: HandbookSources): HandbookSection {
 - **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
-- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. Crate keys can't be returned.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crate keys and random champions" : "Crate keys"} can't be returned.
 - **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.

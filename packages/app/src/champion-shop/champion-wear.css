@@ -16,12 +16,20 @@
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
 }
+/* (Always one line: a name too long for its card at 14 px has smaller letters. 0.68: a letter's width at most, on average, in these.) */
+.champ-list .bcol-opt {
+  container-type: inline-size;
+}
 .champ-list strong {
-  display: grid;
-  place-items: center;
-  min-height: 2.5em;
-  line-height: 1.25;
+  font-size: min(14px, calc(100cqi / (var(--letters) * 0.68)));
+  line-height: 18px;
+  white-space: nowrap;
   text-align: center;
+}
+.locker-champions .link-button:disabled {
+  color: inherit;
+  opacity: 0.6;
+  cursor: default;
 }
 .champ-tile {
   --cw-s: 1px;

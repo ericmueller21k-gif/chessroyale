@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { CHROMAS, SHOP } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, bossAloneFromHome, localSql, pageAccountId, setCoins, test } from "./helpers.ts";
 
@@ -105,9 +105,9 @@ test("the locker's Champions tab at every key size, with the God King alone and 
         page.evaluate(() => {
           const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
           const [win, him, link, tile] = [".locker-preview", ".locker-champion canvas", ".locker-champions .link-button", "[data-champion-pick]"].map(box) as [DOMRect, DOMRect, DOMRect, DOMRect];
-          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3 };
+          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8) };
         });
-      await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ whole: true, link: true, tile: true, inColumn: true });
+      await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ whole: true, link: true, tile: true, inColumn: true, names: true });
       await shot(page, `${state}-${size.width}x${size.height}`);
     }
   };
@@ -117,6 +117,9 @@ test("the locker's Champions tab at every key size, with the God King alone and 
   await localSql(page, `INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES ('${await pageAccountId(page)}', 'storm-wizard', 'opal', 1, 1)`);
   await page.request.post("/api/shop/champion-on", { data: { champion: "storm-wizard", chroma: "opal", colors: "primary" } });
   await look("owned");
+  // (Nothing on sale here: the way to the Shop's champions is greyed, and says so.)
+  await expect(page.locator(".locker-champions").getByRole("button", { name: "Get champions" })).toBeEnabled({ enabled: SHOP.champions.roll.length > 0 });
+  if (!SHOP.champions.roll.length) await expect(page.locator(".locker-champions")).toContainText(CHAMPION_LINES.soon);
   // (The longest name a color could have beside it still fits the row, in the narrowest column.)
   for (const [width, height] of [[360, 640], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });

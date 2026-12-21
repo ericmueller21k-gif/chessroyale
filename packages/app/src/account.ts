@@ -756,6 +756,15 @@ export async function updateChatOn(on: boolean): Promise<void> {
   }
 }
 
+/**
+ * Puts one part of a shop answer on your profile: only what the request changed (`part`), as another request may have answered since this
+ * one was sent (a buy during a slow save: the save's answer took the coins and the buy back on screen; #1605's review). `user`: whose it was.
+ */
+function takeShop(user: string, answer: ShopState, part: (a: ShopState, now: ShopState) => Partial<ShopState>): void {
+  const p = state.profile;
+  if (p?.user.id === user) set({ profile: { ...p, shop: p.shop ? { ...p.shop, ...part(answer, p.shop) } : answer } });
+}
+
 /** Gets a shop item (free while SHOP_FREE is on, else paid in coins). */
 export async function buyShopItem(item: string): Promise<void> {
   if (!state.profile) return;
@@ -769,8 +778,9 @@ export async function buyShopItem(item: string): Promise<void> {
  */
 export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[K] | null }): Promise<ChatPicks> {
   if (!state.profile) throw new Error("Quick chat needs your account.");
+  const by = state.profile.user.id;
   const shop = await api<ShopState>("/api/shop/chat", { method: "POST", body: JSON.stringify(picks) });
-  set({ profile: { ...state.profile, shop } });
+  takeShop(by, shop, (a) => ({ chat: a.chat }));
   return shop.chat;
 }
 
@@ -808,19 +818,22 @@ function sendBoard(): Promise<void> {
 }
 async function saveBoard(): Promise<void> {
   try {
-    while (boardWanted) {
+    while (boardWanted && state.profile) {
       const want = boardWanted;
-      const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
-      // (Picked again meanwhile: this answer is already old, and the newer pick goes next.)
-      if (boardWanted !== want) continue;
-      boardWanted = null;
-      if (state.profile) set({ profile: { ...state.profile, shop } });
+      const by = state.profile.user.id;
+      try {
+        const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
+        // (Picked again meanwhile: the newer pick shows, and goes next. This one is still what the account has, should that one fail.)
+        if (boardWanted === want) boardWanted = null;
+        takeShop(by, shop, (a) => ({ board: a.board }));
+      } catch (e) {
+        // (Not saved: the board the server last answered shows again, or a newer pick is sent.)
+        if (boardWanted !== want) continue;
+        boardWanted = null;
+        set({});
+        throw e;
+      }
     }
-  } catch (e) {
-    // (Not saved: the board the server last answered shows again.)
-    boardWanted = null;
-    set({});
-    throw e;
   } finally {
     boardSaving = null;
   }
@@ -862,15 +875,17 @@ async function saveChampion(): Promise<void> {
   try {
     while (championWanted && championWanted.by === state.profile?.user.id) {
       const want = championWanted;
-      const shop = await api<ShopState>("/api/shop/champion-on", { method: "POST", body: JSON.stringify(want.on ?? { champion: null }), keepalive: true });
-      if (championWanted !== want) continue;
-      championWanted = null;
-      if (state.profile?.user.id === want.by) set({ profile: { ...state.profile, shop } });
+      try {
+        const shop = await api<ShopState>("/api/shop/champion-on", { method: "POST", body: JSON.stringify(want.on ?? { champion: null }), keepalive: true });
+        if (championWanted === want) championWanted = null;
+        takeShop(want.by, shop, (a, now) => ({ champions: { owned: now.champions?.owned ?? a.champions?.owned ?? [], on: a.champions?.on ?? null } }));
+      } catch (e) {
+        if (championWanted !== want) continue;
+        championWanted = null;
+        set({});
+        throw e;
+      }
     }
-  } catch (e) {
-    championWanted = null;
-    set({});
-    throw e;
   } finally {
     championSaving = null;
     // (Signed out or in as another meanwhile: the last one's pick is let go.)
@@ -888,8 +903,9 @@ export const beatSantaOf = (): boolean => !!state.profile?.beatSanta;
 /** Equips a shop item you own (a God King effect). */
 export async function equipShopItem(item: string): Promise<void> {
   if (!state.profile) return;
+  const by = state.profile.user.id;
   const shop = await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }), keepalive: true });
-  set({ profile: { ...state.profile, shop } });
+  takeShop(by, shop, (a) => ({ equipped: a.equipped }));
 }
 
 export interface Locker {
@@ -1122,11 +1138,14 @@ const asked = new Map<string, string>();
  */
 async function buyInShop<T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> {
   const request = asked.get(what) ?? newRequestId();
+  const by = state.profile?.user.id;
   asked.set(what, request);
   try {
     const r = await postOnce<T>(path, body, request);
     asked.delete(what);
-    if (state.profile) set({ profile: { ...state.profile, shop: r.shop, ...(r.locker ? { locker: r.locker } : {}) } });
+    // (No buy changes what you wear or use, so a pick saved while this one waited stays.)
+    if (by) takeShop(by, r.shop, (a, now) => ({ ...a, equipped: now.equipped, chat: now.chat, board: now.board, champions: a.champions && { ...a.champions, on: now.champions?.on ?? null } }));
+    if (by && r.locker && state.profile?.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
     return r;
   } catch (e) {
     const status = (e as { status?: number }).status;

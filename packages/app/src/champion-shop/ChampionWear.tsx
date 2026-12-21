@@ -3,7 +3,7 @@
  * locker, and the locker's Champions tab. What's worn is on your account (wear.ts) and only you see it.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CHROMAS, ownsChampion, type ChampionColors, type ChampionCopy, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, ownsChampion, type ChampionColors, type ChampionCopy, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { championWorn, championsOwned } from "../account.ts";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId } from "../characters/champion-voices.ts";
@@ -14,7 +14,7 @@ import { GodKingSprite } from "../components/GodKing.tsx";
 import { play } from "../sound.ts";
 import { NotTradeable } from "../screens/Crates.tsx";
 import { useAccount } from "../screens/Profile.tsx";
-import { wear } from "./wear.ts";
+import { championsOnSale, wear } from "./wear.ts";
 import "./champion-wear.css";
 
 /** A champion you own and can wear: null for one this app doesn't know yet (it loaded before he was added). */
@@ -107,12 +107,13 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
   return (
     <div class="locker-champions">
       <p class="muted small">
-        Pick who fights beside you in boss battles. Only you see your choice.{" "}
+        Pick your champion for boss battles. Only you see it.{" "}
         {onShop && (
-          <button type="button" class="link-button" onClick={onShop}>
+          <button type="button" class="link-button" disabled={!championsOnSale()} onClick={onShop}>
             Get champions
           </button>
-        )}
+        )}{" "}
+        {!championsOnSale() && CHAMPION_LINES.soon}
       </p>
       <ChampionColorsPick champion={on?.champion ?? null} owned={owned} chroma={on?.chroma ?? null} colors={on?.colors ?? "primary"} onPick={(chroma, colors) => on && pick({ champion: on.champion, chroma, colors })} />
       <div class="champ-list" role="radiogroup" aria-label="Champions">
@@ -134,7 +135,8 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
               <span class="champ-tile">
                 <ChampionStill id={id} chroma={here ? (on?.chroma ?? null) : null} colors={here ? (on?.colors ?? "primary") : "primary"} />
               </span>
-              <strong>{CHAMPION_VOICES[id].title}</strong>
+              {/* (One line, a long name in smaller letters: champion-wear.css.) */}
+              <strong style={`--letters:${CHAMPION_VOICES[id].title.length}`}>{CHAMPION_VOICES[id].title}</strong>
               {/* (True of every copy of his you have, as a stack's. Its place is always there, so every tile is the same height.) */}
               <span class="bcol-trade">{id !== DEFAULT_CHAMPION && owned.every((o) => o.champion !== id || o.noTrade) ? <NotTradeable /> : null}</span>
             </button>

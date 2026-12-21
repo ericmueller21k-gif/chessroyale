@@ -224,12 +224,15 @@ describe("the Handbook's numbers come from the settings", () => {
   });
 
   it("the random champion (Dec 21): its price, champions and colors with their odds, once one is on sale; nothing about it before", () => {
-    const words = (roll: readonly string[]) => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll } }).sections.find((s) => s.id === "crates")!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
+    const words = (roll: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
     expect(words([])).not.toContain("champion");
     const t = words(["ninja", "storm-wizard"]);
     expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You get one of 2 champions, each as likely: Ninja or Storm Wizard.");
     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
-    expect(t).toContain("If you already have that champion in that color, it rolls again. In Belgium, the Shop doesn't sell champions.");
+    expect(t).toContain("A champion and color you already have rolls again, so the odds move as you collect them. In Belgium, the Shop doesn't sell champions.");
+    // (Bought with coins, but never an item return: #1605's review.)
+    expect(words([], "refunds")).toContain("and get those coins back. Crate keys can't be returned.");
+    expect(words(["ninja"], "refunds")).toContain("and get those coins back. Crate keys and random champions can't be returned.");
   });
 
   it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {
@@ -283,7 +286,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain(`haven't spent for ${P.refundDays} days after you buy them, with no questions asked`);
     expect(t).toContain(`return up to ${P.itemReturns} items you bought with coins`);
     // (A crate key bought with coins is spent coins, never an item return: the review of #1218, S2.)
-    expect(t).toContain("and get those coins back. Crate keys can't be returned.");
+    expect(t).toMatch(/and get those coins back\. Crate keys (and random champions )?can't be returned\./);
     expect(t).toContain(`After a 3rd refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${P.hold.days} days`);
     expect(P.hold.after).toBe(3);
     expect(t).toContain(`Buy just says "${BUY_LINES.held}"`);

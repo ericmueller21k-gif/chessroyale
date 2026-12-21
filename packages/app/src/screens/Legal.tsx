@@ -186,7 +186,7 @@ export function Privacy() {
       />
       <Item
         title="Your locker and rewards"
-        what={<p>Your items, champions, coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.</p>}
+        what={<p>Your items,{SHOP.champions.roll.length ? " champions," : ""} coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
         kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
       />
@@ -525,7 +525,10 @@ export function Terms() {
 
       <h3>Virtual items</h3>
       <ul>
-        <li>Crates, coins, items, champions, God King effects and chat packs are cosmetic and never change how a match is played or scored.</li>
+        <li>
+          Crates, coins, items,{SHOP.champions.roll.length ? " champions," : ""} God King effects and chat packs are cosmetic and never change how a match is
+          played or scored.
+        </li>
         {/* (Friend trades, Dec 16: once trading is open to players (TRADES.enabled), items move between friends, and a deal made outside
             the game is the players' own. Until then, the line before it. docs/decisions/2026-12-16-friend-trades.md.) */}
         {TRADES.enabled ? (
