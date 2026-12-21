@@ -7,7 +7,7 @@
  * bounces, scratches and thumps his chest, leaps up shaking both fists, hurls a fist for the bolt, swipes and slams for a strike, pounds
  * the ground under the blows of his Last Stand and drops flat. A pose gives his hips, his hands and his feet, and his elbows and knees
  * follow (`joint`), so his arms stretch and his body squashes. The bolt leaves his raised fist. His fur is the cloth of a chroma, his mane
- * the trim; the `black` look darkens his fur only.
+ * the trim; the `black` look, his own secondary colors, darkens his fur only.
  */
 import { canvas, ellipse, toGrid, type Canvas } from "./paint.ts";
 import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
@@ -62,7 +62,7 @@ export const BABOON_PALETTE = {
   z: "#0d0e12", // ground shadow
 } as const;
 
-/** Black: his fur nearly black. Everything else stays. */
+/** His own secondary colors: his fur nearly black. Everything else stays. */
 export const BABOON_BLACK = { a: "#6a6676", b: "#464351", c: "#2e2b37", d: "#1d1b25" } as const;
 
 type Pt = readonly [number, number];
