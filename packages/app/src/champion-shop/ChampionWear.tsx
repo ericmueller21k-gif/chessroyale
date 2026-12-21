@@ -32,9 +32,9 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: 
       <div class="champ-colors-head">
         <span class="champ-colors-name">
           <strong>Colors</strong>
-          <span>{!champion || !ownsChampion(owned, champion, chroma) ? "" : chroma ? CHROMAS.find((c) => c.id === chroma)?.name : "Original"}</span>
+          <span>{!champion ? "" : chroma ? CHROMAS.find((c) => c.id === chroma)?.name : "Original"}</span>
         </span>
-        <button type="button" class="ff-button small" disabled={!champion || !ownsChampion(owned, champion, chroma)} onClick={() => tap(chroma, swapped(colors))}>
+        <button type="button" class="ff-button small" disabled={!champion} onClick={() => tap(chroma, swapped(colors))}>
           Swap colors
         </button>
       </div>
@@ -51,7 +51,7 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: 
               title={c?.name ?? "Original"}
               aria-checked={on}
               class={`champ-color${on ? " on" : ""}`}
-              disabled={!champion || !ownsChampion(owned, champion, c?.id ?? null)}
+              disabled={!champion || (!!c && !ownsChampion(owned, champion, c.id))}
               onClick={() => tap(c?.id ?? null, colors)}
             >
               <i class={c ? "" : "original"} style={c ? { background: c.hex2 ? `linear-gradient(135deg, ${c.hex} 30%, ${c.hex2} 70%)` : c.hex } : undefined} />

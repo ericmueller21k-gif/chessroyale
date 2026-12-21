@@ -46,6 +46,12 @@ test("a champion you bought is worn from the locker's Champions tab: his colors,
   /** His window's box on the page, however far it's scrolled. */
   const windowBox = () => page.locator(".locker-preview").evaluate((e) => ((r) => [r.x, r.y + scrollY, r.width, r.height].map(Math.round))(e.getBoundingClientRect()));
   const box = await windowBox();
+  // (His whole frame, every swing of his, inside it.)
+  const frame = await him.locator("canvas").evaluate((e) => ((r) => [r.x, r.y + scrollY, r.width, r.height])(e.getBoundingClientRect()));
+  expect(frame[0]).toBeGreaterThanOrEqual(box[0]!);
+  expect(frame[1]).toBeGreaterThanOrEqual(box[1]!);
+  expect(frame[0]! + frame[2]!).toBeLessThanOrEqual(box[0]! + box[2]!);
+  expect(frame[1]! + frame[3]!).toBeLessThanOrEqual(box[1]! + box[3]!);
 
   // The Ninja, in his original colors; then one he was bought in; one he wasn't stays greyed.
   await tiles.nth(2).click();

@@ -1,7 +1,10 @@
 /* Wearing a champion (ChampionWear.tsx). His frame is 108 x 104 of his pixels, his feet at 64, 99; --cw-s is the page's pixels for one. */
+/* (Two of the page's pixels for each of his, his feet where the pawn's are: his whole frame, so his widest swing, stays in the window.) */
 .locker-champion {
-  width: 144px;
-  height: 144px;
+  display: block;
+  width: 120px;
+  height: 120px;
+  margin: 72px auto 0;
 }
 .locker-champions,
 .champ-colors {

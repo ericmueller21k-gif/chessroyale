@@ -995,6 +995,10 @@
       ],
       "specs": ["e2e/friends.spec.ts", "e2e/profile.spec.ts"]
     },
+    "buying and wearing a champion": {
+      "paths": ["e2e/champion-shop.spec.ts", "packages/app/src/champion-shop/**", "packages/server/src/champions.ts"],
+      "specs": ["e2e/champion-shop.spec.ts", "e2e/shop.spec.ts"]
+    },
     "the shop, crates and icons": {
       "paths": [
         "packages/app/src/screens/Shop.tsx",
