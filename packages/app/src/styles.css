@@ -24611,9 +24611,9 @@ button.sq-tiny {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 32px;
-  padding: 0 0 0 8px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--fd-sub);
