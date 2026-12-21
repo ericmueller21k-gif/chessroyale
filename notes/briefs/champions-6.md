@@ -1,6 +1,6 @@
 # Brief: Champions, part 6: Reina (Dec 21)
 
-Fresh helper, after the Bunny (champions-5.md) has merged. Model claude-opus-5-6, effort high. New branch `claude/champion-reina` from main.
+Fresh helper, after the God Queen (champions-7.md) has merged. Model claude-opus-5-6, effort high. New branch `claude/champion-reina` from main.
 `notes/briefs/rules-common.md` holds. Read champions-1.md to -3.md (the recipe, the no-breakage rule, the 14 animations, the contract test,
 the proof), docs/areas/god-king.md ("Adding a champion"), LESSONS.md.
 
@@ -26,8 +26,8 @@ The director's design:
 4. **Chromas:** the jacket, skirt's dark squares, hair ribbons and wand's gem take the chroma; trims as the others'. Hair and skin stay.
 5. **Sounds**, synthesized as the others': bright chimes, a rising sparkle for the entrance, a clean ring on each hit, no voice samples.
 6. **Lines:** English, warm, bold and a little playful, proud of having been a pawn, every key and count as the God King's, within 25% of each
-   line's length. She/her wherever a text says "he". Find every such place ("The God King has fallen"-style lines) and add the pronoun to
-   the registry. docs/rules/writing.md. Run notes/tools/line-fit.mjs.
+   line's length. She/her wherever a text says "he". The God Queen's PR
+   put the pronoun in the registry: use it. docs/rules/writing.md. Run notes/tools/line-fit.mjs.
 
 **First, one quick sheet before any animation:** three versions of her standing pose (A as above; B and C your own takes on hair and outfit, same
 idea and wand), at board size and 4x, to `stills/champion-reina`; report it. Eric may pick; carry on with A meanwhile. Then the full mockup (GIFs,

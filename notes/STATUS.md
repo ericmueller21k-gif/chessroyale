@@ -1878,7 +1878,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 ## 22:47Z Dec 21 (the three entries below are stamped up to 40 min ahead of the real clock)
 - ERIC: two more champions: the Bunny (champions-5.md), Reina the anime heroine (champions-6.md; the name and "a pawn that promoted" are mine).
-  Slot 2 is now: Baboon -> dungeon-easier -> champion-reveal -> Goose -> Bunny -> Reina.
+  Slot 2 is now: Baboon -> dungeon-easier -> champion-reveal -> Goose -> Bunny -> God Queen (champions-7.md) -> Reina.
 - #1602 REVIEWED: 0 Blockers, 1 Should (on main already), 4 Nits; nothing holds the merge. Merge on green with 0 flaky (e2e running). Should 1 and
   Nits 1, 2, 4 go into dungeon-easier.md. Reviewer archived.
 - NEXT: start the Baboon (champions-3.md, claude-opus-5-6, high) once the Ninja helper's last measurement is in (two Opus at once).
