@@ -418,8 +418,10 @@
     align-items: baseline;
     line-height: 1;
   }
+  /* (Bigger type in the same line, so its label stays level with its neighbors': Dec 21.) */
   .cf-val.hud-score {
     font-size: 1.15em;
+    line-height: calc(1em / 1.15);
   }
   .cf-val.hud-cut {
     padding: 0 0.3em;
@@ -453,6 +455,15 @@
     flex: none;
     margin: 0 0 4px;
     padding-right: 44px;
+  }
+  /* (The five ⚡ between « and »: the column gives 44 px to the gear, so at their usual 7 px gap the first and last lay 1 to 5 px over the
+     arrows, and 16 px at a touch screen's 14 px. 4 px clears them everywhere; the tap boxes meet, 30 px wide and 40 tall. Dec 21.) */
+  .screen.game.crowd-50 .pu-row {
+    gap: 4px;
+  }
+  .screen.game.crowd-50 .pu-dot::after {
+    left: -2px;
+    right: -2px;
   }
   .arena > .screen.game:is(.crowd-50, .cf-vote):not(:has(> .boss-dock)) > :is(.under-board.side, .sq-votes) {
     grid-column: 2;

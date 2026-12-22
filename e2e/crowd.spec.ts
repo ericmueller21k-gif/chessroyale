@@ -402,7 +402,7 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
   for (const k of ["play", "watching", "reveal", "poll", "stageBreak"]) expect(seen.has(k)).toBe(true);
   await expect(page.locator(".team-result")).toBeVisible();
   // The headline (Dec 3, the first-hour review): out at a cut, "Out at move N" over your place; in at the end, your team's result. A gold
-  // Play again between your row and the table of everyone, the only one on the page (Home stays at the foot).
+  // Play again between your row and the table of everyone, the only one on the page (Home is under the rewards).
   const out = await page.evaluate(() => ((window as any).match.standings().find((s: any) => s.isYou)?.outAtMove ?? null) as number | null);
   await expect(page.getByTestId("es-title")).toHaveText(out === null ? /^(Victory!|Defeat|A draw)$/ : `Out at move ${out}`);
   if (out !== null) await expect(page.getByTestId("es-line")).toHaveText(/^\d+(st|nd|rd|th) of 100$/);
@@ -423,7 +423,7 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     // (A pawn is its svg, or for an undressed white pawn its <piece>: since Dec 11 an empty item layer isn't drawn, #1367.)
     const pod = await page.evaluate(() => {
       const r = (el: Element | null) => (el ? el.getBoundingClientRect() : null);
-      const steps = [...document.querySelectorAll(".pod-steps .pod-step")].map((s) => ({ cls: s.className, x: r(s)!.x, block: r(s.querySelector(".pod-block"))!.height, pawn: !!s.querySelector(".pod-pawn svg, .pod-pawn piece"), name: (s.querySelector(".pod-name") as HTMLElement).innerText, pts: (s.querySelector(".pod-pts") as HTMLElement).innerText, nameClip: s.querySelector(".pod-name")!.scrollWidth > s.querySelector(".pod-name")!.clientWidth + 1 }));
+      const steps = [...document.querySelectorAll(".pod-steps .pod-step")].map((s) => ({ cls: s.className, x: r(s)!.x, block: r(s.querySelector(".pod-block"))!.height, pawn: !!s.querySelector(".pod-pawn svg, .pod-pawn piece"), name: (s.querySelector(".pod-name") as HTMLElement).innerText, pts: (s.querySelector(".pod-pts") as HTMLElement).innerText, ptsClip: s.querySelector(".pod-pts")!.scrollWidth > s.querySelector(".pod-pts")!.clientWidth + 1 || s.querySelector(".pod-pts")!.getBoundingClientRect().height > 24, nameClip: s.querySelector(".pod-name")!.scrollWidth > s.querySelector(".pod-name")!.clientWidth + 1 }));
       const chart = r(document.querySelector(".pod-chart"))!;
       const you = r(document.querySelector(".pod-chart .pod-row.you"))!;
       const best = document.querySelector(".pod-best") as HTMLElement;
@@ -443,7 +443,8 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     expect(pod.steps[0]!.block, at).toBeGreaterThan(pod.steps[2]!.block);
     for (const s of pod.steps) {
       expect(s.pawn, `${at}: ${s.name}'s pawn`).toBe(true);
-      expect(s.pts, at).toMatch(/^\d+\.\d\d a move$/);
+      expect(s.pts, at).toMatch(/^lost \d+\.\d\d a move$/);
+      expect(s.ptsClip, `${at}: "${s.pts}" whole`).toBe(false);
     }
     expect(pod.bestText, at).toMatch(/Best player: /);
     expect(pod.bestH, `${at}: the best player's line is one line`).toBeLessThan(pod.bestLine * 1.6);

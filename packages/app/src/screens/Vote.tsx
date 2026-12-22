@@ -395,10 +395,9 @@ export function VoteScreen({
   const nextLabel = next ? next(vote.index + 1) : mid ? (restarted ? "A new game begins" : "The game goes on") : vote.index + 1 < vote.count ? (crowdVotes(vote, match)[vote.index + 1]?.title ?? "The game begins") : "The game begins";
   const nextIn = vote.nextAt ? Math.max(0, Math.ceil((vote.nextAt - now) / 1000)) : null;
   const hint = winner
-    ? joined.length && now < Math.max(walkedAt, vote.until) + CROWD_LINE_MS
-      ? youJoined
-        ? "No vote: you're with the crowd."
-        : "No vote? You're with the crowd."
+    ? // (Only to someone who didn't vote: Dec 21.)
+      youJoined && now < Math.max(walkedAt, vote.until) + CROWD_LINE_MS
+      ? "No vote: you're with the crowd."
       : `${nextLabel}${nextIn ? ` in ${nextIn}…` : "…"}`
     : !open
       ? "Counting the votes…"
