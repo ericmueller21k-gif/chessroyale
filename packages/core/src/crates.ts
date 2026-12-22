@@ -91,6 +91,35 @@ export const CARROT_COLORS: readonly { id: string; name: string; hex: string; we
  */
 export const CHRISTMAS_BOARD_COLORS: readonly { id: string; name: string; hex: string; weight: number }[] = [{ id: "holly", name: "Red & Green", hex: "#c8362f", weight: 100 }];
 
+/**
+ * A champion's chromas (Eric, Dec 21: "10 chromas to each champion ... same rarities as crate color scheme", then two more): the crates'
+ * nine colors, read from ITEM_COLORS so their names, hexes and odds never part, and three of the champions' own: Inferno, as rare as Pearl,
+ * Royal and Stained Glass. Red and Yellow, the likeliest, make room for the three evenly, so they total 100. One roll gives a chroma with both of its colorings (`ChampionColors`). How each colors a
+ * champion: the app's characters/champion-chromas.ts.
+ */
+export type ChromaId = "red" | "yellow" | "sage" | "opal" | "cobalt" | "midnight" | "emerald" | "oceanic" | "pearl" | "inferno" | "royal" | "stained-glass";
+export interface Chroma {
+  id: ChromaId;
+  name: string;
+  hex: string;
+  hex2?: string;
+  weight: number;
+}
+const CHAMPIONS_OWN: readonly Chroma[] = [
+  { id: "inferno", name: "Inferno", hex: "#241619", hex2: "#ff6a1a", weight: 0.5 },
+  { id: "royal", name: "Royal", hex: "#5a1f9e", hex2: "#f0b73c", weight: 2 },
+  { id: "stained-glass", name: "Stained Glass", hex: "#1f56c8", hex2: "#c9203f", weight: 1 },
+];
+const MAKE_ROOM: ReadonlySet<string> = new Set(["red", "yellow"]);
+const room = CHAMPIONS_OWN.reduce((t, c) => t + c.weight, 0) / MAKE_ROOM.size;
+export const CHROMAS: readonly Chroma[] = [
+  ...ITEM_COLORS.map((c) => ({ ...c, id: c.id as ChromaId, weight: MAKE_ROOM.has(c.id) ? c.weight - room : c.weight })),
+  ...CHAMPIONS_OWN,
+];
+/** Every look of a champion but the God King's comes in two colorings, and the player taps to swap them, whichever side they play (Eric, Dec 21). */
+export type ChampionColors = "primary" | "secondary";
+export const isChroma = (id: string | null | undefined): id is ChromaId => !!id && CHROMAS.some((c) => c.id === id);
+
 /** Items that roll their color from a list of their own, by its weights, instead of ITEM_COLORS: the Carrot sword, and Santa's Board's one. */
 const OWN_COLORS: Readonly<Record<string, readonly { id: string; name: string; hex: string; weight: number }[]>> = { "carrot-sword": CARROT_COLORS, "christmas-board": CHRISTMAS_BOARD_COLORS };
 /** An item's own color list (the Carrot sword's), or undefined: it rolls the usual colors. */

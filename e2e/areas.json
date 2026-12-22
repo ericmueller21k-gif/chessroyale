@@ -391,6 +391,7 @@
         "packages/app/src/godKing.ts",
         "packages/app/src/characters/god-king*.ts",
         "packages/app/src/characters/champion*.ts",
+        "packages/app/src/characters/stained-glass.ts",
         "packages/app/src/characters/storm-wizard.ts",
         "packages/app/src/characters/ninja*.ts",
         "packages/app/src/champion-on.ts",

@@ -271,3 +271,19 @@ export const CHAMPION_ASKED = (() => {
     return null;
   }
 })();
+/** `?chroma=<id>` (a test switch, Dec 21: champion-on.ts), read as `champion` is. */
+export const CHROMA_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("chroma");
+  } catch {
+    return null;
+  }
+})();
+/** `?colors=primary|secondary` (a test switch, Dec 21: champion-on.ts), read as `champion` is. */
+export const COLORS_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("colors");
+  } catch {
+    return null;
+  }
+})();
