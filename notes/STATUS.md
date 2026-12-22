@@ -1876,6 +1876,20 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:55Z Dec 22 (newest)
+Main 0452a8db (#1623 town chat merged). Its e2e waits behind e3116881's. Merge each below on ITS OWN green, 0 flaky:
+- #1625 fbb7309b dungeon save test (all shards green, only the result job left) · #1615 5eeb32e3 reveal (one shard left) · #1618 181cd673 banter · #1620 ba1e8e47 play-fixes layout (watch: fine) · #1624 03d244ff session read once (reviewed) · #1628 6b9aa392 dungeon save stamp (reviewed) · #1629 8d8e9d1b fair play lists (reviewed MERGE) · #1627 f37fc1bc silly tips (WATCH CLEARED it with the Baboon)
+- #1626 9b3333b3 small window: needs the layout watch's word too (he's on it now)
+- #1631 288f5217 Storm Wizard (session_01JuCWRrPGNaBz8VbGfop7Zi, full-e2e; carries #1619 base + #1621 Ninja + #1625): needs the watch's word on the wizard; its merge closes #1619 and #1621
+- #1630 play-fixes connection (session_01JuCWRt4td71r65jpUS34Yy): fixing 3 review findings, one more push -> patch body -> full run -> delta check + watch
+Champion train: Reina 15a522dd (sheets looked at by me, fine; watch asked) -> Goose merges her, sends sha -> Bunny -> Baboon -> God Queen. One full run for Reina+Goose, one for Bunny+Baboon.
+After #1615: main's sha to the shop helper (session_01JuCWRsXhA14seUVbetQzp8, #1605) -> reviewer session_01JuCWRvT9PiepLf1cgQqYuG + watch -> capsule (session_01JuCWRrpXu9XCDQUn3tNfoD).
+Fair play: claude/pool-look-share = OLDEST MATCH FIRST (director's call: 5 pooled all out by day 23, not 51); one push, waits for #1629, then PR full-e2e + fresh reviewer. claude/duel-slow-evidence 318bcb94: go with the settings as they are; one push coming (privacy wording), then PR (body notes/pr-body-duel-slow-evidence.md, public words say only what's kept and why) + fresh reviewer.
+claude/crowd-one-copy (session_01JuCWRu6mWsGpFG8njRvumv): send it #1630's last sha before its last push. claude/chub-bar (session_01JuCWRuTD5PdzfriSJSo8AU): light, watch before merge.
+Hunt checker session_01JuCWRtJyD1vT1Psvx8XjkS on item 1 (boss sprite loop), then notes/hunt/RESULT.md; then start the sprite-loop fix (+ hidden second boss figure + RecluseHearts.tsx:102).
+Layout batch for after #1626: findings 11-18, 24 (three columns should start at about 1320 px in a raid/party, 1280 alone; the narrower layout below), God King's Last Stand status line cut on phones and 900 x 700.
+Eric is owed: the God Queen's video; the hunt's short list. Asked, waiting: Squads tips after the card?, champion price, capsule at level 5, whether champions ever trade.
+
 ## 02:20Z Dec 22 (container restarted 02:16Z; scratchpad survived)
 - **NEXT TO START:** brief crowd-one-copy.md (hunt item 2, confirmed: server work to a quarter), once play-fixes-connection has its last sha; full lane + reviewer.
 - **PRs open:** #1625 dungeon save test's fix (fbb7309b, light: merge first; then merge main into #1619 and rerun it); #1623 town chat (1b26af57); #1618 (181cd673, cleared); #1615 (5eeb32e3); #1620 (ba1e8e47, watch looks once more); #1626 small-window (91fbcb2d; new sha coming: boss's name into "Move 1" at 900 x 600); #1627 silly-tips (f37fc1bc; carries the base; stills looked at, good; watch next); #1624 session read once (reviewer: MERGE; two small fixes coming in one push); #1628 dungeon save stamp (d8a593c5, full-e2e; reviewer session_01JuCWRsqxzVy4uryMHbCEss); #1621 (new sha coming: bolt test + nunchucks 6 px off the window at 900 x 700); #1605 shop waits for #1615.
