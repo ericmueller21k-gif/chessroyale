@@ -56,6 +56,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   lists under the left, each named for its minion; stacked on a phone, each minion's bar a column at its board's left. Left out on a phone: the move list (the arrows
   step through the moves). Board sides: 248 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 440 (768 x 1024), 344 (900 x 700), 416
   (1366 x 768), 352 (1536 x 730), 688 (1920 x 1080), 704 (2000 x 1114).
+- **Speech bubbles.** A minion's keeps one place and covers no words: over its head inside its column on a computer (`--tb-head`), beside its
+  head over its board on a phone; the God King's stays left of your pawn on a computer (`--tb-say`).
 - **Words** players read: `two-boards-lines.ts`.
 - **Not on the server.** No game is recorded, so no XP or coins: the result page says so (the caller decides what a win gives).
 - **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match.
@@ -79,7 +81,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   leave and Try again).
 - `packages/app/test/maia-gate.test.ts`, "a two-board match's one Maia": a memory failure's second try on one fresh worker for both
   boards, the worker closing once no board uses it, and a drop closing it for every board.
-- `e2e/two-boards.spec.ts`: a match won (a move by taps, the pick and its cancel, a won board waiting), a lost board with Play again, a
+- `e2e/two-boards.spec.ts`: a match won (a move by taps, the pick and its cancel, a won board waiting and nothing moving), the admins'
+  trophy, a lost board with Play again, a
   computer's side menu leaving after its confirm, the layout, the clock running out, nothing scrolling; and in the maze: a hidden tab, a
   reload mid-match, after one board is won and on the result, and **your pawn and the God King against a real minion's fight at every key
   size**. Its paths are in `e2e/areas.json`.
