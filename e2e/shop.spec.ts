@@ -2819,3 +2819,11 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   expect(strip.slice(spin, spin + 6).some(([x]) => x < -40), "the spin at full speed").toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("a Welcome Crate's page in light (Dec 22): \"Possible rides\" is pale on the crate's dark card", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("brc.theme", "light"));
+  await page.goto("/shop?crates&nolanding");
+  await page.getByText(/Welcome Crate 1/).first().click();
+  const color = await page.getByRole("heading", { name: "Possible rides" }).evaluate((el) => getComputedStyle(el).color.match(/\d+/g)!.slice(0, 3).map(Number));
+  expect(Math.min(...color)).toBeGreaterThan(180);
+});

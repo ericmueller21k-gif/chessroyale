@@ -9279,7 +9279,8 @@ body:has(.gk-command) > .dk-plus {
 .crates-tab .ff-title {
   color: #cdbdff;
 }
-:root[data-theme="light"] .crates-bg-purple .ff-title {
+/* (Not on a crate's own page: its heading is on the dark card, Dec 22.) */
+:root[data-theme="light"] .crates-bg-purple:not(.crate-room) .ff-title {
   color: #4a2fb0;
 }
 .crates-bg-blue .ff-title {
