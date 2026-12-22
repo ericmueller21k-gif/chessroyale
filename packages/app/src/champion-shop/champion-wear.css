@@ -27,6 +27,16 @@
   white-space: nowrap;
   text-align: center;
 }
+/* (Wider than a phone, the line stays one row: 12 px letters where 13 px ones would wrap.) */
+.locker-champions {
+  container-type: inline-size;
+}
+@container (min-width: 500px) {
+  .locker-champions > p {
+    font-size: min(13px, calc(100cqi / 44.2));
+    white-space: nowrap;
+  }
+}
 .locker-champions .link-button:disabled {
   color: inherit;
   opacity: 0.6;

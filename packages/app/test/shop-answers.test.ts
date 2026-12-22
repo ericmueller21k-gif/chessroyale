@@ -13,18 +13,22 @@ const AFTER_BUY = { ...SHOP, coins: 500, champions: { owned: [NINJA, BOUGHT], on
 
 const me = (id: string, shop: object) => ({ user: { id, name: "P", icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [], shop });
 
-async function open() {
+/** `loading`: the account's answer held until `arrive()`, so the page is still loading. */
+async function open(loading = false) {
+  let arrive = () => {};
+  const here = loading ? new Promise<void>((r) => (arrive = r)) : null;
   const asked: { path: string; body: { item?: string } | null; answer: (shop: object | "fail") => Promise<void> }[] = [];
   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
-    if (path.startsWith("/api/me")) return Response.json(me("u", SHOP));
+    if (path.startsWith("/api/me")) return (await here, Response.json(me("u", SHOP)));
     if (path.startsWith("/api/auth/logout")) return Response.json(me("next", { ...SHOP, coins: 7, board: null }));
     return new Promise<Response>((r) => asked.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null, answer: (a) => (r(a === "fail" ? Response.json({ message: "no" }, { status: 400 }) : Response.json(a)), tick()) }));
   });
   vi.resetModules();
   const account = await import("../src/account.ts");
-  await account.loadAccount();
+  const loaded = account.loadAccount();
+  if (!loading) await loaded;
   /** The oldest unanswered request to `path`. */
   const to = async (path: string) => {
     await tick();
@@ -32,7 +36,7 @@ async function open() {
     expect(i, path).toBeGreaterThanOrEqual(0);
     return asked.splice(i, 1)[0]!;
   };
-  return { account, to, asked, tick, shop: () => account.account().profile!.shop! };
+  return { account, to, asked, tick, loaded, arrive: () => arrive(), shop: () => account.account().profile!.shop! };
 }
 beforeEach(() => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
@@ -194,4 +198,23 @@ it("a pick waiting as you sign out never goes to the next account, and one the n
   await (await o.to("/api/shop/champion-on")).answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
   await Promise.all([...picks, ...next]);
   expect([o.account.boardOn(), o.account.championWorn(), o.shop().coins]).toEqual(["board-walnut", ON, 7]);
+});
+
+it("a board picked while the account loads is that account's: saved once it's there, and let go when it signs out", async () => {
+  const o = await open(true);
+  const first = o.account.putOnBoard("board-oak");
+  await o.tick();
+  expect(o.asked).toEqual([]);
+  o.arrive();
+  await o.loaded;
+  const slow = await o.to("/api/shop/equip");
+  expect([slow.body, o.account.boardOn()]).toEqual([{ item: "board-oak" }, "board-oak"]);
+  // (A newer pick waits behind it as you sign out: neither reaches the next account.)
+  const second = o.account.putOnBoard("board-snow");
+  await o.account.signOut();
+  await slow.answer({ ...SHOP, board: "board-oak" });
+  await Promise.all([first, second]);
+  await o.tick();
+  expect(o.asked).toEqual([]);
+  expect([o.account.boardOn(), o.shop().coins]).toEqual([null, 7]);
 });

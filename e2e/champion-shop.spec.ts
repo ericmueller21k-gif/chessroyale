@@ -106,9 +106,10 @@ test("the locker's Champions tab at every key size, with the God King alone and 
         page.evaluate(() => {
           const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
           const [win, him, link, tile] = [".locker-preview", ".locker-champion canvas", ".locker-champions .link-button", "[data-champion-pick]"].map(box) as [DOMRect, DOMRect, DOMRect, DOMRect];
-          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8 && Math.abs(parseFloat(getComputedStyle(n).fontSize) - parseFloat(getComputedStyle(document.querySelector(".champ-list strong")!).fontSize)) < 0.05) };
+          const line = document.querySelector<HTMLElement>(".locker-champions > p")!;
+          return { line: line.scrollWidth <= line.clientWidth && (line.clientWidth < 500 || (line.offsetHeight < 20 && parseFloat(getComputedStyle(line).fontSize) >= 12)), whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8 && Math.abs(parseFloat(getComputedStyle(n).fontSize) - parseFloat(getComputedStyle(document.querySelector(".champ-list strong")!).fontSize)) < 0.05) };
         });
-      await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ whole: true, link: true, tile: true, inColumn: true, names: true });
+      await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ line: true, whole: true, link: true, tile: true, inColumn: true, names: true });
       await shot(page, `${state}-${size.width}x${size.height}`);
     }
   };
