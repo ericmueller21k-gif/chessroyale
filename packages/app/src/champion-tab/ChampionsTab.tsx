@@ -7,7 +7,7 @@
  * drawn, so nothing pops in after. Its figures and their one loop: figures.ts; what each move is: moves.ts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CHAMPION_LINES, SHOP, championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+import { CHAMPION_LINES, championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
 import { theTitle } from "../champion-on.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
@@ -23,7 +23,7 @@ import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
 import { ON_SHOW } from "./odds.ts";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
-import { capsuleShown, championWorn, championsOwned } from "../account.ts";
+import { capsuleShown, championWorn, championsOwned, priceNow } from "../account.ts";
 import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
 import { ChampionBuyPop } from "../champion-shop/ChampionBuy.tsx";
 import { ChampionGot } from "../champion-shop/ChampionGot.tsx";
@@ -132,9 +132,9 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       <section class="ct-buy" aria-label="One random champion">
         <h2>One random champion</h2>
         <p>in a random color</p>
-        <button type="button" class="shop-price" disabled={!!why} aria-label={`${SHOP.champions.price} coins${why ? `. ${why}` : ""}`} onClick={() => show("buy")}>
+        <button type="button" class="shop-price" disabled={!!why} aria-label={`${priceNow("champion")} coins${why ? `. ${why}` : ""}`} onClick={() => show("buy")}>
           <Coin />
-          <b>{SHOP.champions.price}</b>
+          <b>{priceNow("champion")}</b>
         </button>
         <span class="ct-soon">{why ?? "\u00a0"}</span>
         <button type="button" class="ct-odds-open" onClick={() => show("odds")}>

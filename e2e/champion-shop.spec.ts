@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { CHAMPION_LINES, CHROMAS, SHOP, WELCOME_OPEN_XP, championOdds, type ChampionCopy } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, WELCOME_OPEN_XP, championOdds, championPrice, keyPrice, priceMoved, type ChampionCopy } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.ts";
 import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
 import { renderFrame } from "../packages/app/src/characters/sprite.ts";
@@ -149,7 +149,7 @@ test("the champions on sale, as a player buys them: the odds, a connection lost 
   await expect(opening).toHaveCount(0);
   // (The app names no champions of its own: the server's list is what sells.)
   expect(sent.length).toBeGreaterThan(0);
-  for (const body of sent) expect(Object.keys(body)).toEqual(["request"]);
+  for (const body of sent) expect(body).toEqual({ request: expect.any(String), price });
   await expect.poll(() => champions(page)).toMatchObject({ coins: price * 2, champions: { owned: bought, on: { ...bought[1], colors: "primary" } } });
 
   // In the locker, worn, and the way back to the Shop's champions is open.
@@ -350,6 +350,104 @@ test("a champion newer than the open page: the window says to reload, and no tap
   await openTab();
   await button.click();
   await expect(buyIt).toBeEnabled();
+});
+
+test("a price that changed while the page was open (Dec 22): nothing is charged, the window says so and shows the price now, as does the button behind it, and Buy buys at that one; a Crate Key too", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await asSignedIn(page, "champprice");
+  /** Answers the next buy as a server whose price is `now`; the ones after go to the real one, which has its own. */
+  const changed = async (path: string, now: number) => {
+    const sent: number[] = [];
+    let first = true;
+    await page.unroute(path);
+    await page.route(path, async (r) => {
+      sent.push((r.request().postDataJSON() as { price: number }).price);
+      if (!first) return r.continue();
+      first = false;
+      return r.fulfill({ status: 409, json: { message: priceMoved(now), price: now } });
+    });
+    return sent;
+  };
+  const price = championPrice();
+  const now = price + 1300;
+  await setCoins(page, now + 5);
+  await page.goto("/shop?championRoll=ninja");
+  await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  const button = page.locator(".ct-buy .shop-price");
+  const pop = page.getByRole("dialog", { name: "Random Champion" });
+  const buyIt = pop.getByRole("button", { name: "Buy", exact: true });
+  const [say, rows] = [pop.locator(".shop-pop-say"), pop.locator(".shop-pop-rows dd")];
+  const n = (x: number) => x.toLocaleString("en-US");
+  await expect(button).toHaveAttribute("aria-label", `${price} coins`);
+  const sent = await changed("**/api/shop/champion", now);
+  await button.click();
+  await expect(rows).toHaveText([n(now + 5), n(price), n(now + 5 - price)]);
+  const box = await pop.boundingBox();
+  await buyIt.click();
+  await expect(say).toHaveText(`The price is ${n(now)} coins now. You weren't charged.`);
+  await expect(rows).toHaveText([n(now + 5), n(now), "5"]);
+  await expect(button).toHaveText(String(now));
+  await expect(buyIt).toBeEnabled();
+  expect(await pop.boundingBox()).toEqual(box);
+  await shot(page, "price-changed");
+  // The new price is sent. (The real server's is still the first one, so it refuses that too, takes nothing, and the window follows it.)
+  await buyIt.click();
+  await expect(say).toHaveText(priceMoved(price));
+  await expect(rows).toHaveText([n(now + 5), n(price), n(now + 5 - price)]);
+  expect(await champions(page)).toMatchObject({ coins: now + 5, champions: { owned: [] } });
+  await buyIt.click();
+  await expect(page.getByTestId("champion-open")).toHaveClass(/ready/, { timeout: 20_000 });
+  expect(sent).toEqual([price, now, price]);
+  expect(await champions(page)).toMatchObject({ coins: now + 5 - price, champions: { owned: [{ champion: "ninja" }] } });
+
+  // Short of the new price: the line still says it changed, and Buy is greyed.
+  await setCoins(page, price + 40);
+  await page.reload();
+  await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  await changed("**/api/shop/champion", now);
+  await button.click();
+  await buyIt.click();
+  await expect(say).toHaveText(priceMoved(now));
+  await expect(rows).toHaveText([n(price + 40), n(now), "–"]);
+  await expect(buyIt).toBeDisabled();
+  expect(await pop.boundingBox()).toEqual(box);
+  await pop.getByRole("button", { name: "Cancel" }).click();
+  await button.click();
+  await expect(say).toHaveText(`You need ${n(now - price - 40)} more coins.`);
+  await pop.getByRole("button", { name: "Cancel" }).click();
+
+  // The Crate Key's window, as the crates' and the bundle's.
+  const key = keyPrice();
+  await setCoins(page, key + 45);
+  await page.reload();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  const card = page.locator('.shop-card[data-offer="key"] .shop-price');
+  const keyPop = page.getByRole("dialog", { name: "Crate Key" });
+  const keyBuy = keyPop.getByRole("button", { name: "Buy", exact: true });
+  const keySent = await changed("**/api/shop/key", key + 20);
+  await card.click();
+  const keyBox = await keyPop.boundingBox();
+  await keyBuy.click();
+  await expect(keyPop.locator(".shop-pop-say")).toHaveText(priceMoved(key + 20));
+  await expect(keyPop.locator(".shop-pop-rows dd")).toHaveText([`${key + 45}`, `${key + 20}`, "25"]);
+  await expect(card).toHaveAttribute("aria-label", `${key + 20} coins`);
+  expect(await keyPop.boundingBox()).toEqual(keyBox);
+  await shot(page, "key-price-changed");
+  await keyBuy.click();
+  await expect(keyPop.locator(".shop-pop-say")).toHaveText(priceMoved(key));
+  await keyBuy.click();
+  await expect(keyPop).toContainText("Added to your keys.You have 1 crate key now.");
+  expect(keySent).toEqual([key, key + 20, key]);
+  await expect(page.locator(".shop-coins-buy")).toHaveAttribute("aria-label", "45 coins. Get coins");
+  // (Short of a higher price: greyed, and the line stays the one that says why.)
+  await setCoins(page, key + 5);
+  await page.reload();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await changed("**/api/shop/key", key + 20);
+  await card.click();
+  await keyBuy.click();
+  await expect(keyPop.locator(".shop-pop-say")).toHaveText(priceMoved(key + 20));
+  await expect(keyBuy).toBeDisabled();
 });
 
 test("the opening's files: missing, Buy says so and nothing is paid; late, Buy waits greyed and one buy goes out once they're here; one that fails as it draws still says which champion you got", async ({ page }) => {
