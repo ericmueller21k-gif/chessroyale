@@ -104,6 +104,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 15:52Z by the clock
+- **#1667 MERGED = main f9f2531d3c2680869ebb9242969fcd2ce6683cbe** (1,703/0/0): the "didn't load" notice and the stalled-stage test fix. Deploy and full run watched; its helper archived.
+- **New helper: layout fixes 6**, session_01JuCWRufBukg671Een3f3Xo, claude/layout-fixes-6 (findings 61, 62, 49, 50, 26 + the Cyclone test's stall).
+- #1668: its `unit` job wants DockWords.tsx in e2e/areas.json; its helper pushes that with its answers and the watch's findings, once. It holds the PR's events.
+- Next in the queue: finding 24 (three columns from 1100 px: own PR, Eric's OK with pictures) once #1668 is in; 27, 28, 29 with it or after; Chess Town's back gesture under a table's "Forfeit?" after #1653.
+
 ## 2026-12-22 15:42Z by the clock
 - **Main 73014e090: 1,699/0/0, green.** So #1655 and #1653 can merge the moment Eric says yes.
 - **#1668 = layout-battle** cae86daff4c7b4a8b88fdae5a64ac1c21b5cefb8 (35 files; merges clean with every open PR; champion-words will conflict in docs/areas/god-king.md only). CI and the layout watch running; its helper answers two questions about short bubbles breaking in two rows (tablet across, 360).
