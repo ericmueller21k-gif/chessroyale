@@ -1908,7 +1908,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   the crowd panel covers part of the champion's words.
 - **#1619 (base + odds)**: tests green but for dungeon-save:238 (fixed on main). It never had the odds' independent review: reviewer
   session_01JuCWRuGPDWHMYATW3gJkDu (briefs/review-champions-base.md). On MERGE: merge #1619; its findings also hold #1631 and #1635.
-- **#1636 chub-bar CLEARED** by the layout watch at 83e251e9; red on its own new test (0.05 px, hopper.spec.ts:503): its helper fixes and pushes once, then merge on green. Later, small: six boss names cut at 320 px in a raid
+- **#1636 chub-bar** now a510f6347d407902fb3147e1e521da068750ff55 (cleared at 83e251e9; the fix since is half a pixel, read: good). Merge on green, after #1626. Later, small: six boss names cut at 320 px in a raid
   with "Strikes after this move" (Wrangler, Chandy, Don Dough, Smudgy, Moo & Moon, Boingo): smaller text there.
 - **Hunt done**: notes/hunt/RESULT.md, 19 fixes. Its six chats archived. Plan: items 2+7 = boss-sprite-sleep (working); 4+5 = claude/covered-rooms
   (session_01JuCWRtjz6x1fNq3xLLw3PQ, briefs/covered-rooms.md); 1 = crowd-one-copy (its Squads half, `socketsOf`, still to do); 3 = #1629. After #1629 and #1632: one PR
@@ -1952,7 +1952,7 @@ Eric is owed: the God Queen's video; the hunt's short list. Asked, waiting: Squa
 - Archived: Santa's helper, #1624's reviewer.
 
 ## 02:15Z Dec 22 (REAL clock from here on)
-- **MERGED:** #1622 (main's broken test, 2909cd8a), #1610 (Santa's run token, e3116881). Main's run on e3116881 is the one to read.
+- **MERGED:** #1622 (main's broken test, 2909cd8a), #1610 (Santa's run token, e3116881). Main's run on e3116881: GREEN, 1,594 passed, 0 flaky. Next to read: 5eab940e.
 - **#1619** (champions' base, c0df1df8): 1586 passed, 0 failed, **1 flaky** = dungeon-save.spec.ts `step()` (taps before the maze is drawn; same cause as main's 0af32cb7). Mine: `claude/dungeon-save-step` (that spec only, `tapTile`), worktree wt-refunds. Merge that first, then merge main into #1619's branch and run it again. (#1621 carries the base too.)
 - **New PRs:** #1623 town chat's answer (targeted, 1b26af57), #1624 session read once (full-e2e, 400c072c; reviewer session_01JuCWRvCGSV6iVCLS6pwEaQ; sheets looked at, good; step 3 not built, my call).
 - **#1620** at ba1e8e47 (queue page 23 px fixed, "choosing", 1 v 1 words), full run on; layout watch asked for one more word on queue page + status box. After it and main: tell play-fixes-connection to merge main and push.
