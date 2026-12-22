@@ -319,11 +319,13 @@ export function VoiceBubble({
   }, [voice]);
   // (`mine`: of several speakers sharing the voice, only the lines this box's speaker says: a Battle Tower floor's bosses, TowerBar.)
   if (!line || hidden || (mine && !mine(line.key))) return null;
+  // (His line as he attacks the king below the board's top three rows: a box over the board stands at its top for it, two-boards.css.)
+  const box = line.key.includes(":kingAttack:low:") ? `${cls} attack-low` : cls;
   // (A paced line in a boss bar (`balanced`: two rows, too few for a whole line of two sentences): a sentence at a time, each its
   // own page, typed in turn (pacedPage). Elsewhere the whole line, its sentences typed in turn.)
   const page = line.paced && balanced ? pacedPage(line.paced, now - line.at) : null;
-  if (page) return <SpeechBox key={`${line.key}:${page.i}`} class={cls} text={page.text} at={line.at + page.at} until={line.until} now={now} fits={1} balanced typed={page.typed} />;
-  return <SpeechBox key={line.key} class={cls} text={line.text} at={line.at} until={line.until} now={now} fits={1} balanced={balanced} typed={line.paced && pacedTyped(line.paced, now - line.at)} speaker={speaker} lineKey={line.key} sub={line.sub} short={line.short} longest={longest} />;
+  if (page) return <SpeechBox key={`${line.key}:${page.i}`} class={box} text={page.text} at={line.at + page.at} until={line.until} now={now} fits={1} balanced typed={page.typed} />;
+  return <SpeechBox key={line.key} class={box} text={line.text} at={line.at} until={line.until} now={now} fits={1} balanced={balanced} typed={line.paced && pacedTyped(line.paced, now - line.at)} speaker={speaker} lineKey={line.key} sub={line.sub} short={line.short} longest={longest} />;
 }
 
 /**

@@ -405,8 +405,10 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   const plunge = stand && played && stand.after !== undefined && ts >= LAST_STAND.badgeAt && ts < LAST_STAND.slideAt ? (crowdSide === "w" ? stand.after : 1 - stand.after) : null;
   // (In the words of the board the crowd sees: a boss reply only the hidden rook could make isn't named.)
   const verdict = useMemo(() => (stand ? capitalised(blunderWords(seenFen(fen), stand)) : ""), [mine]);
-  // (On the narrowest phones, "Your chances 52% → 9%" is shortened to "Chances 52% → 9%" to fit the dock.)
-  const shortVerdict = verdict.replace(/^Your chances/, "Chances");
+  // (Shorter where the dock's line has little room, step by step: "Chances 52% → 9%", "Chances 52→9%", "Odds 52→9%"; styles.css, .stand-line.)
+  const narrowVerdict = verdict.replace(/^Your chances/, "Chances");
+  const shortVerdict = narrowVerdict.replace("% → ", "→").replace("Throws the game away", "Loses the game");
+  const tinyVerdict = shortVerdict.replace("Chances", "Odds").replace("your", "a");
   const voters = picks.filter((p) => p.move).length;
   const rows = useMemo(() => {
     const byMove = new Map<string, { move: string; votes: number; you: boolean }>();
@@ -480,17 +482,19 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
               warning ? (
                 // The warning: the blunder, and what it loses, in plain words (no numbers but the chances).
                 <>
-                  <span class="dock-line">
-                    <strong class="bad blunder-mark">?? Blunder: {seenSan(fen, stand.move)}</strong>
+                  <span class="dock-line stand-line">
+                    <strong class="bad blunder-mark"><span class="blunder-q">?? </span><span class="blunder-name">Blunder: </span>{seenSan(fen, stand.move)}</strong>
                   </span>
-                  <span class="dock-line blunder-words">
+                  <span class="dock-line stand-line blunder-words">
                     <span class="wide-only">{verdict}</span>
-                    <span class="narrow-only">{shortVerdict}</span>
+                    <span class="narrow-only">{narrowVerdict}</span>
+                    <span class="stand-short">{shortVerdict}</span>
+                    <span class="stand-tiny">{tinyVerdict}</span>
                   </span>
                 </>
               ) : (
                 <>
-                  <span class="dock-line">
+                  <span class="dock-line stand-line">
                     <strong class="gold">
                       <Glyph id="crown" />{" "}
                       {blow ? (
@@ -503,14 +507,14 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                       )}
                     </strong>
                   </span>
-                  <span class="dock-line muted">
+                  <span class={`dock-line stand-line muted${blow ? " stand-back" : ""}`}>
                     {blow
-                      ? `${seenSan(fen, stand.move)} is taken back`
+                      ? <>{seenSan(fen, stand.move)} <span class="stand-full">is taken back</span><span class="stand-short">undone</span></>
                       : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
                         ? <><span class="dock-roomy">{championWords().He} leaves you </span><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}</>
                         : alone
                           ? "Pick again"
-                          : "The crowd picks again"}
+                          : <><span class="stand-full">The crowd picks again</span><span class="stand-short">Pick again</span></>}
                   </span>
                 </>
               )

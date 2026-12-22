@@ -1000,17 +1000,19 @@ function fitCommandMenu(m: HTMLElement | null) {
   const him = cv ? drawnBox(cv) : null;
   let left = Math.max(sr.left, cut.left, 0) + MENU_MARGIN;
   const right = Math.min(sr.right, cut.right, document.documentElement.clientWidth) - MENU_MARGIN;
-  // (Beside the board, never over it. Under it, a tablet upright's two boards, his menu opens over its foot as on a phone.)
-  if (board && u.left >= board.right - 1 && u.top < board.bottom) left = Math.max(left, board.right + 4);
+  // (Beside the board, never over it. Under a match's two boards his menu opens over them, as it does on a phone.)
+  const two = screen.classList.contains("tb-screen");
+  if (board && !two && u.left >= board.right - 1) left = Math.max(left, board.right + 4);
   const foot = (him?.top ?? u.top) - 4;
   const mid = him ? (him.left + him.right) / 2 : u.left + u.width / 2;
   // (Measured without its pop-in, which squashes it for 120 ms.)
   m.style.animation = "none";
   // (Twice as big only where he stands beside the board (a computer, a tablet held across). Under the board (a phone, a tablet upright)
   // his menu opens over the board, and twice as big would cover half of it: the old size there. The director's call, Dec 8.)
-  // (A two-board match on a computer: he stands under the boards, so the old size there too.)
-  const beside = matchMedia("(min-width: 900px) and (min-height: 600px)").matches && !(board && u.bottom > board.bottom + u.height / 2);
-  for (const k of beside ? MENU_SCALES : ([1] as const)) {
+  // (A two-board match on a computer: he stands under the boards, his menu the size a fight of one board has it in the same window, where
+  // a window under 1100 px has less room beside its board.)
+  const big = matchMedia("(min-width: 900px) and (min-height: 600px)").matches && (two || !(board && u.bottom > board.bottom + u.height / 2));
+  for (const k of big ? MENU_SCALES.filter((k) => !two || innerWidth >= 1100 || k <= 1.25) : ([1] as const)) {
     m.style.setProperty("--gkm", String(k));
     m.style.transform = "none";
     const r = m.getBoundingClientRect();
