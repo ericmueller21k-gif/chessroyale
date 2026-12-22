@@ -222,7 +222,7 @@ export const shellGrid = (kind: EggKind): Grid => {
 };
 
 /** The basket: a rim, woven sides narrowing down, the accent's scalloped cloth over its edge and a ribbon round it. */
-const BASKET: Grid = (() => {
+const BASKET: Grid = lazyTable(() => {
   const cv = canvas(19, 12);
   for (let y = 0; y < 12; y++) {
     const half = y < 2 ? 9.5 : 9 - (y - 2) * 0.24;
@@ -237,8 +237,8 @@ const BASKET: Grid = (() => {
     }
   }
   return toGrid(cv);
-})();
-const HANDLE: Grid = (() => {
+});
+const HANDLE: Grid = lazyTable(() => {
   const cv = canvas(19, 15);
   for (let y = 0; y < 15; y++)
     for (let x = 0; x < 19; x++) {
@@ -246,7 +246,7 @@ const HANDLE: Grid = (() => {
       if (d <= 1.02 && d > 0.8) cv[y]![x] = (x + y) % 3 ? (x < 9 ? "l" : "L") : "m";
     }
   return toGrid(cv);
-})();
+});
 /** Where the eggs lie in it, back to front, from its rim's middle. */
 const HEAP: readonly (readonly [x: number, y: number, deg: number, kind: EggKind])[] = [[0, -5, 8, 3], [-5.5, -2, -24, 0], [5.5, -2, 22, 2], [0, -1, -6, 1]];
 
