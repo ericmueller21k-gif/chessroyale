@@ -35428,6 +35428,12 @@ body:has(.lp) {
     }
   }
 }
+/* (Under 1024 px the wordmark fits its narrower column, its TM and a page scrollbar's width included, Dec 22.) */
+@media (min-width: 900px) and (max-width: 1023.98px) {
+  .lp-logo .fd-logo {
+    font-size: 66px;
+  }
+}
 /*
  * Streamer mode's join code (JoinCode.tsx, Dec 3): the code and its dots in one cell, the unseen one keeping the width,
  * so a tap that shows or hides it moves nothing. A plain button otherwise: the text keeps its place's own look.
