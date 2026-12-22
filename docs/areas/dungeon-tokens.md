@@ -28,7 +28,7 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 - `result: FightResult | null`: the match's result handed back in, `{ won, n, minion }`, with a new `n` for each result and who the
   fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs an extra life and puts
   you back where the move started, token returned; a loss with none left starts the run over. Solo resting (`PAUSE_SOLO`): the fight is called
-  off (App.tsx `onFight`): the same move back, no life lost, the resting line said; a kept fight stays kept.
+  off (App.tsx `onFight`): the same move back, no life lost, the resting line said; a kept fight stays kept. Known limit: that kept fight, resumed after the pause, pays but doesn't beat its minion.
 - `onLeave()`: the Back button. `over`: a ref the maze keeps true while the run is finished (its end card up). `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
 
 **The frame** (Eric, Dec 22): on a computer (the town's own test, `COMPUTER`) the maze sits in Chess Town's frame (`WorldFrame` in `town/TownPage.tsx`, one frame for both, so the

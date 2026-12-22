@@ -617,11 +617,48 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
       const kept = await page.evaluate(() => [localStorage.getItem("brc.pairKept"), localStorage.getItem("brc.soloKept")]);
       const { stats } = await page.evaluate(async () => (await fetch("/api/me")).json());
       await page.context().close();
-      return { says, sent, lives, beaten: beaten.filter((b: string) => b !== "tinsel"), kept, stats };
+      return { says: says.replace(minion === "cocoa" ? "Cocoa and Nutmeg win" : /the [A-Z][^.,]*? wins/, "They win"), sent, lives, beaten: beaten.filter((b: string) => b !== "tinsel"), kept, stats };
     };
     const one = await left("tinsel");
+    expect(one.says).toContain("You'll go back to the maze, and They win this fight. It counts as a loss.");
     expect(one).toMatchObject({ sent: [], kept: [null, null], stats: { all: { matches: 0 } } });
     expect(await left("cocoa")).toEqual(one);
+  });
+
+  test("the question to leave follows the match: Leave before the first move; once play has begun Resign, asked fresh or already open, and one loss", async ({ browser }) => {
+    test.setTimeout(5 * 60_000);
+    const desktop = test.info().project.name === "desktop";
+    // The gear's row, and on a computer the side menu's page.
+    for (const from of desktop ? (["gear", "side"] as const) : (["gear"] as const))
+      for (const open of [false, true]) {
+        const at = `${from}, ${open ? "open since the entrance" : "asked once play has begun"}`;
+        const page = await (await browser.newContext()).newPage();
+        const sent: any[] = [];
+        page.on("request", (r) => void (r.url().endsWith("/api/results") && sent.push(r.postDataJSON())));
+        await asAdmin(page);
+        await mazeAt(page, "cocoa");
+        await page.reload();
+        const ask = page.getByRole("alertdialog");
+        const asks = async () => {
+          if (from === "side") return page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+          await page.getByRole("button", { name: "Match options" }).click();
+          await page.getByRole("dialog", { name: "Match options" }).locator(".mm-exit").click();
+        };
+        await page.waitForFunction(() => (window as any).twoBoards?.boards[0]?.view && !(window as any).twoBoards.begun, null, { timeout: 90_000 });
+        await expect(page.locator(".tb-screen")).toBeVisible();
+        if (open) {
+          await asks();
+          await expect(ask, at).toContainText("Leave the match? You'll go back to the maze, and Cocoa and Nutmeg win this fight. It counts as a loss.");
+          expect(await page.evaluate(() => (window as any).twoBoards.begun), `${at}: still the entrance`).toBe(false);
+        }
+        await page.waitForFunction(() => (window as any).twoBoards.begun, null, { timeout: 90_000 });
+        if (!open) await asks();
+        await expect(ask, at).toContainText(`Resign? ${L.resignNote}`);
+        await ask.getByRole("button", { name: "Resign" }).click();
+        await expect.poll(() => sent.length, { message: at }).toBe(1);
+        expect(sent[0], at).toMatchObject({ resigned: true, won: false, moves: 0 });
+        await page.context().close();
+      }
   });
 
   test("solo resting, a kill switch: no fight, no life lost, and a match begun before stays kept", async ({ page }) => {

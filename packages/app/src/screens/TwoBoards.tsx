@@ -28,7 +28,7 @@ import "./two-boards.css";
  * The God King's board pick: once his command is picked from his menu, the boards he can act on glow and their rows ask for one; a tap on
  * a glowing board sends him there, a tap anywhere else drops the pick (the charge kept).
  */
-export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch; draw: (game: GameView) => ComponentChildren; exit: MatchExit | null; onLeave: () => void }) {
+export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch; draw: (game: GameView) => ComponentChildren; exit: () => MatchExit | null; onLeave: () => void }) {
   const [, bump] = useState(0);
   const redraw = useCallback(() => bump((n) => n + 1), []);
   useEffect(() => tb.subscribe(redraw), [tb]);
@@ -81,7 +81,7 @@ export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch
             <WinForm match={tools} icon />
           </span>
         )}
-        <MatchMenu exit={exit} crowd />
+        <MatchMenu exit={exit()} crowd />
       </div>
       <div class="tb-boards">
         {games.map((g, i) => (

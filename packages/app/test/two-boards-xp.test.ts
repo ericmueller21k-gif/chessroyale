@@ -214,21 +214,21 @@ describe("a two-board match is one solo game on the server", () => {
     expect(posts).toEqual([expect.objectContaining({ board: "board 1", moves: 3, won: true })]);
   });
 
-  it("lost after winning a board: the record is the board that wasn't won, once it has the moves a game needs to count", async () => {
+  it("lost after winning a board: the record is the board that wasn't won, once it has the moves the daily reward asks", async () => {
     let p = await pair();
     p.board(0).play(20);
     p.board(0).end("crowd");
-    p.board(1).play(XP.minMoves);
+    p.board(1).play(XP.dailyMinMoves);
     p.board(1).end("boss");
     await settle();
-    // (Fewer than that there: the board played most, or a long fight would pay nothing.)
+    // (Fewer than that there: the board played most, or a long fight would pay less than one of one board.)
     p = await pair();
     p.board(0).play(20);
     p.board(0).end("crowd");
-    p.board(1).play(XP.minMoves - 1);
+    p.board(1).play(XP.dailyMinMoves - 1);
     p.board(1).end("boss");
     await settle();
-    expect(posts).toEqual([expect.objectContaining({ board: "board 1", moves: XP.minMoves, won: false }), expect.objectContaining({ board: "board 0", moves: 20, won: false })]);
+    expect(posts).toEqual([expect.objectContaining({ board: "board 1", moves: XP.dailyMinMoves, won: false }), expect.objectContaining({ board: "board 0", moves: 20, won: false })]);
   });
 
   it("a board won, then three reloads: its moves stay as many as were played", async () => {

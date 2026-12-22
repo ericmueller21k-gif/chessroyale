@@ -1,4 +1,4 @@
-import { SOLO_ABANDON, ownMoves } from "@chessroyale/core";
+import { XP, ownMoves } from "@chessroyale/core";
 import { account, recordSoloResult } from "./account.ts";
 import { noteGameFinished } from "./first-games.ts";
 import type { Results, SoloMatch } from "./solo.ts";
@@ -32,7 +32,8 @@ export function pairResult(tb: TwoBoardMatch, app: Pick<PairApp, "result">): Rec
 }
 /**
  * The board the match's record is. A win: one that was won (the admins' 🏆 leaves the other unfinished). Else: one you haven't won, so your
- * history names a boss that wasn't beaten, unless none of those has the moves a game needs to count and the one you won may.
+ * history names a boss that wasn't beaten, unless none of those has the moves a game's daily reward asks: a long fight
+ * lost early on the other board pays as one fight does.
  */
 function record(tb: TwoBoardMatch, won: boolean): SoloMatch {
   if (won) {
@@ -41,7 +42,7 @@ function record(tb: TwoBoardMatch, won: boolean): SoloMatch {
   }
   const of = tb.boards.filter((_, i) => tb.outcomes[i] !== "won");
   const m = of.length ? lead(of) : null;
-  return m && ownMoves(m.moves) >= SOLO_ABANDON.minMoves ? m : lead(tb.boards);
+  return m && ownMoves(m.moves) >= XP.dailyMinMoves ? m : lead(tb.boards);
 }
 const lead = (boards: TwoBoardMatch["boards"]): SoloMatch => mostPlayed(boards.map((b) => b.view as SoloMatch), (m) => m.moves);
 

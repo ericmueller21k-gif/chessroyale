@@ -11,7 +11,7 @@ import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
 import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
-import { exitFor, exitMatch, exitNote, onExitMatch, setExitTo } from "./match-exit.ts";
+import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { LeftHow } from "@chessroyale/chess";
@@ -693,7 +693,7 @@ export function App() {
   const [townStand, setTownStand] = useState<Stand | null>(null);
   // A computer's side menu on a match's screen (Nov 1): its item asks Resign or Leave first (the gear's own confirm), then
   // goes there. `sideAsk`: the confirm on screen, and the item behind it; `sideNext`: the page to go to once the match is out.
-  const [sideAsk, setSideAsk] = useState<{ exit: MatchExit; then: MatchPage } | null>(null);
+  const [sideAsk, setSideAsk] = useState<{ exit: () => MatchExit; then: MatchPage } | null>(null);
   const [sideNext, setSideNext] = useState<{ page: MatchPage; from: SideFrom } | null>(null);
   // Chess Town's "Leave Chess Town?" (town/LeaveTown.tsx): where you asked to go, and what leaving does. `stay`: put back what
   // the browser's back gesture took (the town's address), for a back gesture only.
@@ -1604,6 +1604,8 @@ export function App() {
   };
   useEffect(() => awayMatch?.subscribe(() => rerender(undefined)), [awayMatch]);
   useEffect(() => awaySquads?.subscribe(() => rerender(undefined)), [awaySquads]);
+  // (Only while the side menu's question is open over a two-board match: its words follow the match, whose own screen redraws itself.)
+  useEffect(() => (sideAsk ? twoBoards?.subscribe(() => rerender(undefined)) : undefined), [sideAsk, twoBoards]);
   /** 50 v 50's public queue, still gathering: a lobby you can step out of and stay queued in (not a raid's, a party's, Solo's or a friends' lobby). */
   const steppable = (m: AnyMatch | null): m is NetMatch =>
     m instanceof NetMatch && m.auto && !m.partyPass && !m.settings.raid && m.settings.mode === "crowd" && (m.phase.kind === "lobby" || m.phase.kind === "loading") && !m.gone && !m.error && !m.resuming;
@@ -2748,7 +2750,8 @@ export function App() {
         nav[k]();
         return;
       }
-      setSideAsk({ exit: { ...e, go: () => { setSideNext({ page: k, from }); e.go(); } }, then: k });
+      // (Its words as they are at each draw, as the gear's are: the first move may come while it's open.)
+      setSideAsk({ exit: () => ({ ...(exit() ?? e), go: () => { setSideNext({ page: k, from }); e.go(); } }), then: k });
     };
     return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
   };
@@ -2829,10 +2832,16 @@ export function App() {
     twoBoards!.leave();
     if (!begun) leaveTwoBoards();
   };
-  const twoBoardsExit: MatchExit | null = !twoBoards || twoBoards.result ? null : twoBoards.begun ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: twoBoardsLeave } : { kind: "leave", note: exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
+  // (Worked out as it's shown, never kept from the app's last draw: the app isn't drawn again at each of the match's updates.)
+  const twoBoardsExit = (): MatchExit | null => {
+    if (!twoBoards || twoBoards.result) return null;
+    if (twoBoards.begun) return { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: twoBoardsLeave };
+    const names = twoBoards.options.opponents.map((_, i) => twoBoards.nameOf(i)).join(" and ");
+    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(`${names} win`) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
+  };
   const twoBoardsNav = sideNav(
     "twoBoards",
-    () => twoBoardsExit,
+    twoBoardsExit,
     () => leaveTwoBoards(true),
   );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
@@ -2860,7 +2869,7 @@ export function App() {
   });
   const sideConfirm = sideAsk && (
     <div class="mm-scrim" onClick={() => setSideAsk(null)}>
-      <ConfirmExit exit={sideAsk.exit} onCancel={() => setSideAsk(null)} />
+      <ConfirmExit exit={sideAsk.exit()} onCancel={() => setSideAsk(null)} />
     </div>
   );
   // Friends (friends.ts): what an invite can point at (a private lobby still waiting, your party), making one at the
