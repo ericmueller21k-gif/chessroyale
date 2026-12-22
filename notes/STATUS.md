@@ -154,6 +154,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **ERIC (22:0xZ): "Yeah, just fix it. I don't know why I can't still buy champions for 500 coins."** I pushed the test line, with #1683 and main merged in: **#1673 at fb1b0849509ba66a0e86bfffef88925143ec6229**, full run. Merge on green, tell him they're on sale. Then champion-price-shown (merge main, two words, full-e2e).
 - **#1675 fb677fa5: 1,755/0/0. #1682 b82daf88: 1,761/0/0, layout watch MERGE.** Both ready: merge right after #1683 (main's flake), #1675 first.
 
+## 2026-12-22 22:17Z by the clock (layout fixes 8 starts)
+- New findings 70 to 72 (1 v 1's line beside the clocks, Auto Chess's black pawn in dark and cut name) plus the ~27 "Mind the…" boss lines: brief `layout-fixes-8.md`, branch claude/layout-fixes-8. Finding 66 closed.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
