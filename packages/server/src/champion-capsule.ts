@@ -27,7 +27,7 @@ const GETS_ONE = "EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NUL
 
 /**
  * Gives the account its capsule if it's due one: on every profile load, as the Welcome Crate, so accounts from before get theirs on their
- * next visit (profile() asks only for an account that can get one; the op checks it again). None while no champion is in the roll. Answers whether this call gave it.
+ * next visit (profile() asks only for an account that can get one; the op checks it again). None while its list is empty. Answers whether this call gave it.
  */
 export async function grantCapsule(sql: Sql, userId: string, now: number, roll: readonly string[] = capsuleRoll()): Promise<boolean> {
   if ((await rowOf(sql, userId)) || !roll.length) return false;

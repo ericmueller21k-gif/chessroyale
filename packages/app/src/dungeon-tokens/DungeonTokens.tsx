@@ -1,13 +1,14 @@
 /**
  * The token maze: the dungeon's movement (Eric, Dec 18: "I'm deciding that this mode is going to be the default mode"). One component the
  * dungeon's screen uses, `TokenMaze` (its API: docs/areas/dungeon-tokens.md). The maze on the town's 3D engine, the camera locked close,
- * a tray of round piece tokens and your extra life in the corner, the minimap with its fog of war. Tap a token and the tiles that piece
+ * a tray of round piece tokens and your extra lives in the corner, the minimap with its fog of war. Tap a token and the tiles that piece
  * can reach glow; tap a glowing tile and your pawn walks there (four ways only), the token used. A minion who sees you ends the walk on
  * the first tile of its sight line, walks up, and `onFight` asks for the match; its result comes back in as `result`.
  *
  * Admins reach it at /dungeon-tokens (`DungeonTokensScreen`, App.tsx) until the dungeon opens.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { DUNGEON_TOKENS, SNOWMAN_WALL, WALL_BROKE, WALL_NOTE, WALL_TITLE, wallTakenLine } from "@chessroyale/core";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
@@ -18,6 +19,11 @@ import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWait
 import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
+import { UnlockNotice } from "../components/UnlockNotice.tsx";
+import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
+import { Confirm } from "../components/MatchMenu.tsx";
+import { PageLoading } from "../components/PageLoading.tsx";
+import { DungeonTools } from "../town/TownChatTools.tsx";
 import { MINION_SHEETS, type Scene, type TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
 
@@ -29,6 +35,8 @@ export interface FightAsk {
   maia: number;
   /** The music it plays (a key in themes.json, state.ts `themeOf`): the maze's own carries on from the maze, through the fight and back. */
   theme: string;
+  /** The run it's fought in: its own number, and its extra lives (Santa's match is asked for with them: santa-match-net.ts). */
+  run: { id: number; lives: number };
   /** The match's challenges (claude/match-challenges' `matchChallenges` option): none until that lands. */
   matchChallenges?: unknown;
   /**
@@ -50,6 +58,8 @@ export interface FightResult {
   unmet?: boolean;
   /** With `none`: the fight was never made, and this is the host's line for why (the maze's note, as given). */
   say?: string;
+  /** A loss: the extra lives left by the host's count, when that's fewer than the run's own less one (-1: the run is over). */
+  left?: number;
 }
 export interface TokenMazeProps {
   maze: MazeData;
@@ -60,15 +70,22 @@ export interface TokenMazeProps {
   /**
    * The boss has seen you (his "!"): the host may ask for his match already, so that an answer of "not now" comes before his lines and
    * not after them (the director's second browser check, Dec 19: a refusal came only after the whole arrival, about 17 s). Answers
-   * the line to say when there will be no fight, or null to go on. `onFight` still starts the fight.
+   * the line to say when there will be no fight, `{left}` when the run lost to him before and never heard (`FightResult.left`), or null to
+   * go on. `onFight` still starts the fight.
    */
-  onMeet?: (a: FightAsk) => Promise<string | null>;
+  onMeet?: (a: FightAsk) => Promise<string | { left: number } | null>;
   /** Back out of the maze. */
   onLeave: () => void;
   /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
   prize?: () => Promise<string | null>;
   /** Every line `prize` can answer: the end card keeps room for the longest from its first frame, so the line's arrival moves nothing. */
   prizeLines?: readonly string[];
+  /** The end card has said `prize`'s line for `DUNGEON_TOKENS.unlockNoticeMs` (the host's notice of a boss unlocked goes over it then). */
+  onPrizeSaid?: (line: string | null) => void;
+  /** In the town's frame on a computer (town/TownPage.tsx WorldFrame): the maze is the middle box, not the whole screen. */
+  framed?: boolean;
+  /** A side menu's page hides the maze (the frame's layer): nothing is drawn meanwhile but a walk or a meeting under way. */
+  covered?: boolean;
   /** The maze's wall of ice (`MazeData.wall`; docs/areas/snowman-quest.md), as the host's server says it is for the account. */
   wall?: MazeWall;
 }
@@ -142,6 +159,13 @@ function prizeLine(p: Prize): string {
 const SAVED_ELSEWHERE = "Your run was saved on another device. Leave and come back in to pick it up.";
 /** The line when you pick up a piece on a tile (Dec 19). */
 const gotLine = (p: PickupPiece) => `You picked up a ${PLURAL[p]} token, and the ${PLURAL[p]} is lit for your next move.`;
+/** The extra lives you have left: the tray's hearts, read out. */
+const livesLabel = (n: number) => (n <= 0 ? "No extra lives left" : n === 1 ? "One extra life left" : n === 2 ? "Two extra lives left" : `${n} extra lives left`);
+/** What losing the fight ahead costs, with `n` extra lives left. */
+const stakes = (n: number) => (n <= 0 ? "If you lose, your run starts over." : `If you lose, you use ${n === 1 ? "your last extra life" : `one of your ${n === 2 ? "two" : n} extra lives`}.`);
+/** The line after a lost fight that left `n` extra lives. */
+/** (Two rows at 320 px with the longest name: a third row covers the minimap, Dec 22; e2e/dungeon-santa-arrival.spec.ts.) */
+const lostLine = (name: string, n: number) => `${name} won. You get your move back, with ${n <= 0 ? "no extra lives" : n === 1 ? "one extra life" : `${n} extra lives`} left.`;
 /** The roll's explanation, shown in the line until your first move on this device (Dec 19). */
 const ROLL_TOLD = "hunchess.tokenMaze.rollTold";
 const rollTold = () => {
@@ -160,10 +184,11 @@ const testSeed = (): number | undefined => {
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
   if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
-  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onMeet={props.onMeet} onLeave={props.onLeave} prize={props.prize} prizeLines={props.prizeLines} {...(props.wall ? { wall: props.wall } : {})} />;
+  const { allowed: _, ...rest } = props;
+  return <TokenMaze maze={HOLIDAY_MAZE} {...rest} />;
 }
 
-export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines, wall }: TokenMazeProps) {
+export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, framed = false, covered = false, wall }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
   const whole = useMemo(() => placeOf(maze), [maze]);
   // (Who's playing as the maze opens (the host opens it once the account is known), and whether this device's run is theirs: another
@@ -191,12 +216,14 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   sync.current ??= dungeonSave(whole, me);
   /** The run changed this visit (a move, a result, a new run): the server's copy is never taken from then on. */
   const played = useRef(false);
-  const setRun = (r: Run) => {
+  /** False: not kept, as another tab has picked up a run saved on another device. This tab's is older, and the line says so. */
+  const setRun = (r: Run): boolean => {
     runRef.current = r;
-    // (Not kept once another tab has picked up a run saved on another device: this tab's is older, and the line says so.)
-    if (!sync.current!.changed(r)) setElsewhere(true);
+    const kept = sync.current!.changed(r);
+    if (!kept) setElsewhere(true);
     played.current = true;
     setRunState(r);
+    return kept;
   };
   /**
    * The run following the server's word for the account (the wall of ice), kept here but not played: neither stamped nor counted as played,
@@ -235,6 +262,13 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const [sayAt, setSayAt] = useState<{ x: number; y: number } | null>(null);
   /** The big map is open (BigMap.tsx): it covers the screen, so nothing under it takes a tap. */
   const [mapOpen, setMapOpen] = useState(false);
+  const mapOpenRef = useRef(mapOpen);
+  mapOpenRef.current = mapOpen || covered;
+  /** "Start over?" is asked (Eric, Dec 22): it wipes the run, so one tap never does it. */
+  const [askOver, setAskOver] = useState(false);
+  /** The right column's top slot (a computer's frame), where the town's tools are in the town. */
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setSlot(framed ? document.getElementById(RIGHT_SLOT_TOOLS) : null), [framed]);
   const [note, setNote] = useState<string | null>(null);
   /**
    * The server holds a run saved on another device that this visit couldn't take (you'd played): nothing goes up from here, and the line
@@ -301,8 +335,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     const m = minimap.current;
     m.paint(run);
     // (Framed on you: the canvas moved in its window, nothing painted for it.)
-    const px = parseFloat(getComputedStyle(cv.parentElement!).getPropertyValue("--dt-map-px")) || 10;
-    cv.style.transform = m.frame(run.fight?.at ?? run.at, px);
+    cv.style.transform = m.frame(run.fight?.at ?? run.at);
   }, [run, P]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
@@ -367,9 +400,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           return setNote(got);
         }
         const r = breakWall(runRef.current, P);
-        setRun(r);
+        const kept = setRun(r);
         // (Which tokens it took, said as it breaks (Eric, Dec 21), shown a little longer than a usual pop-up so the names can be read.)
         popUp(`${WALL_BROKE} ${wallTakenLine(got.taken)}`.trim(), SNOWMAN_WALL.brokePopMs);
+        // (Not kept: his fight would count for nothing, as in `arrive`.)
+        if (!kept) return calledOff(SAVED_ELSEWHERE);
         const m = r.fight ? P.minions.find((x) => x.id === r.fight!.minion) : undefined;
         if (!m) return setStage("idle");
         anim.current = { kind: "spot", minion: m, group: groupOf(P, m), t0: performance.now() };
@@ -391,6 +426,15 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     // (Still in the maze when the fight was never made: not on the way to one any more, for the music as the maze is left.)
     toFight.current = false;
     setNote(say);
+  };
+  /** A fight lost: the run after it (state.ts `settle`; `over`: a new one), kept, sent, and said. */
+  const lost = (name: string, next: Run, over: boolean) => {
+    setRun(next);
+    checkpoint();
+    setStage("idle");
+    // (As in `calledOff`: a loss told at the boss's "!" leaves no fight ahead.)
+    toFight.current = false;
+    setNote(over ? `${name} beat you with no extra lives left, so your run starts over.` : lostLine(name, next.lives));
   };
   const resultRef = useRef(result);
   resultRef.current = result;
@@ -417,7 +461,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     // browser check, Dec 19. "…, so nothing was lost. Walk up again when you're ready." made the line's box taller, over the minimap.)
     if (result.none) return calledOff(result.say ?? `Your match with ${name} ${result.unmet ? "couldn't start" : "had no result"}. Nothing was lost.`);
     const had = runRef.current.tokens;
-    const { run: next, over } = settle(runRef.current, P, result.won);
+    const { run: next, over } = settle(runRef.current, P, result.won, result.left);
     if (result.won) {
       // (The tokens its win gave, if any are counted: `MinionDef.gives`.)
       const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
@@ -428,10 +472,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       checkpoint();
       return;
     }
-    setRun(next);
-    checkpoint();
-    setStage("idle");
-    setNote(over ? `${name} won again, so your run starts over from the beginning.` : `${name} won this time. That cost your extra life. You're back where your move started, with your token back.`);
+    lost(name, next, over);
   }
 
   // The server's copy, asked for once as you come in, and weighed against this device's run (server-save.ts `weigh`). Taken only before
@@ -449,13 +490,15 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       if (!alive) return;
       clearTimeout(late);
       setAsking(false);
-      if (save.arrive(server, mine) !== "take") return settleResult();
+      const how = save.arrive(server, mine);
+      if (how !== "take" && how !== "device") return settleResult();
       const s = stageRef.current;
       // (Nor once a waiting fight has started again under its wipe (the maze's playtest, Dec 19): its result must find its own run.)
       if (played.current || anim.current || fighting.current || (s !== "idle" && s !== "picked" && s !== "fight" && s !== "done")) return setElsewhere(true);
       // (Checked against the whole maze, as this device's own run is; the wall of ice as the server says it is for the account, when that's
       // known: the run follows it, as it does on this device.)
-      const taken = runFrom(whole, server!.run);
+      // ("device": this device's own run, played in another tab since this one opened: newer than the server's copy of it.)
+      const taken = how === "device" ? save.joined() : runFrom(whole, server!.run);
       if (!taken) return settleResult();
       // (A fight's result waiting is for this device's run, which the copy replaces.)
       if (resultRef.current) seenResult.current = resultRef.current.n;
@@ -463,8 +506,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       const broken = wallRef.current?.broken;
       const r = typeof broken === "boolean" ? wallAs(taken, broken) : taken;
       runRef.current = r;
-      saveRun(whole, r);
-      save.took(server!.savedAt!);
+      if (how === "take") {
+        saveRun(whole, r);
+        save.took(server!.savedAt!);
+      }
       setRunState(r);
       setPicked(null);
       setStage(r.done ? "done" : "idle");
@@ -517,12 +562,33 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     let alive = true;
     let raf = 0;
     let world: TokenWorld | null = null;
-    const fit = () => world?.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
+    /** The picture on the canvas is gone or may be (its size changed, the app was put away): drawn once more, under the big map too. */
+    let stale = true;
+    const fit = () => {
+      stale = true;
+      world?.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
+    };
+    const back = () => void (stale = true);
+    // (The box itself can change with no window resize, a maintenance banner showing above it say. The canvas is cleared by its new size
+    // after the frame's drawing, so it's drawn again at once, as the town's is.)
+    const boxed = new ResizeObserver(() => {
+      if (!world || !drawnRef.current) return;
+      fit();
+      world.draw(performance.now(), scene.current);
+      placeBang();
+    });
+    boxed.observe(cv);
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (!world) return;
       const t0 = performance.now();
-      world.draw(now, sceneAt(now));
+      const moving = !!anim.current;
+      const sc = sceneAt(now);
+      // (Under the big map the maze isn't drawn while nothing moves in it (Dec 22): nobody sees it. The story goes on
+      // (`sceneAt`), and a walk or a meeting under way is drawn to its last frame, so the camera is where it ends.)
+      if (mapOpenRef.current && !moving && !stale) return;
+      stale = false;
+      world.draw(now, sc);
       placeBang();
       ours[frames++ % FRAMES] = performance.now() - t0;
       if (!drawnRef.current) {
@@ -547,10 +613,13 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       })
       .catch(() => alive && setFailed(true));
     addEventListener("resize", fit);
+    document.addEventListener("visibilitychange", back);
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
       removeEventListener("resize", fit);
+      boxed.disconnect();
+      document.removeEventListener("visibilitychange", back);
       void figure.then((y) => y.done(), () => undefined);
       world?.dispose();
       worldRef.current = null;
@@ -791,7 +860,12 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     const { run: r, got, back } = endWalk(runRef.current, P, a);
     if (a.minion) {
       setPicked(null);
-      setRun(r);
+      // (Not kept: the device holds another tab's run, so a fight from here would count for nothing. You stay where the move started, the
+      // line saying why: #1602's review, nit 2.)
+      if (!setRun(r)) {
+        anim.current = null;
+        return calledOff(SAVED_ELSEWHERE);
+      }
       // (The boss never walks up: his arrival plays where he stands, `sceneAt`.)
       // (A pair both see you: `groupOf`, `MinionDef.pair`.)
       anim.current = a.minion.boss ? { kind: "boss", minion: a.minion, t0: now } : { kind: "spot", minion: a.minion, group: groupOf(P, a.minion), t0: now };
@@ -820,7 +894,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           if (n !== meeting.current || !on || fighting.current || runRef.current.fight?.minion !== m.id) return;
           anim.current = null;
           setSaid(0);
-          calledOff(say);
+          if (typeof say === "string") calledOff(say);
+          else {
+            const { run: next, over } = settle(runRef.current, P, false, say.left);
+            lost(groupName(groupOf(P, m)), next, over);
+          }
         };
         // (Never before his "!" has had its beat: an answer that comes at once would snap you back as your walk stops, with no sign
         // of who stopped it.)
@@ -896,7 +974,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   // (A pair's fight: the first of the two in the place's order is `minion`, the top board; the other is `pair`, the bottom one.)
   const askOf = (spotted: Minion): FightAsk => {
     const [m, o] = groupOf(P, spotted) as [Minion, Minion | undefined];
-    return { minion: m, bossId: bossOf(m), maia: maiaOf(m), theme: themeOf(m, P.maze), ...(o ? { pair: { minion: o, bossId: bossOf(o), maia: maiaOf(o) } } : {}) };
+    return { minion: m, bossId: bossOf(m), maia: maiaOf(m), theme: themeOf(m, P.maze), run: { id: runRef.current.id, lives: runRef.current.lives }, ...(o ? { pair: { minion: o, bossId: bossOf(o), maia: maiaOf(o) } } : {}) };
   };
   const fight = () => {
     const f = runRef.current.fight;
@@ -940,8 +1018,19 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     if (stage !== "done" || !boss || !run.beaten.includes(boss.id) || !prize || asked.current) return;
     asked.current = true;
     let alive = true;
-    void prize().then((line) => alive && setWon(line), () => undefined);
-    return () => void (alive = false);
+    let said = 0;
+    void prize().then(
+      (line) => {
+        if (!alive) return;
+        setWon(line);
+        said = window.setTimeout(() => onPrizeSaid?.(line), DUNGEON_TOKENS.unlockNoticeMs);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+      clearTimeout(said);
+    };
   }, [stage]);
   const restart = () => {
     meeting.current++;
@@ -1005,7 +1094,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           ? // (The maze's own words while he arrives, so the box is never an empty bar: who it is isn't said before he has shown himself.)
             ((stage === "intro" ? fightMinion.notes?.speaks : fightMinion.notes?.seen) ?? " ")
           : stage === "spotted" || stage === "fight"
-          ? `${fightName ?? "A minion"} ${fightMinion?.boss ? "is ready for you." : "spotted you!"} ${run.lives > 0 ? "If you lose, you use your extra life." : "If you lose, your run starts over."}`
+          ? `${fightName ?? "A minion"} ${fightMinion?.boss ? "is ready for you." : "spotted you!"} ${stakes(run.lives)}`
           : stage === "done"
             ? "You made it through the dungeon!"
             : stage === "wall" || (stage === "idle" && byWall(P, board, run.at))
@@ -1015,24 +1104,42 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
               : "Use your pawn or the lit piece. A new piece lights up after each move.");
 
   return (
-    <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
-      {/* (A canvas a place: a world's dispose gives its WebGL context up for good, so a world built again needs a new one.) */}
-      <canvas key={open ? "whole" : "short"} ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
-      {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
-      {boss && (
-        <div ref={bangRef} class="dt-bang" data-testid="dt-bang" aria-hidden="true" hidden>
-          <span>!</span>
-        </div>
-      )}
+    <div class={framed ? "dt-root in-frame" : "dt-root"} data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
+      {/* (The maze's own box, under the bar and never behind it: Chromium cuts as much off a WebGL canvas's foot as an opaque bar covers of
+          its top (seen Dec 22). What's placed over a tile, the "!" and the boss's bubble, is in it too.) */}
+      <div class="dt-view">
+        {/* (A canvas a place: a world's dispose gives its WebGL context up for good, so a world built again needs a new one.) */}
+        <canvas key={open ? "whole" : "short"} ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
+        {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
+        {boss && (
+          <div ref={bangRef} class="dt-bang" data-testid="dt-bang" aria-hidden="true" hidden>
+            <span>!</span>
+          </div>
+        )}
+        {stage === "intro" && boss?.intro && sayAt && (
+          <p key={said} class="dt-say" role="status" data-testid="dt-say" data-line={said + 1} style={{ left: `${sayAt.x}px`, top: `${sayAt.y}px` }} onPointerUp={sayNext}>
+            {boss.intro[said]}
+          </p>
+        )}
+      </div>
       <header class="dt-top">
-        <button type="button" class="dt-btn" onClick={onLeave}>
-          Back
+        {/* (The town's bar and its buttons, `.fd-icon-btn`, each with its word: Eric, Dec 22, "nobody can see that".) */}
+        <button type="button" class="fd-icon-btn dt-back" aria-label="Back" onClick={onLeave}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          <span class="dt-back-word">Back</span>
         </button>
-        <span class="dt-title">Holiday Dungeon</span>
-        <button type="button" class="dt-btn" disabled={asking} onClick={restart}>
+        <h1 class="dt-title">Holiday Dungeon</h1>
+        <button type="button" class="fd-icon-btn dt-over" disabled={asking} aria-haspopup="dialog" onClick={() => setAskOver(true)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
+            <path d="M4 3.5v4.2h4.2" />
+          </svg>
           Start over
         </button>
       </header>
+      {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen} />, slot)}
       <p class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
@@ -1061,10 +1168,12 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
             </button>
           );
         })}
-        <span class={`dt-life${run.lives > 0 ? "" : " dt-used"}`} role="img" aria-label={run.lives > 0 ? "Extra life left" : "Extra life used"}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.7 1.2 5.3 3.1 1.6-1.9 3.1-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" />
-          </svg>
+        <span class="dt-life" role="img" aria-label={livesLabel(run.lives)}>
+          {Array.from({ length: DUNGEON_TOKENS.lives }, (_, i) => (
+            <svg key={i} class={i < run.lives ? undefined : "dt-used"} viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.7 1.2 5.3 3.1 1.6-1.9 3.1-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" />
+            </svg>
+          ))}
         </span>
       </div>
       {pop && (
@@ -1072,10 +1181,25 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           {pop.text}
         </p>
       )}
-      {stage === "intro" && boss?.intro && sayAt && (
-        <p key={said} class="dt-say" role="status" data-testid="dt-say" data-line={said + 1} style={{ left: `${sayAt.x}px`, top: `${sayAt.y}px` }} onPointerUp={sayNext}>
-          {boss.intro[said]}
-        </p>
+      {/* (Until the maze's first frame is drawn: the app's loading view over the bare sky, under the bar.) */}
+      {!drawn && !cover && !failed && (
+        <div class="dt-loading">
+          <PageLoading />
+        </div>
+      )}
+      {askOver && (
+        <div class="mm-scrim" onClick={() => setAskOver(false)}>
+          <Confirm
+            heading="Start over?"
+            note="You go back to the start of the dungeon, and this run is lost."
+            go="Start over"
+            onCancel={() => setAskOver(false)}
+            onGo={() => {
+              setAskOver(false);
+              restart();
+            }}
+          />
+        </div>
       )}
       {cover && <div class="dt-cover" data-phase={cover} style={{ transitionDuration: `${DUNGEON_TOKENS.coverOutMs}ms` }} aria-hidden="true" />}
       {stage === "golden" && (
@@ -1123,6 +1247,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
         </div>
       )}
       {mapOpen && <BigMap place={P} run={run} onClose={() => setMapOpen(false)} />}
+      <UnlockNotice />
     </div>
   );
 }

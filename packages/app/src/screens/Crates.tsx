@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { useInnerStep } from "../back-steps.ts";
 import {
   BOSS_CRATES,
+  BOSS_TOKENS,
   CRATES,
   LOCKER_ART,
   MYTHIC_CRATE,
@@ -623,7 +624,7 @@ function AdminGrants() {
   const [crate, setCrate] = useState(CRATES[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const give = (body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number }) => {
+  const give = (body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }) => {
     setBusy(true);
     setError(null);
     void grantTestItems(body)
@@ -640,6 +641,9 @@ function AdminGrants() {
         {/* (Eric, Nov 9: up to 100 keys at once, now that every crate takes one: BOSS_TOKENS.keysGrantMax.) */}
         <button type="button" class="btn btn-secondary btn-small" disabled={busy} onClick={() => give({ keys: 100 })}>
           +100 crate keys
+        </button>
+        <button type="button" class="btn btn-secondary btn-small" disabled={busy} onClick={() => give({ coins: BOSS_TOKENS.coinsGrantMax })}>
+          +{BOSS_TOKENS.coinsGrantMax.toLocaleString("en-US")} coins
         </button>
       </div>
       <div class="admin-grants-row">
@@ -1857,7 +1861,7 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
  * (core/admin-copies.ts) carries an "Admin" tag, wears like any item and can't be deleted (there's nothing stored).
  * The preview is one pawn in your default color (W or B, bottom right: pawn-color.ts; Eric, Nov 7).
  */
-export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?: boolean }) {
+export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => void; onChampions?: () => void; loading?: boolean }) {
   const { profile, lookSave } = useAccount();
   const [tab, setTab] = useState<LockerTab>("all");
   const [deleting, setDeleting] = useState<ItemStack | null>(null);
@@ -1918,7 +1922,7 @@ export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?
         ))}
       </div>
       {tab === "boards" && <BoardsTab />}
-      {tab === "champions" && <LockerChampions onShop={onShop} />}
+      {tab === "champions" && <LockerChampions onShop={onChampions} />}
       {!ownTab && !stacks.length && <p class="muted">No crate items here yet. Open a crate!</p>}
       {!ownTab && stacks.length > 0 && (
         <div class="locker-grid">

@@ -1,28 +1,15 @@
 import { expect, type Page } from "@playwright/test";
 import { WELCOME_OPEN_XP } from "@chessroyale/core";
-import { asSignedIn, expectSameBoxes, localSql, pageAccountId, readsProfile, test } from "./helpers.js";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
 
 /**
  * The Welcome Champion Capsule (Eric, Dec 21; docs/areas/shop.md): its card at the top of the shop's Champions tab, locked below level 5,
  * opened once to a champion that never trades, and gone once watched; and the first notice, which names it beside the Welcome Crate.
- * While SHOP.champions.roll is empty the server gives none, so these put the row in and send their own roll (`?championRoll=`).
+ * The server gives it on the account's first load; `?championRoll=` names the champion it draws.
  */
 test.use({ actionTimeout: 15_000 });
 
-/** Gives the page's account a capsule, and shows it while it's unopened (the server hides one while its own roll is empty). */
-async function give(page: Page) {
-  const id = await pageAccountId(page);
-  await localSql(page, "INSERT OR IGNORE INTO champion_capsules (user_id, granted_at) VALUES (?, 1)", id);
-  let opened = false;
-  page.on("request", (r) => void (opened ||= r.method() === "POST" && new URL(r.url()).pathname === "/api/shop/capsule"));
-  await page.route(/\/api\/me(\?|$)/, async (route) => {
-    if (opened || !readsProfile(route.request())) return route.fallback();
-    const response = await route.fetch();
-    const me = await response.json();
-    if (me.locker?.welcome) me.locker.welcome.capsule ??= {};
-    await route.fulfill({ response, json: me });
-  });
-}
 const toTab = async (page: Page, search = "") => {
   await page.goto(`/shop${search}`);
   await page.getByRole("tab", { name: "Champions", exact: true }).click();
@@ -32,7 +19,6 @@ const toTab = async (page: Page, search = "") => {
 test("the Welcome Champion Capsule: locked with your level, then opened once to a champion never tradeable, kept until it's watched, then gone (Dec 21)", async ({ page }) => {
   test.setTimeout(2 * 60_000);
   await asSignedIn(page, "capsule");
-  await give(page);
   await toTab(page);
   const card = page.locator(".capsule-card");
   const window_ = page.getByRole("dialog", { name: "Welcome Champion Capsule" });
@@ -52,6 +38,22 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await card.click();
   await expect(window_).toContainText("The champion is yours to use, but you can never trade it.");
   await expect(open).toBeDisabled();
+  // Its odds, though the Shop sells none yet: the six it can give, over its window; Escape, then Back, closes only them.
+  await window_.getByRole("button", { name: "Show odds" }).click();
+  const odds = page.getByRole("dialog", { name: "Champion odds" });
+  await expect(odds.locator("section").first().locator("dt")).toHaveText(["Storm Wizard", "Ninja", "Reina", "Goose", "Bunny", "Baboon"]);
+  await expect(odds.locator("section").first().locator("dd")).toHaveText(Array(6).fill("16.67%"));
+  for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
+    await leave();
+    await expect(odds).toHaveCount(0);
+    await expect(window_).toBeVisible();
+    await window_.getByRole("button", { name: "Show odds" }).click();
+  }
+  await odds.getByRole("button", { name: "OK" }).click();
+  await expect(odds).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(window_).toHaveCount(0);
+  await card.click();
   await page.goBack();
   await expect(window_).toHaveCount(0);
   await expect(card).toBeVisible();
@@ -62,6 +64,13 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await expect(card).toHaveAttribute("data-capsule", "ready");
   expectSameBoxes(await boxes(), locked);
   await card.click();
+  // An answer that never comes, on both tries: its line, and Open asks about the same capsule.
+  let asked = 0;
+  await page.route("**/api/shop/capsule", (route) => (asked++, route.abort()));
+  await open.click();
+  await expect(window_.getByRole("alert")).toHaveText("We couldn't reach the server. Tap Open to try again.");
+  expect(asked).toBe(2);
+  await page.unroute("**/api/shop/capsule");
   await open.click();
   const opening = page.getByTestId("champion-open");
   await expect(opening).toHaveAttribute("data-champion", "ninja");
@@ -99,7 +108,6 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
 
 test("the first Welcome Crate's notice names the capsule too, once (Dec 21)", async ({ page }) => {
   await asSignedIn(page, "capsulenote", { welcomeNotice: true });
-  await give(page);
   await page.goto("/");
   const notice = page.getByRole("dialog", { name: "A Welcome Crate and a Champion Capsule are waiting for you" });
   await expect(notice).toContainText("The crate is under Crates and the capsule is under Champions. Both open at level 5, and neither can be traded.");
@@ -110,4 +118,36 @@ test("the first Welcome Crate's notice names the capsule too, once (Dec 21)", as
   await page.reload();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(page.locator(".welcome-notice")).toHaveCount(0);
+});
+
+test("a shop window under the maintenance banner and the search bar, at every key size: whole or scrolled to its Close, the bars' words not hidden by the page (Dec 22)", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "it sets every size itself");
+  test.setTimeout(3 * 60_000);
+  await asSignedIn(page, "capsulebars");
+  await toTab(page);
+  for (const size of KEY_SIZES) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    for (const bars of [0, 48, 96]) {
+      await page.evaluate((h) => (document.documentElement.style.setProperty("--maint-h", `${Math.min(h, 48)}px`), document.documentElement.style.setProperty("--qbar-h", `${Math.max(0, h - 48)}px`)), bars);
+      for (const [tap, name, last] of [[".capsule-card", "Welcome Champion Capsule", "Close"], ['.ct-champion[data-id="ninja"]', "Ninja", "Close"], [".ct-buy .ct-odds-open", "Champion odds", "OK"]] as const) {
+        const at = `${name}, ${size.name}, ${bars} px of bars`;
+        await page.locator(tap).click();
+        const box = page.getByRole("dialog", { name, exact: true });
+        const seen = await box.evaluate((d, h) => {
+          const back = d.parentElement!;
+          const r = d.getBoundingClientRect();
+          return { top: r.top >= h, whole: r.bottom <= innerHeight, sideways: back.scrollWidth > back.clientWidth, scrolls: back.scrollHeight > back.clientHeight, page: parseFloat(getComputedStyle(document.querySelector(".crates-backdrop, .crates-tab")!, "::before").top) };
+        }, bars);
+        expect(seen, at).toMatchObject({ top: true, sideways: false });
+        // (It scrolls only when it's taller than the room.)
+        expect(seen.whole || seen.scrolls, at).toBe(true);
+        if (size.width >= 1024) expect(seen.page, at).toBe(bars);
+        const close = box.getByRole("button", { name: last, exact: true });
+        await close.scrollIntoViewIfNeeded();
+        await expect(close, at).toBeInViewport({ ratio: 0.99 });
+        await close.click();
+        await expect(box, at).toHaveCount(0);
+      }
+    }
+  }
 });

@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -137,6 +137,8 @@ export interface AccountState {
    * account yet, or one from before the question): the sign-in box asks, and the answer finishes it.
    */
   pending: PendingSignIn | null;
+  /** A sign-in by email went through but the busy servers couldn't read its account yet: it's asked for by itself, and the box says so. */
+  inLine?: boolean;
   /** Why a sign-in that waited for the answer didn't finish (its code ran out, say): shown once on the sign-in options. */
   signInNote: { message: string; email: string } | null;
   /**
@@ -221,6 +223,23 @@ export function onAccountChange(fn: () => void): () => void {
  * being signed out of the site, and an answer that can't be read a failure (never `{}`). Exported for the season ladder (ladder.ts).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  for (let n = 0; ; n++) {
+    try {
+      return await ask<T>(path, init);
+    } catch (e) {
+      // (The servers busy: a read is asked again by itself, CAPACITY.overload.retry; an action, or a caller with its own time limit, isn't.)
+      if (!isBusy(e) || init?.signal || (init?.method ?? "GET") !== "GET" || n + 1 >= CAPACITY.overload.retry.tries) throw e;
+      await busyWait(n);
+    }
+  }
+}
+/** The server's "busy": its database was overloaded, so nothing was read (server reads.ts busyAnswer, Dec 21). */
+export const isBusy = (e: unknown): boolean => (e as { busy?: boolean })?.busy === true;
+/** The wait before asking busy servers again (`n`: busy answers before this one): longer each time, and random, so it isn't everyone at once. */
+export const busyWait = (n: number) => new Promise((r) => setTimeout(r, Math.min(CAPACITY.overload.retry.maxMs, CAPACITY.overload.retry.firstMs * 2 ** n) * (0.5 + Math.random())));
+
+/** `api` once. */
+async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   // (A time limit, FRONT_DOOR.apiTimeoutMs, unless the caller gives its own `signal`: a request with no answer is given up as no answer at
   // all ("offline"), never waited on for good. Dec 3, the app audit: on a silent connection most buttons waited with no end.)
   const signal = init?.signal ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) : undefined);
@@ -251,6 +270,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), {
       status: res.status,
       ...(body.askAge ? { askAge: true } : {}),
+      ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
@@ -325,16 +345,29 @@ const ACTION_RETRY_MS = 800;
 
 /**
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
- * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again.
+ * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again. While the servers are busy
+ * it's asked again and again, for CAPACITY.overload.retry.accountMs; `waiting` is told at each busy answer and as it's asked again, and
+ * answers false to stop (a newer load is out). `request` is worked out for each ask: what the first one said may not be true any more.
  */
-async function profileFrom(path: string, method: "GET" | "POST" = "GET"): Promise<Profile> {
-  try {
-    return await api<Profile>(path, { ...inTime(), method });
-  } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status !== undefined && status < 500) throw e;
-    await new Promise((r) => setTimeout(r, PROFILE_RETRY_MS));
-    return api<Profile>(path, { ...inTime(), method });
+async function profileFrom(request: () => { path: string; method: "GET" | "POST" }, waiting: () => boolean): Promise<Profile> {
+  const until = Date.now() + CAPACITY.overload.retry.accountMs;
+  let failed = false;
+  for (let busy = 0; ; ) {
+    try {
+      const { path, method } = request();
+      return await ask<Profile>(path, { ...inTime(), method });
+    } catch (e) {
+      if (isBusy(e)) {
+        if (Date.now() >= until || !waiting()) throw e;
+        await busyWait(busy++);
+        if (!waiting()) throw e;
+        continue;
+      }
+      const status = (e as { status?: number }).status;
+      if (failed || (status !== undefined && status < 500)) throw e;
+      failed = true;
+      await new Promise((r) => setTimeout(r, PROFILE_RETRY_MS));
+    }
   }
 }
 /** A load request given up after FRONT_DOOR.accountTimeoutMs (an error with no status: "offline"), so no screen waits on it for good. */
@@ -387,6 +420,23 @@ export function loadAccount(name?: string): Promise<void> {
   return (latestLoad = runLoad(name));
 }
 let latestLoad: Promise<void> = Promise.resolve();
+/**
+ * The load's ask for your profile, as this device stands now: worked out again each time busy servers are asked (Dec 21), so a game
+ * another tab began meanwhile is never settled as left.
+ */
+function meRequest(name?: string) {
+  // (A solo game left after SOLO_ABANDON.minMoves goes on your record as a loss as the profile is read (`settle`), unless a tab of
+  // this device is still playing it or a finished one's result is still to be sent, whose game is named (`unsent`): server/xp.ts.)
+  const unsent = unsentResult();
+  const q = new URLSearchParams();
+  if (name && !storedTooYoung()) q.set("name", name);
+  if (!unsent && !soloLiveOnDevice()) q.set("settle", "1");
+  // (A solo boss battle this device keeps (step 2): named, so the settle leaves it be unless stale, and the answer says if it's open.)
+  const kept = loadKeptSolo();
+  if (kept && !keptStale(kept)) q.set("resume", kept.game);
+  // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
+  return { path: meUrl(q), method: q.has("settle") ? ("POST" as const) : ("GET" as const), unsent, kept };
+}
 async function runLoad(name?: string): Promise<void> {
   lastName = name;
   retryOnReturn();
@@ -394,26 +444,25 @@ async function runLoad(name?: string): Promise<void> {
   // Your profile is asked for beside the options, not after them (Nov 10: home waits on it, and each request is a round trip). The
   // server plays a device it knows is too young under the default name, whatever name this one sends.
   const storedYoung = storedTooYoung();
-  // (A solo game left after SOLO_ABANDON.minMoves goes on your record as a loss as the profile is read (`settle`), unless a tab of
-  // this device is still playing it or a finished one's result is still to be sent, whose game is named (`unsent`): server/xp.ts.)
-  const unsent = unsentResult();
-  const q = new URLSearchParams();
-  if (name && !storedYoung) q.set("name", name);
-  if (!unsent && !soloLiveOnDevice()) q.set("settle", "1");
-  // (A solo boss battle this device keeps (step 2): named, so the settle leaves it be unless stale, and the answer says if it's open.
-  // Its card, once offered, follows what other tabs do.)
+  // (The card of a solo boss battle this device keeps, once offered, follows what other tabs do.)
   followOtherTabs();
-  const kept = loadKeptSolo();
-  if (kept && !keptStale(kept)) q.set("resume", kept.game);
-  // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
-  const me = profileFrom(meUrl(q), q.has("settle") ? "POST" : "GET");
+  let asked = meRequest(name);
+  const load = ++loads;
+  // (The servers busy: the splash stays up and its line says so, until the account is in; never home without it.)
+  let busy = false;
+  const waiting = () => {
+    if (load !== loads) return false;
+    busy = true;
+    loadStep("busy");
+    return true;
+  };
+  const me = profileFrom(() => (asked = meRequest(name)), waiting);
   me.catch(() => undefined);
   // The splash waits FRONT_DOOR.splashWaitMs for this load, then shows home as offline (`failed`, with Try again where the account shows),
   // while the load goes on to its own limit and fills the account in if it answers (Dec 3, the app audit: a silent connection held the
   // splash for 20 s). (Only the page's first load holds the splash: a Try again, or a load with the account already shown, doesn't.)
-  const load = ++loads;
   const splash = setTimeout(() => {
-    if (load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
+    if (busy || load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
     set({ config: { accounts: false, google: false, email: false, ...(state.config?.testSwitches ? { testSwitches: true } : {}) }, failed: "offline" });
     loadStep("last");
   }, FRONT_DOOR.splashWaitMs);
@@ -424,22 +473,23 @@ async function runLoad(name?: string): Promise<void> {
     // loaded since. A stale load's success still fills the account in while a Try again is out.)
     if (load < loadedBy) return latestLoad;
     const young = storedYoung || config.age === "under";
-    const age = young ? "under" : (config.age ?? null);
+    // (A sign-in waiting in line has used the answer up: its box keeps the one it was drawn with, so nothing in it changes meanwhile.)
+    const age = young ? "under" : state.inLine ? state.age : (config.age ?? null);
     // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
     const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
     if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
     if (!config.accounts) return void ((loadedBy = load), set({ config, age, failed: null }), loadStep("last"));
-    loadStep("account");
+    if (!busy) loadStep("account");
     const { soloOpen, ...profile } = await me;
     if (load < loadedBy) return latestLoad;
     loadedBy = load;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
-    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
+    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(asked.kept, profile.user.id, soloOpen) });
     // (A board picked while it loaded: saved now. A failure shows the account's board again: saveBoard.)
     void sendBoard().catch(() => undefined);
     loadStep("last");
-    if (unsent) void sendUnsentResult(true);
+    if (asked.unsent) void sendUnsentResult(true);
     // The server forgot (its cookie was cleared): tell it again, which also puts the guest back to the defaults.
     if (young && config.age !== "under") await sendAgeAnswer(false).catch(() => undefined);
   } catch (e) {
@@ -756,11 +806,60 @@ export async function updateChatOn(on: boolean): Promise<void> {
   }
 }
 
+/**
+ * Puts one part of a shop answer on your profile: only what the request changed (`part`), as another request may have answered since this
+ * one was sent (a buy during a slow save: the save's answer took the coins and the buy back on screen; #1605's review). `user`: whose it was.
+ */
+function takeShop(user: string, answer: ShopState, part: (a: ShopState, now: ShopState) => Partial<ShopState>): void {
+  const p = state.profile;
+  if (p?.user.id === user) set({ profile: { ...p, shop: p.shop ? { ...p.shop, ...part(answer, p.shop) } : answer } });
+}
+
+/**
+ * What a buy's answer changes: all but what you wear and use, so a pick saved while the buy waited stays. (A chat pack's buy alone changes
+ * your quick chat: its lines go in the empty places, so buyShopItem takes the answer's.)
+ */
+const BOUGHT = (a: ShopState, now: ShopState): Partial<ShopState> => ({
+  ...a,
+  equipped: now.equipped,
+  chat: now.chat,
+  board: now.board,
+  champions: a.champions && { ...a.champions, on: now.champions?.on ?? null },
+});
+/**
+ * Every buy for coins, one at a time in the order tapped, so the last answer has the coins and items of them all (two at once: the one
+ * answered last put the other's coins back on screen; #1605's second review). One still waiting as you sign out isn't sent: it was the
+ * other account's.
+ */
+let coinBuys: Promise<unknown> = Promise.resolve();
+function inTurn<T>(buy: (user: string | undefined) => Promise<T>): Promise<T> {
+  const by = state.profile?.user.id;
+  const mine = coinBuys.then(() => {
+    if (state.profile?.user.id !== by) throw new Error("You signed out before this was bought, so no coins were spent.");
+    return buy(by);
+  });
+  coinBuys = mine.then(
+    () => void landed++,
+    () => undefined,
+  );
+  return mine;
+}
+/** How many coin buys have gone through on this page. */
+let landed = 0;
+/** Your account again after a buy that got no answer, or was short of coins: asked again if another went through meanwhile. */
+async function readAfterBuy(): Promise<void> {
+  const [n, by] = [landed, state.profile?.user.id];
+  const profile = await api<Profile>(meUrl());
+  if (by !== state.profile?.user.id) return;
+  if (n !== landed) return readAfterBuy();
+  set({ profile });
+}
+
 /** Gets a shop item (free while SHOP_FREE is on, else paid in coins). */
 export async function buyShopItem(item: string): Promise<void> {
   if (!state.profile) return;
-  const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
-  set({ profile: { ...state.profile, shop } });
+  const part = shopItem(item)?.slot === "chat" ? (a: ShopState, now: ShopState) => ({ ...BOUGHT(a, now), chat: a.chat }) : BOUGHT;
+  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), part));
 }
 
 /**
@@ -769,8 +868,9 @@ export async function buyShopItem(item: string): Promise<void> {
  */
 export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[K] | null }): Promise<ChatPicks> {
   if (!state.profile) throw new Error("Quick chat needs your account.");
+  const by = state.profile.user.id;
   const shop = await api<ShopState>("/api/shop/chat", { method: "POST", body: JSON.stringify(picks) });
-  set({ profile: { ...state.profile, shop } });
+  takeShop(by, shop, (a) => ({ chat: a.chat }));
   return shop.chat;
 }
 
@@ -781,8 +881,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
  */
 export async function buyBoard(item: string): Promise<void> {
   if (!state.profile) throw new Error("Make a free account to buy.");
-  const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
-  set({ profile: { ...state.profile, shop } });
+  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
 }
 /**
  * Your latest board pick until its own save is answered (else null): boardOn shows it, so a pick always wins over a profile that lands
@@ -790,39 +889,48 @@ export async function buyBoard(item: string): Promise<void> {
  * while your account is still loading (the locker opens before it answers, #1592) is sent once it loads: before, its load put the account's
  * board back (the board-colors flake, Dec 21).
  */
-let boardWanted: { item: string | null } | null = null;
+let boardWanted: { by: string | null; item: string | null } | null = null;
 let boardSaving: Promise<void> | null = null;
 /** Your account on its way: no profile yet, and none failed (Shop.tsx's `loadingAccount`). */
 const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
 export function putOnBoard(item: string | null): Promise<void> {
   if (!state.profile && !accountLoading()) return Promise.resolve();
-  boardWanted = { item };
+  // (`by`: whose pick it is; null while the account loads, and that account's once it has: sendBoard.)
+  boardWanted = { by: state.profile?.user.id ?? null, item };
   set({});
   return sendBoard();
 }
 function sendBoard(): Promise<void> {
   if (!boardWanted || !state.profile) return Promise.resolve();
+  boardWanted.by ??= state.profile.user.id;
+  // (Signed out, or in as another, since: never sent as this account's.)
+  if (boardWanted.by !== state.profile.user.id) return Promise.resolve(void (boardWanted = null));
   // (Nothing out, and the pick is the board the account has: nothing to save.)
   if (!boardSaving && boardWanted.item === (state.profile.shop?.board ?? null)) return Promise.resolve(void (boardWanted = null));
   return (boardSaving ??= saveBoard());
 }
 async function saveBoard(): Promise<void> {
   try {
-    while (boardWanted) {
+    while (boardWanted?.by && boardWanted.by === state.profile?.user.id) {
       const want = boardWanted;
-      const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
-      // (Picked again meanwhile: this answer is already old, and the newer pick goes next.)
-      if (boardWanted !== want) continue;
-      boardWanted = null;
-      if (state.profile) set({ profile: { ...state.profile, shop } });
+      const by = boardWanted.by;
+      try {
+        const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
+        // (Picked again meanwhile: the newer pick shows, and goes next. This one is still what the account has, should that one fail.)
+        if (boardWanted === want) boardWanted = null;
+        takeShop(by, shop, (a) => ({ board: a.board }));
+      } catch (e) {
+        // (Not saved: the board the server last answered shows again, or a newer pick is sent.)
+        if (boardWanted !== want) continue;
+        boardWanted = null;
+        set({});
+        throw e;
+      }
     }
-  } catch (e) {
-    // (Not saved: the board the server last answered shows again.)
-    boardWanted = null;
-    set({});
-    throw e;
   } finally {
     boardSaving = null;
+    // (Signed out or in as another meanwhile: the last one's pick is let go.)
+    if (boardWanted?.by !== state.profile?.user.id) boardWanted = null;
   }
 }
 /**
@@ -831,7 +939,8 @@ async function saveBoard(): Promise<void> {
  */
 export const boardOn = (): string | null => {
   const s = state.profile?.shop;
-  const board = boardWanted ? boardWanted.item : s?.board;
+  const mine = boardWanted && (!boardWanted.by || boardWanted.by === state.profile?.user.id);
+  const board = mine ? boardWanted!.item : s?.board;
   if (!s || !board) return null;
   if (s.owned.includes(board)) return board;
   return crateBoardOf(state.profile?.locker?.items.find((i) => i.id === board)?.def) ? board : null;
@@ -862,15 +971,17 @@ async function saveChampion(): Promise<void> {
   try {
     while (championWanted && championWanted.by === state.profile?.user.id) {
       const want = championWanted;
-      const shop = await api<ShopState>("/api/shop/champion-on", { method: "POST", body: JSON.stringify(want.on ?? { champion: null }), keepalive: true });
-      if (championWanted !== want) continue;
-      championWanted = null;
-      if (state.profile?.user.id === want.by) set({ profile: { ...state.profile, shop } });
+      try {
+        const shop = await api<ShopState>("/api/shop/champion-on", { method: "POST", body: JSON.stringify(want.on ?? { champion: null }), keepalive: true });
+        if (championWanted === want) championWanted = null;
+        takeShop(want.by, shop, (a, now) => ({ champions: { owned: now.champions?.owned ?? a.champions?.owned ?? [], on: a.champions?.on ?? null } }));
+      } catch (e) {
+        if (championWanted !== want) continue;
+        championWanted = null;
+        set({});
+        throw e;
+      }
     }
-  } catch (e) {
-    championWanted = null;
-    set({});
-    throw e;
   } finally {
     championSaving = null;
     // (Signed out or in as another meanwhile: the last one's pick is let go.)
@@ -888,8 +999,9 @@ export const beatSantaOf = (): boolean => !!state.profile?.beatSanta;
 /** Equips a shop item you own (a God King effect). */
 export async function equipShopItem(item: string): Promise<void> {
   if (!state.profile) return;
+  const by = state.profile.user.id;
   const shop = await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }), keepalive: true });
-  set({ profile: { ...state.profile, shop } });
+  takeShop(by, shop, (a) => ({ equipped: a.equipped }));
 }
 
 export interface Locker {
@@ -971,7 +1083,8 @@ function setScoresheets(change: (s: NonNullable<Locker["scoresheets"]>) => NonNu
  * Buys a Forge from the walrus (Dec 17; server scoresheets.ts buyForge): once per request id, kept for a buy whose answer never came, as the
  * Shop's buys are (buyInShop). Answers the forge (its tier); your coins and forges are yours at once. Throws the server's line.
  */
-export async function buyForge(): Promise<ForgeView> {
+export const buyForge = (): Promise<ForgeView> => inTurn(sendForgeBuy);
+async function sendForgeBuy(): Promise<ForgeView> {
   const request = asked.get("forge") ?? newRequestId();
   asked.set("forge", request);
   try {
@@ -985,7 +1098,7 @@ export async function buyForge(): Promise<ForgeView> {
     const status = (e as { status?: number }).status;
     const lost = status === undefined || status < 400 || status >= 500;
     if (!lost) asked.delete("forge");
-    if (lost || status === 402) void refreshProfile().catch(() => undefined);
+    if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     throw lost && status !== 0 && status !== 503 ? Object.assign(new Error(KEY_LOST_LINE), { lost: true }) : e;
   }
 }
@@ -1120,13 +1233,15 @@ const asked = new Map<string, string>();
  * have bought it) throws with `lost` and reads your coins again; its line is KEY_LOST_LINE, in place of the browser's or a bare error's
  * words, except the gate's and the resting shop's own (the review's N1).
  */
-async function buyInShop<T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> {
+const buyInShop = <T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> => inTurn((by) => sendBuy<T>(by, what, path, body));
+async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: string | undefined, what: string, path: string, body: object): Promise<T> {
   const request = asked.get(what) ?? newRequestId();
   asked.set(what, request);
   try {
     const r = await postOnce<T>(path, body, request);
     asked.delete(what);
-    if (state.profile) set({ profile: { ...state.profile, shop: r.shop, ...(r.locker ? { locker: r.locker } : {}) } });
+    if (by) takeShop(by, r.shop, BOUGHT);
+    if (by && r.locker && state.profile?.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
     return r;
   } catch (e) {
     const status = (e as { status?: number }).status;
@@ -1135,7 +1250,7 @@ async function buyInShop<T extends { shop: ShopState; locker?: Locker }>(what: s
     // once. Keep it that way: a new id there gains nothing.)
     const lost = status === undefined || status < 400 || status >= 500;
     if (!lost) asked.delete(what);
-    if (lost || status === 402) void refreshProfile().catch(() => undefined);
+    if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     if (!lost) throw e;
     const own = status === 0 || status === 503;
     throw Object.assign(own ? (e as Error) : new Error(KEY_LOST_LINE), { lost: true, ...(status !== undefined ? { status } : {}) });
@@ -1169,19 +1284,31 @@ export async function buyShopCrate(offer: string): Promise<CratesBought> {
 export async function buyRandomChampion(roll?: readonly string[]): Promise<ChampionCopy> {
   return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", roll ? { roll } : {})).bought;
 }
-/** Opens your Welcome Champion Capsule (Dec 21; server champion-capsule.ts): what it gave; asked again, the same. `roll`: as a buy's. */
-export async function openCapsule(roll?: readonly string[]): Promise<ChampionCopy> {
-  const r = await api<{ got: ChampionCopy; shop: ShopState; locker: Locker }>("/api/shop/capsule", { method: "POST", body: JSON.stringify(roll ? { roll } : {}) });
-  if (state.profile) set({ profile: { ...state.profile, shop: r.shop, locker: r.locker } });
-  return r.got;
-}
+/**
+ * Opens your Welcome Champion Capsule (Dec 21; server champion-capsule.ts), in turn with the coin buys, whose answers carry your champions
+ * too: what it gave; asked again, the same. An answer that never came says to tap Open again. `roll`: as a buy's.
+ */
+export const openCapsule = (roll?: readonly string[]): Promise<ChampionCopy> =>
+  inTurn(async (by) => {
+    try {
+      const r = await postOnce<{ got: ChampionCopy; shop: ShopState; locker: Locker }>("/api/shop/capsule", roll ? { roll } : {});
+      if (by) takeShop(by, r.shop, BOUGHT);
+      if (state.profile && state.profile.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
+      return r.got;
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      // (Our server's refusal, the site's gate and the shop resting say it themselves, as a buy's do.)
+      throw status !== undefined && (status < 500 || status === 503) ? e : new Error(CAPSULE_TEXT.lost);
+    }
+  });
 /** Its opening watched to the end: its card goes at once, and the server keeps that it did. */
 export async function capsuleShown(): Promise<void> {
+  const by = state.profile?.user.id;
   const l = state.profile?.locker;
   if (state.profile && l?.welcome) set({ profile: { ...state.profile, locker: { ...l, welcome: { ...l.welcome, capsule: undefined } } } });
   try {
     const locker = await api<Locker>("/api/shop/capsule/shown", { method: "POST", body: "{}", keepalive: true });
-    if (state.profile) set({ profile: { ...state.profile, locker } });
+    if (state.profile && state.profile.user.id === by) set({ profile: { ...state.profile, locker } });
   } catch {
     // Not important enough to bother the player: the card shows again next time, and opens on the same champion.
   }
@@ -1193,12 +1320,14 @@ export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
 
 /**
- * An admin's test grant to themselves: crate keys, a boss's tokens, crates, Coin Boost Crates and Crate Bonuses (Nov 26) (once: postOnce).
- * Your locker comes back with it.
+ * An admin's test grant to themselves: crate keys, a boss's tokens, crates, Coin Boost Crates and Crate Bonuses (Nov 26), coins (Dec 22)
+ * (once: postOnce). Your locker comes back with it; your coins are read again.
  */
-export async function grantTestItems(body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number }): Promise<void> {
+export async function grantTestItems(body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }): Promise<void> {
   const locker = await postOnce<Locker>("/api/locker/grant", body);
   if (state.profile) set({ profile: { ...state.profile, locker } });
+  // (Only the count: a read that fails says nothing of the grant, which is in.)
+  if (body.coins) await refreshProfile().catch(() => undefined);
 }
 
 /**
@@ -1440,7 +1569,15 @@ export async function verifyEmailCode(email: string, code: string, emails?: Emai
     set({ profile: await api<Profile>("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code, ...(emails ? { emails } : {}) }) }), age: null, pending: null });
   } catch (e) {
     if ((e as { askAge?: boolean }).askAge && !tooYoung()) return set({ pending: { kind: "email", email, code }, ageNote: null });
-    throw e;
+    // (Busy: signed in, the code used, and only the account wasn't read (server api.ts meOrBusy). It's asked for as at a load, in line.)
+    if (!isBusy(e)) throw e;
+    set({ inLine: true });
+    await loadAccount();
+    // (`failed`: the wait ran out, so a profile still here is the one from before. A signed-in one is another account's, and this browser
+    // is no longer signed in to it: it goes, and the account shows as not loaded, with Try again.)
+    const loaded = !state.failed && !!state.profile?.user.signedIn;
+    set({ inLine: false, age: tooYoung() ? "under" : null, ...(loaded ? { pending: null } : state.profile?.user.signedIn ? { profile: null } : {}) });
+    if (!loaded) throw e;
   }
 }
 

@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, test, bossAloneFromHome, engineTop, openBossRaid, watchFor, expectSameBoxes } from "./helpers.ts";
 import { chooseMove, engineMove, goesOn, phase, play, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -450,4 +450,57 @@ test("Chub & Chirp's Turf (?power=turf): his prints and your crowned pawns under
     expect(b.y + b.height).toBeLessThanOrEqual(bar!.y + bar!.height + 0.5);
   }
   expect(errors).toEqual([]);
+});
+
+test("Chub & Chirp's bar in a raid's tightest sizes (Dec 22): the counts and his powers whole and clear of his picture, name, level, health bar, the status and the move, at 11 px or more, and nothing moves as the counts change", async ({ page }, info) => {
+  test.setTimeout(3 * 60_000);
+  await page.goto("/?debug&clock=60&boss=hopper&power=turf&laststand=0");
+  await openBossRaid(page);
+  await page.getByRole("button", { name: /^Play with bots/ }).click();
+  await yourMove(page, { timeout: 120_000 });
+  const sizes = info.project.name === "phone" ? [[320, 568], [360, 640], [390, 844]] : [[900, 600], [960, 700], [1024, 700], [1100, 800], [1207, 800]];
+  for (const [width, height] of sizes as [number, number][]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    const [few, most] = await page.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>(".boss-bar")!;
+      const all = (s: string) => [...bar.querySelectorAll<HTMLElement>(s)];
+      // (The words' own boxes: a line of text less the 2 px its font keeps over and under the letters.)
+      const box = (e: HTMLElement, words: boolean) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const r = (words ? range : e).getBoundingClientRect();
+        const in_ = words ? 2 : 0;
+        return { x: r.left, y: r.top + in_, r: r.right, b: r.bottom - in_ };
+      };
+      const say = (s: string, text: string) => all(s).forEach((e) => (e.textContent = text));
+      say(".boss-move", "Move 100");
+      say(".boss-next", "Strikes after this move");
+      all(".hp-hold").forEach((e, i) => e.classList.toggle("on", i === 0));
+      return ["9", "64"].map((n) => {
+        say(".hp-count b", n);
+        const parts: Record<string, { x: number; y: number; r: number; b: number }> = {};
+        for (const [k, s] of [["name", ".boss-name strong"], ["level", ".lv-text"], ["move", ".boss-move"], ["status", ".boss-next"]] as const) for (const e of all(s)) parts[k] = box(e, true);
+        for (const [k, s] of [["health", ".rage-meter"], ["count", ".hp-count-n"], ["power", ".hp-hold"]] as const) all(s).forEach((e, i) => (parts[k + i] = box(e, false)));
+        return { bar: box(bar, false), parts, cut: all(".hp-hold, .hp-count-n").some((e) => box(e, true).x < box(e, false).x - 0.5 || box(e, true).r > box(e, false).r + 0.5), font: Math.min(...all(".hp-hold, .hp-count").map((e) => parseFloat(getComputedStyle(e).fontSize))) };
+      });
+    });
+    const at = `${width} x ${height}: ${JSON.stringify(most)}`;
+    const keys = Object.keys(most!.parts);
+    expect(keys.filter((k) => /count|power/.test(k)), at).toHaveLength(6);
+    for (const [i, k] of keys.entries()) {
+      const a = most!.parts[k]!;
+      // Inside the bar, and right of his picture (his name starts there).
+      expect(a.x, `${k} clear of his picture, ${at}`).toBeGreaterThanOrEqual(most!.parts.name!.x - 0.5);
+      expect(a.r <= most!.bar.r && a.y >= most!.bar.y && a.b <= most!.bar.b, `${k} inside the bar, ${at}`).toBe(true);
+      for (const o of keys.slice(i + 1)) {
+        const b = most!.parts[o]!;
+        expect(a.r <= b.x + 0.5 || b.r <= a.x + 0.5 || a.b <= b.y + 0.5 || b.b <= a.y + 0.5, `${k} clear of ${o}, ${at}`).toBe(true);
+      }
+    }
+    expect(most!.cut, at).toBe(false);
+    expect(most!.font, at).toBeGreaterThanOrEqual(11);
+    const moved = (["x", "y", "r", "b"] as const).flatMap((side) => keys.filter((k) => Math.abs(few!.parts[k]![side] - most!.parts[k]![side]) > 0.5).map((k) => `${k}.${side}: ${few!.parts[k]![side]} to ${most!.parts[k]![side]}`));
+    expect(moved, `nothing moves as the counts change, ${at}`).toEqual([]);
+  }
 });

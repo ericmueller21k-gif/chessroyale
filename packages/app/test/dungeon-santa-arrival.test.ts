@@ -101,7 +101,7 @@ describe("his fight's result", () => {
     expect(l.run.done).toBe(true);
     expect(l.run.at).toEqual({ c: SANTA.c, r: SANTA.r - 2 });
   });
-  it("a loss costs what a minion's does: your extra life, then the run", () => {
+  it("a loss costs what a minion's does: an extra life, then the run", () => {
     const run = met();
     const lost = settle(run, WHOLE, false);
     expect(lost.over).toBe(false);
@@ -266,7 +266,10 @@ describe("how the maze draws him", () => {
     expect(place).toMatch(/if \(at && at\.x === x && at\.y === y\) return;\n\s+el\.style\.transform = /);
     expect(place.match(/el\.hidden = /g)).toHaveLength(2);
     expect(rule).toMatch(/@keyframes dt-bang-bob \{\n\s+to \{\n\s+translate: 0 -4px;/);
-    expect(screen).toMatch(/world\.draw\(now, sceneAt\(now\)\);\n\s+placeBang\(\);/);
+    // Placed once a frame, by the very next statement after the maze's drawing: before it, the camera would be the last frame's.
+    const frame = screen.slice(screen.indexOf("    const frame = (now: number) => {"), screen.indexOf("    const figure = import(")).replace(/\/\/.*$/gm, "");
+    expect(frame).toMatch(/world\.draw\([^;]*\);\s*placeBang\(\);/);
+    expect(frame.match(/placeBang\(\)/g)).toHaveLength(1);
   });
 
   it("the maze's line at the top has words while he arrives: who it is isn't said before he has shown himself", () => {

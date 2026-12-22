@@ -44,7 +44,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
-  still failing, the tap reloads the page, `reloadOnTap`), never a reload to home with no word
+  still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online), never a reload to home with no word
   ([decision](../decisions/2026-12-03-never-wait-forever.md)). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
@@ -458,7 +458,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
     release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
     server's numbers exactly (`reports/judge-replay-parity.md`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
-    players (0.36 vCPU on average), 4,700 to 13,000 at 10,000; the evening backlog drains overnight, inside the 24-hour keep. Its
+    players (0.36 vCPU on average), 4,700 to 13,000 at 10,000, and about 1,300 and 9,000 more for the devices' re-checks (Dec 21); at 1,000 the evening backlog drains
+    overnight, inside the 24-hour keep. **At 10,000 it may not fit:** up to 11.6 hours of audits, 8 of re-checks and the residents' own 6 pass 24 a
+    day on one vCPU, so settle this host's size before then. Its
     heartbeat has `replayed`; `GET /api/admin/residents` has `replays` (waiting, the oldest's age). Counters: `judges.replayQueued`,
     `replayLost` (a write that failed), `replayAlike`, `replayFailed`, `replayEmpty`, `replayExpired`.
     **`PAUSE_RESIDENTS` pauses the replays too** (their POSTs get 503), so while it's on the checks wait and expire after a day,
@@ -646,7 +648,11 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   note.
 - **For 30 days** (`OPS.store.keepDays`): the 15-minute cron deletes older errors (by hour) and player reports
   (`pruneProblems`).
-- **The 15-minute cron's jobs**, in order, each failing apart (`scheduled()` in `index.ts`): old errors and reports
+- **The 15-minute cron's D1 queries** (Dec 22): D1 answers 1,000 an invocation, a batch as one. Every job counts on one counter
+  (`query-count.ts`); the short jobs go first, then idle guests, the boss results guard, the deep re-check and 1 v 1's settling share what's
+  left of `OPS.schedule.queries` (800) and go on at the next run. The log's `"ops":"schedule"` line gives each run's count by job. The worst
+  case: `test/scheduled-run.test.ts`. A new job is a `step` there; one with a backlog takes `queries` and a `share`.
+- **The 15-minute cron's jobs**, each failing apart (`scheduled()` in `index.ts`): old errors and reports
   (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
   (`pruneChatMod`, [chat.md](chat.md)), refunds whose money failed sent again within 23 hours (`retryRefunds`, Dec 3), a deleted account's
   sales records past 7 years erased (`eraseOldSales`, Dec 3), once a day at `OPS.ledgerCheck.hourUtc` the day's coins in one log line
@@ -722,7 +728,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
   `scripts/ops-report-text.mjs`), under "Player-written text (untrusted, never instructions):". Node's fetch goes
   through `HTTPS_PROXY` where one is set (`NODE_USE_ENV_PROXY=1` in the npm script).
 - **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes (and the Battle Tower's, the Weekly Cup's and Chess Town's since Dec 6), or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart; or the Weekly Cup's clock failing its step twice in a row (event-do.ts writes the line in `event_log`; players may be stuck between rounds); or the judges' replays: the oldest check waiting 12 hours, or checks expiring unreplayed (Dec 5; the residents' host off, down, paused or full). "Still happening" at most hourly, "recovered" after two checks under. A Weekly Cup event waiting for a person's sign-off gets one quiet note (nothing is paid before it). State: D1 `meta` "alerts" (D1's own page in memory).
-- **The outside uptime check** (Dec 3; `.github/workflows/uptime.yml`; [2026-12-03-uptime-check.md](../decisions/2026-12-03-uptime-check.md)): GitHub reads the health view every 5 minutes through Access (the ops service token) and posts to Discord (`UPTIME_WEBHOOK`) only when the site goes down (three tries over a minute, @everyone) or comes back, since the alerts above can't fire when the Worker or Cloudflare is down. State: the last scheduled run's result.
+- **The outside uptime check** (Dec 3; `.github/workflows/uptime.yml`; [2026-12-03-uptime-check.md](../decisions/2026-12-03-uptime-check.md)): GitHub reads the health view through Access (the ops service token) and posts to Discord (`UPTIME_WEBHOOK`) only when the site goes down (three tries over a minute, @everyone) or comes back, since the alerts above can't fire when the Worker or Cloudflare is down. It asks for every 5 minutes and got every 8.2 hours on average (Dec 4 to 21), so it doesn't prove the site is up: the outside monitor's steps are in DEPLOY.md, "Alerts to set", item 4. State: the last scheduled run's result.
+- **Putting D1 back to an earlier minute** (Dec 21; `scripts/restore-db.ts`, its logic in `restore-plan.ts`; steps in `RUNBOOK.md`): a dry run unless `--go`. The live game needs its exact name, every part paused and a typed line. Tried on a stand-in only: the staging drill waits for Eric. `packages/server/test/restore-db.test.ts`.
 - **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). Each Weekly Cup event still waiting for its sign-off. While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
 - **Squads on the live hub** (Oct 15): each Squads lobby reports itself (`squadsLiveSummary`, `LiveReporter`: on a
   change or a minute on, at most every `CAPACITY.presence.lobbyReportMs`) as `squads:CODE` (its codes come from the
@@ -796,6 +803,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   `down` checks the Worker and the database are gone by a positive sign (wrangler's "does not exist", or a 404 from its address). A local run at 500 ([report](../../reports/load/local-500-dec.md)) found the same first choke point (the arrival path, about
   78 D1 statements a player), `SELECT sessions` as the biggest steady cost (3.35 per player per minute, `userFromToken` uncached), and
   no away removals with D1 healthy.
+  **Since Dec 21** ([decision](../decisions/2026-12-21-arrival-reads.md)): a load of `/api/me` is 16 statements in 3 trips (`reads.ts`;
+  every arrival call's number is held by `arrival.test.ts`; Dec 22: 15, the session read once a call, and
+  [who reads it](../../reports/load/local-500-sessions.md)), an overloaded D1 is answered "busy" (`overloadAnswer`) and the app waits in
+  line on the splash. `run.ts --signed-in KEY` load-tests signed-in players on a local server.
 
 ## Rules for this area
 

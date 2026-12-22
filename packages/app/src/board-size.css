@@ -193,6 +193,121 @@
   }
 }
 
+/* A raid's and a tower party's scoreboard and chat, under 1100 px (Dec 22, docs/decisions/2026-12-22-small-window.md): with no left column they
+   were beside the board's corner, right of the God King's figure (`--gk-clear`), 80 to 260 px wide: the chat's Send was cut and the list lay
+   over the words of the champion. Now they are a row of their own under the board and its dock, down to the window's foot: the scoreboard the
+   board's width, the chat the Moves box's column (its left and right edges, by the same sums as its translate). The board's height leaves the
+   row 135 px (`--bd-under`, a party of four's scoreboard whole; its size at 900 x 700 and 1024 x 768 is what it was), and in a window under
+   about 640 px tall the board stops shrinking at 336 px, the least the figures beside it need, and the row gives way. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .under-board) {
+    --bd-under: 147px;
+    --bd-h: max(336px, calc(var(--app-h) - var(--bd-room) - var(--bd-under)));
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  }
+  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board {
+    --bd-in: calc((var(--gk-column) - var(--board-px, 456px)) / 2);
+    grid-column: 1 / -1;
+    grid-row: 5;
+    align-self: stretch;
+    max-height: 328px;
+    margin: 12px calc(15px + var(--bd-in)) 0 var(--bd-in);
+    gap: 13px;
+  }
+  /* (`contain: size`: the row is the window's, never its content's; folded, just the headers.) */
+  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board:not(.closed) {
+    contain: size;
+  }
+  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(.closed) {
+    align-self: stretch;
+  }
+  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(:only-child) {
+    flex: 0 0 var(--board-px, 456px);
+  }
+  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board:not(.closed) > .qchat,
+  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board .mini-tower-body {
+    height: auto;
+  }
+}
+/* The same row for a solo raid's scoreboard, which has no chat, under 1024 px. (From 1024 px it stays under the Moves box: board-layout.spec.ts.) */
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .mini-tower) {
+    --bd-under: 147px;
+    --bd-h: max(336px, calc(var(--app-h) - var(--bd-room) - var(--bd-under)));
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  }
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .mini-tower {
+    --bd-in: calc((var(--gk-column) - var(--board-px, 456px)) / 2);
+    grid-column: 1 / -1;
+    grid-row: 5;
+    align-self: stretch;
+    max-height: 328px;
+    margin: 12px calc(15px + var(--bd-in)) 0 var(--bd-in);
+    width: var(--board-px, 456px);
+  }
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .mini-tower:not(.closed) {
+    contain: size;
+  }
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .mini-tower .mini-tower-body {
+    height: auto;
+  }
+}
+
+/* The boss's bar over a raid's board under 432 px (Dec 22: "Boingo the Clown" ran into "Move 1" at 900 x 600): his name, "Move 100" and "Strikes
+   after this move" don't fit on one line, so the move goes under the status, in room no boss draws in, and the bar keeps its height. Under
+   about 640 px tall (a board of 336 to 368 px) the name and the status are a little smaller too. */
+@media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
+  (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1207px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar .boss-move {
+    grid-column: 3;
+    position: relative;
+    top: 14px;
+    padding-right: 0;
+    font-size: 11px;
+    line-height: 12px;
+  }
+  /* (Chub & Chirp's count and powers go under the move: his bar as tall as Puddles' and Hollow's, who have a row of their own too.) */
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.hp-turfbar) {
+    min-height: 61px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1144px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.boss-move) .boss-name strong {
+    font-size: 14px;
+    line-height: 17.25px;
+  }
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.boss-move) .boss-next {
+    font-size: 11px;
+  }
+}
+@media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
+  (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1207px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar .boss-move {
+    grid-column: 3;
+    position: relative;
+    top: 14px;
+    padding-right: 0;
+    font-size: 11px;
+    line-height: 12px;
+  }
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.hp-turfbar) {
+    min-height: 61px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1144px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.boss-move) .boss-name strong {
+    font-size: 14px;
+    line-height: 17.25px;
+  }
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.boss-move) .boss-next {
+    font-size: 11px;
+  }
+}
+
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
  * docs/decisions/2026-11-26-crowd-frame.md; Nov 25's flush line: 2026-11-25-crowd-desktop-flush.md) ----
  * Three columns on one top and one bottom line (Eric's column rule, docs/rules/eric.md): the scoreboard (340 px), the board and the column
@@ -314,8 +429,10 @@
     align-items: baseline;
     line-height: 1;
   }
+  /* (Bigger type in the same line, so its label stays level with its neighbors': Dec 21.) */
   .cf-val.hud-score {
     font-size: 1.15em;
+    line-height: calc(1em / 1.15);
   }
   .cf-val.hud-cut {
     padding: 0 0.3em;
@@ -350,6 +467,15 @@
     margin: 0 0 4px;
     padding-right: 44px;
   }
+  /* (The five ⚡ between « and »: the column gives 44 px to the gear, so at their usual 7 px gap the first and last lay 1 to 5 px over the
+     arrows, and 16 px at a touch screen's 14 px. 4 px clears them everywhere; the tap boxes meet, 30 px wide and 40 tall. Dec 21.) */
+  .screen.game.crowd-50 .pu-row {
+    gap: 4px;
+  }
+  .screen.game.crowd-50 .pu-dot::after {
+    left: -2px;
+    right: -2px;
+  }
   .arena > .screen.game:is(.crowd-50, .cf-vote):not(:has(> .boss-dock)) > :is(.under-board.side, .sq-votes) {
     grid-column: 2;
     grid-row: 4;
@@ -366,12 +492,13 @@
     padding-bottom: 0;
   }
   /* (Its type a phone's 12 px and its number columns as narrow as their widest numbers, so the names get the room: Dec 17, the playtest
-     found them cut to about seven letters at every width, "Blunder…". The table's width is the frame's.) */
+     found them cut to about seven letters at every width, "Blunder…". The table's width is the frame's. The points take only their own
+     width, so the longest bot name fits beside them: Dec 22.) */
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .tower {
     font-size: 12px;
   }
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
-    grid-template-columns: 28px minmax(0, 1fr) 46px 38px 38px 36px 14px;
+    grid-template-columns: 28px minmax(0, 1fr) auto 38px 38px 36px 14px;
     column-gap: 3px;
     padding-right: 6px;
   }

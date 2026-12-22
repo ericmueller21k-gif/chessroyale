@@ -1,10 +1,11 @@
 /**
  * The Battle Tower clerk's two lines as a climb ends (Eric, Dec 20: "you appear right in front of the clerk guy, and he just says ... a
  * dynamic response ... if you got like to 22 floors, he'll say something like, wow, 22 floors, like nice job ... And then ... he'll say
- * something like come again anytime"). His others are in tower-banter.ts (CLERK_LINES). Plain data and a pure picker: the town reads it
+ * something like come again anytime"). His others are in tower-banter.ts (CLERK_LINES; `clerkLine` picks one). Plain data and a pure picker: the town reads it
  * as you land in the lobby (Town.tsx `towerBack`, the lobby's scene tower-scene.ts). `{floor}` is the floor the climb ended on.
  * docs/decisions/2026-12-20-tower-climb-end.md.
  */
+import { CLERK_LINES } from "./tower-banter.ts";
 
 /** How far the climb got, for his first line: the top, a new best, then by the floor reached. */
 export type ClimbTier = "top" | "best" | "low" | "mid" | "high" | "far";
@@ -114,4 +115,26 @@ export function clerkClimbLines(end: ClimbEnd): [string, string] {
   const { lines, pick } = pickClimbLines(end, lastPick);
   lastPick = pick;
   return lines;
+}
+
+/** His last line of each kind (as `lastPick`). */
+const lastOf = new Map<keyof typeof CLERK_LINES, string>();
+
+/** One of his lines for `moment` (you going up, back down after a floor, your first visit), never the last one he said for it. */
+export function clerkLine(moment: keyof typeof CLERK_LINES, rand: () => number = Math.random): string {
+  const line = pickNot(CLERK_LINES[moment], lastOf.get(moment) ?? null, rand);
+  lastOf.set(moment, line);
+  return line;
+}
+
+const MET = "brc.tower.clerk";
+/** Whether you're seeing him for the first time on this device: true once. A store that can't be read: never. */
+export function clerkFirstVisit(): boolean {
+  try {
+    if (localStorage.getItem(MET)) return false;
+    localStorage.setItem(MET, "1");
+    return true;
+  } catch {
+    return false;
+  }
 }

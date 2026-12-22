@@ -3,7 +3,7 @@ import { asAdmin, tapInTown, test, townReady } from "./helpers.ts";
 
 /**
  * Chub & Chirp's burrow (Dec 17; docs/areas/town-square.md, "Chub & Chirp's burrow"), on a phone and a computer: in by Go in to their
- * burrow, its name's banner, Bun & Bug's Talk saying a line in a bubble (no Boss Crate yet). Then their challenge on the clover lawn: the line with
+ * burrow, its name's banner, Bun & Bug's Talk saying a line in a bubble (no Boss Crate yet), a page over the room stopping its frames. Then their challenge on the clover lawn: the line with
  * Chirp's chirp, the carrot kicked across (its toss, up and down, its thunk as it lands stuck), the table's pop, their rising wipe.
  * Test hooks: the room's canvas (`data-room`, `data-ready`), `__shopAt`, `__shopKeeperSay()`, `__shopIntro()` (its `carrot`), `__soundLog`.
  */
@@ -14,7 +14,7 @@ type Hooks = {
   __soundLog?: string[];
   __shopAt?: (k: string, s?: [number, number]) => { x: number; y: number } | null;
   __shopKeeperSay?: () => string | null;
-  __shopCam?: () => { focus: [number, number] } | null;
+  __shopCam?: () => { focus: [number, number]; frames: number } | null;
   __shopIntro?: () => { step: string; carrot?: Carrot } | null;
   __hopperLog?: { step: string; carrot: Carrot }[];
   __covered?: boolean;
@@ -66,6 +66,23 @@ test("Chub & Chirp's burrow: in by Go in, its banner, Bun & Bug's Talk says a li
   const cv = (await room(page).boundingBox())!;
   await page.mouse.click(cv.x + xy.x, cv.y + xy.y);
   const keeper = page.getByRole("dialog", { name: "Shopkeeper", exact: true });
+  // A page opened over the room as you walk (Dec 22, docs/decisions/2026-12-22-covered-rooms.md): the walk ends under it (their card), then
+  // the room draws no frames until the page closes.
+  await page.getByRole("button", { name: "Shop & crates", exact: true }).click();
+  const over = page.getByTestId("town-layer");
+  await expect(over.getByRole("tab", { name: "Crates" })).toBeVisible();
+  await expect(keeper).toBeVisible({ timeout: 30_000 });
+  const drawn = () => page.evaluate(() => (window as unknown as Hooks).__shopCam!()!.frames);
+  const inHalfASecond = async () => {
+    const n = await drawn();
+    await page.waitForTimeout(500);
+    return (await drawn()) - n;
+  };
+  await expect.poll(inHalfASecond, { message: "no frames under the page", timeout: 15_000 }).toBe(0);
+  const covered = await drawn();
+  await over.getByRole("button", { name: "Back" }).first().click();
+  await expect(over).toHaveCount(0);
+  await expect.poll(drawn, { message: "the room draws again" }).toBeGreaterThan(covered);
   await expect(keeper).toBeVisible({ timeout: 30_000 });
   await keeper.getByRole("button", { name: "Talk" }).click();
   await expect(keeper).toBeHidden();

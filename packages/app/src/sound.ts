@@ -2558,11 +2558,10 @@ const KING_CUES: Partial<Record<SoundName, ChampionCue>> = {
 };
 /**
  * Plays a sound of the God King's own moments: the champion's in its place if he has his own, else (or if it fails) the God King's.
- * `id`: a champion shown by himself (his opening), not the one on.
  * (His moments only: the Stranger's shout and the vote's slash are the same files, played with `play`.)
  */
-export const playKing = (name: SoundName, id: ChampionId = championId()) => playChampion(id, name);
-/** The same for any champion, on or not: the shop's preview of him (champion-tab/). */
+export const playKing = (name: SoundName) => playChampion(championId(), name);
+/** The same for any champion, on or not: the shop's preview of him (champion-tab/), and his opening (champion-open/). */
 export function playChampion(id: ChampionId, name: SoundName) {
   const cue = KING_CUES[name];
   if (!cue || !CHAMPION_VOICES[id].sounds) return play(name);

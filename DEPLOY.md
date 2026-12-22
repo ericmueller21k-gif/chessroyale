@@ -275,8 +275,8 @@ What to watch in the Cloudflare dashboard (the names move around; search the das
 - **Storage & Databases → D1 → hunchess → Metrics:** read and write queries, rows written, query latency, size.
   After the capacity work, writes are about one per player per hour plus match results; reads about one per page
   view. Healthy: write latency p90 under 10 ms, and no "overloaded" errors in the logs.
-- **The live line itself:** `https://hunchess.com/api/live` answers with online / matches / queue; an uptime monitor
-  on it is the simplest health check.
+- **The site itself:** `https://hunchess.com/api/status` answers anyone, with the switches in force; an uptime monitor on it
+  is the simplest health check (item 4 below). `/api/live` isn't one: it answers 403 to anyone signed out.
 
 **Alerts to set (Eric, about 10 minutes):**
 1. **Billing (do this first):** Manage Account → **Billing → Billable usage / Budget alerts → Add budget alert**:
@@ -286,8 +286,22 @@ What to watch in the Cloudflare dashboard (the names move around; search the das
 3. **Errors:** Workers & Pages → chessroyale → Observability → **Alerts** (if offered on the plan): error rate over
    1% for 5 minutes, emailed. If alerts aren't offered, the weekly Workers summary email (Notifications →
    Add → Workers) plus the uptime check below cover it.
-4. **Uptime:** a free external monitor (e.g. UptimeRobot) on `https://hunchess.com/api/live` every 5 minutes, emailed
-   when it fails twice. (Cloudflare Health Checks need a Pro zone plan, $20/month; not needed.)
+4. **Uptime:** a free outside monitor, [UptimeRobot](https://uptimerobot.com/pricing/)'s Free plan (read Dec 21: 50 monitors, a
+   check every 5 minutes, email and Discord alerts, [business use allowed](https://uptimerobot.com/terms/), no credit card). The
+   GitHub check (`uptime.yml`) isn't enough: it asks to run every 5 minutes, and GitHub ran it every 8.2 hours on average from
+   Dec 4 to 21, with one gap of 20.5 hours.
+   1. While Access guards the whole site, open one address to the monitor: Cloudflare → **Zero Trust → Access controls →
+      Applications** → the site's application → **Edit → Destinations → Public path overrides → Manage public paths**. Under
+      `hunchess.com`, type `/api/status`, then **Add path pattern → Apply → Save**. It shows only which parts are paused and the
+      banner. Check in a private window that `hunchess.com/api/status` answers and `hunchess.com` still asks you to sign in
+      ([Cloudflare's steps](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/#make-specific-paths-public)).
+      After launch, when Access is off the site, skip this step.
+   2. Sign up at uptimerobot.com, then **+ Add New Monitor**. Type **Keyword**, URL `https://hunchess.com/api/status`, keyword
+      `"paused"` with its quotation marks, alert when the keyword is **not found**, every 5 minutes. Tick your email, then **Create Monitor**.
+      (A plain HTTP monitor would take Access's sign-in page for the game being up.)
+   3. For Discord: **Integrations & API → Discord → Add**, paste a webhook URL made as in item 5, choose the events, **Save**.
+      Then tick it on the monitor too ([their steps](https://uptimerobot.com/integrations/discord-integration/)).
+   It can't see a broken database, because `/api/status` never reads it. The game's own alerts (item 5) page for that.
 5. **Discord (the game's own alerts, alerts.ts; docs/areas/ops.md, "Alerts"):** in Discord, a private channel (e.g.
    `#hunchess-alerts`) → **Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL**. Then in Cloudflare,
    Workers & Pages → chessroyale → Settings → Variables and Secrets → **Add**: name `ALERT_WEBHOOK`, type **Secret**, value the

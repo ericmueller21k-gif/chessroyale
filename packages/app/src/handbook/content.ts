@@ -17,6 +17,7 @@
 import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import { CHAMPION_VOICES, isChampion } from "../characters/champion-voices.ts";
 import {
+  CHAMPION_LINES,
   SHOP,
   WELCOME_GIFT,
   championOdds,
@@ -140,8 +141,8 @@ export interface HandbookSources {
    * offerPrice), and what the Boss Crate and the bundle give with their odds, in the words their buy pop-ups show (core's offerLine).
    */
   shopCrates: { winter: number; beta: number; spring: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
-  /** The random champion (Dec 21): its price and the champions in the roll (none: not on sale, so not said). */
-  champions: { price: number; roll: readonly string[] };
+  /** The random champion (Dec 21): its price, the champions in the roll and the ones in the Welcome Champion Capsule (none: not on sale, or no capsule, so not said). */
+  champions: { price: number; roll: readonly string[]; capsule: readonly string[] };
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
   /** The quiet around an ultimate (BOSS_POWERS.ultQuiet): no other power of a boss's the turn before, during, and after it. */
@@ -189,7 +190,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
     bossLine: offerLine("boss"),
     bundleLine: offerLine("bundle"),
   },
-  champions: { price: championPrice(), roll: SHOP.champions.roll },
+  champions: { price: championPrice(), roll: SHOP.champions.roll, capsule: WELCOME_GIFT.championCapsule },
 };
 
 // ---------------- Numbers as words ----------------
@@ -493,14 +494,22 @@ function crates(src: HandbookSources): HandbookSection {
   };
   const prize = (myOdds.find((x) => isPrize(my, x.item))?.weight ?? 0) / 100;
   const mythic = [myTier("legendary"), myTier("mythic"), prize ? `its own Mythic prize, ${pct(prize, 1)}` : ""].filter(Boolean).join("; ");
-  // (The random champion, Dec 21, with the odds its "Show odds" has.)
+  // (The random champion, Dec 21, and the free one in the Welcome Champion Capsule, with the odds their "Show odds" have.)
   const C = src.champions;
-  const odds = championOdds([], C.roll);
-  const champion = C.roll.length
-    ? `
-- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. You get ${C.roll.length === 1 ? "" : `one of ${n(C.roll.length, "champion")}, each as likely: `}${list(odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id)), C.roll.length === 1 ? "and" : "or")}. Its color is ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}. If you already have that champion in that color, it rolls again. In Belgium, the Shop doesn't sell champions.${WELCOME_GIFT.championCapsule ? `
-- **Every account gets one free Welcome Champion Capsule.** It holds a random champion with the same odds. You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too, and you can never trade the champion.` : ""}`
-    : "";
+  const rolls = (roll: readonly string[], who: string, whose: string) => {
+    const odds = championOdds([], roll);
+    const names = odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id));
+    return `
+- **${who} ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each as likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
+- **${whose} color is random:** ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}.`;
+  };
+  const fights = "Your champion fights in the God King's place in your boss battles, and only you see it.";
+  const sold = C.roll.length ? `
+- **A random champion costs ${n(C.price, "coin")}.** ${fights} In Belgium, the Shop doesn't sell champions.${rolls(C.roll, "You get", "The champion's")}` : "";
+  // (Its own odds only where they aren't the Shop's, said just above.)
+  const same = C.capsule.join() === C.roll.join();
+  const champion = sold + (C.capsule.length ? `
+- **Every account gets one free Welcome Champion Capsule.** It holds a random champion${same ? " with the same odds" : ""}.${sold ? "" : ` ${fights}`} You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too, and you can never trade the champion.${same ? "" : rolls(C.capsule, "The capsule holds", "Its champion's")}` : "");
   return {
     id: "crates",
     title: "Crates and items",
@@ -606,7 +615,7 @@ function refunds(src: HandbookSources): HandbookSection {
 - **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
-- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. Crate keys can't be returned.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crate keys and random champions" : "Crate keys"} can't be returned.
 - **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.
@@ -632,7 +641,7 @@ function trades(src: HandbookSources): HandbookSection {
 - **Anything you agree to outside HunChess, such as money, is between you and the other player.** We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.
 - **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Your locker shows the day on each item that's waiting.
 - **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address or a Google account is added to yours.
-- **Some items never trade:** the Welcome Crate's ride,${WELCOME_GIFT.championCapsule && src.champions.roll.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
+- **Some items never trade:** the Welcome Crate's ride,${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
 - **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
 `,
   };

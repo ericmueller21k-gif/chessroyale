@@ -38,7 +38,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the cards and the chat box are all inside the box. A computer is a window 1024 px wide or more **with a mouse** (`(hover: hover)
   and (pointer: fine)`, `COMPUTER` in `TownPage.tsx`, the same test the desktop board uses): phones, tablets (a tablet on its side
   included: touch) and a mouse window narrower than 1024 px have the whole screen and both icons at the right, as before.
-  `TownPage` wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
+  `WorldFrame` (`TownPage.tsx`; the Holiday Dungeon shares it, Dec 22) wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
   `in-frame` to its screen (`town.css`: in the page's flow, the window's height, not fixed). On a computer **the chat icon sits right
   after the "Town square" title and the gear alone at the right end** (`town-chat.css`: the tools' box `display: contents`, the gear
   `margin-left: auto`): the chat's place was hard to see at the far right. **The side menu's Play with friends, Daily Quests, Shop & crates and Profile open
@@ -351,7 +351,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   with a bigger font (about 12 lines), and in the frame 500 × 190 (8 lines: Eric, Oct 30, made it 120, a third as tall, "so easy to
   click on it when running around"; Nov 12, about half as tall again (4 more lines), "bump the desktop to about 4 or 5 more lines. Make it about 1.5 times the
   current height"; `docs/decisions/2026-10-30-town-chat-short.md`, `2026-11-12-town-chat-hints.md`; the phone's is unchanged: a taller one
-  would cover more of the map it walks on; `CHAT.computerQuery` is styles.css' computer). It keeps one place and size whatever it
+  would cover more of the map it walks on; `CHAT.computerQuery` is styles.css' computer). A mouse window from 900 to 1023 px has no frame and
+  the frame's height (Dec 22, 150 to 190 px with the window's: the 340 covered the Battle Tower's clerk). It keeps one place and size whatever it
   holds, **and in every mode**: the stream ends above a **30 px strip at its foot that is reserved for the typing line** whether it shows
   or not (v4), so the line appearing moves nothing. **Nothing is drawn behind or round the text** (Eric, Oct 28, from his phone:
   "clearly a container still showing behind the text"; "I don't want the shadow text period"): no backing, border, bar, box-shadow,
@@ -473,7 +474,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   under you (Oct 26, Eric: the ring and the shadow together "looks sloppy"); your gold name tag marks you, and your
   shadows are a bot's, sized from the pawn rather than the margin your items are drawn in.
   **Items that play (Nov 27; [decision](../decisions/2026-11-27-town-item-frames.md)):** a worn item in `TOWN_ITEM_FRAMES` (the tube's twist,
-  the cane's strand) is painted as its loop's frames once as the figure is dressed (`dressedPawn`'s `play`: its CSS animations stopped at each
+  the cane's strand; since Dec 21 the crown's flames, the parrot's flap, the Tommy Gun's key and puff) is painted as its loop's frames once as the figure is dressed (`dressedPawn`'s `play`: its CSS animations stopped at each
   moment), each kept as a patch over the still (`patches`); render.ts `loopAt` picks one by the shared clock, drawn after the still in
   `drawSprite`. Identical looks share them (`looks` in Town.tsx); others' looks play `othersLooks` at most; riders, the far band and reduced
   motion show the still. Kept on the loading screen: the street's engine queues a look's whole loop with its first frame (engine3d.ts
@@ -876,6 +877,9 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   another room (the stairs' Go up, a back door) tapped then waits the same way and goes through (`passNext`, Nov 13). A way through
   to the room you have just come into is that same way tapped twice, and you stay; a Go up tapped again while the server answers the
   walk-up's top floor is that same climb (Nov 14: kept, it went through to the top again as the top faded in).
+- **A page over a room** (Dec 22): `TownPage.tsx` holds the crate opening's cover (`crate-open/cover.ts`) while a page hides the room, so
+  the room draws no frames under it. It finishes what's under way first (`atRest`, ShopRoom.tsx: an intro, a walk, a run to a door). Daily
+  Quests and Play with friends are cards the room shows round (`see`), so it goes on under them.
   **The area banner (Nov 11, Eric's mockup):** as the black lifts on a room you walked into through its door (the town's, or Rolling
   Dough's door between rooms; never one you arrive in by a challenge), its name across a soft dark band a third down the room's view:
   the boss's name and 's in gold in the pixel font ("DON DOUGH'S"; Rolling Dough's back room "BACK ROOM"; a room with no boss nothing; never over a name that already starts with the boss's name, "GINGER IGLOO", "HOLLOW PEAK", "CHANDY'S SWAMP": Eric, Nov 16),
@@ -1556,6 +1560,9 @@ noted wherever a slice changed one.
   stopped walking: a card is hidden while its home is off the screen on your walk, and a look right after the tap failed on a busy
   runner ([2026-12-19-flakes-stripe-igloo.md](../decisions/2026-12-19-flakes-stripe-igloo.md)). On the tests' software WebGL a town load takes 5 to 9 s
   and every round trip to a page with a town waits on its frames: open a town only where the test needs it.
+- **Several towns in one test** (Dec 21): `anotherPlayer(browser)` opens another player and `enterTown(page, url)` their town, held once it's
+  in (e2e/helpers.ts): the chat, who's where and the tables' games still come in, nothing in it draws. Before a test drives it or reads what it
+  draws: `soloTown(page)` (the others held) or `townLetGo(page)`.
 - `e2e/shop.spec.ts` (Nov 2, inside a shop; phone and computer): Babur's card's "Go in", inside zoomed out (+ and − switch to Close and back), a tap
   on the Shopkeeper walks you up and its card's Talk opens "Babur's Boss Crate" (the price line, Balloon Pup, what you have, both buys
   greyed with nothing to pay), the header saying "Babur's Circus", then the view dragged back to the door, "Go out" and you're outside

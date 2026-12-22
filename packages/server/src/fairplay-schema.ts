@@ -106,14 +106,15 @@ export const FAIRPLAY_SCHEMA = [
     user_id TEXT PRIMARY KEY,
     trail TEXT NOT NULL
   )`,
-  // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it).
+  // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it;
+  // "<day>:look": those made for the crowd's one look, against its share, deep.lookShare).
   `CREATE TABLE IF NOT EXISTS fairplay_budget (
     day TEXT PRIMARY KEY,
     searches INTEGER NOT NULL
   )`,
   // HunChess AntiCheat's silent pool (Dec 2; fairplay-pool.ts): a pooled player's row beside their `pool` case (when, a second pooling,
   // the lock, the detection that pooled them, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the
-  // events Rank Protection reads (a game a release undid). Indexed by player and by opponent: an account's deletion
+  // events Rank Protection reads (a game a release undid: 'undone') and where the crowd's one look ended ('look'). Indexed by player and by opponent: an account's deletion
   // clears both (the #1139 review's m6).
   `CREATE TABLE IF NOT EXISTS anticheat_pool (
     user_id TEXT PRIMARY KEY,

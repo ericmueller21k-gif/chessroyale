@@ -1295,6 +1295,11 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   expect(await grants.evaluate((el) => el === el.parentElement!.lastElementChild)).toBe(true);
   await grants.getByRole("button", { name: "+1 crate key" }).click();
   await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("1");
+  // (Coins, Dec 22: the count at the top follows at once.)
+  const coins = async () => Number((await page.locator(".shop-coins-buy").textContent())!.replace(/\D/g, ""));
+  const had = await coins();
+  await grants.getByRole("button", { name: "+100,000 coins" }).click();
+  await expect.poll(coins).toBe(had + 100_000);
   await grants.getByRole("combobox", { name: "Boss" }).selectOption("tiger");
   await grants.getByRole("button", { name: "+3 tokens" }).click();
   await expect(babur.locator(".token-count")).toHaveText("3");
@@ -2717,6 +2722,15 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   }));
   if (phone) expect(fit.bottom, "everything closed fits a 390 × 844 phone").toBeLessThanOrEqual(fit.h);
   expect(fit.sideways).toBe(0);
+  // On a computer its background runs from the side menu to the right column and covers neither (Dec 22: it was painted over both).
+  if (!phone) {
+    const [edges, sides] = await page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector(".crate-page")!, "::before");
+      const w = (sel: string) => `${document.querySelector(sel)!.getBoundingClientRect().width}px`;
+      return [[s.left, s.right], [w("nav[aria-label='Menu']"), w(".fd-right")]];
+    });
+    expect(edges, "the crate page's background, from the side menu to the right column").toEqual(sides);
+  }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-closed-${test.info().project.name}.png` });
   // A tier opens to its items' tiles, by name; a tile previews its item; a second tap closes the tier.
   const common = page.locator('.tier-row[data-tier="common"]');
@@ -2809,4 +2823,12 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   // (Then the spin, blurred: forward at full speed, well past where it started within a few frames.)
   expect(strip.slice(spin, spin + 6).some(([x]) => x < -40), "the spin at full speed").toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("a Welcome Crate's page in light (Dec 22): \"Possible rides\" is pale on the crate's dark card", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("brc.theme", "light"));
+  await page.goto("/shop?crates&nolanding");
+  await page.getByText(/Welcome Crate 1/).first().click();
+  const color = await page.getByRole("heading", { name: "Possible rides" }).evaluate((el) => getComputedStyle(el).color.match(/\d+/g)!.slice(0, 3).map(Number));
+  expect(Math.min(...color)).toBeGreaterThan(180);
 });

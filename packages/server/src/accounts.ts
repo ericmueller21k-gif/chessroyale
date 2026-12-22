@@ -34,6 +34,7 @@ import {
   type PawnColor,
   shopItem,
   starterItem,
+  wornFromLocker,
   topPercent,
   type ChatPickKind,
   type ItemLook,
@@ -68,14 +69,15 @@ import {
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
-import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
+import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
+import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
-import { SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
+import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
@@ -91,7 +93,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
-import { DUNGEON_SCHEMA } from "./dungeon.ts";
+import { DUNGEON_COLUMNS, DUNGEON_SCHEMA } from "./dungeon.ts";
 import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
 import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA, countStatements, type EtchingView } from "./scoresheets-store.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
@@ -110,6 +112,8 @@ export interface Sql {
   all<T>(sql: string, ...params: unknown[]): Promise<T[]>;
   /** Runs statements as one transaction: all of them or none (D1's batch). */
   batch(statements: readonly Stmt[]): Promise<void>;
+  /** Several SELECTs' rows in one round trip, each statement's in its place (reads.ts readTogether). Missing: they're asked one by one. */
+  read?(statements: readonly Stmt[]): Promise<unknown[][]>;
 }
 
 /** A statement for `Sql.batch`. */
@@ -137,6 +141,10 @@ export function d1Sql(db: D1Database): Sql {
     async batch(statements) {
       for (const s of statements) countD1(s.sql);
       if (statements.length) await db.batch(statements.map((s) => db.prepare(s.sql).bind(...s.params)));
+    },
+    async read(statements) {
+      for (const s of statements) countD1(s.sql);
+      return (await db.batch(statements.map((s) => db.prepare(s.sql).bind(...s.params)))).map((r) => r.results);
     },
   };
 }
@@ -447,6 +455,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
+  // How many times in a row its next position got no answer while others did (Dec 22; FAIRPLAY.deep.failTries): NULL or 0, none.
+  { table: "fairplay_matches", column: "deep_fails", type: "INTEGER" },
   // Buying coins (Nov 26, payments PR 5; purchases.ts): the age band, refunds and chargebacks, the hold, closing. Defaults for every
   // account from before: never asked, none, not held, open.
   ...PURCHASES_COLUMNS,
@@ -471,6 +481,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   ...TRADES_COLUMNS,
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
   ...SCORESHEETS_COLUMNS,
+  // Santa's prize and the run that got to him (Dec 21; santa-run.ts): the lives a saved run has left for him, and the saved run's stamp as a
+  // win that waits for one was asked for. NULL on a row from before: none lost to him, none waiting.
+  ...DUNGEON_COLUMNS,
+  ...SANTA_COLUMNS,
 ];
 /**
  * The crate boards on the boards of accounts that no longer hold their copy (Dec 21): a trade or a locker delete before then left the
@@ -504,6 +518,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
+  // (The 1 v 1 games waiting for the deep check. The residents' lists name it (fairplay-duel.ts, INDEXED BY), which fails without it, so
+  // it's made here, on every schema run, and not only with its column: a database whose column came first gets it too. Dec 22.)
+  `CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0`,
   // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
   // points, so the index stays small: rank-protection.ts. After the columns: `rp` is one.)
   `CREATE INDEX IF NOT EXISTS results_lobby_rp ON results (lobby, played_at) WHERE rp IS NOT NULL`,
@@ -527,6 +544,13 @@ function LATEST_RATING(userId: string) {
 }
 /** A result row counts for ranking (online; ranked, or from before the rule; not held by a fair-play review). */
 const countsForRanking = (r: { online: number; ranked: number | null; held?: number | null }) => r.online === 1 && r.ranked !== 0 && !r.held;
+
+/** An account's 10 latest results, each with the account's latest rating that counts (LATEST_RATING). */
+const latestResults = (sql: Sql, userId: string) =>
+  sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; played_at: number; rating: number | null }>(
+    `SELECT mode, online, placement, players, team_won, played_at, ${LATEST_RATING("?1")} AS rating FROM results WHERE user_id = ?1 ORDER BY played_at DESC, id DESC LIMIT 10`,
+    userId,
+  );
 
 /** Sets an account's ranking rating from its results again (after results are held or released by fair play). */
 export async function refreshRating(sql: Sql, userId: string): Promise<void> {
@@ -591,6 +615,9 @@ async function settlesWithin(run: Promise<void>, ms: number): Promise<boolean> {
  * passed over would never be made again (review of #1505).
  */
 export const refusedStatement = (e: unknown): boolean => /SQLITE_/.test(String(e));
+
+/** D1 itself failed (overloaded, reset, its connection lost), whatever the statement: no fault of the row being worked on. */
+export const databaseDown = (e: unknown): boolean => /D1_ERROR|D1 DB|Network connection lost/.test(String(e)) && !refusedStatement(e);
 
 /** The tables whose columns the schema run reads: fairplay_identities (for its key) and every table COLUMNS adds to. */
 const COLUMN_TABLES = [...new Set(["fairplay_identities", ...COLUMNS.map((c) => c.table)])];
@@ -777,20 +804,29 @@ export interface User {
 export async function createGuest(sql: Sql, now: number, name = "Player"): Promise<{ user: User; token: string }> {
   const id = randomToken(12);
   // (A guest is never staff: "HunChess" and staff's words in its name are refused, Eric Nov 27 and Dec 3: isReservedName.)
-  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now);
-  const token = await createSession(sql, id, now);
-  return { user: (await getUser(sql, id))!, token };
+  // (The account and its session in one trip, both or neither.)
+  const token = randomToken();
+  const called = cleanName(name) ?? "Player";
+  await sql.batch([stmt("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, called, now, now), sessionInsert(await sha256(token), id, now)]);
+  // (The row as it was just written, never read back: a read that failed here left the guest behind, and the next ask made another.)
+  return { user: { id, name: called, icon: "♟", email: null, google_sub: null, created_at: now, pawn_color: null, resident: null, name_held: null }, token };
 }
 
+const sessionInsert = (hash: string, userId: string, now: number) => stmt("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hash, userId, now, now + SESSION_DAYS * DAY);
 export async function createSession(sql: Sql, userId: string, now: number): Promise<string> {
   const token = randomToken();
-  await sql.run("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", await sha256(token), userId, now, now + SESSION_DAYS * DAY);
+  await sql.batch([sessionInsert(await sha256(token), userId, now)]);
   return token;
 }
 
 export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
+  sessionEnded();
 }
+/** Sessions ended by this instance: a gate's read begun before one isn't used after it (userOfRequest). Whatever ends one calls sessionEnded. */
+let sessionsEnded = 0;
+export const sessionEnded = () => void sessionsEnded++;
+export const sessionsEndedSoFar = () => sessionsEnded;
 
 /**
  * Expired sessions go (Dec 3, the accounts audit's issue 4: a sign-in is kept for a year, then nothing of it stays): the Worker's 15-minute
@@ -803,25 +839,49 @@ export async function purgeSessions(sql: Sql, now: number): Promise<void> {
 /** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */
 export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE user_id = ?", userId);
+  sessionEnded();
 }
 
 export const getUser = (sql: Sql, id: string) =>
   sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident, name_held FROM users WHERE id = ?", id);
 
-/** The user a session token belongs to (null if unknown or expired). */
+/** An account's columns as a session's read brings them (`users` as `u`): userFromToken's read, and the ban gate's (ban-gate.ts). */
+export const SESSION_ACCOUNT = "u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held";
+/** A live or expired session's open account and when the session ends; null: no such session, or a closed account's. */
+export type SessionAccount = (User & { expires_at: number }) | null;
 /**
+ * What the ban gate read at the start of a request, for that request alone (Dec 22; docs/decisions/2026-12-22-session-read-once.md): kept
+ * by the Request itself, never by its token, so no other request can meet it. Handed on once, and never after a session ended here: whoever
+ * asks after a sign-in or a sign-out in the same request reads it new.
+ */
+const gateReads = new WeakMap<Request, { token: string; account: SessionAccount; ended: number }>();
+/** (`ended`: sessionsEndedSoFar before the read was asked, so a session that ends while it's on its way back counts too.) */
+export const keepGateRead = (request: Request, token: string, account: SessionAccount, ended: number) => void gateReads.set(request, { token, account, ended });
+
+/** The account behind a request's session `token`: the ban gate's read where it made one just now, else its own (userFromToken). */
+export async function userOfRequest(sql: Sql, request: Request, token: string | null | undefined, now: number, touch?: (userId: string) => unknown): Promise<User | null> {
+  const read = gateReads.get(request);
+  gateReads.delete(request);
+  return userFromToken(sql, token, now, touch, read && read.token === token && read.ended === sessionsEnded ? read.account : undefined);
+}
+
+/**
+ * The user a session token belongs to (null if unknown or expired). `read`: what this request already read of it (userOfRequest).
  * `touch` marks the account as seen: by default a D1 write (at most every 15 s); the Worker passes the live hub's
  * presence instead (presence.ts), which writes D1 at most once a minute.
  */
-export async function userFromToken(sql: Sql, token: string | null | undefined, now: number, touch?: (userId: string) => unknown): Promise<User | null> {
+export async function userFromToken(sql: Sql, token: string | null | undefined, now: number, touch?: (userId: string) => unknown, read?: SessionAccount): Promise<User | null> {
   if (!token) return null;
   // (The session and its account in one read, Nov 10: each D1 read is a round trip, and every signed-in request starts here.)
-  const s = await sql.first<User & { expires_at: number }>(
-    // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
-    // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
-    await sha256(token),
-  );
+  const s =
+    read !== undefined
+      ? read
+      : await sql.first<User & { expires_at: number }>(
+          // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
+          // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
+          `SELECT ${SESSION_ACCOUNT}, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL`,
+          await sha256(token),
+        );
   if (!s || s.expires_at < now) return null;
   if (touch) touch(s.id);
   else await touchUser(sql, s.id, now);
@@ -1517,17 +1577,6 @@ export async function lobbyResult(sql: Sql, userId: string, code: string): Promi
   return row ? { mode: row.mode, placement: row.placement, players: row.players, playedAt: row.played_at } : null;
 }
 
-/** One mode's results added up for an account (profile's stats): SQL's sums, null over no rows. */
-interface ModeSums {
-  mode: string;
-  matches: number;
-  wins: number | null;
-  finals: number | null;
-  total: number | null;
-  best: number | null;
-  team_wins: number | null;
-}
-
 export interface ModeStats {
   matches: number;
   wins: number;
@@ -1598,15 +1647,23 @@ export async function profile(
   sql: Sql,
   user: User,
   admins: AdminCheck = NO_ADMINS,
-  opts: { leaves?: boolean; after?: Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null } = {},
+  opts: { leaves?: boolean; after?: (sql: Sql) => Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null } = {},
 ): Promise<Profile> {
   const admin = admins(user);
+  // (Dec 21: this answer's reads go together, each table read once: reads.ts. A part that can't be read has its fallback, but an overload
+  // of the database fails the whole answer, which the app then asks for again: never an account that looks empty. The one exception is the
+  // flag's country, saved below: the next load saves it.)
+  sql = readTogether(sql);
+  const settled = opts.after ? opts.after(sql) : Promise.resolve();
+  // (Asked for with the first reads; asked again after `after` only if it wrote something.)
+  if (opts.after) for (const early of [resultSums, latestResults]) early(sql, user.id).catch(() => undefined);
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
-  const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
+  const finished = () => settled.then(() => finishedGames(sql, user.id));
+  const welcome = orElse(grantWelcomeCrate(sql, user.id, Date.now(), async () => (user.email || user.google_sub ? finished() : null)), [], `welcome crate for ${user.id}`);
   // (The Welcome Champion Capsule beside it, Dec 21: champion-capsule.ts. Never a guest's or a resident's, so nothing is read for one.)
   const getsCapsule = !!(user.email || user.google_sub) && user.resident !== 1;
-  const capsule = getsCapsule && grantCapsule(sql, user.id, Date.now()).catch((e: unknown) => console.log(`champion capsule for ${user.id}: ${String(e)}`));
+  const capsule = getsCapsule && orElse(grantCapsule(sql, user.id, Date.now()), false, `champion capsule for ${user.id}`);
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
   // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the
@@ -1616,42 +1673,26 @@ export async function profile(
   const modeOn = (m: RankMode) => !!opts.modes?.[m];
   // (One read of each mode's row for its summary and its leave rules: the review of #1258, N2.)
   const modeRow = { crowd: modeOn("crowd") ? readModeRow(sql, user.id, "crowd") : null, squads: modeOn("squads") ? readModeRow(sql, user.id, "squads") : null };
-  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : rankedLeaves(sql, user.id, now, m, modeRow[m]!).catch(() => null));
-  const modeRank = (m: RankMode) => (modeRow[m] ? modeSummary(sql, user.id, m, now, modeRow[m]!).catch(() => null) : null);
-  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves, beatSanta] = await Promise.all([
-    (opts.after ?? Promise.resolve()).then(() =>
-      Promise.all([
-        sql.all<ModeSums>(
-          "SELECT mode, COUNT(*) AS matches, SUM(placement = 1) AS wins, SUM(placement <= 4) AS finals, SUM(placement) AS total, MIN(placement) AS best, SUM(team_won = 1) AS team_wins FROM results WHERE user_id = ? GROUP BY mode",
-          user.id,
-        ),
-        sql.first<{ rating: number | null }>(`SELECT ${LATEST_RATING("?")} AS rating`, user.id),
-        sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; played_at: number }>(
-          "SELECT mode, online, placement, players, team_won, played_at FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 10",
-          user.id,
-        ),
-      ]),
-    ),
-    chatStanding(sql, user.id, Date.now()).catch(() => null),
-    sql
-      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number; country: string | null; flag_off: number | null }>(
-        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen, country, flag_off FROM users WHERE id = ?",
-        user.id,
-      )
-      .catch(() => null),
+  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : orElse(rankedLeaves(sql, user.id, now, m, modeRow[m]!), null));
+  const modeRank = (m: RankMode) => (modeRow[m] ? orElse(modeSummary(sql, user.id, m, now, modeRow[m]!), null) : null);
+  const me = accountRow(sql, user.id);
+  const [[byMode, rows], chatMod, account, shop, locker, ranked1v1, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves, beatSanta] = await Promise.all([
+    settled.then(() => Promise.all([resultSums(sql, user.id), latestResults(sql, user.id)])),
+    orElse(chatStanding(sql, user.id, Date.now()), null),
+    me,
     shopState(sql, user.id, admin),
-    lockerState(sql, user.id, admin, Promise.all([welcome, capsule])),
+    lockerState(sql, user.id, admin, Promise.all([welcome, capsule]), true),
     rankedSummary(sql, user.id, admins),
-    xpOf(sql, user.id),
-    opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
-    pointsBackNotice(sql, user.id).catch(() => null),
-    userStreak(sql, user.id, Date.now()).catch(() => null),
+    opts.leaves === false ? null : orElse(rankedLeaves(sql, user.id, Date.now(), "1v1", me.then(rankedRow)), null),
+    orElse(pointsBackNotice(sql, user.id), null),
+    orElse(userStreak(sql, user.id, Date.now()), null),
     modeRank("crowd"),
     modeRank("squads"),
     modeLeave("crowd"),
     modeLeave("squads"),
-    clausCrateWon(sql, user.id).catch(() => false),
+    orElse(clausCrateWon(sql, user.id), false),
   ]);
+  const chatOnRow = account.known ? account : null;
   const stats = (ms: readonly ModeSums[]): ModeStats => {
     const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
     const matches = sum("matches");
@@ -1692,9 +1733,9 @@ export async function profile(
     shop,
     locker,
     stats: { all: stats(byMode), classic: stats(byMode.filter((m) => m.mode === "classic")), crowd: stats(byMode.filter((m) => m.mode === "crowd")), boss: stats(byMode.filter((m) => m.mode === "boss")) },
-    rating: ratingRow?.rating ?? null,
+    rating: rows[0]?.rating ?? null,
     ranked1v1,
-    xp,
+    xp: account.xp ?? 0,
     leaves,
     crowdRank,
     squadsRank,
@@ -1715,7 +1756,7 @@ export async function profile(
     flag: { country, show: chatOnRow?.flag_off !== 1 },
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
     ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
-    ...(chatOnRow && chatOnRow.chargebacks > chatOnRow.chargeback_seen ? { chargebackNotice: true as const } : {}),
+    ...(chatOnRow && (chatOnRow.chargebacks ?? 0) > (chatOnRow.chargeback_seen ?? 0) ? { chargebackNotice: true as const } : {}),
   };
 }
 
@@ -1985,19 +2026,10 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
  * admin's are what they really own.
  */
 export async function shopState(sql: Sql, userId: string, admin = false): Promise<ShopState> {
-  // (Its five reads at once: every D1 read is a round trip, and /api/me waits on this.)
-  const [inventory, rows, wallet, picks, champions] = await Promise.all([
-    sql.all<{ item_id: string }>("SELECT item_id FROM inventory WHERE user_id = ?", userId),
-    // (A crate board's row names one of your locker's copies, Dec 19: its item read with it, in the same read.)
-    sql.all<{ slot: string; item_id: string; def: string | null }>(
-      "SELECT e.slot, e.item_id, i.def FROM equipped e LEFT JOIN items i ON i.id = e.item_id AND i.user_id = e.user_id WHERE e.user_id = ?",
-      userId,
-    ),
-    sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", userId),
-    storedChatPicks(sql, userId),
-    championsOf(sql, userId),
-  ]);
-  const stored = inventory.map((r) => r.item_id).filter((id) => shopItem(id));
+  // (Three reads at once, two of which /api/me shares with its other parts: reads.ts.)
+  const [wear, me, champions] = await Promise.all([wearRows(sql, userId), accountRow(sql, userId), championsOf(sql, userId)]);
+  const rows = wear.filter((r) => r.kind === "on");
+  const stored = wear.filter((r) => r.kind === "own").map((r) => r.item_id).filter((id) => shopItem(id));
   const starters = SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id);
   const all = [...new Set([...starters, ...stored])];
   const copies = admin ? adminShopCopies(all) : [];
@@ -2012,12 +2044,11 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
     else if (!item && r.slot === "board" && crateBoardOf(r.def ?? (admin ? adminCopyDef(r.item_id)?.id : null))) board = r.item_id;
     else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
   }
-  return { coins: wallet?.coins ?? 0, owned, equipped, chat: chatPicks(picks, all), board, champions, ...(copies.length ? { admin: copies } : {}) };
+  return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, champions, ...(copies.length ? { admin: copies } : {}) };
 }
 
 /** Quick chat picks as stored (each kind a list, or null for the defaults). */
-async function storedChatPicks(sql: Sql, userId: string): Promise<StoredChatPicks> {
-  const row = await sql.first<{ lines: string | null; emoji: string | null }>("SELECT lines, emoji FROM chat_picks WHERE user_id = ?", userId);
+function storedChatPicks(row: { lines: string | null; emoji: string | null }): StoredChatPicks {
   const list = (v: string | null | undefined): string[] | null => {
     if (v === null || v === undefined) return null;
     try {
@@ -2027,7 +2058,7 @@ async function storedChatPicks(sql: Sql, userId: string): Promise<StoredChatPick
       return null;
     }
   };
-  return { lines: list(row?.lines), emoji: list(row?.emoji) };
+  return { lines: list(row.lines), emoji: list(row.emoji) };
 }
 
 async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids: readonly string[] | null): Promise<void> {
@@ -2241,7 +2272,15 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
   if (!state.owned.includes(item.id)) return { ok: false, message: "Get it first." };
   // Chat packs aren't equipped: every one you own is yours to use.
   if (item.slot === "chat") return { ok: true, shop: state };
-  await sql.run("INSERT INTO equipped (user_id, slot, item_id) VALUES (?, ?, ?) ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id", userId, item.slot, item.id);
+  // (Checked again in the statement that writes the row (Dec 21): an item returned since the read left a row naming it, back on once it was
+  // bought again. A starter, and an effect an admin wears, are theirs with no `inventory` row.)
+  const always = item.starter || (admin && wornFromLocker(item));
+  const worn = await sql.first(
+    `INSERT INTO equipped (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${always ? "1" : "EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)"}
+     ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id`,
+    ...[userId, item.slot, item.id, ...(always ? [] : [userId, item.id])],
+  );
+  if (!worn) return { ok: false, message: "Get it first." };
   return { ok: true, shop: await shopState(sql, userId, admin) };
 }
 

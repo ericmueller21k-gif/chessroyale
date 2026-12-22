@@ -283,6 +283,14 @@ describe("watching a game from the town (#1027's review, S5)", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(made.at(-1)!.url).toContain("?watch=1");
     expect(d.snapshot().gone).toBeNull();
+    // (Told to update, or refused any other way: said, and never tried again.)
+    made.at(-1)!.onopen!();
+    made.at(-1)!.onmessage!({ data: JSON.stringify({ t: "error", message: "Reload for the new version.", now: Date.now() }) });
+    made.at(-1)!.onclose!({ code: 1008, reason: "" });
+    expect(d.snapshot().gone).toBe("Reload for the new version.");
+    const sockets = made.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(made.length).toBe(sockets);
     d.dispose();
   });
 });
@@ -415,9 +423,9 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     expect(d.snapshot().reconnecting).toBeUndefined();
     expect(d.snapshot().pending?.move).toBe("g1f3");
     // Down for longer (each try refused before it opens: the game asked about, then tried again): the tries never wait more than
-    // reconnectMaxMs (8 s in other modes).
+    // reconnectMaxMs for the first quickTries (the other modes: MATCH_LINK.quickTries).
     let at = Date.now();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < DUEL_LINK.quickTries - 2; i++) {
       made.at(-1)!.onclose!({ code: 1006, reason: "" });
       const n = made.length;
       await vi.advanceTimersByTimeAsync(DUEL_LINK.reconnectMaxMs);
@@ -426,6 +434,18 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
       at = Date.now();
     }
     expect(d.snapshot().reconnecting).toBe(true);
+    // Refused for minutes (a server turning everyone away; Dec 22): the tries come further apart, at most MATCH_LINK.slowMs.
+    const before = made.length;
+    for (let i = 0; i < 3000; i++) {
+      const ws = made.at(-1)!;
+      if (ws.readyState === 0) {
+        ws.readyState = 3;
+        ws.onclose!({ code: 1006, reason: "" });
+      }
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(made.length - before).toBeLessThan(90);
+    expect(made.length - before).toBeGreaterThan(40);
     // Back after the move was played meanwhile (it reached the server before the drop): nothing sent again, nothing waiting.
     open(made.at(-1)!, ["e2e4", "e7e5", "g1f3"]);
     expect(made.at(-1)!.sent).toEqual([{ t: "hello", v: 1 }]);
@@ -519,6 +539,206 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     d.dispose();
     await vi.advanceTimersByTimeAsync(pingEveryMs * 3);
     expect(pings(made[1]!)).toBe(before + 1);
+  });
+
+  it("the shared link (Dec 21, link.ts): every match's drop is known at once, the waits differ, and back online it tries at once, not at the end of a wait", async () => {
+    type Sock = { readyState: number; sent: string[]; onopen: (() => void) | null; onmessage: ((e: { data: string }) => void) | null; onclose: ((e: { code: number }) => void) | null };
+    const made: Sock[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static CONNECTING = 0;
+        static OPEN = 1;
+        readyState = 0;
+        sent: string[] = [];
+        constructor() {
+          made.push(this as never);
+        }
+        send(m: string) {
+          this.sent.push(m);
+        }
+        close() {}
+      },
+    );
+    const on: Record<string, () => void> = {};
+    vi.stubGlobal("addEventListener", (t: string, f: () => void) => void (on[t] = f));
+    vi.stubGlobal("removeEventListener", (t: string) => void delete on[t]);
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ open: true }))));
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    const { NetMatch } = await import("../src/net.ts");
+    const { SquadsClient } = await import("../src/squads.ts");
+    for (const [name, m, welcome] of [
+      ["50 v 50", new NetMatch("ABCDE", "Ann", async () => []), { t: "welcome", playerId: "p1", token: "t", code: "ABCDE" }],
+      ["Squads", new SquadsClient("ABCDE"), { t: "welcome", v: 7, playerId: "p1", token: "t", code: "ABCDE", test: false }],
+    ] as const) {
+      made.length = 0;
+      const open = (ws: Sock) => {
+        ws.readyState = 1;
+        ws.onopen!();
+        ws.onmessage!({ data: JSON.stringify({ ...welcome, now: Date.now() }) });
+      };
+      m.connect();
+      expect(m.reconnecting, name).toBe(false);
+      open(made[0]!);
+      // The browser says it's offline: said at once, and the socket put down.
+      on.offline!();
+      expect(m.reconnecting, name).toBe(true);
+      // The tries go on, each refused before it opens.
+      for (let i = 0; i < 4; i++) {
+        await vi.advanceTimersByTimeAsync(DUEL_LINK.reconnectMaxMs);
+        made.at(-1)!.onclose!({ code: 1006 });
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      // Back online: a new socket now, before any time passes.
+      const n = made.length;
+      on.online!();
+      expect(made.length, name).toBe(n + 1);
+      open(made.at(-1)!);
+      expect(m.reconnecting, name).toBe(false);
+      // Silent (nothing answers its ping): dropped, as the 1 v 1's.
+      await vi.advanceTimersByTimeAsync(DUEL_LINK.pingEveryMs * 2 + DUEL_LINK.deadAfterMs);
+      expect(made[n]!.sent, name).toContain(DUEL_PING);
+      expect(m.reconnecting, name).toBe(true);
+      // A try that opens and is never welcomed (its hello lost) is given up as one stuck opening is.
+      const hung = made.at(-1)!;
+      expect(hung, name).not.toBe(made[n]);
+      hung.readyState = 1;
+      hung.onopen!();
+      await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + DUEL_LINK.pingEveryMs * 2 + DUEL_LINK.reconnectMaxMs);
+      expect(made.at(-1), name).not.toBe(hung);
+      // Tries that open only to be closed wait longer each time, as ones that never open do (it was about 150 a minute).
+      const before = made.length;
+      for (let i = 0; i < 600; i++) {
+        const ws = made.at(-1)!;
+        if (ws.readyState === 0 && ws.onopen) {
+          ws.readyState = 1;
+          ws.onopen!();
+          ws.readyState = 3;
+          ws.onclose!({ code: 1008 });
+        }
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect(made.length - before, name).toBeLessThan(30);
+      // Refused as it comes back: over, never "Reconnecting…" for good.
+      if (m instanceof SquadsClient) {
+        on.online!();
+        const ws = made.at(-1)!;
+        ws.readyState = 1;
+        ws.onopen!();
+        expect(m.reconnecting).toBe(true);
+        ws.onmessage!({ data: JSON.stringify({ t: "error", message: "No way back in.", now: Date.now() }) });
+        expect(m.gone).toBe("No way back in.");
+        // (The seat is kept, so a reload can still return to it.)
+        expect(kept.get("brc.squads.current")).toBe("ABCDE");
+        expect([...kept.values()]).toContain("t");
+        expect(m.reconnecting).toBe(false);
+        const n = made.length;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(made.length).toBe(n);
+      }
+      m.dispose();
+      expect(m.reconnecting, name).toBe(false);
+    }
+    // (Two drops in the same moment don't try again in the same moment.)
+    const waits = new Set<number>();
+    const timer = vi.spyOn(globalThis, "setTimeout");
+    for (let i = 0; i < 8; i++) {
+      const m = new NetMatch("ABCDE", "Ann", async () => []);
+      m.connect();
+      made.at(-1)!.readyState = 1;
+      made.at(-1)!.onopen!();
+      timer.mockClear();
+      made.at(-1)!.onclose!({ code: 1006 });
+      waits.add(timer.mock.calls.at(-1)![1] as number);
+      m.dispose();
+    }
+    expect(waits.size).toBeGreaterThan(4);
+    for (const w of waits) expect(w).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("a room's status that doesn't say (Dec 22, the review of #1630)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("a passing 429, 500 or 503, or a page in place of an answer, is \"can't tell\" in every mode, never \"it's over\"; the room's own word is heard", async () => {
+    const { duelStatus } = await import("../src/duel.ts");
+    const { lobbyStatus } = await import("../src/net.ts");
+    const { partyStatus, squadsStatus } = await import("../src/squads.ts");
+    let answer = () => new Response("");
+    const asked = vi.fn(async (_: string, _init?: RequestInit) => answer());
+    vi.stubGlobal("fetch", asked);
+    const all = () => Promise.all([duelStatus("ABCDE"), lobbyStatus("ABCDE"), squadsStatus("ABCDE"), partyStatus("ABCDE", "tower")]);
+    for (const [status, body] of [[429, '{"message":"Too many","retryMs":900}'], [500, "{}"], [503, '{"message":"Busy"}'], [404, '{"message":"Not found"}'], [200, "{}"], [200, "<html>"]] as const) {
+      answer = () => new Response(body, { status });
+      expect(await all(), `${status} ${body}`).toEqual([null, null, null, null]);
+    }
+    answer = () => new Response('{"open":false,"message":"Over."}', { status: 404 });
+    expect((await all()).map((s) => (typeof s === "object" ? s?.open : s))).toEqual([false, false, false, false]);
+    // (Each gives up on a server that never answers.)
+    for (const [url, init] of asked.mock.calls) expect(init?.signal, url).toBeInstanceOf(AbortSignal);
+    answer = () => new Response('{"open":true}');
+    expect((await all()).map((s) => (typeof s === "object" ? s?.open : s))).toEqual([true, true, true, true]);
+  });
+
+  it("a party's tries that open only to be closed wait longer each time, until a welcome", async () => {
+    const made: { readyState: number; onopen: () => void; onclose: () => void; onmessage: (e: { data: string }) => void }[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static OPEN = 1;
+        readyState = 0;
+        constructor() {
+          made.push(this as never);
+        }
+        send() {}
+        close() {}
+      },
+    );
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.useFakeTimers();
+    const { PartyClient } = await import("../src/squads.ts");
+    const p = new PartyClient("ABCDE", () => {}, "tower");
+    p.connect();
+    made[0]!.onopen();
+    made[0]!.onmessage({ data: JSON.stringify({ t: "welcome", memberId: "m1", token: "t", now: Date.now() }) });
+    for (let i = 0; i < 600; i++) {
+      const ws = made.at(-1)!;
+      if (ws.readyState === 0) {
+        ws.readyState = 1;
+        ws.onopen();
+        ws.readyState = 3;
+        ws.onclose();
+      }
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(made.length).toBeLessThan(25);
+    p.close();
+    // (Each wait is partly random: a restart doesn't bring every party back at the same moment.)
+    for (const [r, ms] of [[0, 250], [0.999, 499]] as const) {
+      vi.spyOn(Math, "random").mockReturnValue(r);
+      const q = new PartyClient("ABCDE", () => {}, "tower");
+      q.connect();
+      const ws = made.at(-1)!;
+      const n = made.length;
+      ws.onopen();
+      ws.onclose();
+      await vi.advanceTimersByTimeAsync(ms - 2);
+      expect(made.length, `random ${r}`).toBe(n);
+      await vi.advanceTimersByTimeAsync(4);
+      expect(made.length, `random ${r}`).toBe(n + 1);
+      q.close();
+    }
   });
 });
 

@@ -35,7 +35,7 @@ const RUN = {
  * The fields the maze's second playtest added (Dec 19): the trail, the last way, the lit piece and its seed, the pickups; and the
  * Abominable Snowman's wall of ice down (Dec 21).
  */
-const NEWER = { trail: "10".repeat(325) + "0", last: "N", roll: "rook", seed: 4_000_000_000, next: null, grabbed: ["14,7", "3,12"], wallDown: true };
+const NEWER = { trail: "10".repeat(325) + "0", last: "N", roll: "rook", seed: 4_000_000_000, next: null, grabbed: ["14,7", "3,12"], wallDown: true, id: 4_000_000_000 };
 
 async function world() {
   const { sql, d1 } = memoryDb();
@@ -107,6 +107,8 @@ describe("a run is checked", () => {
       ["a fractional seed", { ...RUN, seed: 1.5 }],
       ["a seed past 32 bits", { ...RUN, seed: 2 ** 32 }],
       ["a seed as text", { ...RUN, seed: "7" }],
+      ["a run's number past 32 bits", { ...RUN, id: 2 ** 32 }],
+      ["a run's number as text", { ...RUN, id: "7" }],
       ["a picked-up piece that can't be", { ...RUN, next: "king" }],
       ["grabbed not a list", { ...RUN, grabbed: "14,7" }],
       ["a grabbed piece that isn't a tile", { ...RUN, grabbed: ["knight"] }],
@@ -150,6 +152,28 @@ describe("saving", () => {
     expect((await save(sql, ann.id, { dungeon: "holiday", run: later, savedAt: T0 + 10, base: [T0, T0 + 10] })).body).toEqual({ saved: true, run: later, savedAt: T0 + 10 });
     expect((await save(sql, ann.id, { dungeon: "holiday", run: RUN, savedAt: T0 + 10, base: [T0 + 10] })).body).toEqual({ saved: false, run: later, savedAt: T0 + 10 });
     expect(await dungeonRun(sql, ann.id, "holiday")).toEqual({ run: later, savedAt: T0 + 10 });
+  });
+
+  it("one stamp sent twice with only the wall of ice changed between: both are saved, whichever lands first, and that one's wall stays; any other difference is another device's copy", async () => {
+    // (As the app sends them: a run's own number comes after the wall, and a run whose wall was never known has no such field.)
+    const { wallDown: _, ...newer } = NEWER;
+    const none = { ...RUN, ...newer };
+    const up = { ...RUN, ...NEWER, wallDown: false };
+    const down = { ...RUN, ...NEWER, wallDown: true };
+    for (const [first, then] of [[none, down], [down, none], [up, down], [down, up], [none, up]] as const) {
+      const { sql } = await world();
+      const ann = await signedIn(sql, "ann@example.com");
+      const send = (run: object, savedAt: number, base: number[]) => save(sql, ann.id, { dungeon: "holiday", run, savedAt, base });
+      await send(first, T0, []);
+      await sql.run("UPDATE dungeon_runs SET santa_lives = 1");
+      // (The second names the stamp when the first went without an answer, and doesn't when the first is still on its way.)
+      for (const base of [[], [T0]]) expect((await send(then, T0, base)).body).toEqual({ saved: true, run: first, savedAt: T0 });
+      for (const other of [{ ...then, beaten: ["jingle", "tinsel"] }, { ...then, seed: 5 }, { ...then, id: 5 }, { ...then, lives: 0 }]) expect((await send(other, T0, [T0])).body).toEqual({ saved: false, run: first, savedAt: T0 });
+      expect(await sql.all("SELECT run, saved_at, santa_lives FROM dungeon_runs")).toEqual([{ run: JSON.stringify(dungeonRunOf(first)), saved_at: T0, santa_lives: 1 }]);
+      // (The next save carries the device's own wall.)
+      const on = { ...then, beaten: ["jingle", "tinsel"] };
+      expect((await send(on, T0 + 1, [T0])).body).toEqual({ saved: true, run: on, savedAt: T0 + 1 });
+    }
   });
 
   it("leaving while a checkpoint is on its way: leaving names that save too, so the run as you left goes in whichever lands first", async () => {

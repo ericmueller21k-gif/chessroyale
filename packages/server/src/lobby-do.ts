@@ -1,8 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
+import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
-import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
 import { payTickets, useTowerItem } from "./tower-shop.ts";
@@ -20,6 +21,7 @@ import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
 import { santaMatchId, settleSantaWin, type SantaFair } from "./santa-match.ts";
+import { spendRun } from "./santa-run.ts";
 import { settleSnowmanWin } from "./snowman-quest.ts";
 import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -92,6 +94,8 @@ export class Lobby extends DurableObject<Env> {
   private fairStored = 0;
   /** Scoresheets: the record's `etch` (each person's counted picks) as last stored, by its count (`etchV`); stored as `fair` is. */
   private etchStored = 0;
+  /** Everyone's own judged moves (the record's `moves`) as last stored, by its count (`movesV`); stored as `fair` is. */
+  private movesStored = 0;
   /** Chat moderation: when each account's chat standing was last read (in memory: a wake reads it again). */
   private chatChecked = new Map<string, number>();
   /** Results being written now (writeResults), and when to try again after a failed write (0: no failure). */
@@ -104,9 +108,16 @@ export class Lobby extends DurableObject<Env> {
    */
   private built = new WeakMap<LobbyCore, number>();
   private stores = 0;
+  /**
+   * Every player's sockets, listed once an event for what the lobby sends (searching them all for each person was 10,000 reads a message
+   * in a full 50 v 50). Null: listed again at the next send, as after every new core and whenever a socket's player changes (`attach`).
+   * Only for sending: who's still connected is always read from the sockets themselves (socketsOf).
+   */
+  private sendList: Map<string, WebSocket[]> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    answerPings(ctx);
     ctx.blockConcurrencyWhile(async () => {
       this.record = (await ctx.storage.get<LobbyRecord>("lobby")) ?? null;
       for (const [key, icon] of await ctx.storage.list<string>({ prefix: "icon:" })) this.icons.set(key.slice(5), icon);
@@ -125,6 +136,11 @@ export class Lobby extends DurableObject<Env> {
       if (this.record && etch) {
         this.record.etch = etch;
         this.etchStored = this.record.etchV ?? 0;
+      }
+      const moves = await ctx.storage.get<LobbyRecord["moves"]>("moves");
+      if (this.record && moves) {
+        this.record.moves = moves;
+        this.movesStored = this.record.movesV ?? 0;
       }
       // (A try of the Hidden Boss's was out as the object stopped (a deploy): its answer went with it, so the lobby wakes now and tries
       // again (bosses/recluse.ts hisTryOut, lost), rather than at the try's 20 s worst case. Dec 7.)
@@ -180,6 +196,8 @@ export class Lobby extends DurableObject<Env> {
 
   private core(code: string): LobbyCore {
     this.record ??= newLobbyRecord(code, Date.now());
+    this.sendList = null;
+    const textOf = messageTexts();
     const core = new LobbyCore(this.record, {
       now: () => Date.now(),
       serverEngine: this.engineUp,
@@ -200,8 +218,8 @@ export class Lobby extends DurableObject<Env> {
       // (His phase 2 ended with no result: the health view counts them, the review of #683, M2.)
       phase2NoResult: () => this.ctx.waitUntil(countRecluseNoResult(this.env)),
       send: (playerId, msg) => {
-        const text = JSON.stringify({ ...msg, now: Date.now() } as ServerMessage);
-        for (const ws of this.socketsOf(playerId)) {
+        const text = textOf(msg, Date.now());
+        for (const ws of (this.sendList ??= this.socketsByPlayer()).get(playerId) ?? []) {
           try {
             ws.send(text);
           } catch {
@@ -237,8 +255,8 @@ export class Lobby extends DurableObject<Env> {
     }
   }
 
-  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */
-  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"]) {
+  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't: `failed`). */
+  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"], failed: (refused: boolean) => void) {
     const jobs = this.record?.scoreRequest?.jobs ?? [];
     return Promise.all(
       boards.map(async (b) => {
@@ -250,7 +268,7 @@ export class Lobby extends DurableObject<Env> {
         const t = Date.now();
         // (Sawyer's Saw Swap: the host's look past the job's moves, as the runner will take it: on the final numbers, never sent.)
         const swapped = Object.fromEntries(Object.entries(b.swapped ?? {}).filter(([m, e]) => !!job.swap && Object.hasOwn(job.swap, m) && typeof e === "number" && Number.isFinite(e) && e >= 0 && e <= 1));
-        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped);
+        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped, failed);
         const changed = Object.keys(out.expectedAfter).filter((m) => out.expectedAfter[m] !== b.expectedAfter[m]);
         if (changed.length) console.log(`engine re-check: ${changed.length} moves in ${Date.now() - t} ms`);
         return { ...b, ...out };
@@ -261,6 +279,24 @@ export class Lobby extends DurableObject<Env> {
   /** Sockets belonging to a player (identified after "hello" via the socket's attachment). */
   private socketsOf(playerId: string): WebSocket[] {
     return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as { playerId?: string } | null)?.playerId === playerId);
+  }
+
+  private socketsByPlayer(): Map<string, WebSocket[]> {
+    const by = new Map<string, WebSocket[]>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const id = (ws.deserializeAttachment() as { playerId?: string } | null)?.playerId;
+      if (!id) continue;
+      const mine = by.get(id);
+      if (mine) mine.push(ws);
+      else by.set(id, [ws]);
+    }
+    return by;
+  }
+
+  /** Writes a socket's attachment: the only way here, so the list the sends use is never behind it. */
+  private attach(ws: WebSocket, attachment: object) {
+    ws.serializeAttachment(attachment);
+    this.sendList = null;
   }
 
   /**
@@ -480,34 +516,38 @@ export class Lobby extends DurableObject<Env> {
   }
 
   /**
-   * Stores the record: everything but `last`, `fair` and `etch` under "lobby", `last` under "last" when any of it changed,
-   * `fair` under "fair" when a round added to it, and `etch` (scoresheets' counted picks) under "etch" the same.
+   * Stores the record: everything but `last`, `fair`, `etch` and `moves` under "lobby", `last` under "last" when any of it changed,
+   * `fair` under "fair" when a round added to it, and `etch` (scoresheets' counted picks) under "etch" and
+   * `moves` (everyone's own judged moves) under "moves" the same.
    */
   private async store(rec: LobbyRecord) {
-    const { last, fair, etch, ...rest } = rec;
+    const { last, fair, etch, moves, ...rest } = rec;
     const entries = Object.entries(last ?? {});
     const changed = entries.length !== this.lastStored.size || entries.some(([id, msg]) => this.lastStored.get(id) !== msg);
     const fairChanged = (rec.fairV ?? 0) !== this.fairStored;
     const etchChanged = (rec.etchV ?? 0) !== this.etchStored;
+    const movesChanged = !!moves && (rec.movesV ?? 0) !== this.movesStored;
     await this.ctx.storage.put({
       lobby: { ...rest, last: {} },
       ...(changed ? { last: last ?? {} } : {}),
       ...(fairChanged ? { fair: fair ?? {} } : {}),
       ...(etchChanged ? { etch: etch ?? {} } : {}),
+      ...(movesChanged ? { moves } : {}),
     });
     if (changed) this.lastStored = new Map(entries);
     if (fairChanged) this.fairStored = rec.fairV ?? 0;
     if (etchChanged) this.etchStored = rec.etchV ?? 0;
+    if (movesChanged) this.movesStored = rec.movesV ?? 0;
     countCall(changed ? "lobby.persistWithLast" : "lobby.persist");
   }
 
   /**
-   * The record as store() writes it under "lobby", to tell whether an event changed it: `last`, `fair` and `etch` are compared apart, and
+   * The record as store() writes it under "lobby", to tell whether an event changed it: `last`, `fair`, `etch` and `moves` are compared apart, and
    * `activeAt` (when anyone last sent anything) is left out, since every message moves it. It stays current in memory and is stored
    * with the next change; the closing alarm reads it from memory and sets itself again (lobbyClosing).
    */
   private shape(rec: LobbyRecord): string {
-    const { last: _last, fair: _fair, etch: _etch, activeAt: _activeAt, ...rest } = rec;
+    const { last: _last, fair: _fair, etch: _etch, moves: _moves, activeAt: _activeAt, ...rest } = rec;
     return JSON.stringify(rest);
   }
 
@@ -518,7 +558,7 @@ export class Lobby extends DurableObject<Env> {
   private unchanged(core: LobbyCore, before: string): boolean {
     if (this.serverQueue.length || this.phase2Queue.length || this.built.get(core) !== this.stores) return false;
     const rec = core.save();
-    if ((rec.fairV ?? 0) !== this.fairStored || (rec.etchV ?? 0) !== this.etchStored) return false;
+    if ((rec.fairV ?? 0) !== this.fairStored || (rec.etchV ?? 0) !== this.etchStored || (rec.movesV ?? 0) !== this.movesStored) return false;
     const last = Object.entries(rec.last ?? {});
     if (last.length !== this.lastStored.size || last.some(([id, m]) => this.lastStored.get(id) !== m)) return false;
     return this.shape(rec) === before;
@@ -576,6 +616,7 @@ export class Lobby extends DurableObject<Env> {
       this.lastStored.clear();
       this.fairStored = 0;
       this.etchStored = 0;
+      this.movesStored = 0;
       this.reservations = [];
       this.reported = null;
       await this.ctx.storage.deleteAlarm();
@@ -705,6 +746,7 @@ export class Lobby extends DurableObject<Env> {
     this.lastStored.clear();
     this.fairStored = 0;
     this.etchStored = 0;
+    this.movesStored = 0;
     this.reservations = [];
     if (keepMs) this.record.keepMs = keepMs;
     const core = this.core(code);
@@ -798,7 +840,8 @@ export class Lobby extends DurableObject<Env> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
     // The player id is attached to the socket after "hello"; the account (from the session cookie) now.
-    const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
+    const account = await accountOr503(request, this.env, (p) => this.ctx.waitUntil(p));
+    if (account instanceof Response) return account;
     // Online play needs a signed-in account (once sign-in is set up); a guest is told so on "hello". So is a player
     // banned for fair play (only someone new to this lobby: a seat already taken stays, the ban counts from the next).
     // (Where sign-in is set up a guest's socket never gets here: the guest gate refuses it first, guest-gate.ts.)
@@ -827,7 +870,7 @@ export class Lobby extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
+    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -861,9 +904,10 @@ export class Lobby extends DurableObject<Env> {
       }
     }
     // The host's scores: the engine server re-checks the close calls first (before the lobby is touched, so
-    // nothing changes under it while it waits), and its numbers are the ones used.
-    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
-      msg = { ...msg, boards: await this.recheckOnServer(msg.boards) };
+    // nothing changes under it while it waits), and its numbers are the ones used. (Not those of a host told to re-check them itself.)
+    let unchecked: "refused" | "silent" | null = null;
+    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && this.record.scoreRequest.serverRecheck && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
+      msg = { ...msg, boards: await this.recheckOnServer(msg.boards, (refused) => void (unchecked = refused ? "refused" : "silent")) };
     }
     // Who's joining (their name, icon, chat packs, stored rating, any chat ban and what they wear), read before the lobby is touched, as above.
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;
@@ -885,6 +929,8 @@ export class Lobby extends DurableObject<Env> {
     // Nothing from here to persist() waits on anything but storage: a core held across D1, KV or a fetch would store its stale board over
     // the match's (persist refuses one: staleCore).
     const core = this.core(this.record.code);
+    // (The engine server couldn't re-check the host's close calls: this round stands on its numbers, and its own re-check starts next round.)
+    if (unchecked) core.hostUnchecked(unchecked === "refused");
     if (msg.t === "hello") {
       if (attached?.guest) {
         ws.send(JSON.stringify({ t: "error", message: SIGN_IN_TO_PLAY, now: Date.now() }));
@@ -929,7 +975,7 @@ export class Lobby extends DurableObject<Env> {
       // (the outside review of Dec 3: a signed-out socket's hellos in a loop kept the container up). (Not for a resident: a lobby of
       // residents alone never asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
       if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
-      ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      this.attach(ws, { playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
       core.keepModeSeat(result.playerId, modeSeat);
       // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
       // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
@@ -997,7 +1043,7 @@ export class Lobby extends DurableObject<Env> {
     } catch {
       // Socket already closed.
     }
-    ws.serializeAttachment({ resident: true });
+    this.attach(ws, { resident: true });
     try {
       ws.close(1008, RESIDENTS_PAUSED);
     } catch {
@@ -1284,7 +1330,10 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // unvouched) grants the Claus Crate, once per account ever, or holds it for a person when fair play found something.
   // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
   // (How many of their turns went unjudged for his powers: the prize's own check, santa-match.ts TOO_MANY_UNCOUNTED.)
-  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });
+  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length, ...(rec.party?.santaRun ? { run: rec.party.santaRun } : {}) });
+  // (Lost, the life of the maze's run it was played on is spent, so a run gives one match a life: santa-run.ts. A win spends none: his crate is
+  // given once anyway, and a win closed on its result must not reach the maze as a loss. Never by an admin's test.)
+  if (rec.party?.santaRun && !p.result.teamWon && !rec.overrides?.tested) await soft("santaRun", spendRun(c.sql, p.userId, rec.party.santaRun), undefined);
   // The Abominable Snowman's golden present (Dec 21; snowman-quest.ts), the same way: a refereed, vouched win against him grants it once
   // per account ever, or holds it for a person. (His frozen turns are his powers' skips, as Santa's hat rule's are.)
   if (refereedWin(rec, p, SNOWMAN_MATCH.boss)) await settleSnowmanWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });

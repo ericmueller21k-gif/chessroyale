@@ -69,3 +69,21 @@ test("servers busy: Cancel while in line goes home and stops asking", { tag: "@p
   await page.waitForTimeout(3000);
   expect(asked).toBe(after);
 });
+
+test("servers busy as the app loads (Dec 21): the splash's line says you're in line, whole on the screen, and your account loads by itself; home never shows without it", async ({ page }) => {
+  let busy = true;
+  await page.route("**/api/me*", (route) => (busy ? route.fulfill({ status: 503, json: { busy: true, message: "Servers are busy. Try again in a moment.", retryMs: 2000 } }) : route.fallback()));
+  await page.goto("/");
+  const line = page.locator("#shell .hc-load.on .hc-load-line");
+  await expect(line).toHaveText("Servers are busy. You're in line…");
+  // (Past the splash's own wait for a silent server, FRONT_DOOR.splashWaitMs: still in line.)
+  await page.waitForTimeout(5_000);
+  await expect(line).toBeVisible();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toHaveCount(0);
+  const box = (await line.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  busy = false;
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#shell")).toHaveCount(0);
+});

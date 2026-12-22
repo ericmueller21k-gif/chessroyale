@@ -28,7 +28,9 @@ async function endPage(page: Page, at: string) {
   const m = await page.evaluate(() => {
     const t = document.querySelector(".es-screen .es-head")!.getBoundingClientRect();
     const [home, again] = [...document.querySelectorAll(".es-screen .actions .btn")].map((b) => b.getBoundingClientRect());
-    return { above: t.top, under: innerHeight - home!.bottom, scroll: document.documentElement.scrollHeight - innerHeight, stacked: again!.bottom <= home!.top && Math.abs(again!.left - home!.left) < 1 };
+    // (The page's last thing: words can follow the buttons since Dec 21, when they moved up under the rewards.)
+    const last = Math.max(...[...document.querySelectorAll(".es-screen .results-top > *, .es-screen > *:not(.results-top)")].filter((e) => e.getBoundingClientRect().height > 0 && !/absolute|fixed/.test(getComputedStyle(e).position)).map((e) => e.getBoundingClientRect().bottom));
+    return { above: t.top, under: innerHeight - last, scroll: document.documentElement.scrollHeight - innerHeight, stacked: again!.bottom <= home!.top && Math.abs(again!.left - home!.left) < 1 };
   });
   expect(m.stacked, `${at}: the buttons stacked, the next game on top`).toBe(true);
   if (m.scroll <= 0) expect(Math.abs(m.above - m.under), `${at}: centered (${m.above.toFixed(0)} above, ${m.under.toFixed(0)} under)`).toBeLessThanOrEqual(30);

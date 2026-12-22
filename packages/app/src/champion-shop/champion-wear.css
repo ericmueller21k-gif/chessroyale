@@ -16,12 +16,31 @@
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
 }
+/* (Always one line, every name the same size: 14 px, or what the longest one needs to fit its card (`--letters`, its length). 0.68: a
+   letter's width at most, on average, in these.) */
+.champ-list .bcol-opt {
+  container-type: inline-size;
+}
 .champ-list strong {
-  display: grid;
-  place-items: center;
-  min-height: 2.5em;
-  line-height: 1.25;
+  font-size: min(14px, calc(100cqi / (var(--letters) * 0.68)));
+  line-height: 18px;
+  white-space: nowrap;
   text-align: center;
+}
+/* (Wider than a phone, the line stays one row: 12 px letters where 13 px ones would wrap.) */
+.locker-champions {
+  container-type: inline-size;
+}
+@container (min-width: 500px) {
+  .locker-champions > p {
+    font-size: min(13px, calc(100cqi / 44.2));
+    white-space: nowrap;
+  }
+}
+.locker-champions .link-button:disabled {
+  color: inherit;
+  opacity: 0.6;
+  cursor: default;
 }
 .champ-tile {
   --cw-s: 1px;
@@ -42,10 +61,7 @@
   max-width: none;
   image-rendering: pixelated;
 }
-/* (Two lines' place, so a long name with "Not tradeable" wraps in a narrow column without moving what's below.) */
 .champ-colors-head {
-  height: 40px;
-  line-height: 1.15;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -57,9 +73,9 @@
 }
 .champ-colors-name {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: 0 8px;
+  white-space: nowrap;
 }
 /* (Seven dots a row: two rows, or three once there are more than fourteen, in the locker and in the preview's narrower window.) */
 .champ-colors-list {

@@ -2,25 +2,35 @@
  * The champions as the shop draws them (ChampionsTab.tsx): their pictures made ahead, and one loop that moves every figure on show. The
  * loop sleeps until the next picture is due, draws only the figures on screen, and stops with the page hidden or no figure to move.
  */
-import type { ChampionColors } from "@chessroyale/core";
+import type { ChampionColors, ChromaId } from "@chessroyale/core";
+import { chromaLook } from "../characters/champion-chromas.ts";
 import type { ChampionId } from "../characters/champion-voices.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { playChampion } from "../sound.ts";
 import { beatAt, clipOf, msOf, type Beat, type Clip, type MoveId } from "./moves.ts";
 
-/** A champion's own two colorings (his drawing's `looks`): the first is as he's drawn. */
-const LOOKS: Readonly<Record<ChampionColors, string | undefined>> = { primary: undefined, secondary: "black" };
+/** A look of his, as his drawing names it (`looks`): his original colors or a chroma, in either coloring; undefined as he's drawn. */
+export type Look = string | undefined;
+export const lookOf = (chroma: ChromaId | null, colors: ChampionColors): Look => (chroma ? chromaLook(chroma, colors) : colors === "secondary" ? "black" : undefined);
 
-/** Each picture drawn once per look, kept while the tab is open. */
+/** Each picture drawn once per look, kept while the tab is open or until `keep` drops its look. */
 export class Pictures {
-  private made: Record<ChampionColors, WeakMap<Frame, ImageData>> = { primary: new WeakMap(), secondary: new WeakMap() };
-  of(ch: Character, frame: Frame, look: ChampionColors): ImageData {
-    let img = this.made[look].get(frame);
+  private made = new Map<Character, Map<Look, Map<Frame, ImageData>>>();
+  of(ch: Character, frame: Frame, look: Look): ImageData {
+    let looks = this.made.get(ch);
+    if (!looks) this.made.set(ch, (looks = new Map()));
+    let made = looks.get(look);
+    if (!made) looks.set(look, (made = new Map()));
+    let img = made.get(frame);
     if (!img) {
-      const r = renderFrame(ch, frame, { look: LOOKS[look] });
-      this.made[look].set(frame, (img = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h)));
+      const r = renderFrame(ch, frame, { look });
+      made.set(frame, (img = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h)));
     }
     return img;
+  }
+  /** Drops the pictures of every look `wanted` says no to. */
+  keep(wanted: (ch: Character, look: Look) => boolean) {
+    for (const [ch, looks] of this.made) for (const look of [...looks.keys()]) if (!wanted(ch, look)) looks.delete(look);
   }
 }
 
@@ -39,7 +49,7 @@ export function inSlices(jobs: readonly (() => void)[], sliceMs: number, done?: 
 }
 
 export class Figure {
-  look: ChampionColors = "primary";
+  look: Look = undefined;
   /** On screen (the display's cells scroll). */
   shown = true;
   private clip: Clip | null = null;

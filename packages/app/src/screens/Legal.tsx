@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SHOP, SUPPORT_EMAIL, TRADES, XP, dollars } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SHOP, SUPPORT_EMAIL, TRADES, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
 import { countryNames } from "../handbook/content.ts";
 
 /**
@@ -13,12 +13,14 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 21, 2026";
+export const UPDATED = "December 22, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
 
 /** The report sheet's reason for a name or icon. */
+/** Whether players can get a champion: bought in the Shop, or free in the Welcome Champion Capsule. */
+const CHAMPIONS_GIVEN = SHOP.champions.roll.length + WELCOME_GIFT.championCapsule.length > 0;
 const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")) ?? "Offensive name or icon";
 
 /** Words still to be decided, in brackets so nobody takes them for final. */
@@ -186,7 +188,7 @@ export function Privacy() {
       />
       <Item
         title="Your locker and rewards"
-        what={<p>Your items, champions, coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.</p>}
+        what={<p>Your items,{CHAMPIONS_GIVEN ? " champions," : ""} coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
         kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
       />
@@ -231,7 +233,7 @@ export function Privacy() {
             When each match you start against Santa or the Abominable Snowman began and ended. If the prize for a win (the Claus Crate or the
             golden present) waits for a person to check the match, we keep which match it was, when, and what they decided. When you're signed
             in, we also keep your run through the maze so it follows you to another device: where you stand, the minions you've beaten, your
-            tokens and extra life, the presents you've opened, the pieces you've picked up, the part of the map you've seen and the way you've
+            tokens and extra lives, the presents you've opened, the pieces you've picked up, the part of the map you've seen and the way you've
             walked.
           </p>
         }
@@ -284,7 +286,9 @@ export function Privacy() {
           <>
             your moves for {FAIRPLAY.evidenceDaysUnflagged} days, or {FAIRPLAY.evidenceDays} days if you were reported or flagged,
             and longer only while a review of your account is open. Boss battles for {FAIRPLAY.bosses.keepDays} days, and longer only
-            while a flag on them stands. The rest until you delete your account, unless fair play has acted on it (below).
+            while a flag on them stands. When we delete a ranked 1 v 1 game's moves, we keep a small part of its fair-play check for up to{" "}
+            {FAIRPLAY.duel.slow.days} days after the game. It's a set of numbers from the check, and it doesn't include the
+            moves. The rest until you delete your account, unless fair play has acted on it (below).
           </>
         }
       />
@@ -525,7 +529,10 @@ export function Terms() {
 
       <h3>Virtual items</h3>
       <ul>
-        <li>Crates, coins, items, champions, God King effects and chat packs are cosmetic and never change how a match is played or scored.</li>
+        <li>
+          Crates, coins, items,{CHAMPIONS_GIVEN ? " champions," : ""} God King effects and chat packs are cosmetic and never change how a match is
+          played or scored.
+        </li>
         {/* (Friend trades, Dec 16: once trading is open to players (TRADES.enabled), items move between friends, and a deal made outside
             the game is the players' own. Until then, the line before it. docs/decisions/2026-12-16-friend-trades.md.) */}
         {TRADES.enabled ? (
@@ -549,8 +556,8 @@ export function Terms() {
         )}
         <li>You get a license to use them in the game, not ownership. They go when your account is deleted.</li>
         <li>
-          {SHOP.champions.roll.length ? "Every crate's odds and a random champion's" : "Every crate's odds"} are in <a href="#hb-crates">Crates and items</a>, above, and our
-          server {SHOP.champions.roll.length ? "rolls every one" : "opens every crate"}.
+          {CHAMPIONS_GIVEN ? "Every crate's odds and a random champion's" : "Every crate's odds"} are in <a href="#hb-crates">Crates and items</a>, above, and our
+          server {CHAMPIONS_GIVEN ? "rolls every one" : "opens every crate"}.
         </li>
         <li>
           Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else is earned by

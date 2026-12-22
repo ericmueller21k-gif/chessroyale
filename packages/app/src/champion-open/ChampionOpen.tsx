@@ -20,7 +20,7 @@ import { renderFrame, type Frame } from "../characters/sprite.ts";
 import { OpenLayer, animator, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { maskVars } from "../crate-open/masks.ts";
 import { TIER_POWER, isBig } from "../crate-open/timeline.ts";
-import { playCrateCues, playKing, warmChampionOpen } from "../sound.ts";
+import { playChampion, playCrateCues, warmChampionOpen } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
 import { OPEN, SHOW, chanceText, chromaLight, chromaTier, openCues } from "./timeline.ts";
 
@@ -87,14 +87,18 @@ function figure(id: ChampionId, chroma: ChromaId) {
 }
 
 /**
- * `onDone`: Done's tap (or Escape at the end). `noTrade`: a champion that can never be traded (the Welcome Champion Capsule's) says so. `still`: a scene's moment, `at` ms in, everything held there.
+ * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `noTrade`: a champion that can
+ * never be traded (the Welcome Champion Capsule's) says so. `still`: a scene's moment, `at` ms in, everything held there.
  */
-export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { champion: ChampionId; chroma: ChromaId; noTrade?: boolean; onDone: () => void; still?: number }) {
+export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; noTrade?: boolean; onDone: () => void; onUse?: () => void; still?: number }) {
   const stage = useRef<HTMLDivElement>(null);
   const lit = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [ended, setEnded] = useState(false);
+  // (A picture that fails to draw: thrown as this draws, for whoever opened it to catch.)
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  if (failed) throw failed.error;
   const skip = useRef<() => void>(() => undefined);
   const [fig] = useState(() => figure(champion, chroma));
   const [reduced] = useState(reducedMotion);
@@ -128,7 +132,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
       shape.current!.getContext("2d")!.putImageData(fig.dark(first), 0, 0);
       setReady(true);
-    });
+    }).catch((error: unknown) => here && setFailed({ error }));
     return () => void (here = false);
   }, []);
 
@@ -176,7 +180,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
         for (const s of SHOW) {
           const cue = kingCueAt(s.anim);
           const name = s.sound;
-          if (name && !(reduced && name === "gkSlash")) timers.push(setTimeout(() => playKing(name, champion), lead + from + cue));
+          if (name && !(reduced && name === "gkSlash")) timers.push(setTimeout(() => playChampion(champion, name), lead + from + cue));
           from += s.ms;
         }
         timers.push(setTimeout(() => setEnded(true), lead + OPEN.endAt));
@@ -202,7 +206,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
   }, [ready]);
 
   // Escape skips, then closes, one step at a time.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
@@ -286,9 +290,16 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
             <span class="cho-chance">{chanceText(chroma)}</span>
             {noTrade && <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>}
           </div>
-          <button type="button" class="ff-button cho-done" data-testid="champion-open-done" disabled={!ended} onPointerDown={(e) => ended && e.stopPropagation()} onClick={onDone}>
-            ▶ Done
-          </button>
+          <div class="cho-done" onPointerDown={(e) => ended && e.stopPropagation()}>
+            {onUse && (
+              <button type="button" class="ff-button" data-testid="champion-open-use" disabled={!ended} onClick={() => (onUse(), onDone())}>
+                ▶ Use
+              </button>
+            )}
+            <button type="button" class="ff-button" data-testid="champion-open-done" disabled={!ended} onClick={onDone}>
+              ▶ Done
+            </button>
+          </div>
         </div>
       </div>
     </OpenLayer>

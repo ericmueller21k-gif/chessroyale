@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CAPSULE_TEXT, CHAMPION_LINES, CHROMAS, SHOP, TRADE_LINES, WELCOME_GIFT, WELCOME_OPEN_XP, championPool, championPrice, championTradeable } from "@chessroyale/core";
+import { CAPSULE_TEXT, CHAMPION_LINES, CHROMAS, TRADE_LINES, WELCOME_GIFT, WELCOME_OPEN_XP, championPool, championPrice, championTradeable } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, getUser, grantReward, profile, shopState, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -16,7 +16,7 @@ import { memoryDb } from "./memory-db.ts";
 
 /**
  * The Welcome Champion Capsule (Eric, Dec 21; champion-capsule.ts): one per signed-in account ever, from level 5, opened once by the server
- * to a champion that never trades. `ROLL`: these tests' own champions, whatever is on sale (SHOP.champions.roll).
+ * to a champion that never trades. `ROLL`: these tests' own champions, whatever is in its list (WELCOME_GIFT.championCapsule) or on sale.
  */
 const T0 = Date.UTC(2026, 11, 21, 12, 0);
 const ROLL = ["ninja", "storm-wizard"];
@@ -31,15 +31,15 @@ async function account(guest = false) {
   return { sql, db, d1, id: user.id, user };
 }
 const atLevel = (sql: Sql, id: string) => setTestXp(sql, id, WELCOME_OPEN_XP, T0);
-/** `run` with the shop's roll and the capsule's switch set, then both as they were. */
-async function withSettings(roll: readonly string[], on: boolean, run: () => Promise<void>) {
-  const was = [SHOP.champions.roll, WELCOME_GIFT.championCapsule] as const;
-  const [shop, gift] = [SHOP.champions as { roll: readonly string[] }, WELCOME_GIFT as { championCapsule: boolean }];
-  [shop.roll, gift.championCapsule] = [roll, on];
+/** `run` with the capsule's own list set (empty: off), then as it was. */
+async function withList(list: readonly string[], run: () => Promise<void>) {
+  const gift = WELCOME_GIFT as { championCapsule: readonly string[] };
+  const was = gift.championCapsule;
+  gift.championCapsule = list;
   try {
     await run();
   } finally {
-    [shop.roll, gift.championCapsule] = was;
+    gift.championCapsule = was;
   }
 }
 const count = (db: Db, table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
@@ -90,29 +90,42 @@ describe("getting one", () => {
     expect(await capsuleState(sql, id, ROLL)).toEqual({});
   });
 
-  it("a profile load gives it and shows it in the locker's welcome, while champions are in the shop's roll and its switch is on", async () => {
+  it("a profile load gives it and shows it in the locker's welcome, whatever the shop sells, unless its own list is empty", async () => {
     const load = async (guest = false) => {
       const { sql, db, id } = await account(guest);
       const { welcome } = (await profile(sql, (await getUser(sql, id))!)).locker;
       return { capsule: welcome.capsule, rows: count(db, "champion_capsules") };
     };
-    await withSettings([], true, async () => expect(await load()).toEqual({ capsule: undefined, rows: 0 }));
-    await withSettings(ROLL, false, async () => expect(await load()).toEqual({ capsule: undefined, rows: 0 }));
-    await withSettings(ROLL, true, async () => {
+    await withList([], async () => expect(await load()).toEqual({ capsule: undefined, rows: 0 }));
+    await withList(ROLL, async () => {
       expect(await load()).toEqual({ capsule: {}, rows: 1 });
       expect(await load(true)).toEqual({ capsule: undefined, rows: 0 });
     });
   });
 
-  it("its switch off: one already given is hidden, can't be opened, and waits", async () => {
+  it("an overloaded database is thrown, for the whole profile to be asked again; any other failure leaves only the capsule out", async () => {
+    for (const [message, whole] of [["D1_ERROR: D1 DB is overloaded. Too many resources consumed", false], ["no such table", true]] as const) {
+      const { sql, db, id } = await account();
+      const user = (await getUser(sql, id))!;
+      const refuse = <F extends (q: string, ...p: never[]) => Promise<unknown>>(f: F) => ((q: string, ...p: never[]) => (q.includes("champion_capsules") ? Promise.reject(new Error(message)) : f(q, ...p))) as F;
+      const broken: Sql = { run: sql.run.bind(sql), batch: sql.batch.bind(sql), first: refuse(sql.first.bind(sql)), all: refuse(sql.all.bind(sql)) };
+      const load = profile(broken, user);
+      if (whole) expect((await load).locker.welcome.capsule).toBeUndefined();
+      else await expect(load).rejects.toThrow("overloaded");
+      expect(count(db, "champion_capsules")).toBe(0);
+      expect((await profile(sql, user)).locker.welcome.capsule).toEqual({});
+    }
+  });
+
+  it("its list emptied: one already given is hidden, can't be opened, and waits", async () => {
     const { sql, id } = await account();
     await grantCapsule(sql, id, T0, ROLL);
     await atLevel(sql, id);
-    await withSettings(ROLL, false, async () => {
+    await withList([], async () => {
       expect(await capsuleState(sql, id)).toBeUndefined();
       expect(await openCapsule(sql, id, T0)).toEqual({ ok: false, message: CHAMPION_LINES.soon });
     });
-    await withSettings(ROLL, true, async () => expect(await openCapsule(sql, id, T0)).toMatchObject({ ok: true }));
+    await withList(ROLL, async () => expect(await openCapsule(sql, id, T0)).toMatchObject({ ok: true }));
   });
 });
 
@@ -196,6 +209,19 @@ describe("opening it", () => {
     for (const f of readdirSync(src).filter((x) => x.endsWith(".ts"))) expect(readFileSync(join(src, f), "utf8"), f).not.toMatch(/UPDATE\s+(?:OR\s+\w+\s+)?champions\b/);
   });
 
+  it("pays and costs nothing: your coins, XP, crates and keys are the same after it, and all six champions can come out", async () => {
+    const { sql, db, id } = await account();
+    await grantReward(sql, id, 7, 0, undefined, T0);
+    await grantCapsule(sql, id, T0);
+    await atLevel(sql, id);
+    const before = db.prepare("SELECT * FROM wallets WHERE user_id = ?").get(id);
+    const r = await openCapsule(sql, id, T0 + 1);
+    expect(r).toMatchObject({ ok: true });
+    expect(WELCOME_GIFT.championCapsule).toContain(r.ok && r.got.champion);
+    expect(db.prepare("SELECT * FROM wallets WHERE user_id = ?").get(id)).toEqual(before);
+    expect(new Set(championPool([], WELCOME_GIFT.championCapsule).map((p) => p.champion)).size).toBe(WELCOME_GIFT.championCapsule.length);
+  });
+
   it("never one you have: a buy of the same pair at the same moment leaves two different ones; with every one owned, it waits", async () => {
     const { sql, db, id } = await account();
     await grantReward(sql, id, championPrice() * 100, 0, undefined, T0);
@@ -238,7 +264,7 @@ describe("the account's data and the routes", () => {
       return { status: res.status, body: (await res.json()) as Record<string, any> };
     };
     expect((await post("/api/shop/capsule", { TEST_SWITCHES: "1", PAUSE_SHOP: "1" }, { roll: ROLL })).status).toBe(503);
-    if (!SHOP.champions.roll.length) expect(await post("/api/shop/capsule", {}, { roll: ROLL })).toMatchObject({ status: 400, body: { message: CHAMPION_LINES.soon } });
+    await withList([], async () => expect(await post("/api/shop/capsule", {}, { roll: ROLL })).toMatchObject({ status: 400, body: { message: CHAMPION_LINES.soon } }));
     const r = await post("/api/shop/capsule", { TEST_SWITCHES: "1" }, { roll: ROLL });
     expect(r.status).toBe(200);
     expect(r.body.shop.champions.owned).toEqual([r.body.got]);

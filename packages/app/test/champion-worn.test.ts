@@ -116,3 +116,20 @@ describe("wearing one", () => {
     expect(b.shown()).toEqual(["ninja", "opal", "secondary"]);
   });
 });
+
+it("with no tester's pick, the test switches aren't asked: the words are read in Node too (the e2e specs), where asking throws", async () => {
+  vi.resetModules();
+  vi.doMock("../src/test-switches.ts", () => ({
+    CHAMPION_ASKED: null,
+    CHROMA_ASKED: null,
+    COLORS_ASKED: null,
+    testSwitchesAllowed: () => {
+      throw new Error("asked");
+    },
+  }));
+  const champion = await import("../src/champion-on.ts");
+  expect([champion.championName(), champion.championChroma(), champion.championColors()]).toEqual(["God King", null, "primary"]);
+  champion.setAccountChampion(WORN);
+  expect([champion.championName(), champion.championChroma(), champion.championColors()]).toEqual(["Ninja", "opal", "secondary"]);
+  vi.doUnmock("../src/test-switches.ts");
+});

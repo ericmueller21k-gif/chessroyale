@@ -331,6 +331,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 
 ## Tests
 
+- **The tests' database refuses what D1 wouldn't keep** (Dec 22): D1 stores `Infinity` and `NaN` as NULL without an error. Bind a finite
+  number, and use `memoryDb` (`packages/server/test/memory-db.ts`), which throws on them, over a stand-in of the test's own.
+
 - **Two flaky solo tests: leftover pages, the test's own thinking, the engine's first line** (Oct 6, [story](../docs/history/lessons.md#two-flaky-solo-tests-leftover-pages-the-tests-own-thinking-the-engines-first-line-oct-6-2026)):
   - A test that opens a context uses `test` from `e2e/helpers.ts`. A page left open keeps playing.
   - The player's clock is part of what's tested: do the test's own work (engine lookups) before the clock starts, not
@@ -743,7 +746,19 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   what the frame loop draws is written in one place, the drawn scene, each frame. Never keep a ref beside it to the same object and then
   give the ref a new object (`ref.current = {...}`): the loop and the drawing part ways for good. A test of a camera or anything drawn
   reads where the thing is drawn on the screen, not the state that's meant to drive it.
+- **One dropped request never leaves a screen on "Loading…"** (Dec 21, [story](../docs/history/lessons.md#the-friends-page-stayed-on-loading-dec-21-2026)):
+  whatever a screen waits on goes through `api()` (its time limit), is asked again once by itself when it fails on the way, and then the screen says why
+  with Try again (`AccountTrouble`). A test drops the first request (`route.abort`) and fails the next ones.
 - **What starts a moment on the server's clock waits until the screen can draw it** (Dec 21, [story](../docs/history/lessons.md#the-versus-moment-ran-out-behind-the-loading-screen-dec-21-2026)):
   a request whose answer can start a timed moment (a queue's ask that meets a waiting opponent, a join) goes out once the screen that shows
   the moment has loaded (its lazy chunk: `game.preload()`), or the moment runs out behind the loading screen on a slow phone. A test of
   such a moment on a page it opens records that page from its first frame (`watchSpans(page, …, { fromNextLoad: true })`), never a read after `goto`.
+- **An answer to a question nobody is asking anymore reaches no one** (Dec 22, [story](../docs/history/lessons.md#turning-chat-on-in-the-town-missed-the-lines-already-said-dec-22-2026)):
+  when a feed reopens or starts over while its request is out, the old answer is dropped, never taken as the new one's (its count skips
+  what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
+- **What the player is waiting for never waits for an engine's answer that can't change it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-clock-ran-out-then-20-seconds-of-nothing-dec-22-2026)):
+  a turn with no move in it is ended, not scored. A test of a timed ending runs with the engine silent too (`hold.on`), not only with one that answers at once.
+- **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
+  a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.
+- **A limit in a boss's rules is held by the shared code, and its test plays past it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-two-avalanches-were-six-dec-22-2026)):
+  a test that only reads the number proves nothing. Play the battle long enough to go over the limit, for every boss that has one.

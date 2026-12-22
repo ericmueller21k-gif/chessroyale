@@ -1,6 +1,6 @@
-import { devices, expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { TOWN_AFK } from "@chessroyale/core";
-import { asSignedIn, chatOnFor, giveItems, test, wearItem, townReady } from "./helpers.ts";
+import { anotherPlayer, asSignedIn, chatOnFor, enterTown, giveItems, test, townLetGo, townReady, wearItem } from "./helpers.ts";
 
 /**
  * Away in the town square (Eric, Nov 7: "after a few min put zzz with no text box… then boot after 10 min of not moving or in the
@@ -48,19 +48,12 @@ async function openIn(page: Page, room: string, afk: string, before?: () => Prom
   await chatOnFor(page, id);
   // (Before the town has a beat of theirs: what they wear is read once a minute.)
   await before?.();
-  await page.goto(`/town?sky=day&townroom=${room}&townafk=${afk}`);
-  await townReady(page);
+  await enterTown(page, `/town?sky=day&townroom=${room}&townafk=${afk}`);
   await page.waitForFunction(() => typeof (window as any).__townHere === "function" && typeof (window as any).__townChatter === "function");
   // (The bosses' own chatter stopped: the log holds only what this test makes.)
   await page.evaluate(() => (window as any).__townChatter(false));
   await expect(page.locator(".tc-form input")).toBeEnabled();
   return id;
-}
-
-/** Another player on a device like this project's. */
-async function another(browser: Browser, phone: boolean) {
-  const ctx = await browser.newContext(phone ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
-  return ctx.newPage();
 }
 
 /** The page to the background, or back (as a phone's tab switch: `document.hidden` and the event; nothing else changes). */
@@ -77,9 +70,11 @@ test("after the zzz wait with no input a \"zzz\" floats over your pawn, for you 
   test.setTimeout(120_000);
   const r = room();
   // (Ann: the zzz after 10 s; Bo watches, his own numbers long.)
-  const bo = await another(browser, info.project.name === "phone");
+  const bo = await anotherPlayer(browser);
   const boId = await openIn(bo, r, "600,900,900");
   const annId = await openIn(page, r, "10,600,600");
+  // (Bo's town drawing too: what his frames draw of Ann is read below.)
+  await townLetGo(bo);
   // Both in the town for each other; Ann taps a key (her clock starts again) and Bo sees her not away.
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000 }).toBe(true);
   await expect.poll(async () => (await them(page, boId))?.here, { timeout: 15_000 }).toBe(true);
@@ -118,9 +113,11 @@ const dialog = (p: Page) => p.getByRole("alertdialog");
 test("no input for the limit: home with the pop-up \"You've been dropped from the town\" (one redirect, no reload), and your pawn leaves another player's town", async ({ page, browser }, info) => {
   test.setTimeout(120_000);
   const r = room();
-  const bo = await another(browser, info.project.name === "phone");
+  const bo = await anotherPlayer(browser);
   await openIn(bo, r, "600,900,900");
   const annId = await openIn(page, r, "2,6,600");
+  // (Bo's town drawing too: what his frames draw of Ann is read below.)
+  await townLetGo(bo);
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000 }).toBe(true);
   // (Nov 28) Her name tag's picture is made for Bo's town; it goes with her when she leaves (below).
   await expect.poll(async () => (await them(bo, annId))?.pics, { timeout: 10_000, message: "Ann's tag made in Bo's town" }).toBeGreaterThan(0);
@@ -157,7 +154,7 @@ test("no input for the limit: home with the pop-up \"You've been dropped from th
 test("in the background for the limit: the server drops your pawn for another player while your page runs nothing, and back on it you're home with the pop-up", async ({ page, browser }, info) => {
   test.setTimeout(120_000);
   const r = room();
-  const bo = await another(browser, info.project.name === "phone");
+  const bo = await anotherPlayer(browser);
   await openIn(bo, r, "600,900,900");
   // (Ann's clock is the test's: a phone in the background runs no timers, so hers stop while she's hidden.)
   await page.clock.install();
@@ -236,7 +233,7 @@ test("a guest (Eric, on #542): the town's time runs out and \"Make an account to
   await expect(canvas(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   // A signed-in player: never.
-  const bo = await another(browser, info.project.name === "phone");
+  const bo = await anotherPlayer(browser);
   await openIn(bo, room(), "600,900,900");
   await bo.goto("/town?sky=day&townafk=off&townguest=2");
   await townReady(bo);
@@ -250,7 +247,7 @@ test("a guest watches (Eric, on #542): another player in their outfit, no name t
   const r = room();
   const run = r.slice(-6);
   // Bo, signed in, in a beanie.
-  const bo = await another(browser, info.project.name === "phone");
+  const bo = await anotherPlayer(browser);
   const boId = await openIn(bo, r, "600,900,900", async () => {
     const [beanie] = await giveItems(bo, [{ def: "beanie", color: "red" }]);
     await wearItem(bo, "head", beanie!);
@@ -300,7 +297,7 @@ test("your default pawn color goes with you (Eric, Nov 7): you're black in your 
   await page.getByRole("button", { name: "Black", exact: true }).click();
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { user: { pawn: string } }).user.pawn).toBe("black");
   // Bo, signed in, in the same town (a room of this test's own).
-  const bo = await another(browser, info.project.name === "phone");
+  const bo = await anotherPlayer(browser);
   await openIn(bo, r, "600,900,900");
   await page.goto(`/town?sky=day&townroom=${r}&townafk=off`);
   await townReady(page);

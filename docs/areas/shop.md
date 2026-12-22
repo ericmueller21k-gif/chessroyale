@@ -112,14 +112,14 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The locker's Boards tab and crate boards** (Dec 19, [2026-12-19-boards-in-the-locker.md](../decisions/2026-12-19-boards-in-the-locker.md)): the
   board picker moved from Settings to the locker (`BoardsTab` in `Crates.tsx`): always the free three (this device's pick, never sent), then the
   board keeper's boards you own, then your crate boards, one each. The free three and the keeper's say "Not tradeable" (core `boardNeverTrades`);
-  a crate board trades as its copy does. The tabs are two rows of four on a phone (one row of eight places wider); the secret Outfit tab takes
-  the eighth place. A **crate board** is a crate item in slot "board" (core `ItemSlot`; never a `WornSlot`, so never in `ITEM_SLOTS`, a look or
+  a crate board trades as its copy does. The tabs are three rows of three on a phone and a tablet across (one row of nine places wider; Champions, Dec 21); the secret Outfit tab takes
+  the ninth place. A **crate board** is a crate item in slot "board" (core `ItemSlot`; never a `WornSlot`, so never in `ITEM_SLOTS`, a look or
   `equipped_items`): its colors and frame in core `boards.ts` `CRATE_BOARDS`, its tile art in `Items.tsx`. Putting one on writes the same shop
   `equipped` row as a keeper's board, naming the copy (server `equipItem`; `shopState` reads the copy's item in the same read, so a copy traded or
   deleted is off). A trade, a reversal or a locker delete takes the row with the copy, in the same batch, scoped to the giver (ledger.ts
   `moveCopiesStatements`, `deleteItems`; Dec 21), so a copy traded back comes back off; rows left before then go at the schema run
   (`STALE_BOARD_ROWS` in `AFTER_COLUMNS`, until a later PR drops it). Putting a copy on (a board or a worn slot) checks it's yours in the
-  statement that writes the row (locker.ts `wearCopy`), so a trade landing mid-equip leaves none. While your account loads, the locker opens at once with its frame, tabs and the
+  statement that writes the row (locker.ts `wearCopy`), so a trade landing mid-equip leaves none; a coin item's row checks `inventory` the same way (`equipItem`), so an item return mid-equip leaves none (Dec 21). While your account loads, the locker opens at once with its frame, tabs and the
   Boards tab's free three (`LockerLoading`, Dec 21); the other tabs show the loading view until it comes. A free board picked then is kept and saved once it loads, so the load never puts the account's board back (`boardWanted` in `account.ts`: every board save goes one at a time, the latest pick last, and shows until its own answer; Dec 21). Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
   "board"), never hidden by an outfit. The one so far: **Santa's Board** (the Christmas Board until Eric named it, Dec 19; item id still
   `christmas-board`; Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
@@ -183,23 +183,23 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
   the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen". Back from Stripe's page (`/shop?paid=…`, PR 8) the shop opens with it showing how the payment went.
 - **The Champions tab** (Dec 21; [2026-12-21-champion-tab.md](../decisions/2026-12-21-champion-tab.md); `champion-tab/`, a chunk of its own): one random champion in a random color
-  (`SHOP.champions.price`, greyed until buying is built), "Show odds" (`odds.ts`, from `CHAMPION_VOICES` and `CHROMAS`), and every champion but the God King standing idle, one at a time doing a
-  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds) and "Swap colors". It shows once every
+  (`SHOP.champions.price`, the buy: "Champions for coins", below), "Show odds" (core `championOdds` with your own champions), and every champion but the God King standing idle, one at a time doing a
+  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds) his colors, "Swap colors" and Use. Two a row on a phone and at 1024 to 1239 px; his window is one column at 1024 to 1299 px, or the friends panel covers it. It shows once every
   picture is drawn; one loop (`figures.ts`) moves only the figures on screen and rests under a window or on a hidden page. Test: `e2e/champion-tab.spec.ts`.
 - **Champions for coins** (Dec 21; [2026-12-21-champion-shop.md](../decisions/2026-12-21-champion-shop.md)): core `champions.ts` rolls (`SHOP.champions`: the price, and `roll`, the ones on sale; empty, nothing is), server `champions.ts`
   buys (`POST /api/shop/champion`: one ledger op per request id, `leg.champion`; two buys that roll the same: one lands, the other rolls again, uncharged) and wears (`/api/shop/champion-on`, on the account; it
-  works while the shop rests). Tables `champions` (`no_trade` 1: never tradeable) and `champion_on`. The app: `champion-shop/` (the locker's Champions tab, the colors and "Swap colors", `wear.ts`), then `champion-on.ts` gives the battle
+  works while the shop rests). Tables `champions` (`no_trade` 1: never tradeable) and `champion_on`. The app: `champion-shop/` (the locker's Champions tab, the colors and "Swap colors", the buy's window `ChampionBuy.tsx`, which waits for the opening's files before it pays, then `ChampionGot.tsx`: `ChampionOpen` with Use, or a plain window if that fails; `wear.ts`), then `champion-on.ts` gives the battle
   the one worn. Tests: `champion-shop.test.ts`, core `champions.test.ts`, app `champion-worn.test.ts`, `e2e/champion-shop.spec.ts`. A test server takes the buy's own `roll` (`?championRoll=ninja`).
 - **The Welcome Champion Capsule** (Dec 21; [2026-12-21-champion-capsule.md](../decisions/2026-12-21-champion-capsule.md)): one free random champion per account, given beside the first Welcome Crate, opened from
-  `WELCOME_GIFT.openLevel` on the Champions tab's card (`champion-tab/WelcomeCapsule.tsx`), with the shop's roll and odds; none while its switch (`WELCOME_GIFT.championCapsule`) is off or `SHOP.champions.roll` is empty. Server `champion-capsule.ts` (table `champion_capsules`,
-  ledger `champion_capsule`): `POST /api/shop/capsule` opens it once (again: the same champion), `/shown` once it's watched, and the card goes. The champion is `no_trade`, and no champion trades for now: whatever comes to trade them asks core
+  `WELCOME_GIFT.openLevel` on the Champions tab's card (`champion-tab/WelcomeCapsule.tsx`) with the shop's roll, odds window and opening. It draws from its own list, `WELCOME_GIFT.championCapsule` (empty: off), whatever is on sale: a new champion joins it there. Server `champion-capsule.ts` (table `champion_capsules`,
+  ledger `champion_capsule`): `POST /api/shop/capsule` opens it once (again: the same champion), `/shown` once it's watched, and the card goes. The champion is `no_trade`: whatever comes to trade champions asks core
   `championTradeable`. Tests: server `champion-capsule.test.ts`, `e2e/champion-capsule.spec.ts`.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on
   the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crates and crate keys with coins." Then the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
-  Then the **cards** (2 a row on a phone, the page scrolls; on a computer 5 a row where their room is 540 px or more, a step smaller, else 4: Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
+  Then the **cards** (2 a row on a phone, the page scrolls; on a computer 6 a row where their room is 540 px or more, a step smaller, 4 from 470, 3 from 370, else 2; each card's picture, name and price in its middle: Dec 2 and 22, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
   Winter Crate (`WinterCrateArt`; "Gift Crate" until Dec 13), Beta Crate, Crate Key, each with art, name, one line and a price pill. **The discount**
   (`SHOP.discount`, 0 since Dec 3: no struck price never charged; `shopPrice` and `discountLabel` in `core/shop.ts`, whole coins, half up): a red "50% OFF" ribbon on every card
   and the bundle, the full price struck through beside the discounted one; at 0 no ribbons and no strike. **Limited items**
@@ -274,8 +274,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   see; the reveal card twists), `ia-twist`, `TUBE_CELL`; [2026-11-27-crate-polish.md](../decisions/2026-11-27-crate-polish.md)), the Parrot's flap and the Tommy Gun's key and puff play (CSS `ia-`
   classes in styles.css, SVG transforms and opacity, no frame loop) only under `.ia-live`: `live` on `ItemArt` / `Avatar`, set where the
   item is the focus (your pawn on screen, the locker's preview, a crate's reveal, a profile's Wearing rows and tiles), and only inside
-  `prefers-reduced-motion: no-preference`. Grids, lists and the power banner stay still. **In Chess Town** (Nov 27) the tube's twist and the
-  cane's strand play from frames painted once ([town-square.md](town-square.md), "You"); the other items there next, a `TOWN_ITEM_FRAMES` line each. A Smiley Face's expression (`SMILEY_EXPRESSIONS`:
+  `prefers-reduced-motion: no-preference`. Grids, lists and the power banner stay still. **In Chess Town** (Nov 27) the tube's twist, the
+  cane's strand and (Dec 21) the crown's flames, the parrot and the Tommy Gun play from frames painted once ([town-square.md](town-square.md), "You"; a `TOWN_ITEM_FRAMES` line each). The tube's confetti rests there: its loop and the twist's don't fit in one. A Smiley Face's expression (`SMILEY_EXPRESSIONS`:
   Smile, Wink, Tongue, Cool, Surprised, Laughing) comes from its seed (`smileyExpression`, its own stream; never stored); `itemName(it)`
   names it ("Smiley Face · Wink") on the reveal card, the locker tile and its label, the delete dialog and the profile; `stackKey` keeps
   each expression its own stack.
@@ -446,8 +446,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     haven't got ("You have no Babur's Boss Crate to open."). The roll is the server's, never a test switch's. The shop's kill switch
     refuses it too.
   - **Admins' test grants** (the Crates tab's "Admin: test grants", admins only: "+1 crate key", "+100 crate keys" (Nov 9); a boss,
-    "+1 token", "+3 tokens"; and a crate, any series or boss crate, "+5 crates" (Nov 25: [2026-11-25-admin-crate-grant.md](../decisions/2026-11-25-admin-crate-grant.md)); "+1 Coin Boost Crate", "+1 Crate Bonus" (Nov 26); `POST /api/locker/grant`, "Not found" for anyone else; at most `keysGrantMax` (100) keys and `grantMax` (10)
-    tokens at once, `cratesGrantMax` (10) crates). Never a drop: the window doesn't count them. Every admin-only ability: [2026-11-09-admin-abilities.md](../decisions/2026-11-09-admin-abilities.md).
+    "+1 token", "+3 tokens"; and a crate, any series or boss crate, "+5 crates" (Nov 25: [2026-11-25-admin-crate-grant.md](../decisions/2026-11-25-admin-crate-grant.md)); "+1 Coin Boost Crate", "+1 Crate Bonus" (Nov 26); "+100,000 coins" (Dec 22); `POST /api/locker/grant`, "Not found" for anyone else; at most `keysGrantMax` (100) keys and `grantMax` (10)
+    tokens at once, `cratesGrantMax` (10) crates, `coinsGrantMax` (100,000) coins). Never a drop: the window doesn't count them. Every admin-only ability: [2026-11-09-admin-abilities.md](../decisions/2026-11-09-admin-abilities.md).
   - **Stored** (each an account's: `account-data.ts`, "bossTokens"; the privacy page's "Boss tokens"): `boss_tokens` (counts),
     `boss_token_drops` (each drop: when, which battle; kept 30 days, the Worker's schedule clears older), `solo_battles` (the open one),
     `boss_crates` (Nov 2: each crate bought and not opened yet, its crate id and when; a new table, so older data reads as none), and

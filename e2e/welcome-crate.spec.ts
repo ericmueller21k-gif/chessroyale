@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_OPEN_XP, WELCOME_TEXT, XP } from "@chessroyale/core";
+import { CAPSULE_TEXT, WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_OPEN_XP, WELCOME_TEXT, XP } from "@chessroyale/core";
 import { asSignedIn, named, test } from "./helpers.ts";
 
 /**
@@ -57,9 +57,10 @@ test("the Welcome Crates: the first given on the first visit (its notice, Go to 
   // The first visit signed in: the first Welcome Crate is given, and home says so once, with a way to the inventory.
   await expect(notice).toBeVisible({ timeout: 20_000 });
   expect(seenPosts, "not marked seen by the walkthrough's Escape").toEqual([]);
-  await expect(notice).toContainText(WELCOME_TEXT.waiting);
+  // (It names the Welcome Champion Capsule too, Dec 21.)
+  await expect(notice).toContainText(CAPSULE_TEXT.waiting);
   await expect(notice).toContainText("Thank you for being an early tester!");
-  await expect(notice).toContainText("open it at level 5");
+  await expect(notice).toContainText(CAPSULE_TEXT.whereLocked);
   await shot(page, "notice");
   await notice.getByRole("button", { name: "▶ Go to inventory" }).click();
   await expect(notice).toHaveCount(0);

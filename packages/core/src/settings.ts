@@ -1537,8 +1537,10 @@ export function hiddenRoomSettings(): Partial<Settings> {
  * rating's Stockfish stand-in, core's levelForMaia); `joinWaitSec` is how long the match waits for you to come in before it closes.
  * `atOnce` is how many of an account's matches may be on at a time, and `perDay` how many it may start in any 24 hours (each turn
  * costs the engine server two full searches, which the Hidden Boss shares: the review of #1542, S1; the director's numbers).
+ * `dungeon` and `way`: the maze he waits in (one of DUNGEON_TOKENS.saved) and the minions nobody gets past on the way to him, by id. A saved
+ * run has got to him once it has beaten them all (Dec 21; server santa-run.ts); a test holds the list to the app's maze.
  */
-export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
 
 /**
  * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's
@@ -1557,9 +1559,10 @@ export function santaMatchSettings(): Partial<Settings> {
  * his turns and yours and never stops; when it runs out, wherever, you lose (his blizzard freezes and shatters your pieces). The device's
  * fight against him keeps the same clock. `testClockMin`: the shortest clock a test switch may ask for (`?snowclock=`, seconds).
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
- * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
+ * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
+ * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
@@ -3932,6 +3935,11 @@ export const bossBannerMs = (): number => BOSS_BANNER.ms + bannerPlusMs();
  * winner, then its banner) and the banners' extra (Oct 24), Crowd and Squads, solo and online.
  */
 export const voteResultMs = (s: { voteResultSeconds: number }): number => s.voteResultSeconds * 1000 + bannerPlusMs();
+/**
+ * Online, a pre-game vote closes this long (ms) after the last vote it waits for (everyone here, and each bot at its own moment), if
+ * that's before its time is up (Dec 22): long enough for the last pawn to reach its spot (0.7 s).
+ */
+export const VOTE_CLOSE_MS = 1000;
 
 /**
  * How long every speech line stays up, and how lines take turns (Eric, Oct 10: Ginger's line came and went at once).
@@ -3982,6 +3990,31 @@ export const POWER_TIPS = {
   every: 5,
   /** The next line of the exchange starts this long after the one before has typed out (ms): the God King answers. */
   replyMs: 700,
+} as const;
+
+/**
+ * The bosses' banter on a Battle Tower floor of several (packages/app/src/tower-banter.ts; Eric, Nov 21: "they talk amongst each other a
+ * bit"): one says a line to another, who answers. Only on your own turn, with nobody else talking and time to spare. The first exchange
+ * comes as the floor's play starts, then one every `everyMoves` of your moves, give or take `jitterMoves`, at most `perFloor` a floor.
+ */
+export const TOWER_BANTER_PACE = {
+  everyMoves: 9,
+  jitterMoves: 3,
+  perFloor: 4,
+  /** Your turn has been on this long before one starts (ms). */
+  settleMs: 1500,
+  /** The answer comes this long after the first line is gone (ms), and is dropped if it hasn't had a quiet moment within `answerWithinMs`. */
+  beatMs: 600,
+  answerWithinMs: 15_000,
+  /** An exchange starts only if it ends with at least this much of your turn's clock left (ms); the clock ticks from 10 s. */
+  clockLeftMs: 10_000,
+  /**
+   * The words a box holds on the narrowest phone (360 px, a floor of three): `rows` rows of `chars` characters. A longer line is said in
+   * two boxes on a phone, a sentence or more in each (bossVoice.sayPaced).
+   */
+  page: { rows: 3, chars: 15 },
+  /** Its typing and reading time (paced-line.ts LinePace): `sentencePauseMs` is how long the first box stays once typed. */
+  pace: { typeMs: 28, sentencePauseMs: 1500, readMs: 2700, perCharMs: 35, maxReadMs: 5000, fadeMs: 260 },
 } as const;
 
 /**
@@ -4528,6 +4561,7 @@ export interface JudgeConfig {
   jobNodes: number;
   deepOnDevices: boolean;
   deepNodes: number;
+  deepFloorNodes: number;
   deepWindowMs: number;
   deepHeadroom: number;
   deepMinNodes: number;
@@ -4688,8 +4722,12 @@ export const JUDGES: JudgeConfig = {
   // (Before turning this on: two accounts claiming "computer" at a fast speed would make deepMode() true and the judging
   // pool only the capable devices, the two of them, in a lobby of phones. Delta review 2 of PR #601, Nov 10.)
   deepOnDevices: false,
+  // From here to `deepWaitMs` these also time the devices' re-check of a settled job's close calls when the engine server can't make it (lobby.ts
+  // `deviceCheck`; docs/decisions/2026-12-21-host-recheck.md), whatever deepOnDevices says.
   /** The re-check's node count at most: the engine server's (shared by the round's boards, as the server's is). */
   deepNodes: 2_000_000,
+  /** The least a device check searches, however slow its devices: more than the quick search it checks (jobNodes). */
+  deepFloorNodes: 400_000,
   /**
    * The time the re-check may take on a device: what the engine server takes today (2M nodes at about 700k nodes/s),
    * so no round waits longer. A job's node count is what the slower of its two devices does in this time, with
@@ -4702,7 +4740,7 @@ export const JUDGES: JudgeConfig = {
    * least this many nodes in the window (so 1M nodes: about 390k nodes/s on its speed check).
    */
   deepMinNodes: 1_000_000,
-  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server. */
+  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server (a device check: before the quick numbers stand). */
   deepWaitMs: 3_500,
   /** A dispute settled two of three: how long it waits for the third device's answer. */
   refereeWaitMs: 5_000,
@@ -4840,14 +4878,18 @@ export const SEARCH_PUZZLES = {
 /**
  * A 1 v 1 game's link to its server (the Dec 17 playtest's F04; docs/decisions/2026-12-17-duel-reconnect.md). Your move waiting on the
  * server's answer this long is shown as waiting (its squares in the premove color, "Sending your move…"); at once while the socket is being
- * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (other modes wait up
- * to 8 s: here your clock runs meanwhile).
+ * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (your clock runs
+ * meanwhile), less up to half at random, so a restarted server doesn't hear from everyone at once.
  * The heartbeat (Dec 18, docs/decisions/2026-12-18-duel-heartbeat.md): a socket can stay open with nothing getting through (a phone
  * changing networks, a router dropping it), and the browser can take minutes to notice. While the game is linked and on screen, the app
  * pings every `pingEveryMs`; a ping with nothing at all heard back for `deadAfterMs` drops the socket and reconnects, so a silent link shows
  * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
+ * The 50 v 50 and Squads reconnect by the same rules (Dec 21, the app's link.ts), with MATCH_LINK's longer waits once a server stays down;
+ * a 1 v 1's come after `quickTries` (about 30 s), your clock running (Dec 22: a server refusing everyone was asked 185 times in 5 minutes).
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, pingEveryMs: 5_000, deadAfterMs: 10_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000 };
+/** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart. */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000 };
 
 export const RANKED_1V1 = {
   /**
@@ -5003,6 +5045,8 @@ export const RANKED_1V1 = {
   // counted game does; docs/decisions/2026-11-25-play-coins.md.)
   /** Each ranked game's moves are kept this long (a reported player's games are checked from them), then deleted. */
   gamesKeepDays: 30,
+  /** Clearing them (every 15 minutes): this many checked games at a time, each leaving the slow total its summary, at most `rounds` times a run. */
+  gamesClear: { atOnce: 200, rounds: 10 },
   /**
    * The bot (unranked; on the player's device): Maia at the player's hidden rating (the bosses' human-like engine, its
    * own draw), Stockfish at that strength while Maia loads or above `maiaMax`. It thinks within `thinkMs` (never more
@@ -5102,8 +5146,8 @@ export const MODE_RANK_WAIT = { waitAskMs: 5000, waitMinutes: 15 };
  *     scored as expected costs about 101 RP at even, 45 at E 0.17 and 4 at E 0.01, so the give-back stays at or under the real cost.
  *     One amount from the game's own odds, since re-placing without that game would replay every placement game;
  *   - `payBatch`: the give-backs one run pays at most, `payChunk` to a D1 batch with one read back (the rest wait for the next run:
- *     the ban's own, then the 15-minute schedule). A run is about 3 statements a give-back, plus the re-listing's 2 a ban (up to
- *     `relistMax`): 50 keeps a run at up to about 260 of D1's 1,000 queries an invocation, beside the schedule's other jobs;
+ *     the ban's own, then the 15-minute schedule). A run is about 7 of D1's queries, and up to 100 more when a
+ *     batch fails and is paid a row at a time;
  *   - `relistHours`, `relistMax`: the schedule lists again what each ban a person decided in the last `relistHours` owes (a game or
  *     result written after the ban), at most `relistMax` bans a run (2 statements each).
  * The kill switch PAUSE_POINTS_BACK rests the paying (the list of what's owed is still written with each ban, and paid once it's off).
@@ -6211,7 +6255,7 @@ export const GUEST = {
   /**
    * A guest account from before Dec 14, or one made where sign-in isn't set up (no email, no Google), unused this many days (its
    * `last_seen`) is erased by the Worker's 15-minute schedule as "Delete account" erases one (Dec 3, the accounts audit's issue 4: server
-   * account-data.ts purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). Where sign-in is set up no guest account is
+   * account-data.ts purgeIdleGuests), at most `purgePerRun` a run, and within its share of the run's D1 queries (about 2 each; `OPS.schedule`). Where sign-in is set up no guest account is
    * made any more. The privacy page says the days.
    */
   idleDays: 90,
@@ -6276,7 +6320,8 @@ export const ENGINE_SERVER = {
  * Verify after for the judges' checks (Dec 4; docs/decisions/2026-12-04-judge-verify-after.md): once the day's checks are spent
  * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
  * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
- * node count (scripts/residents/replay.ts). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
+ * node count (scripts/residents/replay.ts). Two devices' re-check of close calls the engine server couldn't make goes there too, every
+ * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
  * account (recordJudgeStrikes), and nothing else.
  */
 export const JUDGE_REPLAY = {
@@ -6350,6 +6395,13 @@ export const CAPACITY = {
      * line: about N s") until others finish. Players already in a lobby or a match are never affected.
      */
     maxPlayers: 20_000,
+    /**
+     * The database overloaded (Dec 21): a read is answered "busy" and the app asks again by itself. First after about `firstMs`, then
+     * about twice as long each time, up to `maxMs`; each wait is a random one between half and one and a half times that, so the players
+     * turned away together don't come back together. `tries`: how often any other read is asked in all. Your account's load goes on for
+     * `accountMs`, with the splash's line saying so, then says it couldn't load, with Try again. `waitSeconds`: what PLAY's line says.
+     */
+    retry: { firstMs: 2_000, maxMs: 10_000, tries: 3, accountMs: 120_000, waitSeconds: 10 },
   },
   presence: {
     /** `users.last_seen` (profiles' "last seen") is written to D1 at most this often per account. */
@@ -6443,6 +6495,14 @@ export const OPS = {
    * balances and ledger disagree and logs up to `accounts` of them in full (one error line for /admin/ops says how many).
    */
   ledgerCheck: { hourUtc: 9, accounts: 20 },
+  /**
+   * The 15-minute cron's D1 queries (server/index.ts `scheduled`): every job of a run counts on one counter. The short jobs go first, then
+   * idle guests' erasing, the boss results guard, the deep re-check and 1 v 1's settling share what's left of `queries`, each going on at
+   * the next run. D1 answers 1,000 queries an invocation (a batch is one): the 200 kept back are for the last job's last game, and for the
+   * alerts and the Weekly Cup, which run beside the others (about 130 together at their most).
+   * Don't raise it: with those the worst run adds up to about 980.
+   */
+  schedule: { queries: 800 },
 } as const;
 
 /**
@@ -6597,11 +6657,15 @@ export const RIDES = {
  * - Magician's Staff (Dec 17): the cane's strand, the same parts and timing.
  * - Rabbit in a Hat: the rabbit's duck and pop (4.9 s to 6.5 s of its 7 s).
  * - Puddles' Watering Hose: the squirt (6.2 s to 7.9 s of its 8 s).
- * Next, a line each: the crown's flames, the parrot's flap, the tommy gun's notch and puff, the tube's confetti.
+ * - Fire & Ice Crown (Dec 21): its three flames, over the whole 5 s (each starts its burst at its own moment, one before the loop turns
+ *   over); its embers and the frost's twinkle, on loops of their own lengths, rest.
+ * - Parrot (Dec 21): the wing's double flap (4.68 s to 5.46 s of its 6 s; a frame each 60 ms, so both flaps' peaks are drawn).
+ * - Tommy Gun (Dec 21): the drum's key turning a notch, then the muzzle's puff (3.5 s to 6.16 s of its 7 s).
+ * Not here: the tube's confetti. Its 5.5 s and the twist's 1.5 s meet only every 16.5 s (88 frames), and an item has one loop.
  *
  * `othersLooks`: how many different looks (the same pawn, items and colors share one set of frames) of the players and bots in the town
  * play; one more stands still, so the atlas's spare pages (2, 16 MB each) hold them with the tags. A look's patches: the tube's 8 of 45 x
- * 129 px, the cane's 12 of 52 x 130 (about 0.05 and 0.09 megapixels, padding in), so 6 looks take about a tenth of a page. Yours always plays.
+ * 129 px, the cane's 12 of 52 x 130 (about 0.05 and 0.09 megapixels, padding in; the crown's, the parrot's and the gun's are less than the cane's), so 6 looks take about a tenth of a page. Yours always plays.
  */
 export const TOWN_ITEM_FRAMES = {
   items: {
@@ -6610,6 +6674,9 @@ export const TOWN_ITEM_FRAMES = {
     "magician-staff": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
     "rabbit-top-hat": { play: ["ia-peek"], loopMs: 7000, fromMs: 4900, toMs: 6500, n: 8 },
     "puddles-hose": { play: ["ia-squirt"], loopMs: 8000, fromMs: 6200, toMs: 7900, n: 8 },
+    "fire-ice-crown": { play: ["ia-flame"], loopMs: 5000, fromMs: 0, toMs: 5000, n: 24 },
+    parrot: { play: ["ia-flap"], loopMs: 6000, fromMs: 4680, toMs: 5460, n: 13 },
+    "tommy-gun": { play: ["ia-notch", "ia-puff"], loopMs: 7000, fromMs: 3500, toMs: 6160, n: 19 },
   } as Readonly<Record<string, { readonly play: readonly string[]; readonly loopMs: number; readonly fromMs: number; readonly toMs: number; readonly n: number }>>,
   othersLooks: 6,
 };
@@ -6746,10 +6813,11 @@ export const WELCOME_GIFT = {
   /** The level from which a Welcome Crate opens (Eric, Nov 27: "it's only openable after level 5 is reached"); the server refuses below. */
   openLevel: 5,
   /**
-   * The Welcome Champion Capsule's switch (Eric, Dec 21; core champion-capsule.ts): one free random champion per account, beside the first
-   * crate. Off: nobody gets, sees or opens one. While `SHOP.champions.roll` is empty it's as if off.
+   * The Welcome Champion Capsule (Eric, Dec 21; core champion-capsule.ts): one free random champion per account, beside the first crate. The
+   * champions it can give, each as likely, by their ids in the app's champion-voices.ts, whether or not the Shop sells them yet
+   * (`SHOP.champions.roll`). Empty turns it off: nobody gets, sees or opens one.
    */
-  championCapsule: true as boolean,
+  championCapsule: ["storm-wizard", "ninja", "reina", "goose", "bunny", "baboon"] as readonly string[],
   /**
    * A solo game counts toward them only with XP.minMoves of your own moves (as its XP) and at least this many seconds of the server's
    * time (POST /api/xp/solo/start, then its result): its result is the device's word, and empty posts earned crates (the outside
@@ -6781,7 +6849,7 @@ export const BOSS_CRATE_PRICE = {
  * `grantMax`: the most an admin's test grant gives at once of one boss's tokens; `keysGrantMax` of crate keys (Eric, Nov 9: an admin
  * grants themselves up to 100 keys at once, now that crates take one: docs/decisions/2026-11-09-xp-phase2-keys.md); `cratesGrantMax` of one
  * crate, a series crate or a boss crate (Eric, Nov 25: "how do I get more crates? ... I'm literally out of crates and I don't see a way to
- * generate more").
+ * generate more"); `coinsGrantMax` of coins (Eric, Dec 21: "I just need to refill my ... coins. ... put 100,000 coins in my account").
  */
 export const BOSS_TOKENS = {
   moves: 10,
@@ -6793,6 +6861,7 @@ export const BOSS_TOKENS = {
   grantMax: 10,
   keysGrantMax: 100,
   cratesGrantMax: 10,
+  coinsGrantMax: 100_000,
 } as const;
 
 /**
@@ -7430,6 +7499,16 @@ export const FAIRPLAY = {
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
+    /** Players one scheduled run reads at most: each one's level is worked out again after it, with `levelQueries` of the run's D1 queries (`OPS.schedule`) kept for it. */
+    perRunPlayers: 8,
+    levelQueries: 30,
+    /**
+     * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
+     * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.
+     */
+    lookShare: 1 / 3,
+    /** A match whose position got no answer this many times, while the engine server answered a known one, waits behind every other match (never counted as checked). */
+    failTries: 3,
     /** Off-peak hours (UTC, from-to): watch cases are checked only then; reviews any time. */
     offPeakUtc: [3, 10] as readonly [number, number],
     /** The judges' best moves kept with each pick as evidence (FairMove.top): this many. (The re-check searches every legal move.) */
@@ -7585,11 +7664,10 @@ export const FAIRPLAY = {
      * The devices' numbers are waited for this long after a game ends; then whatever they didn't agree on (a device that never sent its
      * numbers, a disagreement, two builds) goes to our residents' program, which scores those plies on the same build. A game it hasn't
      * scored within `programWaitHours` settles with what came (those plies left out); the schedule settles the oldest such games first,
-     * until a run has spent `settleQueries` of D1's queries. The daily digest warns when the oldest game waiting is `alertHours` past that.
+     * until a run has spent its share of D1's queries (`OPS.schedule`). The daily digest warns when the oldest game waiting is `alertHours` past that.
      */
     settleMinutes: 30,
     programWaitHours: 24,
-    settleQueries: 400,
     alertHours: 6,
     /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */
     maxPlies: 160,
@@ -9150,8 +9228,11 @@ export const DUNGEON_TOKENS = {
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
-  lives: 1,
+  /**
+   * Lives beyond your first (Eric: "let's add one extra life for this game"; Dec 21, a second one): a lost match costs one; a loss with
+   * none left starts the run over. The tray shows a heart for each.
+   */
+  lives: 2,
   /**
    * What a present holds, by weight (Eric: presents "good", mostly good with several bad): tokens of a piece, or coal (nothing), a lost
    * token (one of a piece you have), or a candy-cane trap (back two tiles along the way you came).
@@ -9188,7 +9269,7 @@ export const DUNGEON_TOKENS = {
    * its own copy. Above the checkpoints of a whole run (about 25), hidden pages too. With the copy last agreed on it stays within `saveBaseMax`.
    */
   saveSentKept: 60,
-  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 4 values, under D1's 100 a statement. */
+  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 8 values, under D1's 100 a statement. */
   saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
@@ -9197,6 +9278,8 @@ export const DUNGEON_TOKENS = {
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,
+  /** The end card says you won the Claus Crate, then this long after (ms), "Santa is now available in Boss Battle" shows over it, once (Dec 21). */
+  unlockNoticeMs: 1500,
   /**
    * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
    * fades off over this (ms) once its first frame is drawn.

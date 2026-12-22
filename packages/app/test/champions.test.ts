@@ -1,16 +1,18 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
-import { CHROMAS, ITEM_COLORS, SHOP, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, ITEM_COLORS, SHOP, WELCOME_GIFT, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
-import { chromaLook, oklab } from "../src/characters/champion-chromas.ts";
+import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
+import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
 import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, isChampion, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
 import { KING_REACH } from "../src/characters/side-size.ts";
-import { frameKeys, renderFrame, type Anim } from "../src/characters/sprite.ts";
+import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
+import { LEAD, glassCloth } from "../src/characters/stained-glass.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
 const ms = (a: Anim) => a.frames.reduce((t, f) => t + f.ms, 0);
@@ -100,6 +102,18 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
           expect(edge.filter(Boolean), `${name} frame ${i + 1}`).toEqual([]);
         });
     });
+    it("beside the board, no frame is wider than 101 columns: a window 900 x 700 cuts him after 102 (Dec 22; the Last Stand plays on the board)", () => {
+      // (Counted from 1, from the drawing's left edge: the 101st column is x = 100.)
+      const past = Object.entries(ch.anims).flatMap(([name, a]) =>
+        /^(lastStand|portrait)/.test(name)
+          ? []
+          : a.frames.flatMap((f, i) => {
+              const reach = Math.max(...frameKeys(ch, f).map((row) => row.findLastIndex(Boolean) + 1));
+              return reach > 101 ? [`${name} frame ${i + 1}: ${reach}`] : [];
+            }),
+      );
+      expect(past).toEqual([]);
+    });
     it("stays within the God King's reach at rest and where each beat ends (the dock sizes him by it), his feet on the ground", () => {
       const [l, u, r, d] = KING_REACH;
       for (const name of NAMES) {
@@ -167,20 +181,39 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
   });
 }
 
-describe("a champion's ten chromas (Eric, Dec 21)", () => {
+describe("a champion's chromas (Eric, Dec 21)", () => {
   /** How far apart two colors, or two looks, must be at least (OKLab): the crates' own closest pair is farther. */
   const FLOOR = 0.09;
   const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
-  it("are the crates' nine colors, by name, hex and odds, and Inferno, which Red and Yellow make room for", () => {
-    expect(CHROMAS.map((c) => c.id)).toEqual([...ITEM_COLORS.map((c) => c.id), "inferno"]);
-    for (const c of ITEM_COLORS) {
-      const weight = c.weight - (c.id === "red" || c.id === "yellow" ? 0.25 : 0);
-      expect(CHROMAS.find((x) => x.id === c.id)).toEqual({ ...c, weight });
-    }
-    expect(CHROMAS.at(-1)).toMatchObject({ name: "Inferno", weight: 0.5 });
+  it("are the crates' nine colors, by name, hex and odds, and three of their own, which Red and Yellow make room for", () => {
+    const own = CHROMAS.slice(ITEM_COLORS.length);
+    expect(own.map((c) => [c.name, c.weight])).toEqual([["Inferno", 1], ["Royal", 2], ["Stained Glass", 0.5]]);
+    for (const [i, c] of ITEM_COLORS.entries()) expect(CHROMAS[i]).toEqual({ ...c, weight: c.id === "red" || c.id === "yellow" ? 28.25 : c.weight });
     expect(CHROMAS.reduce((t, c) => t + c.weight, 0)).toBe(100);
     const closest = Math.min(...ITEM_COLORS.flatMap((a, i) => ITEM_COLORS.slice(i + 1).map((b) => apart(oklab(a.hex), oklab(b.hex)))));
     expect(closest).toBeGreaterThan(FLOOR);
+  });
+  it("glass is Stained Glass's alone: a champion may name more keys for its panes, and every other chroma paints as it did", () => {
+    const dressed = (withGlass: boolean) =>
+      Object.entries(
+        chromaLooks(({ cloth: [a, b, c, d], trim: [e, f, g, h], cloak: [i, j, k, l], wraps, glass }) => ({
+          ...{ a, b, c, d, e, f, g, h, i, j, k, l },
+          ...(wraps && { m: wraps[0], n: wraps[1], o: wraps[2], p: wraps[3] }),
+          ...(withGlass && glass && { P: glass[0], Q: glass[1], W: glass[2] }),
+        })),
+      ).map(([look, colors]) => [look, Object.entries(colors)] as const);
+    // (Every chroma's colors as they were before `glass`, Dec 22: a color tuned on purpose changes this.)
+    expect(createHash("sha256").update(JSON.stringify(dressed(false))).digest("hex").slice(0, 16)).toBe("ad644711d31424ff");
+    const [before, after] = [dressed(false), dressed(true)];
+    after.forEach(([look, colors], i) => {
+      const more = colors.filter(([k]) => /^[PQW]/.test(k));
+      expect(colors.filter((c) => !more.includes(c)), look).toEqual(before[i]![1]);
+      if (!look.startsWith("stained-glass")) return expect(more, look).toEqual([]);
+      const now = Object.fromEntries(colors);
+      // Each key once plain, then in all five panes and the lines, as the cloth is.
+      expect(more.length, look).toBe(3 * 7);
+      for (let n = 0; n <= LEAD; n++) expect([now[`P${n}`], now[`Q${n}`], now[`W${n}`]], `${look} ${n}`).toEqual([now[`a${n}`], now[`b${n}`], now[`c${n}`]]);
+    });
   });
   it("the God King has none", () => {
     expect(Object.keys(GOD_KING.looks ?? {})).toEqual(["black"]);
@@ -188,14 +221,15 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
     expect(championChroma()).toBeNull();
   });
   for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
-    it(`${CHAMPION_VOICES[id].title} has all ten, primary and secondary, no two alike, and only colors changed`, () => {
+    it(`${CHAMPION_VOICES[id].title} has all ${CHROMAS.length}, primary and secondary, no two alike, and only colors changed`, () => {
       const frame = ch.anims.idle!.frames[0]!;
       const looks = CHROMAS.flatMap((c) => [chromaLook(c.id, "primary"), chromaLook(c.id, "secondary")]);
       const own = renderFrame(ch, frame).data;
       const drawn = looks.map((look) => {
         expect(ch.looks?.[look], look).toBeDefined();
         for (const [key, color] of Object.entries(ch.looks![look]!)) {
-          expect(ch.palette[key], `${look} ${key}`).toBeDefined();
+          // (Stained Glass's panes: a cloth key and its pane's number.)
+          expect(ch.palette[key.replace(/^(.)[0-5]$/, "$1")], `${look} ${key}`).toBeDefined();
           expect(color, `${look} ${key}`).toMatch(/^#[0-9a-f]{6}$/);
         }
         return renderFrame(ch, frame, { look }).data;
@@ -221,6 +255,58 @@ describe("a champion's ten chromas (Eric, Dec 21)", () => {
         }
       });
     });
+  for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
+    it(`${CHAMPION_VOICES[id].title}'s cloth, and only that, is cut into panes of Stained Glass, which hold still as he idles`, () => {
+      const look = ch.looks![chromaLook("stained-glass", "primary")]!;
+      const cloth = glassCloth(look)!;
+      const idle = ch.anims.idle!.frames[0]!;
+      const [plain, glass] = [frameKeys(ch, idle), frameKeys(ch, idle, cloth)];
+      const seen = new Set<string>();
+      plain.forEach((row, y) =>
+        row.forEach((k, x) => {
+          const g = glass[y]![x]!;
+          if (!k || !cloth.has(k)) return expect(g).toBe(k);
+          expect(g[0]).toBe(k);
+          seen.add(g[1]!);
+        }),
+      );
+      expect([...seen].sort()).toEqual(["0", "1", "2", "3", "4", `${LEAD}`]);
+      // From one frame of his idle to the next no part's panes jump: laid middle on middle (2 pixels either way), at most 45% of it recolors (a quick swing of an arm is up to 41%; panes that jumped were 47 to 78%).
+      const parts = (f: Frame) =>
+        new Map(
+          f.layers.flatMap((l, n) => {
+            const cells = frameKeys({ ...ch, halo: undefined }, { ms: 0, layers: [l] }, cloth).flatMap((row, y) => row.flatMap((k, x) => (k?.length === 2 ? [[x, y, k[1]!] as const] : [])));
+            if (cells.length < 25) return [];
+            const [cx, cy] = [0, 1].map((i) => Math.round(cells.reduce((t, c) => t + (c[i] as number), 0) / cells.length)) as [number, number];
+            return [[`${l.part.split(":")[0]}#${n}`, new Map(cells.map(([x, y, p]) => [(y - cy) * 1000 + x - cx, p]))] as const];
+          }),
+        );
+      const drawn = ch.anims.idle!.frames.map(parts);
+      drawn.slice(1).forEach((now, i) => {
+        for (const [part, cells] of now) {
+          const last = drawn[i]!.get(part);
+          if (!last) continue;
+          const shares = [-2, -1, 0, 1, 2].flatMap((dy) => [-2, -1, 0, 1, 2].map((dx) => {
+            const both = [...cells].map(([at, p]) => [p, last.get(at + dy * 1000 + dx)]).filter(([a, b]) => b && a !== `${LEAD}` && b !== `${LEAD}`);
+            return both.length > cells.size * 0.35 ? both.filter(([a, b]) => a !== b).length / both.length : 1;
+          }));
+          // (All 1: too unlike in shape to lay on each other.)
+          const least = Math.min(...shares);
+          if (least < 1) expect(least, `${part}, idle frame ${i + 1}`).toBeLessThanOrEqual(0.45);
+        }
+      });
+      // A blow's flash covers the panes as it does plain cloth.
+      const hit = Object.values(ch.anims).flatMap((a) => a.frames).find((f) => [...cloth].every((k) => f.pal?.[k]))!;
+      const flashed = renderFrame(ch, hit, { look: chromaLook("stained-glass", "primary") }).data;
+      expect(flashed).toEqual(renderFrame(ch, { ...hit, pal: { ...look, ...hit.pal } }).data);
+    });
+  it("the Bunny's fur is white in every chroma's primary look and black in every secondary", () => {
+    for (const { id } of CHROMAS)
+      for (const [side, fur] of [["primary", BUNNY_PALETTE], ["secondary", BUNNY_BLACK]] as const) {
+        const colors: Record<string, string> = { ...BUNNY_PALETTE, ...CHAMPIONS.bunny.ch.looks![chromaLook(id, side)] };
+        for (const key of ["a", "b", "c", "d", "n", "r"] as const) expect(colors[key], `${id} ${side} ${key}`).toBe(fur[key]);
+      }
+  });
   it("one is on when chosen with a champion, and one the game doesn't know is his own look", () => {
     setChampion("ninja");
     expect(championChroma()).toBeNull();
@@ -280,8 +366,9 @@ describe("a champion never breaks a battle", () => {
   });
 });
 
-describe("the Shop's roll (SHOP.champions.roll)", () => {
-  it("has only champions this app can draw, and never the God King, who is everyone's", () => {
-    for (const id of SHOP.champions.roll) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
+describe("the Shop's roll (SHOP.champions.roll) and the Welcome Champion Capsule's (WELCOME_GIFT.championCapsule)", () => {
+  it("have only champions this app can draw, each once, and never the God King, who is everyone's", () => {
+    expect(new Set(WELCOME_GIFT.championCapsule).size).toBe(WELCOME_GIFT.championCapsule.length);
+    for (const id of [...SHOP.champions.roll, ...WELCOME_GIFT.championCapsule]) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
   });
 });

@@ -5,9 +5,10 @@
  * the game, never from anything an app sends. The tables and the profile's read are in
  * ranked-schema.ts (accounts.ts includes them; this file needs accounts.ts).
  */
-import { LEAVES, RANKED_1V1, TEST_LADDER, colorHistoryGames, duelControl, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
+import { FAIRPLAY, LEAVES, RANKED_1V1, TEST_LADDER, colorHistoryGames, duelControl, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
 import { gamePgn, pgnFileName, type Color, type DuelConduct, type DuelOutcome, type DuelPlayerView, type DuelResult, type DuelReason } from "@chessroyale/chess/duel";
 import { DELETED_ID, flagsOf, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+import { GAME_COLS, keptOfGame, type GameRow } from "./fairplay-duel.ts";
 import { lockerState } from "./locker.ts";
 import { marksOf, rankOf } from "./ranked-schema.ts";
 export { marksOf, rankedLeaves } from "./ranked-schema.ts";
@@ -483,20 +484,63 @@ export async function purgeConduct(sql: Sql, now: number): Promise<void> {
  * ranked_1v1_games_full reads only the games not yet slimmed. A side whose account was deleted ("deleted") keeps nothing of its own:
  * its rank points and its part of `pre` go as the game is slimmed (rankedErase clears them at once in a game already slim), as a
  * deleted account's results lose their rating and rank points. The other side's stays theirs (the delta review of #1143, 1).
+ *
+ * The slow total reads games for `FAIRPLAY.duel.slow.days`, longer than their moves are kept, so a checked game leaves it a small summary
+ * per side in `kept` (keptOfGame: only what it adds up), which goes after those days, and with a deleted account as `pre` does. Checked
+ * games go `gamesClear.atOnce` at a time, up to `gamesClear.rounds` times a run; any left go on the next run.
  */
 export async function purgeDuelGames(sql: Sql, now: number): Promise<void> {
-  await sql.run(
-    `UPDATE ranked_1v1_games SET moves = '', times = '', away = NULL, checked = NULL, judged = NULL, fair_at = COALESCE(fair_at, ?1), server_wait = 0, human_wait = 0,
-       white_points = CASE WHEN white_id = '${DELETED_ID}' THEN NULL ELSE white_points END, black_points = CASE WHEN black_id = '${DELETED_ID}' THEN NULL ELSE black_points END,
-       pre = CASE WHEN white_id = '${DELETED_ID}' AND black_id = '${DELETED_ID}' THEN json_remove(pre, '$.w', '$.b') WHEN white_id = '${DELETED_ID}' THEN json_remove(pre, '$.w')
-         WHEN black_id = '${DELETED_ID}' THEN json_remove(pre, '$.b') ELSE pre END
-     WHERE moves != '' AND ended_at < ?2
-       AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND c.status IN ('watch', 'review', 'pool'))
-       AND NOT EXISTS (SELECT 1 FROM fairplay_appeals a WHERE a.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND a.status = 'open')`,
-    now,
-    now - RANKED_1V1.gamesKeepDays * DAY,
-  );
+  const before = now - RANKED_1V1.gamesKeepDays * DAY;
+  const slowFrom = now - FAIRPLAY.duel.slow.days * DAY;
+  const { atOnce, rounds } = RANKED_1V1.gamesClear;
+  for (let i = 0; i < rounds; i++) {
+    const rows = await sql.all<GameRow & { white_decided: number | null; black_decided: number | null }>(
+      `SELECT ${GAME_COLS},
+         (SELECT decided_at FROM fairplay_cases WHERE user_id = white_id) AS white_decided, (SELECT decided_at FROM fairplay_cases WHERE user_id = black_id) AS black_decided
+       FROM ranked_1v1_games WHERE ${CLEARABLE} AND checked IS NOT NULL AND ended_at > ?2 ORDER BY ended_at LIMIT ?3`,
+      before,
+      slowFrom,
+      atOnce,
+    );
+    if (!rows.length) break;
+    const kept: Record<string, string | null> = {};
+    for (const r of rows) {
+      try {
+        kept[r.id] = keptOfGame(r, { w: r.white_decided, b: r.black_decided });
+      } catch (e) {
+        // (A row that can't be read is still cleared on time, with nothing kept.)
+        console.error(`ranked game ${r.id}: no summary kept (${String(e)})`);
+        kept[r.id] = null;
+      }
+    }
+    await sql.run(
+      `UPDATE ranked_1v1_games SET ${CLEARED}, kept = ${withoutDeleted("(SELECT value FROM json_each(?3) WHERE key = ranked_1v1_games.id)")}
+       WHERE ${CLEARABLE} AND id IN (SELECT key FROM json_each(?3))`,
+      before,
+      now,
+      JSON.stringify(kept),
+    );
+    if (rows.length < atOnce) break;
+  }
+  // (Games never checked, or already past the slow total's days: nothing to keep.)
+  await sql.run(`UPDATE ranked_1v1_games SET ${CLEARED} WHERE ${CLEARABLE} AND (checked IS NULL OR ended_at <= ?3)`, before, now, slowFrom);
+  await sql.run("UPDATE ranked_1v1_games SET kept = NULL WHERE kept IS NOT NULL AND ended_at <= ?", slowFrom);
 }
+
+/** SQL: a game's JSON by side (`{ w, b }`) without the sides whose accounts were deleted. */
+const withoutDeleted = (json: string) =>
+  `CASE WHEN white_id = '${DELETED_ID}' AND black_id = '${DELETED_ID}' THEN json_remove(${json}, '$.w', '$.b') WHEN white_id = '${DELETED_ID}' THEN json_remove(${json}, '$.w')
+     WHEN black_id = '${DELETED_ID}' THEN json_remove(${json}, '$.b') ELSE ${json} END`;
+
+/** SQL: a game whose moves are due to go: ended before ?1, with no case or appeal of its players open (purgeDuelGames). */
+const CLEARABLE = `moves != '' AND ended_at < ?1
+  AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND c.status IN ('watch', 'review', 'pool'))
+  AND NOT EXISTS (SELECT 1 FROM fairplay_appeals a WHERE a.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND a.status = 'open')`;
+
+/** SQL: what clearing a game sets, at ?2 (purgeDuelGames). */
+const CLEARED = `moves = '', times = '', away = NULL, checked = NULL, judged = NULL, fair_at = COALESCE(fair_at, ?2), server_wait = 0, human_wait = 0,
+  white_points = CASE WHEN white_id = '${DELETED_ID}' THEN NULL ELSE white_points END, black_points = CASE WHEN black_id = '${DELETED_ID}' THEN NULL ELSE black_points END,
+  pre = ${withoutDeleted("pre")}`;
 
 /** A player's kept games, newest first (fair play's case page, the download). */
 export interface DuelGameRow {
@@ -569,7 +613,7 @@ export async function rankedDownload(sql: Sql, userId: string): Promise<unknown>
 
 /**
  * Deleting the account: its rank and its marks go; in its games it becomes the shared id "deleted" (the opponent's games stay theirs).
- * In a game already slim its rank points and its part of `pre` go now; in one still whole they go as it's slimmed (purgeDuelGames), so
+ * In a game already slim its rank points and its parts of `pre` and `kept` go now; in one still whole they go as it's slimmed (purgeDuelGames), so
  * fair play's checks of the opponent keep the game they were played against until then. Rank Protection lists what a kept case's
  * opponents lost before this (account-data.ts: rankProtection's erase comes first).
  */
@@ -577,8 +621,8 @@ export function rankedErase(userId: string): Stmt[] {
   return [
     stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", userId),
     stmt("DELETE FROM ranked_conduct WHERE user_id = ?", userId),
-    stmt("UPDATE ranked_1v1_games SET white_points = NULL, pre = json_remove(pre, '$.w') WHERE white_id = ? AND moves = ''", userId),
-    stmt("UPDATE ranked_1v1_games SET black_points = NULL, pre = json_remove(pre, '$.b') WHERE black_id = ? AND moves = ''", userId),
+    stmt("UPDATE ranked_1v1_games SET white_points = NULL, pre = json_remove(pre, '$.w'), kept = json_remove(kept, '$.w') WHERE white_id = ? AND moves = ''", userId),
+    stmt("UPDATE ranked_1v1_games SET black_points = NULL, pre = json_remove(pre, '$.b'), kept = json_remove(kept, '$.b') WHERE black_id = ? AND moves = ''", userId),
     stmt("UPDATE ranked_1v1_games SET white_id = ? WHERE white_id = ?", DELETED_ID, userId),
     stmt("UPDATE ranked_1v1_games SET black_id = ? WHERE black_id = ?", DELETED_ID, userId),
   ];

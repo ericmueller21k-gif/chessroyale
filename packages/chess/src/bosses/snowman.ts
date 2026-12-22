@@ -15,7 +15,7 @@
  * - The usual warning as a turn begins (warnThenUnleash); as your next turn begins, snow slides down on your pieces: the one whose 3 x 3
  *   holds the most of yours (never the king), and every piece of yours in that 3 x 3, are frozen for that turn (Ginger's Super Freeze's
  *   pick: ginger.ts chooseSuperFreeze), less the ones let go, farthest first, until you have a legal move (superHeld).
- * - At most `snowman.avalancheMax` a battle (ultimateMax).
+ * - At most `snowman.avalancheMax` a battle (ultimateMax): the dispatcher keeps his meter spent after the last (boss-powers.ts prepareTurn).
  *
  * How your moves leave the frozen pieces out is the held pieces' one rule (heldBy, on the board layer: a frozen rook doesn't castle), as
  * Ginger's freeze's: the judge scores, the bots pick and the God King plays only the moves left. A turn with a frozen piece is a power
@@ -85,6 +85,8 @@ export const SNOWMAN: BossRules = {
     return true;
   },
   ultimateMax: BOSS_POWERS.snowman.avalancheMax,
+  // (After his last, his meter stays on the bar, empty and dimmed: nothing hidden.)
+  spentMeterShown: true,
   // His clock run out: his blizzard's scene before the results.
   timeUpMs: SNOWMAN_BEATS.timeUp.total,
   // The Snowball: every few turns, one of your pieces frozen for this turn.

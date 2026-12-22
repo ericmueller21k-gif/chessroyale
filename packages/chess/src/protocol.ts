@@ -18,6 +18,7 @@ import type { BirdieView } from "./bosses/birdie.ts";
 import type { StormAsk, StrangerView } from "./bosses/stranger.ts";
 import type { Phase2Result } from "./bosses/recluse-phase2.ts";
 import type { MoveScore } from "./uci.ts";
+import type { MoveRecord } from "./my-moves.ts";
 /**
  * Messages between the browser and the lobby server (one Durable Object per
  * lobby), sent as JSON over a WebSocket. Times are server milliseconds; each
@@ -816,7 +817,7 @@ export type ClientMessage =
   | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true }
   /** Many judges: this device's answer to one scoring job. */
   | { t: "judged"; key: string; id: string; report: JudgeReport }
-  /** Many judges, deep checks: this device's re-check of the job's close calls (sent after its "judged"). */
+  /** Many judges: this device's re-check of the job's close calls (a job's `recheck`, sent after its "judged"; or its `again`, alone). */
   | { t: "judgedDeep"; key: string; id: string; deep: MoveScore[] }
   /** Boss battle, admins only (testing): bring the boss's ultimate as the next crowd turn begins. */
   | { t: "ultimate" }
@@ -913,6 +914,16 @@ export interface NetStall {
   alone?: boolean;
 }
 
+/** A round as someone back in it finds it (the `round` message's `back`). */
+export interface RoundBack {
+  /** The people whose turn is over this round, you included. */
+  moved: string[];
+  /** Your turn's over, or (a party) can still change: the move you picked; null when it ended with none (the God King called, out of tries in the dark). */
+  pick?: string | null;
+  /** You called the God King to play this move. */
+  king?: true;
+}
+
 export type ServerMessage = { now: number } & (
   | { t: "welcome"; playerId: string; token: string; code: string }
   | {
@@ -985,7 +996,14 @@ export type ServerMessage = { now: number } & (
       stall?: NetStall;
       /** Crowd 50 v 50's Extra time (CROWD_MIDGAME): this player's extra 30 s left as the move begins (only once it won). */
       extras?: number;
+      /** The round sent again to someone back in it: what they missed or had done (Dec 21). Optional: an older server doesn't send it. */
+      back?: RoundBack;
     }
+  /**
+   * Your own judged moves so far, sent as you come back to a match (Dec 21; my-moves.ts): never anyone else's. `upTo`: the key of the last
+   * judged round, so a reveal sent again with it isn't counted twice. (An app from before it ignores it.)
+   */
+  | { t: "myMoves"; moves: MoveRecord[]; upTo: string }
   /**
    * Crowd 50 v 50's Extra time: a player's move time ran out with no pick, and their next extra started (sent to everyone, so the
    * board shows whose time it waits for): their deadline is now `until` (server time), with `left` extras after it.

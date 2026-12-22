@@ -2,7 +2,7 @@ import { JUDGES, JUDGE_REPLAY } from "@chessroyale/core";
 import { distanceFrom, verdictBoard, type JudgeJob, type JudgedBoard, type MoveScore } from "@chessroyale/chess";
 import type { Sql } from "./accounts.ts";
 import { recordJudgeStrikes } from "./fairplay.ts";
-import { groupNodes, judgeGroups, mergeGroups, type JudgeReplay } from "./judges.ts";
+import { CHECK_ID, groupNodes, judgeGroups, mergeGroups, type JudgeReplay } from "./judges.ts";
 import { countCall } from "./ops.ts";
 
 export { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
@@ -134,7 +134,9 @@ export async function replayVerdict(sql: Sql, body: unknown, now: number): Promi
   const why =
     row.kind === "lone"
       ? `its answer alone on ${job.id}, replayed after the day's checks were spent: ${off.toFixed(1)} points off the engine server's`
-      : `failed audit on ${job.id}, replayed after the day's checks were spent: the agreed numbers ${off.toFixed(1)} points off the engine server's`;
+      : row.kind === "recheck"
+        ? `its re-check of close calls on ${job.id.replace(CHECK_ID, "")}, agreed with another device and replayed after: ${off.toFixed(1)} points off the engine server's`
+        : `failed audit on ${job.id}, replayed after the day's checks were spent: the agreed numbers ${off.toFixed(1)} points off the engine server's`;
   // (The strikes first, the row after: a write that fails leaves the check to be listed and replayed again, and a strike already written
   // isn't written twice, as recordJudgeStrikes keeps one note per reason.)
   let struck = 0;

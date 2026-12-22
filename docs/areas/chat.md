@@ -10,7 +10,7 @@ Lane: `social`.
   Eric: guests "don't get some different chat version. They just aren't allowed to chat."; "the underage can just read like guests"):
   everyone else sees the same field, greyed with why (`MatchChat.typeLock()`). A guest sees "Sign in to chat." and a device answered
   "too young" "Chat is read-only." (never an invitation to sign in or change the age); both read players' typed lines
-  once chat is on, as in the global chat. With chat off the field says "Turn on chat to read." (or "Turn on chat to type." for a
+  once chat is on, as in the global chat. With chat off the field says "Turn on chat" (a screen reader hears "Turn on chat to read.", or "Turn on chat to type." for a
   signed-in player), and a tap on it turns chat on (the notice first, once). The Team / All switch is greyed with it. The server refuses
   anything a guest or a too-young device sends, typed or a quick line. **Who may send is each socket's own mark** (Dec 4, the review of
   #1228; `typed-chat.ts` `socketRefusal`): a lobby's and a 1 v 1's Durable Object mark a socket as it opens, `typer` for a signed-in
@@ -150,6 +150,8 @@ Lane: `social`.
     the hub at most every `TOWN_CHAT.readCacheMs` (2 s) whoever reads, and at once when the reader is ahead of its copy
     (it saw a newer line in its own send's answer), so a stale copy never tells a reader to start over. The copy goes
     from the instance's memory on its next request after those 2 s (`expireTownCache`). No socket.
+    An answer goes only to the riders still on (`live.ts`, Dec 22): turning chat on reopens the feed from line 0, and a poll or a send
+    from before it can't move its count. Guards: `live.test.ts`, `town-chat-net.test.ts`, and `town-chat.spec.ts`'s "chat off" test.
   - **Sending:** `POST /api/town/chat {text, since, room, color?}` → the line and the room after it, or why not. A body over 8 KB
     is refused in the Worker (read in pieces and stopped at the cap, never held whole: `body.ts`, Dec 4) and the text cut to 1,024
     characters before it goes to the shared hub. The server's limits

@@ -2,6 +2,7 @@ import { WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_GIFT, WELCOME_OPEN_XP, WELCOME
 import type { Sql } from "./accounts.ts";
 import { capsuleState } from "./champion-capsule.ts";
 import { applyOp, cond, leg, ledgerAccount, type LedgerAccount } from "./ledger.ts";
+import { FINISHED_SQL, accountRow, orElse, resultSums } from "./reads.ts";
 
 /**
  * The HunChess Welcome Crates on the server (Eric, Nov 6; core's welcome.ts; docs/decisions/2026-11-06-welcome-crate.md): "the first
@@ -36,26 +37,25 @@ export const WELCOME_SCHEMA = [
 ];
 
 /**
- * An account's finished games, in SQL (`?` is the account's id, twice). A game counts when it reached a result (a win, a loss or a
- * draw), in any mode or against any boss:
- *   - every row of `results` for an online match (written by its match room: Classic, Crowd and 50 v 50, boss raids, friends' lobbies,
- *     Squads), except one recorded because its player abandoned it (`abandoned` = 1: gone too long, idle or removed mid-match; since
- *     Nov 6). A match left before its first move is never recorded, so never counted;
- *   - a solo match's row (posted by the app from the result screen) only with XP.minMoves moves (as its XP) and when the server timed
- *     it for WELCOME_GIFT.soloMinSeconds (`play_ms`, the server's clock: Nov 10, the outside review's finding 10; empty posts had
- *     earned crates). Solo rows from before the server timed games (Nov 9) no longer count;
- *   - every ranked 1 v 1 game (`ranked_1v1.games`: aborted games are never recorded).
- * Results from before Nov 6 have `abandoned` NULL and count (they can't be told apart). Not stored anywhere, so not counted: auto
- * chess (played on the device), and a ranked 1 v 1 game while its player was held by fair play.
+ * An account's finished games, in SQL (`?` is the account's id, twice): its finished results (reads.ts FINISHED_SQL) and every ranked
+ * 1 v 1 game (`ranked_1v1.games`: aborted games are never recorded). Not stored anywhere, so not counted: auto chess (played on the
+ * device), and a ranked 1 v 1 game while its player was held by fair play.
  */
-export const FINISHED_GAMES_SQL = `((SELECT COUNT(*) FROM results WHERE user_id = ? AND (abandoned IS NULL OR abandoned = 0)
-    AND (online = 1 OR (play_ms >= ${WELCOME_GIFT.soloMinSeconds * 1000} AND moves >= ${XP.minMoves})))
+export const FINISHED_GAMES_SQL = `((SELECT COUNT(*) FROM results WHERE user_id = ? AND ${FINISHED_SQL})
   + COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?), 0))`;
 
-/** An account's finished games (as FINISHED_GAMES_SQL counts them). */
+/** An account's finished games (as FINISHED_GAMES_SQL counts them), from the reads its profile makes anyway. */
 export async function finishedGames(sql: Sql, userId: string): Promise<number> {
-  return (await sql.first<{ n: number }>(`SELECT ${FINISHED_GAMES_SQL} AS n`, userId, userId))?.n ?? 0;
+  const [sums, me] = await Promise.all([resultSums(sql, userId), accountRow(sql, userId)]);
+  return sums.reduce((n, m) => n + (m.finished ?? 0), 0) + (me.games ?? 0);
 }
+
+/** An account's Welcome Crates, by milestone. */
+const crateRows = (sql: Sql, userId: string) =>
+  sql.all<{ milestone: number; seen_at: number | null; opened_at: number | null; item_id: string | null }>(
+    "SELECT milestone, seen_at, opened_at, item_id FROM welcome_crates WHERE user_id = ? ORDER BY milestone",
+    userId,
+  );
 
 /** A signed-in account (an email or a Google account: never a guest), in SQL (`?`: its id). */
 const SIGNED_IN = "EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))";
@@ -68,14 +68,15 @@ const SIGNED_IN = "EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NU
  * does nothing: retries, races, two tabs and two Workers grant each once. Only a signed-in account (bots have no account). Answers the
  * milestones this call granted (none: not earned yet, or granted before). Called where an account's games are counted (a result saved,
  * a ranked game recorded) and on every sign-in and profile load (`/api/me`), which is the backfill: an account that had finished 5 or 25
- * games before gets them the next time it opens the app or finishes a game.
+ * games before gets them the next time it opens the app or finishes a game. `finished`: the account's finished games, for a caller that
+ * reads them anyway (the profile; null: a guest, who gets none).
  */
-export async function grantWelcomeCrate(sql: Sql, userId: string, now: number): Promise<number[]> {
-  const had = new Set((await sql.all<{ milestone: number }>("SELECT milestone FROM welcome_crates WHERE user_id = ?", userId)).map((r) => r.milestone));
+export async function grantWelcomeCrate(sql: Sql, userId: string, now: number, finished?: () => Promise<number | null>): Promise<number[]> {
+  const had = new Set((await crateRows(sql, userId)).map((r) => r.milestone));
   const due = WELCOME_GIFT.milestones.filter((m) => !had.has(m));
   if (!due.length) return [];
-  const games = await sql.first<{ n: number }>(`SELECT ${FINISHED_GAMES_SQL} AS n WHERE ${SIGNED_IN}`, userId, userId, userId);
-  const earned = due.filter((m) => games && games.n >= welcomeGamesNeeded(m));
+  const games = finished ? await finished() : ((await sql.first<{ n: number }>(`SELECT ${FINISHED_GAMES_SQL} AS n WHERE ${SIGNED_IN}`, userId, userId, userId))?.n ?? null);
+  const earned = due.filter((m) => games !== null && games >= welcomeGamesNeeded(m));
   const me = earned.length ? await ledgerAccount(sql, userId) : null;
   const granted: number[] = [];
   for (const m of me ? earned : []) {
@@ -119,16 +120,7 @@ export interface WelcomeState {
 
 /** An account's Welcome Crates, read only (an account with no rows: none earned yet, as every account before Nov 6). */
 export async function welcomeState(sql: Sql, userId: string): Promise<WelcomeState> {
-  const [rows, games, capsule] = await Promise.all([
-    sql
-      .all<{ milestone: number; seen_at: number | null; opened_at: number | null; item_id: string | null }>(
-        "SELECT milestone, seen_at, opened_at, item_id FROM welcome_crates WHERE user_id = ? ORDER BY milestone",
-        userId,
-      )
-      .catch(() => []),
-    finishedGames(sql, userId).catch(() => 0),
-    capsuleState(sql, userId).catch(() => undefined),
-  ]);
+  const [rows, games, capsule] = await Promise.all([orElse(crateRows(sql, userId), []), orElse(finishedGames(sql, userId), 0), orElse(capsuleState(sql, userId), undefined)]);
   const unopened = rows.filter((r) => r.opened_at === null).length;
   const latest = rows.filter((r) => r.opened_at !== null && r.item_id).sort((a, b) => b.opened_at! - a.opened_at! || b.milestone - a.milestone)[0];
   return {

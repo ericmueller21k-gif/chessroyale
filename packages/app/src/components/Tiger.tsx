@@ -21,6 +21,7 @@ import { SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { figureBusy, figurePoint, figureRestBox, playInPlace, type FigureMove } from "./BossCharacter.tsx";
 import { casterPoint, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
 import { media } from "../media";
+import { useMedia } from "./QuickChat.tsx";
 import { Timed } from "./Timed.tsx";
 
 /**
@@ -333,6 +334,7 @@ export function TigerPump({ boss, moments }: { boss: BossView; moments: () => Mo
   // Its place (a computer's beside him or in a taller bar), worked out before the first paint and again as the window, the board or the
   // leaderboard changes size. (The observer's run waits a frame: changing the board's size inside it would be a resize loop.)
   const slot = useRef<HTMLSpanElement>(null);
+  const computer = useMedia(COMPUTER);
   const [place, setPlace] = useState(lastPlace);
   // (A screen that has just come draws the pump beside him only once its place is measured: his moments wait for it, as they measure it.)
   const drawn = place.at !== "side" || !!place.side?.isConnected;
@@ -377,7 +379,8 @@ export function TigerPump({ boss, moments }: { boss: BossView; moments: () => Mo
       cancelAnimationFrame(frame);
       removeEventListener("resize", now);
     };
-  }, []);
+    // (Again as a tablet turned over brings his figure in beside the board: only the one that shows is mounted.)
+  }, [computer]);
   const sized = place.at === "side" || place.at === "tall" ? { "--tg-s": place.scale.toFixed(4) } : undefined;
   const sprite = <SpriteAnim ch={TIGER_PUMP} anim={show.anim} since={show.since} then={show.then} look={show.look} sounds={show.quiet ? {} : PUMP_SOUNDS} id={`pump:${rec?.key ?? ""}`} class="tg-pump" />;
   const side = place.at === "side" && drawn ? place.side : null;

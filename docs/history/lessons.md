@@ -1768,3 +1768,49 @@ names already on it, every time, even unthrottled. With the CPU slowed 8×, only
 was, and the game opened on the vote. The test had passed because it read Bo's page in whatever was left of the moment. The search now
 starts once the chunk is in (App.tsx `searchOnceDrawn`). The spec records Bo's page from its first frame: his search stage comes before
 Ann arrives, and her name holds on his stage for most of the moment (`docs/decisions/2026-12-21-duel-search-after-stage.md`).
+
+## The friends page stayed on "Loading…" (Dec 21, 2026)
+
+`e2e/friends.spec.ts`'s friend bots test failed once on main 910c4be8 (desktop) and passed on its retry. The page's snapshot had "Loading…"
+where the list goes, with Daily Quests lit, so the account had loaded and only `/api/friends` hadn't. The app asked for the list once per
+account: a request dropped on the way left the page on "Loading…" until something new arrived for the player. The profile had learned this
+on Nov 20; the friends list, with a fetch of its own, had not. It now asks twice, then says why with Try again. The trace kept was only the
+retry's, so what dropped the request isn't known. The new test drops it on purpose and fails on the old build
+(`docs/decisions/2026-12-21-friends-list-asks-again.md`).
+
+## Turning chat on in the town missed the lines already said (Dec 22, 2026)
+
+`e2e/town-chat.spec.ts`'s "chat off" test failed once on #1612's run (phone) and passed on its retry. Turning chat on reopens the town's
+feed, which asks from line 0. When a live poll sent before the tap was still out, its answer ("nothing after line 3") went into the
+reopened feed and moved its count to 3, so the next poll asked only for what came after. A player would have missed up to the last
+5 minutes of chat. The failed page's snapshot showed it: its log had none of the server's "has entered the town." lines either, which any
+ask from 0 brings back. The live line now answers only riders still on it. The test holds a poll out across the tap, and fails on the old
+build every time (`docs/decisions/2026-12-22-live-answer-to-a-rider-gone.md`).
+
+## A count with no cap was never written on the real database (Dec 22, 2026)
+
+The deep re-check's count for the crowd's one look was written with a cap of `Infinity`. D1 stores that as NULL without an error, and
+`count <= NULL` is never true, so nothing would have been written. All 26 tests passed: their SQLite takes `Infinity` as a number. A review
+that ran the statement on wrangler's local D1 found it before the merge. The tests' database (`packages/server/test/memory-db.ts`) now
+throws on a value D1 wouldn't keep.
+
+### The Snowman's clock ran out, then 20 seconds of nothing (Dec 22, 2026)
+
+Eric's clock against the Abominable Snowman reached 0:00 and his blizzard came 20 seconds later. A turn that ran out was still sent to be
+scored, with no move in it, and the end waited for an answer the engine server had lost (asked for again after 20 s). The test for "run
+out on your turn: never seconds later" passed, because its stand-in engine server answers at once. The new tests keep it silent.
+
+### Birdie's test read a figure that wasn't on the page (Dec 22, 2026)
+
+#1639 stopped mounting the boss's hidden second figure (a phone's bar has one, a computer's board side the other) so it wouldn't animate
+unseen. `birdie.spec.ts` read the bar's figure on a computer too, where it had been in the page but hidden. The PR's own run left that spec
+out (`e2e/areas.json` didn't list it for the figure's file), so it turned red on main. The test now reads the figure that shows, and a
+change to the figure runs every spec that reads it.
+
+### The Snowman's two Avalanches were six (Dec 22, 2026)
+
+The Abominable Snowman's rules said at most two Avalanches a battle (`ultimateMax`). Nothing in the shared code read that number as a turn
+began: each boss was expected to stop himself, and he didn't, so he cast six in 120 turns. Dash did stop casting after his second Time
+Scramble, but his meter filled again and stayed full with nothing coming. The Snowman's test only checked that the number was there. A
+layout helper saw it while checking the rage bars. Now `prepareTurn` keeps every boss's meter spent after his last ultimate, and a test
+plays 150 turns for every boss with such a limit.

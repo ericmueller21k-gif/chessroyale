@@ -4,22 +4,31 @@ import type { Sql } from "../src/accounts.ts";
 // node:sqlite through require (Vite doesn't know it as a built-in yet).
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
 
+/**
+ * A statement's values, refused where D1 wouldn't keep them: it stores Infinity and NaN as NULL without an error (Dec 22: a count with no
+ * cap, `<= Infinity`, was never written on the real database and every test passed), and takes no bigint. Thrown, so any test that runs it fails.
+ */
+function bound(values: readonly unknown[]): never[] {
+  for (const v of values) if ((typeof v === "number" && !Number.isFinite(v)) || typeof v === "bigint") throw new Error(`D1 can't take ${String(v)} (${typeof v}) as a value`);
+  return values as never[];
+}
+
 /** An in-memory SQLite standing in for D1: the SQL interface, and a fake D1 binding over the same database. */
 export function memoryDb() {
   const db = new DatabaseSync(":memory:");
   const sql: Sql = {
     async run(q, ...p) {
-      db.prepare(q).run(...(p as never[]));
+      db.prepare(q).run(...bound(p));
     },
     async first(q, ...p) {
-      return (db.prepare(q).get(...(p as never[])) ?? null) as never;
+      return (db.prepare(q).get(...bound(p)) ?? null) as never;
     },
     async all(q, ...p) {
-      return db.prepare(q).all(...(p as never[])) as never;
+      return db.prepare(q).all(...bound(p)) as never;
     },
     // (One transaction, as D1's batch.)
     async batch(statements) {
-      transaction(statements.map((s) => () => db.prepare(s.sql).run(...(s.params as never[]))));
+      transaction(statements.map((s) => () => db.prepare(s.sql).run(...bound(s.params))));
     },
   };
   function transaction(steps: (() => unknown)[]) {
@@ -37,15 +46,19 @@ export function memoryDb() {
     sql: q,
     params,
     bind: (...p: unknown[]) => stmt(q, p),
-    run: async () => (db.prepare(q).run(...(params as never[])), { success: true }),
-    first: async () => db.prepare(q).get(...(params as never[])) ?? null,
-    all: async () => ({ results: db.prepare(q).all(...(params as never[])) }),
-    // (For a batch: run at once, so its transaction holds it, and a statement that fails undoes them all, as D1's.)
-    runNow: () => db.prepare(q).run(...(params as never[])),
+    run: async () => (db.prepare(q).run(...bound(params)), { success: true }),
+    first: async () => db.prepare(q).get(...bound(params)) ?? null,
+    all: async () => ({ results: db.prepare(q).all(...bound(params)) }),
+    // (For a batch: run at once, so its transaction holds it, and a statement that fails undoes them all, as D1's. A read's rows come back.)
+    runNow: () => ({ success: true, results: db.prepare(q).all(...bound(params)) }),
   });
   const d1 = {
     prepare: (q: string) => stmt(q),
-    batch: async (stmts: { runNow(): unknown }[]) => (transaction(stmts.map((s) => () => s.runNow())), stmts.map(() => ({ success: true }))),
+    batch: async (stmts: { runNow(): unknown }[]) => {
+      const answers: unknown[] = [];
+      transaction(stmts.map((s) => () => answers.push(s.runNow())));
+      return answers;
+    },
   } as unknown as D1Database;
   return { db, sql, d1 };
 }

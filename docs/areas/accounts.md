@@ -434,10 +434,12 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | What | Where |
 | --- | --- |
 | Accounts, sessions, identities, profiles, results (D1, behind a tiny SQL interface) | `packages/server/src/accounts.ts` |
+| The profile's shared reads, one statement a table (`readTogether`), and an overload's "busy" answer (`orElse`: a part's fallback, never on an overload) | `packages/server/src/reads.ts` |
+| The session's read: the ban gate's brings the account for its own request, once (`userOfRequest`, Dec 22, [note](../decisions/2026-12-22-session-read-once.md)); else `userFromToken`'s own. Tests: `arrival.test.ts` | `accounts.ts`, `ban-gate.ts` |
 | The account API (`/api/me`, `/api/auth/*`, `/api/profile/*`, `/api/results`, …) | `packages/server/src/api.ts`, routed from `index.ts` |
 | Throwaway email addresses: the bundled list and its refresh, the check (`throwawayAddress`, `newThrowaway`, `THROWAWAY_LINE`), the relays never refused (`PRIVACY_RELAYS`) | `packages/server/src/throwaway-domains.ts` (`scripts/throwaway-domains.mjs`), `throwaway-emails.ts`; used by `api.ts`'s email start and check |
 | App side: your account, signing in | `packages/app/src/account.ts`, `components/SignIn.tsx` |
-| App side: the account not loading (why, Try again), signed out of the site's gate | `account.ts` (`failed`, `retryAccount`), `site-gate.ts`, `components/AccountTrouble.tsx`, `components/SiteGateNotice.tsx` |
+| App side: the account not loading (why, Try again), signed out of the site's gate | `account.ts` (`failed`, `retryAccount`; `inLine`: a sign-in waiting on busy servers, said in the sign-in box), `site-gate.ts`, `components/AccountTrouble.tsx`, `components/SiteGateNotice.tsx` |
 | The age gate: its rule and lines (core), the answer's route and checks (`ageAnswer`, `ageRefusal`, POST `/api/auth/age`), the app's question and flag (`answerAge`, `tooYoung`) | `packages/core/src/age-gate.ts`, `packages/server/src/api.ts`, `packages/app/src/account.ts`, `components/SignIn.tsx` |
 | The privacy policy, terms and copyright page | `packages/app/src/screens/Legal.tsx` |
 | Download my data and deleting an account: every store's part (`ACCOUNT_STORES`), the routes `/api/me/data` and `/api/me/delete` | `packages/server/src/account-data.ts`, `api.ts`; the live hub's part `live-hub.ts` (`accountData`, `forgetAccount`) |
@@ -512,3 +514,5 @@ offered, how long each answer lasts).
   again. `api()` keeps `redirect: "manual"` (our API never redirects a script's request). Tests: `account-load.test.ts` (each failure
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,
   "your account not loading".
+- Nor on the friends list (Dec 21): the account's first list is asked for a second time by itself, and both failing, the friends page says
+  why with Try again (`friendsTrouble`); a list on screen asks again each `FRIENDS.refreshMs`. `friends.spec.ts`, "never stays on".

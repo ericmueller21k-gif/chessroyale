@@ -8,7 +8,7 @@ import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { GodKingFallen, GodKingPortrait, GodKingSprite, squareXY } from "./GodKing.tsx";
 import { playKing as play, type SoundName } from "../sound.ts";
-import { championName } from "../champion-on.ts";
+import { TheChampion } from "../champion-on.ts";
 import { kingLines, blunderLabel, blunderWords, chancesWords, kingSay, lastStandLine, replyWords } from "../godKing.ts";
 import { MiniBoard } from "./MiniBoard.tsx";
 import { KingAttack } from "./KingAttack.tsx";
@@ -147,7 +147,7 @@ export function LastStand({ side, orientation, fen, move, startAt, boss }: { sid
   const warnFade = t > L.crashAt ? clamp01(1 - (t - L.crashAt) / 160) : 1;
   const badge = { x: Math.min(782, to.x + 34), y: Math.max(18, to.y - 34) };
   return (
-    <div class="last-stand" role="alert" aria-label={`The ${championName()}'s Last Stand: ${line}`} data-start={startAt}>
+    <div class="last-stand" role="alert" aria-label={`${TheChampion()}'s Last Stand: ${line}`} data-start={startAt}>
       {t >= L.badgeAt && t < L.crashAt + 160 && (
         <span class="ls-badge" role="img" aria-label="Blunder" style={{ left: pct(badge.x), top: pct(badge.y), opacity: warnFade }}>
           ??
@@ -271,7 +271,7 @@ export function GodKingEpilogue({ side, rises, children }: { side: "w" | "b"; ri
   // On a crowd win he stands from the first frame (the rise is already done: `since` long past), so the boss's line is never over
   // a half-risen figure. His rise's motion (`rising`) plays only as he starts to speak, after the boss's line is gone.
   return (
-    <div class={`gk-epilogue${rises ? " rises up" : " down"}${rises && talk.at !== null ? " rising" : ""}`} aria-label={rises ? `The ${championName()} rises: ${words}` : `The ${championName()} stays down`}>
+    <div class={`gk-epilogue${rises ? " rises up" : " down"}${rises && talk.at !== null ? " rising" : ""}`} aria-label={rises ? `${TheChampion()} rises: ${words}` : `${TheChampion()} stays down`}>
       {rises && t >= 600 && <span class="gk-epilogue-beam" aria-hidden="true" />}
       {rises ? <GodKingSprite side={side} anim="rise" since={start - 2000} then="raised" /> : <GodKingFallen side={side} />}
       {children}
@@ -299,14 +299,20 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
   const reply = replyWords(fen, stand);
   const chances = chancesWords(stand);
   const best = stand.bestMove && stand.bestMove !== stand.move ? stand.bestMove : null;
+  const move = blunderLabel(fen, stand.move);
+  const cost = blunderWords(fen, stand);
+  // (Over 35 characters the two don't fit on the card's one row: a row each, never broken inside "62% → 20%". Dec 22.)
+  const twoRows = move.length + cost.length + 3 > 35;
   return (
-    <section class={`ls-card${open ? " open" : ""}`} aria-label={`The ${championName()}'s Last Stand`}>
+    <section class={`ls-card${open ? " open" : ""}`} aria-label={`${TheChampion()}'s Last Stand`}>
       <button type="button" class="ls-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span class="ls-card-title">
-          <Glyph id="crown" /> {`The ${championName()}'s Last Stand`}
+          <Glyph id="crown" /> {`${TheChampion()}'s Last Stand`}
         </span>
-        <span class="ls-card-line">
-          <span class="ls-card-move">{blunderLabel(fen, stand.move)}</span> · {blunderWords(fen, stand)}
+        <span class={`ls-card-line${twoRows ? " two" : ""}`}>
+          <span class="ls-card-move">{move}</span>
+          <span class="ls-card-dot"> · </span>
+          <span class="ls-card-cost">{cost}</span>
         </span>
         <span class="ls-card-chev" aria-hidden="true" />
       </button>

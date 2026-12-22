@@ -1126,7 +1126,7 @@ async function sendMoney(sql: Sql, opId: string, p: Own, kind: string, cents: nu
  * review, S1). Answers how many went. Later ones wait for support (the stuck alert, index.ts): a refund support makes by hand in the
  * Dashboard settles them (dashboardRefund).
  */
-export async function retryRefunds(sql: Sql, now: number, send: SendRefund = standInRefund): Promise<number> {
+export async function retryRefunds(sql: Sql, now: number, send: SendRefund = standInRefund, failed?: (e: unknown) => void): Promise<number> {
   const rows = await sql.all<Own & { op_id: string; kind: string; refund_cents: number; pressed: number }>(
     `SELECT r.op_id, r.kind, r.cents AS refund_cents, r.created_at AS pressed, ${OWN_COLS.split(", ").map((c) => `p.${c}`).join(", ")}
      FROM refunds r JOIN purchases p ON p.session_id = r.session_id
@@ -1136,7 +1136,14 @@ export async function retryRefunds(sql: Sql, now: number, send: SendRefund = sta
     PAYMENTS.refundRetryPerRun,
   );
   let sent = 0;
-  for (const r of rows) if (await sendMoney(sql, r.op_id, r, r.kind, r.refund_cents, send, { since: r.pressed })) sent++;
+  for (const r of rows) {
+    // (One that throws stays pending for the next run, and the rest are still sent.)
+    try {
+      if (await sendMoney(sql, r.op_id, r, r.kind, r.refund_cents, send, { since: r.pressed })) sent++;
+    } catch (e) {
+      failed?.(e);
+    }
+  }
   return sent;
 }
 

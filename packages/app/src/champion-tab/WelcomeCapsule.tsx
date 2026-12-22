@@ -4,9 +4,10 @@
  * Open (greyed while it's locked).
  */
 import { useState } from "preact/hooks";
-import { CAPSULE_TEXT, WELCOME_GIFT, isChroma, levelOf, welcomeOpens, type ChromaId } from "@chessroyale/core";
+import { CAPSULE_TEXT, CHAMPION_LINES, WELCOME_GIFT, isChroma, levelOf, welcomeOpens, type ChromaId } from "@chessroyale/core";
 import { openCapsule } from "../account.ts";
 import { BackStep } from "../back-steps.ts";
+import { loadOpening } from "../champion-shop/ChampionGot.tsx";
 import { isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CapsuleArt } from "../components/CapsuleArt.tsx";
 import { NotTradeable, Padlock } from "../screens/Crates.tsx";
@@ -24,10 +25,10 @@ export interface CapsuleGave {
 const LETTERS = { "--letters": CAPSULE_TEXT.name.length };
 
 /**
- * `xp`: yours. `preload`: fetches the champion's opening. `onGave`: the server opened it, and the opening is ready to play. (Opened before
+ * `xp`: yours. `onOdds`: shows its odds, over its window. `onGave`: the server opened it, and the opening is ready to play. (Opened before
  * and not watched to its end, it's still here, and Open answers the same champion.)
  */
-export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: () => Promise<unknown>; onGave: (got: CapsuleGave) => void }) {
+export function WelcomeCapsule({ xp, onOdds, onGave }: { xp: number; onOdds: () => void; onGave: (got: CapsuleGave) => void }) {
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,11 +38,11 @@ export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: (
     setBusy(true);
     setError("");
     try {
-      // (The opening's code first: a connection that can't bring it leaves the capsule closed.)
-      if (!(await preload())) throw new Error(CAPSULE_TEXT.busy);
+      // (The opening's file first, as a buy waits for it: a connection that can't bring it leaves the capsule closed.)
+      if (!(await loadOpening())) throw new Error(CAPSULE_TEXT.noOpening);
       const { champion, chroma } = await openCapsule(championRollAsked() ?? undefined);
       // (Newer than this open page, either one: nothing here can draw it.)
-      if (!isChampion(champion) || !isChroma(chroma)) throw new Error(CAPSULE_TEXT.reload);
+      if (!isChampion(champion) || !isChroma(chroma)) throw new Error(CHAMPION_LINES.reload);
       return onGave({ champion, chroma });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -60,7 +61,7 @@ export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: (
   );
   return (
     <>
-      <button type="button" class={`ff-window capsule-card${locked ? " locked" : ""}`} data-capsule={locked ? "locked" : "ready"} onClick={() => (play("menuSelect"), setAsked(true), locked || void preload())}>
+      <button type="button" class={`ff-window capsule-card${locked ? " locked" : ""}`} data-capsule={locked ? "locked" : "ready"} onClick={() => (play("menuSelect"), setAsked(true), locked || void loadOpening())}>
         {art}
         <span class="capsule-words">
           <strong style={LETTERS}>{CAPSULE_TEXT.name}</strong>
@@ -77,6 +78,9 @@ export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: (
           <h2 class="ff-title shop-pop-title" style={LETTERS}>{CAPSULE_TEXT.name}</h2>
           <NotTradeable />
           <p>{CAPSULE_TEXT.inside}</p>
+          <button type="button" class="ct-odds-open" onClick={onOdds}>
+            Show odds
+          </button>
           <p>{CAPSULE_TEXT.never}</p>
           <div class="capsule-state">{locked ? <Level xp={xp} /> : <p role="alert">{error}</p>}</div>
           <div class="locker-dialog-actions">

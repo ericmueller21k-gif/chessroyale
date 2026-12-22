@@ -168,13 +168,16 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   **engine server**: native Stockfish 17.1 (full network) in a Cloudflare Container (`engine/Dockerfile`, `engine/server.mjs`,
   class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). In solo, a device whose
   re-check the server refuses or doesn't answer re-checks it itself. In a lobby the host is told to leave re-checks to the server
-  (`serverRecheck`, net.ts `hostScore`), so when the server doesn't answer in time or the day's searches are spent, those close calls
-  stand on the quick judge's numbers with no re-check (`lobby-do.ts` `recheckOnServer`; the judges' path the same). This is a gap in
-  "never break the fallback", found Dec 18 (`reports/engine-budget-plan.md`, section 1). Server searches are capped per day by
+  (`serverRecheck`, net.ts `hostScore`). **When the server can't** (Dec 21, [decision](../decisions/2026-12-21-host-recheck.md)), two of the
+  lobby's devices do (`lobby.ts` `deviceCheck`): only numbers both give alike count, and one that differs, is late (3.5 s, `deepWaitMs`) or leaves ends it. Over budget:
+  at once, for the day (`rechecksSpent`). Silent: 8.5 s after it's asked (sooner if the round's 15 s would run out), and its answer wins. **Nobody re-checks a move he has a stake in**
+  (`drawCheckers`, which lets no claimed speed or class raise the odds); every one used is replayed after (`replayCheck`), and only that replay strikes. The quick numbers stand with fewer than two
+  such devices, no time left in the round's 15 s, one judge's answer alone, or no replay queue (friends' lobbies). A fast host scoring alone
+  (unvouched) re-checks its own from the next round (`hostUnchecked`). Server searches are capped per day by
   `ENGINE_DAILY_SEARCHES` (3000), counted in D1 (`engine_usage`); `ENGINE_OFF=1` turns the server off (local, e2e).
   Residents alone (Nov 25; `lobby.ts` `residentsOnly`): a Crowd, raid or Classic lobby whose people are all residents never asks it, as
-  with `ENGINE_OFF`: no re-checks, verdicts, audits or lone checks (the devices re-check close calls themselves, and the host isn't told
-  `serverRecheck`), and none of the Hidden Boss's searches or wake-ups (phase 1 and 2: his quick move, the result unvouched). A
+  with `ENGINE_OFF`: no re-checks, verdicts, audits or lone checks (close calls stand on the quick numbers; a host scoring alone re-checks its
+  own), and none of the Hidden Boss's searches or wake-ups (phase 1 and 2: his quick move, the result unvouched). A
   resident's hello never wakes it. A real person's seat keeps it on while they're in the match, connected or away (a locked phone);
   it goes off only once they leave the match (a resign, or away past `LEAVING.awayMs`). The host is a real person's device whenever one
   is connected (`pickHost`: trusted people, trusted residents, then anyone), and a real person back takes the host's work again at once.
@@ -408,6 +411,8 @@ live audits, 6,000 at launch, two engines on `standard-3`), the money ones waiti
   and an outage, and the judges' requests' groups and wait: `npx tsx packages/sim/scripts/judge-marks.ts [seeds]` (about 5 minutes a seed).
   The host's replays against the engine server, and honest devices against native 17.1: `packages/sim/scripts/judge-replay-parity.ts`
   (record, score, summary: about 10 minutes per 150 jobs on 3 cores; `reports/judge-replay-parity.md`).
+- Close calls when the engine server can't: `device-recheck.test.ts` (every path, a stake, liars, silence, the replay), `lobby-do-judges.test.ts` (the host alone);
+  the cuts: `deep-accuracy.ts phones`, then `judge-cuts.ts 600` and `judge-cuts.ts people 8 3000` (by lobby size).
 - The best move (a pick above the first line): `packages/chess/test/best-move.test.ts` (solo, the lobby's numbers, a
   judge's board, the re-check's targets and anchor, other re-checked picks, the exchange check, the God King with and
   without a re-check, every judge alike), `packages/app/test/host-score.test.ts` (the host), `judges.test.ts` ("the

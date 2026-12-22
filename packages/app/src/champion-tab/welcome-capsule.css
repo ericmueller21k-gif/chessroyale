@@ -87,3 +87,7 @@
 .capsule-pop p {
   text-wrap: balance;
 }
+/* (On the window's blue, in both modes.) */
+.capsule-pop.shop-pop button.ct-odds-open {
+  color: #cfe0ff;
+}

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
-import { FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
+import { CAPACITY, FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
 import { testSwitchesAllowed } from "../src/test-switches.ts";
 
 /**
@@ -552,5 +552,161 @@ describe("the chat switch", () => {
     expect(sent).toEqual([false, true]);
     expect(server).toBe(true);
     expect(account().profile?.chatOn).toBe(true);
+  });
+});
+
+describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the database)", () => {
+  const BUSY = { busy: true, message: "Servers are busy. Try again in a moment.", retryMs: 2000 };
+  const lines: string[] = [];
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    lines.length = 0;
+    vi.stubGlobal("hcLoad", (_to: number, line: string) => void lines.push(line));
+  });
+  afterEach(() => void vi.useRealTimers());
+  /** account.ts afresh, and a server whose /api/me is busy until told; `asked`: when each ask came. */
+  async function busyServer() {
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    const s = { busy: true, asked: [] as number[] };
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path.startsWith("/api/me")) s.asked.push(Date.now());
+      return s.busy ? Response.json(BUSY, { status: 503 }) : Response.json(path.startsWith("/api/me") ? PROFILE : { quests: [] });
+    });
+    return { a, s };
+  }
+
+  it("your account is asked for again by itself, less and less often, the splash's line saying so, and never home without it", async () => {
+    const { a, s } = await busyServer();
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(a.account()).toMatchObject({ failed: null, profile: null, config: { accounts: true } });
+    expect(lines.at(-1)).toBe("Servers are busy. You're in line…");
+    expect(lines).not.toContain("Almost there…");
+    const waits = s.asked.slice(1).map((t, i) => t - s.asked[i]!);
+    const { firstMs, maxMs } = CAPACITY.overload.retry;
+    waits.forEach((w, i) => {
+      const about = Math.min(maxMs, firstMs * 2 ** i);
+      expect(w).toBeGreaterThanOrEqual(about * 0.5);
+      expect(w).toBeLessThanOrEqual(about * 1.5 + 1);
+    });
+    // (Under the shell's own limit, so the bar never says "taking too long" between two asks.)
+    expect(maxMs * 1.5).toBeLessThan(FRONT_DOOR.loadBarStallMs);
+    s.busy = false;
+    await vi.advanceTimersByTimeAsync(maxMs * 1.5);
+    await loading;
+    expect(a.account().profile?.user.id).toBe("u");
+    expect(a.account().failed).toBeNull();
+  });
+  it("two players turned away together don't come back together", async () => {
+    const first: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const { a, s } = await busyServer();
+      void a.loadAccount();
+      await vi.advanceTimersByTimeAsync(3_100);
+      first.push(s.asked[1]! - s.asked[0]!);
+    }
+    expect(new Set(first).size).toBeGreaterThan(9);
+  });
+  it("busy for CAPACITY.overload.retry.accountMs: it couldn't load, with Try again", async () => {
+    const { a } = await busyServer();
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.accountMs + 20_000);
+    await loading;
+    expect(a.account()).toMatchObject({ failed: "server", config: { accounts: false } });
+  });
+  it("a newer load ends the older one's asking", async () => {
+    const { a, s } = await busyServer();
+    const old = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(10_000);
+    s.busy = false;
+    await a.retryAccount();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await old;
+    const asked = s.asked.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.asked.length).toBe(asked);
+    expect(a.account().profile?.user.id).toBe("u");
+  });
+  it("each ask says how this device stands now: a game another tab began while it waited is never settled as left", async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    const { a, s } = await busyServer();
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (path.startsWith("/api/me") && calls.push(`${init?.method ?? "GET"} ${path}`), real(path, init)));
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(calls).toEqual(["POST /api/me?settle=1"]);
+    kept.set("brc.soloLive", JSON.stringify({ at: Date.now() }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls.length).toBeGreaterThan(1);
+    expect(new Set(calls.slice(1))).toEqual(new Set(["GET /api/me"]));
+    s.busy = false;
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.maxMs * 1.5);
+    await loading;
+  });
+  it("a sign-in whose account couldn't be read waits in line for it, the code sent once", async () => {
+    const { a, s } = await busyServer();
+    s.busy = false;
+    await a.loadAccount();
+    s.busy = true;
+    let codes = 0;
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+      if (path === "/api/auth/email/verify") return codes++, Promise.resolve(Response.json(BUSY, { status: 503 }));
+      return path.startsWith("/api/me") && !s.busy ? Promise.resolve(Response.json({ ...PROFILE, user: { ...PROFILE.user, signedIn: true } })) : real(path, init);
+    });
+    const signing = a.verifyEmailCode("ann@example.com", "123456");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(a.account().profile?.user.signedIn).toBeFalsy();
+    // (The sign-in box says so meanwhile: the splash has gone.)
+    expect(a.account().inLine).toBe(true);
+    s.busy = false;
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.maxMs * 1.5);
+    await signing;
+    expect([codes, a.account().profile?.user.signedIn]).toEqual([1, true]);
+    expect(a.account().inLine).toBe(false);
+  });
+  it("a sign-in to another account whose wait runs out fails, and the account from before isn't shown for it", async () => {
+    const { a, s } = await busyServer();
+    const other = { ...PROFILE, user: { ...PROFILE.user, id: "before", signedIn: true } };
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+      if (path === "/api/auth/email/verify") return Promise.resolve(Response.json(BUSY, { status: 503 }));
+      return path.startsWith("/api/me") && !s.busy ? Promise.resolve(Response.json(other)) : real(path, init);
+    });
+    s.busy = false;
+    await a.loadAccount();
+    expect(a.account().profile?.user.id).toBe("before");
+    s.busy = true;
+    const signing = a.verifyEmailCode("ann@example.com", "123456").then(
+      () => "signed in",
+      (e: Error) => e.message,
+    );
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.accountMs + 20_000);
+    expect(await signing).toBe(BUSY.message);
+    expect(a.account()).toMatchObject({ profile: null, failed: "server", inLine: false });
+    // (Try again: the account it signed in to.)
+    other.user = { ...other.user, id: "ann" };
+    s.busy = false;
+    await a.retryAccount();
+    expect(a.account()).toMatchObject({ profile: { user: { id: "ann" } }, failed: null });
+  });
+  it("another read is asked again a few times; an action never", async () => {
+    const { a, s } = await busyServer();
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (calls.push(init?.method ?? "GET"), real(path, init)));
+    const read = a.api("/api/quests").catch((e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await read).toBe(BUSY.message);
+    expect(calls).toHaveLength(CAPACITY.overload.retry.tries);
+    const act = a.api("/api/shop/buy", { method: "POST" }).catch((e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await act).toBe(BUSY.message);
+    expect(calls.filter((m) => m === "POST")).toHaveLength(1);
+    expect(s.busy).toBe(true);
   });
 });

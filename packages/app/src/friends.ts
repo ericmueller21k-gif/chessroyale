@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
-import { account, mustSignInToPlayOnline, onAccountChange } from "./account.ts";
+import { account, api, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 import { onTradesChange, tradesWaiting } from "./trades.ts";
 
@@ -30,6 +30,9 @@ export const friendsStatus = () => status;
 export type FriendsLoad = "waiting" | "failed" | "done";
 let load: FriendsLoad = "waiting";
 export const friendsLoad = () => load;
+/** Why the first load failed (its second try too), until a list comes: the friends page says so, with Try again (null: no failure). */
+let trouble: AccountFailure | null = null;
+export const friendsTrouble = () => trouble;
 
 /** Hears every change to the friends lists (a block among them: the town's chat drops that player's lines). */
 export function onFriendsChange(fn: () => void): () => void {
@@ -191,7 +194,11 @@ let loadedAt = 0;
  */
 let acted = 0;
 
-/** Fetches the list now (once at a time: a call while one is out asks again when it's back). */
+/**
+ * Fetches the list now (once at a time: a call while one is out asks again when it's back). The account's first list is asked for a
+ * second time after a moment when the first try fails on the way (no answer, or the server's own error), as the profile is: one dropped
+ * request left the friends page on "Loading…" for good (e2e/friends.spec.ts on main 910c4be8, Dec 21).
+ */
 export async function loadFriends(): Promise<void> {
   if (!forAccount) return;
   if (inFlight) {
@@ -202,16 +209,24 @@ export async function loadFriends(): Promise<void> {
   const asked = forAccount;
   const since = acted;
   try {
-    const res = await fetch("/api/friends", { credentials: "same-origin" });
+    const ask = () => api<FriendsAnswer>("/api/friends");
+    const answer = await ask().catch(async (e: { status?: number }) => {
+      // (Busy servers were already asked a few times, spaced out, by `api`: never again right after.)
+      if (status !== "unknown" || isBusy(e) || (e.status !== undefined && e.status < 500)) throw e;
+      await new Promise((r) => setTimeout(r, FIRST_RETRY_MS));
+      return ask();
+    });
     if (since !== acted) again = true;
-    else if (res.ok && asked === forAccount) {
+    else if (asked === forAccount) {
       load = "done";
-      takeAnswer((await res.json()) as FriendsAnswer);
+      trouble = null;
+      takeAnswer(answer);
       loadedAt = Date.now();
-    } else if (asked === forAccount) failedLoad();
-  } catch {
-    // Offline, or no server (local dev): the list stays as it was.
-    if (asked === forAccount) failedLoad();
+    }
+  } catch (e) {
+    // Offline, no server (local dev), or the server's error: the list stays as it was.
+    if (since !== acted) again = true;
+    else if (asked === forAccount) failedLoad(e);
   } finally {
     inFlight = false;
     if (again) {
@@ -220,12 +235,20 @@ export async function loadFriends(): Promise<void> {
     }
   }
 }
+const FIRST_RETRY_MS = 400;
 
-/** A load that brought no list: the first one's answer is that it failed (a later one's keeps the list it had). */
-function failedLoad() {
-  if (load !== "waiting") return;
+/** A load that brought no list: with none here yet, why (a later one's failure keeps the list it had). */
+function failedLoad(e: unknown) {
+  if (status !== "unknown") return;
   load = "failed";
+  trouble = failureOf(e);
   emit();
+}
+
+/** A list on screen, refreshed: who's online in it, or the whole list where its load failed. */
+function refresh() {
+  if (status === "on") void refreshOnline();
+  else if (trouble) void loadFriends();
 }
 
 /** Who's online among your friends, into the list (its refresh while it's on screen: lighter than the whole list). */
@@ -268,6 +291,7 @@ function syncAccount() {
   accepted = [];
   status = key && mustSignInToPlayOnline() ? "signIn" : "unknown";
   load = key && status === "signIn" ? "done" : "waiting";
+  trouble = null;
   emit();
   if (key && status === "unknown") void loadFriends();
 }
@@ -403,9 +427,9 @@ export function useFriends(watch = false): { state: FriendsState | null; status:
     if (watch) {
       watchers++;
       // (The computer's live panel mounts with every front-door page: a list fresher than 15 s will do.)
-      if (status === "on" && Date.now() - loadedAt > 15_000) void refreshOnline();
+      if (Date.now() - loadedAt > 15_000) refresh();
       refreshTimer ??= setInterval(() => {
-        if (watchers > 0 && document.visibilityState !== "hidden" && status === "on") void refreshOnline();
+        if (watchers > 0 && document.visibilityState !== "hidden") refresh();
       }, FRIENDS.refreshMs);
     }
     return () => {
