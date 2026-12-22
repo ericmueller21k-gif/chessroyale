@@ -29,6 +29,7 @@ import type { Sql, User } from "./accounts.ts";
 import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
 import { counted } from "./query-count.ts";
+import { overloaded } from "./reads.ts";
 
 type Color = "w" | "b";
 const other = (c: Color): Color => (c === "w" ? "b" : "w");
@@ -1089,9 +1090,10 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
  * The schedule's 1 v 1 pass: games between two residents marked settled; then games past `duel.programWaitHours` settle with what came
  * (our program didn't score them in time: those plies left out, the side asking for the deep check), the oldest first, until it has spent
  * `queries` of D1's (its share of the scheduled run's, index.ts; the review's S4: most games settle as their last numbers come in). Games
- * from before the checks (no `pre`) are left as they were.
+ * from before the checks (no `pre`) are left as they were. A game that fails to settle is logged and counted (`failed`, only when there's
+ * one) and tried again at the next run; the rest still settle.
  */
-export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number }> {
+export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number; failed?: number }> {
   const d = FAIRPLAY.duel;
   const budget = opts.queries ?? Infinity;
   const c = counted(sql);
@@ -1103,18 +1105,29 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
     now - d.settleMinutes * 60_000,
   );
   let settled = 0;
+  let failed = 0;
   const tried = new Set<string>();
   while (c.used() < budget) {
-    const due = await c.sql.all<{ id: string }>(`SELECT id FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ? ORDER BY ended_at LIMIT 20`, now - d.programWaitHours * 3_600_000);
-    const next = due.filter((r) => !tried.has(r.id));
+    const next = await c.sql.all<{ id: string }>(
+      `SELECT id FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ? AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY ended_at LIMIT 20`,
+      now - d.programWaitHours * 3_600_000,
+      JSON.stringify([...tried]),
+    );
     if (!next.length) break;
     for (const { id } of next) {
       if (c.used() >= budget) break;
       tried.add(id);
-      if (await settleGame(c.sql, id, now)) settled++;
+      try {
+        if (await settleGame(c.sql, id, now)) settled++;
+      } catch (e) {
+        failed++;
+        console.error(`fair play 1 v 1: settling ${id} failed: ${String(e)}`);
+        // (The database has too much to do: the rest wait for the next run.)
+        if (overloaded(e)) return { settled, failed };
+      }
     }
   }
-  return { settled };
+  return { settled, ...(failed ? { failed } : {}) };
 }
 
 /**

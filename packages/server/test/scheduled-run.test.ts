@@ -118,4 +118,53 @@ describe("the 15-minute scheduled run's D1 queries", () => {
     expect(full.said.fairplay_boss_flags).toHaveLength(3);
     expect(full.said.anticheat_pool).toHaveLength(3);
   });
+
+  it("a job that throws stops none after it, the secrets' reading among them; the next run does what it left", async () => {
+    const w = await world();
+    await shortJobs(w);
+    await bossBattles(w, 3);
+    await deepMatches(w, 2, 2);
+    await lateGames(w, 2);
+    const { db, n } = countingD1(w.d1);
+    n.fail = (job) => ["pruneProblems", "purgeSessions", "eraseClosed", "ledgerCheck", "payPointsBackNow", "purgeIdleGuests", "bossGuardRun"].includes(job);
+    const secret = {
+      get: () => {
+        throw new Error("no secrets store");
+      },
+    };
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await run(db, NOW, { STRIPE_SECRET_KEY: secret });
+    errors.mockRestore();
+    const refunds = () => w.sql.first("SELECT COUNT(*) AS n FROM refunds WHERE status = 'pending'");
+    expect(await w.sql.first(WAITING)).toEqual({ guests: 105, bosses: 3, deep: 0, games: 0 });
+    // (Without the secrets no refund is sent, and none is marked so.)
+    expect(await refunds()).toEqual({ n: 25 });
+    n.fail = null;
+    await run(db, NOW + 15 * 60_000);
+    expect(await w.sql.first(WAITING)).toMatchObject({ bosses: 0 });
+    expect(await refunds()).toEqual({ n: 5 });
+  });
+
+  it("one player's match, level, game or refund that throws doesn't stop the others'", async () => {
+    const w = await world();
+    const { db, n } = countingD1(w.d1);
+    const people = await deepMatches(w, 4, 2);
+    const games = await lateGames(w, 25);
+    await shortJobs(w);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // (The newest match is first in the queue, so the ones that fail are met before the others. 21 games fail, more than one read's 20.)
+    n.fail = (job, q, p) =>
+      (job === "deepCheckRun" && ((q.startsWith("SELECT perf") && p[0] === people[3]) || (q.startsWith("SELECT id, perf") && p[0] === people[2]))) ||
+      (job === "duelRun" && q.startsWith("SELECT") && games.slice(0, 21).includes(p[0] as string)) ||
+      (job === "retryRefunds" && p.includes("op0"));
+    await run(db);
+    errors.mockRestore();
+    expect(await w.sql.all("SELECT user_id, deep_fails FROM fairplay_matches WHERE deep_queued = 1")).toEqual([{ user_id: people[3], deep_fails: 1 }]);
+    expect((await w.sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_cases WHERE status = 'pool'")).map((c) => c.user_id).sort()).toEqual([people[0], people[1]].sort());
+    expect((await w.sql.all<{ id: string }>("SELECT id FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL ORDER BY ended_at")).map((g) => g.id)).toEqual(games.slice(0, 21));
+    expect(await w.sql.all("SELECT op_id FROM refunds WHERE status = 'pending' AND op_id IN ('op0', 'op1', 'op2')")).toEqual([{ op_id: "op0" }]);
+    n.fail = null;
+    await run(db, NOW + 15 * 60_000);
+    expect(await w.sql.first(WAITING)).toMatchObject({ deep: 0 });
+  });
 });

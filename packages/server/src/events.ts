@@ -620,7 +620,10 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
       ev.paid ?? WEEKLY_CUP.prizes.length,
       WEEKLY_CUP.checkTop,
     );
-    for (const b of buffer) await deep(sql, await gameIdsOf(sql, ev.id, b.user_id), b.user_id, false).catch(() => "waiting");
+    for (const b of buffer)
+      await gameIdsOf(sql, ev.id, b.user_id)
+        .then((games) => deep(sql, games, b.user_id, false))
+        .catch(() => "waiting");
   }
   return out;
 }

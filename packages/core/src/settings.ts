@@ -7479,7 +7479,7 @@ export const FAIRPLAY = {
     perRun: 40,
     /** Players one scheduled run reads at most: each one's level is worked out again after it, with `levelQueries` of the run's D1 queries (`OPS.schedule`) kept for it. */
     perRunPlayers: 8,
-    levelQueries: 40,
+    levelQueries: 30,
     /**
      * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
      * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.

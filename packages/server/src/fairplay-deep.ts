@@ -177,6 +177,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
   const dp = FAIRPLAY.deep;
   const perRun = opts.perRun ?? dp.perRun;
   const { sql, used } = counted(db);
+  const failed = opts.failed ?? console.error;
   const quiet = opts.all || offPeak(now);
   // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.
   // So is an account linked to a pooled one (Fable 1.4, fairplay.ts LINKED_SQL): first, at any hour and in full.)
@@ -240,40 +241,50 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
     const cap = row.status === "review" || row.status === "banned" || row.status === "pool" || row.watched ? Infinity : FAIRPLAY.levels.banMatchChecked;
     let checked = moves.filter((m) => m.deep && skipReason(m) === null).length;
     let capped = false;
-    for (const m of moves) {
-      // (A position Stockfish refuses is never sent, so it never gets an answer: passed over rather than waited on, or
-      // the queue would stop at it every run. No game makes one: engine.ts, containerScore.)
-      if (m.deep || skipReason(m) !== null || stockfishRefuses(m.fen)) continue;
-      // Every legal move, the pick's group first: the engine's own candidates (a pick that isn't legal here gets no result).
-      const groups = moveGroups(legalOf(m.fen), m.move);
-      if (!groups.length) continue;
-      if (checked >= cap) {
-        capped = true;
-        break;
+    // (A match that throws has had a try, as one whose position gets no answer: the others are still read.)
+    let broke: unknown;
+    try {
+      for (const m of moves) {
+        // (A position Stockfish refuses is never sent, so it never gets an answer: passed over rather than waited on, or
+        // the queue would stop at it every run. No game makes one: engine.ts, containerScore.)
+        if (m.deep || skipReason(m) !== null || stockfishRefuses(m.fen)) continue;
+        // Every legal move, the pick's group first: the engine's own candidates (a pick that isn't legal here gets no result).
+        const groups = moveGroups(legalOf(m.fen), m.move);
+        if (!groups.length) continue;
+        if (checked >= cap) {
+          capped = true;
+          break;
+        }
+        // (All of a position's groups within this run's share, or it waits for the next run: half a position is never kept.)
+        if (searches + groups.length > perRun) {
+          complete = false;
+          break;
+        }
+        const { scores, made } = await searchPosition(sql, ask, m.fen, groups, now, budget);
+        searches += made;
+        if (!scores) {
+          // The day's budget is short (nothing sent), or the server didn't answer: try again on a later run.
+          complete = false;
+          silent = made > 0;
+          unread = m.fen;
+          break;
+        }
+        const d = deepResult(m.move, scores);
+        if (d) {
+          m.deep = d;
+          changed = true;
+          checked++;
+        }
       }
-      // (All of a position's groups within this run's share, or it waits for the next run: half a position is never kept.)
-      if (searches + groups.length > perRun) {
-        complete = false;
-        break;
-      }
-      const { scores, made } = await searchPosition(sql, ask, m.fen, groups, now, budget);
-      searches += made;
-      if (!scores) {
-        // The day's budget is short (nothing sent), or the server didn't answer: try again on a later run.
-        complete = false;
-        silent = made > 0;
-        unread = m.fen;
-        break;
-      }
-      const d = deepResult(m.move, scores);
-      if (d) {
-        m.deep = d;
-        changed = true;
-        checked++;
-      }
+      if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting");
+      if (changed) touched.add(row.user_id);
+    } catch (e) {
+      broke = e;
+      complete = false;
+      silent = true;
+      down = false;
+      unread = String(e);
     }
-    if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting");
-    if (changed) touched.add(row.user_id);
     if (complete) matches++;
     if (row.look) {
       looked += searches - before;
@@ -281,15 +292,17 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
     }
     if (complete) continue;
     if (!silent || down) break;
+    if (broke) failed(new Error(`fair play deep re-check: match ${row.id} failed: ${unread}`));
     if (!row.stuck) {
-      const had = await sql.first<{ deep_fails: number }>("UPDATE fairplay_matches SET deep_fails = COALESCE(deep_fails, 0) + 1 WHERE id = ? RETURNING deep_fails", row.id);
-      if (had?.deep_fails === dp.failTries) (opts.failed ?? console.error)(new Error(`fair play deep re-check: match ${row.id} waits behind every other: a position of it got no answer ${dp.failTries} times (${unread})`));
+      // (Not written: the match is only tried again sooner.)
+      const had = await sql.first<{ deep_fails: number }>("UPDATE fairplay_matches SET deep_fails = COALESCE(deep_fails, 0) + 1 WHERE id = ? RETURNING deep_fails", row.id).catch(() => null);
+      if (had?.deep_fails === dp.failTries) failed(new Error(`fair play deep re-check: match ${row.id} waits behind every other: a position of it got no answer ${dp.failTries} times (${unread})`));
     }
     if (++passed >= dp.failTries) break;
   }
   // (Within the day's limit by itself: each of them is in the day's count too.)
-  if (looked) await takeBudget(sql, now, looked, LOOK_KEY);
-  for (const userId of touched) await relevel(sql, userId, now, opts.mail);
+  if (looked) await takeBudget(sql, now, looked, LOOK_KEY).catch((e: Error) => failed(e));
+  for (const userId of touched) await relevel(sql, userId, now, opts.mail).catch((e: unknown) => failed(new Error(`fair play deep re-check: ${userId}'s level failed: ${String(e)}`)));
   return { searches, matches };
 }
 

@@ -225,7 +225,7 @@ export default {
       // stripe.ts refundSender lists the payment's refunds first, so a retry never refunds twice); ones past the retry hours alert ops.
       if (secrets)
         await step("refunds", async (sql) => {
-          const n = await retryRefunds(sql, Date.now(), refundSender(secrets));
+          const n = await retryRefunds(sql, Date.now(), refundSender(secrets), failed("refunds"));
           if (n) console.log(`refunds: ${n} sent on a retry`);
         });
       await step("refunds-stuck", async (sql) => {
@@ -286,6 +286,7 @@ export default {
       await step("fairplay-duel", async (sql) => {
         const r = await duelRun(sql, Date.now(), { queries: share(1) });
         if (r.settled) console.log(`fair play 1 v 1: ${r.settled} games settled`);
+        if (r.failed) throw new Error(`fair play 1 v 1: ${r.failed} games failed to settle`);
       });
       console.log({ ops: "schedule", queries: run.used(), by });
     };
