@@ -3,6 +3,7 @@
 The director's calls on findings 5, 6, 7, 10, 11, 13 and 14, as given. My own:
 
 - **The power-ups' gap is 4 px, not the brief's 7:** at 7 the outer ⚡ still sat over « and ».
+- **The 1 v 1 keeps its own frame:** its menu sits as far from the board as the panel does (Eric's column rule).
 - **Home moves up on the podium page too**, under the rewards. A boss battle's stays at the foot.
 - **The 1 v 1's words start at one player a side**, since ties can leave more in that stage.
 - **A long one-word name still breaks on small phones** ("Knightowl", 360 px). The director: leave those.
