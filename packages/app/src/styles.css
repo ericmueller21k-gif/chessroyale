@@ -1620,7 +1620,7 @@ p {
 /* A streak's fire is a badge on the rank square's bottom-right corner (it reaches into the gap beside it, never into the
    name's cell), and the rank moves left to make room: the name keeps all its width. */
 .t-pos.streak {
-  padding-right: 8px;
+  padding-right: 10px;
 }
 .t-pos .streak-fire {
   position: absolute;
@@ -1638,6 +1638,16 @@ p {
 .t-pos .streak-fire svg {
   width: 6px;
   height: 8px;
+}
+/* (10 in a row and up: a size smaller, so the badge is clear of a two-digit rank. Dec 21.) */
+.t-pos .streak-fire.two {
+  padding: 0;
+  font-size: 7px;
+  letter-spacing: -0.4px;
+}
+.t-pos .streak-fire.two svg {
+  width: 5px;
+  height: 7px;
 }
 .tower-row.p1 .t-pos {
   background: #d4a531;
@@ -2149,12 +2159,13 @@ p {
   font-weight: 600;
   animation: none;
 }
-/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line.) */
+/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line on a phone. In a computer's narrow column one row
+   would need type under 12 px, so its 56 px box holds the line on two rows there: Dec 22, it was cut off after "Your te".) */
 .waiting-banner.slot-idle.slot-coach {
   color: var(--text);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 1.25;
 }
 /* (Your own turn in a 50 v 50, Dec 21: "Your move.", and red once the next miss removes you.) */
 .waiting-banner.slot-idle.slot-yours {
@@ -4264,7 +4275,8 @@ button.history-label {
   text-align: center;
   font-size: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
   line-height: 1.2;
-  padding: 0 3px;
+  /* (1 px sides on a phone's board, so a six-letter name fits its square; 3 px from a tablet's up. Dec 21.) */
+  padding: 0 clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
 }
 /* "+N": everyone else who picked it, a badge on the piece's top-right corner. */
 .crowd-count {
@@ -22603,8 +22615,16 @@ button.sq-tiny {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* (The end page's gap between the rewards, and its centered words: the card isn't an `.es-screen`, so the gap was 0 and the coins lay on the
+   XP bar. Dec 21.) */
 .sq-out {
+  --es-gap: 12px;
+  text-align: center;
   box-shadow: inset 0 0 0 2px var(--danger);
+}
+.sq-out .fd-btn {
+  padding: 0 6px;
+  white-space: nowrap;
 }
 .sq-out .muted {
   margin: 0;

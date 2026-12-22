@@ -243,6 +243,21 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         </div>
       </div>
     );
+  const actions = (
+    <div class="actions">
+      {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
+      <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+        {homeText}
+      </button>
+      {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
+      {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
+      {!podium && onAgain && (
+        <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
+          Play again
+        </button>
+      )}
+    </div>
+  );
   return (
     <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""} es-screen`}>
       {/* (The top part: a box of its own only on a computer, where a boss battle's review sits beside it.) */}
@@ -287,6 +302,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         )}
         {/* The rewards (Eric, Nov 20): XP EARNED counting up and lobbing into its bar, the screen's middle, the bar, the quests. */}
         <EndRewards xp={xp} rp={rankRow ? { change: modeRankChange(rank), now: rank?.rank ?? yourModeRank("crowd")?.rank ?? null } : undefined} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
+        {/* (Right under the rewards, as on Squads' end page, above the chat, the tables and the boards: they were up to 1,240 px down on a
+            640 px phone, Dec 21. A boss battle's are at its column's foot: it has none of those.) */}
+        {!bossResult && actions}
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}
@@ -389,19 +407,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           </>
         )}
         {/* (A Battle Tower floor: its own buttons, Continue or the run's end.) */}
-        {tower ? <TowerResult end={tower} onBack={onHome} /> : <div class="actions">
-          {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
-          <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
-            {homeText}
-          </button>
-          {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
-          {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
-          {!podium && onAgain && (
-            <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
-              Play again
-            </button>
-          )}
-        </div>}
+        {tower ? <TowerResult end={tower} onBack={onHome} /> : bossResult ? actions : null}
       </div>
       {/* A boss battle's review: every move, on the page (the first costly move's board open), no tap needed (Eric's brief). */}
       {hasReview && (

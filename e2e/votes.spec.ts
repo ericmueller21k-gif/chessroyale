@@ -294,6 +294,22 @@ test("the zones' name tags (Eric, Nov 25, VOTE_TAGS): one over each zone as the 
   await expect.poll(() => page.evaluate(() => (window as any).match.myVote)).toBe(0);
   await expect(tags).toHaveCount(0, { timeout: 1_000 });
   expect(Date.now() - voted, "gone well before their 3 s").toBeLessThan(1_500);
+  // You voted, some bots didn't: the line never says "No vote" to you (Dec 21, the play-through's finding 14).
+  const lines = await page.evaluate(
+    () =>
+      new Promise<{ joined: number; said: string[] }>((done) => {
+        const said = new Set<string>();
+        const look = () => {
+          const v = (window as any).match.phase.vote;
+          if (v?.result != null) said.add(document.querySelector(".vote-hint")?.textContent ?? "");
+          if (v?.result != null && document.querySelector(".vote-banner")) return done({ joined: v.votes.filter((x: any) => x.joined).length, said: [...said] });
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+  expect(lines.joined, "some bots didn't vote").toBeGreaterThan(0);
+  expect(lines.said.filter((x) => /No vote/.test(x))).toEqual([]);
 });
 
 test("time's up: whoever didn't vote (you, and a few bots) walks to the winner, then the banner names it", async ({ page }) => {

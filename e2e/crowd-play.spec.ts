@@ -263,11 +263,20 @@ test("the match screen's rows never move (Nov 8, Eric: nothing on the match scre
           const el = document.querySelector(".play-slot .waiting-banner");
           const got = { text: el?.textContent, spill: el ? el.scrollWidth - el.clientWidth : -1 };
           m.moves.pop();
+          // (The connection down with a power-up's lines up: the drop is what the box says.)
+          const hint = m.hint;
+          m.hint = [];
+          Object.defineProperty(m, "reconnecting", { value: true, configurable: true });
           m.emit();
           await frames();
-          return { ...got, after: document.querySelector(".play-slot .waiting-banner")?.textContent };
+          const down = document.querySelector(".play-slot")?.textContent;
+          m.hint = hint;
+          delete m.reconnecting;
+          m.emit();
+          await frames();
+          return { ...got, down, after: document.querySelector(".play-slot .waiting-banner")?.textContent };
         });
-        expect(warn, name).toEqual({ text: "Your move. Miss this one and you're out.", spill: 0, after: "Your move." });
+        expect(warn, name).toEqual({ text: "Your move. Miss this one and you're out.", spill: 0, down: "Reconnecting…", after: "Your move." });
         const best = await engineTop(page, "judged", 12_000).catch(() => null);
         await submitMove(page, best?.top[0]?.move, best?.fen);
       }

@@ -696,7 +696,7 @@ door's look; every class is `sq-`.
     the final's is "SQUAD FINAL" with both squads' members. Knocked-out squads watch the final on the same screen.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
-- **Knocked out:** a sheet with your placement and reward: "Spectate the bracket" or "Queue again" ("Back to your
+- **Knocked out:** a sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
   party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **Results:** every
   squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
   scrolling), the table, the tokens and the bracket.

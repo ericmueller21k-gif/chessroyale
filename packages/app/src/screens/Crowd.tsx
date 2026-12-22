@@ -155,7 +155,7 @@ export function WatchScreen({
       <Hud match={match} />
       <div class="board-area">
         <div class="opening-name">
-          <strong>{sideName(side)} team</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
+          <strong>{sideName(side)}{choosing.length === 1 ? "" : " team"}</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
         </div>
         <div class="board-row">
           <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} />
@@ -519,7 +519,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                     ) : (
                       <>
                         <Dots /> <strong>Counting the votes…</strong>
-                        {!bossAlone(match) && <span class="muted"> · {voters} {voters === 1 ? "vote" : "votes"}</span>}
+                        {!bossAlone(match) && voters !== 1 && <span class="muted"> · {voters} votes</span>}
                       </>
                     )
                   ) : mine.king ? (
@@ -719,7 +719,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
         {/* (A boss battle has no line above its board: the dock says what's happening, and "N votes" is in it, Eric, Oct 24.) */}
         {!match.boss && (
           <div class="opening-name">
-            <strong>{sideName(sideToMove(fen))}</strong> · {voters} {voters === 1 ? "vote" : "votes"}
+            <strong>{sideName(sideToMove(fen))}</strong>{voters !== 1 && ` · ${voters} votes`}
           </div>
         )}
         {/* Same row as the play screen (eval bar + board), so the board never moves or resizes between phases. */}
