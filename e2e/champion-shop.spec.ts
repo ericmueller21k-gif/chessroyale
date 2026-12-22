@@ -453,6 +453,12 @@ test("the buy, his opening's two buttons and his preview at every key size: each
       expect(over.filter((o) => o.by > room).map((o) => `${o.id} by ${(o.by - room).toFixed(1)}`), `${size.name}, ${dpr}x`).toEqual([]);
       await page.getByRole("dialog", { name: "Storm Wizard" }).getByRole("button", { name: "Close" }).click();
     }
+    // (With the maintenance banner up, the preview is whole under it.)
+    await page.evaluate(() => document.documentElement.style.setProperty("--maint-h", "48px"));
+    await page.getByRole("button", { name: "Preview the Storm Wizard" }).click();
+    expect(await page.getByRole("dialog", { name: "Storm Wizard" }).evaluate((d) => ((r) => r.top >= 48 && r.bottom <= innerHeight)(d.getBoundingClientRect())), `under the banner, ${size.name}`).toBe(true);
+    await page.getByRole("dialog", { name: "Storm Wizard" }).getByRole("button", { name: "Close" }).click();
+    await page.evaluate(() => document.documentElement.style.removeProperty("--maint-h"));
     await button.click();
     await expect.poll(() => fits("Random Champion"), { message: `the buy, ${size.name}` }).toEqual(whole);
     await shot(page, `buy-${size.width}x${size.height}`);

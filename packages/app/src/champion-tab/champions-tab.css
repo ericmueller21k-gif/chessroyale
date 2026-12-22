@@ -102,7 +102,7 @@
 /* The odds: plain text in the shop's blue window. */
 .ct-odds {
   width: min(400px, 100%);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(var(--app-h) - 32px);
   overflow-y: auto;
 }
 .ct-odds-lists {
@@ -147,7 +147,7 @@
 .ct-stage {
   position: relative;
   width: 100%;
-  height: clamp(170px, 100dvh - 476px, 310px);
+  height: clamp(170px, var(--app-h) - 476px, 310px);
   box-sizing: border-box;
   border: 2px solid #0b0b1a;
   border-radius: 6px;
@@ -210,7 +210,7 @@
   }
   .ct-stage {
     grid-row: 2 / span 3;
-    height: min(400px, 100dvh - 100px);
+    height: min(400px, var(--app-h) - 100px);
   }
   .ct-moves {
     align-content: start;

@@ -10633,7 +10633,8 @@ body:has(.gk-command) > .dk-plus {
   z-index: 60;
   display: grid;
   place-items: center;
-  padding: 16px;
+  /* (In the middle of what's under the maintenance banner or the search bar, when one shows: --banner-h is 0 otherwise.) */
+  padding: calc(16px + var(--banner-h)) 16px 16px;
   background: rgba(5, 8, 30, 0.6);
 }
 .locker-dialog {

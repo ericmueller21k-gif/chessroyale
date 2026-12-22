@@ -28,7 +28,11 @@ let worn: ChampionWorn | null = null;
 export function setAccountChampion(on: ChampionWorn | null) {
   worn = on;
 }
-const tested = (): ChampionId | null => (testSwitchesAllowed() ? (asked ?? kept) : null);
+/** A tester's choice, where the test switches count. (Asked only when there is one: the champions' words are read in Node too, where there's no page to ask.) */
+const tested = (): ChampionId | null => {
+  const id = asked ?? kept;
+  return id && testSwitchesAllowed() ? id : null;
+};
 /** Wearing a champion lets go of the tester's choice kept on this device, so the latest pick shows. */
 export function forgetTestChampion() {
   kept = keptChroma = keptColors = null;
