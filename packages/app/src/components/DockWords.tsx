@@ -23,6 +23,7 @@ const SHORTER: readonly (readonly [RegExp, string])[] = [
   [/^Out of time: a (safe|random) move was played for you$/, "Out of time: $1 move"],
   [/^Out of time: a (safe|random) move was played \((.*)\)$/, "Missed: a $1 pick ($2)"],
   [/^His blocks: nothing moves .*$/, "His blocks stop moves."],
+  [/^(\w+) pieces are stunned\.$/, "$1 pieces stunned."],
   [/^Your pieces land on new squares\.$/, "Your pieces get moved."],
   [/^Lock-on Shot: your queen fell\.$/, "Your queen fell."],
   [/^Lock-on Shot: your (\w+) took it\.$/, "Your $1 was hit."],
