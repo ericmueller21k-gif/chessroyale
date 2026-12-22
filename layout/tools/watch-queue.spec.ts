@@ -20,7 +20,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
   test(`queue on ${v.label} (${THEME})`, async ({ browser }) => {
     test.setTimeout(240_000);
     const out: Record<string, unknown> = {};
-    for (const mode of ["50 v 50", "Squads"] as const) {
+    for (const mode of ["50 v 50", "Squads"].filter((m) => !process.env.WATCH_QUEUE || m === process.env.WATCH_QUEUE)) {
       // (A page of its own each: the first queue would hold it.)
       const page = await (await viewportContext(browser, v)).newPage();
       page.setDefaultTimeout(30_000);
@@ -38,9 +38,10 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       await page.waitForTimeout(1500);
       await shoot("before");
       const rank = page.locator(".fd-queue-rank");
-      await rank.waitFor({ state: "visible", timeout: 25_000 }).catch(() => undefined);
+      if (tag === "fifty") await rank.waitFor({ state: "visible", timeout: 25_000 }).catch(() => undefined);
+      else await expect.poll(() => page.locator(".fd-seats .fd-seat.empty").count(), { timeout: 25_000, intervals: [50] }).toBeLessThan(28).catch(() => undefined);
       await shoot("after");
       await page.context().close();
     }
-    writeFileSync(`${OUT}/queue--${v.id}.json`, JSON.stringify(out, null, 1));
+    writeFileSync(`${OUT}/queue${process.env.WATCH_QUEUE ?? ""}--${v.id}.json`, JSON.stringify(out, null, 1));
   });

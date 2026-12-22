@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { localSql, named, openBossRaid, pickMove, submitMove, tapInTown, test } from "../../e2e/helpers.ts";
+import { bossAloneFromHome, localSql, named, openBossRaid, pickMove, submitMove, tapInTown, test } from "../../e2e/helpers.ts";
 import { phase, yourMove } from "../../e2e/boss-battle.ts";
 import { THEME, type Viewport, viewportContext } from "./nine.ts";
 /**
@@ -36,8 +36,22 @@ const boxes = (page: Page) =>
     return { r, over, out, cut, scroll: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight] };
   });
 
+/** WATCH_GRID="1100x800,1200x800,…": one match, measured at each of these windows and nothing else (a picture of each). */
+const GRID = process.env.WATCH_GRID?.split(",").map((s) => s.split("x").map(Number) as [number, number]);
+
 async function turn(page: Page, name: string, v: Viewport, sizes: readonly Viewport[]) {
   const out: Record<string, unknown> = {};
+  if (GRID) {
+    await yourMove(page, { timeout: 120_000 });
+    for (const [width, height] of GRID) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: `${OUT}/${name}-grid--${width}x${height}.png`, scale: "css" });
+      out[`${width}x${height}`] = await boxes(page);
+    }
+    writeFileSync(`${OUT}/${name}--grid.json`, JSON.stringify(out, null, 1));
+    return;
+  }
   const shot = async (tag: string, s = v) => {
     await page.screenshot({ path: `${OUT}/${name}-${tag}--${s.id}.png`, scale: "css" });
     out[`${tag} ${s.id}`] = await boxes(page);
@@ -97,6 +111,16 @@ async function fresh(browser: Browser, v: Viewport) {
   return page;
 }
 
+// (WATCH_GRID only: a boss battle alone, for the same measures.)
+if (GRID)
+  test(`alone (${THEME})`, async ({ browser }) => {
+    test.setTimeout(4 * 60_000);
+    const page = await fresh(browser, WINDOWS[0]!);
+    await page.goto("/?nolanding&debug&clock=1500&boss=clown");
+    await bossAloneFromHome(page);
+    await turn(page, "sw-alone", WINDOWS[0]!, []);
+    await page.context().close();
+  });
 const CASES = [[WINDOWS[0]!, WINDOWS], [WINDOWS[4]!, [WINDOWS[4]!]], [WINDOWS[2]!, [WINDOWS[2]!]], [PHONES[0]!, PHONES], [PHONES[1]!, [PHONES[1]!]]] as const;
 for (const [v, sizes] of CASES) {
   test(`raid on ${v.label} (${THEME})`, async ({ browser }) => {
