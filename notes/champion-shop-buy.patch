@@ -464,7 +464,7 @@ index ea2148529..9495fe99c 100644
    return got;
  }
 diff --git a/packages/app/src/champion-tab/ChampionsTab.tsx b/packages/app/src/champion-tab/ChampionsTab.tsx
-index 6a01699f3..53a2d51f5 100644
+index 6a01699f3..dda8b48f2 100644
 --- a/packages/app/src/champion-tab/ChampionsTab.tsx
 +++ b/packages/app/src/champion-tab/ChampionsTab.tsx
 @@ -7,20 +7,30 @@
@@ -525,7 +525,7 @@ index 6a01699f3..53a2d51f5 100644
    const root = useRef<HTMLDivElement>(null);
    const loop = useRef<Loop | null>(null);
    useLayoutEffect(() => {
-@@ -105,22 +120,22 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
+@@ -105,29 +120,29 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
    // (A window open over the display: it holds its pose until the window closes.)
    const stopped = useRef(false);
    useLayoutEffect(() => {
@@ -554,6 +554,14 @@ index 6a01699f3..53a2d51f5 100644
          <button type="button" class="ct-odds-open" onClick={() => show("odds")}>
            Show odds
          </button>
+       </section>
+       <div class="ct-row">
+         {ids.map((id) => (
+-          <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview the ${CHAMPION_VOICES[id].title}`} onClick={() => show(id)}>
++          <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview ${CHAMPION_VOICES[id].proper ? "" : "the "}${CHAMPION_VOICES[id].title}`} onClick={() => show(id)}>
+             <span class="ct-figure">
+               <canvas width={W} height={H} aria-hidden="true" />
+             </span>
 @@ -135,20 +150,29 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
            </button>
          ))}

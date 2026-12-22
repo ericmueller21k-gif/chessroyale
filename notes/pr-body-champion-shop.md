@@ -24,7 +24,7 @@ that can be rolled and is empty until the director says which are ready, so the 
 **Checks changed (old → new).** None guards a rule in `eric.md`.
 - `shop.spec.ts`, the locker's tabs: 7 → 8; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
 - `champion-tab.spec.ts`: odds "1 in N" → percentages; the odds' sentence is core's; `data-look` "secondary" → "black". `champion-tab.test.ts`: its odds checks go (core tests them).
-- `arrival.test.ts`: `/api/me` 24/16 → 25/17 statements, 17 → 18 in the same 4 trips; its saved answers gain `champions`.
+- `arrival.test.ts`: `/api/me` 23/15 → 24/16 statements, 16 → 17 in the same 3 trips; its saved answers gain `champions`.
 - `account-data.test.ts`, `ledger.test.ts`: the two tables. `payments.test.ts`, `handbook.test.ts`: the returns lines and terms, with and without a roll.
 
 **Run locally:** typecheck, the app's and core's unit tests, `champion-shop`, `champion-tab` and `champion-open` specs. Sheets: `stills/champion-shop`. Full lane: `full-e2e`.
