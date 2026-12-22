@@ -59,7 +59,9 @@ for (const v of only(SIX))
       }
       if (part === "party") {
         await step("party", async () => {
-          await page.goto("/?nolanding"); await page.getByRole("button", { name: "PLAY", exact: true }).waitFor(); await page.getByRole("button", { name: /Squads/ }).filter({ visible: true }).first().click({ timeout: 6000 }); await wait(1200); await shoot("squads-page");
+          await page.goto("/?nolanding"); await page.getByRole("button", { name: "PLAY", exact: true }).waitFor(); await page.getByRole("radio", { name: /^Squads/ }).filter({ visible: true }).first().click({ timeout: 6000 }); await wait(800); await shoot("squads-page");
+          const picks = page.getByRole("radiogroup", { name: "Squads", exact: true }).getByRole("radio");
+          for (let i = 0; i < (await picks.count()); i++) { if (await picks.nth(i).getAttribute("aria-disabled") !== null) continue; await picks.nth(i).click({ timeout: 6000 }); await wait(1000); await shoot(`squads-pick-${i}`); await page.keyboard.press("Escape"); await wait(400); }
         });
       }
       save(); console.log("SQ", part, v.id, JSON.stringify(errors)); await page.context().close();
