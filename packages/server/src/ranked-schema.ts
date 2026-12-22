@@ -9,6 +9,7 @@ import { NO_ADMINS, looksOf, type AdminCheck } from "./locker.ts";
 /** A deleted account in its games (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
 const DELETED = "deleted";
 import type { Sql } from "./accounts.ts";
+import { accountRow, rankedRow } from "./reads.ts";
 
 export const RANKED_SCHEMA = [
   // One row per player who has played a ranked 1 v 1 game: the hidden rating (Glicko-1: rating, rd), the record, and
@@ -229,10 +230,7 @@ export const RECENT_GAMES = 5;
 export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck = NO_ADMINS): Promise<RankedSummary> {
   // (Each step's reads at once: every D1 read is a round trip, and /api/me waits on this.)
   const [row, games] = await Promise.all([
-    sql.first<{ games: number; wins: number; losses: number; draws: number; ladder: number | null; peak: number | null; streak: number | null }>(
-      "SELECT games, wins, losses, draws, ladder, peak, streak FROM ranked_1v1 WHERE user_id = ?",
-      userId,
-    ),
+    accountRow(sql, userId).then(rankedRow),
     sql.all<{ id: string; kept: number; ended_at: number; white_id: string; black_id: string; result: string; white_points: number | null; black_points: number | null; name: string | null; email: string | null }>(
       `SELECT g.id, g.moves != '' AS kept, g.ended_at, g.white_id, g.black_id, g.result, g.white_points, g.black_points, u.name, u.email FROM ranked_1v1_games g
        LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
@@ -279,12 +277,12 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
  * Squads' count their own counted matches and lock that mode alone (Dec 5, docs/decisions/2026-12-05-mode-ranks-live.md).
  */
 export async function marksOf(sql: Sql, userId: string, mode: LeaveMode = "1v1"): Promise<(LeaveMark & { rp: number })[]> {
-  const rows = await sql.all<{ kind: string; at: number; games: number; rp: number }>(
-    "SELECT kind, at, games, rp FROM ranked_conduct WHERE user_id = ? AND mode = ? ORDER BY at DESC, rowid DESC LIMIT 60",
+  // (Every mode's in one statement, which a profile's three share: reads.ts.)
+  const rows = await sql.all<{ mode: string; kind: string; at: number; games: number; rp: number }>(
+    `SELECT mode, kind, at, games, rp FROM (SELECT mode, kind, at, games, rp, ROW_NUMBER() OVER (PARTITION BY mode ORDER BY at DESC, rowid DESC) AS nth FROM ranked_conduct WHERE user_id = ?) WHERE nth <= 60 ORDER BY mode, nth`,
     userId,
-    mode,
   );
-  return rows.map((r) => ({ kind: r.kind === "leave" ? "leave" : "dodge", at: r.at, games: r.games, rp: r.rp }));
+  return rows.filter((r) => r.mode === mode).map((r) => ({ kind: r.kind === "leave" ? "leave" : "dodge", at: r.at, games: r.games, rp: r.rp }));
 }
 
 /** What the leave rules read of a person's row in their mode. */
