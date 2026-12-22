@@ -3226,9 +3226,10 @@ export function App() {
           if (!(await santaFight(seat))) return;
         } else if (snow) {
           if (!(await santaFight(snow, true))) return;
+        } else if (isPaused("solo")) {
+          // (Solo resting, a kill switch: no fight, and nothing lost in the maze; a pair's kept match stays kept.)
+          return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
         } else if (ask.pair) {
-          // (Solo resting, a kill switch: no fight, and nothing lost in the maze; a kept match stays kept.)
-          if (isPaused("solo")) return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
           // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
           // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
           // as a minion's result has no Play again); losing, a draw, time and leaving all count as a loss there.)

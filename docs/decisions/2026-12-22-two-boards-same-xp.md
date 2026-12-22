@@ -7,3 +7,5 @@ Eric, asked whether it should pay the same as one normal minion: "same xp". It p
   and the 10-move mark in half the moves. The ending board alone would pay nothing for a long fight lost early on the other board.
 - **The time is the server's clock**, as for any fight.
 - **A kept match names its game**, so a reload goes on with it, and another solo game's start asks before giving it up, as for a minion's fight.
+- **Solo resting (a kill switch) calls off any minion's fight, the pair's or a normal one's:** you're back where you were, with the reason. Before, a
+  normal minion's cost a life for a fight that never started.

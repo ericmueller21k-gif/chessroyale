@@ -330,10 +330,14 @@ test.describe("the two-board match", () => {
 });
 
 /** The maze with a run stopped by `minion`, whose fight then starts (the pair's: Cocoa). */
-async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
+/** The maze kept with this minion's fight waiting: the next load goes into it. */
+async function mazeAt(page: Page, minion: "cocoa" | "tinsel") {
   await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
   const beaten = minion === "cocoa" ? ["jingle", "tinsel", "sprout"] : ["jingle", "sprout"];
   await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion, from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
+}
+async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
+  await mazeAt(page, minion);
   await page.reload();
   if (minion === "cocoa") return bothYourMove(page);
   await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind === "play").catch(() => false), { timeout: 90_000 }).toBe(true);
@@ -555,15 +559,28 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     expect(pair.begun, "one start on the server, the reload's none").toBe(1);
   });
 
+  /** The page loaded into the fight with solo resting: back in the maze, the line saying why. */
+  const soloResting = async (page: Page) => {
+    await page.route("**/api/status", (r) => r.fulfill({ json: { paused: ["solo"], banner: null } }));
+    await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+    await expect(page.getByText("Solo and Boss alone are resting for a bit. Back soon.")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(".dt-root")).toBeVisible();
+  };
+  test("solo resting: a normal minion's fight is called off too, back where you were, no life lost", async ({ page }) => {
+    await asAdmin(page);
+    await mazeAt(page, "tinsel");
+    await soloResting(page);
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ fight: null, you: { c: 15, r: 21 }, lives: 1, beaten: ["jingle", "sprout"] });
+    expect(await page.evaluate(() => !!(window as any).match)).toBe(false);
+  });
+
   test("solo resting, a kill switch: no fight, no life lost, and a match begun before stays kept", async ({ page }) => {
     test.setTimeout(3 * 60_000);
     await asAdmin(page);
     await mazeFight(page, "cocoa");
     const kept = () => page.evaluate(() => localStorage.getItem("brc.pairKept"));
     await expect.poll(kept).not.toBeNull();
-    await page.route("**/api/status", (r) => r.fulfill({ json: { paused: ["solo"], banner: null } }));
-    await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
-    await expect(page.getByText("Solo and Boss alone are resting for a bit. Back soon.")).toBeVisible({ timeout: 60_000 });
+    await soloResting(page);
     await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout"] });
     expect(await page.evaluate(() => !!(window as any).twoBoards)).toBe(false);
     expect(await kept()).not.toBeNull();
