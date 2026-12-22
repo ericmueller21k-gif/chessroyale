@@ -20,7 +20,7 @@
 | Every crowd needs a champion. Today, I'm yours. | Everybody needs a queen. Tonight you have me! |
 | Think twice, move once. I'll guard the rest. | Look at the whole board first. I'll keep watch. |
 | Light the torches. We march. | Lights up, crowns on. Here we go! |
-| Mind your queen. She's worth more than my crown. | Look after your queen. We queens stick together. |
+| Mind your queen. She's worth more than my crown. | Protect your queen. We queens stick together. |
 | The board is set. Let the reckoning begin. | The pieces are ready, and so am I. Your move! |
 | A good opening is half a crown. | A brave opening suits this crowd. |
 | I've waited all day for a worthy fight. | I did my hair for this fight, so let's win it. |
