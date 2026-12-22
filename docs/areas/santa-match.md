@@ -130,6 +130,9 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   `unlockBoss`), read by `towerUnlocks` for his card and every online pick. Clean, had, or released; never held, voided or an admin's test.
   Crates won before Dec 21: `SANTA_UNLOCK_BACKFILL` (santa-schema.ts) with the schema's step. Admins: Settings, Testing, "Santa unlocked"
   (`/api/admin/santa-unlock`, santa-unlock.ts; never the crate). Tests: `santa-unlock.test.ts`, `e2e/boss-select.spec.ts`.
+- **He's told of once:** 1.5 s (`DUNGEON_TOKENS.unlockNoticeMs`) after the end card says "You won the Claus Crate", "Santa is now available in Boss
+  Battle" shows over it (`UnlockNotice`, the Stranger's window; `santaJustUnlocked`). Only the run that won it: a held win released later, or a
+  crate that can't be told from an earlier one, shows none. Test: `e2e/dungeon-santa-arrival.spec.ts`.
 - **The admins' "off" lasts only until something writes his row again** (the review's N2): for an admin who has the crate, the next
   schema change's backfill or their next Santa win unlocks him again.
 - **A crate granted during a rollout can unlock him late** (the review's N3): if an old version's lobby grants a crate after the new

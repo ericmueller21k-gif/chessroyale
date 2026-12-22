@@ -473,7 +473,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   under you (Oct 26, Eric: the ring and the shadow together "looks sloppy"); your gold name tag marks you, and your
   shadows are a bot's, sized from the pawn rather than the margin your items are drawn in.
   **Items that play (Nov 27; [decision](../decisions/2026-11-27-town-item-frames.md)):** a worn item in `TOWN_ITEM_FRAMES` (the tube's twist,
-  the cane's strand) is painted as its loop's frames once as the figure is dressed (`dressedPawn`'s `play`: its CSS animations stopped at each
+  the cane's strand; since Dec 21 the crown's flames, the parrot's flap, the Tommy Gun's key and puff) is painted as its loop's frames once as the figure is dressed (`dressedPawn`'s `play`: its CSS animations stopped at each
   moment), each kept as a patch over the still (`patches`); render.ts `loopAt` picks one by the shared clock, drawn after the still in
   `drawSprite`. Identical looks share them (`looks` in Town.tsx); others' looks play `othersLooks` at most; riders, the far band and reduced
   motion show the still. Kept on the loading screen: the street's engine queues a look's whole loop with its first frame (engine3d.ts
@@ -1556,6 +1556,9 @@ noted wherever a slice changed one.
   stopped walking: a card is hidden while its home is off the screen on your walk, and a look right after the tap failed on a busy
   runner ([2026-12-19-flakes-stripe-igloo.md](../decisions/2026-12-19-flakes-stripe-igloo.md)). On the tests' software WebGL a town load takes 5 to 9 s
   and every round trip to a page with a town waits on its frames: open a town only where the test needs it.
+- **Several towns in one test** (Dec 21): `anotherPlayer(browser)` opens another player and `enterTown(page, url)` their town, held once it's
+  in (e2e/helpers.ts): the chat, who's where and the tables' games still come in, nothing in it draws. Before a test drives it or reads what it
+  draws: `soloTown(page)` (the others held) or `townLetGo(page)`.
 - `e2e/shop.spec.ts` (Nov 2, inside a shop; phone and computer): Babur's card's "Go in", inside zoomed out (+ and − switch to Close and back), a tap
   on the Shopkeeper walks you up and its card's Talk opens "Babur's Boss Crate" (the price line, Balloon Pup, what you have, both buys
   greyed with nothing to pay), the header saying "Babur's Circus", then the view dragged back to the door, "Go out" and you're outside
