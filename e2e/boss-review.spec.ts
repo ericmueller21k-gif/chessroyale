@@ -152,9 +152,10 @@ test("a boss battle alone: one board stepped with ◀ ▶ (and ← →), startin
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
 });
 
-test("the review's line about a move is whole to the points it won or lost, however long, in its one box at every key size (finding 68, Dec 22) @phone-only", async ({ page }) => {
+test("the review's line about a move is whole to the points it won or lost, however long, in its one box at every key size (finding 68, Dec 22) @phone-only", async ({ browser }) => {
   for (const size of KEY_SIZES) {
-    await page.setViewportSize({ width: size.width, height: size.height });
+    // (Each size as the device it stands for: a computer's window with a mouse has its own layout.)
+    const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
     await page.goto("/?scene=raid");
     const line = page.locator(".breakdown.inline .bm-step-text");
     await expect(line, size.name).toBeVisible();
@@ -187,5 +188,6 @@ test("the review's line about a move is whole to the points it won or lost, howe
       return out;
     });
     expect(bad, size.name).toEqual([]);
+    await page.close();
   }
 });

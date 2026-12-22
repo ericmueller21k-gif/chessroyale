@@ -260,11 +260,12 @@ test("a trade's cards show every item's name and color whole, at every key size 
   }
 });
 
-test("a held item in a trade's locker: why it's held and its name are both read, the card keeping its size, at every key size (finding 69, Dec 22) @phone-only", async ({ page }) => {
+test("a held item in a trade's locker: why it's held and its name are both read, the card keeping its size, at every key size (finding 69, Dec 22) @phone-only", async ({ browser }) => {
   // (Every name a tradeable copy can have, a two-color one with the longest pair of colors, as finding 67's check.)
   const cards = ITEM_DEFS.filter((d) => tradeable(d.id)).flatMap((d) => [...new Set(Array.from({ length: 40 }, (_, seed) => itemName({ def: d.id, seed })))].map((n) => ({ n, c: d.colors === 2 || d.id === "gift-tube" ? "Midnight & Emerald" : "Midnight" })));
   for (const size of KEY_SIZES) {
-    await page.setViewportSize({ width: size.width, height: size.height });
+    // (Each size as the device it stands for: a computer's window with a mouse has its own layout.)
+    const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
     await page.goto("/?scene=trade");
     await expect(page.locator(".trade-held .item-art svg")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -284,10 +285,12 @@ test("a held item in a trade's locker: why it's held and its name are both read,
         if (Math.abs(box.height - height) > 0.5) out.push(`${n}: the card is ${box.height} px`);
         if (rects(why).some((q) => q.left < box.left + 2 || q.right > box.right - 2 || q.top < Math.max(box.top + 2, w.top) - 1 || q.bottom > w.bottom + 1)) out.push(`${n}: "${day}" isn't whole`);
         for (const e of cell.querySelectorAll("strong, .small")) if (rects(e).some((q) => q.top < w.bottom - 1 || q.bottom > box.bottom - 2)) out.push(`${n}: "${e.textContent}" covered or cut`);
+        if (parseFloat(getComputedStyle(name).opacity) < 0.7) out.push("the name is too pale");
         if (parseFloat(getComputedStyle(why).fontSize) < 11) out.push("under 11 px");
       }
       return out;
     }, { cards, days: [TRADE_LINES.held("Dec 30"), "Can't be traded"] });
     expect(bad, size.name).toEqual([]);
+    await page.close();
   }
 });
