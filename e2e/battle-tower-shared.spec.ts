@@ -169,7 +169,7 @@ test("a shared floor (audit 2, finding 1): every boss drawn from his own part: S
   await still(page, "shared-floor");
 });
 
-test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each other a bit\"): a shared floor opens with one's line to the other and his answer, each whole in his own bubble, the board where it was", async ({ page }) => {
+test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each other a bit\"): a shared floor opens with one's line to another and his answer, each whole in his own bubble, over every figure, the board where it was", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const desk = test.info().project.name === "desktop";
   await intoTower(page);
@@ -177,10 +177,14 @@ test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each othe
     await fetch("/api/tower/run", { method: "POST", body: "{}", credentials: "same-origin", headers: { "content-type": "application/json" } });
     return (await (await fetch("/api/me", { credentials: "same-origin" })).json()).user.id as string;
   });
-  await localSql(page, "UPDATE tower_runs SET floor = 2, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["moo"], ["clown", "tiger"]], deck: [], decks: 1 }), user);
+  // (A computer's, a laptop's window: three, the tall one in front, so the words of those behind can meet his drawing.)
+  const bosses = desk ? ["grex", "smudgy", "gardener"] : ["clown", "tiger"];
+  const floors = desk ? [["moo"], ["clown", "tiger"], ["sawyer", "folio"], bosses] : [["moo"], bosses];
+  if (desk) await page.setViewportSize({ width: 1366, height: 768 });
+  await localSql(page, "UPDATE tower_runs SET floor = ?, met = ? WHERE user_id = ? AND status = 'open'", floors.length, JSON.stringify({ floors, deck: [], decks: 1 }), user);
   const clerk = await tapRoom(page, "keeper", "Clerk");
-  await clerk.getByRole("button", { name: "Continue: floor 2" }).click();
-  await floorThenMatch(page, 2, 2);
+  await clerk.getByRole("button", { name: `Continue: floor ${floors.length}` }).click();
+  await floorThenMatch(page, floors.length, bosses.length);
   const board = await page.locator(".board-wrap").first().boundingBox();
   // Whose bubble is up, its words, and whether it's whole: on the screen, and no box around it cutting it.
   const up = () =>
@@ -198,7 +202,7 @@ test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each othe
       if (words.scrollHeight > words.clientHeight + 1) cut.push("its own rows");
       return { who: b.closest("[data-boss]")!.getAttribute("data-boss")!, text: b.getAttribute("aria-label")!, cut, turn: (window as any).match.phase.kind as string };
     }, desk ? ".tw-side .bc-bubble[aria-label]" : ".tw-bar .bc-bubble[aria-label]");
-  const pair = { clown: TOWER_BANTER.clown!.tiger!, tiger: TOWER_BANTER.tiger!.clown! } as Record<string, readonly string[]>;
+  const pair = Object.fromEntries(bosses.map((a) => [a, bosses.flatMap((b) => TOWER_BANTER[a]![b] ?? [])]));
   const said: { who: string; text: string }[] = [];
   await expect
     .poll(
@@ -220,6 +224,21 @@ test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each othe
     .toBe(2);
   expect(said[0]!.who, "the other boss answers").not.toBe(said[1]!.who);
   expectSameBoxes(await page.locator(".board-wrap").first().boundingBox(), board);
+  if (!desk) return;
+  // Each boss's words are over every figure (Dec 22: Grex, in front, was drawn over Smudgy's): each corner of the box is the box's own.
+  // (Neither takes taps, so for the check both do.)
+  await page.addStyleTag({ content: ".tw-side, .tw-side * { pointer-events: auto !important; }" });
+  for (const id of bosses) {
+    await page.evaluate(([text, who]) => (window as any).sayBoss(text, who), [pair[id]![0]!, id]);
+    await page.waitForTimeout(400);
+    const under = await page.evaluate((id) => {
+      const b = document.querySelector<HTMLElement>(`.tw-side-fig[data-boss="${id}"] .bc-bubble[aria-label]`)!;
+      const r = b.getBoundingClientRect();
+      const at = [r.left + 4, r.right - 4].flatMap((x) => [r.top + 4, r.bottom - 4].map((y) => document.elementFromPoint(x, y)));
+      return at.filter((e) => !e || !b.contains(e)).map((e) => e?.closest("[data-boss]")?.getAttribute("data-boss") ?? e?.className ?? "nothing");
+    }, id);
+    expect(under, `drawn over ${id}'s words`).toEqual([]);
+  }
 });
 
 test("a shared floor of Babur and Wrangler (Eric, Nov 20): Babur's pump in his part of the split bar, his balloon on it; Wrangler's meter empty and dimmed, no showdown in the tower", async ({ page }) => {

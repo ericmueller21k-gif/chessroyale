@@ -379,8 +379,11 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
       // over at the crossing.)
       const back = i === 0 ? backward.current : !backward.current;
       const p = pair ? ttPairPlace(i === 0 ? a : 1 - a, back, g.rf, g.ry) : ttPlace(a + i * TT_STEP, g.rf, g.ry);
-      e.style.translate = `${p.x}px ${-p.up}px`;
-      e.style.zIndex = String(pair ? 1 + Math.round(p.depth * 20) + (back ? 0 : 1) : 1 + Math.round(p.depth * 10));
+      // (By left and bottom, and the order on his body (tower.css): a slot moved by `translate` or ordered itself is a layer of its own, his
+      // words in it, and a boss in front was drawn over the words of one behind, Dec 22.)
+      e.style.left = `${g.cx + p.x}px`;
+      e.style.bottom = `${g.floor + p.up}px`;
+      e.style.setProperty("--tt-z", String(pair ? 1 + Math.round(p.depth * 20) + (back ? 0 : 1) : 1 + Math.round(p.depth * 10)));
       e.style.setProperty("--tt-scale", p.scale.toFixed(3));
       e.style.setProperty("--tt-light", p.light.toFixed(3));
     });
