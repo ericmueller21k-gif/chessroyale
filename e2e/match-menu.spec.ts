@@ -102,8 +102,8 @@ test("a computer's title line: no flag, sound button or separate bug button; the
 
 test("an end page's options (Dec 22): nothing of the page is drawn over the open list; in a small window (900 × 700) the gear is at the top right, clear of the title", async ({ page }) => {
   if (!phone()) await page.setViewportSize({ width: 900, height: 700 });
-  // (A 50 v 50's podium, a boss battle's figures and a 1 v 1's board: what was drawn over the list.)
-  for (const id of ["crowd-ranked", "boss-win", "duel-win"]) {
+  // (A 50 v 50's podium, a boss battle's figures and a 1 v 1's board: what was drawn over the list. Squads' page had no gear.)
+  for (const id of ["crowd-ranked", "boss-win", "duel-win", "squads"]) {
     await page.goto(`/?scene=${id}`);
     const title = page.locator(".es-title").locator("visible=true").first();
     await expect(title).toBeVisible();

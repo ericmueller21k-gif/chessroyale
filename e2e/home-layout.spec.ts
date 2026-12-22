@@ -738,6 +738,31 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
   await ctx.close();
 });
 
+test("the lobby on a tablet held sideways (Dec 22): 50 v 50's chat is whole beside the seats; Squads', with no chat, has the whole width (it was squeezed into the chat's column)", async ({ browser }) => {
+  test.skip(!desktop(), "opens its own tablet window");
+  for (const mode of ["50 v 50", "Squads"] as const) {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await named(page, "Tablet");
+    const box = (sel: string) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number; bottom: number; width: number });
+    await page.goto(`/?nolanding&debug&pool=tab${Math.random().toString(36).slice(2, 8)}`);
+    await pickMode(page, mode);
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+    await expect(page.locator(".fd-queue")).toBeVisible();
+    await expect(page.locator(".fd-queue .fd-seats")).toBeVisible();
+    const [lobby, main] = [await box(".fd-queue"), await box(".fd-home-main")];
+    if (mode === "Squads") {
+      expect(lobby.width, "Squads: the whole column").toBeGreaterThanOrEqual(main.width - 1);
+    } else {
+      const chat = await box(".fd-wait-chat");
+      expect(lobby.width, "50 v 50: the lobby beside its chat").toBeGreaterThanOrEqual(500);
+      expect(chat.right, "the chat left of the seats").toBeLessThanOrEqual(lobby.left);
+      expect(chat.bottom, "the chat's foot on screen").toBeLessThanOrEqual(await page.evaluate(() => document.body.getBoundingClientRect().bottom));
+    }
+    await ctx.close();
+  }
+});
+
 /** A full-length name (the server keeps 16 characters) in the widest letters. */
 const LONG_NAME = "MMMMMMMMMMMMMMMM";
 
