@@ -50,7 +50,7 @@ Length is hers against his.
 |  | A fine move. | I like that. | +0% |
 |  | Now that's a plan. | That's a good plan. | +6% |
 |  | Keep that pressure on. | Good. Keep pushing them. | +9% |
-| badMove | Hm. We'll recover. | Hm. We can mend it. | +6% |
+| badMove | Hm. We'll recover. | Hm. We can fix that. | +11% |
 |  | Steady… no more gifts. | Careful… don't feed it. | +5% |
 |  | That one hurt. Regroup. | That stung. Now regroup. | +4% |
 |  | Careful, the boss smells blood. | Careful, the boss enjoyed that. | +0% |
@@ -60,19 +60,19 @@ Length is hers against his.
 | crowdCheck | Check! Make it squirm. | Check! Let it sweat. | −9% |
 |  | Their king is running. Chase it! | Their king has to run. After it! | +0% |
 |  | Keep the pressure on. They're cornered! | Don't let up now. They're cornered! | −10% |
-| bossCapture | A loss, not the war. | We can bear that one. | +5% |
+| bossCapture | A loss, not the war. | We can survive that. | +0% |
 |  | It bites back. Stay sharp. | It has teeth. Stay alert. | −4% |
 |  | Avenge that piece! | Make it pay for that! | +17% |
 | bossBlunder | The boss blundered! Pounce! | The boss blundered! Go now! | +0% |
 |  | A gift from the enemy. Take it! | It left us a present. Take it! | −3% |
 |  | It slipped. Make it pay. | It made a mistake. Use it. | +8% |
-|  | It's reeling! Want me to finish it? | It's shaken! Shall I finish the job? | +3% |
+|  | It's reeling! Want me to finish it? | It's shaken! Should I finish the job? | +6% |
 |  | A blunder! Find the punishing move. | A blunder! Look for the best reply. | +0% |
 | staggered | My strike still rings in its ears! | It can still feel my last strike! | −3% |
 |  | See? It stumbles. | Look, it's dizzy. | +0% |
 |  | It reels. Strike while it's dazed! | It's unsteady. Hit it while it sways! | +9% |
 | struck | That'll rattle it. | That shook it well. | +6% |
-|  | Feel my steel, tyrant! | Mind my sword, tyrant! | +0% |
+|  | Feel my steel, tyrant! | Meet my sword, tyrant! | +0% |
 |  | Take that, tyrant! | That's for my crowd! | +11% |
 |  | My blade has found its mark. | My sword landed where I aimed. | +7% |
 | kingPlays | Watch and learn. | Allow me to help. | +6% |
@@ -86,11 +86,11 @@ Length is hers against his.
 | losing | Dark days. I'm here if you need me. | It looks grim. I'm here if you call. | +3% |
 |  | We're behind. A charge might turn it. | We're behind. One charge could fix that. | +8% |
 |  | We've taken a hit. Stand firm. | They hurt us there. Hold on. | −7% |
-|  | This stretch is hard. We'll get through it. | This is a hard spell. We will outlast it. | −5% |
-| spent | My strength is spent. The rest is yours. | I've given all I had. The rest is yours. | +0% |
+|  | This stretch is hard. We'll get through it. | This is a rough stretch. We will outlast it. | +2% |
+| spent | My strength is spent. The rest is yours. | I've given all I have. The rest is yours. | +2% |
 |  | No charges left. I believe in you. | No charges left. I trust your moves. | +6% |
 |  | Every charge is gone. Keep fighting. | I've used every charge. Fight on. | −8% |
-|  | The tank is empty. Your moves now. | I must rest now. You have the board. | +6% |
+|  | The tank is empty. Your moves now. | I have to rest now. You have the board. | +15% |
 | lastStand | Fall back! This blow is mine. | Get behind me! I'll take this. | +3% |
 |  | Not while I stand! | Not while I'm here! | +6% |
 |  | Retreat — I'll hold the line! | Go back. I'll hold them here! | +0% |
@@ -123,13 +123,13 @@ Length is hers against his.
 |  | The storm has passed. Full strength! | The storm is over. We're whole again! | +3% |
 | funhouse | Upside down? Shake it off! | Upside down? Pay it no mind! | +8% |
 |  | That clown played our move! We'll fix it. | The clown moved for us! We'll repair it. | −2% |
-|  | He moved for us? Fine. We'll take it from here. | He took our turn? Very well. The next is ours. | −2% |
+|  | He moved for us? Fine. We'll take it from here. | He took our turn? Fine. The next one is ours. | −4% |
 |  | Lights and tricks! Hold your ground. | It's only lights and noise! Stay calm. | +6% |
 | showdown | A duel we must take. Choose the right one! | We have to accept a duel. Pick a good one! | +0% |
 |  | Three duels, and one's a trap. Choose well! | One of these three duels is a trap. Look hard! | +7% |
 |  | We must draw. Pick the duel that wins! | We have to draw. Find the winning duel! | +3% |
 | fullMoon | His strength surges with the moon! Every move counts now. | The moon is making him stronger! Weigh every move now. | −5% |
-|  | I sense his power nearly matching mine. Be on your guard! | His power is almost a match for mine. Take great care! | −5% |
+|  | I sense his power nearly matching mine. Be on your guard! | His power is almost a match for mine. Be very careful! | −5% |
 |  | The moon made him mighty. He plays his very best now! | The moon has him at full power. This is his very best! | +2% |
 |  | Moonlight, hold steady. We'll see it through. | The moonlight will pass. Stay steady until it does. | +13% |
 | mateThreat | Mate is near! Shield the king. | Mate is coming! Cover the king. | +3% |
@@ -142,7 +142,7 @@ Length is hers against his.
 |  | The tyrant's queen is ours! | We took the boss's queen! | −7% |
 |  | Down goes the queen. Press on! | Their queen is off the board! | −3% |
 | foeIntro | I sense a tremendous power within this foe. | There is an old and terrible power in this foe. | +9% |
-|  | Careful. My strength feels faint against this one. | Take care. My sword burns low in front of this one. | +2% |
+|  | Careful. My strength feels faint against this one. | Be careful. My sword burns low in front of this one. | +4% |
 |  | This is no ordinary boss. Trust your own moves. | I have never met a boss like this. Trust yourself. | +6% |
 | foeBlocked | My power... it won't take hold! | My strike... it never reached him! | +10% |
 |  | Nothing! He shrugs off my strength. | Nothing! He didn't feel it at all. | −3% |
