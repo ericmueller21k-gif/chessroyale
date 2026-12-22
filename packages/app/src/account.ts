@@ -6,6 +6,7 @@ import { chunk } from "./stale.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import type { BonusRoll, CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
+import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
 
 /**
  * Your account, as the screens see it: a guest account made the first time
@@ -434,7 +435,9 @@ function meRequest(name?: string) {
   if (!unsent && !soloLiveOnDevice()) q.set("settle", "1");
   // (A solo boss battle this device keeps (step 2): named, so the settle leaves it be unless stale, and the answer says if it's open.)
   const kept = loadKeptSolo();
-  if (kept && !keptStale(kept)) q.set("resume", kept.game);
+  // (Or a two-board match's: the maze picks it up itself, so it has no card.)
+  const open = kept && !keptStale(kept) ? kept : keptPairGame();
+  if (open) q.set("resume", open.game);
   // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
   return { path: meUrl(q), method: q.has("settle") ? ("POST" as const) : ("GET" as const), unsent, kept };
 }
@@ -534,21 +537,31 @@ function keptOnLoad(kept: KeptSolo | null, user: string, open: boolean | undefin
  */
 function keptEnded(k: Pick<KeptSolo, "game">): boolean {
   if (unsentGame() !== k.game) return false;
-  clearKeptSolo(k.game);
+  dropKept(k.game);
   void sendUnsentResult(true);
   return true;
+}
+/** The kept game dropped from this device, a two-board match's too. */
+function dropKept(game: string): void {
+  clearKeptSolo(game);
+  clearKeptPair(game);
 }
 /** The kept game for this account (keptSoloFor: not stale), unless its game has ended (keptEnded). */
 function keptNow(user: string | null | undefined): KeptSolo | null {
   const k = keptSoloFor(user);
   return k && !keptEnded(k) ? k : null;
 }
+/** The same, or the kept two-board match (one game on the server too, so another's start would record it as left). */
+function keptAny(user: string | null | undefined): KeptSolo | null {
+  const pair = keptPairGame();
+  return keptNow(user) ?? (pair && pair.user === user && !keptEnded(pair) ? pair : null);
+}
 
 /**
  * Before another solo game starts on this device (any solo mode, a Battle Tower floor): the kept game for this account, if any and not
  * ended, asks first, "Forfeit your game in progress?" (solo-kept.ts askForfeit). True: none, or Forfeit; false: Cancel.
  */
-export const askForfeitFirst = (user: string | null | undefined): Promise<boolean> => askForfeit(keptNow(user));
+export const askForfeitFirst = (user: string | null | undefined): Promise<boolean> => askForfeit(keptAny(user));
 
 /** The kept solo battle answered (Resume or Forfeit) or offered again (Boss Battle opened: `k`): its card shows while this is set. */
 export function offerKeptSolo(k: KeptSolo | null): void {
@@ -603,7 +616,7 @@ export async function keptSoloOpen(k: KeptSolo): Promise<boolean> {
     const p = await api<Profile>(meUrl(new URLSearchParams({ resume: k.game })));
     const { soloOpen, ...profile } = p;
     set({ profile });
-    if (soloOpen === false) clearKeptSolo(k.game);
+    if (soloOpen === false) dropKept(k.game);
     return soloOpen !== false;
   } catch {
     return true;
@@ -629,16 +642,16 @@ export function forfeitKeptSolo(card: KeptSolo): Promise<string | null> {
 }
 let forfeiting: { game: string; done: Promise<string | null> } | null = null;
 async function forfeit(card: KeptSolo): Promise<string | null> {
-  const asked = keptNow(card.user);
+  const asked = keptAny(card.user);
   const maze = asked?.dungeon && keptReal(asked) ? await chunk(import("./dungeon-tokens/forfeit.ts")).catch(() => null) : undefined;
   if (maze === null) return KEPT_NOT_LOADED;
   // (From here to its request, one step: the card, the life and the kept game go together.)
   if (state.soloKept?.game === card.game) set({ soloKept: null });
   if (keptEnded(card)) return KEPT_ENDED;
-  const k = keptNow(card.user);
+  const k = keptAny(card.user);
   if (!k || k.game !== card.game) return KEPT_ENDED;
   if (k.dungeon) maze?.loseFight(k.dungeon.minion, k.user);
-  clearKeptSolo(k.game);
+  dropKept(k.game);
   if (!keptReal(k)) return null;
   if (k.dungeon) keptFightLost(k.dungeon.minion);
   try {

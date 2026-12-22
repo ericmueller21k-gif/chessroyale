@@ -330,10 +330,14 @@ test.describe("the two-board match", () => {
 });
 
 /** The maze with a run stopped by `minion`, whose fight then starts (the pair's: Cocoa). */
-async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
+/** The maze kept with this minion's fight waiting: the next load goes into it. */
+async function mazeAt(page: Page, minion: "cocoa" | "tinsel") {
   await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
   const beaten = minion === "cocoa" ? ["jingle", "tinsel", "sprout"] : ["jingle", "sprout"];
   await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion, from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
+}
+async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
+  await mazeAt(page, minion);
   await page.reload();
   if (minion === "cocoa") return bothYourMove(page);
   await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind === "play").catch(() => false), { timeout: 90_000 }).toBe(true);
@@ -457,9 +461,14 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await endBoard(page, 0, "crowd");
     await expect(page.locator(".tb-pane").nth(0)).toHaveClass(/tb-won/, { timeout: 60_000 });
     await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
-    await again();
-    await expect.poll(() => waiting(page, 1), { timeout: 90_000 }).toBe(true);
-    expect(await page.evaluate(() => (window as any).twoBoards.outcomes)).toEqual(["won", null]);
+    const movesOnWon = () => page.evaluate(() => (window as any).twoBoards.boards[0].view.moves.length as number);
+    const moved = await movesOnWon();
+    for (let i = 0; i < 2; i++) {
+      await again();
+      await expect.poll(() => waiting(page, 1), { timeout: 90_000 }).toBe(true);
+      expect(await page.evaluate(() => (window as any).twoBoards.outcomes)).toEqual(["won", null]);
+      await expect.poll(movesOnWon, { message: "the won board's moves, none played twice" }).toBe(moved);
+    }
     await endBoard(page, 1, "crowd");
     await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
     await again();
@@ -497,6 +506,171 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await page.getByRole("button", { name: "Back to the dungeon" }).click();
     await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()), { timeout: 20_000 }).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg"] });
+  });
+
+  test("the match pays what one normal minion's fight pays, once: a reload mid-match, then its result sent again", async ({ browser }) => {
+    test.setTimeout(4 * 60_000);
+    // (Eric, Dec 22: "same xp". A new account each, their fights counted as 12 minutes (?xpgame, put in the start itself: a match's
+    // address carries no switches), won by the trophy.)
+    const fight = async (minion: "cocoa" | "tinsel") => {
+      const page = await (await browser.newContext()).newPage();
+      const sent: { body: any; xp: any }[] = [];
+      const starts: string[] = [];
+      await page.route("**/api/xp/solo/start", (route) => {
+        starts.push(route.request().url());
+        return route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), xpgame: 12 }) });
+      });
+      page.on("response", async (r) => {
+        if (!r.url().endsWith("/api/results")) return;
+        sent.push({ body: r.request().postDataJSON(), xp: (await r.json().catch(() => null))?.xp });
+      });
+      await asAdmin(page);
+      await mazeFight(page, minion);
+      if (minion === "cocoa") {
+        const t = await turnOn(page, 0);
+        await page.evaluate((m) => (window as any).twoBoards.boards[0].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+        await bothYourMove(page);
+        await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+        await bothYourMove(page);
+      }
+      // (The same quest each: the day deals every account its own.)
+      expect((await page.request.post("/api/quests/test", { data: { quests: [{ kind: "warm-up" }] } })).ok()).toBe(true);
+      const begun = starts.length;
+      await page.evaluate(() => {
+        const w = window as any;
+        w.twoBoards ? w.twoBoards.winAll() : w.match.winForm();
+      });
+      const t = await page.evaluate(() => {
+        const g = (window as any).twoBoards?.boards[1].view ?? (window as any).match;
+        return { fen: g.phase.board.fen as string, allowed: (g.runner.crowdAllowed() ?? null) as string[] | null };
+      });
+      await page.evaluate((m) => ((window as any).twoBoards?.boards[1].view ?? (window as any).match).submit(m), pickMove(t.fen, { allowed: t.allowed }));
+      await expect(page.locator(".es-screen")).toContainText("Victory!", { timeout: 60_000 });
+      await expect(page.getByTestId("es-coin-strip")).toHaveAttribute("data-cs", "done", { timeout: 30_000 });
+      const shown = [await page.getByTestId("es-coin-strip").innerText(), await page.getByTestId("es-track-xp").innerText()];
+      expect(sent).toHaveLength(1);
+      // (The same result sent again, as from a second tab: nothing more.)
+      const again = await page.evaluate(async (b) => (await (await fetch("/api/results", { method: "POST", body: JSON.stringify(b) })).json()).xp, sent[0]!.body);
+      expect(again).toBeNull();
+      const me = await page.evaluate(async () => (await fetch("/api/me")).json());
+      await page.context().close();
+      return { shown, grant: sent[0]!.xp, coins: me.shop?.coins, stats: me.stats, begun };
+    };
+    const [one, pair] = [await fight("tinsel"), await fight("cocoa")];
+    expect(one.grant.after - one.grant.before).toBeGreaterThan(0);
+    expect(one.grant.coins.play).toBeGreaterThan(0);
+    expect(pair.grant).toEqual(one.grant);
+    expect(pair.shown).toEqual(one.shown);
+    expect(pair.coins).toBe(one.coins);
+    expect(pair.stats).toEqual(one.stats);
+    expect(pair.begun, "one start on the server, the reload's none").toBe(1);
+  });
+
+  /** The page loaded into the fight with solo resting: back in the maze, the line saying why. */
+  const soloResting = async (page: Page) => {
+    await page.route("**/api/status", (r) => r.fulfill({ json: { paused: ["solo"], banner: null } }));
+    await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+    await expect(page.getByText("Solo and Boss alone are resting for a bit. Back soon.")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(".dt-root")).toBeVisible();
+  };
+  test("solo resting: a normal minion's fight is called off too, back where you were, no life lost", async ({ page }) => {
+    await asAdmin(page);
+    await mazeAt(page, "tinsel");
+    await soloResting(page);
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ fight: null, you: { c: 15, r: 21 }, lives: 1, beaten: ["jingle", "sprout"] });
+    expect(await page.evaluate(() => !!(window as any).match)).toBe(false);
+  });
+
+  test("solo resting, with a normal minion's fight kept: Resume says why it can't go on, and it stays kept", async ({ page }) => {
+    await asAdmin(page);
+    await mazeFight(page, "tinsel");
+    const t = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.runner.crowdAllowed() ?? null) as string[] | null }));
+    await page.evaluate((m) => (window as any).match.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+    const kept = () => page.evaluate(() => localStorage.getItem("brc.soloKept"));
+    await expect.poll(kept).not.toBeNull();
+    await page.route("**/api/status", (r) => r.fulfill({ json: { paused: ["solo"], banner: null } }));
+    await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+    await page.getByRole("button", { name: "Resume" }).click({ timeout: 60_000 });
+    await expect(page.locator(".dt-root")).toContainText("Solo and Boss alone are resting for a bit. Back soon.", { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ lives: 1 });
+    expect(await kept()).not.toBeNull();
+  });
+
+  test("left before the first move: Leave, no result sent and nothing kept, as a normal minion's fight", async ({ browser }) => {
+    test.setTimeout(3 * 60_000);
+    const left = async (minion: "cocoa" | "tinsel") => {
+      const page = await (await browser.newContext()).newPage();
+      const sent: string[] = [];
+      page.on("request", (r) => void (/\/api\/(results|xp\/solo\/real)$/.test(r.url()) && sent.push(r.url())));
+      await asAdmin(page);
+      await mazeAt(page, minion);
+      await page.reload();
+      // (The gear as the boss comes in, its first move not played.)
+      await page.getByRole("button", { name: "Match options" }).click({ timeout: 90_000 });
+      await page.getByRole("menuitem", { name: "Leave" }).or(page.getByRole("button", { name: /^Leave/ })).first().click();
+      const says = await page.locator(".mm-scrim, .mm-confirm").first().innerText();
+      await page.getByRole("button", { name: /^Leave/ }).last().click();
+      await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+      await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()?.fight)).toBeNull();
+      const { lives, beaten } = await page.evaluate(() => (window as any).__dungeonTokens());
+      const kept = await page.evaluate(() => [localStorage.getItem("brc.pairKept"), localStorage.getItem("brc.soloKept")]);
+      const { stats } = await page.evaluate(async () => (await fetch("/api/me")).json());
+      await page.context().close();
+      return { says: says.replace(minion === "cocoa" ? "Cocoa and Nutmeg win" : /the [A-Z][^.,]*? wins/, "They win"), sent, lives, beaten: beaten.filter((b: string) => b !== "tinsel"), kept, stats };
+    };
+    const one = await left("tinsel");
+    expect(one.says).toContain("You'll go back to the maze, and They win this fight. It counts as a loss.");
+    expect(one).toMatchObject({ sent: [], kept: [null, null], stats: { all: { matches: 0 } } });
+    expect(await left("cocoa")).toEqual(one);
+  });
+
+  test("the question to leave follows the match: Leave before the first move; once play has begun Resign, asked fresh or already open, and one loss", async ({ browser }) => {
+    test.setTimeout(5 * 60_000);
+    const desktop = test.info().project.name === "desktop";
+    // The gear's row, and on a computer the side menu's page.
+    for (const from of desktop ? (["gear", "side"] as const) : (["gear"] as const))
+      for (const open of [false, true]) {
+        const at = `${from}, ${open ? "open since the entrance" : "asked once play has begun"}`;
+        const page = await (await browser.newContext()).newPage();
+        const sent: any[] = [];
+        page.on("request", (r) => void (r.url().endsWith("/api/results") && sent.push(r.postDataJSON())));
+        await asAdmin(page);
+        await mazeAt(page, "cocoa");
+        await page.reload();
+        const ask = page.getByRole("alertdialog");
+        const asks = async () => {
+          if (from === "side") return page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+          await page.getByRole("button", { name: "Match options" }).click();
+          await page.getByRole("dialog", { name: "Match options" }).locator(".mm-exit").click();
+        };
+        await page.waitForFunction(() => (window as any).twoBoards?.boards[0]?.view && !(window as any).twoBoards.begun, null, { timeout: 90_000 });
+        await expect(page.locator(".tb-screen")).toBeVisible();
+        if (open) {
+          await asks();
+          await expect(ask, at).toContainText("Leave the match? You'll go back to the maze, and Cocoa and Nutmeg win this fight. It counts as a loss.");
+          expect(await page.evaluate(() => (window as any).twoBoards.begun), `${at}: still the entrance`).toBe(false);
+        }
+        await page.waitForFunction(() => (window as any).twoBoards.begun, null, { timeout: 90_000 });
+        if (!open) await asks();
+        await expect(ask, at).toContainText(`Resign? ${L.resignNote}`);
+        await ask.getByRole("button", { name: "Resign" }).click();
+        await expect.poll(() => sent.length, { message: at }).toBe(1);
+        expect(sent[0], at).toMatchObject({ resigned: true, won: false, moves: 0 });
+        await page.context().close();
+      }
+  });
+
+  test("solo resting, a kill switch: no fight, no life lost, and a match begun before stays kept", async ({ page }) => {
+    test.setTimeout(3 * 60_000);
+    await asAdmin(page);
+    await mazeFight(page, "cocoa");
+    const kept = () => page.evaluate(() => localStorage.getItem("brc.pairKept"));
+    await expect.poll(kept).not.toBeNull();
+    await soloResting(page);
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout"] });
+    expect(await page.evaluate(() => !!(window as any).twoBoards)).toBe(false);
+    expect(await kept()).not.toBeNull();
   });
 
   for (const mobile of [true, false])
