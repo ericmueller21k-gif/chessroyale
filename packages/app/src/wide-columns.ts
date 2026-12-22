@@ -63,6 +63,7 @@ export function useWideColumns(b: BossColumns | null): boolean {
   return wide;
 }
 
-export const Wide = createContext(false);
+/** GameFrame's answer for the screen in it: `wide`, its three columns; `column`, a boss's own column (Boss alone, a tower floor), however many. */
+export const Columns = createContext({ wide: false, column: false });
 /** Whether this game screen has the three columns. */
-export const useWide = () => useContext(Wide);
+export const useWide = () => useContext(Columns).wide;

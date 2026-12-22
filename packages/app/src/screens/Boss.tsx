@@ -18,7 +18,6 @@ import { seatKey } from "../board/yours.ts";
 import { useFrameNow } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { UnderBoard, useMedia } from "../components/QuickChat.tsx";
-import { useWide } from "../wide-columns.ts";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
 import { bossFramed, type BossView, type DodgeRun, type GameView, type LightsView, type RushView, type StackView } from "../game.ts";
 import { StackLayer, stackDock } from "../components/BoingoStack.tsx";
@@ -33,7 +32,7 @@ import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
-import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats, sidesOn } from "../components/BossCharacter.tsx";
+import { BossCharacter, BossFace, BossTag, hasCharacter, resetBeats, useSides } from "../components/BossCharacter.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { ordinal } from "./StageBreak.tsx";
@@ -117,7 +116,7 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
   // (A prop drawn at his feet beside the board on a computer, BossUi.sideProp: the bar's room left empty, keeping its size.)
   const computer = useMedia(COMPUTER_LAYOUT);
   const pane = usePane();
-  const atFeet = sidesOn(useWide(), useMedia(SIDES)) && char && !!bossUi(boss)?.sideProp;
+  const atFeet = useSides() && char && !!bossUi(boss)?.sideProp;
   return (
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)

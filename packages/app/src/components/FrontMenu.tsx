@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { t, type Key } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useMemo, useLayoutEffect, useRef } from "preact/hooks";
 import { account, limitedGuest } from "../account.ts";
 import { GUEST_LINES } from "@chessroyale/core";
 import { friendsBadge, useFriends } from "../friends.ts";
@@ -14,7 +14,7 @@ import { Pic } from "../home-art/Pic.tsx";
 import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
 import { GAME_MENU } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
-import { Wide, twoColumnBoard, useWideColumns, type BossColumns } from "../wide-columns.ts";
+import { Columns, twoColumnBoard, useWideColumns, type BossColumns } from "../wide-columns.ts";
 import { questsForYou } from "../quests.ts";
 import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
 import { QuestsDot } from "./QuestsOverlay.tsx";
@@ -263,14 +263,16 @@ export function GameFrame({ children, nav, boss = null }: { children: ComponentC
   const mouse = useMedia(GAME_MENU);
   const frame = useRef<HTMLDivElement>(null);
   const wide = useWideColumns(boss);
+  const column = !!boss && !boss.scoreboard;
+  const columns = useMemo(() => ({ wide, column }), [wide, column]);
   useMenuLabels(frame, mouse);
   return (
-    <Wide.Provider value={wide}>
+    <Columns.Provider value={columns}>
       <div class="gm-frame" data-wide={wide ? "" : undefined} style={boss && !wide ? { "--bd-most": `${twoColumnBoard(boss)}px` } : undefined} ref={frame}>
         {mouse && <SideMenu nav={nav} game />}
         <div class="gm-main">{children}</div>
       </div>
-    </Wide.Provider>
+    </Columns.Provider>
   );
 }
 

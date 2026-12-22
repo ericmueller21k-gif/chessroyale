@@ -6,7 +6,7 @@ import type { Stage } from "../characters/boss-beats.ts";
 import { SpriteAnim, frameImage } from "../components/BossEffect.tsx";
 import type { Character } from "../characters/sprite.ts";
 import { BossBarExtra, RageMeter } from "../components/BossPowers.tsx";
-import { BossFace, BossSide, SIDES, bossStage, fitSides, inPlaceRun, sidesOn, watchSides } from "../components/BossCharacter.tsx";
+import { BossFace, BossSide, bossStage, fitSides, inPlaceRun, sidesOn, useSides, watchSides } from "../components/BossCharacter.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { useWide } from "../wide-columns.ts";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
@@ -507,7 +507,7 @@ function figureHeight(name: string): number {
  * his feet where the figures are sized (sidesOn) and his UI puts it there (BossUi.sideProp: Don Dough's oven timers; the bar's room left empty: Boss.tsx BossBar).
  */
 export function SideFigures({ match, caster = null }: { match: GameView; caster?: string | null }) {
-  const wide = sidesOn(useWide(), useMedia(SIDES));
+  const wide = useSides();
   if (match.boss && sideOf(match.boss)) return <TowerSide boss={match.boss} match={match} caster={caster} />;
   const b = match.boss;
   const until = match.phase.kind === "boss" && !match.phase.lights && !match.phase.thinking && !match.phase.intro ? match.phase.until : 0;

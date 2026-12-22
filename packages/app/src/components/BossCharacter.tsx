@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { beatLine, bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
@@ -28,7 +28,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
-import { useWide } from "../wide-columns.ts";
+import { Columns, useWide } from "../wide-columns.ts";
 import { usePane } from "../pane.ts";
 
 /**
@@ -883,7 +883,12 @@ export function clipEdges(el: Element): { left: number; right: number } {
 // 900 × 700: the board gives up width so the boss stands at his real size there, in his own column. docs/decisions/2026-12-08-tower-side-panel.md.)
 export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
 /** With three columns (`wide`: wide-columns.ts); with two, only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
-export const sidesOn = (wide = !!document.querySelector(".gm-frame[data-wide]"), sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
+export const sidesOn = (): boolean => matchMedia(media(SIDES)).matches && !!document.querySelector(".gm-frame[data-wide], .arena > .tower-space");
+/** The same as a screen is drawn, from its frame (the page may not hold it yet). */
+export function useSides(): boolean {
+  const { wide, column } = useContext(Columns);
+  return useMedia(SIDES) && (wide || column);
+}
 /** How far a boss's drawing reaches left of, right of and over his feet as he stands beside the board (sprite px at 1×; null: no drawing). */
 export function sideReach(name: string): { left: number; right: number; up: number } | null {
   const kit = bossKit(name);
