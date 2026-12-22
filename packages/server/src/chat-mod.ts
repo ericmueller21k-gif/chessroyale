@@ -92,14 +92,16 @@ export interface ChatNotice {
 
 /** What a player's own app shows about their chat (their profile): a ban in force, and a notice not yet seen. */
 export async function chatStanding(sql: Sql, userId: string, now: number): Promise<{ block?: ChatBlock; notice?: ChatNotice } | null> {
-  const [block, row] = await Promise.all([
-    chatBlock(sql, userId, now),
-    sql.first<{ id: number; action: "warn" | "ban"; at: number; until: number | null; note: string | null; ended_at: number | null }>(
-      "SELECT id, action, at, until, note, ended_at FROM chat_mod_log WHERE user_id = ? AND seen = 0 AND action IN ('warn', 'ban') ORDER BY id DESC LIMIT 1",
-      userId,
-    ),
-  ]);
-  const live = row && (row.action === "warn" || (row.ended_at === null && (row.until === null || row.until > now)));
+  // (Both in one read, Dec 21: the notice is the latest not seen; the ban, the latest in force, as chatBlock's.)
+  const rows = await sql.all<{ id: number; action: "warn" | "ban"; at: number; until: number | null; note: string | null; ended_at: number | null; seen: number }>(
+    "SELECT id, action, at, until, note, ended_at, seen FROM chat_mod_log WHERE user_id = ? AND action IN ('warn', 'ban') AND (seen = 0 OR (action = 'ban' AND ended_at IS NULL)) ORDER BY id DESC",
+    userId,
+  );
+  const inForce = (r: (typeof rows)[number]) => r.ended_at === null && (r.until === null || r.until > now);
+  const ban = rows.find((r) => r.action === "ban" && inForce(r));
+  const block = ban ? { until: ban.until } : null;
+  const row = rows.find((r) => r.seen === 0);
+  const live = row && (row.action === "warn" || inForce(row));
   const notice = live ? { id: row.id, kind: row.action, at: row.at, until: row.until, note: row.note } : null;
   return block || notice ? { ...(block ? { block } : {}), ...(notice ? { notice } : {}) } : null;
 }

@@ -187,14 +187,14 @@ const dealt = (at: { day: number; week: number } | null, day: number, week: numb
 
 /**
  * Deals the day's dailies and the week's weekly if not yet (the first read of the XP day or week). Nothing to do for the day's
- * other reads: one read. An account that doesn't exist (deleted) gets nothing.
+ * other reads: one read. An account that doesn't exist (deleted) gets nothing. `read`: its day and quests, read just now by the caller.
  */
-export async function ensureQuests(sql: Sql, userId: string, now: number): Promise<void> {
+export async function ensureQuests(sql: Sql, userId: string, now: number, read?: { at: { day: number; week: number } | null; held: QuestRow[] }): Promise<void> {
   const day = xpDayStart(now);
   const week = questWeekStart(now);
-  const at = await sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId);
+  const at = read ? read.at : await sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId);
   if (dealt(at, day, week)) return;
-  const held = await rowsOf(sql, userId);
+  const held = read?.held ?? (await rowsOf(sql, userId));
   const nonce = newId();
   const ours = cond("EXISTS (SELECT 1 FROM quest_days WHERE user_id = ? AND nonce = ?)", userId, nonce);
   const out: Stmt[] = [
@@ -280,7 +280,7 @@ export async function questsAnswer(sql: Sql, userId: string, now: number, paused
   const [at, held] = await Promise.all([sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId), rowsOf(sql, userId)]);
   let rows = held;
   const newDay = !dealt(at, day, questWeekStart(now));
-  if (newDay) await ensureQuests(sql, userId, now);
+  if (newDay) await ensureQuests(sql, userId, now, { at, held });
   // (The Item Forger, once per account, ever: its row stays when it's done, so this runs only until it's dealt.)
   const deal = forger && !held.some((q) => q.kind === QUESTS.forger.id);
   if (deal) await sql.batch([await dealForger(userId, now)]);

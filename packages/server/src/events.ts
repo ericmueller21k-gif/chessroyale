@@ -32,6 +32,7 @@ import {
   type SwissGame,
   type SwissPlayer,
 } from "@chessroyale/core";
+import { orElse } from "./reads.ts";
 import type { Sql, Stmt, User } from "./accounts.ts";
 import { rankedRecordOf } from "./ranked.ts";
 import { rankOf } from "./ranked-schema.ts";
@@ -1272,13 +1273,14 @@ export async function eventsList(sql: Sql, user: User | null, country: string | 
   const refusal = paused ? WEEKLY_CUP_TEXT.paused : first ? (you[first.id]?.registered ? null : await refusalFor(sql, user, first, country, now, first.entrants)) : WEEKLY_CUP_TEXT.notOpen;
   // (Your prize notices and your chest in one read.)
   const yours = user
-    ? await sql
-        .all<{ k: "p" | "c"; event_id: string; place: number | null; coins: number | null; chest: number | null; opened_at: number | null }>(
+    ? await orElse(
+        sql.all<{ k: "p" | "c"; event_id: string; place: number | null; coins: number | null; chest: number | null; opened_at: number | null }>(
           `SELECT 'p' AS k, event_id, place, coins, chest, NULL AS opened_at FROM event_payouts WHERE user_id = ?1 AND status = 'paid' AND seen_at IS NULL
            UNION ALL SELECT 'c' AS k, event_id, NULL, NULL, NULL, opened_at FROM event_chests WHERE user_id = ?1`,
           user.id,
-        )
-        .catch(() => [])
+        ),
+        [],
+      )
     : [];
   const prizes: CupPrizeNotice[] = yours.filter((r) => r.k === "p").map((p) => ({ event: p.event_id, place: p.place!, coins: p.coins!, chest: !!p.chest }));
   const chest = yours.find((r) => r.k === "c");

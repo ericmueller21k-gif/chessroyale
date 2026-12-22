@@ -4528,6 +4528,7 @@ export interface JudgeConfig {
   jobNodes: number;
   deepOnDevices: boolean;
   deepNodes: number;
+  deepFloorNodes: number;
   deepWindowMs: number;
   deepHeadroom: number;
   deepMinNodes: number;
@@ -4688,8 +4689,12 @@ export const JUDGES: JudgeConfig = {
   // (Before turning this on: two accounts claiming "computer" at a fast speed would make deepMode() true and the judging
   // pool only the capable devices, the two of them, in a lobby of phones. Delta review 2 of PR #601, Nov 10.)
   deepOnDevices: false,
+  // From here to `deepWaitMs` these also time the devices' re-check of a settled job's close calls when the engine server can't make it (lobby.ts
+  // `deviceCheck`; docs/decisions/2026-12-21-host-recheck.md), whatever deepOnDevices says.
   /** The re-check's node count at most: the engine server's (shared by the round's boards, as the server's is). */
   deepNodes: 2_000_000,
+  /** The least a device check searches, however slow its devices: more than the quick search it checks (jobNodes). */
+  deepFloorNodes: 400_000,
   /**
    * The time the re-check may take on a device: what the engine server takes today (2M nodes at about 700k nodes/s),
    * so no round waits longer. A job's node count is what the slower of its two devices does in this time, with
@@ -4702,7 +4707,7 @@ export const JUDGES: JudgeConfig = {
    * least this many nodes in the window (so 1M nodes: about 390k nodes/s on its speed check).
    */
   deepMinNodes: 1_000_000,
-  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server. */
+  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server (a device check: before the quick numbers stand). */
   deepWaitMs: 3_500,
   /** A dispute settled two of three: how long it waits for the third device's answer. */
   refereeWaitMs: 5_000,
@@ -5481,6 +5486,8 @@ export const SHOP = {
    * discounted price beside them (`shopPrice` in shop.ts); the beta's discount ends when real money turns on.
    */
   prices: { key: 100, hunchess: 50, gift: 75, beta: 75, spring: 75, boss: 200, bundle: 400 },
+  /** One random champion in a random color (Dec 21; the shop's Champions tab): its price in coins, a placeholder until it's on sale. */
+  champions: { price: 500 },
   /**
    * The God King effects' prices in coins, by item id (Holy Light, the starter, is free). Nov 18: 400-600 became 300-400 (the
    * payments design's table 8; each old price p is now p / 2 + 100: 400 → 300, 500 → 350, 600 → 400).
@@ -6270,7 +6277,8 @@ export const ENGINE_SERVER = {
  * Verify after for the judges' checks (Dec 4; docs/decisions/2026-12-04-judge-verify-after.md): once the day's checks are spent
  * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
  * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
- * node count (scripts/residents/replay.ts). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
+ * node count (scripts/residents/replay.ts). Two devices' re-check of close calls the engine server couldn't make goes there too, every
+ * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
  * account (recordJudgeStrikes), and nothing else.
  */
 export const JUDGE_REPLAY = {
@@ -6344,6 +6352,13 @@ export const CAPACITY = {
      * line: about N s") until others finish. Players already in a lobby or a match are never affected.
      */
     maxPlayers: 20_000,
+    /**
+     * The database overloaded (Dec 21): a read is answered "busy" and the app asks again by itself. First after about `firstMs`, then
+     * about twice as long each time, up to `maxMs`; each wait is a random one between half and one and a half times that, so the players
+     * turned away together don't come back together. `tries`: how often any other read is asked in all. Your account's load goes on for
+     * `accountMs`, with the splash's line saying so, then says it couldn't load, with Try again. `waitSeconds`: what PLAY's line says.
+     */
+    retry: { firstMs: 2_000, maxMs: 10_000, tries: 3, accountMs: 120_000, waitSeconds: 10 },
   },
   presence: {
     /** `users.last_seen` (profiles' "last seen") is written to D1 at most this often per account. */
@@ -9146,8 +9161,11 @@ export const DUNGEON_TOKENS = {
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
-  lives: 1,
+  /**
+   * Lives beyond your first (Eric: "let's add one extra life for this game"; Dec 21, a second one): a lost match costs one; a loss with
+   * none left starts the run over. The tray shows a heart for each.
+   */
+  lives: 2,
   /**
    * What a present holds, by weight (Eric: presents "good", mostly good with several bad): tokens of a piece, or coal (nothing), a lost
    * token (one of a piece you have), or a candy-cane trap (back two tiles along the way you came).

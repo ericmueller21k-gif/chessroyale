@@ -47,7 +47,7 @@ export interface Run {
   at: Tile;
   beaten: string[];
   tokens: Tokens;
-  /** Lives left beyond this one (Eric: "one extra life"). */
+  /** Lives left beyond this one (`DUNGEON_TOKENS.lives`: two extra lives). A run kept from before the second one keeps the lives it had. */
   lives: number;
   fight: Fight | null;
   /** Presents opened, as "c,r". */
@@ -147,7 +147,7 @@ export function grab(r: Run, p: Place, tiles: readonly Tile[]): { run: Run; got:
 }
 /**
  * A kept run's newer fields made safe: a run kept before the trail and the last move's way (Dec 19) starts its trail where you stand and
- * has no last way.
+ * has no last way. A present opened before it moved is opened where it stands now (`MazeData.moved`).
  */
 function mended(r: Run, p: Place): Run {
   const trail = (typeof r.trail === "string" && /^[01]*$/.test(r.trail) ? sized(r.trail, p) : null) ?? "0".repeat(p.w * p.full);
@@ -157,7 +157,8 @@ function mended(r: Run, p: Place): Run {
   const roll = SPECIALS.includes(r.roll) ? r.roll : null;
   const next = r.next && (["knight", "bishop", "rook", "queen"] as const).includes(r.next) ? r.next : null;
   const grabbed = Array.isArray(r.grabbed) ? r.grabbed.filter((k) => typeof k === "string") : [];
-  const run = tread({ ...r, trail, last, seed, next, grabbed, roll: roll ?? "knight" }, p, [r.at]);
+  const opened = [...new Set(r.opened.map((k) => p.maze.moved?.[k] ?? k))];
+  const run = tread({ ...r, opened, trail, last, seed, next, grabbed, roll: roll ?? "knight" }, p, [r.at]);
   return roll && (usable(run, p, "pawn") || usable(run, p, roll)) ? run : rollAfter(run, p).run;
 }
 /**
@@ -187,7 +188,7 @@ export function runFrom(p: Place, v: unknown): Run | null {
   const r = v as Run | null;
   const seen = r && typeof r === "object" && typeof r.seen === "string" ? sized(r.seen, p) : null;
   // (The tiles round where you stand are always seen.)
-  if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && seen) return reveal(mended({ ...newRun(p), ...r, seen }, p), p, r.at);
+  if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && Array.isArray(r.opened ?? []) && r.tokens && seen) return reveal(mended({ ...newRun(p), ...r, seen }, p), p, r.at);
   return null;
 }
 /** The run kept on this device, or a new one (its rolls from `seed`, when given). */
@@ -231,8 +232,8 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
  * A fight's result. A win leaves you where the move stopped, the minion beaten (a pair, both: `MinionDef.pair`), its tokens yours if it gives any (`MinionDef.gives`,
  * the first time only), and the move's way your last (`Fight.dir`). A loss (or a
  * draw, or leaving) costs a life: you're back where the move started, the token given back, and your last way as it was before the move.
- * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life"). `over`: it
- * did.
+ * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life", and a second
+ * one on Dec 21). `over`: it did.
  */
 export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolean } {
   const f = r.fight;
