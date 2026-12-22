@@ -38,7 +38,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the cards and the chat box are all inside the box. A computer is a window 1024 px wide or more **with a mouse** (`(hover: hover)
   and (pointer: fine)`, `COMPUTER` in `TownPage.tsx`, the same test the desktop board uses): phones, tablets (a tablet on its side
   included: touch) and a mouse window narrower than 1024 px have the whole screen and both icons at the right, as before.
-  `TownPage` wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
+  `WorldFrame` (`TownPage.tsx`; the Holiday Dungeon shares it, Dec 22) wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
   `in-frame` to its screen (`town.css`: in the page's flow, the window's height, not fixed). On a computer **the chat icon sits right
   after the "Town square" title and the gear alone at the right end** (`town-chat.css`: the tools' box `display: contents`, the gear
   `margin-left: auto`): the chat's place was hard to see at the far right. **The side menu's Play with friends, Daily Quests, Shop & crates and Profile open
