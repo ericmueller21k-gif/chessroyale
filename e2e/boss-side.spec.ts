@@ -250,6 +250,8 @@ test("the God King's words stay whole inside the game screen (Eric, Nov 13)", as
 test("the God King's words stay where they are as his Last Stand's screen comes, a phone (Dec 22)", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a phone's strip");
   test.setTimeout(2 * 60_000);
+  // (A line as wide as the strip lets it be, on the big phone: the one that jumped.)
+  await page.setViewportSize({ width: 430, height: 932 });
   await page.goto("/?nolanding&debug&pace=quick&clock=60&boss=1600&laststand=1");
   await bossAloneFromHome(page);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
@@ -261,14 +263,15 @@ test("the God King's words stay where they are as his Last Stand's screen comes,
     w.__at = { play: [], reveal: [] };
     const painted = new MessageChannel();
     painted.port1.onmessage = () => {
-      const e = document.querySelector<HTMLElement>('.boss-dock .gk-bubble[aria-label="Your steel is ready. Say the word."]');
+      const e = document.querySelector<HTMLElement>(`.boss-dock .gk-bubble[aria-label="Your steel's ready. Say the word."]`);
       const kind = w.match.phase.kind === "reveal" ? "reveal" : "play";
       if (e?.offsetWidth) w.__at[kind].push(Math.round(e.getBoundingClientRect().left - e.parentElement!.getBoundingClientRect().left));
     };
     const tick = () => (painted.port2.postMessage(0), requestAnimationFrame(tick));
     requestAnimationFrame(tick);
-    w.sayKing("Your steel is ready. Say the word.");
+    w.sayKing("Your steel's ready. Say the word.");
   });
+  await expect.poll(() => page.evaluate(() => (window as any).__at.play.length as number)).toBeGreaterThan(3);
   await submitMove(page, top[0]!.move, fen);
   await expect(page.getByRole("alert", { name: /The God King's Last Stand/ })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(500);
