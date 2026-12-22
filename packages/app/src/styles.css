@@ -6604,6 +6604,10 @@ body:has(.gk-command) > .dk-plus {
 .bc-bubble.fit1 {
   font-size: 8px;
 }
+/* (A boss's box beside the board, a sideways tablet: wider by as much as its letters are bigger there (9 to 10.7 px), so a line takes the rows it has on a computer.) */
+:root.tablet-across {
+  --side-words: 261px;
+}
 /* (There, the pixel font at that size is as small as it can be read: the subtitles' plain font, 11 px as drawn.) */
 :root.tablet-across .screen.game .boss-dock .gk-unit > .gk-bubble.fit1,
 :root.tablet-across .bc-bubble.fit1 {
@@ -18453,7 +18457,7 @@ img.qicon {
      and place: BossCharacter.tsx fitSides). A long line wraps in it, and the box keeps its size and place for its whole life: Eric, Nov 15.) */
   .boss-char.place-side .bc-bubble {
     bottom: calc(100% + 17px * var(--bc-scale));
-    max-width: min(220px, var(--side-room, 220px));
+    max-width: min(var(--side-words, 220px), var(--side-room, 220px));
   }
   .screen.game > .boss-dock:not(.dk-party) > .gk-unit {
     width: calc(120px * var(--king-k, 1));
@@ -35795,7 +35799,7 @@ body:has(.lp) {
      and place: BossCharacter.tsx fitSides). A long line wraps in it, and the box keeps its size and place for its whole life: Eric, Nov 15.) */
   .arena:has(> .tower-space) .boss-char.place-side .bc-bubble {
     bottom: calc(100% + 17px * var(--bc-scale));
-    max-width: min(220px, var(--side-room, 220px));
+    max-width: min(var(--side-words, 220px), var(--side-room, 220px));
   }
   .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) > .gk-unit {
     width: calc(120px * var(--king-k, 1));

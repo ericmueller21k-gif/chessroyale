@@ -200,7 +200,7 @@ test("a tablet on its side: the God King's and the boss's words are 8 px or more
       const f = getComputedStyle(e.querySelector(".speech-line")!);
       const b = e.getBoundingClientRect();
       const list = document.querySelector(".mv-side")!.getBoundingClientRect();
-      return { pixel: f.fontFamily.includes("Press Start"), px: (parseFloat(f.fontSize) * Math.max(screen.width, screen.height)) / innerWidth, overList: Math.max(0, list.bottom - b.top) };
+      return { pixel: f.fontFamily.includes("Press Start"), px: (parseFloat(f.fontSize) * Math.max(screen.width, screen.height)) / innerWidth, overList: Math.max(0, list.bottom - b.top), rows: Math.round(e.querySelector<HTMLElement>(".speech-line")!.offsetHeight / parseFloat(f.lineHeight)) };
     });
   };
   for (const [hook, line] of [["sayBoss", "You'll never catch me!"], ["sayKing", "Your steel's ready. Say the word."]] as const) {
@@ -208,6 +208,8 @@ test("a tablet on its side: the God King's and the boss's words are 8 px or more
     expect(words.pixel, line).toBe(true);
     expect(words.px, line).toBeGreaterThanOrEqual(8);
   }
+  // (A short line stays on one row, as at 6.75 px: its box is wider by as much as its letters.)
+  expect((await say("sayBoss", "Gotcha, gingersnap!")).rows, "Gotcha, gingersnap!").toBe(1);
   const tip = await say("sayKing", LONGEST_LINE);
   expect(tip.pixel, LONGEST_LINE).toBe(false);
   expect(tip.px, LONGEST_LINE).toBeGreaterThanOrEqual(10.99);
@@ -559,12 +561,13 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
     [`${long("3.8 not counted · opening")}${short("3.8 not counted")}`, `<strong>Crowd${long(" plays")}${short(":")} Nf3</strong>${long(" · 34/50")}`],
     [`<strong>${long("Storm Wizard")}${short("He")} plays Nbxd7+</strong>`, `${long("35 of 50 called him · ")}no score`],
   ];
-  // What's about you stays before the crowd's move (`dk-crowd`): your points and the reason whole, the move there only when all of it fits.
+  // What's about you stays before the crowd's move (`dk-crowd`): your points and the reason whole, the move there only when all of it fits. (In the
+  // full words or the shorter ones, by the width of the device's own font: CI's is narrower.)
   const crowd = `Crowd${long(" plays")}${short(":")} Nbxd7+${long(" · 34/50")}`;
   const yours = [
-    [`<span class="dk-verdict">Best was Nf3</span>${long(" · You: Nbxd7+")}<span class="dk-extra"> (+45.30)</span>`, /^Best was Nf3 \(\+45\.30\)$/],
+    [`<span class="dk-verdict">Best was Nf3</span>${long(" · You: Nbxd7+")}<span class="dk-extra"> (+45.30)</span>`, /^Best was Nf3( · You: Nbxd7\+)? \(\+45\.30\)$/],
     [`${long("counted in full · gave up material")}${short("counted in full")}`, /^counted in full · gave up material$/],
-    [`${long("Missed: a random move was picked (3 of 3)")}${short("Missed: a random pick (3 of 3)")}`, /^Missed: a random pick \(3 of 3\)$/],
+    [`${long("Missed: a random move was picked (3 of 3)")}${short("Missed: a random pick (3 of 3)")}`, /^Missed: a random (pick|move was picked) \(3 of 3\)$/],
   ] as const;
   for (const [you, want] of yours) {
     await page.setViewportSize({ width: 410, height: 844 });
@@ -573,9 +576,11 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const shown = await page.evaluate(() => {
       const words = (n: Node): string => (n instanceof HTMLElement ? (getComputedStyle(n).display === "none" ? "" : (n.dataset.s ?? [...n.childNodes].map(words).join(""))) : (n.textContent ?? ""));
-      return words(document.querySelector(".boss-dock .dk-text")!);
+      const t = document.querySelector<HTMLElement>(".boss-dock .dk-text")!;
+      return { words: words(t), cut: Math.max(t.scrollWidth - t.clientWidth, ...[...t.children].map((e) => e.scrollWidth - e.clientWidth)) };
     });
-    expect(shown).toMatch(want);
+    expect(shown.words).toMatch(want);
+    expect(shown.cut, shown.words).toBeLessThanOrEqual(0);
   }
   for (const [i, line] of lines.entries()) {
     for (const [width, height] of [[430, 932], [390, 844], [360, 640]] as const) {
