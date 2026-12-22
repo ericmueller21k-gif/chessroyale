@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:58Z by the clock
+  (Entries with '## 2026-12-22 13:03Z by the clock
+- **#1655 (pawn) a0880661: 1,691 passed, 2 failed**, its own new "running" checks (pawn-size.spec.ts:96): on a slow runner his run ended before the picture was taken. Not the drawing. Its helper fixes the test's cause, one push. Still needs Eric's OK on the rule.
+- **#1659 (God Queen) 8fb90e05**: main and the capsule's seventh name in; diff read, stills good. **Found in her stills: a gray ellipse under every champion but the King beside the board** (`--gk-ground`, styles.css, from the Ninja's commit 6281aa916; live now for the six): against "No drawn ground shadows, anywhere". Her helper removes it for all in this branch, one push; the queued run on 8fb90e05 was cancelled. Reviewer is on the seven-name odds.
+
+## 2026-12-22 12:58Z by the clock
 - **#1664's head is now 4fe62348124f4573420d6a706cc977f5b2c2ce70**: the leak plus the light job (room bubbles, dungeon and Colosseum canvases) in one PR; diff read, body updated, new run watched.
 - **#1665 = the two-board follow-up** 7de50f482: needs green + the layout watch.
 - Forfeit question: asked its helper to show it over the maze, before the black transition.
