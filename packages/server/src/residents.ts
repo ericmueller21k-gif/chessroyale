@@ -31,7 +31,7 @@
  */
 
 import { CRATES, JUDGE_REPLAY, RANKED_1V1, residentCountry, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
-import { cleanName, createSession, d1Sql, ensureSchema, getUser, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
+import { cleanName, createSession, d1Sql, ensureSchema, getUser, sessionEnded, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { adminSession, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
@@ -305,6 +305,7 @@ export async function residentSession(sql: Sql, request: Request, userId: string
   if (s && s.user_id === userId && s.expires_at >= now) return null;
   const fresh = await createSession(sql, userId, now);
   await sql.run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", userId, await sha256(fresh));
+  sessionEnded();
   return fresh;
 }
 

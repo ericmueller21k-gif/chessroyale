@@ -3,7 +3,7 @@ import { ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/Bos
 import { partsOf } from "../boss-side.ts";
 import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
-import { championName } from "../champion-on.ts";
+import { championName, championWords, TheChampion } from "../champion-on.ts";
 import { blunderWords, capitalised, crowdMoveCues, type KingCue } from "../godKing.ts";
 import { CROWD_PICK, CUT_NAMES, brilliance, crowdPickOdds, crowdTopOdds, cutTimeline, majorityOf, type Augment } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
@@ -487,14 +487,22 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 <>
                   <span class="dock-line">
                     <strong class="gold">
-                      <Glyph id="crown" /> {blow ? "He takes the blow!" : `The ${championName()} has fallen`}
+                      <Glyph id="crown" />{" "}
+                      {blow ? (
+                        `${championWords().He} takes the blow!`
+                      ) : (
+                        <>
+                          <span class="dock-roomy">{`${TheChampion()} has fallen`}</span>
+                          <span class="dock-tight">{`${championWords().He} has fallen`}</span>
+                        </>
+                      )}
                     </strong>
                   </span>
                   <span class="dock-line muted">
                     {blow
                       ? `${seenSan(fen, stand.move)} is taken back`
                       : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
-                        ? <>He leaves you <Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}</>
+                        ? <><span class="dock-roomy">{championWords().He} leaves you </span><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}</>
                         : alone
                           ? "Pick again"
                           : "The crowd picks again"}
@@ -511,7 +519,8 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   {!landed ? (
                     mine.king ? (
                       <strong>
-                        <Glyph id="crown" /> {`The ${championName()} answers the call…`}
+                        <Glyph id="crown" /> <span class="dock-roomy">{`${TheChampion()} answers the call…`}</span>
+                        <span class="dock-tight">{`${championWords().He} answers…`}</span>
                       </strong>
                     ) : (
                       <>
@@ -522,7 +531,8 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   ) : mine.king ? (
                     <>
                       <strong class="gold">
-                        <Glyph id="crown" /> {championName()} plays {seenSan(fen, mine.result.playedMove)}
+                        <Glyph id="crown" /> <span class="dock-long">{`${championName()} plays ${seenSan(fen, mine.result.playedMove)}`}</span>
+                        <span class="dock-short">{`${championWords().He} plays ${seenSan(fen, mine.result.playedMove)}`}</span>
                       </strong>
                     </>
                   ) : (
@@ -546,14 +556,14 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 </span>
               );
               const youLine = (
-                <span class={`dock-line muted${me && (allowanceNote(me) || missLine(me, match.settings.crowdMisses?.allowed)) ? " allowance-words" : ""}`}>
+                <span class={`dock-line muted${me && (allowanceNote(me) || missLine(me, match.settings.crowdMisses?.allowed)) ? " allowance-words" : ""}${mine.king !== undefined && match.kingCalled && !me?.move ? " dock-roomy" : ""}`}>
                   {!me
                     ? `You watched · best ${seenSan(fen, mine.bestMove)}`
                     : !me.move
                       ? mine.king !== undefined && match.kingCalled
                         ? picks.length > 1
-                          ? `${mine.kingCalls} of ${picks.length} called him · no score`
-                          : "You called him · no score"
+                          ? `${mine.kingCalls} of ${picks.length} called ${championWords().him} · no score`
+                          : `You called ${championWords().him} · no score`
                         : missLine(me, match.settings.crowdMisses?.allowed) ? (
                           // (50 v 50's boss final: a miss's words as on the poll's line, shorter on the narrowest phones.)
                           <>

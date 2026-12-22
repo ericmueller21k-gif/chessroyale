@@ -4,7 +4,7 @@ import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
 import { keepFightResult, keptFightResult } from "../src/dungeon-tokens/kept-result.ts";
 import { isWaiting, loadRun, newRun, runFrom, saveRun, wallAs, type Run } from "../src/dungeon-tokens/state.ts";
-import { DUNGEON_LIMITS, DUNGEON_SCHEMA, dungeonRun, dungeonRunOf, saveDungeonRun } from "../../server/src/dungeon.ts";
+import { DUNGEON_COLUMNS, DUNGEON_LIMITS, DUNGEON_SCHEMA, dungeonRun, dungeonRunOf, saveDungeonRun } from "../../server/src/dungeon.ts";
 import { memoryDb } from "../../server/test/memory-db.ts";
 import { Checkpoints, SENT_KEPT, dungeonSave, forServer, readKept, stampDevice, stamped, weigh, yours, type Kept, type Stamped } from "../src/dungeon-tokens/server-save.ts";
 import * as thisPage from "../src/dungeon-tokens/server-save.ts";
@@ -96,6 +96,9 @@ describe("a fight's result kept for the tab (kept-result.ts)", () => {
     expect(isWaiting(newRun(P), P, kept.result.minion)).toBe(false);
     // (A pair's fight is against the first of them, whichever saw you.)
     expect(["cocoa", "nutmeg", "jingle"].map((id) => isWaiting(facing(id), P, "cocoa"))).toEqual([true, true, false]);
+    // (A loss the device missed keeps the lives the server counts left through a reload: Dec 21, Santa's.)
+    keepFightResult({ result: { won: false, n: 2, minion: "santa", left: -1 }, fought });
+    expect(keptFightResult()!.result).toEqual({ won: false, n: 2, minion: "santa", left: -1 });
     // One that names nobody reads as none.
     tab.forEach((_, k) => tab.set(k, JSON.stringify({ result: { won: true, n: 1 }, fought })));
     expect(keptFightResult()).toBeNull();
@@ -344,7 +347,7 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
   /** One account's server: its row for the Holiday maze, every POST it got, and the network's state. */
   async function cloud() {
     const { sql } = memoryDb();
-    for (const q of DUNGEON_SCHEMA) await sql.run(q);
+    for (const q of [...DUNGEON_SCHEMA, ...DUNGEON_COLUMNS.map((c) => `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`)]) await sql.run(q);
     const posts: { user: string; savedAt: number; base: number[] }[] = [];
     let offline = false;
     /** While on, a save's answer waits (the server has saved it) until `answers` lets it go: answers in any order. */
@@ -1397,7 +1400,7 @@ describe("any order of play over a bad network", () => {
     vi.spyOn(Math, "random").mockImplementation(() => random());
     vi.spyOn(Date, "now").mockImplementation(() => now());
     const { sql } = memoryDb();
-    for (const q of DUNGEON_SCHEMA) await sql.run(q);
+    for (const q of [...DUNGEON_SCHEMA, ...DUNGEON_COLUMNS.map((c) => `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`)]) await sql.run(q);
     const bad: string[] = [];
     try {
       for (let seed = first; seed < first + many; seed++) for (const w of await order(sql, pages, seed, tabs)) bad.push(`${seed}: ${w}`);

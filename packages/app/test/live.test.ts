@@ -30,4 +30,30 @@ describe("the live line's request", () => {
     // (Given up after its time, not at once.)
     expect(asked[1]! - asked[0]!).toBeGreaterThanOrEqual(50);
   });
+
+  it("an answer to a rider that got off while the request was out reaches no one: the rider that took its place asks from its own start (Dec 22: turning chat on in the town lost the lines already said)", async () => {
+    const urls: string[] = [];
+    let answer!: (r: Response) => void;
+    const body = (town: unknown) => Response.json({ online: 7, matches: 0, queue: 0, playing: [], waits: { crowd: null, boss: null }, town });
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => undefined });
+    vi.stubGlobal("fetch", (url: string) => {
+      urls.push(url);
+      // (The town's first ask stays out until the test answers it; the rest answer at once.)
+      if (url.includes("town=3")) return new Promise<Response>((r) => (answer = r));
+      return Promise.resolve(body(url.includes("town=0") ? "every line" : null));
+    });
+    const { startLive, rideLive } = await import("../src/live.ts");
+    startLive();
+    const before: unknown[] = [];
+    const after: unknown[] = [];
+    const off = rideLive({ query: () => "town=3", take: (b) => before.push((b as { town?: unknown }).town) });
+    await vi.waitFor(() => expect(urls.some((u) => u.includes("town=3"))).toBe(true), { timeout: 2000, interval: 5 });
+    off();
+    const done = rideLive({ query: () => "town=0", take: (b) => after.push((b as { town?: unknown }).town) });
+    answer(body("nothing after 3"));
+    await vi.waitFor(() => expect(after.length).toBeGreaterThan(0), { timeout: 2000, interval: 5 });
+    expect(before).toEqual([]);
+    expect(after[0]).toBe("every line");
+    done();
+  });
 });
