@@ -1,5 +1,3 @@
-Title: A tower battle lets go of the closed town (41.5 and 53 MB of canvases → 5.6 and 17.4)
-
 The `@perf` test "memory across two floors" was over its 40 MB limit on main. Most of what a battle held was the town you had just left.
 
 **Cause.** `shim` (Town.tsx) puts its own `getContext` on the town's canvas for the tests' pixel reads, on every device, and never took it
@@ -27,3 +25,7 @@ TownPage's), so the canvas stayed, and through it the renderer and over 2,700 pi
 **Tests:** the memory test fails on main (41.5) and passes here on three runs of the final code (about 1.3 minutes each; not yet run on CI's browser); app typecheck passes.
 
 **Lane:** targeted. No key-sizes sheet: nothing on screen changes.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRsGP9Zq6dHRqsbdAah
