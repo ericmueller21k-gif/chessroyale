@@ -19,6 +19,7 @@
 
 import { KING_SPEECH } from "@chessroyale/core";
 import { championVoice } from "./champion-on.ts";
+import { onlyNoise } from "./characters/champion-voices.ts";
 import { applyMove, blunderCost, inCheck, legalMoves, pieceAt, queenInDanger, toSan, type BlunderCost } from "@chessroyale/chess";
 import { CRITICAL, LOW, NORMAL, Voice, type Priority, type Spoken } from "./speech.tsx";
 import { KING_VS_RECLUSE } from "./characters/recluse-lines.ts";
@@ -273,7 +274,7 @@ export function lastStandLine(seed: string): string {
   return lines[hash(seed) % lines.length]!;
 }
 
-const isSilly = () => championVoice().line === "silly";
+const isSilly = () => onlyNoise(championVoice());
 /** The longest noise over a subtitle: one row of his bubble on a phone or a computer. */
 export const NOISE_CHARS = 16;
 /** A silly champion's short noises for `cue`: his lines' opening sentences, as many as `NOISE_CHARS` takes (a line whose first is longer has none). */
