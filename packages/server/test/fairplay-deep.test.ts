@@ -487,8 +487,11 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
     await w.play(eve, QUIET + 2 * HOUR, "engine");
     expect(await w.read(QUIET + DAY, 1)).toEqual([`L${LOOK - 1}`]);
     expect(await caseOf(w.sql, eve)).toMatchObject({ status: "watch", decided_by: "anticheat" });
+    // (Not read yet, it counts for nothing, though the devices' numbers alone are a review's.)
+    await w.play(eve, QUIET + DAY + HOUR);
+    expect(await w.status(eve)).toBe("watch");
     // (The closer watch: read next, at a busy hour too, and weighed though it was played before the release.)
-    expect(await w.read(BUSY + DAY, 1)).toEqual([`L${LOOK}`]);
+    expect(await w.read(BUSY + DAY, 2)).toEqual([`L${LOOK + 1}`, `L${LOOK}`]);
     expect(await w.status(eve)).toBe("pool");
     expect(await w.sql.first("SELECT again FROM anticheat_pool WHERE user_id = ?", eve)).toEqual({ again: 1 });
   });
@@ -537,6 +540,21 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
       // (Then the look's one match, 80 searches, and what's left of its share to the review.)
       expect(early + (await schedule(w.sql, MIDNIGHT, 3, 24))).toBe(daily);
       expect((await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE user_id = ? AND deep_done = 1", pat))!.n).toBe(waits ? 1 : 0);
+    }
+  });
+
+  it("players pooled together: one look is finished at a time, and one that can't finish holds up nobody else's", async () => {
+    for (const stuck of [false, true]) {
+      const w = await world();
+      const [ann, bob] = [(await player(w.sql, "Ann")).id, (await player(w.sql, "Bob")).id];
+      await pool(w.sql, ann, START);
+      await pool(w.sql, bob, START + 1);
+      // (Even: Ann's, odd: Bob's, taking turns.)
+      for (let i = 0; i < LOOK * 2; i++) await w.play(i % 2 ? bob : ann, START + (i + 1) * 60_000);
+      if (stuck) await w.sql.run("UPDATE fairplay_matches SET deep_fails = ? WHERE lobby = 'L0'", FAIRPLAY.deep.failTries);
+      const [anns, bobs] = [0, 1].map((o) => Array.from({ length: LOOK }, (_, i) => `L${i * 2 + o}`));
+      expect(await w.read(QUIET, LOOK)).toEqual(stuck ? bobs : anns);
+      expect(await Promise.all([ann, bob].map(w.status))).toEqual(stuck ? ["pool", "watch"] : ["watch", "pool"]);
     }
   });
 

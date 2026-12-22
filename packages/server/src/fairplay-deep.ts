@@ -105,21 +105,25 @@ interface QueueRow {
   moves: string;
 }
 
+/** SQL: whether the match `m` is among the first `release.lookAt` since its player's pooling (`p`, their pool row): at most that many index rows. */
+const FIRST_OF_POOL = (m: string, p: string) => `${m}.played_at > ${p}.since
+       AND ${m}.played_at <= COALESCE((SELECT n.played_at FROM fairplay_matches n WHERE n.user_id = ${p}.user_id AND n.played_at > ${p}.since ORDER BY n.played_at, n.id LIMIT 1 OFFSET ${FAIRPLAY.release.lookAt - 1}), ${m}.played_at)`;
+/** SQL: a match passed over `deep.failTries` times (its position gets no answer): behind every other. */
+const FAILED_SQL = (m: string) => `COALESCE(${m}.deep_fails, 0) >= ${FAIRPLAY.deep.failTries}`;
 /**
  * SQL: whether the match `m` (its case `c`) is one the crowd's one look reads (fairplay.ts crowdPoolAct): among the first `release.lookAt`
  * since the pooling of a player the crowd pooled, for the first time and not locked. Newest first, the queue never got to those while
  * newer matches kept coming, and an honest player waited for good (Dec 22). At most `lookAt` index rows a waiting match, by the pool's key:
- * a ROW_NUMBER over the pooled players' matches read 8 million rows for 20 players of 2,000 each.
+ * a ROW_NUMBER over the pooled players' matches read 8 million rows for 20 players of 2,000 each. A look with a failed match (FAILED_SQL)
+ * can't finish, so until that's answered its matches wait as any pooled player's and hold up nobody else's look.
  */
-const LOOK_JOIN = `LEFT JOIN anticheat_pool look ON look.user_id = m.user_id AND c.status = 'pool' AND look.mode = 'crowd' AND look.again = 0 AND look.locked_at IS NULL AND m.played_at > look.since
-       AND m.played_at <= COALESCE((SELECT f.played_at FROM fairplay_matches f WHERE f.user_id = look.user_id AND f.played_at > look.since ORDER BY f.played_at, f.id LIMIT 1 OFFSET ${FAIRPLAY.release.lookAt - 1}), m.played_at)`;
+const LOOK_JOIN = `LEFT JOIN anticheat_pool look ON look.user_id = m.user_id AND c.status = 'pool' AND look.mode = 'crowd' AND look.again = 0 AND look.locked_at IS NULL AND ${FIRST_OF_POOL("m", "look")}
+       AND m.user_id NOT IN (SELECT f.user_id FROM fairplay_matches f JOIN anticheat_pool fp ON fp.user_id = f.user_id WHERE f.deep_queued = 1 AND ${FAILED_SQL("f")} AND ${FIRST_OF_POOL("f", "fp")})`;
 
 /** SQL: the matches waiting for the deep re-check that anyone acts on (`m`, the case `c`, `look`: LOOK_JOIN). */
 const QUEUE_SQL = `FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
      ${LOOK_JOIN}
      WHERE m.deep_queued = 1 AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1) AND m.user_id NOT IN (SELECT user_id FROM anticheat_pool WHERE locked_at IS NOT NULL)`;
-/** SQL: a match passed over `deep.failTries` times (its position gets no answer): behind every other, and nothing is kept for it. */
-const FAILED_SQL = `COALESCE(m.deep_fails, 0) >= ${FAIRPLAY.deep.failTries}`;
 /** The day's searches made for the crowd's one look, beside the day's own count (fairplay_budget's key). */
 const LOOK_KEY = ":look";
 
@@ -138,14 +142,14 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
   if (!offPeakLeft(now)) return 0;
   const had = (await sql.first<{ searches: number }>("SELECT searches FROM fairplay_budget WHERE day = ?", new Date(now).toISOString().slice(0, 10) + LOOK_KEY))?.searches ?? 0;
   const left = Math.floor(FAIRPLAY.deep.dailySearches * FAIRPLAY.deep.lookShare) - had;
-  return left > 0 && (await sql.first(`SELECT 1 AS n ${QUEUE_SQL} AND look.user_id IS NOT NULL AND NOT ${FAILED_SQL} LIMIT 1`)) ? left : 0;
+  return left > 0 && (await sql.first(`SELECT 1 AS n ${QUEUE_SQL} AND look.user_id IS NOT NULL LIMIT 1`)) ? left : 0;
 }
 
 /**
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
  * flagged match or an open case), cases in review, players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) and accounts
  * linked to a pooled one (LINKED_SQL) first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking): next the
- * matches a pooled player's one look reads (LOOK_JOIN), the oldest first, then the rest of watch's and the pool's, the newest first. While
+ * matches a pooled player's one look reads (LOOK_JOIN), one player's look at a time (the first pooled) and the oldest first, then the rest of watch's and the pool's, the newest first. While
  * a look waits, its share of the day is kept for it (lookKept), and off-peak its matches go before all others until that's spent, so it
  * never waits for good. A match whose position gets no answer is passed over for the run; after `deep.failTries` times it waits behind every other. Each counted
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
@@ -164,8 +168,8 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   let kept = await lookKept(sql, now);
   const rows = await sql.all<QueueRow & { status: string | null; watched: number; look: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched, look.user_id IS NOT NULL AS look ${QUEUE_SQL} ${opts.userId ? "AND m.user_id = ?2" : ""}
-     ORDER BY ${FAILED_SQL}, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 ELSE 3 END,
-       CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
+     ORDER BY ${FAILED_SQL("m")}, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 ELSE 3 END,
+       look.since, look.user_id, CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
   );
