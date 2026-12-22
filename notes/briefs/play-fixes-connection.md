@@ -5,7 +5,7 @@ cause and lines: `notes/playtest-core-2026-12-21.md`; stills on branch `stills/p
 clock at "0 s" and "Play on or start over?". Another helper has 5, 6, 7, 10, 11, 12, 14 (layout): stay out of game-frame.css, Results.tsx,
 Podium.tsx and SquadsMatch.tsx's end card. #1617 (claude/arrival-load) and #1605 change account.ts and App.tsx: keep App.tsx edits small.
 
-Read docs/areas/match.md, squads.md, .claude/LESSONS.md and docs/rules/eric.md first. Lane: targeted.
+Read docs/areas/crowd.md, squads.md, .claude/LESSONS.md and docs/rules/eric.md first. Lane: targeted.
 
 My calls:
 - **1** Send your own pick and who has picked with the resent round, as an optional field: an app from before it still works.

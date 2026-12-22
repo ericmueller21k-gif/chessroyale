@@ -5,7 +5,7 @@ and lines: `notes/playtest-core-2026-12-21.md`; stills on branch `stills/playtes
 that moves down 28 px, and 14. Another helper has 1, 2, 3, 4, 8, 9 (the connection, the counts, the turn's words): stay out of net.ts,
 squads.ts, lobby.ts, SlotIdle.tsx and Crowd.tsx.
 
-Read docs/areas/squads.md, match.md, front-door.md, .claude/LESSONS.md, docs/rules/eric.md and docs/rules/writing.md first. Lane: targeted.
+Read docs/areas/squads.md, crowd.md, screen-containers.md, .claude/LESSONS.md, docs/rules/eric.md and docs/rules/writing.md first. Lane: targeted.
 Eric's rule: containers keep their size and place, and text gets smaller before a box gets bigger.
 
 My calls:
