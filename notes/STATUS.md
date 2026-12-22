@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 20:01Z by the clock
+- **#1676 MERGED = main 99c0b8f53cbae4cc5da3846e0138883b9c4be6dd** (446/0/0, layout watch MERGE): leaving fixes, whole trade names. Deploy and main's run watched. Its helper (session_01JuCWRtmKipDSxFF4VjkA34) goes on with claude/town-back-questions: reproduce back over the town's other questions, tell me before pushing.
+- claude/wide-columns must merge this main (e2e/battle-tower.spec.ts: keep both).
+
 ## 2026-12-22 19:51Z by the clock (two boards)
 - **#1675 now d8a0e2273131d6756158074faf8ba609254e4955** (main 17390df8 in it): the review's five fixed; delta review (session_01JuCWRt7C383okvDLiTzQpX) and the layout watch on it; watcher runs. Known limit in the PR: one kept pair open in two tabs, both play on, the first result counts (pays once).
 - #1674: layout watch MERGE after the fact. Main 146b9926b's full run: 1,735/0/0.
