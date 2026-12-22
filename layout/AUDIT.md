@@ -28,7 +28,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 4 | Battle Tower lobby | small window | The town chat's box is see-through but lies over the clerk, so clicking him does nothing. We found no way to start a climb at this size. For a guest, clicking the desk's sign opens the sign-up page. **Being fixed.** | [small window](found/04-small-window-900x700.webp) |
-| 9 | Boss raid, and a Battle Tower floor with a party | small window | The crowd's list lies over the God King's words. With a party or online, the chat beside it is also cut by the window's right edge. **Being fixed.** | [small window](found/09-small-window-900x700.webp) |
+| 9 | Boss raid, and a Battle Tower floor with a party | small window, and any computer window up to 1099 px wide | The crowd's list lies over the God King's words. With a party or online, the chat beside it is also cut by the window's right edge. At 1024 to 1099 px a party's chat is almost all off the window, and its list shows only the position numbers. **Being fixed.** | [small window](found/09-small-window-900x700.webp), [1024 px wide](found/09-computer-1024x768.webp) |
 | 19 | Options window on the end pages | all nine on the 50 v 50's page; phones and tablet on the 1 v 1's, a boss's and the tower's | When you tap the gear on an end page, the pawns, the score, the review board's pieces and the white table header show on top of the dimmed page. On the 50 v 50's page the three pawns cover the names of the options. The buttons still work. | [Eric's laptop](found/19-eric-laptop-1536x730.webp), [phone](found/19-phone-390x844.webp) |
 | 20 | Boss battle, raid and Battle Tower end pages | small window | There is no gear and no side menu, so you can't reach the options, turn off the sound or report a bug from this page. | [small window](found/20-small-window-900x700.webp) |
 | 1 | A crate's own page, and the crate as it opens | tablet across, laptop, Eric's laptop, desktop | The page's background is painted over the whole side menu, so the menu disappears, and it shows through the friends and chat column. The Shop, Crates and Locker tabs are right (Eric asked for that on December 13 and 14). | [Eric's laptop](found/01-eric-laptop-1536x730.webp), [laptop](found/01-laptop-1366x768.webp) |
@@ -40,6 +40,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 12 | 1 v 1 match | small phone | Short names are cut: "Ann Stills" shows as "Ann…". | [small phone](found/12-small-phone-360x640.webp) |
 | 21 | Boss raid, just after the crowd's move | phones, small window | The line under the board is cut before it says which move was played: "3.8 not counted · opening · Crowd p…". | [phone](found/21-phone-390x844.webp) |
 | 22 | Boss raid | tablet across, laptop, Eric's laptop, desktop | "The crowd" list cuts most names to about seven letters, and there is empty room between the columns beside them. | [Eric's laptop](found/22-eric-laptop-1536x730.webp) |
+| 23 | Battle Tower floor with a party | small phone | The players' list shows only the first letter of most names ("B…", "T…"), and the heading "PLAYER" is cut. | [small phone](found/23-small-phone-360x640.webp) |
 | 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | "YOUR POINTS" sits 3 px higher than the labels beside it, right against the window's top. Longer names in the list are cut though there is room beside them. **The label is fixed on a branch that isn't live yet.** | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
 | 14 | 1 v 1 queue | tablet across, small window, laptop, Eric's laptop, small phone | The puzzle board is very small, about 155 px wide on Eric's laptop, with empty room around it. Your name also sits lower than "Finding opponent…". | [Eric's laptop](found/14-eric-laptop-1536x730.webp) |
 | 15 | Squads, while you watch | small window | The settings gear is in the middle of the top edge, away from the corner. | [small window](found/15-small-window-900x700.webp) |
@@ -84,6 +85,10 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **22, the raid's names.** `styles.css:1520` gives the score, the average, the rating and the clock 170 px in all plus their gaps, so about 75 px is left for a name.
   In our matches the rating column only held a dash. Smallest fix: leave out the average in a raid's list, as the phone's list does.
 
+- **23, a party's names on the small phone.** Your pawn and your friends' pawns stand to the right of the list, so it is about 190 px wide, and the score, the rating and
+  the power-ups leave the names about 20 px. In our matches the rating only held a dash. Smallest fix: leave the rating out of a party's list at this size, as the
+  narrow list already does (`.mini-tower.narrow`, `styles.css:17044`).
+
 ### Seen once, waiting for a second look
 
 These may turn out to be nothing. The next look decides.
@@ -94,6 +99,8 @@ These may turn out to be nothing. The next look decides.
 - Options window in a match, tablet across: the blurred page behind it is drawn twice, the second time as a mirror image. We have only seen this in our test
   browser, and a real iPad may not do it.
 - Shop, laptop and tablet across: the price buttons on the narrow crate cards look off center.
+- Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
+- Battle Tower with Boingo and two other bosses, computers: the box with Boingo's words bobs up and down with the pogo stick as you read it.
 
 ## 3. What has been checked
 
@@ -129,6 +136,8 @@ These may turn out to be nothing. The next look decides.
 | The bosses talking to each other in the Battle Tower, and the clerk's lines | PR #1618 at `2df7780a`: the bosses at all nine sizes, all 378 lines on the phones and the upright tablet, the clerk at all nine; light only | Dec 22 | One thing to fix first: on a floor of three with Grex in front, his head covers the words of the boss speaking behind him, on the wide sizes ([Eric's laptop](found/new-1618-grex-eric-laptop-1536x730.webp)). Every line fits on the phones. The small window's floors have since been run too, and nothing is covered there. |
 | The same, a second look | PR #1618 at `db9c34f9`: floors of three with Grex in front and beside, and Boingo's floors, on the three wide computer sizes and the two smaller phones | Dec 22 | Fine to go live. The problem above is fixed: every line can be read whole. Boingo's box still bobs with the pogo stick on floors of three, up to 31 pixels on the desktop; the live game does the same. The big phone, both tablets and the small window were not looked at again on this version. |
 | The fixes for findings 10, 13 and 17, with the queue, the power-up row and the first-match tips | Branch `claude/play-fixes-layout` at `bfbead78`, all nine sizes and 1280 × 720, light; dark on two phones and Eric's laptop | Dec 22 | Fine to go live. One small thing: in a 1 v 1, the box under the move list still says "White is voting" with "0/1", while the bar at the top says "White is choosing". |
+| The Ninja's own effects: Play move, Strike and the "can't" pose, and the God King's effects at tablet across | PR #1621 at `55701838`, all nine sizes, light, in a solo boss battle, a raid and the tower; Stained Glass in the solo battle | Dec 22 | One small thing to fix first: at the small window, the window's edge cuts the tip of the nunchucks while the Ninja plays a move ([small window](found/new-1621-ninja-small-window-900x700.webp)). Everything else is fine, and the God King's effects land on the right square at tablet across. |
+| A raid and a tower party in a small computer window, the tower lobby's chat, and a party's hearts on phones | Branch `claude/small-window` at `2c129c02`, windows 900 to 1024 px wide at several heights, three phones, light; Floor 12 on two phones | Dec 22 | A newer version is coming, so this isn't the final answer. The list, the chat and the clerk are right from 900 to 1023 px. Two things to fix: in a window 640 px tall or less, a long boss name runs into "Move 1"; and at 360 px on Floor 12 the hearts cover part of the "2" when the admins' trophy button is there ([small phone](found/new-hearts-floor12-360x640.webp)). |
 
 ## 5. Fixed, and "looks odd, but Eric chose it"
 
@@ -142,4 +151,4 @@ These may turn out to be nothing. The next look decides.
 - A boss, the God King or your pawn may stand over the board or a menu (November 4). Only the window's edge may not cut them.
 - The very small phone may use smaller figures and tighter gaps than the other phones (December 6).
 
-**Already known, being fixed:** the God King's strike lands two squares low on tablet across. "Turn on chat" stays bright over a dimmed shop window.
+**Already known, being fixed:** the God King's strike lands two squares low on tablet across (right on PR #1621, not live yet). "Turn on chat" stays bright over a dimmed shop window.
