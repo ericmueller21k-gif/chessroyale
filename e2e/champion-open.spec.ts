@@ -23,9 +23,15 @@ async function pictured(page: Page): Promise<string[]> {
   );
 }
 
+/** What a champion rests on the ground beside his feet, which isn't them: the Bunny's basket stands against his left foot. */
+const BESIDE: Partial<Record<ChampionId, string>> = { bunny: "basket" };
 /** The middle column between a champion's feet at rest: the outer edges of his boots, the runs of 7 pixels or more a row over his soles. */
 function feetMiddle(id: ChampionId): number {
-  const { w, data } = renderFrame(CHAMPIONS[id].ch, CHAMPIONS[id].ch.anims.idle!.frames[0]!);
+  const { ch } = CHAMPIONS[id];
+  const idle = ch.anims.idle!.frames[0]!;
+  const layers = idle.layers.filter((l) => l.part.split(":")[0] !== BESIDE[id]);
+  expect(layers.length, `${id}: what's beside his feet is drawn`).toBe(idle.layers.length - (BESIDE[id] ? 1 : 0));
+  const { w, data } = renderFrame(ch, { ...idle, layers });
   const row = [...Array(w).keys()].map((x) => (data[(100 * w + x) * 4 + 3]! > 200 ? "#" : ".")).join("");
   const boots = [...row.matchAll(/#{7,}/g)];
   expect(boots.length, `${id}'s boots`).toBeGreaterThan(0);

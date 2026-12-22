@@ -63,7 +63,7 @@ export const REINA_LINES: ChampionLines = {
   thaw: ["The ice is cracking! More of ours can move.", "It's melting! Ours are waking up.", "Some of ours are free. More are coming.", "The ice is breaking! Back we go.", "It's melting! Welcome back."],
   thawed: ["The ice is gone. Everybody dance!", "All melted! Every piece is ours again.", "The storm is over. We're all here!"],
   funhouse: ["Upside down? Hold your crown!", "That clown moved our piece! We'll fix it.", "He moved for us? How rude. We'll go on from here.", "It's only mirrors. Stay with me."],
-  showdown: ["We have to take a duel. Pick the right one!", "There are three duels and one's a trap. Look close!", "We have to draw. Find the winning duel!"],
+  showdown: ["We have to take a duel. Pick the right one!", "At least one duel is a trap. Look close!", "Our next move is a duel. Pick a good one!"],
   fullMoon: ["The moon made him so much stronger! Every move counts now.", "He's almost as strong as I am tonight. Be careful!", "He's glowing, and he's playing his very best now!", "It's a pretty moon, but it's his. Hold on tight."],
   mateThreat: ["Mate is close! Cover the king.", "They have mate next. Look again!", "They're at the door. Guard the king!"],
   queenLost: ["We lost our queen. I'm still here.", "Our queen! They'll be sorry.", "She's gone. Any pawn can be the next."],

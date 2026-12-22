@@ -6,7 +6,7 @@ import { createPortal } from "preact/compat";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
 import { FX_MS, boltPath, type Xy } from "../characters/champion-fx.tsx";
 import { championFx, championLook, championOn, withChampion } from "../characters/champions.ts";
-import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
+import { DEFAULT_CHAMPION, onlyNoise } from "../characters/champion-voices.ts";
 import { championName, TheChampion } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { championVoice } from "../champion-on.ts";
@@ -124,7 +124,7 @@ export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls
         const id = `${c.id}:${s.anim}:${s.frame}`;
         if (id !== last) {
           g.putImageData(frameImage(side, c.ch.anims[s.anim]!.frames[s.frame]!, c.ch), 0, 0);
-          const reach = s.anim === "idle" && championVoice().line === "silly" ? idleReach(side, c.ch) : null;
+          const reach = s.anim === "idle" && onlyNoise(championVoice()) ? idleReach(side, c.ch) : null;
           if (reach) headReach.set(g.canvas, reach);
           else headReach.delete(g.canvas);
           box.current?.setAttribute("data-anim", s.anim);

@@ -44,7 +44,7 @@ async function tappedSpent(page: Page) {
   return () => page.evaluate(() => (window as any).__cant as string[]);
 }
 
-for (const [champion, name, chroma] of [["storm-wizard", "Storm Wizard", ""], ["ninja", "Ninja", "pearl"], ["reina", "Reina", "opal"], ["goose", "Goose", "opal"]] as const)
+for (const [champion, name, chroma] of [["storm-wizard", "Storm Wizard", ""], ["ninja", "Ninja", "pearl"], ["reina", "Reina", "opal"], ["goose", "Goose", "opal"], ["bunny", "Bunny", "sage"], ["baboon", "Baboon", "inferno"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -74,7 +74,7 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await page.evaluate(() => {
     const seen = ((window as any).__fx = new Set<string>());
     new MutationObserver(() => {
-      if (document.querySelector(".kc-fx polygon, .kc-fx ellipse")) seen.add("own"); // (the Ninja's cuts, the wizard's scorch)
+      if (document.querySelector(".kc-fx polygon, .kc-fx ellipse, .kc-fx rect")) seen.add("own"); // (the Ninja's cuts, the wizard's scorch, the Bunny's paint)
       if (document.querySelector(".kc-fx .ks-bolt")) seen.add("king's");
     }).observe(document.body, { subtree: true, childList: true });
   });
