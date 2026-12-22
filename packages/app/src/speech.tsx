@@ -40,7 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, drawnHead, placeBubble, stillFits, type Place } from "./speech-place.ts";
+import { awayFigure, placeBubble, stillFits, wordsHead, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -462,10 +462,12 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       // (Away from his spot, a moment drawing him on the board: his words follow him there, Dec 4 (speech-place.ts `awayFigure`).)
       const away = home ? awayFigure(home) : null;
       const cv = away ?? home;
-      const head = cv && drawnHead(cv);
+      const { head, held } = cv ? wordsHead(cv) : { head: null, held: false };
       if (!head) return;
-      const entering = cv.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
+      const entering = cv!.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
       const cur = placedRef.current;
+      // (While he acts they stay: speech-place.ts `wordsHead`.)
+      if (held && cur?.place && cur.w === w && cur.h === h) return;
       if (cur?.place && cur.w === w && cur.h === h && (entering || !cur.entering)) {
         // (Where it stands now, its own box: its pop-in's dip (gk-bubble-in's translate, BUBBLE_DIP lower) aside, as it was placed.)
         const r = e.getBoundingClientRect();

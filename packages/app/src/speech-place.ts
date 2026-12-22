@@ -80,7 +80,7 @@ export function awayFigure(home: HTMLCanvasElement): HTMLCanvasElement | null {
  * teammates and their checks (Dec 3: on a computer they stand taller than the God King beside them, and his words sat on their heads,
  * over their checks). Your pawn is never covered (FIGURE_SEL).
  */
-export const SOFT_SEL = ".dk-panel, .under-board, .dk-mate-art, .dk-mate-state";
+export const SOFT_SEL = ".dk-panel, .under-board, .bp, .dk-mate-art, .dk-mate-state";
 /** How far below its place a bubble's pop-in starts (`gk-bubble-in`, styles.css: 6 px down, rising in 3 steps). */
 export const BUBBLE_DIP = 6;
 /**
@@ -204,6 +204,27 @@ export function drawnHead(cv: HTMLCanvasElement): Box | null {
   const left = mirrored ? r.right - (x1 + 1) * kx : r.left + x0 * kx;
   const right = mirrored ? r.right - x0 * kx : r.left + (x1 + 1) * kx;
   return { left, top: r.top + y0 * ky, right, bottom: r.top + yHead * ky };
+}
+
+/** His head as he last stood, from his figure's corner, and that figure's size then (one champion by the board at a time). */
+let stood: { w: number; h: number; head: Box } | null = null;
+/**
+ * The champion's head for his words (Dec 22): while he acts (his sword, wand or egg raised: `.gk-unit.acting`), as he last stood, so his
+ * words stay where they are and what he raises passes behind them. Measured from the raised frame they hopped with every frame, up to
+ * 110 px, over the Moves list. `held`: he's acting. Everyone else's: as drawn now.
+ */
+export function wordsHead(cv: HTMLCanvasElement): { head: Box | null; held: boolean } {
+  const unit = cv.closest(".boss-dock .gk-unit:not(.fallen)");
+  if (!unit) return { head: drawnHead(cv), held: false };
+  const r = unit.getBoundingClientRect();
+  const move = (b: Box, x: number, y: number): Box => ({ left: b.left + x, top: b.top + y, right: b.right + x, bottom: b.bottom + y });
+  if (unit.classList.contains("acting")) {
+    const same = stood && Math.abs(stood.w - r.width) < 1 && Math.abs(stood.h - r.height) < 1;
+    return { head: same ? move(stood!.head, r.left, r.top) : drawnHead(cv), held: true };
+  }
+  const head = drawnHead(cv);
+  if (head) stood = { w: r.width, h: r.height, head: move(head, -r.left, -r.top) };
+  return { head, held: false };
 }
 
 /** What stands on his own head now, if anything (CAP_SEL). */
