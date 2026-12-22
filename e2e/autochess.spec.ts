@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { BOARD_SEL, asAdmin, holdClock, named, test } from "./helpers.ts";
 import {
   phone, PLAIN, NEVER, LATE, EARLY, FIGHT, TWOQ, MOVE, HELD, RESULT_WHY, PRICES, NAMES, isDark, watchErrors, root, openAutoChess, goldOf, hp, soundCount,
@@ -1796,4 +1797,45 @@ test("a side that starts the fight with only its king loses at once: the round i
   expect(box.scroll, "the result's box holds its words").toBeLessThanOrEqual(box.client);
   expect(box.buttons, "the button is inside the box").toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
+});
+
+test("your name is whole at every key size (Dec 22): 16 letters, wide ones too, up to your bench, with your pawn, your bench and the action box where a short name has them", { tag: "@phone-only" }, async ({ browser }) => {
+  const open = async (name: string) => {
+    const page = await (await browser.newContext()).newPage();
+    await named(page, name);
+    await openAutoChess(page, NEVER);
+    await expect(page.locator(".ac-me .ac-name")).toHaveText(name);
+    return page;
+  };
+  const read = (page: Page) =>
+    page.evaluate(() => {
+      const box = (q: string) => {
+        const b = document.querySelector(q)!.getBoundingClientRect();
+        return [b.left, b.top, b.right, b.bottom].map(Math.round) as [number, number, number, number];
+      };
+      const el = document.querySelector<HTMLElement>(".ac-me .ac-name")!;
+      return { cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight, px: parseFloat(getComputedStyle(el).fontSize), name: box(".ac-me .ac-name"), words: box(".ac-me .ac-info"), still: { pawn: box(".ac-me .ac-stage"), bench: box(".ac-bench.you"), dock: box(".ac-dock") } };
+    });
+  const pages = { short: await open("Bo"), long: await open("Maximilian Wolfe"), wide: await open("WWWWWWWWWWWWWWWW") };
+  for (const { name: size, width, height } of [...KEY_SIZES, { name: "Eric's laptop", width: 1536, height: 730 }]) {
+    await Promise.all(Object.values(pages).map((p) => p.setViewportSize({ width, height })));
+    for (const [which, page] of Object.entries(pages))
+      // (Fitted again once a resize settles, 200 ms: Fit.tsx.)
+      await expect(async () => {
+        const g = await read(page);
+        expect(g.cut, `${which}, ${size}: cut`).toBe(false);
+        expect(g.px, `${which}, ${size}: its size`).toBeGreaterThanOrEqual(11);
+        expect(g.name[2], `${which}, ${size}: clear of the bench`).toBeLessThan(g.still.bench[0]);
+        expect(g.words[3], `${which}, ${size}: clear of the action box`).toBeLessThan(g.still.dock[1]);
+        expect(g.still, `${which}, ${size}: nothing beside it moves`).toEqual((await read(pages.short)).still);
+      }).toPass({ timeout: 5_000 });
+  }
+});
+
+test("a black pawn has its light edge off the board (Dec 22), so it shows on the dark page: beside its name here, and yours on home", { tag: "@phone-only" }, async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("brc.pawnColor", "black"));
+  await openAutoChess(page, FIGHT);
+  await expect(page.locator(".ac-opp .default-black")).toHaveCount(1);
+  await page.goto("/?nolanding");
+  await expect(page.locator(".fd-hero .default-black")).toHaveCount(1);
 });

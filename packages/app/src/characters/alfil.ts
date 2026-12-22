@@ -1040,7 +1040,7 @@ export const ALFIL_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonl
   move: ["Stomp.", "Heavy step.", "Make way."],
   capture: ["Trampled!", "Squashed flat.", "I never forget a piece."],
   check: ["Check! Feel the ground shake?", "Check. Stampede!", "Small king. Big tusks."],
-  hurt: ["Hey! Mind the tusks!", "Ow! My trunk!", "That stung!"],
+  hurt: ["Hey! Not the tusks!", "Ow! My trunk!", "That stung!"],
   thinking: ["Elephants never rush.", "Slow and heavy…", "Let me chew on that…"],
   smug: ["Old school wins.", "Ten thousand years of practice.", "Thick skin. Big plans."],
   rattled: ["The ice age was easier…", "My tusks are shaking…", "Not my squares…"],

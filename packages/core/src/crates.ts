@@ -239,7 +239,7 @@ const RIDE_ITEM_DEFS = [
   // admins have them. The saddle (Riding Chirp) and the moon (Moon's Ride) take the item's color. Nov 1 (Eric: "load them and
   // test the feel"): every boss's ride, the same way (docs/decisions/2026-11-01-rides-v2.md); names and lines are the drawings'.
   { id: "riding-chirp", name: "Riding Chirp", tier: "mythic", slot: "ride", description: "Chirp, Chub's trusty grasshopper. Goes one square per hop, and chirps about it the whole way." },
-  { id: "moon-ride", name: "Moon's Ride", tier: "mythic", slot: "ride", description: "A sleepy crescent that gives rides on its way to bed. Mind the horns; it never minds anything." },
+  { id: "moon-ride", name: "Moon's Ride", tier: "mythic", slot: "ride", description: "A sleepy crescent that gives rides on its way to bed. Watch the horns; nothing bothers it." },
   // (Nov 28, Eric: the bulb "looks really cheap"; now a small cloud of his dark smoke, its id kept: players own it.)
   { id: "hollow-bulb", name: "Hollow's Smog", tier: "mythic", slot: "ride", colors: 2, description: "A scrap of Hollow's own dark, rolled up and tamed. It goes where you go and leaves a little gloom behind." },
   { id: "smudgy-brush", name: "Brush Ride", tier: "mythic", slot: "ride", description: "Smudgy's spare brush. It flies fine; it just won't stop signing its work in the air." },
@@ -249,7 +249,7 @@ const RIDE_ITEM_DEFS = [
   { id: "boingo-pogo", name: "Boingo's Pogo", tier: "mythic", slot: "ride", description: "A clown's pogo stick with a frilly seat. Every square is a BOING; your opponent's nerves are not included." },
   { id: "folio-crane", name: "Paper Crane", tier: "mythic", slot: "ride", description: "Folded from a page of someone's very serious notes. Flies fine, as long as nobody tries to read it." },
   { id: "ginger-sled", name: "Candy Cane Sled", tier: "mythic", slot: "ride", description: "Gingerbread hull, candy-cane runners. Steering is optional; nibbling the gumdrops is not." },
-  { id: "jefferson-giraffe", name: "Giraffe Gallop", tier: "mythic", slot: "ride", description: "A young giraffe with a hot head, a hotter mane and no idea what a speed limit is. Mind the horns: they're lit." },
+  { id: "jefferson-giraffe", name: "Giraffe Gallop", tier: "mythic", slot: "ride", description: "A young giraffe with a hot head, a hotter mane and no idea what a speed limit is. Careful, the horns are lit." },
   { id: "puddles-mower", name: "Puddles's Mower", tier: "mythic", slot: "ride", description: "Top speed: a brisk stroll. Puddles insists that's plenty for the lawn and for the war." },
   { id: "sawyer-dozer", name: "Sawyer's Dozer", tier: "mythic", slot: "ride", description: "Pushes dirt, pushes luck, never pushes the brake. Hard hat not included." },
   { id: "rodeo-bull", name: "Rodeo Bull", tier: "mythic", slot: "ride", description: "Eight seconds is the record. He's never once let anyone off early." },

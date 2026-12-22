@@ -25918,13 +25918,11 @@ button.sq-tiny {
   .dv-mode .dv-control {
     overflow: visible;
   }
-  /* (It gives way first, Dec 6: a long opponent's "…'s first move" is cut before your name. At 900 × 700 it cut "Ann" to "A…", flag or no
-     flag; the name area shrinks only once the chip has no more to give.) */
-  /* (One width whatever it says, Dec 11: it was 88 px for "Your move" and 172 for "<name> is thinking", so your name's room changed each move.) */
-  /* (Never shorter than "Your move", Dec 17: at 900 × 700 it read "Your …"; the name gives way past that. Longer lines are cut.) */
+  /* (One width whatever it says (Dec 11) and never less than its longest line, "Drag your pawn to vote" (Dec 22): the seconds left for the
+     first move are at a line's end, so they were cut first. A long name gives way past that.) */
   .dv-status.dv-chip {
     flex: 0 1000 180px;
-    min-width: 92px;
+    min-width: 170px;
     height: 26px;
     text-align: center;
     padding: 4px 10px;
@@ -25937,6 +25935,23 @@ button.sq-tiny {
     text-overflow: ellipsis;
     background: var(--surface-2);
     color: var(--muted);
+  }
+  /* (A strip with less room, 900 × 700's: smaller words, and "Placement 0/5" is "0/5", so a 16-letter name stays whole beside it.) */
+  @container (max-width: 590px) {
+    .dv-status.dv-chip {
+      min-width: 140px;
+      padding: 4px 6px;
+      font-size: 11px;
+    }
+    .dv-strip .dv-rank-word {
+      display: none;
+    }
+  }
+  /* (1280 × 600's: the rank without its points too, as on a narrow phone.) */
+  @container (max-width: 500px) {
+    .dv-strip .dv-rank-pts {
+      display: none;
+    }
   }
   .dv-status.dv-chip.mine {
     background: color-mix(in srgb, var(--good) 18%, var(--surface));
@@ -28082,6 +28097,24 @@ button.sq-tiny {
   align-self: start;
   justify-self: center;
   margin-top: var(--rgap);
+}
+/* (Your name has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
+   beside the block (its pawn, 6 px and the bars), less 4 px. A name too long for that at 11 px takes two rows, the block's words 8 px
+   lower, over the free gap under them: AutoChess.tsx, useFitLines. Dec 22.) */
+.ac-me .ac-info {
+  width: 96px;
+}
+.ac-me .ac-name {
+  width: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 4px);
+  max-width: none;
+}
+.ac-me .ac-name.fit-two {
+  line-height: 11.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ac-me .ac-info:has(> .fit-two) {
+  margin-bottom: -8px;
 }
 .ac-bench {
   flex-direction: row;

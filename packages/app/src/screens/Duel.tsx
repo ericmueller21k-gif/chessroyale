@@ -549,6 +549,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   // move shows in the premove color, and the board takes no other until the server answers.)
   const link = linkShown(snap, now);
   const waitMarks = link.waiting && snap.pending ? { [snap.pending.move.slice(0, 2)]: "premove", [snap.pending.move.slice(2, 4)]: "premove" } : undefined;
+  // (`wide`: the line is the chip in your strip, one size whatever it says, so it never has their name in it: Dec 22.)
   const status = over || snap.loading
     ? null
     : link.line
@@ -561,10 +562,12 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         : first !== null
           ? myTurn
             ? `Your first move: ${first} s`
-            : `${theirName}'s first move: ${first} s`
+            : `${wide ? "Their" : `${theirName}'s`} first move: ${first} s`
           : myTurn
             ? "Your move"
-            : `${theirName} is thinking`;
+            : wide
+              ? "Their move"
+              : `${theirName} is thinking`;
   // Your move shown at once on the board; a move the board can't make (not your turn) is never sent. Premoves (chess.com's)
   // while it's the other side's move in play: the first plays the moment your turn comes (docs/areas/board.md). Nothing
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).

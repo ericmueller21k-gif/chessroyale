@@ -13,7 +13,7 @@ export const TIMBER_LINES: Partial<Record<Beat, readonly string[]>> = {
   move: ["Square and level.", "Nice and plumb.", "Tap, tap. There."],
   capture: ["Into the scrap pile!", "That'll make good kindling.", "Scrap! Two more for the bench."],
   hurt: ["Hey! That was load-bearing!", "Splinters! Splinters everywhere!", "You knocked my hat crooked."],
-  strike: ["Whack!", "Measure that!", "Bonk! Mind the joint!"],
+  strike: ["Whack!", "Measure that!", "Bonk! Watch the nail!"],
   thinking: ["Hmm. Let me sight along it.", "Where does this plank go…", "Hmm. Is it level? Let me see."],
   check: ["Check. Built that myself.", "Check. Your king's on shaky ground.", "Check. That king needs a brace."],
   smug: ["Built to last.", "Not a single crooked nail.", "Solid as an oak. Nice and tight."],
