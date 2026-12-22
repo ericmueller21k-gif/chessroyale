@@ -70,20 +70,23 @@ body {
 
 /* A tablet on its side: the laptop's screen exactly (Eric, Dec 13: "with bars above and below"; tablet-across.ts). Its page is laid out
    1366 px wide, which the browser scales to the screen keeping the screen's shape (1366 × 1024 at 1024 × 768), so here it is the laptop's
-   768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the body's transform makes it the
-   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame; a taller page scrolls inside it.
+   768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the page's own transform makes it the
+   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame; a taller page scrolls inside it,
+   in the body, so what's fixed doesn't scroll away with it (Dec 22: the transform was the body's, and a window opened above the screen).
+   Paint containment keeps an effect bigger than the frame off the bars, as the body's own clip did.
    docs/decisions/2026-12-13-tablet-across-bars.md. */
 :root.tablet-across {
   --app-h: calc(768px - var(--banner-h));
+  height: 768px;
+  contain: paint;
+  transform: translateY(calc((100dvh - 768px) / 2));
   background: #000;
   /* (Its own overflow, so the body's isn't handed to the window: the body is the frame that scrolls, never the bars.) */
   overflow: hidden;
 }
 /* (A page taller than the frame scrolls inside it: the tablet's home is the 1024 to 1279 px one, a little taller than the laptop's.) */
 :root.tablet-across body {
-  height: 768px;
   overflow-y: auto;
-  transform: translateY(calc((100dvh - 768px) / 2));
 }
 
 /* No double-tap zoom anywhere (Eric, Nov 6): the browser's own double-tap action is off; the pinch is stopped in main.tsx. */
@@ -7102,7 +7105,7 @@ body:has(.gk-command) > .dk-plus {
 }
 .shop-head {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 10px;
 }
@@ -7304,10 +7307,6 @@ body:has(.gk-command) > .dk-plus {
   gap: 10px;
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .shop-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-  }
   .shop-offer {
     grid-template-columns: 40% 1fr;
     padding: 34px 28px 18px 16px;
@@ -7318,8 +7317,20 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (Six a row on a computer where the cards' room is 540 px or more (five until the Spring Crate's card, Dec 17), the key's card with the
    crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Its art, words,
-   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before; under 470 three, and under 370 a phone's
+   two: beside the side menu and the chat, four cards were narrower than their prices, Dec 22.) */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  @container shop-cards (min-width: 370px) {
+    .shop-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container shop-cards (min-width: 470px) {
+    .shop-cards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+  }
   @container shop-cards (min-width: 540px) {
     .shop-cards {
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -8835,8 +8846,8 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   cursor: pointer;
 }
-/* (Four tabs on a phone: "Champions" fits its button at 360 px.) */
-@media (max-width: 480px) {
+/* (Four tabs on a phone: "Champions" fits its button at 360 px. A computer's smallest windows leave the shop a phone's width, Dec 22.) */
+@media (max-width: 480px), (min-width: 1024px) and (max-width: 1100px) {
   .area-tabs {
     grid-template-columns: 1fr 1fr 1.35fr 1fr;
   }
@@ -9387,13 +9398,13 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 700;
 }
 /* The gambling ring in the coins pill at the top, at its right end, where a tap gets more coins (Eric, Dec 6). The pill is the head's
-   wide middle column on every tab, so the ring takes room the pill already has: nothing moves when it shows. */
+   wide column on every tab, so the ring takes room the pill already has: nothing moves when it shows. */
 .shop-head {
   position: relative;
 }
 .shop-head > .gamble-ring {
   top: 50%;
-  right: 12px;
+  right: 2px;
   transform: translateY(-50%);
 }
 /* Choosing a level's boss crate (Nov 9): every live boss's crate as a tile, its token on the corner. */
@@ -15867,6 +15878,13 @@ a.fd-row-link {
   height: 48px;
   flex: none;
 }
+.profile-icon.fd-icon-now {
+  font-size: 34px;
+}
+.profile-icon.fd-icon-now .user-icon.pixel {
+  width: 40px;
+  height: 40px;
+}
 /* A profile opened during a match: over the game, the same page. */
 .fd-overlay {
   position: fixed;
@@ -17235,14 +17253,12 @@ img.qicon {
   flex: none;
   font-size: 13px;
 }
-/* (Two lines where the header is narrow, as in a computer's queue column: the Dec 17 playtest found it cut at 280 px.) */
+/* (One line in a computer's 280 px queue column: shorter words, Dec 22.) */
 .qhead-sub {
   min-width: 0;
   margin-left: 8px;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  white-space: nowrap;
   color: var(--qc-muted);
   font-size: 11px;
   line-height: 12px;
@@ -30846,10 +30862,15 @@ body.mo-on .mm-scrim {
 .wt-lit[aria-disabled="true"] { opacity: 1; }
 /* The box: one row (title and "1 of 13" on the left, the explanation beside it, Skip at the far right). It's as wide as its content
    allows (520 px at most, the phone's width less 12 px a side) and no taller than the row. The "Tap anywhere" line sits outside
-   the box, centered over it, in plain PLAY gold with a soft fade (no glow). */
+   the box, centered over it, in plain PLAY gold with a soft fade (no glow); under the box when that's at the top, so it's never over the
+   logo and the icons (Dec 22). */
 .wt-dock { position: absolute; left: 0; right: 0; margin: 0 auto; width: min(520px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; cursor: default; transition: opacity 220ms ease; }
 .wt-dock-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
-.wt-dock-top { top: max(16px, env(safe-area-inset-top)); }
+.wt-dock-top { top: max(16px, env(safe-area-inset-top)); flex-direction: column-reverse; }
+/* (A small phone: closer, so the line is clear of your level under it.) */
+@media (max-width: 374px) {
+  .wt-dock-top { gap: 1px; }
+}
 .wt-dock.wt-moving { opacity: 0; transition-duration: 180ms; }
 .wt-bubble { padding: 12px 14px; border-radius: 14px; background: #fff; color: #1d2230; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); max-height: calc(100vh - 48px); overflow: hidden; }
 .wt-text { animation: wt-fade-in 200ms ease; }
@@ -31514,22 +31535,23 @@ body.mo-on .mm-scrim {
   width: 50px;
   height: 44px;
 }
+/* (In shares of its box, so a smaller tile only sets the box's size. Dec 22: a scale kept the box's full room, and the pawns hung out.) */
 .hb-pieces.qo-squad piece {
-  width: 30px;
-  height: 30px;
+  width: 60%;
+  height: 68.2%;
 }
 .hb-pieces.qo-squad piece:nth-child(1) {
-  left: -1px;
-  top: 14px;
+  left: -2%;
+  top: 31.8%;
   z-index: 3;
 }
 .hb-pieces.qo-squad piece:nth-child(2) {
-  left: 10px;
-  top: 2px;
+  left: 20%;
+  top: 4.5%;
 }
 .hb-pieces.qo-squad piece:nth-child(3) {
-  left: 21px;
-  top: 14px;
+  left: 42%;
+  top: 31.8%;
   z-index: 3;
 }
 .qo-check {
@@ -31814,7 +31836,8 @@ body.mo-on .mm-scrim {
     background-size: 19px 19px;
   }
   .hb-pieces.qo-squad {
-    transform: scale(0.85);
+    width: 42px;
+    height: 37px;
   }
   .qo-name {
     font-size: 15px;
@@ -32092,6 +32115,10 @@ body.mo-on .mm-scrim {
   .qo-card.qo-quests .hb-pieces.qo-board {
     width: 36px;
     height: 36px;
+  }
+  .qo-card.qo-quests .hb-pieces.qo-squad {
+    width: 40px;
+    height: 35px;
   }
   .qo-card.qo-quests .qo-pic .qo-boss {
     width: 38px;

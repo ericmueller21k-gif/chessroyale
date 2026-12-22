@@ -595,7 +595,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         )}
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
         {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{lobby ? "Lobby" : "Chat"}</span>}
-        {lobby && !chat.off && <span class="qhead-sub">Everyone here · teams come with the match</span>}
+        {lobby && !chat.off && <span class="qhead-sub">Teams come with the match</span>}
         {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />
         {tab && (typing ? pickButton("lines", "Type a message", "T") : pickButton("lines", "Quick phrases", "T"))}

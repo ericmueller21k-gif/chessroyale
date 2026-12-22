@@ -76,6 +76,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
   Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
+  The light is measured in the walkthrough's own px (a tablet's page is moved or zoomed), and "Tap anywhere to continue" goes under the box when it's at the top ([2026-12-22-layout-windows.md](../decisions/2026-12-22-layout-windows.md)).
   **It comes first (Eric, Dec 8; [2026-12-09-walkthrough-first.md](../decisions/2026-12-09-walkthrough-first.md)):** home knows it's due from its first draw
   (`walkthroughDue`, so `tourUp` is never late), and every pop-up that opens by itself waits under it: Daily Quests decides only once it closes
   (`useQuests`'s `wait`) and then opens if still due, in the same visit; the Weekly Cup and the Welcome Crate's notice as before, and your account's one-time notices (chat moderation's, points back, a chargeback) aren't drawn while it's up. It never opens over a
@@ -172,7 +173,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     The scene (`Scene` in `home-art/Pic.tsx`, its math `sceneLayout` in `home-art/layout.ts`, unit-tested) is drawn on a canvas,
     nearest-neighbor, at the biggest whole-pixel scale whose height fits the button (3 css px an art pixel on a phone, 2 on a computer; B's
     plain last 3 rows are cut when the box is a little short), down on the button's foot and centered; where the button is wider than the
-    picture a narrow gap is filled by the ground's end column, a wide one (a computer) by the picture's own ends repeating, so the ground
+    picture a narrow gap is filled by the ground's last four columns repeating, a wide one (a computer) by the picture's own ends repeating, so the ground
     runs to the edge. It's drawn only when its frame changes (the loops are 4 to 5 frames a second, not every animation frame), still on
     the first frame under reduced motion. The side menu's **Chess Town** item opens the same page (the town has no side menu, so it
     never shows as the open page) with **the crest** (`arena-town-badge`, 40 px, its idle playing) as its icon in place of the crown;
@@ -317,7 +318,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     live window and the wide home from 1280 px built around it) is left as written, so the tablet's home is the 1024 to 1279 px one, with
     no live window and nothing fetched. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
     Since Dec 13 the page is also the laptop's 768 px tall (Eric: "the laptop's screen exactly, with bars above and below"): `<html
-    class="tablet-across">`, `--app-h` 768 px, the body 768 px tall, centered by a transform (the containing block of everything fixed),
+    class="tablet-across">`, `--app-h` 768 px, the page 768 px tall, centered by a transform on `<html>` (the containing block of everything fixed; the body scrolls inside it, so a window opened down a page stays on the screen, Dec 22),
     black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)).
     Home fits that frame with no scrolling (Dec 18): in the 1024 to 1279 px home everything but your pawn takes 609 px of height, so under
     879 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A

@@ -104,8 +104,9 @@ export function Pic({ ch, scale = 1, class: cls }: { ch: Character; scale?: numb
 /**
  * A scene that fills its parent box (the parent is `position: relative`, with its own size), at the biggest whole-pixel scale that
  * fits its height (`sceneLayout`): down on the box's foot, centered across, the last `dropBottom` rows cut when the box is a little
- * short. Where the box is wider than the picture a narrow gap is filled by the ground's end column (from `groundRow` down), a wide
- * one by the picture's own ends repeating, so the ground runs unbroken to the edge and the town goes on.
+ * short. Where the box is wider than the picture a narrow gap is filled by the ground's last four columns repeating (from its top line,
+ * the row over `groundRow`, down), a wide one by the picture's own ends repeating, so the ground runs unbroken to the edge and the town
+ * goes on. The picture's outermost columns are its outline, so clean ground is drawn over them (Dec 22: they were dark gaps in the street).
  */
 export function Scene({ ch, dropBottom = 0, groundRow, class: cls }: { ch: Character; dropBottom?: number; groundRow: number; class?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -118,14 +119,17 @@ export function Scene({ ch, dropBottom = 0, groundRow, class: cls }: { ch: Chara
       const w = ch.w * d;
       g.imageSmoothingEnabled = false;
       g.clearRect(0, 0, cv.width, cv.height);
-      if (sides === "ground") {
-        const rows = ch.h - groundRow;
-        g.drawImage(src, 0, groundRow, 1, rows, 0, y + groundRow * d, x, rows * d);
-        g.drawImage(src, ch.w - 1, groundRow, 1, rows, x + w, y + groundRow * d, cv.width - x - w, rows * d);
-        g.drawImage(src, x, y, w, ch.h * d);
-      } else {
-        for (let tx = x - Math.ceil(x / w) * w; tx < cv.width; tx += w) g.drawImage(src, tx, y, w, ch.h * d);
-      }
+      const top = groundRow - 1;
+      const rows = ch.h - top;
+      const picture = (tx: number, fill: number) => {
+        g.drawImage(src, tx, y, w, ch.h * d);
+        for (let i = 0; i * d <= fill; i++) {
+          g.drawImage(src, 1 + (i % 4), top, 1, rows, tx - i * d, y + top * d, d, rows * d);
+          g.drawImage(src, ch.w - 2 - (i % 4), top, 1, rows, tx + w + (i - 1) * d, y + top * d, d, rows * d);
+        }
+      };
+      if (sides === "ground") picture(x, x + d);
+      else for (let tx = x - Math.ceil(x / w) * w; tx < cv.width; tx += w) picture(tx, 0);
     };
     const size = () => {
       const dpr = window.devicePixelRatio || 1;
