@@ -85,11 +85,11 @@ describe("GET /api/me answers what it did before its reads were joined (Dec 21)"
 
 describe("what an arrival asks of D1", () => {
   // (Statements, at most: a new account's first load, then any later one. Dec 21; before: /api/me 41 and 37, the whole arrival 74 and 62. Dec 22: one
-  // less in each call that reads the account, as the ban gate's read brings it.)
+  // less in each call that reads the account, as the ban gate's read brings it. The Welcome Champion Capsule: one more in /api/me, and five to give it.)
   const CALLS = [
     ["GET", "/api/auth/config", 1, 1],
     ["GET", "/api/status", 1, 1],
-    ["POST", "/api/me?settle=1", 24, 16],
+    ["POST", "/api/me?settle=1", 29, 17],
     ["GET", "/api/events", 3, 3],
     ["GET", "/api/quests", 9, 3],
     ["GET", "/api/friends", 7, 7],
@@ -117,7 +117,7 @@ describe("what an arrival asks of D1", () => {
     await call("POST", "/api/me?settle=1", who);
     newInstance("full", who);
     await call("POST", "/api/me?settle=1", who);
-    expect([n.statements, n.trips].join("/")).toBe("17/3");
+    expect([n.statements, n.trips].join("/")).toBe("18/3");
   });
   it("a guest where sign-in is set up: none", async () => {
     const { call, n } = await world();
@@ -161,6 +161,8 @@ describe("D1 overloaded", () => {
       const me = JSON.parse((await call("POST", "/api/me?settle=1", who)).body) as { locker: { welcome: { unopened: number } } };
       expect(me.locker.welcome.unopened).toBe(1);
       expect(db.db.prepare("SELECT COUNT(*) AS n FROM welcome_crates").get()).toEqual({ n: 1 });
+      // (And its Welcome Champion Capsule.)
+      expect(db.db.prepare("SELECT COUNT(*) AS n FROM champion_capsules").get()).toEqual({ n: 1 });
     }
   });
   it("one statement refused for good: its part has its fallback, the rest is whole", async () => {

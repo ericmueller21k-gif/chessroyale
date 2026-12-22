@@ -227,6 +227,11 @@
   text-align: center;
   text-shadow: 0 2px 0 #000, 0 0 12px rgba(0, 0, 0, 0.8);
 }
+/* (With "Not tradeable" under the chance: a little higher and closer, clear of Done.) */
+.cho-words.tagged {
+  top: 550px;
+  gap: 5px;
+}
 .cho-name {
   margin: 0;
   font: 400 calc(min(26px, 366px / var(--n))) / 1 "Press Start 2P", ui-monospace, monospace;

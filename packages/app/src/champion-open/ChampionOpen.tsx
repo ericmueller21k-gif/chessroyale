@@ -11,7 +11,7 @@
  */
 import "./champion-open.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHROMAS, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, WELCOME_TEXT, type ChromaId } from "@chessroyale/core";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
@@ -87,9 +87,10 @@ function figure(id: ChampionId, chroma: ChromaId) {
 }
 
 /**
- * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `still`: a scene's moment, `at` ms in, everything held there.
+ * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `noTrade`: a champion that can
+ * never be traded (the Welcome Champion Capsule's) says so. `still`: a scene's moment, `at` ms in, everything held there.
  */
-export function ChampionOpen({ champion, chroma, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; onDone: () => void; onUse?: () => void; still?: number }) {
+export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; noTrade?: boolean; onDone: () => void; onUse?: () => void; still?: number }) {
   const stage = useRef<HTMLDivElement>(null);
   const lit = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
@@ -281,12 +282,13 @@ export function ChampionOpen({ champion, chroma, onDone, onUse, still }: { champ
           <div class="cho-leak" />
           <div class="cho-flash" />
           <div class="cox-whiteout" />
-          <div class="cho-words" role="status">
+          <div class={`cho-words${noTrade ? " tagged" : ""}`} role="status">
             <h2 class="cho-name" style={{ "--n": String(title.length) }}>
               {title}
             </h2>
             <strong class="cho-color">{color.name}</strong>
             <span class="cho-chance">{chanceText(chroma)}</span>
+            {noTrade && <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>}
           </div>
           <div class="cho-done" onPointerDown={(e) => ended && e.stopPropagation()}>
             {onUse && (

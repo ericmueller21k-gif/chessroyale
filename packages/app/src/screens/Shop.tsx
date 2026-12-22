@@ -356,15 +356,18 @@ export function ShopPop({ text, label = "Shop", onClose, children, class: cls }:
   // (The latest onClose, so the listener below stays the one added as it opened.)
   const close = useRef(onClose);
   close.current = onClose;
+  const back = useRef<HTMLDivElement>(null);
   // (A layout effect: an effect waits for a paint, and an Escape pressed as it opened was lost: shop.spec.ts, CI, Nov 11.)
   useLayoutEffect(() => {
     // (Its Escape is its own, heard first: nothing under it (the inventory layer, a screen) acts on it too.)
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), close.current());
+    // (With one of these over another, the capsule's odds, only the top one's: the lower heard it first and closed under it.)
+    const top = () => [...document.querySelectorAll(".locker-dialog-back")].at(-1) === back.current;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && top() && (e.stopImmediatePropagation(), close.current());
     addEventListener("keydown", key, true);
     return () => removeEventListener("keydown", key, true);
   }, []);
   return (
-    <div class="locker-dialog-back" onClick={() => close.current()}>
+    <div class="locker-dialog-back" ref={back} onClick={() => close.current()}>
       <div class={`ff-window locker-dialog shop-pop${cls ? ` ${cls}` : ""}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children ?? (
           <>
