@@ -2564,7 +2564,7 @@ export const playKing = (name: SoundName) => playChampion(championId(), name);
 /** The same for any champion, on or not: the shop's preview of him (champion-tab/), and his opening (champion-open/). */
 export function playChampion(id: ChampionId, name: SoundName) {
   const cue = KING_CUES[name];
-  if (!cue || !CHAMPION_VOICES[id].sounds) return play(name);
+  if (!cue || !CHAMPION_VOICES[id].sounds?.[cue]) return play(name);
   play(name, undefined, (t) => {
     let data: Float32Array;
     try {
@@ -2577,7 +2577,8 @@ export function playChampion(id: ChampionId, name: SoundName) {
 }
 /** A champion's own sounds made ahead, as the God King's are (warmSounds); nothing to do for one with the God King's. */
 export function warmChampion(id: ChampionId = championId()) {
-  if (CHAMPION_VOICES[id].sounds) warmMade(Object.values(KING_CUES).map((cue): BossSound => ["champion", `${id}:${cue}`]));
+  const { sounds } = CHAMPION_VOICES[id];
+  if (sounds) warmMade(Object.values(KING_CUES).filter((cue) => sounds[cue]).map((cue): BossSound => ["champion", `${id}:${cue}`]));
 }
 
 // ---- The sound report (Eric, Nov 3: on his computer the sound died after fast clicks on the bosses, and a test browser can't make

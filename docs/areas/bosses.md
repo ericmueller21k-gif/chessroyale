@@ -191,7 +191,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
     beside the board. A shadow is a part named for it with no outline (`isGroundShadow`); none is baked into a body part. Specks that mark
     where a boss dropping in will land stay. Only Folio's intro keeps its own (warm, see-through: its paper room draws no other under it).
     Guard: test/stand-on-page.test.ts (every boss drawing marked and none of its shadow drawn; every character under characters/ that lays a
-    ground shadow is a boss's, or an effect named there). [2026-12-13-no-boss-black-shadow.md](../decisions/2026-12-13-no-boss-black-shadow.md).
+    ground shadow is a boss's, or an effect named there), and `e2e/boss-dock.spec.ts` (the button the God King or a champion stands on has no background). [2026-12-13-no-boss-black-shadow.md](../decisions/2026-12-13-no-boss-black-shadow.md).
   - *Centered by his body, soles on one line:* the select's stage stands each boss by his body (characters/stand.ts `bodyOf`: his idle's
     first frame less his shadow, his props (kit `props`: a lollipop, a lasso, Moo's moon; plus `barProps`) and his no-outline glows): the
     mean column of its pixels over the platform's middle, its lowest row on the platform's line (`placeOnStage`, the canvas's `bottom`). A

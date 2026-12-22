@@ -6817,7 +6817,7 @@ export const WELCOME_GIFT = {
    * champions it can give, each as likely, by their ids in the app's champion-voices.ts, whether or not the Shop sells them yet
    * (`SHOP.champions.roll`). Empty turns it off: nobody gets, sees or opens one.
    */
-  championCapsule: ["storm-wizard", "ninja", "reina", "goose", "bunny", "baboon"] as readonly string[],
+  championCapsule: ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon"] as readonly string[],
   /**
    * A solo game counts toward them only with XP.minMoves of your own moves (as its XP) and at least this many seconds of the server's
    * time (POST /api/xp/solo/start, then its result): its result is the device's word, and empty posts earned crates (the outside
