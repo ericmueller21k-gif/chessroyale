@@ -103,7 +103,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:55Z
+  (Entries with '## 2026-12-22 08:25Z
+- Main bdcca811's full run: 1,627/0/0.
+- **#1635** now at **a539a5435012cb3e92554c190f4c4a3b97dd59ac**: 7 failures at 2ea126c7 were one cause (CI's Chromium 141 loses the mouse for good on Emulation.setTouchEmulationEnabled; call removed), 1 flake (banner-time: a frozen machine read as a cut banner; measured to the first frame without it). Full run on it.
+- **Baboon and Shop branches still hold the old e2e/silly-fit.ts call**: gone when they merge main with #1635.
+- **#1653** b2c25c0b: green 603/0/0, layout watch MERGE. **Waits only for Eric's OK** (guard test of the frame rule).
+- Two boards 533bdf2b: pictures sent to Eric. Sent back: bubble over the trophy at 360 and 768 upright, side menu as in a normal fight at 1366. Then watch, PR. Conflicts with #1635 in BossDock.tsx.
+- Ask Eric with the two boards' final pictures: should the pair pay XP and coins like a normal minion?
+- CI's browser for local checks: scratchpad/cr141 (headless shell build 1194) + snowclock/local141.config.ts.
+
+## 2026-12-22 07:55Z
 - The dungeon fix is LIVE (bdcca811; Eric told). Follow-up **#1653** = claude/dungeon-in-the-frame b2c25c0b ("Leaving the dungeon asks first"): needs (1) green, (2) the watch's look at the question on phones, (3) **Eric's OK**: it edits the guard test of the frame rule (the side menu's Chess Town now asks first). Asked.
 - Baboon: two God King long words fixed at 900 to 1,099 px (8 px text), pushed; still waits for main with #1635.
 
