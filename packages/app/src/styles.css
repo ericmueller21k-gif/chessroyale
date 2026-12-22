@@ -4575,6 +4575,11 @@ button.history-label {
   margin: 0;
   font-size: 16px;
 }
+/* (The busy servers' line in the question's place: a size down, so it fits the question's lines at every width.) */
+.signin-title [role="status"] {
+  align-self: center;
+  font-size: 0.85em;
+}
 .signin-switch {
   display: flex;
   align-items: center;

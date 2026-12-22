@@ -3,7 +3,7 @@ import { ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/Bos
 import { partsOf } from "../boss-side.ts";
 import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
-import { championName } from "../champion-on.ts";
+import { championName, championWords, TheChampion } from "../champion-on.ts";
 import { blunderWords, capitalised, crowdMoveCues, type KingCue } from "../godKing.ts";
 import { CROWD_PICK, CUT_NAMES, brilliance, crowdPickOdds, crowdTopOdds, cutTimeline, majorityOf, type Augment } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
@@ -488,14 +488,14 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 <>
                   <span class="dock-line">
                     <strong class="gold">
-                      <Glyph id="crown" /> {blow ? <>He takes <Long>the blow</Long><Short>it</Short>!</> : <><Long>The {championName()}</Long><Short>He</Short> has fallen</>}
+                      <Glyph id="crown" /> {blow ? <>{championWords().He} takes <Long>the blow</Long><Short>it</Short>!</> : <><Long>{TheChampion()}</Long><Short>{championWords().He}</Short> has fallen</>}
                     </strong>
                   </span>
                   <span class="dock-line muted">
                     {blow
                       ? <>{seenSan(fen, stand.move)} <Long>is </Long>taken back</>
                       : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
-                        ? <><Long>He leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Short> for you</Short></>
+                        ? <><Long>{championWords().He} leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Short> for you</Short></>
                         : alone
                           ? "Pick again"
                           : <><Long>The crowd picks</Long><Short>Pick</Short> again</>}
@@ -512,7 +512,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   {!landed ? (
                     mine.king ? (
                       <strong>
-                        <Glyph id="crown" /> <Long>The </Long>{championName()} answers<Long> the call</Long>…
+                        <Glyph id="crown" /> <Long>{TheChampion()}</Long><Short>{championWords().He}</Short> answers<Long> the call</Long>…
                       </strong>
                     ) : (
                       <>
@@ -523,7 +523,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   ) : mine.king ? (
                     <>
                       <strong class="gold">
-                        <Glyph id="crown" /> {championName()}<Long> plays</Long><Short>:</Short> {seenSan(fen, mine.result.playedMove)}
+                        <Glyph id="crown" /> <Long>{championName()}</Long><Short>{championWords().He}</Short> plays {seenSan(fen, mine.result.playedMove)}
                       </strong>
                     </>
                   ) : (
@@ -555,8 +555,8 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                     : !me.move
                       ? mine.king !== undefined && match.kingCalled
                         ? picks.length > 1
-                          ? <><Long>{mine.kingCalls} of {picks.length} called him · </Long>no score</>
-                          : <><Long>You called him · </Long>no score</>
+                          ? <><Long>{mine.kingCalls} of {picks.length} called {championWords().him} · </Long>no score</>
+                          : <><Long>You called {championWords().him} · </Long>no score</>
                         : missLine(me, match.settings.crowdMisses?.allowed) ? (
                           // (50 v 50's boss final: a miss's words as on the poll's line, shorter where they don't fit.)
                           <>

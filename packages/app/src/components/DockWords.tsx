@@ -1,5 +1,6 @@
 import { useLayoutEffect, type MutableRef } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { championWords } from "../champion-on.ts";
 
 /**
  * The words in the boss dock's status box, one line on every screen (Eric, Oct 25), whole at every width (Dec 22): what doesn't fit first
@@ -15,7 +16,7 @@ export const Long = ({ children }: { children: ComponentChildren }) => <span cla
 export const Short = ({ children }: { children: string }) => <span class="dk-short" data-s={children} />;
 export const Extra = ({ children }: { children: ComponentChildren }) => <span class="dk-extra">{children}</span>;
 
-/** The lines whose first sentence isn't a good short form of them. */
+/** The lines whose first sentence isn't a good short form of them ("{He}": the champion in play, he or she). */
 const SHORTER: readonly (readonly [RegExp, string])[] = [
   [/^Watch his pieces: .*$/, "Watch his pieces."],
   [/^Out of time: a (safe|random) move was played for you$/, "Out of time: $1 move"],
@@ -30,7 +31,7 @@ const SHORTER: readonly (readonly [RegExp, string])[] = [
   [/^Alfil spent his move on the fusion\.$/, "He fused two pieces."],
   [/^Chub & Chirp spent their turn planting carrots\.$/, "They planted carrots."],
   [/^\w+ spent his turn (water|repaint)ing\.$/, "He $1ed this turn."],
-  [/^The .+ took that move back\.$/, "He took that move back."],
+  [/^.+ took that move back\.$/, "{He} took that move back."],
   [/^That move isn't allowed this turn\.$/, "That move isn't allowed."],
   [/^No result: the Hidden Boss couldn't connect\.$/, "He couldn't connect."],
   [/^The board saw blocks that move\.$/, "The saw blocks that move."],
@@ -52,7 +53,7 @@ const SHORTER: readonly (readonly [RegExp, string])[] = [
 ];
 /** A line in fewer words: its own short form above, else its first sentence; null when it has neither. */
 export function shorter(line: string): string | null {
-  for (const [full, short] of SHORTER) if (full.test(line)) return line.replace(full, short);
+  for (const [full, short] of SHORTER) if (full.test(line)) return line.replace(full, short.replace("{He}", championWords().He));
   return line.match(/^[^.!?]+[.!?](?=\s)/)?.[0] ?? null;
 }
 /** A power's line, with its shorter form where it has one. */

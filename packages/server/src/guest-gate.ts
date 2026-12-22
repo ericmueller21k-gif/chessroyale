@@ -21,7 +21,7 @@ export async function guestGate(sql: Sql, env: AccountEnv, request: Request, url
   const token = readCookie(request, SESSION_COOKIE);
   if (token) {
     try {
-      if (await sessionSignedIn(sql, env.DB!, token, now)) return null;
+      if (await sessionSignedIn(sql, env.DB!, request, token, now)) return null;
     } catch (e) {
       console.log(`guest gate: ${String(e)}`);
       return null;

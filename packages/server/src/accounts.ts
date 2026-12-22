@@ -77,7 +77,7 @@ import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from ".
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
-import { SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
+import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
@@ -91,7 +91,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
-import { DUNGEON_SCHEMA } from "./dungeon.ts";
+import { DUNGEON_COLUMNS, DUNGEON_SCHEMA } from "./dungeon.ts";
 import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
 import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA, countStatements, type EtchingView } from "./scoresheets-store.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
@@ -473,6 +473,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   ...TRADES_COLUMNS,
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
   ...SCORESHEETS_COLUMNS,
+  // Santa's prize and the run that got to him (Dec 21; santa-run.ts): the lives a saved run has left for him, and the saved run's stamp as a
+  // win that waits for one was asked for. NULL on a row from before: none lost to him, none waiting.
+  ...DUNGEON_COLUMNS,
+  ...SANTA_COLUMNS,
 ];
 /**
  * The crate boards on the boards of accounts that no longer hold their copy (Dec 21): a trade or a locker delete before then left the
@@ -506,6 +510,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
+  // (The 1 v 1 games waiting for the deep check. The residents' lists name it (fairplay-duel.ts, INDEXED BY), which fails without it, so
+  // it's made here, on every schema run, and not only with its column: a database whose column came first gets it too. Dec 22.)
+  `CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0`,
   // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
   // points, so the index stays small: rank-protection.ts. After the columns: `rp` is one.)
   `CREATE INDEX IF NOT EXISTS results_lobby_rp ON results (lobby, played_at) WHERE rp IS NOT NULL`,
@@ -803,7 +810,12 @@ export async function createSession(sql: Sql, userId: string, now: number): Prom
 
 export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
+  sessionEnded();
 }
+/** Sessions ended by this instance: a gate's read begun before one isn't used after it (userOfRequest). Whatever ends one calls sessionEnded. */
+let sessionsEnded = 0;
+export const sessionEnded = () => void sessionsEnded++;
+export const sessionsEndedSoFar = () => sessionsEnded;
 
 /**
  * Expired sessions go (Dec 3, the accounts audit's issue 4: a sign-in is kept for a year, then nothing of it stays): the Worker's 15-minute
@@ -816,25 +828,49 @@ export async function purgeSessions(sql: Sql, now: number): Promise<void> {
 /** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */
 export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE user_id = ?", userId);
+  sessionEnded();
 }
 
 export const getUser = (sql: Sql, id: string) =>
   sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident, name_held FROM users WHERE id = ?", id);
 
-/** The user a session token belongs to (null if unknown or expired). */
+/** An account's columns as a session's read brings them (`users` as `u`): userFromToken's read, and the ban gate's (ban-gate.ts). */
+export const SESSION_ACCOUNT = "u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held";
+/** A live or expired session's open account and when the session ends; null: no such session, or a closed account's. */
+export type SessionAccount = (User & { expires_at: number }) | null;
 /**
+ * What the ban gate read at the start of a request, for that request alone (Dec 22; docs/decisions/2026-12-22-session-read-once.md): kept
+ * by the Request itself, never by its token, so no other request can meet it. Handed on once, and never after a session ended here: whoever
+ * asks after a sign-in or a sign-out in the same request reads it new.
+ */
+const gateReads = new WeakMap<Request, { token: string; account: SessionAccount; ended: number }>();
+/** (`ended`: sessionsEndedSoFar before the read was asked, so a session that ends while it's on its way back counts too.) */
+export const keepGateRead = (request: Request, token: string, account: SessionAccount, ended: number) => void gateReads.set(request, { token, account, ended });
+
+/** The account behind a request's session `token`: the ban gate's read where it made one just now, else its own (userFromToken). */
+export async function userOfRequest(sql: Sql, request: Request, token: string | null | undefined, now: number, touch?: (userId: string) => unknown): Promise<User | null> {
+  const read = gateReads.get(request);
+  gateReads.delete(request);
+  return userFromToken(sql, token, now, touch, read && read.token === token && read.ended === sessionsEnded ? read.account : undefined);
+}
+
+/**
+ * The user a session token belongs to (null if unknown or expired). `read`: what this request already read of it (userOfRequest).
  * `touch` marks the account as seen: by default a D1 write (at most every 15 s); the Worker passes the live hub's
  * presence instead (presence.ts), which writes D1 at most once a minute.
  */
-export async function userFromToken(sql: Sql, token: string | null | undefined, now: number, touch?: (userId: string) => unknown): Promise<User | null> {
+export async function userFromToken(sql: Sql, token: string | null | undefined, now: number, touch?: (userId: string) => unknown, read?: SessionAccount): Promise<User | null> {
   if (!token) return null;
   // (The session and its account in one read, Nov 10: each D1 read is a round trip, and every signed-in request starts here.)
-  const s = await sql.first<User & { expires_at: number }>(
-    // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
-    // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
-    await sha256(token),
-  );
+  const s =
+    read !== undefined
+      ? read
+      : await sql.first<User & { expires_at: number }>(
+          // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
+          // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
+          `SELECT ${SESSION_ACCOUNT}, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL`,
+          await sha256(token),
+        );
   if (!s || s.expires_at < now) return null;
   if (touch) touch(s.id);
   else await touchUser(sql, s.id, now);

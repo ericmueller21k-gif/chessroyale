@@ -441,7 +441,7 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
     [`<strong>He takes ${long("the blow")}${short("it")}!</strong>`, `a3 ${long("is ")}taken back`],
     [`<strong>${long("The Storm Wizard")}${short("He")} has fallen</strong>`, `${long("The crowd picks")}${short("Pick")} again`],
     [`${long("3.8 not counted · opening")}${short("3.8 not counted")}`, `<strong>Crowd${long(" plays")}${short(":")} Nf3</strong>${long(" · 34/50")}`],
-    [`<strong>Storm Wizard${long(" plays")}${short(":")} Nbxd7+</strong>`, `${long("35 of 50 called him · ")}no score`],
+    [`<strong>${long("Storm Wizard")}${short("He")} plays Nbxd7+</strong>`, `${long("35 of 50 called him · ")}no score`],
   ];
   for (const [i, line] of lines.entries()) {
     for (const [width, height] of [[430, 932], [390, 844], [360, 640]] as const) {
@@ -457,8 +457,7 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
       const where = `line ${i} at ${width} px: ${JSON.stringify(m)}`;
       expect(Math.max(...m.cut), where).toBeLessThanOrEqual(0);
       expect(m.size, where).toBeGreaterThanOrEqual(11);
-      // (Both parts, but for the last line at 360 px, where the move he plays stays.)
-      expect(m.shown, where).toBe(i === 3 && width === 360 ? 1 : 2);
+      expect(m.shown, `${where}: both parts`).toBe(2);
     }
   }
 });

@@ -27,6 +27,7 @@ import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
 import { dungeonResponse } from "./dungeon.ts";
+import { grantWaiting } from "./santa-match.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
@@ -75,7 +76,7 @@ import {
   startEmailCode,
   touchSession,
   updateProfile,
-  userFromToken,
+  userOfRequest,
   verifyEmailCode,
   codeState,
   CODE_LINES,
@@ -316,7 +317,7 @@ export async function accountOf(request: Request, env: AccountEnv, waitUntil?: W
   if (!env.DB) return null;
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
-  return userFromToken(sql, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
+  return userOfRequest(sql, request, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
 }
 
 /** The request's country as Cloudflare saw it (`request.cf.country`: two capital letters), or null where there's none (not on Cloudflare). */
@@ -507,7 +508,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json(p);
   }
 
-  const current = await userFromToken(sql, token, now, presenceTouch(env, waitUntil));
+  const current = await userOfRequest(sql, request, token, now, presenceTouch(env, waitUntil));
   // (The account a sign-in may join or add a way in to: a signed-in one only. Nothing of a guest's carries to an account (Eric, Dec 14:
   // docs/decisions/2026-12-14-guests-bosses-only.md): a guest session, one made where sign-in wasn't set up or from before Dec 14, signs
   // in as if signed out; signInAs ends it, and its row is left to the idle guests' purge.)
@@ -1374,11 +1375,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
 
   // The Holiday Dungeon's saving (Dec 18; dungeon.ts): GET /api/dungeon/run?dungeon=<id>, POST /api/dungeon/run. Progress only, written
-  // at the device's checkpoints; nothing that pays, ranks or unlocks reads it. A guest where sign-in is set up is refused here too, as the
-  // quests are: the guest gate lets a request through when its own read fails.
+  // at the device's checkpoints. The one prize that asks for a run too is Santa's, and a win of his may be waiting for this save
+  // (santa-run.ts). A guest where sign-in is set up is refused here too, as the quests are: the guest gate lets a request through when its
+  // own read fails.
   if (path === "/api/dungeon/run") {
     if (signInRequired(env) && !isSignedIn(current)) return signUpFirst(GUEST_LINES.account);
-    const dungeon = await dungeonResponse(request, sql, current.id);
+    const dungeon = await dungeonResponse(request, sql, current.id, () => grantWaiting(sql, current.id, Date.now()));
     if (dungeon) return dungeon;
   }
 

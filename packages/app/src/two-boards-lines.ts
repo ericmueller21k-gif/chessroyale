@@ -3,7 +3,7 @@
  * as the screen shows them: "top" and "bottom" stacked, "left" and "right" side by side.
  */
 
-import { championName } from "./champion-on.ts";
+import { championWords, TheChampion } from "./champion-on.ts";
 
 const BOARD_WORD = { stacked: ["top", "bottom"], side: ["left", "right"] } as const;
 
@@ -27,12 +27,16 @@ export const TWO_BOARD_LINES = {
   bothThinking: "Both bosses are thinking…",
   oneThinking: (name: string) => `${name} is thinking…`,
   starting: "The boards are getting ready…",
-  /** The God King's board pick, while the boards he can act on glow (short enough for a 360 px phone's dock beside the clock). */
-  pickMove: "Tap the board he plays on.",
-  pickStrike: "Tap the board he strikes.",
+  /** The champion's board pick, while the boards he or she can act on glow (short enough for a 360 px phone's dock beside the clock). */
+  get pickMove() {
+    return `Tap the board ${championWords().he} plays on.`;
+  },
+  get pickStrike() {
+    return `Tap the board ${championWords().he} strikes.`;
+  },
   /** A board where he plays, or takes your move back. */
-  kingPlays: (san: string) => `The ${championName()} plays ${san}.`,
-  kingSaves: () => `The ${championName()} took your move back.`,
+  kingPlays: (san: string) => `${TheChampion()} plays ${san}.`,
+  kingSaves: () => `${TheChampion()} took your move back.`,
   /** The leave button in the top line, and its second tap. */
   leave: "Leave",
   leaveSure: "Leave? Tap again",

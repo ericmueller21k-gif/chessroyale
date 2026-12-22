@@ -6,6 +6,7 @@
  * The panes are laid on each part as it's painted, before it's turned, mirrored or rippled, so they move with him: a rose window about the
  * middle of the part's cloth, a round pane with rings of panes round it, turned along the cloth's length. An arm painted again for every
  * pose so keeps the same colors at its middle and its ends, whichever way it points (the two ends are alike, as nothing says which is which).
+ * A wide part (a trunk, a robe) keeps its panes upright instead: which way it's longest changes as it breathes, and its panes would jump.
  */
 export const PANES = 5;
 export const LEAD = PANES;
@@ -14,6 +15,10 @@ export const LEAD = PANES;
 const RINGS = [4.6, 10.6, 16.6] as const;
 /** The least cloth the round pane shows on a part with more round it: with less (the Ninja's hood is open there) it's one with its ring. */
 const ROUND_LEAST = 30;
+
+/** What turns with its cloth: how much longer than wide (0 round, 1 a line), and how narrow (its spread across, in pixels squared). */
+const CLEARLY_LONG = 0.6;
+const NARROW = 12.6;
 
 const byLook = new WeakMap<Readonly<Record<string, string>>, ReadonlySet<string> | null>();
 /** The cloth keys a look lays panes on, or null. */
@@ -51,10 +56,11 @@ export function glazed(cells: readonly (readonly (string | null)[])[], name: str
   const out = cells.map((row) => [...row]);
   if (!n) return out;
   const [cx, cy] = [sx / n, sy / n];
-  // The way the cloth runs: along its longest spread, or upright when it's about as wide as it's long.
+  // The way the cloth runs: along its longest spread when it's clearly long, or narrow (a limb); else upright.
   const [vx, vy, cov] = [xx / n - cx * cx, yy / n - cy * cy, xy / n - cx * cy];
   const [mid, off] = [(vx + vy) / 2, Math.hypot((vx - vy) / 2, cov)];
-  const turn = off < mid * 0.2 ? Math.PI / 2 : Math.atan2(2 * cov, vx - vy) / 2;
+  const runs = off > mid * CLEARLY_LONG || (mid - off < NARROW && off > mid * 0.2);
+  const turn = runs ? Math.atan2(2 * cov, vx - vy) / 2 : Math.PI / 2;
   const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
   const first = firstPane(name);
   let round = 0;
