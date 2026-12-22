@@ -28,8 +28,9 @@ says "Preview Reina", without "the". **Check added** to `champions.test.ts`, for
 columns (a window 900 × 700 cuts after 102; the Last Stand, on the board, is left out). No check was removed.
 
 **Run locally, on top of the Storm Wizard:** typecheck; the champion unit tests (81 passed); the champion battle test, the Champions tab and the
-sideways tablet (9 passed). Line fit, 1,448 checks, all fit. Not rerun since her board effects were added: `boss-speech`, `king-save-altered`, `@perf`.
-Her effects on a phone slowed 4x: longest frame 67 ms, the God King's 100 ms.
+sideways tablet (9 passed). Line fit, 1,448 checks, all fit. `boss-speech` and `king-save-altered`: 15
+passed as CI runs them, and 15 with her on. `@perf` on a phone with her on: her effects, the Champions tab and two boards passed. The long boss battle
+failed once by a hair (50 ms, limit under 50), then passed 3 of 3 (16.8 ms), the same as the God King's 3 of 3.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
