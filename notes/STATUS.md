@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 18:09Z by the clock
+- **#1670 MERGED = main 6808c0fac2a7d3a08f8e5a37493dd7bbaba6c74c** (660/0/0 + the watch's MERGE). Main be5283daf's run: 1,713/0/0. 2a88960e's and 6808c0fac's watched, and the deploy.
+- Its helper goes on with claude/champion-lines-steady: third lines for 12 bosses, words that change rows, and four champions' effects cut by the preview's left edge (5 to 9 px).
+
 ## 2026-12-22 18:05Z by the clock
 - **#1670** 8c8c48527388d849786bcd10a0ae225a724d4be3: 660/0/0; waits only for the layout watch.
 - **#1672 = layout fixes 7** a784a0661b46dfade940461722bc410377705694 (session_01JuCWRrKqEy5kHRs2gVhskA): code and sheet read, good; every spec runs; green + the watch → merge.
