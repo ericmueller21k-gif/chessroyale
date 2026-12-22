@@ -853,7 +853,9 @@ function frameIn(a: Anim, t: number): number {
  * The frame of his that shows at `now`: a one-shot animation plays once from `since`, then `then` loops (or its last
  * frame holds if there's no `then`); a loop runs by the clock, so every figure of him on screen is in step. `ch`: the champion drawn.
  */
-export function kingFrameAt(anim: GodKingAnim, now: number, since = 0, then?: GodKingAnim, ch: Character = GOD_KING): { anim: GodKingAnim; frame: number } {
+export function kingFrameAt(anim: GodKingAnim | "cant", now: number, since = 0, then?: GodKingAnim, ch: Character = GOD_KING): { anim: GodKingAnim | "cant"; frame: number } {
+  // (`cant` is another champion's: standing in for him once he's retired, the God King rests.)
+  if (!ch.anims[anim]) anim = then ?? "idle";
   const a = ch.anims[anim]!;
   if (!a.loop) {
     if (now - since < animLength(a) || !then) return { anim, frame: frameIn(a, Math.max(0, now - since)) };

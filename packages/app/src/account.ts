@@ -137,6 +137,8 @@ export interface AccountState {
    * account yet, or one from before the question): the sign-in box asks, and the answer finishes it.
    */
   pending: PendingSignIn | null;
+  /** A sign-in by email went through but the busy servers couldn't read its account yet: it's asked for by itself, and the box says so. */
+  inLine?: boolean;
   /** Why a sign-in that waited for the answer didn't finish (its code ran out, say): shown once on the sign-in options. */
   signInNote: { message: string; email: string } | null;
   /**
@@ -471,7 +473,8 @@ async function runLoad(name?: string): Promise<void> {
     // loaded since. A stale load's success still fills the account in while a Try again is out.)
     if (load < loadedBy) return latestLoad;
     const young = storedYoung || config.age === "under";
-    const age = young ? "under" : (config.age ?? null);
+    // (A sign-in waiting in line has used the answer up: its box keeps the one it was drawn with, so nothing in it changes meanwhile.)
+    const age = young ? "under" : state.inLine ? state.age : (config.age ?? null);
     // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
     const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
     if (!gaveUpOnIt) set({ config, age });
@@ -1181,12 +1184,13 @@ export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
 
 /**
- * An admin's test grant to themselves: crate keys, a boss's tokens, crates, Coin Boost Crates and Crate Bonuses (Nov 26) (once: postOnce).
- * Your locker comes back with it.
+ * An admin's test grant to themselves: crate keys, a boss's tokens, crates, Coin Boost Crates and Crate Bonuses (Nov 26), coins (Dec 22)
+ * (once: postOnce). Your locker comes back with it; your coins are read again.
  */
-export async function grantTestItems(body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number }): Promise<void> {
+export async function grantTestItems(body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }): Promise<void> {
   const locker = await postOnce<Locker>("/api/locker/grant", body);
   if (state.profile) set({ profile: { ...state.profile, locker } });
+  if (body.coins) await refreshProfile();
 }
 
 /**
@@ -1430,9 +1434,13 @@ export async function verifyEmailCode(email: string, code: string, emails?: Emai
     if ((e as { askAge?: boolean }).askAge && !tooYoung()) return set({ pending: { kind: "email", email, code }, ageNote: null });
     // (Busy: signed in, the code used, and only the account wasn't read (server api.ts meOrBusy). It's asked for as at a load, in line.)
     if (!isBusy(e)) throw e;
+    set({ inLine: true });
     await loadAccount();
-    if (!state.profile?.user.signedIn) throw e;
-    set({ age: null, pending: null });
+    // (`failed`: the wait ran out, so a profile still here is the one from before. A signed-in one is another account's, and this browser
+    // is no longer signed in to it: it goes, and the account shows as not loaded, with Try again.)
+    const loaded = !state.failed && !!state.profile?.user.signedIn;
+    set({ inLine: false, age: tooYoung() ? "under" : null, ...(loaded ? { pending: null } : state.profile?.user.signedIn ? { profile: null } : {}) });
+    if (!loaded) throw e;
   }
 }
 

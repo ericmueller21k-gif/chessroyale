@@ -1015,6 +1015,8 @@ export const SHOP_FEEL = {
    * `lineMs` plus `perCharMs` a character (as the keepers' Talk lines), `gapMs` between them.
    */
   clerkEnd: { firstMs: 500, lineMs: 1800, perCharMs: 45, gapMs: 400 },
+  /** The clerk's word as he sends you up (Dec 21): you start for the elevator this long after it, so it can be read. */
+  clerkUpMs: 1000,
   /**
    * Rolling Dough's people (Nov 11, shops/zebra-scene.ts). A line stays up `lineMs` plus `perCharMs` a character (the longest, 58
    * characters, about 4.4 s). The guards say one now and then (`guardMs`, at random), sooner while you're beside them or by the back

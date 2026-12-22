@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
-import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelLevel, duelLockSettings, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSlowTotal, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove, type DuelSettings } from "../src/index.ts";
+import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelKeep, duelLevel, duelLockSettings, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSlowTotal, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove, type DuelSettings } from "../src/index.ts";
 
 /**
  * Ranked 1 v 1's fair play (Eric, Dec 1; FAIRPLAY.duel; docs/decisions/2026-12-01-duel-detection.md and -v2.md): each game's checked moves
@@ -714,6 +714,70 @@ describe("the slow total (Fable's 1.1, Dec 2): the run over the games going on p
     expect(v.level).toBe(duelLevel(two, 1500, NOW, off).level);
   });
 
+  describe("a cleared game, read from what was kept of it (duelKeep)", () => {
+    /** The game with its moves cleared. */
+    const cleared = (g: DuelGameInput): DuelGameInput => ({ id: g.id!, at: g.at, moves: [], source: "devices", score: null, rating: null, opp: null, kept: JSON.parse(JSON.stringify(duelKeep(g))) });
+    /** The same games, all but the newest ten cleared. */
+    const older = (games: DuelGameInput[]) => games.map((g, i) => (i < games.length - d.windowGames ? cleared(g) : g));
+    const same = (games: DuelGameInput[], rating = 1500) => {
+      const whole = duelLevel(games, rating, NOW);
+      const kept = duelLevel(older(games), rating, NOW);
+      expect(kept.level).toBe(whole.level);
+      expect(kept.signals.evidence).toBeCloseTo(whole.signals.evidence, 1);
+      expect(kept.signals.reviewEvidence).toBeCloseTo(whole.signals.reviewEvidence, 1);
+      expect(kept.signals.slow?.games).toBe(whole.signals.slow?.games);
+      // (The reason says how many were read from their summaries.)
+      if (kept.signals.slow) {
+        const n = games.length - d.windowGames;
+        expect(kept.signals.slow).toMatchObject({ older: n, summaries: n });
+        expect(kept.reasons.join(" ")).toContain(`(${n} past the newest ${d.windowGames}, ${n} of them cleared and read from their summaries) the moves read`);
+        expect(whole.signals.slow!.summaries).toBe(0);
+        expect(whole.reasons.join(" ")).not.toMatch(/summaries/);
+      }
+      return whole;
+    };
+
+    it("the slow total reads the same from it as from the whole games", () => {
+      expect(same(career(d.slow.games, part)).level).toBe("review");
+      expect(same(career(d.slow.games, (k) => humanGame(k))).level).toBe("none");
+      // (A game the deep check read is kept on its numbers, as the run reads it.)
+      const deep = career(d.slow.games, (k) => ({ ...humanGame(k), deep: part(k).moves }));
+      expect(same(deep).level).toBe("review");
+    });
+
+    it("an anchored game keeps both reads: a watch's at its level, a review's at the top of their rating", () => {
+      const anchored = (k: number) => {
+        const g = part(k);
+        return { ...g, rating: 1800, rd: 60, level: 1600, top: 1920, moves: g.moves.map((m, i) => ({ ...m, humanTop: i % 2 ? m.human! : ([0.5, 0.3] as const) })) };
+      };
+      const games = career(d.slow.games, anchored);
+      const k = duelKeep(games[0]!);
+      expect(k.r).toBeDefined();
+      expect(k.r).not.toEqual(k.a);
+      const v = same(games, 1800);
+      expect(v.signals.evidence).not.toBe(v.signals.reviewEvidence);
+      expect(duelKeep(part(0)).r).toBeUndefined();
+    });
+
+    it("holds one weight for each counted, priced move within Maia's range, largest first, and nothing else", () => {
+      const g = mixGame(0, 3);
+      const k = duelKeep({ ...g, moves: [...g.moves, move(60, 0, { legal: 1, ...plain }), move(62, 0)] });
+      expect(Object.keys(k)).toEqual(["a"]);
+      expect(k.a.flat()).toHaveLength(g.moves.length);
+      expect(k.a[1]).toHaveLength(3);
+      for (const list of k.a) expect(list).toEqual([...list].sort((a, b) => b - a));
+      expect(duelKeep({ ...g, above: true }).a).toEqual([[], []]);
+    });
+
+    it("is never one of the window's games, and is read for `slow.days` only", () => {
+      const games = career(d.slow.games, (k) => engineGame(k));
+      const v = duelLevel(games.map(cleared), 1500, NOW);
+      expect(v.signals.games).toBe(0);
+      expect(v.level).toBe("none");
+      const old = career(d.slow.games - d.windowGames, (k) => engineGame(k)).map((g) => cleared({ ...g, at: g.at - (d.slow.days + 1) * 24 * HOUR }));
+      expect(duelLevel([...old, ...career(d.windowGames, (k) => humanGame(k))], 1500, NOW).level).toBe("none");
+    });
+  });
 });
 
 describe("the deep check's order", () => {

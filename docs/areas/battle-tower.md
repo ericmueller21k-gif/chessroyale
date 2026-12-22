@@ -176,7 +176,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   "we need all that space for the boss for the bar at the top ... put it to the right above the moves black container"): the first row
   of that column's tools (`BossTools`, `.tw-col-title`: a fixed 20 px row, centered over the Moves box, level with the bar's top), the
   tools in the 28 px row under it, then the Moves box, so the bar sits right above the board; the 28 px the line took went to a taller bar,
-  not the board (Eric, Nov 21, below: "Shouldn't we be making the boss thing bigger?"); on a phone it's the top stage's line. The beaten bosses are on
+  not the board (Eric, Nov 21, below: "Shouldn't we be making the boss thing bigger?"); on a phone it's the top stage's line, centered over the board,
+  or further left where a party's "P1/2" leaves less room, so it ends before the hearts (Dec 22). The beaten bosses are on
   the tower's card only. The clerk's line asks "How high can you climb?" instead of naming the floors.
 - **On screen** (nothing hidden, nothing shifts): two pixel hearts on a 9 x 8 grid (Nov 21, Eric: "drawn hearts ... like video game
   pixelated"; `components/TowerHearts.tsx`, colors in `tower.css` `.tw-px-*`), a spent one hollow, always: on a computer in the column's title
@@ -726,6 +727,11 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   tagged OFF ("Balloons: off on this floor"); Puddles' seed meter's label says no pieces grow. Checks: `several-bosses.test.ts` ("one
   primary for the powers that add pieces") and `e2e/battle-tower-shared.spec.ts` ("a shared floor of Puddles and Babur").
   [2026-11-20-tower-primary-boss.md](../decisions/2026-11-20-tower-primary-boss.md).
+
+- **The bosses' banter (Dec 21, [2026-12-21-boss-banter.md](../decisions/2026-12-21-boss-banter.md)):** on a floor of several one boss says a line to another, who answers
+  (`characters/tower-banter.ts`; when and which: app `tower-banter.ts`, run by TowerBar; pace: core `TOWER_BANTER_PACE`). Only on your turn, nobody talking, clock to
+  spare; a power beginning takes it off (`castOn`). Beside the board words are over every figure (`.tw-side-fig` is never a layer of its own) and lifted clear of the other bosses' heads (`liftOver`, speech-place.ts). The clerk's lines
+  (`CLERK_LINES`) are Town.tsx's: Start, down from a floor, your first visit. Checks: `tower-banter-pace.test.ts`, `e2e/battle-tower-shared.spec.ts`.
 
 ### For PR 10 (the app)
 

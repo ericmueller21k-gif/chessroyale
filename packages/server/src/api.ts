@@ -76,7 +76,7 @@ import {
   startEmailCode,
   touchSession,
   updateProfile,
-  userFromToken,
+  userOfRequest,
   verifyEmailCode,
   codeState,
   CODE_LINES,
@@ -317,7 +317,7 @@ export async function accountOf(request: Request, env: AccountEnv, waitUntil?: W
   if (!env.DB) return null;
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
-  return userFromToken(sql, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
+  return userOfRequest(sql, request, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
 }
 
 /**
@@ -523,7 +523,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json(p);
   }
 
-  const current = await userFromToken(sql, token, now, presenceTouch(env, waitUntil));
+  const current = await userOfRequest(sql, request, token, now, presenceTouch(env, waitUntil));
   // (The account a sign-in may join or add a way in to: a signed-in one only. Nothing of a guest's carries to an account (Eric, Dec 14:
   // docs/decisions/2026-12-14-guests-bosses-only.md): a guest session, one made where sign-in wasn't set up or from before Dec 14, signs
   // in as if signed out; signInAs ends it, and its row is left to the idle guests' purge.)
@@ -1201,12 +1201,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await equipLocker(sql, current.id, b.slot, b.item ?? null, admin);
     return r.ok ? json(r.locker) : json({ message: r.message }, 400);
   }
-  // POST /api/locker/grant {keys?, boss?, tokens?, crate?, crates?, boost?, crateBonus?, request}: an admin's test grant to their own account
-  // (crate keys, up to BOSS_TOKENS.keysGrantMax (100) at once; a boss's tokens; crates; since Nov 26 Coin Boost Crates and Crate Bonuses;
+  // POST /api/locker/grant {keys?, boss?, tokens?, crate?, crates?, boost?, crateBonus?, coins?, request}: an admin's test grant to their own account
+  // (crate keys, up to BOSS_TOKENS.keysGrantMax (100) at once; a boss's tokens; crates; since Nov 26 Coin Boost Crates and Crate Bonuses; since Dec 22 coins;
   // once per request id); for anyone else it isn't there. Answers the locker.
   if (path === "/api/locker/grant" && request.method === "POST") {
     if (!admin) return json({ message: "Not found" }, 404);
-    const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; request?: unknown };
+    const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown };
     const r = await grantTestItems(sql, current.id, b && typeof b === "object" ? b : {}, now);
     return r.ok ? json(await lockerState(sql, current.id, admin)) : json({ message: r.message }, 400);
   }

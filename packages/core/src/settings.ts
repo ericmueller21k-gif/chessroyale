@@ -1559,9 +1559,10 @@ export function santaMatchSettings(): Partial<Settings> {
  * his turns and yours and never stops; when it runs out, wherever, you lose (his blizzard freezes and shatters your pieces). The device's
  * fight against him keeps the same clock. `testClockMin`: the shortest clock a test switch may ask for (`?snowclock=`, seconds).
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
- * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
+ * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
+ * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
@@ -3992,6 +3993,31 @@ export const POWER_TIPS = {
 } as const;
 
 /**
+ * The bosses' banter on a Battle Tower floor of several (packages/app/src/tower-banter.ts; Eric, Nov 21: "they talk amongst each other a
+ * bit"): one says a line to another, who answers. Only on your own turn, with nobody else talking and time to spare. The first exchange
+ * comes as the floor's play starts, then one every `everyMoves` of your moves, give or take `jitterMoves`, at most `perFloor` a floor.
+ */
+export const TOWER_BANTER_PACE = {
+  everyMoves: 9,
+  jitterMoves: 3,
+  perFloor: 4,
+  /** Your turn has been on this long before one starts (ms). */
+  settleMs: 1500,
+  /** The answer comes this long after the first line is gone (ms), and is dropped if it hasn't had a quiet moment within `answerWithinMs`. */
+  beatMs: 600,
+  answerWithinMs: 15_000,
+  /** An exchange starts only if it ends with at least this much of your turn's clock left (ms); the clock ticks from 10 s. */
+  clockLeftMs: 10_000,
+  /**
+   * The words a box holds on the narrowest phone (360 px, a floor of three): `rows` rows of `chars` characters. A longer line is said in
+   * two boxes on a phone, a sentence or more in each (bossVoice.sayPaced).
+   */
+  page: { rows: 3, chars: 15 },
+  /** Its typing and reading time (paced-line.ts LinePace): `sentencePauseMs` is how long the first box stays once typed. */
+  pace: { typeMs: 28, sentencePauseMs: 1500, readMs: 2700, perCharMs: 35, maxReadMs: 5000, fadeMs: 260 },
+} as const;
+
+/**
  * The God King's chatter (packages/app/src/godKing.ts). Eric, Oct 9, 2026: he talked too much. Critical moments always
  * speak (a new danger to your queen or king, a mate threat, a queen taken either way, his own strikes and moves, his
  * Last Stand, a boss's power); everything else is paced by these numbers.
@@ -5019,6 +5045,8 @@ export const RANKED_1V1 = {
   // counted game does; docs/decisions/2026-11-25-play-coins.md.)
   /** Each ranked game's moves are kept this long (a reported player's games are checked from them), then deleted. */
   gamesKeepDays: 30,
+  /** Clearing them (every 15 minutes): this many checked games at a time, each leaving the slow total its summary, at most `rounds` times a run. */
+  gamesClear: { atOnce: 200, rounds: 10 },
   /**
    * The bot (unranked; on the player's device): Maia at the player's hidden rating (the bosses' human-like engine, its
    * own draw), Stockfish at that strength while Maia loads or above `maiaMax`. It thinks within `thinkMs` (never more
@@ -6803,7 +6831,7 @@ export const BOSS_CRATE_PRICE = {
  * `grantMax`: the most an admin's test grant gives at once of one boss's tokens; `keysGrantMax` of crate keys (Eric, Nov 9: an admin
  * grants themselves up to 100 keys at once, now that crates take one: docs/decisions/2026-11-09-xp-phase2-keys.md); `cratesGrantMax` of one
  * crate, a series crate or a boss crate (Eric, Nov 25: "how do I get more crates? ... I'm literally out of crates and I don't see a way to
- * generate more").
+ * generate more"); `coinsGrantMax` of coins (Eric, Dec 21: "I just need to refill my ... coins. ... put 100,000 coins in my account").
  */
 export const BOSS_TOKENS = {
   moves: 10,
@@ -6815,6 +6843,7 @@ export const BOSS_TOKENS = {
   grantMax: 10,
   keysGrantMax: 100,
   cratesGrantMax: 10,
+  coinsGrantMax: 100_000,
 } as const;
 
 /**
@@ -7452,6 +7481,15 @@ export const FAIRPLAY = {
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
+    /** Players one scheduled run reads at most (each one's level is worked out again after it, up to about 25 of D1's 1,000 queries a run). */
+    perRunPlayers: 8,
+    /**
+     * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
+     * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.
+     */
+    lookShare: 1 / 3,
+    /** A match whose position got no answer this many times, while the engine server answered a known one, waits behind every other match (never counted as checked). */
+    failTries: 3,
     /** Off-peak hours (UTC, from-to): watch cases are checked only then; reviews any time. */
     offPeakUtc: [3, 10] as readonly [number, number],
     /** The judges' best moves kept with each pick as evidence (FairMove.top): this many. (The re-check searches every legal move.) */

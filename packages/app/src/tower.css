@@ -584,30 +584,28 @@
   color: var(--fd-dim);
 }
 
-/* ---- The run's strip (Eric, Nov 20): "Battle Tower · Floor 4" and the hearts, one centered line in place of "BOSS · move 1" ---- */
+/* ---- The run's strip (Eric, Nov 20): "Battle Tower · Floor 4" and the hearts, one centered line in place of "BOSS · move 1" ----
+   (A phone's top stage takes the room the strip needs. The title is centered over the board, the gear's 44 px at its right left out of the
+   middle (the first column), as long as it ends 6 px or more before the hearts, which stand at the stage's right end, 34 px at most (the
+   last column): in a party the place beside them ("P1/2") takes the room, so on a narrow phone the title moves left instead of under
+   them (Dec 22; the first column gives way before the title's words do).) ---- */
 .tw-strip {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 44px) minmax(0, 1fr) max-content minmax(40px, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 6px;
   width: 100%;
   min-width: 0;
 }
-/* (A phone's top stage takes the room the strip needs, and leaves the gear's 44 px at its right out of the middle, so the strip centers
-   over the board.) */
 .hud-stage:has(> .tw-strip) {
   flex: 1;
   min-width: 0;
-  padding-left: 44px;
 }
-/* The title's words are cut first, with "…", the hearts never. */
 .tw-strip-top {
+  grid-column: 3;
   min-width: 0;
   font-weight: 800;
   font-size: 17px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .tw-strip-top span {
   font-weight: 600;
@@ -723,6 +721,15 @@
 .tw-say-left .bc-bar-bubble {
   left: auto;
   right: 0;
+}
+/* (A split bar's boxes are narrower than a lone bar's, so a long line lost its end to the two-row clamp: it takes three smaller rows in the
+   same height, 3 x 8.4 px for 2 x 12.6; speech.tsx bubbleFit; Dec 21.) */
+.tw-bar .bc-bar-bubble.wide3 {
+  font-size: 8px;
+  line-height: 1.05;
+}
+.tw-bar .bc-bar-bubble.wide3 .speech-clip {
+  -webkit-line-clamp: 3;
 }
 /* (Its tail turned to point right, at a window on its right: the square's top and right edges.) */
 .tw-say-left .bc-bar-bubble::after {
@@ -988,8 +995,9 @@
 }
 /* ---- The turntable (Eric, Dec 8): a floor of several beside the board, the bosses on an unseen ring (no disc, no shadow: "They just
    should be standing on nothing"), the boss to move front and center
-   (TowerBar.tsx TowerSide). Each slot is his feet's point, moved by `translate` as the disc turns; his body stands on it, scaled by depth
-   from his feet and a little darker behind; his words hang off the slot, never scaled. ---- */
+   (TowerBar.tsx TowerSide). Each slot is his feet's point, moved as the disc turns; his body stands on it, scaled by depth from his feet
+   and a little darker behind; his words hang off the slot, never scaled, over every boss's body: the slot itself is never a layer (no
+   z-index, transform, opacity or filter on it), so the bodies and the words share the side's one order (Dec 22). ---- */
 .tw-side-fig {
   position: absolute;
   width: 0;
@@ -1000,12 +1008,13 @@
   left: 0;
   bottom: 0;
   display: block;
+  z-index: var(--tt-z, 1);
   translate: -50% 0;
   scale: var(--tt-scale, 1);
   transform-origin: 50% 100%;
   filter: brightness(var(--tt-light, 1));
 }
-.tw-tt-fade .tw-side-fig {
+.tw-tt-fade .tw-side-body {
   animation: tw-tt-fade 240ms ease-out;
 }
 @keyframes tw-tt-fade {
@@ -1050,7 +1059,8 @@
   position: absolute;
   bottom: 200px;
   left: -60px;
-  z-index: 20;
+  /* (Over every body: `--tt-z` is 22 at most.) */
+  z-index: 30;
   width: max-content;
   max-width: 220px;
 }
@@ -1754,9 +1764,9 @@
 /* ---- The item you carry into a floor (Dec 5, the seal's shop, step 2; TowerItem.tsx): its piece and name, greyed with when it lands until
    it has, then lit. A phone: a second line under the strip's title (the top line's height holds both). A computer: the tools' row of the
    column beside the board, left of the tools (its first column was empty). One size whatever it says; nothing comes or goes in a floor. ---- */
-.tw-strip.tw-strip-item {
-  flex-direction: column;
-  gap: 0;
+.tw-strip.tw-strip-item > .ti-chip {
+  grid-column: 2 / -1;
+  justify-self: center;
 }
 .tw-strip.tw-strip-item .tw-strip-top {
   max-width: 100%;

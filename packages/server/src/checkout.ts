@@ -1,5 +1,5 @@
 import { BUY_LINES, PAYMENTS, checkoutLine, packOf } from "@chessroyale/core";
-import type { Sql, User } from "./accounts.ts";
+import { sessionEnded, type Sql, type User } from "./accounts.ts";
 import { readCapped } from "./body.ts";
 import { requestId } from "./ledger.ts";
 import {
@@ -273,6 +273,7 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
       const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), created);
       if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
       if (done.ok && "closed" in done && done.closed) {
+        sessionEnded();
         const who = await sql.first<{ user_id: string }>("SELECT user_id FROM purchases WHERE payment_intent = ?", pi);
         if (who) {
           await deps.forget?.(who.user_id);

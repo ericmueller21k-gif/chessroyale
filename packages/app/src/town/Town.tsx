@@ -78,7 +78,7 @@ import { Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
@@ -110,7 +110,7 @@ import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, t
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
 import type { ClerkSay } from "./shops/tower-scene.ts";
-import { clerkClimbLines, type ClimbEnd } from "../characters/tower-clerk-climb.ts";
+import { clerkClimbLines, clerkFirstVisit, clerkLine, type ClimbEnd } from "../characters/tower-clerk-climb.ts";
 import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, whileShown } from "./shops/tower-floor.ts";
 import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
@@ -446,6 +446,8 @@ export function TownScreen({
   const floorS = useRef<FloorScript | null>(null);
   /** The clerk's lines as a climb ends (Dec 20): set as you come back from its last floor, said once the lobby shows (`shopReady`). */
   const clerkS = useRef<ClerkSay | null>(null);
+  /** The floor you're back from, for his line as you come down to the lobby (Dec 21): cleared or lost; null: none, or said. */
+  const floorEnd = useRef<"backWon" | "backLost" | null>(null);
   /** Your best floor (solo) as last read: the lobby's board. */
   const towerBest = useRef<number | null>(null);
   /** A floor's start answered with a question (its bosses resting, under way elsewhere, a run that can't be played). */
@@ -816,8 +818,14 @@ export function TownScreen({
     if (!(await askForfeitFirst(account().profile?.user.id))) return;
     towerKind.current = kind;
     shopCtl.current?.close?.();
-    const steps = shopCtl.current?.walkTo?.({ c: 4, r: 1 }) ?? -1;
-    towerTimers.current.push(window.setTimeout(() => void goThrough("top"), Math.max(0, steps) * TOWN_FEEL.youStepMs + 150));
+    // (The clerk wishes you luck first, his line's first wait skipped, then you walk: the elevator's own Go up never stands waiting; Dec 21.)
+    clerkS.current = { lines: [clerkLine("goingUp")], t0: performance.now() - SHOP_FEEL.clerkEnd.firstMs };
+    const n = insideNow.current?.n;
+    const later = (ms: number, fn: () => void) => towerTimers.current.push(window.setTimeout(() => insideNow.current?.n === n && fn(), ms));
+    later(SHOP_FEEL.clerkUpMs, () => {
+      const steps = shopCtl.current?.walkTo?.({ c: 4, r: 1 }) ?? -1;
+      later(Math.max(0, steps) * TOWN_FEEL.youStepMs + 150, () => void goThrough("top"));
+    });
   };
   /**
    * The floor room has shown: a floor to fight, its walk-in (you to your mark, its bosses out of the elevator one after another, the
@@ -922,6 +930,8 @@ export function TownScreen({
     const ended = !back.lobby && back.mode === "out";
     const lobby = back.lobby || ended;
     clerkS.current = ended && back.climb ? { lines: clerkClimbLines(back.climb), t0: null } : null;
+    // (The climb goes on: he asks how it went if you come down to him before the next floor.)
+    floorEnd.current = lobby ? null : ("play" in b ? back.cleared : "party" in b && b.party.won) ? "backWon" : "backLost";
     const line = lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`;
     roomBar.current?.say("room", line);
     // (The room loading from now, as the server's asked: `enterRoom` takes the same load up.)
@@ -964,7 +974,7 @@ export function TownScreen({
     const lobby = !!end.error || (end.outcome === "left" && !!end.free);
     // (The climb over: what the clerk says of it. A new best against the solo best the floor began with; a squad climb's never.)
     const climb: ClimbEnd | undefined = end.status === "open" ? undefined : { floor: play.floor, newBest: !end.squad && end.best > play.best, top: end.status === "top" };
-    return { lobby, error: end.error ?? null, floor: play.floor, mode: end.status === "open" ? "won" : "out", lives: end.lives, ...(climb ? { climb } : {}) };
+    return { lobby, error: end.error ?? null, floor: play.floor, mode: end.status === "open" ? "won" : "out", lives: end.lives, cleared: end.outcome === "won", ...(climb ? { climb } : {}) };
   };
   /**
    * A party floor's match over (its room writes every copy: Nov 20): your copy read until it's written (a few seconds at most), then the
@@ -1047,8 +1057,15 @@ export function TownScreen({
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
     // (Back from a climb's last floor, in front of the clerk: he starts on his lines as the lobby shows, Dec 20.)
-    const clerk = clerkS.current;
-    if (clerk && clerk.t0 === null && at?.room.def.home === "tower" && !at.room.def.part) clerk.t0 = performance.now();
+    // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that.)
+    if (at?.room.def.home === "tower" && !at.room.def.part) {
+      const first = clerkFirstVisit();
+      const moment = floorEnd.current ?? (first ? "firstVisit" : null);
+      floorEnd.current = null;
+      if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };
+      // (In by the door, the room's name is over him first: he speaks once it's gone.)
+      if (clerkS.current) clerkS.current.t0 = performance.now() + (byDoor.current ? AREA_BANNER.inMs + AREA_BANNER.holdMs + AREA_BANNER.outMs : 0);
+    } else if (at?.room.def.home !== "tower") floorEnd.current = null;
     if (byDoor.current && at) {
       byDoor.current = false;
       roomMusic(roomMusicFor(at.room.def));
@@ -4483,7 +4500,7 @@ type Way =
   | { by: "challenge" }
   | { by: "straight"; line: string; arrived?: RoomPart; at?: { c: number; r: number }; floor?: number; atKeeper?: boolean };
 /** Where a floor's result takes you back (Town.tsx `towerBack`): the lobby or the floor room, and the climb as it ended (Dec 20: the clerk's lines). */
-type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; climb?: ClimbEnd };
+type TowerBackTo = { lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number; /** A solo floor won. */ cleared?: boolean; climb?: ClimbEnd };
 /** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */
 const canStartIn = (home: string): boolean => HOMES.some((h) => h.id === home) && isReturnPoint(home);
 /** Where this account's last town spot is kept on this device (a guest's own id too). */

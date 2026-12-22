@@ -29,7 +29,9 @@
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only. DUEL_NODEEP=1 leaves the deep check out
  * (the devices' numbers only: the floor). DUEL_NOTOP=1 leaves an anchored game unpriced at the top of their rating, so a review never
  * reads it (before Fable's point 5, Dec 2: the paired "before"). DUEL_SLOW='{"games":10}' sets the slow total's settings (that one:
- * none, the paired "before" of Fable's 1.1). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
+ * none, the paired "before" of Fable's 1.1). DUEL_EVERY=3 plays each player's games that many days apart: a game past
+ * RANKED_1V1.gamesKeepDays is cleared and read from the summary kept of it (core duelKeep).
+ * DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
  * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEEDS sets the draws, pooled (1201,1202: the #1127 review's
  * S3, two draws of the people for every number; DUEL_SEED one). On GitHub's runners (Eric, Dec 2: long runs never on one box): SHARD=i/N
  * plays every N-th career (each seeded by its draw, pool and place) and writes its scorings to DUEL_SHARD_OUT; DUEL_MERGE=<dir> joins the
@@ -39,7 +41,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate, mulberry32 } from "@chessroyale/core";
-import { duelAboveBar, duelAnchor, duelDeepGroup, duelFastGame, duelRatios, duelGameLevel, duelHonest, duelHumanClasses, duelLevel, duelMixture, duelMoveEvidence, duelMoveRatio, duelOutcome, duelReviewTop, duelScoredClasses, duelSkip, duelStrengths, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
+import { duelAboveBar, duelAnchor, duelDeepGroup, duelFastGame, duelRatios, duelGameLevel, duelHonest, duelHumanClasses, duelKeep, duelLevel, duelMixture, duelMoveEvidence, duelMoveRatio, duelOutcome, duelReviewTop, duelScoredClasses, duelSkip, duelStrengths, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
 import { MAIA_FILE, type MaiaEntry } from "./fairplay-maia.ts";
@@ -481,6 +483,9 @@ function humanMistake(p: Pos, level: number): number {
 // ---------------- Careers ----------------
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** The time between two games: an hour, or DUEL_EVERY days. */
+const STEP = process.env.DUEL_EVERY ? Number(process.env.DUEL_EVERY) * DAY : HOUR;
 const KEEP_PLAYED = !!process.env.DUEL_COMPOSITE;
 const eloP = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
 
@@ -560,7 +565,7 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
     const draw = 0.1 * (1 - Math.abs(2 * e - 1));
     const r = rng();
     const score = r < e - draw / 2 ? 1 : r < e + draw / 2 ? 0.5 : 0;
-    played.push({ moves: pl, input: { id: `g${n}`, at: n * HOUR, score, rating: me.rating, opp, rd: me.rd, level, above, anchor: then?.r ?? null } });
+    played.push({ moves: pl, input: { id: `g${n}`, at: n * STEP, score, rating: me.rating, opp, rd: me.rd, level, above, anchor: then?.r ?? null } });
     me = glickoUpdate(me, { rating: opp, rd: 80 }, score);
     ratings.push(me.rating);
   }
@@ -583,6 +588,9 @@ interface Scored extends Career {
 }
 
 const NO_DEEP = !!process.env.DUEL_NODEEP;
+/** A game as the database holds it at `now`: whole, or past gamesKeepDays the summary the slow total keeps. */
+const asKept = (g: DuelGameInput, now: number, d: DuelSettings): DuelGameInput =>
+  g.at < now - RANKED_1V1.gamesKeepDays * DAY ? { id: g.id!, at: g.at, moves: [], source: "devices", score: null, rating: null, opp: null, kept: duelKeep(g, d) } : g;
 
 /**
  * Each career's level after each game with a settings set (the highest reached so far). The deep check: once a player is at watch, every
@@ -610,7 +618,8 @@ function levels(c: Career, d: DuelSettings, deepOn = !NO_DEEP): Scored {
     }
     // (The window's games, and the slow total's older ones: Fable's 1.1.)
     const from = Math.max(0, n + 1 - Math.max(d.windowGames, d.slow.games));
-    const v = duelLevel(games.slice(from, n + 1).map((_, j) => withDeep(from + j)), c.ratings[n]!, n * HOUR + 1, d);
+    const now = n * STEP + 1;
+    const v = duelLevel(games.slice(from, n + 1).map((_, j) => asKept(withDeep(from + j), now, d)), c.ratings[n]!, now, d);
     if (v.level === "review") {
       flagAt = n;
       const run = v.signals.aboveRun;
@@ -622,7 +631,7 @@ function levels(c: Career, d: DuelSettings, deepOn = !NO_DEEP): Scored {
     for (const id of v.deepFirst) asked.add(Number(id.slice(1)));
   }
   for (let i = 0; i < games.length; i++) if (read(i) && (flagAt < 0 || i <= flagAt)) checkedN++;
-  const ten = duelLevel(games.slice(0, 10), c.ratings[Math.min(9, c.ratings.length - 1)]!, 9 * HOUR + 1, d);
+  const ten = duelLevel(games.slice(0, 10), c.ratings[Math.min(9, c.ratings.length - 1)]!, 9 * STEP + 1, d);
   return { ...c, levels: out, flagAt, how, checked: checkedN, missZ: ten.signals.mistakes.z };
 }
 
@@ -735,7 +744,7 @@ if (process.env.DUEL_DIAG) {
     const subs = all.filter((c) => c.kind === k);
     const ev = subs.flatMap((s) => gamesOf(s).map((g) => duelFastGame(g, dd).evidence)).sort((a, b) => a - b);
     const g1 = subs.map((s) => duelFastGame(gameOf(s.played[0]!), dd).evidence).sort((a, b) => a - b);
-    const run5 = subs.map((s) => duelLevel(gamesOf(s).slice(0, 5), s.ratings[4]!, 4 * HOUR + 1, dd).signals.reviewEvidence).sort((a, b) => a - b);
+    const run5 = subs.map((s) => duelLevel(gamesOf(s).slice(0, 5), s.ratings[4]!, 4 * STEP + 1, dd).signals.reviewEvidence).sort((a, b) => a - b);
     const inf = information(subs.slice(0, 50), dd);
     console.log(`${k.name.slice(0, 44).padEnd(44)} game ev med ${q(ev, 0.5).toFixed(1)} p99 ${q(ev, 0.99).toFixed(1)} p99.9 ${q(ev, 0.999).toFixed(1)} max ${ev.at(-1)!.toFixed(1)} | g1 p10 ${q(g1, 0.1).toFixed(1)} med ${q(g1, 0.5).toFixed(1)} | 5 games med ${q(run5, 0.5).toFixed(1)} p99 ${q(run5, 0.99).toFixed(1)} max ${run5.at(-1)!.toFixed(1)} | v1 ${inf.v1.toFixed(2)} v2 ${inf.v2.toFixed(2)}`);
   }
