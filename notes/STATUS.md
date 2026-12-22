@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:10Z by the clock
+  (Entries with '## 2026-12-22 12:16Z by the clock
+- **#1655 (pawn), memory:** the helper corrected its figure (it had left out the GPU's copy). Street with the cart: phone 164 MB on main, 225 with it (+61); Eric's window 161, 284 (+123); no ride +1 to 2; tower on a phone 76, 137. Call: keep it fully sharp. Nov 27's reloads came with about 690 MB, and a battle holds none of the ride. Fallback if his phone reloads: cap at 300 px on phones (about +28 MB, softer at the closest zoom). It pushes once with main 8cca9d02. **Tell Eric +61 MB with the OK question, and ask him to try it on his phone once live.**
+- **To look at (own small job):** the @perf test "memory across two floors" fails on main 552d5868 locally (battle 1: 41.5 MB, battle 2: 53, limit 40, Chromium 159). Not the pawn's. CI's perf job is skipped on pushes.
+
+## 2026-12-22 12:10Z by the clock
 - Two boards live 12:04Z. **#1661 merged (Babur's flight) = main 8cca9d02053302d88d71f40fe98c0f9e0bb327fa** (77/0/0, targeted); full run watched. The pawn's helper merges it and pushes once; Babur's helper pushes Puddles' fix to its same branch for a new PR.
 
 ## 2026-12-22 12:05Z by the clock
