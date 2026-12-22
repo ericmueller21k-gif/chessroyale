@@ -105,7 +105,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
   (Entries with '## 2026-12-22 09:58Z by the clock
 - **#1656 merged (Baboon + Bunny) = main 750be6648970e8a45324837194571af60b00762a** (1,662/0/0 on the PR); full run and deploy watched. Its helper archived.
-- **#1655 (pawn)**: 1,652 passed, 1 failed: pawn-size.spec.ts:43 "every pixel ratio" out of time on CI (software drawing at 2000 x 1000, ratio 3). Its helper measures frame time against main first, then splits the test. Watch checks c35a21ec0.
+- **#1655 (pawn)**: 1,652 passed, 1 failed: pawn-size.spec.ts:43 "every pixel ratio" out of time on CI (software drawing at 2000 x 1000, ratio 3). Its helper measures frame time against main first, then splits the test. Layout watch: MERGE at c35a21ec0 (stands if only tests change).
 - **#1605 (shop)**: reviewer MERGE to 80f4804ee; needs dvh fix + main merged (god-king.md) -> new sha, run, watch.
 - **Two boards**: merges main (speech.tsx) + the small text fix. **God Queen**: merging main.
 
