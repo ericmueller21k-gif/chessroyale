@@ -1,7 +1,8 @@
 /**
- * The Ninja's effects on the board (champion-fx.tsx). Play move: three throwing stars, one after another, spin to the square and stick
+ * The Ninja's effects on the board (champion-fx.tsx). Play move: three throwing stars leave his open hand one after another, spin to the square and stick
  * round the piece. Strike: three cuts, each a dash of his from the dock and a blade's crescent across the boss's king, the last the widest.
- * Steel, sparks and shadow are his own colors; the stars' trails and bosses and the cuts' edges are his headband's, so a chroma colors them.
+ * Steel, sparks and shadow are his own colors; the stars' trails and bosses and the cuts' edges are his headband's,
+ * so a chroma colors them.
  */
 import type { ChampionFx, Xy } from "./champion-fx.tsx";
 
@@ -13,6 +14,8 @@ const across = (a: Xy, b: Xy): Xy => {
   return { x: -(b.y - a.y) / len, y: (b.x - a.x) / len };
 };
 const off = (p: Xy, n: Xy, d: number): Xy => ({ x: p.x + n.x * d, y: p.y + n.y * d });
+/** The color of trail or edge `i`: his headband's, or in Stained Glass a pane's of his cloth (stained-glass.ts), a different one for each. */
+const tint = (colors: Readonly<Record<string, string>>, i: number) => (`b${i}` in colors ? colors[`b${i}`] : colors.r);
 const poly = (...ps: Xy[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
 
 /** A star of radius 100: four swept points, and the lit half of each. */
@@ -55,7 +58,7 @@ export const NINJA_FX: ChampionFx = {
       const tail = where(Math.max(0, p - 0.38));
       return (
         <g key={i} opacity={fade}>
-          {flying && <polygon points={poly(tail, off(c, n, 6 * u), off(c, n, -6 * u))} fill={colors.r} opacity={0.6} />}
+          {flying && <polygon points={poly(tail, off(c, n, 6 * u), off(c, n, -6 * u))} fill={tint(colors, i)} opacity={0.6} />}
           {!flying && since < 120 && [-50, 10, 70].map((a) => {
             const [near, far] = [16 + since * 0.1, 26 + since * 0.14].map((d) => spoke(a + rest * 2, d * u));
             return <line key={a} x1={c.x + near!.x} y1={c.y + near!.y} x2={c.x + far!.x} y2={c.y + far!.y} stroke={colors.F} stroke-width={3 * u} opacity={1 - since / 120} />;
@@ -65,7 +68,7 @@ export const NINJA_FX: ChampionFx = {
             {LIT.map((d, k) => (
               <polygon key={k} points={d} fill={colors.y} />
             ))}
-            <circle cx={0} cy={0} r={20} fill={colors.r} stroke={colors.k} stroke-width={10} />
+            <circle cx={0} cy={0} r={20} fill={tint(colors, i)} stroke={colors.k} stroke-width={10} />
           </g>
         </g>
       );
@@ -95,13 +98,13 @@ export const NINJA_FX: ChampionFx = {
         {flight && tail < 1 && (
           <>
             <polygon points={poly(z, off(m, side, 9 * u), h, off(m, side, -9 * u))} fill={colors.k} opacity={0.75} />
-            <polygon points={poly(z, off(m, side, 3 * u), h, off(m, side, -3 * u))} fill={colors.r} />
+            <polygon points={poly(z, off(m, side, 3 * u), h, off(m, side, -3 * u))} fill={tint(colors, 4 - i)} />
           </>
         )}
         {grown > 0 && (
           <g opacity={fade}>
             <path d={blade(cut.w * thin + 2.5)} fill={colors.k} />
-            <path d={blade(cut.w * thin + 0.5)} fill={colors.r} />
+            <path d={blade(cut.w * thin + 0.5)} fill={tint(colors, 4 - i)} />
             <path d={blade(cut.w * thin * 0.6)} fill={colors.f} />
             {t > 0 && [-1, -0.6, 0.5, 0.8, 1].map((way, k) => {
               const s = off(along(at, way < 0 ? a : b, Math.abs(way) * (0.25 + 0.6 * flown)), n, (k % 2 ? -1 : 1) * (8 + 20 * flown) * u);
