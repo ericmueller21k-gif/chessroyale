@@ -173,7 +173,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     The scene (`Scene` in `home-art/Pic.tsx`, its math `sceneLayout` in `home-art/layout.ts`, unit-tested) is drawn on a canvas,
     nearest-neighbor, at the biggest whole-pixel scale whose height fits the button (3 css px an art pixel on a phone, 2 on a computer; B's
     plain last 3 rows are cut when the box is a little short), down on the button's foot and centered; where the button is wider than the
-    picture a narrow gap is filled by the ground's end column, a wide one (a computer) by the picture's own ends repeating, so the ground
+    picture a narrow gap is filled by the ground's last four columns repeating, a wide one (a computer) by the picture's own ends repeating, so the ground
     runs to the edge. It's drawn only when its frame changes (the loops are 4 to 5 frames a second, not every animation frame), still on
     the first frame under reduced motion. The side menu's **Chess Town** item opens the same page (the town has no side menu, so it
     never shows as the open page) with **the crest** (`arena-town-badge`, 40 px, its idle playing) as its icon in place of the crown;

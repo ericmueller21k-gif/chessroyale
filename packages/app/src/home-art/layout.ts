@@ -14,7 +14,7 @@ export interface SceneLayout {
   drop: number;
   /**
    * What fills the box beside the picture: `none` (it fills the width), `ground` (a narrow gap, under 12 art pixels a side: the
-   * ground's end column stretched out to the edge) or `repeat` (a wide one: the picture's own ends repeated, so the town goes on).
+   * ground's end columns repeated out to the edge) or `repeat` (a wide one: the picture's own ends repeated, so the town goes on).
    */
   sides: "none" | "ground" | "repeat";
 }
