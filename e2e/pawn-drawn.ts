@@ -8,6 +8,11 @@ import { townHeld } from "./helpers.ts";
 
 /** The most of the outline's pixels that may be off (a color channel by more than 40 of 255). */
 const OFF = 0.1;
+/**
+ * ... and where your pictures' ceiling (feel.ts `youPxMost`) still has you drawn over 1.3 times their size: only a room's Close view in a window
+ * about 2000 px wide at a pixel ratio of 2. The old way has 0.55 to 0.6 off there.
+ */
+const OFF_PAST_MOST = 0.2;
 
 interface Read {
   w: number;
@@ -16,9 +21,13 @@ interface Read {
   off: number;
   nearest: number;
   filtered: number;
+  /** Read in the middle of a step (the street). */
+  moving: boolean;
   /** The canvas's own pixels against the screen's (1: one for one). */
   canvas: number;
   ratio: number;
+  /** How much bigger you're drawn than your picture. */
+  grown: number;
   /** The old picture's size against this one's. */
   old: number;
 }
@@ -121,7 +130,7 @@ const read = (page: Page, room: boolean) =>
         }),
         0,
       );
-    return { w, h, off: Math.min(...refs.map((r) => compare(r, screen, 1))), nearest: stretched(false), filtered: stretched(true), canvas: k / devicePixelRatio, ratio: devicePixelRatio, old: RW / at.w };
+    return { w, h, off: Math.min(...refs.map((r) => compare(r, screen, 1))), nearest: stretched(false), filtered: stretched(true), moving: room ? false : !!W.__townYou?.()?.moving, canvas: k / devicePixelRatio, ratio: devicePixelRatio, old: RW / at.w, grown: at.w / img.width };
   }, room) as Promise<Read>;
 
 /** The pawn is its shapes' at this size, `where`; and the check tells: a picture stretched to it isn't. */
@@ -130,7 +139,7 @@ export async function expectDrawn(page: Page, room: boolean, where: string, log:
   // (The new size's pictures are made a frame at a time, what's on the screen first: slow without a GPU, as here.)
   await expect(async () => {
     r = room ? await read(page, true) : await townHeld(page, () => read(page, false));
-    expect(r.off, `${where}: the share of your pawn's outline (${r.w} x ${r.h}) that isn't as drawn from its shapes`).toBeLessThanOrEqual(OFF);
+    expect(r.off, `${where}: the share of your pawn's outline (${r.w} x ${r.h}) that isn't as drawn from its shapes`).toBeLessThanOrEqual(r.grown > 1.3 ? OFF_PAST_MOST : OFF);
   }).toPass({ timeout: 30_000 });
   log.push(`${where}, ${r.w} x ${r.h}: ${r.off.toFixed(3)} off; stretched ${r.nearest.toFixed(3)} nearest, ${r.filtered.toFixed(3)} filtered`);
   // (Until Dec 22 it was copied nearest from a picture of one size: ragged at any size but its own.)
@@ -139,4 +148,5 @@ export async function expectDrawn(page: Page, room: boolean, where: string, log:
   if (r.old < 0.75) expect(r.filtered, `${where}: a picture smoothed up is caught`).toBeGreaterThan(OFF);
   // (Above 2 the town draws at 2 and the browser enlarges all of it: Town.tsx `ratio`.)
   if (r.ratio <= 2) expect(r.canvas, `${where}: the canvas's pixels are the screen's`).toBeCloseTo(1, 4);
+  return r;
 }

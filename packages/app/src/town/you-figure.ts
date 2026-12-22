@@ -44,7 +44,8 @@ export function yourPx(): number {
     setView(v, innerWidth, innerHeight, 0, 1, 0, 0, stepCams(steps, z, { tall: { ...camStreetTall }, wide: { ...camStreetWide } }), z);
     most = Math.max(most, v.kf);
   }
-  return (biggest = Math.max(biggest, Math.min(youPxMost, Math.ceil(youSquares * most * ratio))));
+  // (A multiple of 20: the margin round a dressed pawn, 0.15 of its box, is whole pixels then, so a ride's frame holds it exactly in place.)
+  return (biggest = Math.max(biggest, Math.min(youPxMost, Math.ceil((youSquares * most * ratio) / 20) * 20)));
 }
 let asked = "";
 let biggest = 0;

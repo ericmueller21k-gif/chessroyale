@@ -43,6 +43,9 @@ test("your pawn on the street is drawn from its shapes at the size it shows (Eri
   await enterTown(page, "/town?sky=day&snow=0");
   for (const w of windows) {
     await resize(w.width, w.height, w.r);
+    // (Between the computer's columns and a phone's full screen the town loads again: TownPage.tsx `WorldFrame`.)
+    await page.waitForTimeout(500);
+    await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     for (const z of STREET) {
       await zoomTo(page, false, z);
       await expectDrawn(page, false, `${w.name} at ${w.r}, zoom ${z}`, log);
@@ -58,10 +61,17 @@ for (const [name, look] of [["on foot", OUTFIT], ["on a bird", CHIRP]] as const)
     test.setTimeout(3 * 60_000);
     const { ctx, page } = await dressedTown(browser, look);
     const log: string[] = [];
-    await enterTown(page, "/town?sky=day&snow=0");
+    await enterTown(page, "/town?debug&sky=day&snow=0");
     for (const z of STREET) {
       await zoomTo(page, false, z);
       await expectDrawn(page, false, `${name}, zoom ${z}`, log);
+      // (Running up and down the street, the camera trails you: 0.7 to 1.2 times your size standing.)
+      const size = () => page.evaluate(() => { const y = (window as any).__townYouPic(); return y.px * y.img.height; });
+      const standing = await size();
+      await page.evaluate((to) => (window as any).__townWalk(to), z % 2 ? [23, 20] : [23, 34]);
+      await expect.poll(async () => Math.abs((await size()) / standing - 1), { intervals: [50] }).toBeGreaterThan(0.08);
+      expect((await expectDrawn(page, false, `${name}, running, zoom ${z}`, log)).moving, "read in the middle of a run").toBe(true);
+      await expect.poll(() => page.evaluate(() => (window as any).__townYou().moving), { timeout: 15_000 }).toBe(false);
     }
     console.log(log.join("\n"));
     await ctx.close();
@@ -86,7 +96,8 @@ for (const [name, look] of [["on the cart", CART], ["on foot", OUTFIT]] as const
       await expect(at).toHaveAttribute("data-you", "5,4", { timeout: 8000 });
     }).toPass({ timeout: 30_000 });
     for (const w of windows.filter((w) => w.r <= 2 && w.width > 1000)) {
-      await resize(w.width, w.height, w.r);
+      // (Another height each time: indoors, your pictures are made again as the window's size changes, not its pixel ratio alone.)
+      await resize(w.width, w.height + 4 * w.r, w.r);
       for (const z of [1, 0]) {
         await zoomTo(page, true, z);
         await expectDrawn(page, true, `the lobby ${name}, ${w.name} at ${w.r}, zoom ${z}`, log);
