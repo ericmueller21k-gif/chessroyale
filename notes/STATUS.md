@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:10Z by the machine's clock (the times above 07:10Z below were off)
+  (Entries with '## 2026-12-22 07:20Z
+- Two boards a4bcb1cb: NOT opened. The helper hadn't seen my 05:42/06:15 messages; the six-point list was sent again (admin trophy button first; move lists under the left board; phone bubble off his name; names; page edge; one board ending first). Then the layout watch, then the PR (body notes/pr-body-two-boards-like-normal.md, its trophy part to be corrected). Nothing sent to Eric yet.
+- Own job later: a normal minion's fight resumed from the home card may not hand its result back to the maze (read in the code, not run). Check the pair's XP and coins question with Eric only if it comes up (none before, none now).
+- God Queen 86dafab4: showdown lines fixed; waits for the Baboon's sha.
+
+## 2026-12-22 07:10Z by the machine's clock (the times above 07:10Z below were off)
 - #1649 (dungeon) now 8e7e2ee29: its town test refused Town-*.css, which the build no longer makes; test fixed, main merged. Watch: MERGE. Merge on green, then tell its helper (3 local commits + map button greyed under a page + Escape closes the big map).
 - Shop #1605 now d0cb86c0b (e2e canceled; waits for main with #1635; its reviewer needs one full green run).
 - Baboon 8a9b9f8eb: every champion's showdown lines fixed; also asked for two God King lines 1 px over at 900x700. God Queen's helper told to fix her showdown 2 and 3.
