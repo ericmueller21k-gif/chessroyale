@@ -20,7 +20,7 @@ import { renderFrame, type Frame } from "../characters/sprite.ts";
 import { OpenLayer, animator, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { maskVars } from "../crate-open/masks.ts";
 import { TIER_POWER, isBig } from "../crate-open/timeline.ts";
-import { playCrateCues, playKing, warmChampionOpen } from "../sound.ts";
+import { playChampion, playCrateCues, warmChampionOpen } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
 import { OPEN, SHOW, chanceText, chromaLight, chromaTier, openCues } from "./timeline.ts";
 
@@ -176,7 +176,7 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
         for (const s of SHOW) {
           const cue = kingCueAt(s.anim);
           const name = s.sound;
-          if (name && !(reduced && name === "gkSlash")) timers.push(setTimeout(() => playKing(name, champion), lead + from + cue));
+          if (name && !(reduced && name === "gkSlash")) timers.push(setTimeout(() => playChampion(champion, name), lead + from + cue));
           from += s.ms;
         }
         timers.push(setTimeout(() => setEnded(true), lead + OPEN.endAt));
