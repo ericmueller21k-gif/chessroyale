@@ -5010,6 +5010,8 @@ export const RANKED_1V1 = {
   // counted game does; docs/decisions/2026-11-25-play-coins.md.)
   /** Each ranked game's moves are kept this long (a reported player's games are checked from them), then deleted. */
   gamesKeepDays: 30,
+  /** Clearing them (every 15 minutes): this many checked games at a time, each leaving the slow total its summary, at most `rounds` times a run. */
+  gamesClear: { atOnce: 200, rounds: 10 },
   /**
    * The bot (unranked; on the player's device): Maia at the player's hidden rating (the bosses' human-like engine, its
    * own draw), Stockfish at that strength while Maia loads or above `maiaMax`. It thinks within `thinkMs` (never more

@@ -21,7 +21,7 @@
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
 import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss } from "@chessroyale/core";
-import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
+import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
@@ -225,6 +225,33 @@ function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | 
   };
 }
 
+/** One side of a game's row as core's duelLevel reads it; null when there is nothing of theirs to read (a game with no moves checked yet counts only for its lies). */
+function levelInput(row: GameRow, c: Color, checks: Checks): DuelGameInput | null {
+  const input = inputOf(row, c, readCheck(checks[c], splitMoves(row), splitTimes(row), splitAway(row)), checks[c], checks[other(c)]);
+  return input && (input.moves.length || input.disputed || input.caused) ? input : null;
+}
+
+/**
+ * What the slow total keeps of a game being cleared (ranked.ts purgeDuelGames; the row's `kept`): each side's moves as it adds them up
+ * (core duelKeep), as JSON, and nothing else of the game. `decided`: when each side's case was last decided; a game from before that is
+ * never read again, so nothing is kept for that side. Null: nothing to keep.
+ */
+export function keptOfGame(row: GameRow, decided: Record<Color, number | null>): string | null {
+  const checks = parseJson<Checks>(row.checked) ?? {};
+  const kept: Partial<Record<Color, DuelKept>> = {};
+  for (const c of ["w", "b"] as const) {
+    const input = row.ended_at > (decided[c] ?? 0) ? levelInput(row, c, checks) : null;
+    if (input) kept[c] = duelKeep(input);
+  }
+  return Object.keys(kept).length ? JSON.stringify(kept) : null;
+}
+
+/** A cleared game's side from its row's `kept`, as core's duelLevel reads it (null: nothing kept for them). */
+function keptInput(row: Pick<GameRow, "id" | "ended_at"> & { kept: string | null }, c: Color): DuelGameInput | null {
+  const kept = parseJson<Partial<Record<Color, DuelKept>>>(row.kept)?.[c];
+  return kept ? { id: row.id, at: row.ended_at, moves: [], source: "devices", score: null, rating: null, opp: null, kept } : null;
+}
+
 /** What the reviewer reads first: moves checked, how many were near the engine's best, the average loss and the strength it shows. */
 export function duelCheckSummary(moves: readonly DuelMove[] | null | undefined): { checked: number; best: number; avgLoss: number | null; strength: number | null } {
   if (!moves?.length) return { checked: 0, best: 0, avgLoss: null, strength: null };
@@ -235,7 +262,7 @@ export function duelCheckSummary(moves: readonly DuelMove[] | null | undefined):
 /** Each side's rating, deviation and games before the game (recordDuel's `pre`). */
 type Pre = Partial<Record<Color, { r: number; rd: number; g: number }>>;
 
-interface GameRow {
+export interface GameRow {
   id: string;
   white_id: string;
   black_id: string;
@@ -248,7 +275,7 @@ interface GameRow {
   pre: string | null;
   control: string;
 }
-const GAME_COLS = "id, white_id, black_id, result, moves, times, away, ended_at, checked, pre, control";
+export const GAME_COLS = "id, white_id, black_id, result, moves, times, away, ended_at, checked, pre, control";
 const splitMoves = (r: Pick<GameRow, "moves">) => (r.moves ? r.moves.split(" ") : []);
 const splitTimes = (r: Pick<GameRow, "times">) => (r.times ? r.times.split(",").map(Number) : []);
 const splitAway = (r: Pick<GameRow, "away">) => (r.away ? r.away.split(",").map(Number) : []);
@@ -1142,13 +1169,13 @@ export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games:
 // ---------------- The level ----------------
 
 /**
- * A player's checked games as core's duelLevel reads them: the newest first, ended after `since` (the case's last decision weighed the
+ * A player's checked games as core's duelLevel reads them (a cleared one from its summary): the newest first, ended after `since` (the case's last decision weighed the
  * rest) and within the last `days` (the slow total's `slow.days` and `slow.games`, which hold 1 v 1's window: Fable's 1.1; the pool's release passes Infinity: every pool game since the pooling). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
  * not one the program failed to price (the delta review's N3: a side it can't price would hold the level for as long as it's in the window).
  */
 export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number }, max: number = Math.max(FAIRPLAY.duel.windowGames, FAIRPLAY.duel.slow.games), days: number = Math.max(FAIRPLAY.duel.windowDays, FAIRPLAY.duel.slow.days)): Promise<DuelGameInput[]> {
-  const rows = await sql.all<GameRow>(
-    `SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND checked IS NOT NULL ORDER BY ended_at DESC LIMIT ?4`,
+  const rows = await sql.all<GameRow & { kept: string | null }>(
+    `SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND (checked IS NOT NULL OR kept IS NOT NULL) ORDER BY ended_at DESC LIMIT ?4`,
     userId,
     Number.isFinite(days) ? Math.max(since, now - days * DAY) : since,
     now,
@@ -1158,9 +1185,8 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
     const checks = parseJson<Checks>(row.checked) ?? {};
-    const input = inputOf(row, c, readCheck(checks[c], splitMoves(row), splitTimes(row), splitAway(row)), checks[c], checks[other(c)]);
-    // (A game with no moves checked yet counts only for its lies.)
-    if (!input || (!input.moves.length && !input.disputed && !input.caused)) continue;
+    const input = row.checked === null ? keptInput(row, c) : levelInput(row, c, checks);
+    if (!input) continue;
     // (Its review level's prices too, for an anchored side: Fable's point 5.)
     if (pricing && (unpriced(checks[c]).length || unpriced(checks[c], true).length) && checks[c]!.hf === undefined) pricing.n++;
     out.push(input);
@@ -1400,7 +1426,8 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
 
 /**
  * A player's kept 1 v 1 games for the case page (the newest 30: each with its opponent, whether it was reported, and its checks), and the
- * same games as core's duelLevel reads them (`inputs`, newest first; the case page's level comes from these, with no read of its own).
+ * same games as core's duelLevel reads them, with what the slow total kept of cleared ones (`inputs`; the case page's level comes from
+ * these, with no read of its own).
  */
 export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: DuelEvidence[]; inputs: DuelGameInput[] }> {
   const reported = new Set((await sql.all<{ match: string }>("SELECT DISTINCT match FROM reports WHERE target = ? AND match IS NOT NULL", userId)).map((r) => r.match));
@@ -1437,6 +1464,15 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
       opp: pre[other(color)]?.r ?? null,
     };
   });
+  const cleared = await sql.all<Pick<GameRow, "id" | "white_id" | "ended_at"> & { kept: string | null }>(
+    "SELECT id, white_id, ended_at, kept FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND kept IS NOT NULL ORDER BY ended_at DESC LIMIT ?2",
+    userId,
+    FAIRPLAY.duel.slow.games,
+  );
+  for (const r of cleared) {
+    const input = keptInput(r, r.white_id === userId ? "w" : "b");
+    if (input) inputs.push(input);
+  }
   return { games, inputs };
 }
 

@@ -124,6 +124,23 @@ export interface DuelGameInput {
    * does: the #1157 review's S2). Missing: the game's own rating and deviation.
    */
   record?: { r: number; rd: number } | null;
+  /**
+   * A cleared game (its `moves` are gone): what the slow total keeps of it (duelKeep). Only the run past the window reads it; it is never
+   * one of the window's games.
+   */
+  kept?: DuelKept;
+}
+
+/** Some moves' weights in the evidence (DuelRatio's `ratio`), largest first: the quiet moves', then the critical moments'. */
+export type DuelKeptMoves = [quiet: number[], crit: number[]];
+
+/**
+ * What is kept of a game once its moves are cleared, for `slow.days`: only what the slow total adds up. `a`: its counted, priced moves
+ * within Maia's range, as a watch reads them; `r`: an anchored game's as a review reads them (missing: the same as `a`).
+ */
+export interface DuelKept {
+  a: DuelKeptMoves;
+  r?: DuelKeptMoves;
 }
 
 /** The rating and deviation a game is read from: its `record` when it has one (a pool game's), else its own before the game (null: not known). */
@@ -418,8 +435,11 @@ export interface DuelMixture {
   finds: number;
 }
 
+/** What the mixture reads of a move. */
+type MixedMove = Pick<DuelRatio, "ratio" | "crit"> & { find?: boolean };
+
 /** The human-move check's evidence over some moves: the critical moments' mixture plus the rest's, and the engine shares it reads. */
-export function duelMixture(rs: readonly DuelRatio[]): DuelMixture {
+export function duelMixture(rs: readonly MixedMove[]): DuelMixture {
   const crit = rs.filter((r) => r.crit).map((r) => r.ratio);
   const quiet = rs.filter((r) => !r.crit).map((r) => r.ratio);
   const c = mixtureFit(crit);
@@ -849,6 +869,40 @@ export function duelSlowTotal(moves: number, k: number, d: DuelSettings = FAIRPL
   return k <= d.windowGames ? moves : round2(moves - d.slow.step * (k - d.windowGames));
 }
 
+type GameRead = DuelGameInput & { deepRead: boolean };
+/** A game as one read takes it: the deep check's moves where it read the game and `deep`, else the devices'. */
+const readOf = (g: DuelGameInput, deep: boolean): GameRead => (deep && g.deep?.length ? { ...g, moves: g.deep, deepRead: true } : { ...g, deepRead: false });
+
+/**
+ * A game's moves within Maia's range as the run past the window reads them: a watch's (`all`), and a review's (an anchored game at the top
+ * of their rating). A cleared game's come from what was kept of it.
+ */
+function slowMoves(g: GameRead, d: DuelSettings): { all: MixedMove[]; review: MixedMove[] } {
+  if (g.kept) {
+    const moves = ([quiet, crit]: DuelKeptMoves): MixedMove[] => [...quiet.map((ratio) => ({ ratio, crit: false })), ...crit.map((ratio) => ({ ratio, crit: true }))];
+    const all = moves(g.kept.a);
+    return { all, review: g.kept.r ? moves(g.kept.r) : all };
+  }
+  const all = duelRatios(g, d);
+  const review = duelGameAnchored(g, d) ? duelReviewRatios(g, d) : all;
+  return { all: all.filter((r) => !r.above), review: review.filter((r) => !r.above) };
+}
+
+/**
+ * What to keep of a game as its moves are cleared (DuelKept), on the read the run takes within Maia's range (the deep check's numbers where
+ * it read the game), each weight to 4 digits: a run's evidence stays the same to about a hundredth.
+ */
+export function duelKeep(g: DuelGameInput, d: DuelSettings = FAIRPLAY.duel): DuelKept {
+  const { all, review } = slowMoves(readOf(g, true), d);
+  const weights = (rs: readonly MixedMove[], crit: boolean) =>
+    rs
+      .filter((r) => r.crit === crit)
+      .map((r) => Number(r.ratio.toPrecision(4)))
+      .sort((a, b) => b - a);
+  const keep = (rs: readonly MixedMove[]): DuelKeptMoves => [weights(rs, false), weights(rs, true)];
+  return { a: keep(all), ...(duelGameAnchored(g, d) ? { r: keep(review) } : {}) };
+}
+
 /** A run's read: its mixture, and how many of the newest games it covers; `total`: the evidence its bar reads (duelSlowTotal). */
 type RunRead = DuelMixture & { games: number; total: number };
 
@@ -858,17 +912,17 @@ type RunRead = DuelMixture & { games: number; total: number };
  * total, newest first) the run goes on to `slow.games`, its evidence read as duelSlowTotal reads it.
  */
 function strongestRun(
-  games: readonly DuelRatio[][],
-  review: readonly DuelRatio[][],
+  games: readonly MixedMove[][],
+  review: readonly MixedMove[][],
   d: DuelSettings,
-  tail: { all: readonly DuelRatio[][]; review: readonly DuelRatio[][] } | null = null,
+  tail: readonly { all: MixedMove[]; review: MixedMove[] }[] = [],
 ): { all: RunRead; review: RunRead; games: number } {
   const none: RunRead = { ...duelMixture([]), games: 0, total: 0 };
   let all = none;
   let rev = none;
   const n = games.length;
-  const every = [...games, ...(tail?.all ?? [])];
-  const everyRev = [...review, ...(tail?.review ?? [])];
+  const every = [...games, ...tail.map((g) => g.all)];
+  const everyRev = [...review, ...tail.map((g) => g.review)];
   for (let k = Math.max(1, Math.min(d.minRun, n)); k <= every.length; k++) {
     // (Up to the window's size only the window's games are read, as before; the slow total is the run past it.)
     if (k > n && k <= d.windowGames) continue;
@@ -890,8 +944,7 @@ type Run = { evidence: number; bar: number; watch: number; games: number; counte
  * games past the window, newest first, read the same way (only the run over the games reads them).
  */
 function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSettings, older: readonly DuelGameInput[] = []) {
-  const readOf = (g: DuelGameInput) => (deep && g.deep?.length ? { ...g, moves: g.deep, deepRead: true } : { ...g, deepRead: false });
-  const read = recent.map(readOf);
+  const read = recent.map((g) => readOf(g, deep));
   const ratios = read.map((g) => duelRatios(g, d));
   // (A review reads an anchored game at the top of their rating, as everyone else's games are read; its watch keeps the anchored level.
   // Fable's point 5, Dec 2: before, a review didn't read it at all, so a climb of 150 put a full engine user out of a review's reach.)
@@ -904,17 +957,11 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   // The strongest run of the newest games: an account that starts copying an engine is read from when it started (as CUSUM finds a change).
   // (The slow total, Fable's 1.1: the same run going on past the window, over the older games within Maia's range as a watch and a review
   // read them.)
-  const tail = older.map(readOf);
   const run = strongestRun(
     inRange,
     revIn,
     d,
-    tail.length
-      ? {
-          all: tail.map((g) => duelRatios(g, d).filter((r) => !r.above)),
-          review: tail.map((g) => (duelGameAnchored(g, d) ? duelReviewRatios(g, d) : duelRatios(g, d)).filter((r) => !r.above)),
-        }
-      : null,
+    older.map((g) => slowMoves(readOf(g, deep), d)),
   );
   // The fast path: each game alone, and each two in a row (newest first).
   const f = d.fast;
@@ -1079,8 +1126,9 @@ function strongestReason(
  */
 export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel): DuelVerdict {
   const newest = games.filter((g) => g.at <= now).sort((a, b) => b.at - a.at);
-  const recent = newest.filter((g) => g.at > now - d.windowDays * 86_400_000).slice(0, d.windowGames);
-  // (The slow total's older games: past the window, within `slow.days`, the newest `slow.games` in all. Fable's 1.1.)
+  const recent = newest.filter((g) => !g.kept && g.at > now - d.windowDays * 86_400_000).slice(0, d.windowGames);
+  // (The slow total's older games: past the window, within `slow.days`, the newest `slow.games` in all. Fable's 1.1. A game whose moves
+  // were cleared is read from what was kept of it.)
   const older = newest.filter((g) => g.at > now - d.slow.days * 86_400_000 && !recent.includes(g)).slice(0, Math.max(0, d.slow.games - recent.length));
   const dev = readGames(recent, false, d, older);
   const dp = [...recent, ...older].some((g) => g.deep?.length) ? readGames(recent, true, d, older) : null;
