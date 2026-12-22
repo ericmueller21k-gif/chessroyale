@@ -7093,7 +7093,7 @@ body:has(.gk-command) > .dk-plus {
 }
 .shop-head {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 10px;
 }
@@ -9386,7 +9386,7 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 700;
 }
 /* The gambling ring in the coins pill at the top, at its right end, where a tap gets more coins (Eric, Dec 6). The pill is the head's
-   wide middle column on every tab, so the ring takes room the pill already has: nothing moves when it shows. */
+   wide column on every tab, so the ring takes room the pill already has: nothing moves when it shows. */
 .shop-head {
   position: relative;
 }
