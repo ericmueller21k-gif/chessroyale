@@ -306,7 +306,9 @@ function SeedFlights({ orientation }: { orientation: Orientation }) {
  * watering's sweep, sprouts and outcomes (one canvas, drawn over the pieces), as the moment of this screen has it (`moments`: the Boss
  * screen's).
  */
-function GardenLayer({ boss, p, orientation, moments, now }: BoardLayerProps) {
+function GardenLayer({ boss, p, orientation, moments }: BoardLayerProps) {
+  // (Its own clock, as Babur's layer: the props' `now` is when the screen around it last drew, before the beat it woke for. Dec 22.)
+  const now = Date.now();
   const g = p.garden ?? null;
   const root = useRef<HTMLDivElement>(null);
   const water = moments.find((m) => m.kind === "water") ?? null;

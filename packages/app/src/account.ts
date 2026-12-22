@@ -1,10 +1,10 @@
-import { ASK_AGE_LINE, CAPACITY, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { BonusRoll, CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
@@ -1057,7 +1057,7 @@ export interface Locker {
    * not earned yet (null: both are), how many wait to be opened, "ready" (one waits), "opened" (all earned are) or "locked" (none
    * earned yet), whether a one-time notice is due, and the latest one's ride. Missing from an older server.
    */
-  welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string };
+  welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string; /** The Welcome Champion Capsule (Dec 21), while there's one to show. */ capsule?: CapsuleState };
   /**
    * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
    * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that
@@ -1303,6 +1303,35 @@ export async function buyShopCrate(offer: string): Promise<CratesBought> {
  */
 export async function buyRandomChampion(roll?: readonly string[]): Promise<ChampionCopy> {
   return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", roll ? { roll } : {})).bought;
+}
+/**
+ * Opens your Welcome Champion Capsule (Dec 21; server champion-capsule.ts), in turn with the coin buys, whose answers carry your champions
+ * too: what it gave; asked again, the same. An answer that never came says to tap Open again. `roll`: as a buy's.
+ */
+export const openCapsule = (roll?: readonly string[]): Promise<ChampionCopy> =>
+  inTurn(async (by) => {
+    try {
+      const r = await postOnce<{ got: ChampionCopy; shop: ShopState; locker: Locker }>("/api/shop/capsule", roll ? { roll } : {});
+      if (by) takeShop(by, r.shop, BOUGHT);
+      if (state.profile && state.profile.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
+      return r.got;
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      // (Our server's refusal, the site's gate and the shop resting say it themselves, as a buy's do.)
+      throw status !== undefined && (status < 500 || status === 503) ? e : new Error(CAPSULE_TEXT.lost);
+    }
+  });
+/** Its opening watched to the end: its card goes at once, and the server keeps that it did. */
+export async function capsuleShown(): Promise<void> {
+  const by = state.profile?.user.id;
+  const l = state.profile?.locker;
+  if (state.profile && l?.welcome) set({ profile: { ...state.profile, locker: { ...l, welcome: { ...l.welcome, capsule: undefined } } } });
+  try {
+    const locker = await api<Locker>("/api/shop/capsule/shown", { method: "POST", body: "{}", keepalive: true });
+    if (state.profile && state.profile.user.id === by) set({ profile: { ...state.profile, locker } });
+  } catch {
+    // Not important enough to bother the player: the card shows again next time, and opens on the same champion.
+  }
 }
 /** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */
 export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again.";

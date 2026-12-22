@@ -2,7 +2,7 @@
  * Buying and wearing a champion, as the Shop's Champions tab and the locker do it: account.ts's calls with the test switches minded. (Apart
  * from account.ts, which champion-on.ts and test-switches.ts read as the page opens: importing them there makes a circle that stops the app.)
  */
-import { CHAMPION_LINES, SHOP, championPool, isChroma, type ChampionCopy, type ChampionWorn } from "@chessroyale/core";
+import { CHAMPION_LINES, SHOP, capsuleRoll, championPool, isChroma, type ChampionCopy, type ChampionWorn } from "@chessroyale/core";
 import { buyRandomChampion, championsOwned, wearChampion } from "../account.ts";
 import { isChampion } from "../characters/champion-voices.ts";
 import { forgetTestChampion } from "../champion-on.ts";
@@ -15,6 +15,8 @@ export function wear(on: ChampionWorn | null): Promise<void> {
 }
 /** The champions on sale (`?championRoll=`: the e2e's own, which only a test server sells from). */
 export const championRoll = (): readonly string[] => championRollAsked() ?? SHOP.champions.roll;
+/** The champions the Welcome Champion Capsule can give (the same test switch). */
+export const freeRoll = (): readonly string[] => championRollAsked() ?? capsuleRoll();
 export const championsOnSale = (): boolean => championRoll().length > 0;
 /** Whether you have every champion on sale in every color. */
 export const championsAllYours = (): boolean => championsOnSale() && !championPool(championsOwned(), championRoll()).length;

@@ -478,7 +478,7 @@ function WelcomeMeter({ row }: { row: WelcomeRowView }) {
 }
 
 /** The padlock on a locked crate (drawn in a 24-unit box). */
-function Padlock() {
+export function Padlock() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" class="welcome-lock-icon">
       <path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
