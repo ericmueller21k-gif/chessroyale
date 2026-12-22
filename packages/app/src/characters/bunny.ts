@@ -755,13 +755,14 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
 
 /**
  * A chroma's two looks: its color on his accents and most of his eggs, its trim in their stripes and dots. The same colors on white fur
- * and on black; only the two darkest chromas' accents are lit up on black, where they would
+ * and on black; only the three darkest chromas' accents are lit up on black, where they would
  * vanish, as Pearl's would on white: his accents take its lilac.
  */
 const dressed = chromaLooks(({ cloth: [a, b, c, d], trim: [p, q, r, s] }) => ({ i: a, I: b, j: c, J: d, 1: a, 2: b, 3: c, 4: q, 5: p, 6: q, 7: r, 8: b, g: a, G: b, h: c, H: p, y: p, Y: q, z: s, Z: c }));
 const PEARL = { i: "#f1e8ff", I: "#cbb2f2", j: "#a486d6", J: "#7657aa" };
 const LIT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   midnight: { i: "#a3b1ec", I: "#5767a6", j: "#3b4a86", J: "#26315e" },
+  royal: { i: "#c09af2", I: "#8f52da", j: "#6426b0", J: "#42147a" },
   inferno: { i: "#ffc46b", I: "#ff8420", j: "#c22a14", J: "#6e1a10" },
 };
 const CHROMA_LOOKS = Object.fromEntries(

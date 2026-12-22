@@ -8,5 +8,5 @@ with the eggs in the basket." And: "the main color of the fur is always white [.
   charges left he looks in his basket and shakes his head.
 - **Standing by, his ears are no higher than the King's crown,** so they stay clear of the clock on a phone.
 - **A chroma colors his accents:** inside his ears, his nose, pads, bow, the basket's cloth and most of his eggs.
-- **The accents are the same on both furs,** because black fur is change enough. Midnight's and Inferno's are lit up on black, where they
+- **The accents are the same on both furs,** because black fur is change enough. Midnight's, Inferno's and Royal's are lit up on black, where they
   would vanish. Pearl's accents are lilac, because pearl vanishes on white fur.
