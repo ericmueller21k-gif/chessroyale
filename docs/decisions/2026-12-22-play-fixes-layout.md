@@ -9,6 +9,8 @@ The director's calls on the play-through's findings 5, 6, 7, 10, 11, 13 and 14, 
 - **A long name in one word still breaks on a small phone's square** ("Knightowl" at 360 px); six-letter names fit now.
   The director: leave those.
 - **A first game's coach line takes two rows in a computer's status box**, at 14 px: one row would need type under 12 px.
+- **The queue's grid is a little smaller on short phones and upright tablets** (264 px wide, was 300, at 360 × 640), to make the room
+  kept for the "Unranked" line. The page used to be 25 px too tall there once the bots came.
 
 Not done: finding 12 (tips after the round's card). The test that guards the tips expects the first one before your first move, so it needs
 Eric's OK.
