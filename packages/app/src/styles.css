@@ -15866,6 +15866,13 @@ a.fd-row-link {
   height: 48px;
   flex: none;
 }
+.profile-icon.fd-icon-now {
+  font-size: 34px;
+}
+.profile-icon.fd-icon-now .user-icon.pixel {
+  width: 40px;
+  height: 40px;
+}
 /* A profile opened during a match: over the game, the same page. */
 .fd-overlay {
   position: fixed;
