@@ -30,16 +30,18 @@ export function busyAnswer(headers = new Headers()): Response {
 }
 /**
  * What a request the overload stopped is answered (index.ts): a read, and the app's load (POST /api/me), "busy"; PLAY, a place in line, as
- * its own queue answers (asked again with the ticket). Any other action isn't asked again by itself, so it's the plain failure it was
- * (500; the shop reads a 503 as resting), in words that say why.
+ * its own queue answers (asked again with the ticket). Any other action is the plain failure it was (500: the shop reads a 503 as
+ * resting, and a buy or an open is sent once more with the same request id), in words that say why. So is PLAY `from` a queue ("let bots
+ * fill"): there "busy" means that queue's seat was handed back, which the overload may have stopped, so the player stays in it.
  */
-export function overloadAnswer(method: string, path: string, ticket: string | null): Response {
+export function overloadAnswer(method: string, url: URL): Response {
+  const path = url.pathname;
   if (method === "GET" || method === "HEAD" || path === "/api/me") return busyAnswer();
   const json = (body: object, status: number) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-  if (path === "/api/play" || path === "/api/squads/play") {
+  if ((path === "/api/play" || path === "/api/squads/play") && !url.searchParams.has("from")) {
     const { maxMs, waitSeconds } = CAPACITY.overload.retry;
     // (Each told its own time, so those turned away together don't ask again together.)
-    return json({ ...BUSY, ticket: ticket || crypto.randomUUID(), waitSeconds, retryMs: Math.round(maxMs * (0.5 + Math.random())) }, 200);
+    return json({ ...BUSY, ticket: url.searchParams.get("ticket") || crypto.randomUUID(), waitSeconds, retryMs: Math.round(maxMs * (0.5 + Math.random())) }, 200);
   }
   return json({ message: BUSY.message }, 500);
 }

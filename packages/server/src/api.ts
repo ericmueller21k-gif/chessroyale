@@ -545,7 +545,16 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return new Response(null, { status: 302, headers });
     }
     headers.set("content-type", "application/json");
-    return new Response(JSON.stringify(await profile(sql, user, admins, leaves)), { status: 200, headers });
+    return meOrBusy(profile(sql, user, admins, leaves), headers);
+  };
+  // A new session's first profile. An overload as it's read: "busy", with the session's cookie, so the app asks for the account again: a
+  // sign-in never costs its code for nothing, and a guest just made is never made twice.
+  const meOrBusy = async (me: Promise<unknown>, headers: Headers) => {
+    const read = await me.catch((e: unknown) => {
+      if (!overloaded(e)) throw e;
+      return null;
+    });
+    return read ? new Response(JSON.stringify(read), { headers }) : busyAnswer(headers);
   };
 
   // GET /api/me: your profile (where sign-in isn't set up, a guest account is made the first time; where it is, a guest has none: below).
@@ -591,12 +600,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
     headers.append("set-cookie", sessionCookie(g.token));
-    // (An overload once the account is made: "busy", with its session, so asking again finds this account and never makes another.)
-    const me = await profile(sql, g.user, admins, { ...leaves, country: countryOf(request) }).catch((e: unknown) => {
-      if (!overloaded(e)) throw e;
-      return null;
-    });
-    return me ? new Response(JSON.stringify(me), { headers }) : busyAnswer(headers);
+    return meOrBusy(profile(sql, g.user, admins, { ...leaves, country: countryOf(request) }), headers);
   }
   // ---- Signing in: the age question, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
   // banned never reaches them (the whole device is banned: ban-gate.ts). ----

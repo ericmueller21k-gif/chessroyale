@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { d1Sql, ensureSchema, type Sql } from "../src/accounts.ts";
+import { codeHash, d1Sql, ensureSchema, type Sql } from "../src/accounts.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { forgetBanChecks } from "../src/ban-cache.ts";
 import { forgetToken } from "../src/presence.ts";
 import { forgetKept } from "../src/events-api.ts";
-import { ADMIN, everything, holdClock, signedIn } from "./arrival-fixture.ts";
+import { ADMIN, NOW, everything, holdClock, put, signedIn } from "./arrival-fixture.ts";
 import { readTogether } from "../src/reads.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -48,9 +48,9 @@ async function world(env: Record<string, unknown> = { RESEND_API_KEY: "k", ADMIN
   forgetSecrets();
   const { db: DB, n } = counting(db.d1);
   await ensureSchema(d1Sql(DB), DB);
-  const call = async (method: string, path: string, cookie?: string) => {
-    const headers = new Headers({ ...(cookie ? { cookie } : {}), "x-cc": "US" });
-    const req = new Request(`https://hunchess.com${path}`, { method, headers });
+  const call = async (method: string, path: string, cookie?: string, json?: object) => {
+    const headers = new Headers({ ...(cookie ? { cookie } : {}), "x-cc": "US", ...(json ? { "content-type": "application/json", origin: "https://hunchess.com" } : {}) });
+    const req = new Request(`https://hunchess.com${path}`, { method, headers, ...(json ? { body: JSON.stringify(json) } : {}) });
     Object.assign(n, { statements: 0, trips: 0 });
     const res = await (worker as unknown as { fetch(r: Request, e: unknown, c: unknown): Promise<Response> }).fetch(req, { DB, LIVE, TEST_SWITCHES: "1", ...env }, { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined) });
     return { status: res.status, res, body: await res.text() };
@@ -184,18 +184,39 @@ describe("D1 overloaded", () => {
       expect(a.ticket).toMatch(/^[\w-]{8,64}$/);
       expect(JSON.parse((await call("POST", `${path}?ticket=${a.ticket}`, who)).body)).toMatchObject({ ticket: a.ticket });
     }
+    // ("Let bots fill": "busy" there means the seat in the queue left was handed back, and here nothing was. The player stays in it.)
+    const fill = await call("POST", "/api/play?type=default&from=ABCDE", who, { seat: "s" });
+    expect([fill.status, JSON.parse(fill.body)]).toEqual([500, { message: "Servers are busy. Try again in a moment." }]);
     const buy = await call("POST", "/api/shop/buy", who);
     expect([buy.status, JSON.parse(buy.body)]).toEqual([500, { message: "Servers are busy. Try again in a moment." }]);
   });
   it("where guests have accounts (local, staging): one made just before the overload keeps its session, so asking again makes no other", async () => {
     const { db, call, n } = await world({});
-    n.fail = (_, sqls) => (sqls.some((q) => /FROM solo_games|FROM results/.test(q)) ? OVERLOADED : null);
+    // (Every trip after the one that makes the account.)
+    let made = false;
+    n.fail = (_, sqls) => (made ? OVERLOADED : ((made = sqls.some((q) => /^INSERT INTO users/.test(q))), null));
     const r = await call("GET", "/api/me?name=Ann");
-    expect(r.status).toBe(503);
+    expect([made, r.status]).toEqual([true, 503]);
     n.fail = null;
     const cookie = r.res.headers.getSetCookie().find((c) => c.startsWith("hc_session="))!.split(";")[0]!;
     expect(JSON.parse((await call("GET", "/api/me?name=Ann", cookie)).body)).toMatchObject({ user: { name: "Ann" } });
     expect(db.db.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
+  });
+});
+
+describe("signing in as D1 is overloaded", () => {
+  it("the account can't be read once the code is used: \"busy\", signed in, so asking again is all it takes", async () => {
+    const { db, call, n } = await world();
+    await signedIn(db, "a", "Ann", "a@example.com");
+    put(db, "email_codes", { email: "a@example.com", code_hash: await codeHash("k", "a@example.com", "123456"), code_seed: "s", code_long: 0, expires_at: NOW + 600_000, attempts: 0, sent_at: NOW, hour_start: NOW, sends_this_hour: 1 });
+    // (Every trip after the one that makes the session.)
+    let session = false;
+    n.fail = (_, sqls) => (session ? OVERLOADED : ((session = sqls.some((q) => /^INSERT INTO sessions/.test(q))), null));
+    const r = await call("POST", "/api/auth/email/verify", undefined, { email: "a@example.com", code: "123456" });
+    expect([session, r.status, JSON.parse(r.body)]).toEqual([true, 503, expect.objectContaining({ busy: true })]);
+    n.fail = null;
+    const cookie = r.res.headers.getSetCookie().find((c) => c.startsWith("hc_session="))!.split(";")[0]!;
+    expect(JSON.parse((await call("GET", "/api/me", cookie)).body)).toMatchObject({ user: { id: "a", signedIn: true } });
   });
 });
 

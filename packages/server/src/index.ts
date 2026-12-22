@@ -136,7 +136,7 @@ export default {
     } catch (e) {
       const url = new URL(request.url);
       serverError(rawEnv, { kind: "fetch", route: routeOf(request.method, url.pathname), code: codeInPath(url.pathname) }, e, (p) => ctx.waitUntil(p));
-      res = overloaded(e) ? overloadAnswer(request.method, url.pathname, url.searchParams.get("ticket")) : json({ message: "Something went wrong. Try again." }, 500);
+      res = overloaded(e) ? overloadAnswer(request.method, url) : json({ message: "Something went wrong. Try again." }, 500);
     }
     return res.status === 101 || res.webSocket ? res : secured(res);
   },

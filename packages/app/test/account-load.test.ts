@@ -629,6 +629,43 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
     expect(s.asked.length).toBe(asked);
     expect(a.account().profile?.user.id).toBe("u");
   });
+  it("each ask says how this device stands now: a game another tab began while it waited is never settled as left", async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    const { a, s } = await busyServer();
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (path.startsWith("/api/me") && calls.push(`${init?.method ?? "GET"} ${path}`), real(path, init)));
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(calls).toEqual(["POST /api/me?settle=1"]);
+    kept.set("brc.soloLive", JSON.stringify({ at: Date.now() }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls.length).toBeGreaterThan(1);
+    expect(new Set(calls.slice(1))).toEqual(new Set(["GET /api/me"]));
+    s.busy = false;
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.maxMs * 1.5);
+    await loading;
+  });
+  it("a sign-in whose account couldn't be read waits in line for it, the code sent once", async () => {
+    const { a, s } = await busyServer();
+    s.busy = false;
+    await a.loadAccount();
+    s.busy = true;
+    let codes = 0;
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+      if (path === "/api/auth/email/verify") return codes++, Promise.resolve(Response.json(BUSY, { status: 503 }));
+      return path.startsWith("/api/me") && !s.busy ? Promise.resolve(Response.json({ ...PROFILE, user: { ...PROFILE.user, signedIn: true } })) : real(path, init);
+    });
+    const signing = a.verifyEmailCode("ann@example.com", "123456");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(a.account().profile?.user.signedIn).toBeFalsy();
+    s.busy = false;
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.maxMs * 1.5);
+    await signing;
+    expect([codes, a.account().profile?.user.signedIn]).toEqual([1, true]);
+  });
   it("another read is asked again a few times; an action never", async () => {
     const { a, s } = await busyServer();
     const calls: string[] = [];

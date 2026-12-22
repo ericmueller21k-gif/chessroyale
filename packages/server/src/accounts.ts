@@ -787,8 +787,10 @@ export async function createGuest(sql: Sql, now: number, name = "Player"): Promi
   // (A guest is never staff: "HunChess" and staff's words in its name are refused, Eric Nov 27 and Dec 3: isReservedName.)
   // (The account and its session in one trip, both or neither.)
   const token = randomToken();
-  await sql.batch([stmt("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now), sessionInsert(await sha256(token), id, now)]);
-  return { user: (await getUser(sql, id))!, token };
+  const called = cleanName(name) ?? "Player";
+  await sql.batch([stmt("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, called, now, now), sessionInsert(await sha256(token), id, now)]);
+  // (The row as it was just written, never read back: a read that failed here left the guest behind, and the next ask made another.)
+  return { user: { id, name: called, icon: "♟", email: null, google_sub: null, created_at: now, pawn_color: null, resident: null, name_held: null }, token };
 }
 
 const sessionInsert = (hash: string, userId: string, now: number) => stmt("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hash, userId, now, now + SESSION_DAYS * DAY);
@@ -1601,7 +1603,8 @@ export async function profile(
 ): Promise<Profile> {
   const admin = admins(user);
   // (Dec 21: this answer's reads go together, each table read once: reads.ts. A part that can't be read has its fallback, but an overload
-  // of the database fails the whole answer, which the app then asks for again: never an account that looks empty.)
+  // of the database fails the whole answer, which the app then asks for again: never an account that looks empty. The one exception is the
+  // flag's country, saved below: the next load saves it.)
   sql = readTogether(sql);
   const settled = opts.after ? opts.after(sql) : Promise.resolve();
   // (Asked for with the first reads; asked again after `after` only if it wrote something.)
