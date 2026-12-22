@@ -5035,6 +5035,8 @@ export const RANKED_1V1 = {
   // counted game does; docs/decisions/2026-11-25-play-coins.md.)
   /** Each ranked game's moves are kept this long (a reported player's games are checked from them), then deleted. */
   gamesKeepDays: 30,
+  /** Clearing them (every 15 minutes): this many checked games at a time, each leaving the slow total its summary, at most `rounds` times a run. */
+  gamesClear: { atOnce: 200, rounds: 10 },
   /**
    * The bot (unranked; on the player's device): Maia at the player's hidden rating (the bosses' human-like engine, its
    * own draw), Stockfish at that strength while Maia loads or above `maiaMax`. It thinks within `thinkMs` (never more
@@ -6819,7 +6821,7 @@ export const BOSS_CRATE_PRICE = {
  * `grantMax`: the most an admin's test grant gives at once of one boss's tokens; `keysGrantMax` of crate keys (Eric, Nov 9: an admin
  * grants themselves up to 100 keys at once, now that crates take one: docs/decisions/2026-11-09-xp-phase2-keys.md); `cratesGrantMax` of one
  * crate, a series crate or a boss crate (Eric, Nov 25: "how do I get more crates? ... I'm literally out of crates and I don't see a way to
- * generate more").
+ * generate more"); `coinsGrantMax` of coins (Eric, Dec 21: "I just need to refill my ... coins. ... put 100,000 coins in my account").
  */
 export const BOSS_TOKENS = {
   moves: 10,
@@ -6831,6 +6833,7 @@ export const BOSS_TOKENS = {
   grantMax: 10,
   keysGrantMax: 100,
   cratesGrantMax: 10,
+  coinsGrantMax: 100_000,
 } as const;
 
 /**
@@ -7468,6 +7471,15 @@ export const FAIRPLAY = {
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
+    /** Players one scheduled run reads at most (each one's level is worked out again after it, up to about 25 of D1's 1,000 queries a run). */
+    perRunPlayers: 8,
+    /**
+     * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
+     * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.
+     */
+    lookShare: 1 / 3,
+    /** A match whose position got no answer this many times, while the engine server answered a known one, waits behind every other match (never counted as checked). */
+    failTries: 3,
     /** Off-peak hours (UTC, from-to): watch cases are checked only then; reviews any time. */
     offPeakUtc: [3, 10] as readonly [number, number],
     /** The judges' best moves kept with each pick as evidence (FairMove.top): this many. (The re-check searches every legal move.) */

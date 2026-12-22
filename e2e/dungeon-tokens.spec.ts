@@ -169,6 +169,8 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.locator(".dt-top").getByRole("button", { name: "Start over" }).click();
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  // (Drawn once, too: the forest's overdraw and the lit tiles' colors below are read from the picture.)
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
   await expect(page.getByTestId("dt-line")).toHaveText("Tap a token to see where that piece can go.");
   // Two extra lives (Eric, Dec 21): a heart each, both whole inside the tray.
   await expect(page.getByRole("img", { name: "Two extra lives left" })).toBeVisible();
@@ -306,12 +308,17 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.waitForTimeout(500);
   await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", /^\d+$/);
   const draws = await page.getByTestId("dt-bigmap").getAttribute("data-draws");
+  // (The maze under it draws no frames meanwhile, Dec 22, and draws again once it closes.)
+  const mazeDraws = () => page.evaluate(() => (window as any).__dungeonFrames().n as number);
+  await page.evaluate(() => (window as any).__dungeonFrames(true));
   await page.waitForTimeout(500);
+  expect(await mazeDraws(), "the maze under the big map draws nothing").toBe(0);
   await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", draws!);
   // (A tap where the rook's token is lands on the map, which closes, and picks nothing.)
   const rookBox = (await page.locator('[data-piece="rook"]').boundingBox())!;
   await page.mouse.click(rookBox.x + rookBox.width / 2, rookBox.y + rookBox.height / 2);
   await expect(big).toBeHidden();
+  await expect.poll(mazeDraws, { message: "the maze draws again" }).toBeGreaterThan(0);
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
   expect(await mini.boundingBox()).toEqual(miniBox);
 
@@ -570,6 +577,8 @@ test("the Abominable Snowman's wall: he goes wild behind it, its card says what 
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
   if (await back.isVisible()) await back.click();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  // (`wallShown` is the scene's starting value, the wall up, until the maze has drawn its first frame: a slow runner read it before, Dec 22.)
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
   await expect.poll(async () => (await st()).stage).toBe("idle");
   expect(await st()).toMatchObject({ you: { c: 7, r: 21 }, fight: null, lives: 0, wallDown: true, wallShown: false });
 });

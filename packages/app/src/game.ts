@@ -705,6 +705,16 @@ export function stagesLine(ahead: readonly { size: number; from: number; to: num
   return `The ${versus(next.size)} plays ${span(next)}, ${between.length ? `then ${between.join(", ")}, ` : ""}then the 1 v 1${one ? ` from move ${one.from}` : ""}.`;
 }
 
+/**
+ * One a side left in a 50 v 50 (its 1 v 1; a stage called that can hold more, ties going through): no count of picks or of places in
+ * your team, each being one of one (Dec 21).
+ */
+export function oneEach(m: Pick<GameView, "settings" | "standings" | "boss">): boolean {
+  if (!isCrowdFifty(m)) return false;
+  const left = m.standings().filter((s) => !s.out);
+  return left.length === 2 && left[0]!.team !== left[1]!.team;
+}
+
 /** The rework's 1 v 1 has just begun (its first turn, solo or online): the banner's moment (C3). */
 export const oneVOneBegins = (m: Pick<GameView, "settings" | "stage" | "roundsPlayed" | "boss">) =>
   !m.boss && !!m.settings.crowdCuts?.length && m.stage === m.settings.crowdCuts.length && m.roundsPlayed === 0;

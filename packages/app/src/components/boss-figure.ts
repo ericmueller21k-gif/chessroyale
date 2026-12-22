@@ -6,6 +6,13 @@
 import { battleStarts } from "../characters/said.ts";
 
 /**
+ * The boss's figure sleeps between its pictures while he rests (BossCharacter.tsx): whatever changes what it shows wakes it at once.
+ * Everything that sets the state below, or a run in place, calls `wakeFigure`; a render of the figure looks again by itself.
+ */
+export const figureWakes = new Set<() => void>();
+export const wakeFigure = () => figureWakes.forEach((wake) => wake());
+
+/**
  * What the boss's figure shows instead of its beat, for as long as it's set (the Hidden Boss's phase 2): `before` (a loop)
  * until `since`, then `anims` in turn (a loop given with `ms` plays that long; a one-shot given with `ms` plays once and
  * holds its last frame for the rest), then `loop` for good. Its beat's lines and
@@ -16,6 +23,7 @@ export type FigureRun = { since: number; anims: readonly (string | { readonly an
 export const figure: { run: FigureRun | null } = { run: null };
 export function setFigureRun(run: FigureRun | null) {
   figure.run = run;
+  wakeFigure();
 }
 
 /**
@@ -27,6 +35,7 @@ export function setFigureRun(run: FigureRun | null) {
 export const suit: { at: number | null } = { at: null };
 export function setSuitAt(at: number | null) {
   suit.at = at;
+  wakeFigure();
 }
 
 /** What else a new battle clears: registered by the modules that keep a battle's state (BossCharacter.tsx), as they load. */
@@ -43,4 +52,5 @@ export function resetBeats() {
   figure.run = null;
   suit.at = null;
   for (const reset of resets) reset();
+  wakeFigure();
 }

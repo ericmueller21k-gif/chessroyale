@@ -885,7 +885,7 @@ export async function recordFairPlay(
   // match as its first try did, its own row left out.)
   const once = match.since !== undefined && match.lobby !== null;
   const history = await sql.all<HistoryRow>(
-    `SELECT id, perf, score, counted, played_at, summary FROM fairplay_matches WHERE user_id = ? ${once ? "AND NOT (lobby IS ? AND played_at >= ?)" : ""}
+    `SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ${once ? "AND NOT (lobby IS ? AND played_at >= ?)" : ""}
      ORDER BY played_at DESC, id DESC LIMIT 20`,
     userId,
     ...(once ? [match.lobby, match.since] : []),
@@ -893,7 +893,7 @@ export async function recordFairPlay(
   const rating = account.rating ?? null;
   const summary = matchSignals(match.moves, referenceStrength(history.slice(0, 10).map((h) => h.perf), rating));
   const c = await caseOf(sql, userId);
-  const inputs = [...levelInputs(history, await weighedTo(sql, userId, c)), { ...summary, at: now }];
+  const inputs = [...levelInputs(history, await weighed(sql, userId, c)), { ...summary, at: now }];
   let verdict = playerLevel(inputs, now, lv);
   // (Released from the engine pool lately (FAIRPLAY.release.watchDays): a closer watch, every match kept and deep-checked at once.)
   const watched = account.resident !== 1 && (await onReleaseWatch(sql, userId, now, c));
@@ -972,21 +972,24 @@ interface HistoryRow {
   counted: number;
   played_at: number;
   summary: string;
+  deep_done: number | null;
 }
 
 /**
  * Up to when the case's last decision weighed their matches: the decision, or, for the crowd's one look (crowdPoolAct), the last match it
- * read. Those played after it may still wait for the deep re-check as it frees them (the look's are read first), so they count from then on.
+ * read (`look`). Those played between the two may still wait for the deep re-check as it frees them (the look's are read first), so each
+ * counts once it's read: never on the devices' numbers alone, which would put a player just freed in review.
  */
-async function weighedTo(sql: Sql, userId: string, c: Case | null): Promise<number> {
+async function weighed(sql: Sql, userId: string, c: Case | null): Promise<{ at: number; look: number }> {
   const at = c?.decided_at ?? 0;
-  if (c?.decided_by !== "anticheat") return at;
-  return (await sql.first<{ last: number }>("SELECT json_extract(detail, '$.last') AS last FROM anticheat_events WHERE user_id = ? AND kind = 'look' AND at = ?", userId, at))?.last ?? at;
+  if (c?.decided_by !== "anticheat") return { at, look: at };
+  const look = (await sql.first<{ last: number }>("SELECT json_extract(detail, '$.last') AS last FROM anticheat_events WHERE user_id = ? AND kind = 'look' AND at = ?", userId, at))?.last ?? at;
+  return { at, look };
 }
 
-/** A player's stored matches as playerLevel reads them: those played after `since`. Earlier ones were weighed by a decision on the case (weighedTo). */
-function levelInputs(history: readonly HistoryRow[], since: number): LevelInput[] {
-  return history.filter((h) => h.played_at > since).map((h) => releaseInput(h));
+/** A player's stored matches as playerLevel reads them: those the case's last decision didn't weigh (weighed). */
+function levelInputs(history: readonly HistoryRow[], w: { at: number; look: number }): LevelInput[] {
+  return history.filter((h) => h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1)).map((h) => releaseInput(h));
 }
 
 /** A stored match as playerLevel reads it, with the deep re-check's very best and top 3 picks that "Looks human now" reads too. */
@@ -1042,12 +1045,12 @@ async function poolNewAccount(sql: Sql, userId: string, now: number): Promise<bo
 /** The new-account rule's reason to pool this account now (its first FAIRPLAY.pool.newGames matches since the case's last decision), or null. */
 async function newAccountPoolReason(sql: Sql, userId: string, c: Case | null): Promise<string | null> {
   const first = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary FROM fairplay_matches WHERE user_id = ? ORDER BY played_at, id LIMIT ?",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at, id LIMIT ?",
     userId,
     FAIRPLAY.pool.newGames,
   );
   const since = c?.decided_at ?? 0;
-  return newAccountPool(levelInputs(first, 0).map((m) => ({ ...m, counts: m.at > since })));
+  return newAccountPool(first.map((h) => releaseInput(h)).map((m) => ({ ...m, counts: m.at > since })));
 }
 
 /** What actOn would do with this level for an account with no case (residents.ts WouldHave), or null for nothing. */
@@ -1059,10 +1062,10 @@ export function wouldHave(verdict: LevelVerdict): "watch" | "review" | "pool" | 
 /** A player's level from their stored matches now (since the case's last decision), acting on nothing. */
 async function levelNow(sql: Sql, userId: string, c: Case | null, now: number): Promise<LevelVerdict> {
   const history = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 20",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 20",
     userId,
   );
-  return playerLevel(levelInputs(history, await weighedTo(sql, userId, c)), now, FAIRPLAY.levels);
+  return playerLevel(levelInputs(history, await weighed(sql, userId, c)), now, FAIRPLAY.levels);
 }
 
 type Enforcement = "watch" | "review" | "pool" | "ban";
@@ -1141,12 +1144,12 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
  * Before it, the lock over them as the sim ran it after each match (playerLevel over the first m at the m-th's time, for each m): a match
  * at the ban level among the first ones, deep-checked after newer ones (as the queue went before Dec 22), still locks, though the lock
  * after each match reads only the newest 20 by then (the delta 2 review's m1). Matches played after the look's last still count once it
- * frees them (weighedTo). Not out then: a person decides (the pool tab's "Release?" still reads their newest matches).
+ * has freed them and they're read (weighed). Not out then: a person decides (the pool tab's "Release?" still reads their newest matches).
  */
 async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
   if (pool.lockedAt !== null) return "none";
-  const rows = await sql.all<HistoryRow & { deep_done: number | null }>(
+  const rows = await sql.all<HistoryRow>(
     "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 200",
     userId,
     pool.since,
@@ -1163,7 +1166,7 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
   if (level.level === "ban") return lock(level);
   if (pool.mode !== "crowd" || pool.again) return "none";
   const look = FAIRPLAY.release.lookAt;
-  const first = await sql.all<HistoryRow & { deep_done: number | null }>(
+  const first = await sql.all<HistoryRow>(
     "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at, id LIMIT ?",
     userId,
     pool.since,
@@ -1178,7 +1181,7 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
   }
   const poolings = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_log WHERE user_id = ? AND action IN ('pool', 'guest pool')", userId))?.n ?? 1;
   if (!looksHuman(firstIn, poolings)) return "none";
-  // (Where the look ended, written first: their matches since then still count after the release. weighedTo.)
+  // (Where the look ended, written first: their matches since then still count after the release, once read. weighed.)
   await sql.run("INSERT INTO anticheat_events (at, kind, user_id, detail) VALUES (?, 'look', ?, ?)", now, userId, JSON.stringify({ last: first[look - 1]!.played_at }));
   await setCase(sql, userId, "watch", "anticheat", `released: looks human now (their first ${look} pooled matches)`, now);
   return "release";

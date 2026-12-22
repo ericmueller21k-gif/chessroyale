@@ -276,10 +276,9 @@ export function dungeonSave(p: Place, me: string | null) {
     if (!res.ok) return false;
     const b = (await res.json()) as { saved?: unknown; savedAt?: unknown };
     const now = readKept(p);
-    // (Not saved, but the server holds this very stamp and this device had sent it before: that send landed with its answer lost, and the
-    // run has changed since under the same stamp (the account's wall of ice, `followed`). It's this device's own copy: #1602's review.)
-    const landed = b.savedAt === s.savedAt && base.includes(s.savedAt);
-    if (b.saved !== true && !landed) {
+    // (A stamp sent twice, the account's wall of ice changing the run between (`followed`), is `saved` whichever landed: the server leaves
+    // the wall out as it compares, dungeon.ts `saveDungeonRun`.)
+    if (b.saved !== true) {
       const held = b.savedAt;
       const known = follows(now) && typeof held === "number";
       // (The two were on their way at once, and the later one landed first: it's this device's own, still named or saved over since, so the
