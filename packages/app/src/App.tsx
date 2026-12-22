@@ -3010,6 +3010,8 @@ export function App() {
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
   const townLayerPage = (page: NonNullable<typeof townLayer>["page"], other: ProfileTarget | null): FrontPage | undefined =>
     other && !other.you ? undefined : ({ friends: "lobby", quests: "quests", shop: "shop", profile: "profile", ladder: "ladder" } as const)[page];
+  /** A card over the town (Daily Quests, Play with friends), which shows round it, not a page that hides it. */
+  const townLayerSee = (l: NonNullable<typeof townLayer>) => !profileOpen && (l.page === "quests" || l.page === "friends");
   /**
    * The town layer's page: each page's own component, as the main menu opens it (Eric, Nov 22: "we should do the same thing for all these
    * other stuff"). The shop and your profile in the page's own column; Daily Quests and Play with friends are home's cards, over the town
@@ -3051,7 +3053,7 @@ export function App() {
         onClose={closeTownLayer}
       />
     );
-    const pop = !profileOpen && (l.page === "quests" || l.page === "friends");
+    const pop = townLayerSee(l);
     // (A computer's: in the town's middle column, the page's column inside it. A phone's: the whole screen in the page's own frame, as
     // the inventory layer's.)
     return (
@@ -3179,7 +3181,7 @@ export function App() {
       <>
         <TownPage
           nav={townNav}
-          layer={townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer) }}
+          layer={townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) }}
           pages={{ quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
           askLeave={askLeave}
           seat={townSeat}

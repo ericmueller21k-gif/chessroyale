@@ -338,7 +338,13 @@
         "e2e/boss-side.spec.ts",
         "e2e/side-same-size.spec.ts",
         "e2e/boss-speech.spec.ts",
-        "e2e/king-attack.spec.ts"
+        "e2e/king-attack.spec.ts",
+        "e2e/alfil.spec.ts",
+        "e2e/birdie.spec.ts",
+        "e2e/hopper.spec.ts",
+        "e2e/moo.spec.ts",
+        "e2e/sawyer.spec.ts",
+        "e2e/timber.spec.ts"
       ]
     },
     "the boss battle's screen and dock": {

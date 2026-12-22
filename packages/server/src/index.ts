@@ -248,7 +248,7 @@ export default {
         await recountDeep(sql, Date.now(), { mail: caseMailer(env) }).catch(failed("fairplay-recount"));
         const search = containerSearch(env);
         if (search) {
-          const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env) });
+          const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env), failed: failed("fairplay-deep") });
           if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
         }
         // Ranked 1 v 1's checks (fairplay-duel.ts): games our residents' program didn't score in time settle with what came (its deep
