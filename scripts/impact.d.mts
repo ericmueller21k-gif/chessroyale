@@ -37,7 +37,7 @@ export interface ImpactMap {
   pages: { page: string; title: string; score: number; codeScore: number; paths: { path: string; line: { n: number; text: string } | null; how: string }[]; rules: { line: number; items: { n: number; text: string }[] } | null }[];
   shared: { path: string; pages: string[] }[];
   byPath: Record<string, PageHit[]>;
-  e2e: { full: string | null; specs: string[]; smoke: string[]; local: string[]; why: { path: string; runs: string }[]; deferred: string[]; areas: string[] };
+  e2e: { full: string | null; specs: string[]; smoke: string[]; local: string[]; why: { path: string; runs: string }[]; deferred: string[]; areas: string[]; unplaced: { path: string; fix: string }[] };
   unit: { local: string[]; starMore: string[]; direct: string[]; ci: { test: string; via: string }[]; byPath: Record<string, { direct: string[]; hop: number }> };
   rules: { line: number; section: string; title: string; guards: string[]; guarded: string[]; why: string }[];
   guardEdits: string[];
