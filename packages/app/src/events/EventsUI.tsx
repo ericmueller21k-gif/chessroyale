@@ -428,7 +428,7 @@ export function EventsPopup({
                 <Countdown at={ev.startsAt} />
               </>
             ) : (
-              <div class="ev-livebox">
+              <div class="ev-livebox none">
                 <strong>{ev?.note ?? "No event this week"}</strong>
               </div>
             )}

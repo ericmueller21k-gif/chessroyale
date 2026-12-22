@@ -391,6 +391,15 @@
     system-ui,
     sans-serif;
 }
+/* (No event, or why it was called off: on a phone, words that fit the box, Dec 22.) */
+.ev-livebox.none {
+  text-align: center;
+}
+@media (max-width: 480px) {
+  .ev-livebox.none strong {
+    font-size: 22px;
+  }
+}
 .ev-livebox span:last-child {
   font-size: 13px;
   color: #d9dbe0;
