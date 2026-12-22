@@ -15,7 +15,8 @@
   min-height: 0;
   padding: 6px 14px 8px;
   box-sizing: border-box;
-  overflow: hidden;
+  /* (Not `hidden`, which a script or a focus can still scroll: the figures' clear edges reach a few px past the window.) */
+  overflow: clip;
 }
 .tb-top {
   flex: none;

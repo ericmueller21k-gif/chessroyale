@@ -54,6 +54,13 @@ async function nothingScrolls(page: Page) {
   const s = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, ih: innerHeight, w: document.documentElement.scrollWidth, iw: innerWidth }));
   expect(s.h, "the page's height").toBeLessThanOrEqual(s.ih);
   expect(s.w, "the page's width").toBeLessThanOrEqual(s.iw);
+  // (Nor can anything slide the match inside it, as bringing a button into view did.)
+  const slid = await page.evaluate(() => {
+    const e = document.querySelector(".tb-screen")!;
+    e.scrollTo(50, 50);
+    return [e.scrollLeft, e.scrollTop];
+  });
+  expect(slid, "the match slid inside its screen").toEqual([0, 0]);
   for (let i = 0; i < 2; i++) {
     const b = (await page.locator(".tb-pane .board-wrap").nth(i).boundingBox())!;
     expect(b.y, `board ${i + 1}'s top`).toBeGreaterThanOrEqual(0);
