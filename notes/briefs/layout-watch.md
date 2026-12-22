@@ -39,3 +39,6 @@ landing off its square.
 ## New things come first (Eric, Dec 21: "is something getting cut off? Is it forcing something weird in a different place? That's the problem I'm most afraid of")
 When the director sends a branch and a sha, build it and check what's new at every size before going back to your round. Answer "fine", or the list. Record it in
 `layout/AUDIT.md` under "New things checked before they went live". A new screen or bubble doesn't merge without it.
+
+- **Signed in, with the friends and chat panel showing** (Dec 22: a champion preview lay under it at 1024 x 768 and Close couldn't be tapped; two of us had called it fine): check every shop,
+  locker and window screen that way wherever the size has the panel, and tap each window's Close at every size.

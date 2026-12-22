@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:20Z Dec 22 (real clock: 01:12Z)
+- **#1606's preview at 1024 to 1299 px wide** goes under the friends and chat panel (signed in); Close can't be tapped. Known, NOT holding #1606: the fix (one media query + a test) comes
+  in #1605's push. The layout watch now checks windows signed in, with the panel showing.
+- **#1605:** the buy button with the real opening works in the local copy (71060818c, unpushed); key sizes being checked.
+- **#1618:** covered words fixed (aa3f69e2, CI canceled); now the bubble rises clear of a boss it would cover. Helper says "this is the last push" when done; only that run counts.
+
 ## 04:14Z Dec 22 (real clock: 01:06Z)
 - **Hunt, 1 of 5 in: anticheat** (notes/hunt/anticheat.md, ten findings). One more came by message only and stays out of public files: it's the last message of session_01JuCWRvk7MwpKCPL1FdZSKw
   to me (I read it against main: it holds). The checker gets it by message too; its fix is full lane. Don't archive that session until the checker is done.
