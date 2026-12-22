@@ -2,13 +2,13 @@ import { expect, type Page } from "@playwright/test";
 import { asAdmin, localSql, named, openBossRaid, openSoloBoss, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
-import { SILLY, sillyFits } from "./silly-fit.ts";
+import { SILLY, sillyFits, sillyStays } from "./silly-fit.ts";
 
 /**
  * A silly champion's subtitles fit (Eric, Dec 21: "is something getting cut off? Is it forcing something weird in a different place?
  * That's the problem I'm most afraid of."): every line that teaches, under each silly champion's longest noise, at every size, in every
  * battle he stands in. The words are whole, on screen and on top; the bubble covers nothing the God King's longest tip doesn't; nothing
- * else on the page moves; and where the noise doesn't fit, the bubble is the God King's own with that line (e2e/silly-fit.ts). A tower
+ * else on the page moves; the bubble stays put while a line is up; and where the noise doesn't fit, the bubble is the God King's own with that line (e2e/silly-fit.ts). A tower
  * party's floor and the Hidden Boss's room are measured in their own specs. docs/decisions/2026-12-21-silly-subtitles.md.
  */
 test.describe.configure({ mode: "parallel" });
@@ -47,6 +47,7 @@ for (const { id, noise } of SILLY) {
     await START(page);
     await inPlay(page);
     await sillyFits(page, noise, "alone");
+    await sillyStays(page, noise, "alone");
     await page.goto(`/?debug&boss=clown&clock=1500&laststand=0&${on}`);
     await openSoloBoss(page);
     for (const n of [1, 2]) {

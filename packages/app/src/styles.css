@@ -6484,6 +6484,11 @@ body:has(.gk-command) > .dk-plus {
 .speech-rest {
   visibility: hidden;
 }
+/* (A noise over its subtitle stays on one row, or it goes: SpeechBox.) */
+.speech-clip:has(+ .speech-sub) {
+  display: block;
+  white-space: nowrap;
+}
 /* A box that would run off the screen takes a smaller size first (SpeechBox), then moves back into view. */
 .gk-bubble.fit1,
 .bc-bubble.fit1 {

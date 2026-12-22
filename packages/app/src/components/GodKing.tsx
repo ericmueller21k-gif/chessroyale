@@ -6,8 +6,9 @@ import { createPortal } from "preact/compat";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
 import { championLook, championOn, withChampion } from "../characters/champions.ts";
 import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
-import { championName } from "../champion-on.ts";
+import { championName, championVoice } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
+import { headAtRest } from "../speech-place.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { KING_COMMAND, KING_SUMMON, pieceAt } from "@chessroyale/chess";
@@ -42,17 +43,33 @@ function frameImage(side: "w" | "b", frame: Frame, ch: Character = GOD_KING): Im
  * slow phone the first time it shows (the Hidden Boss's phase change drains him through his Last Stand's blows, a new
  * frame every few hundredths of a second). Returns a cancel.
  */
-export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: () => void): () => void {
+export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: () => void, ch?: Character): () => void {
   let i = 0;
   let raf = 0;
   const step = () => {
     const t0 = performance.now();
-    while (i < frames.length && performance.now() - t0 < 4) frameImage(side, frames[i++]!);
+    while (i < frames.length && performance.now() - t0 < 4) frameImage(side, frames[i++]!, ch);
     if (i < frames.length) raf = requestAnimationFrame(step);
     else done?.();
   };
   raf = requestAnimationFrame(step);
   return () => cancelAnimationFrame(raf);
+}
+
+/**
+ * A silly champion's highest idle frame, by champion and look: his words stand clear of it (speech-place.ts `headAtRest`), so they never
+ * move after his head nor cover it. Found once his idle is drawn ahead; null until then.
+ */
+const highest = new Map<string, ImageData | null>();
+function highestIdle(side: "w" | "b", ch: Character): ImageData | null {
+  const key = `${ch.id}:${championLook(side, ch)}`;
+  const known = highest.get(key);
+  if (known !== undefined) return known;
+  highest.set(key, null);
+  const frames = ch.anims.idle!.frames;
+  const top = (im: ImageData) => im.data.findIndex((v, i) => i % 4 === 3 && v > 40);
+  prewarmKing(side, frames, () => highest.set(key, frames.map((f) => frameImage(side, f, ch)).reduce((a, b) => (top(b) < top(a) ? b : a))), ch);
+  return null;
 }
 
 /** Placing his frame: his drawing space (one board square) fills the box's height, his feet at its bottom center. (Every champion's is his.) */
@@ -97,6 +114,9 @@ export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls
         const id = `${c.id}:${s.anim}:${s.frame}`;
         if (id !== last) {
           g.putImageData(frameImage(side, c.ch.anims[s.anim]!.frames[s.frame]!, c.ch), 0, 0);
+          const high = s.anim === "idle" && championVoice().line === "silly" ? highestIdle(side, c.ch) : null;
+          if (high) headAtRest.set(g.canvas, high);
+          else headAtRest.delete(g.canvas);
           box.current?.setAttribute("data-anim", s.anim);
           if (c.id !== DEFAULT_CHAMPION) box.current?.setAttribute("data-champion", c.id);
           else box.current?.removeAttribute("data-champion");

@@ -478,9 +478,8 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       if (res.place?.width) e.style.width = `${res.place.width}px`;
       if (res.place?.small) e.classList.add("fit1");
       const [bw, bh] = [e.offsetWidth, e.offsetHeight];
-      // (A subtitle's longest word wider than a box this narrow.)
-      const words = e.querySelector(".speech-sub");
-      const spills = !!words && words.scrollWidth > words.clientWidth;
+      // (The noise, one row, or a subtitle's longest word wider than a box this narrow.)
+      const spills = !!sub && [...e.querySelectorAll(".speech-clip, .speech-sub")].some((s) => s.scrollWidth > s.clientWidth);
       e.style.width = wasW2;
       e.classList.toggle("fit1", wasSmall2);
       const p = res.place;

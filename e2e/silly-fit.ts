@@ -16,23 +16,19 @@ const TIP_LINES = TIPS.flatMap((t) => t.lines.filter((l) => l.who === "king").ma
 const TEACHING = [...new Set([...[...TEACHES].flatMap((c) => KING_LINES[c]), ...TIP_LINES, ...["bishop", "knight"].flatMap((p) => FREEZE_LINES.king.map((l) => l.replace("{piece}", p)))])];
 
 const silly = (Object.keys(CHAMPION_VOICES) as ChampionId[]).filter((id) => CHAMPION_VOICES[id].line === "silly");
-/** Each silly champion and his longest noise. Until one is in the registry, the Ninja stands in, with a noise as long as one can be. */
+/** Each silly champion and his longest noise. Until one is in the registry, the God King stands in, with a noise as long as one can be. */
 export const SILLY: { id: ChampionId; noise: string }[] = silly.length
   ? silly.map((id) => ({ id, noise: ([...TEACHES] as const).flatMap((c) => sillyNoises(CHAMPION_VOICES[id].lines!, c)).reduce((a, b) => (b.length > a.length ? b : a)) }))
-  : [{ id: "ninja", noise: "WOMP WOMP WOMP!!" }];
+  : [{ id: "god-king", noise: "WOMP WOMP WOMP!!" }];
 
 type Fit = { size: string; lines: number; plain: string[]; tallest: { text: string; w: number; h: number }; problems: string[] };
 
-/**
- * Says every teaching line in the battle on `page`, with his champion on, and returns what doesn't hold at each size. Each line is said,
- * drawn, measured and taken off within one task of the page, so nothing else on it runs in between and any box that differs was moved by
- * the bubble.
- */
-async function sillyFit(page: Page, noise: string, where: string, lines: readonly string[]): Promise<Fit[]> {
+/** Looks at the battle on `page` at every size, one after another. */
+async function eachSize<T>(page: Page, where: string, look: (size: string) => Promise<T>): Promise<T[]> {
   const cdp = await page.context().newCDPSession(page);
   const was = page.viewportSize()!;
   const { touch, scale } = await page.evaluate(() => ({ touch: matchMedia("(pointer: coarse)").matches, scale: devicePixelRatio }));
-  const out: Fit[] = [];
+  const out: T[] = [];
   for (const s of SIZES) {
     await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: s.mobile, maxTouchPoints: s.mobile ? 5 : 1 });
     await page.setViewportSize({ width: s.width, height: s.height });
@@ -41,29 +37,87 @@ async function sillyFit(page: Page, noise: string, where: string, lines: readonl
     await expect.poll(() => page.evaluate(() => [screen.width, screen.height, matchMedia("(pointer: coarse)").matches]), { message: `${where}, ${s.name}: the window` }).toEqual([s.width, s.height, s.mobile]);
     await page.waitForTimeout(700);
     await expect(page.locator(".gk-unit").first(), `${where}, ${s.name}: his place`).toBeVisible();
-    out.push({ size: `${where}, ${s.name}`, ...(await page.evaluate(measure, { noise, lines, tips: TIP_LINES })) });
-    const shot = process.env.STILLS;
-    if (shot) {
-      const worst = out.at(-1)!.tallest.text || TIP_LINES.reduce((a, b) => (b.length > a.length ? b : a));
-      await page.evaluate(([n, w]) => (window as any).sayKing(n, undefined, w), [noise, worst] as const);
-      await page.waitForTimeout(3500);
-      await page.screenshot({ path: `${shot}/${where}-${s.name}.png`.replace(/ /g, "-") });
-    }
+    out.push(await look(`${where}, ${s.name}`));
   }
   // (The page as it was, for a spec that goes on.)
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: touch, maxTouchPoints: touch ? 5 : 1 });
   await page.setViewportSize(was);
   await cdp.send("Emulation.setDeviceMetricsOverride", { ...was, deviceScaleFactor: scale, mobile: touch, screenWidth: was.width, screenHeight: was.height });
   await page.waitForTimeout(700);
-  if (process.env.STILLS) console.log(out.map((f) => `${f.size}: ${f.plain.length}/${f.lines} plain, tallest ${f.tallest.w}×${f.tallest.h}, ${f.problems.length} problems`).join("\n"));
   return out;
 }
 
-/** `sillyFit`, held to: nothing wrong at any size, and (every line said) his noise shown with its words at four sizes or more: a computer's have the room. */
+/**
+ * Says every teaching line in the battle on `page`, with his champion on, and returns what doesn't hold at each size. Each line is said,
+ * drawn, measured and taken off within one task of the page, so nothing else on it runs in between and any box that differs was moved by
+ * the bubble.
+ */
+async function sillyFit(page: Page, noise: string, where: string, lines: readonly string[]): Promise<Fit[]> {
+  const shots = process.env.STILLS;
+  const out = await eachSize(page, where, async (size) => {
+    const fit = { size, ...(await page.evaluate(measure, { noise, lines, tips: TIP_LINES })) };
+    if (shots) {
+      const worst = fit.tallest.text || TIP_LINES.reduce((a, b) => (b.length > a.length ? b : a));
+      await page.evaluate(([n, w]) => (window as any).sayKing(n, undefined, w), [noise, worst] as const);
+      await page.waitForTimeout(3500);
+      await page.screenshot({ path: `${shots}/${size}.png`.replace(/[ ,×]+/g, "-") });
+    }
+    return fit;
+  });
+  if (shots) console.log(out.map((f) => `${f.size}: ${f.plain.length}/${f.lines} plain, tallest ${f.tallest.w}×${f.tallest.h}, ${f.problems.length} problems`).join("\n"));
+  return out;
+}
+
+/**
+ * A line's bubble stays where and as it was first drawn for as long as it's up (its fade aside), at every size: through his idle, whatever
+ * he does with his head, and covers none of it.
+ */
+export async function sillyStays(page: Page, noise: string, where: string) {
+  const seen = await eachSize(page, where, async (size) => {
+    const seen = await page.evaluate(
+      async ([noise, words]) => {
+        // (The last size's line off first; then from this one's first drawing on, in microtasks.)
+        for (const line of [["", undefined], [noise, words]]) {
+          (window as any).sayKing(line[0], undefined, line[1]);
+          for (let i = 0; i < 12; i++) await Promise.resolve();
+        }
+        const looks: { what: string; box: number[] }[] = [];
+        let covered = 0;
+        for (const t0 = performance.now(); performance.now() - t0 < 3200; await new Promise((r) => requestAnimationFrame(r))) {
+          const b = [...document.querySelectorAll<HTMLElement>(".gk-unit .gk-bubble")].find((e) => e.offsetWidth > 0);
+          // (His head's pixels under it: the top third of him as drawn now.)
+          const cv = b?.closest(".gk-unit")?.querySelector<HTMLCanvasElement>("canvas.gk-canvas");
+          if (b && cv) {
+            const [r, c] = [b.getBoundingClientRect(), cv.getBoundingClientRect()];
+            const px = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
+            const rows = [...Array(cv.height).keys()].filter((y) => [...Array(cv.width).keys()].some((x) => px[(y * cv.width + x) * 4 + 3]! > 40));
+            let under = 0;
+            for (const y of rows.slice(0, Math.ceil(rows.length * 0.3)))
+              for (let x = 0; x < cv.width; x++) {
+                const [X, Y] = [c.left + ((x + 0.5) * c.width) / cv.width, c.top + ((y + 0.5) * c.height) / cv.height];
+                if (px[(y * cv.width + x) * 4 + 3]! > 40 && X > r.left && X < r.right && Y > r.top && Y < r.bottom) under++;
+              }
+            covered = Math.max(covered, under);
+          }
+          const now = b ? { what: b.querySelector(".speech-sub") ? "noise" : "words", box: [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight] } : { what: "none", box: [0, 0, 0, 0] };
+          if (JSON.stringify(looks.at(-1)) !== JSON.stringify(now)) looks.push(now);
+        }
+        return { looks, covered };
+      },
+      [noise, "Their bishop is frozen solid."] as const,
+    );
+    return { size, ...seen };
+  });
+  expect(seen.filter((s) => s.covered > 0).map((s) => `${s.size}: ${s.covered} px of his head`), `${where}: his words over his head`).toEqual([]);
+  // (Within 2 px: the God King's own is placed again by his breath's high frame, speech-place.ts TAIL_TIP.)
+  for (const { size, looks } of seen) for (const l of looks) expect(l.what === looks[0]!.what && l.what !== "none" && l.box.every((n, i) => Math.abs(n - looks[0]!.box[i]!) <= 2), `${size}: ${JSON.stringify(looks)}`).toBe(true);
+}
+
+/** `sillyFit`, held to: nothing wrong at any size, and (every line said) his noise shown with its words at two sizes or more: a computer's have the room. */
 export async function sillyFits(page: Page, noise: string, where: string, lines: readonly string[] = TEACHING) {
   const all = await sillyFit(page, noise, where, lines);
   expect(all.flatMap((f) => f.problems.map((p) => `${f.size}: ${p}`))).toEqual([]);
-  if (lines === TEACHING) expect(all.filter((f) => f.plain.length < f.lines).length, `${where}: sizes that show his noise`).toBeGreaterThanOrEqual(4);
+  if (lines === TEACHING) expect(all.filter((f) => f.plain.length < f.lines).length, `${where}: sizes that show his noise`).toBeGreaterThanOrEqual(2);
 }
 
 /** Runs in the page: see `sillyFit`. */
@@ -103,10 +157,16 @@ async function measure({ noise, lines, tips }: { noise: string; lines: readonly 
   /** The clocks (whatever reads as a time), the boards, the buttons, the chat and your pawn. */
   const guarded = () => {
     const seen = (e: Element) => (e as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest(".gk-bubble");
-    const kinds: [string, string][] = [["board", ".hb-board"], ["bar", ".boss-bar, .hud-row, .boss-dock-main"], ["button", "button:not(.gk-unit-btn), a[href], input, select, textarea"], ["chat", ".qchat, .under-board"], ["your pawn", ".you-pawn"]];
-    const out = kinds.flatMap(([kind, sel]) => [...document.querySelectorAll(sel)].filter(seen).map((e) => ({ e, kind })));
+    const kinds: [string, string][] = [["board", ".hb-board"], ["bar", ".boss-bar, .hud-row, .boss-dock-main"], ["button", "button:not(.gk-unit-btn), a[href], input, select, textarea"], ["chat", ".qchat, .under-board"], ];
+    const out = kinds.flatMap(([kind, sel]) => [...document.querySelectorAll(sel)].filter(seen).map((e) => ({ e, kind, box: boxOf(e) })));
+    // (Your pawn as drawn: its piece fills the middle of its picture, 18% in from the top and 20% from the sides.)
+    for (const e of [...document.querySelectorAll(".you-pawn-bob")].filter(seen)) {
+      const b = boxOf(e);
+      const [w, h] = [b.r - b.l, b.b - b.t];
+      out.push({ e, kind: "pawn", box: { l: b.l + 0.2 * w, t: b.t + 0.18 * h, r: b.r - 0.2 * w, b: b.b } });
+    }
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/^\s*\d+:\d\d/.test(n.textContent ?? "") && seen(n.parentElement!)) out.push({ e: n.parentElement!, kind: "clock" });
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/^\s*\d+:\d\d/.test(n.textContent ?? "") && seen(n.parentElement!)) out.push({ e: n.parentElement!, kind: "clock", box: boxOf(n.parentElement!) });
     return out;
   };
   const show = async (text: string, sub: string) => {
@@ -141,7 +201,7 @@ async function measure({ noise, lines, tips }: { noise: string; lines: readonly 
   const baseline = async () => {
     await cleared();
     const b = (await show(longest, ""))!;
-    covers = new Map(guarded().map(({ e }) => [e, over(boxOf(b), boxOf(e))]));
+    covers = new Map(guarded().map((g) => [g.e, over(boxOf(b), g.box)]));
     font = parseFloat(getComputedStyle(b.querySelector(".speech-line")!).fontSize);
     await cleared();
   };
@@ -187,7 +247,7 @@ async function measure({ noise, lines, tips }: { noise: string; lines: readonly 
     // (The words alone are held to the God King's own box, below.)
     if (sub && (box.l < 0 || box.t < 0 || box.r > innerWidth || box.b > innerHeight)) bad("the bubble is off the screen");
     const what = guarded();
-    const mine = what.map(({ e }) => over(box, boxOf(e)));
+    const mine = what.map((g) => over(box, g.box));
     await cleared();
     const after = page();
     const shifts = [...new Set([...moved(before, during), ...moved(before, after)])];

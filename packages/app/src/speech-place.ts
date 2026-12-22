@@ -156,7 +156,13 @@ export function choosePlace(w: number, h: number, head: Box, bounds: Box, hard: 
 }
 
 /**
- * His head as drawn now, on the page: the top of his drawn pixels and the columns drawn in his top HEAD_SHARE, read from his canvas
+ * A figure whose words are placed by one picture of him whatever he's drawn as now: his canvas and that picture (GodKing.tsx: a silly
+ * champion's highest idle frame. He throws his head about, and his words jumped after it mid-line. Dec 22).
+ */
+export const headAtRest = new WeakMap<HTMLCanvasElement, ImageData>();
+
+/**
+ * His head as drawn now (`headAtRest` aside), on the page: the top of his drawn pixels and the columns drawn in his top HEAD_SHARE, read from his canvas
  * (mirrored or not, at its size). Null when it isn't laid out; his canvas's box when its pixels can't be read.
  */
 export function drawnHead(cv: HTMLCanvasElement): Box | null {
@@ -166,7 +172,7 @@ export function drawnHead(cv: HTMLCanvasElement): Box | null {
   try {
     const g = cv.getContext("2d", { willReadFrequently: true });
     if (!g) return { left: r.left, top: r.top, right: r.right, bottom: r.top + r.height * HEAD_SHARE };
-    data = g.getImageData(0, 0, cv.width, cv.height).data;
+    data = (headAtRest.get(cv) ?? g.getImageData(0, 0, cv.width, cv.height)).data;
   } catch {
     return { left: r.left, top: r.top, right: r.right, bottom: r.top + r.height * HEAD_SHARE };
   }
@@ -254,9 +260,13 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
   return tail !== "down" || visibleBoxes(SOFT_SEL, e).every((o) => !hits(box, o) || hits(o, head));
 }
 
-/** What a noise over a subtitle never covers besides (SpeechBox's `plain`): anything to tap but the speaker himself, and the chat. */
+/**
+ * What a noise over a subtitle never covers besides (SpeechBox's `plain`): anything to tap but the speaker himself, the chat, and your
+ * pawn as drawn (the middle of its picture), which FIGURE_SEL lets go where his head reaches into its box (the Goose's beak, a fallen king).
+ */
 export const CONTROL_SEL = "button:not(.gk-unit-btn), a[href], input, select, textarea, .under-board, .qchat";
-export const coversControl = (e: Element, box: Box): boolean => visibleBoxes(CONTROL_SEL, e).some((o) => hits(box, o));
+const pawnIn = (b: Box): Box => ({ left: b.left + 0.2 * (b.right - b.left), top: b.top + 0.18 * (b.bottom - b.top), right: b.right - 0.2 * (b.right - b.left), bottom: b.bottom });
+export const coversControl = (e: Element, box: Box): boolean => [...visibleBoxes(CONTROL_SEL, e), ...visibleBoxes(".you-pawn-bob", e).map(pawnIn)].some((o) => hits(box, o));
 
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
 export const BUBBLE_MIN_W = 96;
