@@ -1901,6 +1901,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - #1630's own new step in matchmaking.spec.ts plays e2e4/e7e5, illegal after a Random opening: its helper is fixing it in the last push.
 - **Bunny** 2f850f985bff8547ad58f8f4590c71c3a8ffca1c, stills 9ff9c4ea, sheets and lines looked at: good. No PR yet: opens together with the
   Baboon's (one full run, on his), who has the sha. Color sheets' printed odds are old (Inferno 1%, Stained Glass 0.5% in the code).
+- **#1632** now at dcadc176951616583b200bb08f41b738549b3002 (one query, limit 600 unchanged); full run started; delta reviewer
+  session_01JuCWRvg9jUmddJhdj12fwv. Merge on its MERGE + green, then archive helper and reviewer.
 - **#1626 small-window CLEARED** by the layout watch at 9b3333b3 (merge on green). Timber, Grex and Dash bars in small raid windows: layout-battle.
 - layout-battle also got (Bunny's sheets): last words over the pawn at 360 and tablet upright; words over the Moves list while an egg is raised.
 - #1630: 1d191b40's run canceled, one more push coming (5 small points). Then merge its sha into crowd-one-copy.
