@@ -6038,3 +6038,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **claude/load-again** 55753e037705a9523fe810b01c666473da018948 (mine; built on #1640): a screen that didn't load tries again once back online + #1640's nits. PR after #1640 is on main.
 - Later: `stand-on-page.test.ts` near its 5 s limit, grows per champion (told the Baboon's helper).
 - **#1638 merged** 05:14Z as 8a6d1e06191beb9fcb0337dcb24b3faf8aa27b71 (1,599 passed, 0 flaky); **#1628 merged** right after as 01b1e403d3cd7f894d6b6370100b09cd054cac5a. Both helpers archived. Main's e2e running at dc0e9fe4, next at 01b1e403.
+- **layout-windows 70902e1b9** (33, 34, 36, 37, 3): read, every sheet looked at: good. Watch shift 2 checking (tablet across's frame moved to <html>). MERGE → PR (body notes/pr-body-layout-windows.md; full-e2e, as it touches every page there). 38 to 42 follow as a
+  second PR. "Tap anywhere" under the box when it's at the top: Eric told (his Nov 7 call was "over the box"), can veto.
+- Small, later: Weekly Cup's "No event this week" on phones wraps and sits left; 1 px light line at the bottom of the tablet across's frame while dimmed.
