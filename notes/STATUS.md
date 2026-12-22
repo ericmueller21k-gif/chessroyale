@@ -104,6 +104,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 18:31Z by the clock
+- **MERGED with Eric's OK: #1655 (pawn), #1653 (dungeon question), #1633 (name tag test) = main 388d44117743aa6d2684abda59595024363027cd.** Deploy and full run watched. Both helpers archived. Eric allowed that one merge command by hand; the next merges are asked for as usual.
+- Two-board fight's XP: session_01JuCWRuQrx9euAtCNocaBoE, claude/two-boards-xp (full lane).
+- **Wide columns** 8801d46cc (session_01JuCWRu1mP4hBkRDvWzp3w6): rule good; sent back: the raid's boss keeps 96 x 120 from 1100 px up, play Don Dough at 900 x 700, same boss in both rows of Eric's picture, merge main after #1672.
+- #1672: 991 passed, 0 failed, 0 flaky on the 9 shards in so far.
+- Champions at 500 coins: asked for his OK to sell once the review passes; his next message didn't answer that one.
+
 ## 2026-12-22 18:28Z by the clock
 - **ERIC (18:2xZ):** the two-board fight pays the "same xp" as one normal minion → brief two-boards-xp.md, claude/two-boards-xp. The pawn rule and its tests, the columns test, the town name tag test, the new pawn and the dungeon question: "that's fine, whatever" → **#1655, #1653, #1633 have his OK: merge them** (all green, all merge clean; the merge call was stopped once by the session's permission check). He also asked whether 500 has always been the champions' price: told yes, since Dec 21, my stand-in; asked for his OK to sell at 500 once the review passes.
 - 6808c0fac live 18:11Z.
