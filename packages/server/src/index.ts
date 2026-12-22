@@ -15,6 +15,7 @@ import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
 import { pruneMatches, pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
+import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
@@ -32,6 +33,7 @@ import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLad
 import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
+import { orElse, overloadAnswer, overloaded } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
@@ -124,7 +126,8 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 
 export default {
   /**
-   * Every request: an error anywhere in it is logged and counted (problems.ts), and the answer is a plain 500. Every answer but a socket's
+   * Every request: an error anywhere in it is logged and counted (problems.ts), and the answer is a plain 500, or "busy" when the
+   * database was overloaded (reads.ts overloadAnswer, Dec 21). Every answer but a socket's
    * carries the security headers (security-headers.ts `secured`; Dec 17).
    */
   async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
@@ -134,7 +137,7 @@ export default {
     } catch (e) {
       const url = new URL(request.url);
       serverError(rawEnv, { kind: "fetch", route: routeOf(request.method, url.pathname), code: codeInPath(url.pathname) }, e, (p) => ctx.waitUntil(p));
-      res = json({ message: "Something went wrong. Try again." }, 500);
+      res = overloaded(e) ? overloadAnswer(request.method, url) : json({ message: "Something went wrong. Try again." }, 500);
     }
     return res.status === 101 || res.webSocket ? res : secured(res);
   },
@@ -489,8 +492,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         return json({ message: "Couldn't find a match. Try again." }, 500);
       }
     }
-    // Santa's match, refereed here (Dec 18; santa-match.ts): POST → { lobby, pass, seat } (a one-seat lobby only this account can sit
-    // in), GET → { prize } (where the account's Claus Crate is). Resting with boss battles or with Santa himself.
+    // Santa's match, refereed here (Dec 18; santa-match.ts): POST { run } → { lobby, pass, seat } (a one-seat lobby only this account can sit
+    // in) or { left } (the maze's run missed a loss to him), GET → { prize } (where the account's Claus Crate is). Resting with boss battles or with Santa himself.
     if (url.pathname === "/api/dungeon/santa" && (request.method === "POST" || request.method === "GET")) {
       if (request.method === "GET") {
         const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
@@ -502,7 +505,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       if (may instanceof Response) return may;
       // (An account's two limits, SANTA_MATCH.atOnce and perDay: counted in the database, a lobby asked whether its match is still on.)
       const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
-      return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits);
+      return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits, Date.now(), askedRun(await readJson(request, 1024)));
     }
     // The Abominable Snowman's side quest (Dec 21; snowman-quest.ts): GET → his wall, what it costs and the boss tokens held, and where
     // the golden present is; POST → his refereed match as Santa's (a one-seat lobby only this account can sit in), once his wall is broken;
@@ -930,7 +933,7 @@ async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promis
   if (!env.DB) return { pooled: false };
   const me: User | null = await accountOf(request, env, waitUntil);
   if (signInRequired(env) && !isSignedIn(me)) return json({ message: SIGN_IN_TO_PLAY }, 401);
-  const ban: { banned: boolean; pooled?: boolean } = await banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => ({ banned: false }));
+  const ban: { banned: boolean; pooled?: boolean } = await orElse(banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()), { banned: false });
   if (ban.banned && me) return banAnswer(d1Sql(env.DB), readCookie(request, SESSION_COOKIE), me.id);
   return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}) };
 }

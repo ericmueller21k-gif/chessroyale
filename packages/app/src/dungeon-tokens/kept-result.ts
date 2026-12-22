@@ -39,7 +39,7 @@ export function keptFightResult(): KeptResult | null {
     const f = k?.fought;
     if (!r || typeof r.won !== "boolean" || typeof r.minion !== "string" || typeof r.n !== "number" || !Number.isSafeInteger(r.n)) return null;
     if (!f || typeof f.refereed !== "boolean" || !(f.had === null || typeof f.had === "boolean")) return null;
-    const result: FightResult = { won: r.won, n: r.n, minion: r.minion, ...(r.none === true ? { none: true } : {}), ...(r.unmet === true ? { unmet: true } : {}), ...(typeof r.say === "string" ? { say: r.say } : {}) };
+    const result: FightResult = { won: r.won, n: r.n, minion: r.minion, ...(r.none === true ? { none: true } : {}), ...(r.unmet === true ? { unmet: true } : {}), ...(typeof r.say === "string" ? { say: r.say } : {}), ...(typeof r.left === "number" && Number.isInteger(r.left) ? { left: r.left } : {}) };
     return { result, fought: { refereed: f.refereed, had: f.had } };
   } catch {
     return null;

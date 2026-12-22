@@ -66,8 +66,14 @@ export interface JudgeJob {
    * offered to the bots, and the bots count a piece left there as gone (trainRanked); the lobby's runner does the scoring.
    */
   train?: string;
-  /** No engine server: the device re-checks close calls itself, with these settings, `priority` moves first. */
+  /** The device re-checks the job's close calls itself, with these settings, `priority` moves first (deep checks, or `again`). */
   recheck?: RecheckSettings;
+  /**
+   * Only a re-check, of a job already scored whose close calls the engine server couldn't re-check (lobby.ts deviceCheck): one search of
+   * these moves at `recheck.recheckNodes`, answered with "judgedDeep" alone. An older app doesn't know it: it answers the whole job, and
+   * its own re-check of it is the same search.
+   */
+  again?: string[];
   priority?: string[];
 }
 
@@ -209,10 +215,24 @@ export function deepTargets(job: JudgeJob, report: JudgeReport): { best: string;
  * The job's deep part: the re-check of its close calls (one search restricted to them and the best move, at the
  * job's node count), or null when there's nothing to re-check. A device sends it after the quick part.
  */
-export async function deepCheck(engine: EngineLike, job: JudgeJob, report: JudgeReport): Promise<MoveScore[] | null> {
+export async function deepCheck(engine: EngineLike, job: JudgeJob, report: JudgeReport | undefined): Promise<MoveScore[] | null> {
+  if (job.again) return engine.scoreMovesAt && job.recheck ? engine.scoreMovesAt(job.fen, job.again, job.recheck.recheckNodes) : null;
+  if (!report) return null;
   const t = deepTargets(job, report);
   if (!t || !engine.scoreMovesAt) return null;
   return engine.scoreMovesAt(job.fen, [t.best, ...t.flagged], job.recheck!.recheckNodes);
+}
+
+/**
+ * A device's answer to a re-check (`again`): each move asked, in that order, with its number. Null: it doesn't hold together (a number
+ * that isn't a chance, a move that isn't legal, a move twice). Undefined: a move asked is missing (an older app's own, shorter list, or an
+ * engine that couldn't search): nothing to use, and nothing to blame. Any other legal move is left out.
+ */
+export function againScores(fen: string, asked: readonly string[], deep: readonly MoveScore[]): MoveScore[] | null | undefined {
+  const legal = new Set(legalMoves(fen));
+  if (!deep.every((m) => okScore(m, legal)) || new Set(deep.map((m) => m.move)).size !== deep.length) return null;
+  const by = new Map(deep.map((m) => [m.move, m.expected]));
+  return asked.every((m) => by.has(m)) ? asked.map((move) => ({ move, expected: by.get(move)! })) : undefined;
 }
 
 /** The job without its re-check (how the lobby reads a quick report on its own). */
