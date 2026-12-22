@@ -36,7 +36,7 @@ export const BUNNY_LINES: ChampionLines = {
   queenDanger: ["Your queen is under attack!", "Help the queen!", "Oh no, your queen! She's in danger!", "They're chasing your queen. Move her or cover her!"],
   inCheck: ["Your king's in check! Help him.", "Check! Cover the king.", "Quick, your king is under attack!"],
   greatMove: ["Wonderful! My ears stood up.", "That one deserves an egg!", "Beautiful! The boss is upset."],
-  goodMove: ["Nice hop!", "What a nice move.", "Oh, I like that.", "That was very neat."],
+  goodMove: ["Nice hop!", "What a move!", "Oh, I like that.", "That was very neat."],
   badMove: ["Oh. That's all right.", "Careful… it saw that one.", "Ouch. We can fix it.", "Slow down, the boss liked that."],
   crowdCapture: ["Into the basket!", "That's one less to worry about.", "Got it! Thank you!"],
   crowdCheck: ["Check! Sorry, boss.", "Their king is hopping away. Chase it!", "Stay with them. They're nearly stuck!"],
