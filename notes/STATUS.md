@@ -1876,6 +1876,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:58Z Dec 22 (real clock: 01:37Z)
+- **The train:** #1621 champion-fx 55701838 (running; session_01JuCWRvyjQjLGL8mQLRMPT6 watches). Storm Wizard told to merge it and push. **Reina ready** (8989b7d3, merging champion-fx; also "Preview Reina"
+  label), next after the wizard. Order is by who's ready. God Queen: poses sent to Eric; she joins last.
+- **#1618 boss banter** db9c34f9 = its last push; the layout watch takes a short second look; merge on green.
+- **#1615 reveal** now 5e41c25f (an Escape listener fixed).
+- **play-fixes-connection** 52f87a15: sheets good; full lane; reviewer running ("Review: coming back to a match"); its helper settles conflicts with #1620 locally; push after #1620 + the findings.
+- **Small later job:** the Champions tab's previews: the Ninja's stars and the wizard's cut staff tip.
+- **Hunt:** town-engine.md in (e0a36ddb). Left: board, crowd. Then one checker.
+
 ## 04:46Z Dec 22 (real clock: 01:24Z)
 - **MERGED:** #1617 the arrival load (main 00f99ad4), #1612 the devices' re-check (main 636276d0). Archived: arrival load, Champions tab, dungeon easier, host's re-check.
 - **#1620** play-fixes-layout bfbead78: full run; its helper (session_01JuCWRvBTaEUpqnJgpeDTkQ) watches it; merge on green + the layout watch's word.
