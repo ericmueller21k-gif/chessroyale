@@ -1,5 +1,5 @@
 import type { TowerItemId } from "@chessroyale/core";
-import { championName, championWords } from "../champion-on.ts";
+import { championName, championVoice, championWords, theChampion } from "../champion-on.ts";
 
 /**
  * The seal's lines that depend on your climb (Dec 8; town/TowerShop.tsx): plain strings, so the e2e reads them too. His stocked shop's lines
@@ -24,7 +24,7 @@ export const SEAL_CLOSED = "Come back once you've started a climb.";
  */
 export const SEAL_HINT = "Tap your king in a match to use it.";
 /** The same with another champion in play: by name, as "your queen" would be the piece. */
-export const sealHint = () => (championName() === "God King" ? SEAL_HINT : SEAL_HINT.replace("king", championName()));
+export const sealHint = () => (championName() === "God King" ? SEAL_HINT : SEAL_HINT.replace("your king", championVoice().proper ? championName() : `your ${championName()}`));
 
 /**
  * His lines as you buy or sell (Eric, Dec 11: "every time you buy something, you should have a different line, probably like 10 different
@@ -76,7 +76,7 @@ export const SEAL_BUY_ITEM: Readonly<Partial<Record<TowerItemId, readonly string
   roadblock: ["Put that in their way and watch them sulk."],
   "slow-start": ["The bosses will take their time warming up. Make the most of it."],
   get "extra-strike"() {
-    return [`One more Strike for the ${championName()}. ${championWords().He}'ll be pleased.`];
+    return [`One more Strike for ${theChampion()}. ${championWords().He}'ll be pleased.`];
   },
 };
 export const SEAL_SELL_ITEM: Readonly<Partial<Record<TowerItemId, readonly string[]>>> = {

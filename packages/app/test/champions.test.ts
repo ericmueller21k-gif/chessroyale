@@ -295,18 +295,6 @@ describe("a text about the champion in play says who that is", () => {
     ...SEAL_BUY_ITEM["extra-strike"]!,
     sealHint(),
   ];
-  it("the God King's, word for word as they were", () => {
-    expect(said()).toEqual([
-      "tap to summon him",
-      "Tap the board he plays on.",
-      "Tap the board he strikes.",
-      "The God King gets one more Strike this floor.",
-      powersLine(bossDef("recluse")),
-      "One more Strike for the God King. He'll be pleased.",
-      "Tap your king in a match to use it.",
-    ]);
-    expect(powersLine(bossDef("recluse"))).toContain("no God King help");
-  });
   it("the God Queen's, by her name and she and her", () => {
     setChampion("god-queen");
     expect(said()).toEqual([

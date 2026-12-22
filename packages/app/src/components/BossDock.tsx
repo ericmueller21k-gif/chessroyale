@@ -8,7 +8,7 @@ import { account } from "../account.ts";
 import { aloneFrame, bossAlone, bossTeam, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
-import { championName, championWords } from "../champion-on.ts";
+import { championName, championWords, TheChampion } from "../champion-on.ts";
 import { championCant } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
@@ -819,7 +819,7 @@ const GodKingUnit = memo(function GodKingUnit({
             </span>
           </button>
         )}
-        <span class="gk-unit-btn" role="img" aria-label={`The ${championName()} has fallen`}>
+        <span class="gk-unit-btn" role="img" aria-label={`${TheChampion()} has fallen`}>
           <GodKingFallen side={side} />
         </span>
         {!power && <span class="gk-unit-charges" />}
