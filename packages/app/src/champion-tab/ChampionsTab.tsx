@@ -3,8 +3,8 @@
  * champion to buy across the top with its odds, and every champion standing over his name. Now and then one of them does a move. A tap
  * on one opens his preview: he stands large, with a button for each thing he does and one to swap his two colors.
  *
- * A chunk of its own, with the champions' drawings (Shop.tsx loads it as the tab opens). It shows once every picture the display uses is
- * drawn, so nothing pops in after. Its figures and their one loop: figures.ts; what each move is: moves.ts.
+ * A chunk of its own, with the champions' drawings (Shop.tsx loads it as the tab opens). It shows at once, every champion standing; the
+ * rest of the pictures the display uses are made a few each frame while they stand (Dec 22). Its figures and their one loop: figures.ts; what each move is: moves.ts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CHAMPION_LINES, championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
@@ -15,7 +15,6 @@ import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import type { Character } from "../characters/sprite.ts";
 import { Coin } from "../components/Coin.tsx";
-import { PageLoading } from "../components/PageLoading.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
 import { play, warmChampion } from "../sound.ts";
 import { drawEffect } from "./effects.tsx";
@@ -47,26 +46,21 @@ const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 
 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
-  const [ready, setReady] = useState<readonly ChampionId[] | null>(null);
-  useEffect(() => {
-    // (One whose drawing fails is left out of the display: a champion never breaks a page.)
-    const failed = new Set<ChampionId>();
-    const guard = (id: ChampionId, job: () => void) => () => {
-      try {
-        if (!failed.has(id)) job();
-      } catch {
-        failed.add(id);
-      }
-    };
-    const jobs = ON_SHOW.flatMap((id) => {
-      const { ch } = CHAMPIONS[id];
-      let frames: ReturnType<typeof framesOf> = [];
-      guard(id, () => (frames = framesOf(ch, SHOWN_MOVES)))();
-      return frames.map((f) => guard(id, () => pictures.of(ch, f, undefined)));
-    });
-    return inSlices(jobs, 10, () => setReady(ON_SHOW.filter((id) => !failed.has(id))));
-  }, []);
-  return ready ? <Display ids={ready} pictures={pictures} /> : <PageLoading line="Loading champions" />;
+  // (One whose drawing fails is left out of the display: a champion never breaks a page.)
+  const ids = useMemo(
+    () =>
+      ON_SHOW.filter((id) => {
+        try {
+          return !!pictures.of(CHAMPIONS[id].ch, CHAMPIONS[id].ch.anims.idle!.frames[0]!, undefined);
+        } catch {
+          return false;
+        }
+      }),
+    [],
+  );
+  // (A move that comes before its pictures makes its own.)
+  useEffect(() => inSlices(ids.flatMap((id) => framesOf(CHAMPIONS[id].ch, SHOWN_MOVES).map((f) => () => void pictures.of(CHAMPIONS[id].ch, f, undefined))), 4), []);
+  return <Display ids={ids} pictures={pictures} />;
 }
 
 function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {

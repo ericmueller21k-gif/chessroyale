@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { isMuted, onMuteChange, setMuted, unlockAudio } from "../sound.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { crowdAnimations, crowdTrail, onPrefsChange, setCrowdAnimations, setCrowdTrail } from "../prefs.ts";
@@ -80,6 +81,7 @@ export function Confirm({ heading, note, icon, go, onCancel, onGo, never }: { he
   useEffect(() => cancel.current?.focus(), []);
   return (
     <div class="mm-confirm" role="alertdialog" aria-modal="true" aria-labelledby="mm-confirm-title" aria-describedby="mm-confirm-note" onClick={(e) => e.stopPropagation()}>
+      <OnTop close={onCancel} />
       {/* (The question and what happens in one short paragraph.) */}
       <p class="mm-confirm-text">
         <strong class="mm-confirm-title" id="mm-confirm-title">

@@ -1171,6 +1171,25 @@ describe("the card's answers and the load (step 2)", () => {
     expect(account().soloKept).toBeNull();
   });
 
+  // (A two-board match is one solo game on the server too (Dec 22, two-boards-xp.ts), kept under its own name with no card.)
+  it("a kept two-board match: named by the load, asked about at another start, and its Forfeit is one loss", async () => {
+    const d = device(null);
+    const b = { settings: ALONE, game: { ...kept().kept } };
+    const less = { settings: ALONE, game: { ...kept({}, 3).kept } };
+    store.set("brc.pairKept", JSON.stringify({ v: 1, key: "u:7:cocoa", bank: 1000, charges: 3, outcomes: [null, null], turns: [null, null], boards: [less, b], server: { user: "u", game: GAME, at: Date.now() - 60_000, facts: FACTS } }));
+    await loadAccount();
+    expect(d.me()).toBe(`POST /api/me?settle=1&resume=${GAME}`);
+    expect(account().soloKept, "no card: the maze picks it up").toBeNull();
+    const ask = askForfeitFirst("u");
+    expect(keptMoves(forfeitAsk()!.kept), "the board played most").toBe(SOLO_ABANDON.minMoves);
+    expect(await forfeitKeptSolo(forfeitAsk()!.kept)).toBeNull();
+    forfeitAsk()!.answer(true);
+    expect(await ask).toBe(true);
+    expect(store.has("brc.pairKept")).toBe(false);
+    expect(d.calls.filter((c) => c.includes("forfeit"))).toEqual([`POST /api/xp/solo/forfeit ${JSON.stringify({ game: GAME, real: FACTS })}`]);
+    expect(await askForfeitFirst("u"), "nothing left to ask about").toBe(true);
+  });
+
   // (A dungeon minion's fight, Dec 22: its Forfeit is its loss. The clicks, the maze on screen and the server: e2e/dungeon-save.spec.ts.)
   describe("a dungeon minion's fight", () => {
     const RUN = "hunchess.tokenMaze.holiday.v1";

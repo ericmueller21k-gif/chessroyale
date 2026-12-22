@@ -243,7 +243,7 @@ describe("the wiring", () => {
 });
 
 describe("the words when you leave his match, with nobody else in it (Dec 22)", () => {
-  /** The match on his board, its seat held by the maze's pass (none after the page is loaded again). */
+  /** The match on his board, its seat held by the maze's pass (null: not the maze's). */
   function fight(name: string, partyPass: string | null) {
     const m = new NetMatch("TEST", "Ann", async () => []);
     const tell = (msg: object) => (m as unknown as { onMessage(x: object): void }).onMessage({ now: Date.now(), ...msg });
@@ -254,10 +254,16 @@ describe("the words when you leave his match, with nobody else in it (Dec 22)", 
     tell({ t: "boss", boss: { id: "santa", name, result: null, lastMove: null, board: { id: 0, fen, lastMove: null, ply: 0 } }, standings: [{ id: "me", name: "Ann", out: false }], until: Date.now() + 1800 });
     return { m, tell };
   }
-  it("before your first move: where you go, who wins, and that it's a loss; after a reload, home", () => {
+  it("before your first move: where you go, who wins, and that it's a loss; not from the maze, home", () => {
     expect(exitNote(fight("Santa", "p-1").m, "leave")).toBe("You'll go back to the maze, and Santa wins this fight. It counts as a loss.");
     expect(exitNote(fight("Abominable Snowman", "p-1").m, "leave")).toBe("You'll go back to the maze, and the Abominable Snowman wins this fight. It counts as a loss.");
     expect(exitNote(fight("Santa", null).m, "leave")).toBe("You'll go home. Nothing goes on your record.");
+  });
+  it("a minion's fight on the device says the same before move 1, and that it's a loss after it", () => {
+    const m = { serverPaced: false, fromMaze: true, boss: { name: "Gingerbread Man" }, totalPlayers: 1, standings: () => [{ id: "me", isYou: true, out: false }], settings: DEFAULT_SETTINGS } as unknown as Parameters<typeof exitNote>[0];
+    expect(exitNote(m, "leave")).toBe("You'll go back to the maze, and the Gingerbread Man wins this fight. It counts as a loss.");
+    expect(exitNote(m, "resign")).toBe("The game ends here and counts as a loss.");
+    expect(exitNote({ ...m, fromMaze: false }, "leave")).toBe("You'll go home. Nothing goes on your record.");
   });
   it("resigned: a loss, and nothing goes on without you; the end page is a boss battle lost, with no place", () => {
     vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {} });

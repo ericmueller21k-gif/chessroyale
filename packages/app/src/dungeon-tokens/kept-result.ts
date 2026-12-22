@@ -45,3 +45,39 @@ export function keptFightResult(): KeptResult | null {
     return null;
   }
 }
+
+const MATCH_KEY = "hunchess.tokenMaze.match.v1";
+
+/**
+ * The maze's refereed match being played on this device (Santa's or the Abominable Snowman's), by its lobby's code: a page loaded again
+ * during it joins it as the maze's again, so leaving it or its result goes back into the maze (Dec 22; App.tsx `mazeMatch`).
+ */
+export interface KeptMazeMatch {
+  lobby: string;
+  pass: string;
+  minion: string;
+  theme: string | null;
+  /** Whether the account had the Claus Crate before it (`SantaFought.had`). */
+  had: boolean | null;
+}
+
+/** Kept as its battle shows; null as the maze has its result. */
+export function keepMazeMatch(k: KeptMazeMatch | null): void {
+  try {
+    if (k) localStorage.setItem(MATCH_KEY, JSON.stringify(k));
+    else localStorage.removeItem(MATCH_KEY);
+  } catch {
+    // (No storage: after a reload it goes home, and the maze asks the server how it ended.)
+  }
+}
+
+/** The one kept for this lobby's code, or null. */
+export function keptMazeMatch(code: string): KeptMazeMatch | null {
+  try {
+    const k = JSON.parse(localStorage.getItem(MATCH_KEY) ?? "null") as Partial<KeptMazeMatch> | null;
+    if (!k || k.lobby !== code.toUpperCase() || typeof k.pass !== "string" || typeof k.minion !== "string") return null;
+    return { lobby: k.lobby, pass: k.pass, minion: k.minion, theme: typeof k.theme === "string" ? k.theme : null, had: typeof k.had === "boolean" ? k.had : null };
+  } catch {
+    return null;
+  }
+}
