@@ -701,6 +701,37 @@ test("Leave during the time-control vote: a dodge (L1): the confirm says so, the
   await expect(b.locator(".fd-notice")).toHaveCount(0);
 });
 
+test("the question to leave a 1 v 1 follows the game (Dec 22): opened in the vote and left open past both first moves, it says Resign and what that costs, from the gear and a computer's side menu", async ({ browser }) => {
+  test.setTimeout(4 * 60_000);
+  for (const from of isComputer() ? (["side", "gear"] as const) : (["gear"] as const)) {
+    const a = await player(browser, `Ann ${from}`);
+    const b = await player(browser, `Bo ${from}`);
+    await meet(a, b, poolName());
+    if (from === "side") await a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+    else {
+      await a.getByRole("button", { name: "Match options" }).click();
+      await a.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Leave/ }).click();
+    }
+    const ask = a.getByRole("alertdialog");
+    await expect(ask, from).toContainText("Leave the match? The game is called off. Leaving before it starts goes on your record.");
+    // Both first moves, the question still open.
+    const { white, black } = await bySide(a, b);
+    await waitForPlay(white, black);
+    for (const [p, move, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+      await p.evaluate((m) => (window as any).duel.move(m), move);
+      for (const q of [white, black]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+    }
+    await expect(ask, from).toContainText("Resign? It counts as a loss, and resigning this early goes on your record.");
+    await ask.getByRole("button", { name: "Resign" }).click();
+    if (from === "side") await expect(a.locator(".fd-root.fd-on-settings"), "the page it asked for").toBeVisible({ timeout: 15_000 });
+    await expect(b.getByText(`Ann ${from} resigned.`)).toBeVisible({ timeout: 15_000 });
+    // What it records is a resign's: a loss for one, a win for the other.
+    await expect.poll(async () => { const r = await record(a); return [r.games, r.losses]; }).toEqual([1, 1]);
+    await expect.poll(async () => { const r = await record(b); return [r.games, r.wins]; }).toEqual([1, 1]);
+    for (const p of [a, b]) await p.context().close();
+  }
+});
+
 /** A move by two taps on the search's puzzle board, from the side the puzzle gives you (a promotion: a queen). */
 async function tapPuzzle(page: Page, uci: string) {
   const box = (await page.locator(`.dv-pz-board ${BOARD_SEL.squares}`).boundingBox())!;

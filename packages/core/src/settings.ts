@@ -5508,6 +5508,12 @@ export const CLAUS_CRATE_ODDS = {
 } as const;
 
 /**
+ * The champions that are ready for players, by their ids in the app's champion-voices.ts: the Shop's random champion (`SHOP.champions.roll`)
+ * and the Welcome Champion Capsule (`WELCOME_GIFT.championCapsule`) both draw from them. To change one alone, give it its own list there.
+ */
+const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon"];
+
+/**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
  * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); the crate cards and the bundle since Dec 13 (core's
  * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) still says "Buying opens soon".
@@ -5557,11 +5563,10 @@ export const SHOP = {
    */
   boards: { basic: 150, rank: 400 },
   /**
-   * A random champion in a random color (Dec 21; core champions.ts): its price in coins, a placeholder, and the champions in the roll, by
-   * their ids in the app's champion-voices.ts, each as likely. A champion is sold only once he's listed here, so one still for testers
-   * stays out. Empty: nothing is on sale and the button says so.
+   * A random champion in a random color (Dec 21; core champions.ts): its price in coins, a placeholder, and the champions in the roll, each
+   * as likely. A champion is sold only once he's listed, so one still for testers stays out. Empty: nothing is on sale and the button says so.
    */
-  champions: { price: 500, roll: [] as readonly string[] },
+  champions: { price: 500, roll: READY_CHAMPIONS },
 };
 
 /**
@@ -6814,10 +6819,10 @@ export const WELCOME_GIFT = {
   openLevel: 5,
   /**
    * The Welcome Champion Capsule (Eric, Dec 21; core champion-capsule.ts): one free random champion per account, beside the first crate. The
-   * champions it can give, each as likely, by their ids in the app's champion-voices.ts, whether or not the Shop sells them yet
-   * (`SHOP.champions.roll`). Empty turns it off: nobody gets, sees or opens one.
+   * champions it can give, each as likely, whether or not the Shop sells them (`SHOP.champions.roll`). Empty turns it off: nobody gets,
+   * sees or opens one.
    */
-  championCapsule: ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon"] as readonly string[],
+  championCapsule: READY_CHAMPIONS,
   /**
    * A solo game counts toward them only with XP.minMoves of your own moves (as its XP) and at least this many seconds of the server's
    * time (POST /api/xp/solo/start, then its result): its result is the device's word, and empty posts earned crates (the outside

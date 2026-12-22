@@ -912,7 +912,7 @@ test("refunds (payments PR 9): from your profile's coin line, a purchase's Refun
   };
   await oneHeight();
   // The item returns: none bought with coins yet (the coin shop is free while testing), and both returns left.
-  await expect(sheet.locator(".purchases-returns-line")).toHaveText("You can return 2 more items that you bought with coins, and get those coins back.");
+  await expect(sheet.locator(".purchases-returns-line")).toHaveText("You can return 2 more items that you bought with coins, and get those coins back. Random champions can't be returned.");
   await expect(sheet.locator(".purchases-returns-empty")).toHaveText("Items you buy with coins show here.");
 
   // The confirmation: Cancel changes nothing.

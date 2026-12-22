@@ -23,7 +23,7 @@ import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
 import { clockAt, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { account, fetchProfile } from "../account.ts";
-import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from "../ranked.ts";
+import { duelExit, ranked1v1Rank, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
@@ -508,13 +508,6 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   const clockLine = control && snap.clock ? controlLabel({ ...control, ...snap.clock }) : null;
   const set = snap.clock !== null;
   const first = snap.firstMoveBy !== null && !over ? Math.max(0, Math.ceil((snap.firstMoveBy - now) / 1000)) : null;
-  // Abort before both first moves (nothing recorded); after, resign (a loss). Nothing once it's over.
-  // (A Weekly Cup game has no Abort: resigning before both first moves is a loss too.)
-  const abortable = !over && snap.moves.length < 2 && !snap.event;
-  // In a ranked game the confirm says what leaving costs (ranked's leave rules, L1: the words only, the same box); a bot's or the
-  // town's game costs nothing.
-  const leaves = !snap.town && !snap.bot ? yourLeaves() : null;
-  const placed = (account().profile?.ranked1v1?.rank.ladder ?? null) !== null;
   const mine = you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
   const declined = useDeclined(snap.drawOffer === you, over, mine);
   // Scoresheets (part 3, Dec 17): each player's crate etchings pop by their clock as a move adds to them (both players see them; Focus mode
@@ -526,11 +519,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     return { pop: pop && <EtchPopTag key={pop.key} pop={pop} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
   };
   const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} onClose={() => setTap(null)} />;
-  const exit: MatchExit | null = over
-    ? null
-    : abortable
-      ? { kind: "leave", note: abortNote(leaves), go: () => session.resign() }
-      : { kind: "resign", note: resignNote(leaves, mine, placed), go: () => session.resign() };
+  const exit = duelExit(session);
   // The test ladder (an admin's own, server test-ladder.ts): Win and Lose in the match menu, beside Resign, greyed until both first moves
   // are made. Win: the bot resigns; Lose: you resign, with no leave fee.
   const testRows = snap.testLadder === you && session.testEnd && (

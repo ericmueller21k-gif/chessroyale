@@ -622,6 +622,27 @@ test("a slow connection (the review of #1225, S3): a clip that hasn't started wh
   await expect.poll(() => clips).toEqual(["crowd", LANDING_SLIDES[3]!.id]);
 });
 
+test("a slide's clip is asked for on a busy device, where \"not in view yet\" and \"in view\" are reported together (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  await page.addInitScript(() => {
+    const Real = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Real {
+      constructor(told: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        let kept: IntersectionObserverEntry[] = [];
+        super((entries, io) => {
+          if (!kept.length) setTimeout(() => (told(kept, io), (kept = [])), 1000);
+          kept.push(...entries);
+        }, options);
+      }
+    };
+  });
+  const clips: string[] = [];
+  await page.route(/\/media\/landing\/boss-[^/]+\.(mp4|webm)$/, (r) => void clips.push(r.request().url()));
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Boss Battle" }).click();
+  await expect.poll(() => clips.length).toBeGreaterThan(0);
+});
+
 test("a sign-in whose account the busy servers can't read yet (Dec 22): the box says you're in line, in the code's step and in the question's, and nothing in it moves", { tag: "@phone-only" }, async ({ page }) => {
   const LINE = "Servers are busy. You're in line…";
   const BUSY = { status: 503, json: { busy: true, message: "Servers are busy. Try again in a moment.", retryMs: 2000 } };

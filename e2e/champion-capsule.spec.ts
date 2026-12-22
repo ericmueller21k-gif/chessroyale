@@ -13,8 +13,7 @@ test.use({ actionTimeout: 15_000 });
 const toTab = async (page: Page, search = "") => {
   await page.goto(`/shop${search}`);
   await page.getByRole("tab", { name: "Champions", exact: true }).click();
-  // (The champions show once all are drawn, a slice a frame: over 5 s on a loaded runner, Dec 22.)
-  await expect(page.locator(".ct-champion").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".ct-champion").first()).toBeVisible();
 };
 
 test("the Welcome Champion Capsule: locked with your level, then opened once to a champion never tradeable, kept until it's watched, then gone (Dec 21)", async ({ page }) => {
@@ -39,7 +38,7 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await card.click();
   await expect(window_).toContainText("The champion is yours to use, but you can never trade it.");
   await expect(open).toBeDisabled();
-  // Its odds, though the Shop sells none yet: the seven it can give, over its window; Escape, then Back, closes only them.
+  // Its odds: the seven it can give, over its window; Escape, then Back, closes only them.
   await window_.getByRole("button", { name: "Show odds" }).click();
   const odds = page.getByRole("dialog", { name: "Champion odds" });
   await expect(odds.locator("section").first().locator("dt")).toHaveText(["Storm Wizard", "Ninja", "Reina", "God Queen", "Goose", "Bunny", "Baboon"]);

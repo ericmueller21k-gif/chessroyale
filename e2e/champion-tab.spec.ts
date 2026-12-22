@@ -5,7 +5,7 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
 import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
 
 /**
- * The shop's Champions tab (Eric, Dec 21; docs/areas/shop.md): "Loading champions" alone until every figure is drawn, then the greyed buy,
+ * The shop's Champions tab (Eric, Dec 21; docs/areas/shop.md): "Loading champions" alone until its files are here, then the buy,
  * every champion under his name with one of them moving now and then, the odds from the lists, and the preview: his moves, his two colors,
  * and Back or a tap outside closing it, one step. (A figure's canvas says the move he's in: `data-move`.)
  */
@@ -23,16 +23,24 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   await expect(loading).toBeVisible();
   await expect(page.getByText("One random champion")).toHaveCount(0);
   await expect(page.locator(".ct-champion")).toHaveCount(0);
+  // (The page's frames held: the display waits for none of them, however slow the device, Dec 22.)
+  await page.evaluate(() => {
+    const w = window as any;
+    const raf = window.requestAnimationFrame;
+    const later: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (f) => (later.push(f), -1);
+    w.__framesOn = () => ((window.requestAnimationFrame = raf), later.forEach((f) => raf(f)));
+  });
   letGo();
 
   // Everyone at once, whole: every figure drawn, inside the page, and nothing moves around them after.
-  // (Shown once all are drawn, a slice a frame: over 5 s on a loaded runner, Dec 22.)
   const cells = page.locator(".ct-champion");
-  await expect(cells).toHaveCount(NAMES.length, { timeout: 30_000 });
+  await expect(cells).toHaveCount(NAMES.length);
   await expect(loading).toHaveCount(0);
   expect((await cells.locator("strong").allTextContents()).sort()).toEqual([...NAMES].sort());
   const drawn = await cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).map((c) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0)));
   expect(drawn).toEqual(NAMES.map(() => true));
+  await page.evaluate(() => (window as any).__framesOn());
   const boxes = () => page.locator(".ct-buy, .ct-champion, .area-tabs").evaluateAll((els) => els.map((e) => (({ x, y, width, height }) => ({ x, y, width, height }))(e.getBoundingClientRect())));
   const before = await boxes();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -44,9 +52,9 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   });
   expect(covered).toBe(0);
 
-  // The buy: its price, greyed while nothing is on sale.
-  const onSale = SHOP.champions.roll.length > 0;
-  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins${onSale ? "" : ". Buying opens soon"}`, exact: true })).toBeEnabled({ enabled: onSale });
+  // The buy: its price, on sale.
+  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins`, exact: true })).toBeEnabled();
+  await expect(page.getByText("Buying opens soon")).toHaveCount(0);
 
   // Now and then one of them does a move, one at a time.
   const moving = () => cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).filter((c) => c.dataset.move).length);

@@ -15346,8 +15346,8 @@ a.fd-row-link {
   width: min(calc(100vw - 32px), 100%);
   margin: 0 auto;
 }
-/* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
-   the text ellipsed if it is too long, so the board under it never moves. */
+/* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): a fixed height, as wide as the board, so the board under it
+   never moves. A line too long for its width takes two in the same height, whole to its last word, the points (finding 68, Dec 22). */
 /* An upright tablet (the phone's layout at its full width): a review on an end page other than a boss battle's no wider than the result's
    column (380 px). A boss battle's sizes its board from the room it has: end-screen.css, the end of the file. */
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
@@ -15364,13 +15364,17 @@ a.fd-row-link {
 }
 .bm-step-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
   font-size: 12px;
+  line-height: 1.2;
   font-weight: 700;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+/* (Broken only between its parts: never inside a move or a count.) */
+.bm-step-text > span {
+  white-space: nowrap;
 }
 .breakdown.inline .breakdown-head {
   justify-content: center;
