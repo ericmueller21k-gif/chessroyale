@@ -155,13 +155,13 @@
     white-space: nowrap;
   }
 }
-/* From 1024 to 1099 px wide (no leaderboard: the column beside the board is already at its least): 60 px, so the board keeps main's
+/* From 1024 px wide with two columns (wide-columns.ts; no leaderboard: the column beside the board is already at its least): 60 px, so the board keeps main's
    size there (round 3: at 1024 × 768 Boss alone's was 440, main's 464; the 20 px are the difference). The icons are the same 34 px. */
-@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (max-width: 1099px) {
-  .gm-frame:not(.gm-labels) {
+@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .gm-frame:not(.gm-labels, [data-wide]) {
     --gm-menu: 60px;
   }
-  .gm-frame:not(.gm-labels) > .fd-side {
+  .gm-frame:not(.gm-labels, [data-wide]) > .fd-side {
     padding: 24px 6px;
   }
 }

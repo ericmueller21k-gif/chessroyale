@@ -14,6 +14,7 @@ import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { media } from "../media";
+import { useWide } from "../wide-columns.ts";
 
 /**
  * Quick chat in a match: preset lines and emoji only (see DECISIONS.md, "Quick chat in matches"). It never covers
@@ -21,8 +22,6 @@ import { media } from "../media";
  * Nothing of chat shows over or above the board (Eric, Nov 4: the new-message bubble went; chat stays in its box).
  */
 
-/** The computer's frame: the leaderboard moves to the side, and chat gets the column beside the board. */
-const WIDE = "(min-width: 1100px) and (min-height: 600px)";
 /** Big screens (900 px+): phrases wrap in their groups instead of scrolling in a row. */
 const ROOMY = "(min-width: 900px) and (min-height: 600px)";
 /** The phone's locked screen (styles.css: one screen, the middle box and the scoreboard under it). */
@@ -753,7 +752,8 @@ function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: Match
  */
 export function UnderBoard({ match }: { match: GameView }) {
   const chat = chatOf(match);
-  const wide = useMedia(WIDE);
+  // (Three columns: the leaderboard moves to the side, and chat gets the column beside the board.)
+  const wide = useWide();
   const phone = useMedia(LOCKED_PHONE);
   const mid = useMedia(CROWD_MID);
   const [view, setView] = useState<UnderBoardView>(underBoardView);

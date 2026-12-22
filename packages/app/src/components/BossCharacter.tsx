@@ -28,6 +28,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
+import { useWide } from "../wide-columns.ts";
 import { usePane } from "../pane.ts";
 
 /**
@@ -792,12 +793,13 @@ export function BossSide({ match, children }: { match: GameView; children?: Comp
   const el = useRef<HTMLDivElement>(null);
   const name = match.boss?.name;
   const here = useMedia(COMPUTER_LAYOUT);
+  const wide = useWide();
   // Its size and the God King's by the room beside the board (characters/side-size.ts): measured as it's first drawn and as the window
   // changes, never per frame.
   useLayoutEffect(() => {
     if (!name) return;
     return watchSides(el.current, () => fitSides(el.current, name));
-  }, [name, here]);
+  }, [name, here, wide]);
   if (!hasCharacter(match)) return null;
   return (
     <div ref={el} class="boss-side">
@@ -880,9 +882,8 @@ export function clipEdges(el: Element): { left: number; right: number } {
 // (A computer window from 900 px too, Dec 8: the director's call on Eric's "what is this device where it would have this scaling?" at
 // 900 × 700: the board gives up width so the boss stands at his real size there, in his own column. docs/decisions/2026-12-08-tower-side-panel.md.)
 export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
-/** From 1100 px; from 900 px on a computer only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
-export const WIDE_SIDES = "(min-width: 1100px) and (min-height: 600px)";
-export const sidesOn = (wide = matchMedia(media(WIDE_SIDES)).matches, sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
+/** With three columns (`wide`: wide-columns.ts); with two, only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
+export const sidesOn = (wide = !!document.querySelector(".gm-frame[data-wide]"), sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
 /** How far a boss's drawing reaches left of, right of and over his feet as he stands beside the board (sprite px at 1×; null: no drawing). */
 export function sideReach(name: string): { left: number; right: number; up: number } | null {
   const kit = bossKit(name);

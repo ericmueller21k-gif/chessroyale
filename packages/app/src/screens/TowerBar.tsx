@@ -6,8 +6,9 @@ import type { Stage } from "../characters/boss-beats.ts";
 import { SpriteAnim, frameImage } from "../components/BossEffect.tsx";
 import type { Character } from "../characters/sprite.ts";
 import { BossBarExtra, RageMeter } from "../components/BossPowers.tsx";
-import { BossFace, BossSide, SIDES, WIDE_SIDES, bossStage, fitSides, inPlaceRun, sidesOn, watchSides } from "../components/BossCharacter.tsx";
+import { BossFace, BossSide, SIDES, bossStage, fitSides, inPlaceRun, sidesOn, watchSides } from "../components/BossCharacter.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
+import { useWide } from "../wide-columns.ts";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
 import { BossLevel, BossNext } from "./Boss.tsx";
 import { BossPortrait } from "../components/BossPortrait.tsx";
@@ -353,6 +354,7 @@ type TtGeo = { cx: number; floor: number; rf: number; ry: number; s: number };
 export function TowerSide({ boss, match, caster = null }: { boss: BossView; match: GameView; caster?: string | null }) {
   const side = sideOf(boss)!;
   const computer = useMedia("(min-width: 900px) and (pointer: fine)");
+  const columns = useWide();
   const until = match.phase.kind === "boss" && !match.phase.lights && !match.phase.thinking && !match.phase.intro ? match.phase.until : 0;
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const [since] = useState(() => Date.now());
@@ -435,7 +437,7 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
       if (!g || Object.entries(next).some(([k, v]) => Math.abs(v - g[k as keyof TtGeo]) > 0.5)) setGeo(next);
     };
     return watchSides(el.current, fit);
-  }, [names, front]);
+  }, [names, front, columns]);
   useLayoutEffect(() => draw(phi.current), [geo]);
   // A turn: the ring turns the boss to move to the front.
   useEffect(() => {
@@ -502,10 +504,10 @@ function figureHeight(name: string): number {
 
 /**
  * The figures beside the board (a computer's): the floor's several stacked (TowerSide), else the boss's own (BossSide), with his prop at
- * his feet from 1100 px where his UI puts it there (BossUi.sideProp: Don Dough's oven timers; the bar's room left empty: Boss.tsx BossBar).
+ * his feet where the figures are sized (sidesOn) and his UI puts it there (BossUi.sideProp: Don Dough's oven timers; the bar's room left empty: Boss.tsx BossBar).
  */
 export function SideFigures({ match, caster = null }: { match: GameView; caster?: string | null }) {
-  const wide = sidesOn(useMedia(WIDE_SIDES), useMedia(SIDES));
+  const wide = sidesOn(useWide(), useMedia(SIDES));
   if (match.boss && sideOf(match.boss)) return <TowerSide boss={match.boss} match={match} caster={caster} />;
   const b = match.boss;
   const until = match.phase.kind === "boss" && !match.phase.lights && !match.phase.thinking && !match.phase.intro ? match.phase.until : 0;
