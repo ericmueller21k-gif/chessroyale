@@ -50,13 +50,21 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await settled(page);
   const box = (await king.boundingBox())!;
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - his[k]), k).toBeLessThan(1);
+  // (What his strike draws, kept as it's drawn: a bolt is gone in about a tenth of a second, between two looks of a test's.)
+  await page.evaluate(() => {
+    const seen = ((window as any).__fx = new Set<string>());
+    new MutationObserver(() => {
+      if (document.querySelector(".kc-fx polygon")) seen.add("own");
+      if (document.querySelector(".kc-fx .ks-bolt")) seen.add("king's");
+    }).observe(document.body, { subtree: true, childList: true });
+  });
   await page.evaluate(() => (window as any).match.callKing(true));
   await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".king-cut .kc-label")).toHaveText(name);
-  // His hits on the board: the Ninja's own cuts (ninja-fx.tsx), or the God King's bolts for a champion with none.
-  const own = champion === "ninja";
-  await expect(page.locator(own ? ".kc-fx polygon" : ".kc-fx .ks-bolt").first()).toBeAttached({ timeout: 15_000 });
-  await expect(page.locator(own ? ".kc-fx .ks-bolt" : ".kc-fx polygon")).toHaveCount(0);
+  // The hits on the board: the champion's own (`fx` in champions.ts), or the God King's bolts for the Storm Wizard, who has none yet.
+  const own = champion !== "storm-wizard";
+  const drawn = () => page.evaluate(() => [...(window as any).__fx] as string[]);
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual([own ? "own" : "king's"]);
   await yourMove(page, { timeout: 60_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
   // No charges left: his own "can't" (`cant`), or the God King's shake.
@@ -74,6 +82,7 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await expect.poll(() => page.evaluate(() => (window as any).__cant as string[])).toContain(own ? "cant" : "nope");
   expect(await page.evaluate(() => (window as any).__cant as string[])).not.toContain(own ? "nope" : "cant");
   await expect(figure).toHaveAttribute("data-anim", "idle");
+  expect(await drawn(), "and nothing of the other kind, the whole strike long").toEqual([own ? "own" : "king's"]);
   expect(errors).toEqual([]);
 });
 
