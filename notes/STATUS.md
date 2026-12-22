@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:10Z Dec 22 (real clock: 01:00Z)
+- **#1605 shop:** review items A, B, C and the locker names done, LOCAL ONLY in its session (24c814b3c, unpushed as asked); D comes with the buy button, being built on local copies of
+  champion-tab and champion-reveal. One push after #1606, #1615 (and #1617: conflicts in 3 files). "Get champions" to stay on one row.
+
 ## 04:04Z Dec 22 (real clock: 00:55Z)
 - **MERGED: #1611 (accounts leftovers) and #1616 (test leftovers) -> main 0af32cb771f10faae7e4ad9ad02af5694b935f63**, both 0 failed, 0 flaky; both helpers archived. Main's full run on it watched.
 - #1610 conflicts with main in e2e/dungeon-santa-arrival.spec.ts (keep both checks); its helper merges main once after #1614. #1606, #1614, #1612, #1617 merge cleanly.
