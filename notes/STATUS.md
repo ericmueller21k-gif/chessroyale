@@ -6031,3 +6031,9 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **Queued, one small PR of leftovers (mine):** `lazy.tsx`: a screen that didn't load tries once by itself on the browser's `online` event (now a player who doesn't tap "Try again" misses votes and moves), + #1640's nits.
 - **#1637 merged** 05:05Z as e29e46ac5a09b29c230006770b9de0f585137870 (1,599 passed, 0 flaky); helper archived.
 - **The scheduled run** (query counter + hunt 9, 10, 11 + #1632's two points): briefs/scheduled-run.md, `claude/scheduled-run`, full lane. Item 12 left out.
+- **#1636 merged** 05:10Z as b810ec28d69deb570eafd31f45589551a2ea5ef1 (431 passed, 0 flaky); archive session_01JuCWRuTD5PdzfriSJSo8AU.
+- **#1635 FINAL 0c6928e15517d1d0ee3953efde8e8ff22c3df288** (holds #1615, #1621, #1627, #1631, #1634; title and body replaced); full run on. Sha sent to the Baboon's and the shop's helpers. Merge on 0 flaky (town-tags:66 alone = #1633's).
+- **layout-pages 10b894c7608e6cb49e3835889661bef58c22f0a8**: read, sheets good; watch shift 1's last look; then main's sha after #1630. Finding 16 at 1024-1200 windows asked.
+- **layout-windows** also has 38 to 42. 43 (town restarts when a tablet turns): later.
+- **claude/load-again** 55753e037705a9523fe810b01c666473da018948 (mine; built on #1640): a screen that didn't load tries again once back online + #1640's nits. PR after #1640 is on main.
+- Later: `stand-on-page.test.ts` near its 5 s limit, grows per champion (told the Baboon's helper).
