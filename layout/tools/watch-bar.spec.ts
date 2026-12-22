@@ -7,7 +7,7 @@ import { THEME, viewportContext } from "./nine.ts";
 /**
  * A raid's boss bar with each boss's own things in it (his counts, pips, fuses), turn after turn and through his ultimate, at the small
  * computer windows: a picture of the bar and which of its words and parts lie over each other. WATCH_BOSSES=grex,clown; WATCH_SIZES=900x700,…;
- * WATCH_TURNS=4; WATCH_POWER=candle for one power of one boss. "online": the raid with people (random boss), the longest words put in. STILLS_OUT, STILLS_THEME.
+ * WATCH_TURNS=4; WATCH_LONG=1 puts the longest move and status in; WATCH_TIP=1 taps each of a boss's own buttons in the bar; WATCH_POWER=candle for one power of one boss. "online": the raid with people (random boss), the longest words put in. STILLS_OUT, STILLS_THEME.
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
@@ -43,10 +43,27 @@ const bar = (page: Page) =>
     const cut = [...el.querySelectorAll<HTMLElement>("*")].filter((e) => vis(e) && e.textContent?.trim() && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent!.trim().slice(0, 24)).slice(0, 4);
     return { size: [Math.round(b.width), Math.round(b.height)], at: [b.left, b.top, b.width, b.height], words: parts.map((p) => p.n).join(" "), over, out, cut };
   });
+async function tips(page: Page, tag: string, out: Record<string, unknown>) {
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(350);
+    const n = await page.locator(".boss-bar .boss-prop button").count();
+    for (let i = 0; i < n; i++) {
+      const b = page.locator(".boss-bar .boss-prop button").nth(i);
+      await b.click({ timeout: 3000 }).catch((e) => { out[`${tag} tip${i} ${width}x${height}`] = String(e).slice(0, 80); });
+      await page.waitForTimeout(250);
+      const t = await page.evaluate(() => { const e = [...document.querySelectorAll<HTMLElement>(".hp-hold-tip")].find((x) => x.offsetWidth > 0); if (!e) return "no tip"; const q = e.getBoundingClientRect(); const top = [[0.5, 0.9], [0.1, 0.5], [0.9, 0.5], [0.5, 0.2]].map(([x, y]) => { const h = document.elementFromPoint(q.left + q.width * x!, q.top + q.height * y!); return !!h && (e.contains(h) || h.contains(e)); }); return { at: [q.left, q.top, q.right, q.bottom].map(Math.round), onTop: top, out: q.left < 0 || q.right > innerWidth || q.bottom > innerHeight, words: e.innerText.length }; });
+      out[`${tag} tip${i} ${width}x${height}`] = t;
+      if (i !== 1) await page.screenshot({ path: `${OUT}/t-${tag}-${i}--${width}x${height}.png`, scale: "css" });
+      await b.click({ timeout: 2000 }).catch(() => undefined);
+    }
+  }
+}
 async function round(page: Page, tag: string, out: Record<string, unknown>) {
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(350);
+    if (process.env.WATCH_LONG) await page.evaluate(() => { const s = (q: string, t: string) => document.querySelectorAll(`.boss-bar ${q}`).forEach((e) => (e.textContent = t)); s(".boss-move", "Move 100"); s(".boss-next", "Strikes after this move"); s(".hp-count b", "64"); document.querySelectorAll(".hp-hold").forEach((e, i) => e.classList.toggle("on", i === 0)); });
     const m = await bar(page);
     out[`${tag} ${width}x${height}`] = m;
     if (m) await page.screenshot({ path: `${OUT}/b-${tag}--${width}x${height}.png`, scale: "css", clip: { x: Math.max(0, m.at[0]! - 8), y: Math.max(0, m.at[1]! - 4), width: m.at[2]! + 16, height: m.at[3]! + 60 } });
@@ -70,6 +87,7 @@ for (const boss of BOSSES)
       if (!ok || (await phase(page)) === "results") break;
       await page.waitForTimeout(400);
       await round(page, `${boss.id}-t${turn}`, out);
+      if (turn === 1 && process.env.WATCH_TIP) await tips(page, boss.id, out);
       await page.setViewportSize({ width: 900, height: 700 });
       if (turn === 2) await page.getByRole("button", { name: "Trigger ultimate (testing)", exact: true }).first().click({ timeout: 3000 }).catch(() => { out.ult = "no button"; });
       const s = await page.evaluate(() => { const m = (window as any).match; return { fen: m.phase.board?.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null }; });

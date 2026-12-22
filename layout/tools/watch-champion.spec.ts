@@ -7,7 +7,7 @@ import { SIX, THEME, viewportContext } from "./nine.ts";
  * A champion's own effects on the board, a frame at a time: his Strike's three hits on the boss's king, his Play move on a square in the
  * middle and on both side edges, and his "can't" with no charges left; in a solo boss battle, a raid and a tower floor, at every size.
  * The page's clock stands still for each picture. Each frame also says how far the shapes pass the window and from where to where they go.
- * WATCH_CHAMPION=ninja (or "god-king"), WATCH_CHROMAS=",stained-glass", WATCH_MODES="solo,raid,tower"; STILLS_OUT, STILLS_SIZES, STILLS_THEME.
+ * WATCH_CHAMPION=ninja (or "god-king"), WATCH_CHROMAS=",stained-glass", WATCH_MODES="solo,raid,tower", WATCH_SPOTS="middle,left,right,corner,far"; STILLS_OUT, STILLS_SIZES, STILLS_THEME.
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
@@ -23,6 +23,9 @@ const SPOTS = {
   middle: [["r1bqkbnr/pppppppp/8/3n4/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "d5b4"], ["rnbqkbnr/pppppppp/8/8/3N4/8/PPPPPPPP/RNBQKB1R w KQkq - 0 1", "d4b5"]],
   left: [["r1bqkb1r/pppppppp/8/n6n/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "h5f4"], ["rnbqkbnr/pppppppp/8/8/N6N/8/PPPPPPPP/R1BQKB1R w KQkq - 0 1", "a4c5"]],
   right: [["r1bqkb1r/pppppppp/8/n6n/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "a5c4"], ["rnbqkbnr/pppppppp/8/8/N6N/8/PPPPPPPP/R1BQKB1R w KQkq - 0 1", "h4f5"]],
+  // (The bottom left and the top right corners, from the crowd's side.)
+  corner: [["rnbqkb2/pppppp1r/8/8/8/8/PPPPPPPP/RNBQKBNR b KQ - 0 1", "h7h8"], ["rnbqkbnr/pppppppp/8/8/8/8/R1PPPPPP/2BQKBNR w Kkq - 0 1", "a2a1"]],
+  far: [["rnbqkbnr/pppppppp/8/8/8/8/r1PPPPPP/2BQKBNR b Kkq - 0 1", "a2a1"], ["rnbqkb2/pppppp1R/8/8/8/8/PPPPPPP1/RNBQKBN1 w Qq - 0 1", "h7h8"]],
 } as const;
 type Spot = keyof typeof SPOTS;
 
@@ -114,7 +117,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
               Object.defineProperty(m, "phase", { configurable: true, get: () => p, set: (n) => {
                 if (w.__spots && n?.kind === "reveal" && n.mine?.king) {
                   const [fen, mv] = w.__spots[n.mine.fenBefore.split(" ")[1] === "b" ? 0 : 1];
-                  n = { ...n, mine: { ...n.mine, fenBefore: fen, result: { ...n.mine.result, playedMove: mv } } };
+                  n = { ...n, mine: { ...n.mine, fenBefore: fen, result: { ...n.mine.result, playedMove: mv, players: n.mine.result.players.map((q: any) => (q.move === n.mine.result.playedMove ? { ...q, move: mv } : q)) } } };
                 }
                 p = n;
               } });
@@ -123,7 +126,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
             w.__arm = true;
             m.callKing(s);
           }, [strike, spot ? SPOTS[spot] : null] as const);
-          await expect.poll(() => page.evaluate(() => (window as any).__hold !== null), { timeout: 40_000, intervals: [50] }).toBe(true);
+          await expect.poll(() => page.evaluate(() => (window as any).__hold !== null), { timeout: 40_000, intervals: [50] }).toBe(true).catch((e) => { console.log(`${name} ${v.id} ${tag}:`, errors.slice(0, 3)); throw e; });
           let at = 0;
           for (const [i, s] of steps.entries()) {
             await step(page, s - at);
@@ -138,11 +141,13 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
         if (JUST_CANT) {
           // (Straight to his "can't".)
         } else if (mode === "solo") {
-          for (const spot of ["middle", "left", "right"] as const) await act(false, spot, [70, 150, 260], spot), await yourMove(page, { timeout: 90_000 });
+          for (const spot of (process.env.WATCH_SPOTS ?? "middle,left,right").split(",") as Spot[]) await act(false, spot, [70, 150, 260], spot), await yourMove(page, { timeout: 90_000 });
         } else {
           await yourMove(page, { timeout: 90_000 });
-          await act(false, "move", [70, 150, 260]);
-          await yourMove(page, { timeout: 90_000 });
+          const spots = (process.env.WATCH_SPOTS?.split(",") ?? []) as Spot[];
+          if (!spots.length || mode === "tower") await act(false, "move", [70, 150, 260]), await yourMove(page, { timeout: 90_000 });
+          // (WATCH_SPOTS set: those squares too. A raid's server gives three charges, one of them the Strike's: the last two spots only.)
+          for (const spot of mode === "raid" ? spots.slice(-2) : spots) await act(false, spot, [70, 150, 260], spot), await yourMove(page, { timeout: 90_000 });
         }
         // No charges left: his "can't" when he's tapped.
         await charge(0);

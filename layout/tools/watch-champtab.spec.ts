@@ -7,7 +7,7 @@ import { watchMeasure } from "./watch-measure.ts";
 
 /**
  * The layout watch's check of the shop's Champions tab (PR #1606): the tab, eight champions in it, the odds, the preview and each of his
- * moves, the four tabs in a row, and the window resized with each window open against a fresh one. STILLS_OUT, STILLS_SIZES, STILLS_THEME.
+ * moves, the four tabs in a row, and the window resized with each window open against a fresh one. WATCH_NAMES="Goose,Reina": only those; STILLS_OUT, STILLS_SIZES, STILLS_THEME.
  */
 const OUT = resolve(process.env.STILLS_OUT || "stills-out/champtab");
 mkdirSync(OUT, { recursive: true });
@@ -74,8 +74,8 @@ for (const v of SIZES) {
     // Each champion's preview, each move, watched as it plays: how far he passes his stage.
     const names = await page.locator(".ct-champion strong").allTextContents();
     const past: Record<string, unknown> = {};
-    for (const n of names) {
-      await page.getByRole("button", { name: `Preview the ${n}` }).click();
+    for (const n of names.filter((x) => !process.env.WATCH_NAMES || process.env.WATCH_NAMES.split(",").includes(x))) {
+      await page.getByRole("button", { name: new RegExp(`^Preview (the )?${n}$`) }).click();
       await page.waitForTimeout(500);
       const dlg = page.getByRole("dialog", { name: n });
       const slug = n.toLowerCase().replace(/ /g, "-");
