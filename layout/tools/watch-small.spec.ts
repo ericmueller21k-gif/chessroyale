@@ -121,7 +121,8 @@ if (GRID)
     await turn(page, "sw-alone", WINDOWS[0]!, []);
     await page.context().close();
   });
-const CASES = [[WINDOWS[0]!, WINDOWS], [WINDOWS[4]!, [WINDOWS[4]!]], [WINDOWS[2]!, [WINDOWS[2]!]], [PHONES[0]!, PHONES], [PHONES[1]!, [PHONES[1]!]]] as const;
+// (A grid's party starts from a laptop's window: at 900 px main's town chat covers the clerk, finding 4.)
+const CASES = [[GRID ? at(1366, 768) : WINDOWS[0]!, WINDOWS], [WINDOWS[4]!, [WINDOWS[4]!]], [WINDOWS[2]!, [WINDOWS[2]!]], [PHONES[0]!, PHONES], [PHONES[1]!, [PHONES[1]!]]] as const;
 for (const [v, sizes] of CASES) {
   test(`raid on ${v.label} (${THEME})`, async ({ browser }) => {
     test.setTimeout(6 * 60_000);
@@ -155,7 +156,7 @@ for (const [v, sizes] of CASES) {
     await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await page.waitForTimeout(1500);
     const lobby: Record<string, unknown> = {};
-    for (const s of sizes) {
+    for (const s of GRID ? [] : sizes) {
       await page.setViewportSize({ width: s.width, height: s.height });
       await page.waitForTimeout(600);
       await page.screenshot({ path: `${OUT}/sw-lobby${FLOOR}--${s.id}.png`, scale: "css" });

@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, first shift. Every screen has been looked at once in light, and the matches twice. Newest main checked: `0af32cb7`.
+**Last update:** December 22, 2026, first shift. Every screen has been looked at once in light, and the matches twice. Newest main checked: `e3116881`.
 
 ## 1. The sizes
 
@@ -31,6 +31,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 9 | Boss raid, and a Battle Tower floor with a party | small window, and any computer window up to 1099 px wide | The crowd's list lies over the God King's words. With a party or online, the chat beside it is also cut by the window's right edge. At 1024 to 1099 px a party's chat is almost all off the window, and its list shows only the position numbers. **Being fixed.** | [small window](found/09-small-window-900x700.webp), [1024 px wide](found/09-computer-1024x768.webp) |
 | 19 | Options window on the end pages | all nine on the 50 v 50's page; phones and tablet on the 1 v 1's, a boss's and the tower's | When you tap the gear on an end page, the pawns, the score, the review board's pieces and the white table header show on top of the dimmed page. On the 50 v 50's page the three pawns cover the names of the options. The buttons still work. | [Eric's laptop](found/19-eric-laptop-1536x730.webp), [phone](found/19-phone-390x844.webp) |
 | 20 | Boss battle, raid and Battle Tower end pages | small window | There is no gear and no side menu, so you can't reach the options, turn off the sound or report a bug from this page. | [small window](found/20-small-window-900x700.webp) |
+| 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. | [1100 × 800](found/24-computer-1100x800.webp) |
 | 1 | A crate's own page, and the crate as it opens | tablet across, laptop, Eric's laptop, desktop | The page's background is painted over the whole side menu, so the menu disappears, and it shows through the friends and chat column. The Shop, Crates and Locker tabs are right (Eric asked for that on December 13 and 14). | [Eric's laptop](found/01-eric-laptop-1536x730.webp), [laptop](found/01-laptop-1366x768.webp) |
 | 2 | Sign-in page | small window | The picture at the top is as wide as the window and taller than it, so you see no way to sign in until you scroll past it. On every other size a sign-in button shows right away. | [small window](found/02-small-window-900x700.webp) |
 | 7 | Boss battle, while the God King plays a move | phone, big phone | He raises his sword over your clock and hides the first numbers until his banner is gone. | [big phone](found/07-big-phone-430x932.webp), [phone](found/07-phone-390x844.webp) |
@@ -77,6 +78,20 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **19, the figures over the options window.** `styles.css:3682` gives the gear's corner (`.mm-corner`) its own layer, `z-index: 2`, and the window opens
   inside that corner. Its own 65 (`styles.css:2412`) then counts only inside the corner, so everything on the page with a layer of 2 or more is drawn over it.
   Smallest fix: `.mm-corner:has(.mm-scrim) { z-index: 65 }`.
+- **24, the small board from 1100 px.** From 1100 px the page has three columns: the players' list, the board, and the moves with the chat. The two side columns keep
+  their width, so the board only gets what is left. The height makes no difference: we measured 640 to 1080 px. These are the sizes in px:
+
+  | Window's width | 1099 | 1100 | 1200 | 1280 | 1320 | 1366 |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Board in a raid | 536 | 320 | 424 | 504 | not measured | 584 |
+  | Chat's height in a raid | 328 | none | 73 | 113 | not measured | 153 |
+  | Board in a party of four | 536 | 320 | 424 | 504 | 544 | 584 |
+  | Chat's height in a party | 328, mostly off the window | none | 92 | 162 | 162 | 162 |
+  | Board in a battle alone | 600 | 424 | 520 | 600 | 640 | 672 |
+
+  The board is as big again as at 1099 px from about 1320 px in a raid or a party, and from 1280 px alone. Smallest fix: start the three columns there, and keep the layout
+  for 1024 to 1099 px below it (the many `min-width: 1100px` rules in `styles.css`, with `WIDE_SIDES` in `components/BossCharacter.tsx:825`,
+  `WIDE` in `components/QuickChat.tsx:25` and `CROWD_FRAME` in `components/MatchMenu.tsx:44`).
 - **20, no gear at the small window.** `screens/Results.tsx:250` hides the gear from 900 px because the side menu has Settings, but the side menu only
   shows from 1024 px (`GAME_MENU` in `components/MatchMenu.tsx:40`). Smallest fix: hide the gear on `GAME_MENU` instead of `MOUSE_LAYOUT`.
 
@@ -99,8 +114,11 @@ These may turn out to be nothing. The next look decides.
 - Options window in a match, tablet across: the blurred page behind it is drawn twice, the second time as a mirror image. We have only seen this in our test
   browser, and a real iPad may not do it.
 - Shop, laptop and tablet across: the price buttons on the narrow crate cards look off center.
+- Boss battle against Chub & Chirp: the counts of squares lie over the portrait, the level and the health bar, in windows from 900 × 600 to 1024 × 700. In a raid at 360 px, the
+  power buttons lie over the health bar. The director saw both, and we haven't looked yet.
 - Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
 - Battle Tower with Boingo and two other bosses, computers: the box with Boingo's words bobs up and down with the pogo stick as you read it.
+- Two boards at once, big phone: the God King's longest line ends 2 px below the screen.
 
 ## 3. What has been checked
 
@@ -135,8 +153,10 @@ These may turn out to be nothing. The next look decides.
 | The locker's Champions tab, and the other seven locker tabs | PR #1605 at `21501e0c` (and `c41a843d` before it), all nine sizes, light and dark, resized nine ways, with the Outfit tab at 17 widths | Dec 22 | Fine to go live. Two small things: the Storm Wizard's name is smaller than the names beside it on the tablet, small window, Eric's laptop and desktop, and "Get champions" runs straight into "Champions aren't on sale yet." |
 | The bosses talking to each other in the Battle Tower, and the clerk's lines | PR #1618 at `2df7780a`: the bosses at all nine sizes, all 378 lines on the phones and the upright tablet, the clerk at all nine; light only | Dec 22 | One thing to fix first: on a floor of three with Grex in front, his head covers the words of the boss speaking behind him, on the wide sizes ([Eric's laptop](found/new-1618-grex-eric-laptop-1536x730.webp)). Every line fits on the phones. The small window's floors have since been run too, and nothing is covered there. |
 | The same, a second look | PR #1618 at `db9c34f9`: floors of three with Grex in front and beside, and Boingo's floors, on the three wide computer sizes and the two smaller phones | Dec 22 | Fine to go live. The problem above is fixed: every line can be read whole. Boingo's box still bobs with the pogo stick on floors of three, up to 31 pixels on the desktop; the live game does the same. The big phone, both tablets and the small window were not looked at again on this version. |
-| The fixes for findings 10, 13 and 17, with the queue, the power-up row and the first-match tips | Branch `claude/play-fixes-layout` at `bfbead78`, all nine sizes and 1280 × 720, light; dark on two phones and Eric's laptop | Dec 22 | Fine to go live. One small thing: in a 1 v 1, the box under the move list still says "White is voting" with "0/1", while the bar at the top says "White is choosing". |
-| The Ninja's own effects: Play move, Strike and the "can't" pose, and the God King's effects at tablet across | PR #1621 at `55701838`, all nine sizes, light, in a solo boss battle, a raid and the tower; Stained Glass in the solo battle | Dec 22 | One small thing to fix first: at the small window, the window's edge cuts the tip of the nunchucks while the Ninja plays a move ([small window](found/new-1621-ninja-small-window-900x700.webp)). Everything else is fine, and the God King's effects land on the right square at tablet across. |
+| The fixes for findings 10, 13 and 17, with the queue, the power-up row and the first-match tips | Branch `claude/play-fixes-layout` at `bfbead78`, all nine sizes and 1280 × 720, light; dark on two phones and Eric's laptop | Dec 22 | Fine to go live. One small thing, since fixed: in a 1 v 1, the box under the move list still said "White is voting" with "0/1". |
+| The same branch's last version: the queue page, and the box that says the other side is choosing | PR #1620 at `ba1e8e47`, all nine sizes, 1280 × 720, 320 × 568 and 390 × 664, light | Dec 22 | Fine. The queue never scrolls and its seats stay in place. At 320 px only, the box makes the rows about 12 px wider while the other side chooses. |
+| The Ninja's own effects: Play move, Strike and the "can't" pose, and the God King's effects at tablet across | PR #1621 at `55701838`, then the fixed pose at `8be2f7d3`, all nine sizes, light, in a solo boss battle, a raid and the tower; Stained Glass in the solo battle | Dec 22 | Fine. The first version's nunchucks were cut by the edge of the small window ([before](found/new-1621-ninja-small-window-900x700.webp)), and that is fixed. Also, the God King's effects land on the right square at tablet across. |
+| A silly champion's noise with plain words under it, seen with the Baboon | PR #1627 at `f37fc1bc`, all nine sizes, light, in a solo boss battle, a raid, the tower, a party of four and two boards | Dec 22 | Fine. The words are always whole, and the box is never taller than the God King's longest one. On phones and tablets the longest tip shows without the noise. |
 | A raid and a tower party in a small computer window, the tower lobby's chat, and a party's hearts on phones | Branch `claude/small-window` at `2c129c02`, windows 900 to 1024 px wide at several heights, three phones, light; Floor 12 on two phones | Dec 22 | A newer version is coming, so this isn't the final answer. The list, the chat and the clerk are right from 900 to 1023 px. Two things to fix: in a window 640 px tall or less, a long boss name runs into "Move 1"; and at 360 px on Floor 12 the hearts cover part of the "2" when the admins' trophy button is there ([small phone](found/new-hearts-floor12-360x640.webp)). |
 
 ## 5. Fixed, and "looks odd, but Eric chose it"
