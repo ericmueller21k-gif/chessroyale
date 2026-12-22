@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 18:52Z by the clock
+- **#1672 MERGED = main 146b9926b671fd2a3af1bb25a0845d72b0e25d1d** (1,713/0/1, only town-tags:66; the watch's MERGE). Helper archived. Deploy and full run watched. Main's runs of 6808c0fac and probably 388d44117 are replaced by this one: it covers #1670, #1655, #1653, #1633 and #1672 together, so read it with care.
+- New finding 67 (small phone): cut item names on each side of a trade ("Candy C…"); next layout batch.
+
 ## 2026-12-22 18:50Z by the clock
 - **388d44117 is live** (18:3xZ): Eric told, and asked to ride around town on his phone.
 - **Champions on sale** 0d66648f69817ac9303d7c644bf0024249509853 ready: **#1673** with full-e2e (sheets read, good), reviewer session_01JuCWRvm9rkJV8eVsN3JGtS (brief review-champions-on-sale.md), the layout watch. **Merge only with Eric's OK on 500 coins.**
