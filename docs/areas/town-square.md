@@ -56,8 +56,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   (Nov 13): the side menu, back, the back gesture, an invite's Join (`setInviteHost` in `App.tsx`: Stay keeps the invite) and a profile's
   Challenge over the town (Stay makes no game). The town pushes a step of its own into the history as it shows (`TOWN_STEP`, App.tsx), so
   the back gesture always has a step to take and asks, even with nothing of the app's before the town; the town left another way leaves
-  that step behind, and a back onto it just puts the address back to `/`. Known limit: resizing a mouse window across 1024 px adds or takes away the
-  frame, which starts the town again at its start square. The world never assumes a screen size: it fills its box and works its camera out
+  that step behind, and a back onto it just puts the address back to `/`. Resizing a mouse window across 1024 px adds or takes away the
+  frame around the same town (`FrontFrame`'s `bare`, Dec 22): your walk, an open card and a climb just started go on. The world never assumes a screen size: it fills its box and works its camera out
   from the box's shape, so the panels Eric designs around it can change without touching it. The back button, the chat icon, the
   gear and the buttons stay put. **The buttons** (Eric, Oct 28: "remove the 'Back to me' button … replace with circular focus
   icon … zoom button on left, focus button to right but are in the bottom right corner") are one row in the map's bottom right
@@ -653,7 +653,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 `yourPx()` pixels a pawn's box (`town/you-figure.ts`): as big as the closest view in this window shows you, the street's steps or a room's
 Close, at most `TOWN_FEEL.youPxMost` (640). They're only shrunk from there, each pixel of the screen the average of what's under it
 (`world/averaged.ts`: `FigureDraw.shrunk` on the street and in the maze, `imageSmoothingQuality` "high" in a room). A window that grows makes them
-again (`resize`), the old ones shown until the new are on the GPU (`whenUp`). A rider at 600 px (2000 x 1000) is 42 MB, on a phone 21 MB.
+again (`resize`), the old ones shown until the new are on the GPU (`whenUp`). On the cart the town
+holds 123 MB more than with 160 px pictures in a 2000 x 1000 window, 61 MB more on a phone (the canvases and the GPU's copies; a battle holds none).
 Tests: `__townYouPic()`, `__shopYouPic()`, `__townYouShapes(img, w)` (the same frame as drawings), `__townYouSize()`; `e2e/pawn-size.spec.ts`,
 measured by `e2e/pawn-drawn.ts`. [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md).
 **Everyone else's figures (Dec 9 and 17):** drawn nearest down to half their pixels on the screen's own and smoothed only below that

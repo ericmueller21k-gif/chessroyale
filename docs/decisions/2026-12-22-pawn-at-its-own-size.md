@@ -5,8 +5,8 @@
 - **Cause:** one 160 px picture, stretched 0.5 to 2.1 times. His still is 1.25 times, copied nearest.
 - **Fix, his idea:** your pawn, items and ride are made once as big as the closest view needs and shrunk by averaging, on the street, in rooms and
   in the maze.
-- **Compared with making them again at each size:** as sharp to the eye, with far less code. It takes more memory: 42 MB for his rider,
-  not 5 to 17.
+- **Compared with making them again at each size:** as sharp to the eye, with far less code. It takes more memory: with his cart
+  the town holds 123 MB more in his window and 61 MB more on a phone, the GPU's copies counted.
 - **At most 640 px a pawn (my call):** a 2000 px window at a pixel ratio of 2 would take 95 MB and overfill the GPU's pages. There the closest
   views still enlarge you, about 1.3 times.
 - **Frames cut to what's drawn, tilted pawns turned as shapes (my call):** for everyone, the code being shared.

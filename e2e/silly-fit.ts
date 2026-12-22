@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { CHAMPION_VOICES, type ChampionId } from "../packages/app/src/characters/champion-voices.ts";
+import { CHAMPION_VOICES, onlyNoise, type ChampionId } from "../packages/app/src/characters/champion-voices.ts";
 import { TEACHES, shortestNoise, sillyNoises } from "../packages/app/src/godKing.ts";
 import { LONGEST_LINE, TEACHING_LINES } from "../packages/app/src/power-tips.ts";
 
@@ -12,7 +12,7 @@ import { LONGEST_LINE, TEACHING_LINES } from "../packages/app/src/power-tips.ts"
  */
 const SIZES = [...KEY_SIZES, { name: "1536 × 730 laptop", width: 1536, height: 730, mobile: false }];
 
-const silly = (Object.keys(CHAMPION_VOICES) as ChampionId[]).filter((id) => CHAMPION_VOICES[id].line === "silly");
+const silly = (Object.keys(CHAMPION_VOICES) as ChampionId[]).filter((id) => onlyNoise(CHAMPION_VOICES[id]));
 export type Silly = { id: ChampionId; noise: string; short: string };
 /** Each silly champion, his longest noise and his shortest. Until one is in the registry, the God King stands in, with a noise as long as one can be. */
 export const SILLY: Silly[] = silly.length

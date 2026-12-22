@@ -4,6 +4,7 @@
  * other size and stretched, nearest or filtered, misses a fifth of those pixels or more, and each size's check shows it does.
  */
 import { expect, type Page } from "@playwright/test";
+import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
 import { townHeld } from "./helpers.ts";
 
 /** The most of the outline's pixels that may be off (a color channel by more than 40 of 255). */
@@ -28,6 +29,8 @@ interface Read {
   ratio: number;
   /** How much bigger you're drawn than your picture. */
   grown: number;
+  /** The size your picture was made at, a pawn's box (feel.ts `youPxMost` at most). */
+  made: number;
   /** The old picture's size against this one's. */
   old: number;
 }
@@ -130,7 +133,7 @@ const read = (page: Page, room: boolean) =>
         }),
         0,
       );
-    return { w, h, off: Math.min(...refs.map((r) => compare(r, screen, 1))), nearest: stretched(false), filtered: stretched(true), moving: room ? false : !!W.__townYou?.()?.moving, canvas: k / devicePixelRatio, ratio: devicePixelRatio, old: RW / at.w, grown: at.w / img.width };
+    return { w, h, off: Math.min(...refs.map((r) => compare(r, screen, 1))), nearest: stretched(false), filtered: stretched(true), moving: room ? false : !!W.__townYou?.()?.moving, canvas: k / devicePixelRatio, ratio: devicePixelRatio, old: RW / at.w, grown: at.w / img.width, made: W.__townYouSize().shown as number };
   }, room) as Promise<Read>;
 
 /** The pawn is its shapes' at this size, `where`; and the check tells: a picture stretched to it isn't. */
@@ -139,7 +142,7 @@ export async function expectDrawn(page: Page, room: boolean, where: string, log:
   // (The new size's pictures are made a frame at a time, what's on the screen first: slow without a GPU, as here.)
   await expect(async () => {
     r = room ? await read(page, true) : await townHeld(page, () => read(page, false));
-    expect(r.off, `${where}: the share of your pawn's outline (${r.w} x ${r.h}) that isn't as drawn from its shapes`).toBeLessThanOrEqual(r.grown > 1.05 ? OFF_PAST_MOST : OFF);
+    expect(r.off, `${where}: the share of your pawn's outline (${r.w} x ${r.h}) that isn't as drawn from its shapes`).toBeLessThanOrEqual(r.made >= TOWN_FEEL.youPxMost && r.grown > 1.05 ? OFF_PAST_MOST : OFF);
   }).toPass({ timeout: 30_000 });
   log.push(`${where}, ${r.w} x ${r.h}: ${r.off.toFixed(3)} off; stretched ${r.nearest.toFixed(3)} nearest, ${r.filtered.toFixed(3)} filtered`);
   // (Until Dec 22 it was copied nearest from a picture of one size: ragged at any size but its own.)

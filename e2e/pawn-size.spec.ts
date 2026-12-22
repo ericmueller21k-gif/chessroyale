@@ -40,7 +40,8 @@ const windows = [
 for (const [which, some] of [
   ...windows.filter((w) => w.name === "Eric's window").map((w) => [`Eric's window at a pixel ratio of ${w.r}`, [w]] as const),
   ["the other computer windows", windows.filter((w) => w.name !== "Eric's window" && w.r < 3)],
-  ["phones and tablets", windows.filter((w) => w.name !== "Eric's window" && w.r === 3)],
+  // (The tablet across is wide enough for the computer's columns: turned, and turned back.)
+  ["phones and tablets", [...windows.filter((w) => w.name !== "Eric's window" && w.r === 3), { ...windows.find((w) => w.name === "tablet")!, name: "the tablet turned back" }]],
 ] as const)
   test(`your pawn on the street is drawn from its shapes at the size it shows (Eric, Dec 22): on the cart in his outfit, every zoom, ${which}`, async ({ browser }, info) => {
     test.skip(info.project.name !== "desktop", "one page goes through every size");
@@ -48,11 +49,12 @@ for (const [which, some] of [
     const { ctx, page, resize } = await dressedTown(browser, CART, some[0]!.r);
     const log: string[] = [];
     await enterTown(page, "/town?sky=day&snow=0");
+    // (One town all the way, past 1024 px too, where the computer's columns come and go: TownPage.tsx `WorldFrame`.)
+    const canvas = await page.locator("canvas.town-canvas").elementHandle();
     for (const w of some) {
       await resize(w.width, w.height, w.r);
-      // (Between the computer's columns and a phone's full screen the town loads again: TownPage.tsx `WorldFrame`.)
-      await page.waitForTimeout(500);
-      await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+      await expect(page.locator(".town-screen.in-frame"), `${w.name}: the computer's columns`).toHaveCount(w.width >= 1024 ? 1 : 0);
+      expect(await canvas!.evaluate((c) => c.isConnected), `${w.name}: the town lives on`).toBe(true);
       for (const z of STREET) {
         await zoomTo(page, false, z);
         await expectDrawn(page, false, `${w.name} at ${w.r}, zoom ${z}`, log);
