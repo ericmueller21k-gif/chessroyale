@@ -72,7 +72,7 @@ export const NINJA_LINES: ChampionLines = {
   fireTile: [
     "That tile is burning. Do not stay on it for long!",
     "That square is hot! Step lightly.",
-    "The ground burns. Leave before it flares.",
+    "The ground burns. Go before it flares.",
     "Fire is under that piece. Move it soon!",
   ],
   dough: ["Flatten it before it rises!", "Step on it before it grows!", "Press it down before it rises."],

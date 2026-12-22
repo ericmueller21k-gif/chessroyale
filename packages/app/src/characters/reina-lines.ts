@@ -15,7 +15,7 @@ export const REINA_LINES: ChampionLines = {
     "Chin up, everyone. We look wonderful.",
     "Sixty-four squares, and I've danced on every one.",
     "Be kind to your pawns. I was one.",
-    "It's OK to be nervous. I was, on my first move.",
+    "It's OK to be nervous. I was, at first.",
     "Let's give this crowd a night to remember.",
     "Hold the center and smile at the boss.",
     "I crossed seven squares to earn this crown.",

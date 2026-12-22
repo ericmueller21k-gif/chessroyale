@@ -242,7 +242,7 @@ describe("Santa's figure", () => {
 
 describe("Santa's lines", () => {
   it("has at least three for every moment of a battle, none said twice, none another boss's", () => {
-    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack", "championAttack", "ultimateWarn", "ultimate"] as const;
+    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack", "ultimateWarn", "ultimate"] as const;
     for (const b of beats satisfies readonly Beat[]) {
       // (The battle's own picker finds one of his.)
       expect(SANTA_LINES[b]).toContain(pickLine({ lines: kit.lines, chance: { [b]: 1 } }, b, "a match"));
@@ -254,7 +254,8 @@ describe("Santa's lines", () => {
     }
     expect(kit.lines).toBe(SANTA_LINES);
     // (His Ultimate Sleigh Ride's two came with it; his missing piece and his hats have no moment of their own, so no line.)
-    expect(Object.keys(SANTA_LINES).sort()).toEqual([...beats].sort());
+    // (His `championAttack` is said in his king attack's moment, at its chance: champion-boss-words.test.ts.)
+    expect(Object.keys(SANTA_LINES).sort()).toEqual([...beats, "championAttack"].sort());
     expect(SANTA_CHANCE.entrance).toBe(1);
     expect(SANTA_CHANCE.defeat).toBe(1);
     expect(SANTA_CHANCE.kingAttack).toBe(1);

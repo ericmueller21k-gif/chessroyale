@@ -70,7 +70,7 @@ export const TIPS: readonly PowerTip[] = [
     boss: "chandy",
     power: "lockOn",
     trigger: { kind: "lockOn", first: false },
-    lines: [boss("Target acquired."), king("A crosshair means he's after that piece. Each one he takes upgrades his rifle. Keep it safe!")],
+    lines: [boss("Target acquired."), king("A crosshair: he's hunting that piece. Each one he takes upgrades his rifle. Keep it safe!")],
   },
   {
     boss: "clown",

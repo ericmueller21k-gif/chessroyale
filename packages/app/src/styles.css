@@ -6599,6 +6599,7 @@ body:has(.gk-command) > .dk-plus {
   /* (12 px as drawn, 11 where that doesn't fit (SpeechBox's `tight`): a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font: italic 600 calc(12px * var(--across, 1)) / 1.25 system-ui, sans-serif;
   letter-spacing: normal;
+  font-variant-ligatures: normal;
   color: #fff;
   background: #1a1406;
   text-align: center;

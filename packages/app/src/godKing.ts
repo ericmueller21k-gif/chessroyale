@@ -115,7 +115,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   kingPlays: ["Watch and learn.", "Leave this one to me.", "My turn. Watch the board.", "Let me steady this one."],
   winning: ["The tide is ours.", "Victory is close. Don't get careless.", "We have the upper hand. Hold it.", "Every square we take is a step closer."],
   losing: ["Dark days. I'm here if you need me.", "We're behind. A charge might turn it.", "We've taken a hit. Stand firm.", "This stretch is hard. We'll get through it."],
-  spent: ["My strength is spent. The rest is yours.", "No charges left. I believe in you.", "Every charge is gone. Fight on.", "The tank is empty. Your moves now."],
+  spent: ["My strength is spent. The rest is yours.", "No charges left. I believe in you.", "Every charge is gone. Battle on.", "The tank is empty. Your moves now."],
   // His Last Stand: one of these in its banner (lastStandLine), his last words as he falls, and his return.
   lastStand: ["Fall back! This blow is mine.", "Not while I stand!", "Retreat — I'll hold the line!", "Go! I'll take it from here."],
   lastWords: ["Finish… it… for me.", "Tell the crown I held the line.", "Go on. The throne is yours to win."],
@@ -130,7 +130,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   ],
   blizzardKing: ["Frozen solid! Only our king can move, for now.", "The storm spared the king alone. Steady, Majesty.", "Locked in ice. Only the king stirs.", "The king alone is free. Steady now."],
   blizzardOne: ["The storm left us one piece. Make it count!", "All frozen but one, for now. Use it well.", "One of ours broke free of the ice!", "Only one piece moves. The cracked ice goes next."],
-  thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon.", "The ice breaks! Back to the fight.", "A thaw! Our ranks return."],
+  thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon.", "The ice breaks! Back into battle.", "A thaw! Our ranks return."],
   thawed: ["The ice is gone. To arms, all of you!", "Thawed out! Every piece is ours again.", "The storm has passed. Full strength!"],
   funhouse: ["Upside down? Shake it off!", "That clown played our move! We'll fix it.", "He moved for us? Fine. We'll take it from here.", "Lights and tricks! Hold your ground."],
   // Wrangler's showdown, at its "DRAW!": the crowd must take one of his two or three, and at least one is a trap (the best one only keeps the game about level).

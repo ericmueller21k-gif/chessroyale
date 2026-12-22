@@ -70,10 +70,10 @@ export const BUNNY_LINES: ChampionLines = {
   foeIntro: ["My nose is twitching. This boss is very strong!", "Careful. My eggs feel weak against this one.", "This boss isn't like the others. Trust your own moves!"],
   foeBlocked: ["My egg... it went right through!", "Nothing! My eggs just bounce off him.", "My eggs don't work on him. It's up to you now!"],
   fireTile: [
-    "That tile is on fire! Please don't stay long.",
+    "That tile is hot! Please don't stay long.",
     "That square's hot! Hop off it soon.",
     "Hot, hot, hot! Hop off before it flares.",
-    "There's fire under you. Hop along soon!",
+    "There's fire under you. Hop away!",
   ],
   dough: ["Squish the dough, or it'll rise!", "Hop on the dough, or it'll grow!", "Squish the dough before it rises."],
   shotQueen: ["He's aiming down our queen's file. Put a piece in front!", "He's aiming at our queen. Hide her behind a pawn!", "He's locked on! Block the line to our queen!"],
