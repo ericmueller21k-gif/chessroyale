@@ -1,3 +1,5 @@
+# Boss battles: the board never shrinks as a computer's window widens
+
 A boss battle's three columns now start where they leave the board as big as two columns do, so the board never shrinks as the window widens (finding 24).
 
 **What changes at 1280 px wide**
@@ -20,7 +22,7 @@ A boss battle's three columns now start where they leave the board as big as two
 - The 50 v 50 has the same drop and is left alone: 624 px at 1099 x 800, 320 at 1100, 504 at 1280. Eric approved its frame on Nov 26.
 - An online raid with chat turned off keeps the same columns, so in a short window its board can still step down at the switch. It is never smaller than today.
 
-**Needs Eric's OK:** nothing. No test that guards a rule in `docs/rules/eric.md` changed what it expects. Checks were added to `battle-tower.spec.ts` and `boss-side.spec.ts`; `desktop-board.spec.ts` is below.
+**Needs Eric's OK before it merges:** his column rule (Nov 25, `docs/rules/eric.md`: every computer game screen's columns share the board's top and bottom line, with equal gaps). Between 1100 px and the switch a raid leaves that frame: no scoreboard on the left, unequal gaps, and online the scoreboard and chat sit under the board. The rule's guard test is unchanged: it measures 1536 x 730 and 1920 x 960 only. Checks were added to `battle-tower.spec.ts` and `boss-side.spec.ts`; `desktop-board.spec.ts` is below.
 
 **Changed checks, old to new**
 - `desktop-board.spec.ts`, a raid at 1280 x 800: board 504 to 536; moves 28 px off the board to 11 to 16.5; the moves' foot 12 px over the God King's frame is no longer checked there. New: whether the scoreboard column shows.
