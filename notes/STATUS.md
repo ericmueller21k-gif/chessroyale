@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:25Z
+  (Entries with '## 2026-12-22 07:40Z
+- layout-battle ready at da583943 (body notes/pr-body-layout-battle.md, sheets stills/layout-battle f1d56cf3), waits for main with #1635.
+- Mine: claude/boss-ult-cap (the Snowman's 2 Avalanches, Dash's spent bar; from layout-battle's report). PR opened now.
+- Dungeon: the watch says light is fine at all nine sizes (dark + 2000x1030 running). Small, for the follow-up PR: grey the map button while a page is open over the maze; Escape closes the big map. Three local commits wait (back gesture, Back asks).
+- To check: boss-bar-same.spec.ts at 320 px (level and rage 3.5 px apart) failed locally for layout-battle's helper on chub-bar's code; CI passes it.
+
+## 2026-12-22 07:25Z
 - **#1643 (scheduled run) merged 76eb82f4 = main.** #1644 is LIVE, Eric told.
 - Mine: claude/small-dark-fixes (audit 49 + 50: "Turn on chat", the outlined black pawn in the 1 v 1). PR opened now.
 - Dungeon's back gesture + the maze's Back and Chess Town ask: two commits local with its helper (it may push only its named branch; I can't widen that). When #1649 is on main, tell it: restart claude/dungeon-in-the-frame from main with them, new PR.
