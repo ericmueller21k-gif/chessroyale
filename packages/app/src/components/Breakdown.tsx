@@ -189,10 +189,22 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
         </button>
         <div class="nav-middle bm-step-mid">
           <span class="bm-step-text">
-            Move {at + 1} of {played.length} · {m.move ? m.san : "no move"}
-            {m.brilliant ? " !!" : ""}
-            {m.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />} · {same ? "best move" : `best ${best}`}
-            {solo ? "" : ` · ${m.found ?? 0}/${m.pickers ?? 0} found`} ·{" "}
+            <span>
+              Move {at + 1} of {played.length} ·
+            </span>{" "}
+            <span>
+              {m.move ? m.san : "no move"}
+              {m.brilliant ? " !!" : ""}
+              {m.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />} ·
+            </span>{" "}
+            <span>{same ? "best move" : `best ${best}`} ·</span>{" "}
+            {!solo && (
+              <>
+                <span>
+                  {m.found ?? 0}/{m.pickers ?? 0} found ·
+                </span>{" "}
+              </>
+            )}
             <span class={`bm-score ${m.roundScore >= 0 ? "good" : "bad"}`}>{fmt(m.roundScore, dp)}</span>
           </span>
         </div>

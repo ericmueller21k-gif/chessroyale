@@ -165,21 +165,36 @@
   font: 900 14px system-ui;
   color: #2e7d32;
 }
-/* Can't go in now: greyed in place, with why over it (nothing hidden). */
+/* Can't go in now: greyed in place, with why over the picture's foot, never over its words (finding 69, Dec 22): the picture is never
+   shorter than the line, which takes no room of its own. A phone's narrow card has it in two rows. */
+.trade-cell .trade-held {
+  --held-h: 17px;
+}
 .trade-cell .trade-held > :not(.trade-held-line) {
   opacity: 0.38;
 }
+.trade-cell .trade-held > .locker-art {
+  min-height: var(--held-h);
+}
 .trade-held-line {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  top: 34%;
-  padding: 3px 0;
+  position: relative;
+  flex: none;
+  display: grid;
+  align-content: center;
+  width: calc(100% - 4px);
+  height: var(--held-h);
+  margin-top: calc(-1 * var(--held-h));
   border-radius: 6px;
   background: var(--fd-panel);
   color: var(--fd-text);
-  font: 800 10.5px/1.2 Archivo, system-ui, sans-serif;
+  font: 800 11px/1.1 Archivo, system-ui, sans-serif;
   text-align: center;
+  text-wrap: balance;
+}
+@media (max-width: 599px) {
+  .trade-cell .trade-held {
+    --held-h: 26px;
+  }
 }
 .trade-line {
   margin: 0;

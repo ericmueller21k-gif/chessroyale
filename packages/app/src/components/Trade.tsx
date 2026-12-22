@@ -72,10 +72,10 @@ function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | 
         <span class="locker-art">
           <ItemArt def={it.def} finish={{ ...it, color2: it.color2 ?? undefined }} kept later />
         </span>
+        {held && <span class="trade-held-line">{held}</span>}
         <strong>{itemName(it)}</strong>
         <span class="small">{showsPurity(it.def) ? colorName(it) : "HunChess"}</span>
         <span class="small muted">{showsPurity(it.def) ? `${purity(it.blemish).toFixed(1)}%` : ""}</span>
-        {held && <span class="trade-held-line">{held}</span>}
         {etched && <SheetMark />}
       </button>
     </div>
