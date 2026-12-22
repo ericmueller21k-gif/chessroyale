@@ -17,7 +17,7 @@ Local only (wrangler dev on a 4-core container, D1 and the lobbies on the same m
   (`arrival.test.ts`, `account-load.test.ts`, `e2e/busy.spec.ts`) and only staging shows how many of 1,000 now get in.
 - Every failure in these runs is wrangler's own dev proxy ("Network connection lost"), on main and now. None is the Worker's answer.
 - Signed in, PLAY to the lobby is no faster at p50: 124 more players reached one, on the same machine.
-- The biggest read left is `SELECT sessions`, about 11 a signed-in player in this run: each call reads it for the ban gate and again for the account.
+- The biggest read left is `SELECT sessions`, about 12 a signed-in player in this run: every call reads it for the account (`userFromToken`), and the ban gate reads it too when its own kept answer has run out.
 - 1,000 over 20 s was also run, and is more than one machine's dev proxy carries. Signed in, 438 reached their account on main and 930 now.
 
 **Staging, not run (it costs money, so Eric decides):** `scripts/load/staging.sh up`, `run 1000 60 300`, then `run 5000 120 300`, and `down`.
