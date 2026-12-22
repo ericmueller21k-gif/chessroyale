@@ -3,6 +3,7 @@ import { Chess, type Move } from "chess.js";
 import { BOARD_SEL, asAdmin, engineTop, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
  * The boss battle's dock under the board, on every screen (Eric, Oct 15, after his Hidden Boss playtest):
@@ -52,11 +53,68 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await page.evaluate(() => (window as any).match.callKing(true));
   await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".king-cut .kc-label")).toHaveText(name);
+  // His hits on the board: the Ninja's own cuts (ninja-fx.tsx), or the God King's bolts for a champion with none.
+  const own = champion === "ninja";
+  await expect(page.locator(own ? ".kc-fx polygon" : ".kc-fx .ks-bolt").first()).toBeAttached({ timeout: 15_000 });
+  await expect(page.locator(own ? ".kc-fx .ks-bolt" : ".kc-fx polygon")).toHaveCount(0);
   await yourMove(page, { timeout: 60_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
+  // No charges left: his own "can't" (`cant`), or the God King's shake.
+  await page.evaluate(() => {
+    const w = window as any;
+    const r = w.match.runner;
+    r.state = { ...r.state, boss: { ...r.boss, kingCharges: 0 } };
+    w.match.emit();
+    w.__cant = [];
+    const unit = document.querySelector(".boss-dock .gk-unit")!;
+    new MutationObserver(() => w.__cant.push(unit.classList.contains("nope") ? "nope" : unit.querySelector("[data-anim]")!.getAttribute("data-anim"))).observe(unit, { subtree: true, attributes: true, attributeFilter: ["class", "data-anim"] });
+  });
+  await expect(page.locator(".boss-dock .gk-unit.spent")).toBeVisible();
+  await page.locator(".boss-dock .gk-unit-btn").click();
+  await expect.poll(() => page.evaluate(() => (window as any).__cant as string[])).toContain(own ? "cant" : "nope");
+  expect(await page.evaluate(() => (window as any).__cant as string[])).not.toContain(own ? "nope" : "cant");
+  await expect(figure).toHaveAttribute("data-anim", "idle");
   expect(errors).toEqual([]);
 });
 
+test("a tablet on its side: his Strike lands on the boss's king and his Play move on the piece he moves (Dec 22: both landed two squares low, the page's frame counted twice)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screen");
+  test.setTimeout(3 * 60_000);
+  const { width, height } = KEY_SIZES.find((k) => k.name === "tablet across")!;
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await intoBattle(page);
+  await expect(page.locator("html.tablet-across")).toBeAttached();
+  /** Where his hit's ring shows, as a square of the board (a1 is 0.5, 0.5), kept from the first frame it's drawn. */
+  const hit = async (strike: boolean) => {
+    // (He can be called while his last act still shows: its ring is let go first.)
+    await expect(page.locator(".king-command-fx")).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(() => page.evaluate((s) => (window as any).match.kingCan(s), strike), { timeout: 60_000 }).toBe(true);
+    return page.evaluate(
+      ({ sel, strike }) =>
+        new Promise<{ x: number; y: number; played?: string }>((done) => {
+          const look = () => {
+            const ring = document.querySelector(".kc-fx .ks-hit")?.getBoundingClientRect();
+            if (!ring) return void requestAnimationFrame(look);
+            const b = document.querySelector(sel)!.getBoundingClientRect();
+            done({ x: ((ring.left + ring.width / 2 - b.left) / b.width) * 8, y: ((b.bottom - ring.top - ring.height / 2) / b.height) * 8, played: (window as any).match.phase.mine?.result?.playedMove });
+          };
+          look();
+          (window as any).match.callKing(strike);
+        }),
+      { sel: BOARD_SEL.squares, strike },
+    );
+  };
+  const near = (at: { x: number; y: number }, square: string) => {
+    expect(Math.abs(at.x - (square.charCodeAt(0) - 96.5)), `across, from ${square}'s middle`).toBeLessThan(0.5);
+    expect(Math.abs(at.y - (Number(square[1]) - 0.5)), `up, from ${square}'s middle`).toBeLessThan(0.5);
+  };
+  near(await hit(true), "e8");
+  const move = await hit(false);
+  expect(move.played, "his move on the board as it hits").toBeTruthy();
+  near(move, move.played!.slice(0, 2));
+  await context.close();
+});
 
 type Box = { x: number; r: number; y: number; b: number };
 const boxes = (page: Page) =>
