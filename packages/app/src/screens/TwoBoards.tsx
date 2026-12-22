@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { BossDock, DockClock, type BossDockProps } from "../components/BossDock.tsx";
+import { bossInText } from "@chessroyale/core";
+import { BossDock, BrainDebug, DockClock, EngineMove, UltimateTest, WinForm, type BossDockProps } from "../components/BossDock.tsx";
 import { sideReach } from "../components/BossCharacter.tsx";
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { COMPUTER_LAYOUT, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
@@ -57,15 +58,29 @@ export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch
   const fell = games.findIndex((g) => !!g.boss?.lastStand);
   const base = games[Math.max(0, fell)];
   const dockMatch = useMemo(() => (base ? dockView(tb, base) : null), [tb, tb.round, base]);
+  // (The admins' 🐟 plays on a board that waits for you, the left one first; their 🏆 wins both.)
+  const waits = games.findIndex((_, i) => tb.waiting(i));
+  const live = waits >= 0 ? waits : Math.max(0, tb.outcomes.indexOf(null));
+  const tools = useMemo(() => (games[live] ? toolsView(tb, games[live]) : undefined), [tb, tb.round, games[live]]);
+  const computer = useMedia(COMPUTER_LAYOUT);
   if (tb.over && tb.result) return <PairResults tb={tb} games={games} onLeave={onLeave} />;
   const now = Date.now();
   const acting = asks.current.find((a) => a && (a.command || a.away || a.leaping || a.king)) ?? asks.current[Math.max(0, fell)];
   return (
-    <div class={`screen game tb-screen${size.side ? " tb-side" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.board}px`, "--tb-who": `${size.who}px`, "--tb-strip": `${size.strip}px`, "--tb-list": `${size.list}px` }}>
+    <div class={`screen game tb-screen${size.side ? " tb-side" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.board}px`, "--tb-who": `${size.who}px`, "--tb-strip": `${size.strip}px`, "--tb-list": `${size.list}px`, "--tb-say": `${size.say}px` }}>
       <div class="tb-top">
         {/* (Its place kept while the clock hasn't started, so nothing in the line moves.) */}
         <span class="tb-clock">{dockMatch && <DockClock match={dockMatch} boss={dockMatch.boss} run={tb.clockRun()} />}</span>
         {tb.challenges && <MatchChallenges key={tb.round} tracker={tb.challenges} ready={games.some((_, i) => tb.waiting(i, now))} />}
+        {/* (The admins' testing buttons before the gear, as in a fight of one board: BossTools in Hud.tsx; a phone's are the dock's.) */}
+        {tools && computer && (
+          <span class="match-tools">
+            <BrainDebug match={tools} hidden />
+            <UltimateTest match={tools} icon />
+            <EngineMove match={tools} icon />
+            <WinForm match={tools} icon />
+          </span>
+        )}
         <MatchMenu exit={exit} crowd />
       </div>
       <div class="tb-boards">
@@ -76,6 +91,7 @@ export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch
       {dockMatch && (
         <BossDock
           match={dockMatch}
+          tools={tools}
           figures={size.k}
           side={dockMatch.boss?.crowdSide ?? "w"}
           canCall={!tb.result && tb.kingReady(false, now)}
@@ -121,7 +137,7 @@ function BoardPane({ tb, i, game, size, asks, redraw, draw }: { tb: TwoBoardMatc
   const boss = game.boss;
   const reach = boss ? sideReach(boss.name) : null;
   // (His feet: his drawing 12 px off the board, as in a fight of one board; BossCharacter.tsx fitSides sets the same there.)
-  const place = reach ? { "--side-s": size.s, "--side-d": `${12 + reach.right * size.s}px`, "--side-lift": "0px" } : {};
+  const place = reach ? { "--side-s": size.s, "--side-d": `${12 + reach.right * size.s}px`, "--side-lift": "0px", "--tb-head": `${reach.up * size.s}px` } : {};
   return (
     <div class={`tb-pane${glow ? " tb-glow" : ""}${outcome ? ` tb-${outcome}` : ""}`} data-board={i} style={place}>
       <PaneProvider value={pane}>{draw(drawn)}</PaneProvider>
@@ -172,8 +188,9 @@ function PairResults({ tb, games, onLeave }: { tb: TwoBoardMatch; games: GameVie
     settleSoloXp(v, null);
     return v;
   }, [tb, tb.round, game]);
-  const name = r.board !== null ? tb.nameOf(r.board) : "";
-  const line = r.won ? L.resultWon : r.end === "time" ? L.resultTime : r.end === "left" ? L.resultLeft : r.end === "draw" ? L.resultDraw(name) : L.resultLost(name);
+  const lost = r.board !== null ? games[r.board]?.boss?.name : undefined;
+  const name = lost ? bossInText(lost, true) : "";
+  const line = r.won ? L.resultWon : r.end === "time" ? L.resultTime : r.end === "left" ? L.resultLeft : r.end === "draw" ? L.resultDraw : L.resultLost(name);
   return (
     <ResultsScreen
       match={view}
@@ -204,6 +221,11 @@ function resultView(tb: TwoBoardMatch, game: GameView): GameView {
   const r = tb.result!;
   const phase = { kind: "results", placement: 1, winner: "", youWon: r.won, bossResult: r.won ? "crowd" : r.end === "draw" ? "draw" : "boss", ...(r.end === "left" ? { left: { how: "resigned" } } : {}), ...(r.end === "time" ? { timeout: true } : {}) };
   return viewOf(game, (k) => (k === "phase" ? { v: phase } : null));
+}
+
+/** The admins' testing buttons' view of the match: a board's game, its 🏆 the match's. */
+function toolsView(tb: TwoBoardMatch, game: GameView): GameView {
+  return viewOf(game, (k) => (k === "winForm" ? { v: () => tb.winAll() } : k === "winFormArmed" ? { v: tb.winArmed } : null));
 }
 
 /**

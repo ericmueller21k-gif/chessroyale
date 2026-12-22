@@ -12,12 +12,12 @@ export const TWO_BOARD_LINES = {
   get pickStrike() {
     return `Tap the board ${championWords().he} strikes.`;
   },
-  /** Resign's confirm, the same words as a boss battle's (match-exit.ts exitNote). */
-  resignNote: "The game ends here and counts as a loss.",
-  /** The result's line. */
+  /** Resign's confirm. */
+  resignNote: "Both games end here, and the match counts as a loss.",
+  /** The result's line, on one line of a phone; a lost board's as a fight of one board says it. */
   resultWon: "You won both boards!",
-  resultLost: (name: string) => `${name} beat you, so the match is lost.`,
-  resultDraw: (name: string) => `Your game with ${name} was a draw, and a draw loses the match.`,
+  resultLost: (name: string) => `${name} wins`,
+  resultDraw: "A draw loses the match.",
   resultTime: "Your clock ran out.",
   resultLeft: "It counts as a loss.",
   back: "Back",

@@ -610,7 +610,7 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
       {/* Its words: a pixel text box beside it that types itself out and fades at the end (like the God King's). In the
           boss bar, the bar holds them instead, in its name's room (BossBar): never over its status or the board. Beside the board, placed
           by his head (speech-place.ts: above it where there's room, Eric, Dec 2); on the results, centered above him (its CSS, Nov 7). */}
-      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" speaker={place === "side" ? ".boss-char-sprite" : undefined} mine={pane ? (k) => k.startsWith(`${boss.id}:`) : undefined} />}
+      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" speaker={place === "side" && !pane ? ".boss-char-sprite" : undefined} mine={pane ? (k) => k.startsWith(`${boss.id}:`) : undefined} />}
       {children}
     </div>
   );
@@ -882,12 +882,12 @@ export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 9
 /** From 1100 px; from 900 px on a computer only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
 export const WIDE_SIDES = "(min-width: 1100px) and (min-height: 600px)";
 export const sidesOn = (wide = matchMedia(media(WIDE_SIDES)).matches, sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
-/** How far a boss's drawing reaches left and right of his feet as he stands beside the board (sprite px at 1×; null: no drawing). */
-export function sideReach(name: string): { left: number; right: number } | null {
+/** How far a boss's drawing reaches left of, right of and over his feet as he stands beside the board (sprite px at 1×; null: no drawing). */
+export function sideReach(name: string): { left: number; right: number; up: number } | null {
   const kit = bossKit(name);
   const r = kit && SIDE_REACH[kit.ch.id];
   if (!r) return null;
-  return placeFacing(kit, kit.ch, "side").mirror ? { left: r[2], right: r[0] } : { left: r[0], right: r[2] };
+  return placeFacing(kit, kit.ch, "side").mirror ? { left: r[2], right: r[0], up: r[1] } : { left: r[0], right: r[2], up: r[1] };
 }
 
 /**

@@ -79,8 +79,10 @@ export interface TwoBoardSizes {
   who: number;
   /** The height the line under the boards keeps for your pawn and the God King. */
   strip: number;
-  /** A computer's move lists under the boards: as wide as the right one can be left of your pawn. */
+  /** A computer's move lists, side by side under the left board. */
   list: number;
+  /** A computer's widest box for the God King's words: from the left board's edge to your pawn. */
+  say: number;
   /** The side menu shows its labels: wherever the boards keep their size with them. */
   labels: boolean;
 }
@@ -101,7 +103,7 @@ export function twoBoardSizes(win: FightWindow, reach: number): TwoBoardSizes {
   const h = win.h - R.top - strip - 2 * R.foot;
   const stacked = Math.min((h - R.gap) / 2, w - R.who);
   const beside = Math.min(h, (w - R.gap) / 2 - R.who);
-  return { ...fig, side: beside > stacked, board: step(Math.max(stacked, beside)), who: R.who, strip, list: 0, labels: false };
+  return { ...fig, side: beside > stacked, board: step(Math.max(stacked, beside)), who: R.who, strip, list: 0, say: 0, labels: false };
   function across(full: number): TwoBoardSizes {
     const w = full - 2 * R.edge;
     // (A roster boss, the test page's, may be twice a minion's width: at most a fifth of the window for his column.)
@@ -110,8 +112,8 @@ export function twoBoardSizes(win: FightWindow, reach: number): TwoBoardSizes {
     // (His feet, and the crowns under them.)
     const strip = Math.ceil(150 * fig.k);
     const board = step(Math.min(win.h - R.top - R.bar - R.row - strip - 2 * R.foot, (w - R.gap) / 2 - who));
-    const free = (w - R.gap) / 2 - who - board;
-    const list = Math.floor(Math.min(340, who + board + free - (PAWN_AND_KING + 31) * fig.k));
-    return { s, k: fig.k, side: true, board, who, strip, list, labels: false };
+    const list = Math.floor(Math.min(340, (who + board - 8) / 2));
+    const say = Math.floor(Math.min(200, full / 2 - 290 * fig.k - 8));
+    return { s, k: fig.k, side: true, board, who, strip, list, say, labels: false };
   }
 }

@@ -111,6 +111,8 @@ export interface BoardGame {
   kingCharges(): number | null;
   /** Sets them (the match's pool). */
   setKingCharges(n: number): void;
+  /** Its next move of yours wins it (SoloMatch.winForm, the admins' 🏆). */
+  winForm?(): void;
   /** Reads its moves into the match's challenges (`t`, every board's) in slot `i` (SoloMatch.shareChallenges). */
   shareChallenges?(t: ChallengeTracker, i: number): void;
   /** Told its game as it stands, before each of its updates shows (SoloMatch.kept). */
@@ -149,6 +151,8 @@ export class TwoBoardMatch {
   pick: KingPick | null = null;
   /** How many times the match has started (Try again adds one): the screen's boards start afresh with each. */
   round = 0;
+  /** The admins' 🏆 is pressed: your next move on either board wins both (winAll). */
+  winArmed = false;
   /** This round's challenges and their progress over both boards (null: a match without them). */
   challenges: ChallengeTracker | null = null;
   /** The match's three (the start's option, a seed's pick made once). */
@@ -196,6 +200,7 @@ export class TwoBoardMatch {
     this.over = false;
     this.last = 0;
     this.pick = null;
+    this.winArmed = false;
     this.bank = from?.bank ?? this.clock.bankSeconds * 1000;
     this.run = null;
     this.watchAway();
@@ -352,6 +357,17 @@ export class TwoBoardMatch {
     this.emit();
   }
 
+  /**
+   * Testing, admins: the 🏆 ("Win this match", as in a fight of one board): your next move, on either board, wins every board, and the
+   * match ends as a win does (the maze has it beaten).
+   */
+  winAll(): void {
+    if (this.result) return;
+    this.winArmed = true;
+    this.boards.forEach((b, i) => !this.outcomes[i] && b.winForm?.());
+    this.emit();
+  }
+
   // ---------------- Each board's news ----------------
 
   /** Any board changed (and the clock's own timer): the pool, the outcomes, the clock and the pick brought up to date. */
@@ -380,6 +396,8 @@ export class TwoBoardMatch {
       if (!d || this.outcomes[i]) return;
       this.newest = i;
       this.outcomes[i] = d.bossResult === "crowd" ? "won" : d.bossResult === "draw" ? "draw" : "lost";
+      // (The admins' 🏆: one board won is the match.)
+      if (this.winArmed && this.outcomes[i] === "won") this.outcomes.fill("won");
     });
     const ended = this.outcomes.findIndex((o) => o === "lost" || (o === "draw" && TWO_BOARDS.drawLoses));
     if (ended >= 0) return this.finish({ won: false, end: this.outcomes[ended] as "lost" | "draw", board: ended, boards: [...this.outcomes] });
@@ -502,6 +520,7 @@ export function soloBoard(m: SoloMatch): BoardGame {
     start: () => m.start(),
     callKing: (strike) => m.callKing(strike),
     kingCan: (strike, now) => m.kingCan(strike, now),
+    winForm: () => m.winForm(),
     dispose: () => m.dispose(),
     kingCharges: () => {
       const b = m.runner?.state.boss;

@@ -44,15 +44,16 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     A load's second try (short of memory) gets a fresh worker, shared again. A board done with it releases it, and the worker closes
     once no board uses it. When this device's Stockfish doesn't start again beside it (`pauseEngines`' revive), a board drops it: it
     closes for every board, and both bosses play Stockfish. The match closes it as it ends.
-- **The top board only:** the dock's admin buttons (Engine move, Win) read the top board's game.
+- **The admins' testing buttons** are a normal fight's, in its places (by the gear; a phone: by your pawn). Engine move plays on a board that waits
+  for you, the first one first. The trophy (`winAll`) wins the match with your next move on either board.
 - **The screen** (`screens/TwoBoards.tsx`, `two-boards.css`) is a normal minion's fight with a second board (Eric, Dec 22: "The only
   difference should be 2 boards than our normal goddamn code"). Each board is drawn by the fight's own screens (`App.tsx` `renderPhase`:
   Play, the reveal, Boss) inside a **pane** (`pane.ts`), which tells them what the match draws once: the clock, the gear, the challenges,
   your pawn and the God King. So a change to the fight's screens reaches both. The bar, the minion's figure and speech, the row with its
   arrows, premoves, board colors and hints are the fight's.
 - **Sizes** (`characters/two-boards-size.ts`): the figures come first, each as big as a fight of one board draws it in the same window, and
-  the boards take the room left. Side by side on a computer, your pawn and the God King on one line under the right board and the move
-  lists under both; stacked on a phone, each minion's bar a column at its board's left. Left out on a phone: the move list (the arrows
+  the boards take the room left. Side by side on a computer, your pawn and the God King on one line under the right board and both move
+  lists under the left, each named for its minion; stacked on a phone, each minion's bar a column at its board's left. Left out on a phone: the move list (the arrows
   step through the moves). Board sides: 248 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 440 (768 x 1024), 344 (900 x 700), 416
   (1366 x 768), 352 (1536 x 730), 688 (1920 x 1080), 704 (2000 x 1114).
 - **Words** players read: `two-boards-lines.ts`.

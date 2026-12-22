@@ -82,6 +82,8 @@ export interface BossDockProps {
    * moves and scoreboard beside the board, and a phone on its side keeps its old dock.
    */
   panel?: ComponentChildren;
+  /** The game the admins' testing buttons play in (a two-board match: a board that waits for you); default `match`. */
+  tools?: GameView;
   /**
    * A two-board match's own dock (TwoBoards.tsx): your pawn and the God King alone, this many times a phone strip's size (each board has
    * its own row under it: pane.ts).
@@ -136,6 +138,7 @@ export function BossDock(props: BossDockProps) {
     clock,
     gagAt,
     panel,
+    tools = match,
     figures,
   } = props;
   const boss = match.boss;
@@ -261,6 +264,8 @@ export function BossDock(props: BossDockProps) {
       )}
       {pawn && match.party && !team && <PartyMates match={match} side={boss.crowdSide} />}
       <GodKingUnit
+        // (Two boards on a computer: his words keep one place, left of your pawn, two-boards.css.)
+        speaker={figures && computer ? undefined : ".gk-canvas"}
         show={king}
         side={side}
         charges={charges}
@@ -295,12 +300,12 @@ export function BossDock(props: BossDockProps) {
         onTap={onTap}
       />
       {/* (Admins' testing: tiny icons beside the God King's head, styles.css .gk-tool; a computer has them in its title line.) */}
-      {!computer && <UltimateTest match={match} icon />}
-      {!computer && <EngineMove match={match} icon />}
-      {!computer && !match.party && <WinForm match={match} icon />}
+      {!computer && <UltimateTest match={tools} icon />}
+      {!computer && <EngineMove match={tools} icon />}
+      {!computer && !match.party && <WinForm match={tools} icon />}
     </div>
     {/* (A phone keeps the brain's line in the page, hidden: its words are the 🐟 icon's title, and the tests read them.) */}
-    {!computer && <BrainDebug match={match} hidden />}
+    {!computer && <BrainDebug match={tools} hidden />}
     </>
   );
 }
@@ -785,6 +790,7 @@ const NOPE_MS = 400;
  * again when what it shows changes (memo), not with the screen around it (a boss screen draws every frame).
  */
 const GodKingUnit = memo(function GodKingUnit({
+  speaker,
   show,
   side,
   charges,
@@ -798,6 +804,8 @@ const GodKingUnit = memo(function GodKingUnit({
   menu,
   onTap,
 }: {
+  /** Whose head his words are placed by (speech-place.ts); none, their place is the stylesheet's. */
+  speaker?: string;
   show?: KingShow;
   side: "w" | "b";
   charges: number;
@@ -829,7 +837,7 @@ const GodKingUnit = memo(function GodKingUnit({
     const count = power ? (power.left === Infinity ? "∞" : String(power.left)) : "";
     return (
       <div class={`gk-unit fallen${power ? " has-power" : ""}`}>
-        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker={speaker} />
         {power && (
           <button
             type="button"
@@ -861,7 +869,7 @@ const GodKingUnit = memo(function GodKingUnit({
     return (
       <div class="gk-unit benched">
         {/* (Silent: his words in this fight ended with phase 1.) */}
-        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker={speaker} hidden />
         <button type="button" class="gk-unit-btn" disabled aria-label={`${championName()}: can't be called in phase 2`}>
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
@@ -873,7 +881,7 @@ const GodKingUnit = memo(function GodKingUnit({
   return (
     <div class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope && !cant ? " nope" : ""}`}>
       {menu}
-      <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden={!!menu || away || leaping} />
+      <VoiceBubble voice={kingVoice} class="gk-bubble" speaker={speaker} hidden={!!menu || away || leaping} />
       <button
         type="button"
         class="gk-unit-btn"

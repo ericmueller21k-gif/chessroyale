@@ -44,6 +44,10 @@ class FakeBoard implements BoardGame {
     this.decided = { bossResult: r };
     this.emit();
   }
+  armed = false;
+  winForm() {
+    this.armed = true;
+  }
   kingCan(strike: boolean) {
     return !(strike && this.struck);
   }
@@ -457,5 +461,29 @@ describe("the match's challenges (Dec 18)", () => {
   it("without the option there are none", () => {
     const { m } = match();
     expect(m.challenges).toBeNull();
+  });
+});
+
+describe("the admins' trophy (Eric, Dec 22: a normal fight's, for both boards)", () => {
+  it("arms both boards; the first one won wins the match, once", () => {
+    const got: TwoBoardResult[] = [];
+    const { m, boards } = match((r) => got.push(r));
+    m.winAll();
+    expect(boards().map((b) => b.armed)).toEqual([true, true]);
+    expect(m.result).toBeNull();
+    boards()[1].end("crowd");
+    expect(got).toEqual([{ won: true, end: "won", board: null, boards: ["won", "won"] }]);
+  });
+
+  it("not pressed, a board won waits for the other; pressed then, the other's win ends it; Try again starts unarmed", () => {
+    const { m, boards } = match();
+    boards()[0].end("crowd");
+    m.winAll();
+    expect(m.result).toBeNull();
+    expect(boards().map((b) => b.armed)).toEqual([false, true]);
+    boards()[1].end("crowd");
+    expect(m.result?.won).toBe(true);
+    m.again();
+    expect(m.winArmed).toBe(false);
   });
 });

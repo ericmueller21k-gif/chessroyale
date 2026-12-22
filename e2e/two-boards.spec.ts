@@ -5,6 +5,7 @@
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, keepMazeRun, pickMove, test } from "./helpers.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
 import { TWO_BOARD_LINES as L } from "../packages/app/src/two-boards-lines.ts";
 
 const TB = "/?nolanding&debug&twoboards=1&brain=stockfish";
@@ -57,6 +58,10 @@ async function nothingScrolls(page: Page) {
   }
 }
 
+/** Where everything that keeps its place stands (each board, bar, row and move list, your pawn and the God King). */
+const places = (page: Page) =>
+  page.evaluate(() => [".tb-pane .board-wrap", ".tb-pane .boss-bar", ".tb-pane .boss-dock-status", ".tb-pane .mv-side", ".tb-screen > .boss-dock .gk-unit", ".tb-screen > .boss-dock .you-pawn", ".tb-top"].flatMap((q) => [...document.querySelectorAll<HTMLElement>(q)].map((e) => `${q} ${e.offsetWidth}x${e.offsetHeight} ${["x", "y"].map((k) => Math.round(e.getBoundingClientRect()[k as "x"])).join(",")}`)));
+
 test.describe("the two-board match", () => {
   test("played to a win: a move by taps, the God King's board pick, a won board waiting for the other, nothing scrolling", async ({ page }) => {
     test.setTimeout(4 * 60_000);
@@ -102,8 +107,10 @@ test.describe("the two-board match", () => {
     await expect.poll(() => page.evaluate(() => (window as any).twoBoards.boards.map((b: any) => b.kingCharges())), { timeout: 10_000 }).toEqual([2, 2]);
 
     // The top board won: it stays, marked, while the bottom one goes on; then the bottom one won wins the match.
+    const stood = await places(page);
     await endBoard(page, 0, "crowd");
     await expect(page.locator(".tb-pane").nth(0)).toHaveClass(/tb-won/, { timeout: 60_000 });
+    expect(await places(page), "nothing moves as one board ends first").toEqual(stood);
     await expect(page.locator(".tb-pane").nth(0).locator(".boss-dock-status")).toHaveText(L.wonMark);
     expect(await page.evaluate(() => (window as any).twoBoards.result)).toBeNull();
     await endBoard(page, 1, "crowd");
@@ -222,6 +229,23 @@ async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
   if (minion === "cocoa") return bothYourMove(page);
   await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind === "play").catch(() => false), { timeout: 90_000 }).toBe(true);
 }
+const longest = (lines: object) => (Object.values(lines) as string[][]).flat().reduce((a, b) => (b.length > a.length ? b : a));
+const LONGEST = [longest(LITTLE_SNOWMAN_LINES), longest(LITTLE_REINDEER_LINES)];
+/** On the page: each board's words that its minion's bubble would cover with `lines` in it. */
+const bubbleOver = (lines: string[]) =>
+  [...document.querySelectorAll(".tb-pane")].flatMap((pane, i) => {
+    const b = document.createElement("div");
+    const side = pane.querySelector(".boss-char.place-side");
+    b.className = `bc-bubble${side ? "" : " bc-bar-bubble"}`;
+    b.innerHTML = '<span class="speech-clip"></span>';
+    b.firstElementChild!.textContent = lines[i]!;
+    (side ?? pane.querySelector(".boss-bar")!).append(b);
+    const r = b.getBoundingClientRect();
+    const over = [...document.querySelectorAll(`.tb-clock, .boss-name, .boss-next, .boss-dock-status, .mv-side${side ? ", .board-wrap" : ""}`)].filter((e) => ((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom)(e.getBoundingClientRect()));
+    const cut = r.width < 60 || r.left < 0 || r.right > innerWidth || b.firstElementChild!.scrollHeight > b.firstElementChild!.clientHeight + 1;
+    b.remove();
+    return [...over.map((e) => `${i}: ${e.className}`), ...(cut ? [`${i}: cut`] : [])];
+  });
 /** The page hidden, or shown again (its visibility as a tab's switch tells it). */
 const setHidden = (page: Page, hidden: boolean) =>
   page.evaluate((v) => {
@@ -273,6 +297,29 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()), { timeout: 20_000 }).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg"] });
   });
 
+  test("an admin's trophy and engine move are there as in a normal fight; the trophy wins both boards, and the maze has the pair beaten", async ({ page }) => {
+    test.setTimeout(3 * 60_000);
+    await asAdmin(page);
+    // (Eric, Dec 22: "I also lost my trophy". The testing buttons by the gear on a computer, by your pawn on a phone, in both fights.)
+    const buttons = async () => (await page.locator(".gk-tool:visible").evaluateAll((es) => es.map((e) => e.className)));
+    await mazeFight(page, "tinsel");
+    const normal = await buttons();
+    expect(normal.join()).toContain("win-form");
+    await mazeFight(page, "cocoa");
+    expect(await buttons()).toEqual(normal);
+    await page.locator(".engine-move:visible").click();
+    await expect.poll(() => page.evaluate(() => (window as any).twoBoards.boards[0].view.phase.board?.ply ?? 0), { timeout: 60_000 }).toBeGreaterThan(0);
+    await page.locator(".win-form:visible").click();
+    await expect(page.locator(".win-form:visible")).toBeDisabled();
+    await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
+    const t = await turnOn(page, 1);
+    await page.evaluate((m) => (window as any).twoBoards.boards[1].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+    await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
+    await page.getByRole("button", { name: "Back to the dungeon" }).click();
+    await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()), { timeout: 20_000 }).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg"] });
+  });
+
   for (const mobile of [true, false])
     test(`your pawn and the God King are a normal minion's fight's size at every key size (${mobile ? "phones and tablets" : "computers"})`, async ({ browser }) => {
       test.skip(test.info().project.name !== "phone", "its own windows: once is enough");
@@ -287,6 +334,8 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
           await page.setViewportSize({ width: s.width, height: s.height });
           await page.waitForTimeout(700);
           if (minion === "cocoa") await nothingScrolls(page);
+          // (A minion's bubble never covers a name, a level, the moves left or, on a computer, a board: the longest line of each one's.)
+          if (minion === "cocoa") expect(await page.evaluate(bubbleOver, LONGEST), `${s.name}: words under a bubble`).toEqual([]);
           // (As drawn on the glass: a tablet across is laid out as a laptop and shown smaller.)
           out[s.name] = await page.evaluate(() => [".gk-canvas", ".you-pawn-bob"].map((q) => document.querySelector(q)!.getBoundingClientRect().width * (visualViewport?.scale ?? 1)));
         }

@@ -177,13 +177,17 @@
   .tb-one > .boss-dock {
     grid-row: 3;
   }
-  /* (From under the minion, both as wide as the right one can be left of your pawn.) */
+  /* (Both under the left board, side by side: everything under the right one is your pawn's, the God King's and his words'.) */
   .tb-one > .mv-side {
     grid-column: 1 / 3;
     grid-row: 4;
     width: var(--tb-list);
     height: auto;
     max-height: none;
+  }
+  .tb-pane + .tb-pane .tb-one > .mv-side {
+    position: relative;
+    left: calc(-1 * (var(--tb-who) + var(--tb-size) + 12px) + var(--tb-list) + 8px);
   }
   .tb-pick {
     top: 53px;
@@ -194,6 +198,17 @@
     bottom: 0;
     width: calc(48px * var(--bc-scale));
     height: calc(60px * var(--bc-scale));
+  }
+  /* (His words, always in one place: over his head, as wide as his column, never over a board.) */
+  .screen.tb-one .boss-char.place-side .bc-bubble {
+    right: calc(24px * var(--bc-scale) - var(--side-d) + 3px);
+    bottom: calc(var(--tb-head) + 16px);
+    min-width: calc(var(--side-d) + 12px);
+    max-width: calc(var(--tb-who) + 6px);
+    padding-inline: 7px;
+  }
+  .screen.tb-one .boss-char.place-side .bc-bubble::after {
+    right: calc(var(--side-d) - 12px);
   }
 }
 /* A phone: the minion's bar as a column at the board's left (his name, his level, the moves left, his figure at his usual size), and under
@@ -250,26 +265,21 @@
     font-size: 10px;
     text-align: center;
   }
-  /* (His words over his head, as many rows as they need: the column is too narrow for the bar's one or two.) */
+  /* (His words beside his head, over the board's middle rows at its edge: the column has no room they wouldn't take from his name, his
+     level or the moves left.) */
   .tb-one > .boss-bar .bc-bubble.bc-bar-bubble {
-    left: 2px;
-    right: 2px;
+    left: calc(100% + 12px);
+    right: auto;
     top: auto;
-    bottom: 104px;
-    width: auto;
-    max-width: none;
-    padding: 5px 1px;
-    font-size: 7px;
-    text-align: center;
+    bottom: 48px;
+    width: max-content;
+    max-width: 132px;
+    padding: 5px 7px;
+    z-index: 6;
+    pointer-events: none;
   }
   .tb-one > .boss-bar .bc-bar-bubble .speech-clip {
     -webkit-line-clamp: 6;
-  }
-  .tb-one > .boss-bar .bc-bubble.bc-bar-bubble::after {
-    top: auto;
-    bottom: -7px;
-    left: calc(50% - 5px);
-    rotate: -90deg;
   }
   .tb-one > .boss-dock > .boss-dock-main {
     grid-template-columns: 1fr 1fr;
@@ -321,6 +331,20 @@
   left: auto;
   bottom: auto;
 }
+/* (A phone's testing buttons, admins only: left of your pawn, as in a fight of one board.) */
+@media (max-width: 899px), (max-height: 599px) {
+  .screen.tb-screen > .boss-dock.dk-strip.dk-pawn.dk-stack > .gk-tool.gk-tool {
+    top: 6px;
+    left: auto;
+    right: calc(100% - 14px * var(--dk-k, 1));
+  }
+  .screen.tb-screen > .boss-dock.dk-strip.dk-pawn.dk-stack > .engine-move.gk-tool {
+    right: calc(100% - 14px * var(--dk-k, 1));
+  }
+  .screen.tb-screen > .boss-dock.dk-strip.dk-pawn.dk-stack > .win-form.gk-tool {
+    right: calc(100% - 14px * var(--dk-k, 1) + 30px);
+  }
+}
 @media (min-width: 900px) and (min-height: 600px) {
   /* (Room under his feet for his crowns, which are drawn past his box. And a gap between the two, his raised sword's, so his words
      never open over your pawn.) */
@@ -329,13 +353,17 @@
     bottom: calc(8px + 30px * var(--king-k, 1) - 14px);
     gap: calc(18px * var(--king-k, 1));
   }
-  /* (His words where speech-place.ts finds no room by his head: left of your pawn, over the moves, never over the row above him.) */
+  /* (Your pawn a step in front of him, his feet level with the crowns: a tall hat stays under the board's row.) */
+  .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
+    bottom: calc(-26px * var(--king-k, 1));
+  }
+  /* (His words, always in one place: left of your pawn, under the row above him.) */
   .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) .gk-bubble:not([data-tail]) {
     top: 10px;
     right: calc(100% + 138px * var(--king-k, 1) + 14px);
     bottom: auto;
     left: auto;
-    max-width: 200px;
+    max-width: var(--tb-say);
   }
   .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) .gk-bubble:not([data-tail])::after {
     top: 10px;
