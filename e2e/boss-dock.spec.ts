@@ -28,6 +28,22 @@ async function intoBattle(page: Page) {
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
+/** He's out of charges and tapped: what he shows from then on, "nope" for the shake, else each animation's name. */
+async function tappedSpent(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any;
+    const r = w.match.runner;
+    r.state = { ...r.state, boss: { ...r.boss, kingCharges: 0 } };
+    w.match.emit();
+    w.__cant = [];
+    const unit = document.querySelector(".boss-dock .gk-unit")!;
+    new MutationObserver(() => w.__cant.push(unit.classList.contains("nope") ? "nope" : unit.querySelector("[data-anim]")!.getAttribute("data-anim"))).observe(unit, { subtree: true, attributes: true, attributeFilter: ["class", "data-anim"] });
+  });
+  await expect(page.locator(".boss-dock .gk-unit.spent")).toBeVisible();
+  await page.locator(".boss-dock .gk-unit-btn").click();
+  return () => page.evaluate(() => (window as any).__cant as string[]);
+}
+
 for (const [champion, name, chroma, mark] of [["storm-wizard", "Storm Wizard", "", "ellipse"], ["ninja", "Ninja", "pearl", "polygon"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
@@ -41,6 +57,10 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   const his = (await king.boundingBox())!;
   await expect(figure).toHaveCount(1);
   await expect(page.locator("[data-champion]")).toHaveCount(0);
+  // The God King, out of charges: he shakes.
+  const kings = await tappedSpent(page);
+  await expect.poll(kings).toContain("nope");
+  expect(await kings()).not.toContain("cant");
   await page.goto(`/?debug&laststand=0&boss=gingerbread&clock=60&champion=${champion}&chroma=${chroma}&colors=secondary`);
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
@@ -59,19 +79,9 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await yourMove(page, { timeout: 60_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
   // No charges left: his own "can't" (`cant`), in place of the God King's shake.
-  await page.evaluate(() => {
-    const w = window as any;
-    const r = w.match.runner;
-    r.state = { ...r.state, boss: { ...r.boss, kingCharges: 0 } };
-    w.match.emit();
-    w.__cant = [];
-    const unit = document.querySelector(".boss-dock .gk-unit")!;
-    new MutationObserver(() => w.__cant.push(unit.classList.contains("nope") ? "nope" : unit.querySelector("[data-anim]")!.getAttribute("data-anim"))).observe(unit, { subtree: true, attributes: true, attributeFilter: ["class", "data-anim"] });
-  });
-  await expect(page.locator(".boss-dock .gk-unit.spent")).toBeVisible();
-  await page.locator(".boss-dock .gk-unit-btn").click();
-  await expect.poll(() => page.evaluate(() => (window as any).__cant as string[])).toContain("cant");
-  expect(await page.evaluate(() => (window as any).__cant as string[])).not.toContain("nope");
+  const no = await tappedSpent(page);
+  await expect.poll(no).toContain("cant");
+  expect(await no()).not.toContain("nope");
   await expect(figure).toHaveAttribute("data-anim", "idle");
   expect(errors).toEqual([]);
 });
