@@ -7,7 +7,8 @@ import { SIX, THEME, viewportContext, type Viewport } from "./nine.ts";
 import { watchMeasure } from "./watch-measure.ts";
 
 /** The layout watch's check of the Holiday Dungeon (PR #1649): the maze, its lines, cards, map and questions, the pages over it, the way in from the
- *  town and out again, a fight and back, and a window resized. WATCH_PARTS="maze,cards,pages,way,resize" picks parts. */
+ *  town and out again, a fight and back, a window resized, and "Leave the dungeon?" from Back and the back
+ *  gesture. WATCH_PARTS="maze,cards,pages,way,resize,leave" picks parts. */
 const OUT = resolve(process.env.STILLS_OUT || "stills-out/dungeon");
 mkdirSync(OUT, { recursive: true });
 test.describe.configure({ mode: "parallel" });
@@ -164,6 +165,55 @@ for (const v of SIZES) {
       // The right column's own button for the map, and the greyed two.
       all.tools = await page.locator(".fd-right button").evaluateAll((bs) => bs.map((b) => `${b.getAttribute("aria-label") || (b as HTMLElement).innerText} ${(b as HTMLButtonElement).disabled ? "greyed" : ""} ${JSON.stringify(b.getBoundingClientRect())}`));
       save(v, "pages", all);
+      await page.context().close();
+    });
+
+  if (PARTS.includes("leave"))
+    test(`dungeon leave on ${v.label} (${THEME})`, async ({ browser }) => {
+      test.setTimeout(240_000);
+      const all: Record<string, unknown> = {}, page = await start(browser, v), shoot = kit(v, all);
+      const ask = page.getByRole("alertdialog", { name: "Leave the dungeon?" }).or(page.getByRole("alertdialog").filter({ hasText: "Leave the dungeon?" })).first();
+      const gesture = () => page.evaluate(() => history.back());
+      const asks = async (n: string, how: () => Promise<unknown>) => {
+        await how();
+        const up = await ask.waitFor({ timeout: 4000 }).then(() => true, () => false);
+        await page.waitForTimeout(450);
+        await shoot(page, `leave-${n}`);
+        all[`${n} asked`] = up;
+        if (!up) return;
+        await ask.getByRole("button", { name: "Stay" }).click();
+        await expect(ask).toHaveCount(0);
+        await page.waitForTimeout(250);
+        all[`${n} after Stay`] = await page.evaluate(() => ({ path: location.pathname, maze: !!document.querySelector(".dt-root"), map: !!document.querySelector(".dt-bigmap"), wall: !!document.querySelector('[data-testid="dt-wall"]'), over: !!document.querySelector("[role=alertdialog]") }));
+      };
+      await open(page, RUN);
+      await asks("back", () => page.locator(".dt-back").click());
+      await asks("gesture", gesture);
+      await asks("gesture-again", gesture);
+      await page.getByRole("button", { name: "Open the map" }).first().click();
+      await page.waitForTimeout(400);
+      await asks("map", gesture);
+      await open(page, { ...RUN, at: { c: 8, r: 21 } });
+      await step(page, "pawn", 7, 21);
+      await expect(page.getByTestId("dt-wall")).toBeVisible();
+      await asks("wall-back", () => page.locator(".dt-back").click());
+      await asks("wall-gesture", gesture);
+      // Left for good, from here.
+      await gesture();
+      await ask.getByRole("button", { name: "Leave", exact: true }).click();
+      await page.waitForTimeout(1500);
+      all["left to"] = await page.evaluate(() => location.pathname);
+      await shoot(page, "leave-left");
+      // The run finished, its end card up: neither asks.
+      for (const [n, how] of [["back", () => page.locator(".dt-back").click()], ["gesture", gesture]] as const) {
+        await open(page, { ...RUN, at: { c: 17, r: 45 }, beaten: [...WAY, "santa"], done: true });
+        await page.waitForTimeout(600);
+        await how();
+        await page.waitForTimeout(1500);
+        all[`end ${n}`] = { asked: await page.getByRole("alertdialog").count(), path: await page.evaluate(() => location.pathname) };
+        await shoot(page, `leave-end-${n}`);
+      }
+      save(v, "leave", all);
       await page.context().close();
     });
 

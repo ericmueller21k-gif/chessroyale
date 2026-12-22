@@ -34,7 +34,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The Holiday Dungeon: its screens, the pages over it, the way in and out, resizes | `watch-dungeon` |
 | No event coming: the Weekly Cup's window and the Events page | `watch-noevents` |
 | The locker; the shop's Champions tab; a champion being opened; one being bought | `watch-locker`, `watch-champtab`, `watch-champopen`, `watch-champbuy` |
-| A champion's Strike, Play move and Last Stand | `watch-champion`, `watch-stand`; a silly champion's words: `watch-silly` |
+| A champion's Strike, Play move and Last Stand | `watch-champion`, `watch-stand`; a champion's words in every mode: `watch-silly` (`WATCH_CHAMPION`) |
 | The locker's previews and delete questions, signed in with friends and chat | `watch-lockerpops` |
 | Every window the buttons on home, Friends, your profile and Settings open | `watch-windows` (`WATCH_PAGES`) |
 | The welcome walkthrough; windows opened while scrolled; Daily Quests, the Weekly Cup and Edit name & icon | `watch-walk`, `watch-across`, `watch-quests` |

@@ -18,6 +18,9 @@ const boxes = (page: Page): Promise<Box[]> =>
     const b = e.getBoundingClientRect();
     return { el: e.className.toString().split(" ")[0] || e.tagName, x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), op: +getComputedStyle(e).opacity };
   }), SEL);
+/** WATCH_OPEN="baboon:stained-glass,bunny:inferno": whom to open; the first is skipped, resized and seen with reduced motion too. */
+const OPEN = (process.env.WATCH_OPEN ?? "storm-wizard:stained-glass,ninja:inferno").split(",").map((w) => [w, w.split(":")[0]!] as const);
+const FIRST = OPEN[0]![0];
 const start = async (b: Browser, v: Viewport, who: string, extra = {}) => {
   const page = await (await viewportContext(b, v, extra)).newPage();
   await page.goto(`/?champion-open=${who}`);
@@ -34,7 +37,7 @@ for (const v of SIZES) {
     const facts: Record<string, unknown> = {};
     const size = (p: Page) => p.evaluate(() => [innerWidth, innerHeight] as const);
     let end: Box[] = [];
-    for (const [who, tag] of [["storm-wizard:stained-glass", "wizard"], ["ninja:inferno", "ninja"]] as const) {
+    for (const [who, tag] of OPEN) {
       const page = await start(browser, v, who);
       const t0 = Date.now();
       for (const [at, n] of [[1250, "stir"], [2150, "lift"], [2800, "lit"], [3300, "strike"], [5400, "end"]] as const) {
@@ -42,7 +45,7 @@ for (const v of SIZES) {
         await page.screenshot({ path: `${OUT}/co-${tag}-${n}--${v.id}.png`, scale: "css" });
       }
       const all = await boxes(page);
-      if (tag === "wizard") end = all;
+      if (who === FIRST) end = all;
       const [W, H] = await size(page);
       facts[tag] = { end: all, past: past(all, W, H), window: [W, H], scroll: await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]) };
       await page.context().close();
@@ -50,7 +53,7 @@ for (const v of SIZES) {
     // Skipped at five moments: each ends as the whole one does.
     const skips: Record<string, unknown> = {};
     for (const at of [250, 1300, 2050, 2700, 3400]) {
-      const page = await start(browser, v, "storm-wizard:stained-glass");
+      const page = await start(browser, v, FIRST);
       await page.waitForTimeout(at);
       const [W, H] = await size(page);
       await page.mouse.click(W / 2, H / 4);
@@ -60,7 +63,7 @@ for (const v of SIZES) {
       if (at === 1300) await page.screenshot({ path: `${OUT}/co-skipped--${v.id}.png`, scale: "css" });
       await page.context().close();
     }
-    const still = await start(browser, v, "storm-wizard:stained-glass", { reducedMotion: "reduce" });
+    const still = await start(browser, v, FIRST, { reducedMotion: "reduce" });
     await still.waitForTimeout(400);
     await still.screenshot({ path: `${OUT}/co-reduced-early--${v.id}.png`, scale: "css" });
     await still.waitForTimeout(5000);
@@ -92,9 +95,9 @@ if (THEME === "light")
     test(`opening resized ${a} to ${b}`, async ({ browser }) => {
       const [from, to] = [a, b].map((i) => SIX.find((s) => s.id === i)!) as [Viewport, Viewport];
       const out: Record<string, unknown> = {};
-      const fresh = await start(browser, { ...to, phone: from.phone, scale: from.scale }, "storm-wizard:stained-glass");
+      const fresh = await start(browser, { ...to, phone: from.phone, scale: from.scale }, FIRST);
       for (const at of [900, 2100, 3000, 5200]) {
-        const page = await start(browser, from, "storm-wizard:stained-glass");
+        const page = await start(browser, from, FIRST);
         await page.waitForTimeout(at);
         await page.setViewportSize({ width: to.width, height: to.height });
         await page.waitForTimeout(Math.max(700, 5400 - at));

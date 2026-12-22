@@ -17,8 +17,11 @@ const ONLY = process.env.STILLS_SIZES?.split(",");
 const WHO = (process.env.WATCH_CHAMPION ?? "baboon") as keyof typeof CHAMPION_VOICES;
 const MODES = (process.env.WATCH_MODES ?? "solo,raid,tower,party,boards").split(",");
 const L = CHAMPION_VOICES[WHO].lines!;
-const NOISE = [...TEACHES].flatMap((c) => sillyNoises(L, c)).reduce((a, b) => (b.length > a.length ? b : a));
-const SHORT = shortestNoise(L);
+/** A champion who talks (the Bunny) has no noise: his own longest line, the longest tip and a short line are said instead. */
+const TALKS = !!(CHAMPION_VOICES[WHO] as { talks?: boolean }).talks || !(CHAMPION_VOICES[WHO] as { line?: string }).line?.includes("silly");
+const ALL = Object.values(L).flat() as string[];
+const NOISE = TALKS ? "" : [...TEACHES].flatMap((c) => sillyNoises(L, c)).reduce((a, b) => (b.length > a.length ? b : a));
+const SHORT = TALKS ? "" : shortestNoise(L);
 test.describe.configure({ mode: "parallel" });
 
 /** Every frame: the box, what it holds and how much it can be seen; one entry each time something changes. */
@@ -149,6 +152,17 @@ for (const [i, v] of LIST.entries())
       await say(LONGEST_LINE, "");
       await until(4000);
       await shot("own");
+      if (TALKS) {
+        for (const [i, l] of [...ALL].sort((a, b) => b.length - a.length).slice(0, 3).entries()) {
+          await page.evaluate((x) => { (window as any).__seen = []; (window as any).sayKing("", undefined, undefined); (window as any).sayKing(x); }, l);
+          await until(3600);
+          await shot(`line-${i + 1}`);
+        }
+        out.lineFrames = await page.evaluate(() => (window as any).__seen);
+        writeFileSync(`${OUT}/s-${mode}--${v.id}.json`, JSON.stringify({ errors, ...out }, null, 1));
+        await page.context().close();
+        return;
+      }
       await say(NOISE, LONGEST_LINE);
       await until(60);
       await shot("long-comes");
