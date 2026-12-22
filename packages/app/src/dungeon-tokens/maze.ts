@@ -8,11 +8,15 @@
  * The last stretch (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa was
  * beat ... it loads in a part of the map that otherwise doesn't normally load yet"): the 17 northmost rows (`last`), which the screen
  * builds only once Holly is beaten. From Holly the path runs straight north, 20 tiles, to the goal at the workshop's door. Holly's win
- * gives the pawn tokens for the walk and more (`gives`). Where the path used to end, in the north-west, is a dead end with a present now.
+ * gives the pawn tokens for the walk and more (`gives`). Where the path used to end, in the north-west, is a dead end now, with a present
+ * at its mouth.
  *
  * Santa (C, the maze's `boss`) stands in front of the door, looking down the path. He sees two tiles, so your walk north stops 17 tiles
  * past Holly with him two tiles ahead, where the blizzard is at its thickest; his arrival plays there, he says his lines and his fight
  * starts (DungeonTokens.tsx). Beating him ends the run. He plays at Maia 1800, as his refereed match does (core's `SANTA_MATCH`).
+ *
+ * Four presents stood at the ends of long pockets, a walk that cost far more than a present gives. Since Dec 21 they stand at the pockets'
+ * mouths, a step or two off the way to Santa and out of every minion's sight (`moved`: a run that opened one before finds it opened).
  *
  * The way to the goal passes all four minions and the pair (J, T, P, then K and M, then H): nothing walks around them (test:
  * dungeon-tokens.test.ts). The pair (Eric, Dec 17 and Dec 20: "a pair of guys that appear and you play 2"), Cocoa and Nutmeg, stand side by
@@ -33,6 +37,7 @@ export const HOLIDAY_MAZE: MazeData = {
   music: "dungeon-holiday",
   last: { after: "holly", rows: 17 },
   wall: { guard: "abominable-snowman" },
+  moved: { "13,29": "16,27", "3,10": "9,7", "1,8": "1,13", "5,1": "8,7" },
   rows: [
     "#####################",
     "################www##",
@@ -52,9 +57,9 @@ export const HOLIDAY_MAZE: MazeData = {
     "#################.###",
     "#################.###",
     "#################.###",
-    "#########..##p###.###",
     "#########..##.###.###",
-    "#########.........###",
+    "#########..##.###.###",
+    "#########.......p.###",
     "#########...iii...###",
     "#################H###",
     "#######g#####p###.###",
@@ -68,19 +73,19 @@ export const HOLIDAY_MAZE: MazeData = {
     "###.######q##########",
     "###.######.##########",
     "###...f....iiiii..###",
-    "#.......f.........###",
+    "#p......f.........###",
     "#.###############J###",
     "#n###############.p##",
-    "#.#p#############..##",
     "#.#.#############..##",
-    "#p#x#############..##",
-    "###.........b.n....##",
+    "#.#.#############..##",
+    "#.#x#############..##",
+    "###.....pp..b.n....##",
     "###......b.........##",
     "#####.####.###.######",
     "#####.####.###.######",
     "#####r####.###.######",
     "#####.####.###.######",
-    "#####p####S###.######",
+    "#####.####S###.######",
     "#####################",
   ],
   minions: {

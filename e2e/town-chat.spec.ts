@@ -1,8 +1,8 @@
-import { devices, expect, request as apiRequest, type Browser, type Page, type Request } from "@playwright/test";
+import { expect, request as apiRequest, type Page, type Request } from "@playwright/test";
 import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
 import { CHAT_MOD, TOWN_CHAT } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, chatOnFor, test, townLetGo, readsProfile, expectSameBoxes } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test, anotherPlayer, enterTown, readsProfile, expectSameBoxes } from "./helpers.ts";
 
 /**
  * This file: the modes, typing and players' messages. The box itself (its place, look, stream and moving it): town-chat-box.spec.ts
@@ -114,25 +114,12 @@ const scrollOf = (p: Page) => p.locator(".tc-log").evaluate((el) => ({ top: el.s
 /**
  * The town, open, with the bosses' and kids' own chatter stopped (it speaks every 20 to 45 s: a test looks at its own lines). By day
  * unless told (`sky`: the town's own `?sky=` override: day, dawn, dusk or night).
- * The other players' towns in this browser (Bo's, a guest's) are held while it loads, then let go: every page here shares one software
- * GPU, and two towns drawing every frame starve a third's loading uploads (Nov 16, #747's red: the guest's town took 20 to 26 s on a
- * quiet machine, on main as on the branch, and over 40 s on CI beside another worker's town; held, 6 s).
- * A bystander's town (`another`) stays held once it has loaded: nothing of it but its chat is looked at, and three towns drawing every
- * frame made every step of a three-player test take 2 s and a click up to 10 (main e293eae6, the name menu's test at its 180 s limit on
- * both tries, 2.9 min when it passed).
+ * (`enterTown`: the other towns held while it loads, and another player's, `anotherPlayer`, for good.)
  */
 async function open(page: Page, query = "", sky = "day") {
-  const others = (page.context().browser()?.contexts() ?? []).flatMap((c) => c.pages()).filter((p) => p !== page && !p.isClosed());
-  await Promise.all(others.map((p) => p.evaluate(() => (window as any).__townHold?.(true)).catch(() => undefined)));
-  try {
-    await page.goto(`/town?sky=${sky}&townroom=${room}${query}`);
-    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  } finally {
-    await Promise.all(others.filter((p) => !bystanders.has(p)).map(townLetGo));
-  }
+  await enterTown(page, `/town?sky=${sky}&townroom=${room}${query}`);
   await page.waitForFunction(() => typeof (window as any).__townSay === "function");
   await page.evaluate(() => (window as any).__townChatter(false));
-  if (bystanders.has(page)) await page.evaluate(() => (window as any).__townHold(true));
 }
 
 /**
@@ -150,16 +137,6 @@ async function openSignedIn(page: Page, admin = false) {
   // (Signed in: the typing line is enabled, not greyed. It isn't visible until a tap opens it.)
   await expect(page.locator(".tc-form input")).toBeEnabled();
   return id;
-}
-
-/** The pages `another` opened: other players there for the chat alone, whose towns `open` holds once loaded. */
-const bystanders = new WeakSet<Page>();
-/** Another player on a device like this project's (a phone or a computer): a bystander, its town held once open (`open`). */
-async function another(browser: Browser, phone: boolean) {
-  const ctx = await browser.newContext(phone ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
-  const p = await ctx.newPage();
-  bystanders.add(p);
-  return p;
 }
 
 /** Whether this page is a touch screen (the phone project's): a tap is a finger, else the mouse. */
@@ -605,7 +582,7 @@ test("Eric, Nov 12: a player entering the town shows \"Name has entered the town
   expect(await colorOf(page, ".tc-line.tc-arrival"), "the system lines' gray").toBe(GRAY.day);
   expect(await arrivals.first().evaluate((el) => getComputedStyle(el).fontStyle), "upright: a line only you see is the italic one").toBe("normal");
   // A second player enters: the first sees it within a few seconds.
-  const bo = await another(browser, phone);
+  const bo = await anotherPlayer(browser);
   await openSignedIn(bo);
   const boName = ((await (await bo.request.get("/api/me")).json()) as { user: { name: string } }).user.name;
   // (e2e accounts may share a name: yours, then Bo's, two lines.)
@@ -811,9 +788,9 @@ test("two signed-in players see each other's lines within a few seconds; a guest
   test.setTimeout(150_000);
   const phone = info.project.name === "phone";
   await openSignedIn(page);
-  const bo = await another(browser, phone);
+  const bo = await anotherPlayer(browser);
   await openSignedIn(bo);
-  const guest = await another(browser, phone);
+  const guest = await anotherPlayer(browser);
   // (The guest's chat on, on its device: players' lines are read once chat is on, Dec 3.)
   await guest.addInitScript(() => localStorage.setItem("brc.chatOn", "1"));
   const asked: string[] = [];
@@ -886,7 +863,7 @@ test("chat off (Dec 3, the town audit's S3): a signed-in account that hasn't tur
   test.setTimeout(150_000);
   await openSignedIn(page);
   // Bo: signed in, chat never turned on.
-  const bo = await another(browser, info.project.name === "phone");
+  const bo = await anotherPlayer(browser);
   await asSignedIn(bo, "town");
   await open(bo);
   const asked: string[] = [];
@@ -956,12 +933,12 @@ test("a tap on a player's name: Profile, Mute and Report (a moderator also Remov
   const phone = info.project.name === "phone";
   // The moderator (a chat admin's address), and two players.
   await openSignedIn(page, true);
-  const bo = await another(browser, phone);
+  const bo = await anotherPlayer(browser);
   const boId = await openSignedIn(bo);
-  const cy = await another(browser, phone);
+  const cy = await anotherPlayer(browser);
   await openSignedIn(cy);
   // Kid: a signed-in account on a device answered too young, with chat on. It reads the town's lines (Dec 3).
-  const kid = await another(browser, phone);
+  const kid = await anotherPlayer(browser);
   await kid.context().addCookies([{ name: "hc_age", value: "under", url: info.project.use.baseURL! }]);
   await kid.addInitScript(() => localStorage.setItem("brc.tooYoung", "1"));
   await chatOnFor(kid, await asSignedIn(kid, "town"));
