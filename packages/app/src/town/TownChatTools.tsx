@@ -9,6 +9,7 @@
  */
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
+import { OnTop } from "../back-steps.ts";
 import { GearIcon } from "../components/MatchMenu.tsx";
 import { CHAT_BACKGROUND_LABEL, CHAT_BACKGROUND_NOTE, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
 import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
@@ -180,6 +181,7 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
   }, []);
   return (
     <div class="mm-scrim" onClick={onClose}>
+      <OnTop close={onClose} />
       <div class="mm-panel" role="dialog" aria-label="Town settings" onClick={(e) => e.stopPropagation()}>
         <div class="mm-head">
           <h2 class="mm-title">Town settings</h2>

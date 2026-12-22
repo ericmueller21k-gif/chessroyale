@@ -26,6 +26,7 @@ import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget
 import { appDrawn, pageBack, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
+import { closeOnTop } from "./back-steps.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
 import { TrialEnded } from "./components/TrialEnded.tsx";
@@ -1501,30 +1502,18 @@ export function App() {
         backFromWatchRef.current();
         return void history.pushState(TOWN_STEP, "", `/town${location.search}`);
       }
-      // In the dungeon the same way (Dec 22): it asks, Stay puts its step back, Leave goes where its Back goes.
+      // In the dungeon and the town the gesture's step goes back at once, so a second gesture never leaves the site (Dec 22). With a question
+      // or a window on top (`OnTop`) the gesture is its Cancel, and nothing else; else it asks, and Leave goes where the Back button goes.
       const maze = townLive.current.maze;
       if (maze) {
-        mazeStepGone.current = true;
-        const url = location.pathname === "/dungeon-tokens" ? location.href : "/dungeon-tokens";
-        const stay = () => {
-          mazeStepGone.current = false;
-          history.pushState(TOWN_STEP, "", url);
-        };
-        // (A kept game's card or question is on top (Dec 22), so the gesture is its own: Cancel for the question, and the card waits.)
-        if (keptAskUp()) {
-          stay();
-          return forfeitAsk()?.answer(false);
-        }
-        return askLeaveMaze({ ...maze, stay });
+        history.pushState(TOWN_STEP, "", location.pathname === "/dungeon-tokens" ? location.href : "/dungeon-tokens");
+        return closeOnTop() || askLeaveMaze(maze);
       }
       if (dungeonReturn.current) mazeStepGone.current = true;
-      // The phone's or the browser's back in Chess Town (not at a table's game): it has gone back already, so Stay puts the
-      // town's address back and Leave goes home (the front door, as the town's back button does).
+      // The phone's or the browser's back in Chess Town (not at a table's game): Leave goes home (the front door).
       if (!townGame.current && townLive.current.show) {
-        const stay = () => void history.pushState(TOWN_STEP, "", location.href);
-        // (The tower clerk's "Forfeit your game in progress?" is on top, as in the maze above: the gesture is its Cancel, and nothing else.)
-        if (keptAskUp()) return stay(), forfeitAsk()?.answer(false);
-        setTownAsk({ dest: TOWN_BACK_TO, go: () => townLive.current.home(), stay });
+        history.pushState(TOWN_STEP, "", location.pathname === "/town" ? location.href : `/town${location.search}`);
+        if (!closeOnTop()) setTownAsk({ dest: TOWN_BACK_TO, go: () => townLive.current.home() });
         return;
       }
       // (A table's game in the town: back to the table.)

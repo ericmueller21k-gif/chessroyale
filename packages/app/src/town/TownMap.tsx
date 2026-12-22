@@ -11,6 +11,7 @@
  * The map button in the town's icon row (TownChatTools) turns it off and on (per device; on by default). Street town only.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { MAP_BOX, MAP_DOTS, MAP_DUNGEON, MAP_SHOP, MapDot, colosseumPoint, drawMap, dungeonPoint, mapHeight, mapOn, mapPoint, mapScale, onMapOn, parkPoint, shopPoint } from "./minimap.ts";
 
@@ -185,6 +186,7 @@ export function TownMap({ hidden, faces, onHome, dungeon = false }: { hidden: bo
       )}
       {big && show && (
         <div class="tm-scrim" role="dialog" aria-label="Map of the town" onClick={(e) => tapBig(e)}>
+          <OnTop close={() => setBig(false)} />
           <div class="tm-big" ref={bigBox} style={{ width: `${bw}px`, height: `${mapHeight(bw)}px` }}>
             <canvas ref={bigCv} aria-hidden="true" />
             {spots.map((m) => (

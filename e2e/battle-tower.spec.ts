@@ -186,6 +186,42 @@ test("the back gesture over the clerk's \"Forfeit your game in progress?\" is it
   await expect(leave).toBeVisible();
 });
 
+test("the back gesture with two things on top closes one, then the other, then asks to leave; a question gone by itself leaves nothing behind (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/");
+  await pageAccountId(page);
+  expect((await page.request.post("/api/tower/run", { data: {} })).status()).toBe(200);
+  await intoTower(page);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  const end = clerk.getByRole("button", { name: "End run" });
+  await expect(end).toBeEnabled({ timeout: 20_000 });
+  const settings = page.getByRole("dialog", { name: "Town settings" });
+  const question = page.getByRole("alertdialog").filter({ hasText: "End your run on floor 1?" });
+  const leave = page.getByRole("alertdialog", { name: "Leave Chess Town?" });
+  // (The question opened over Town settings, by its button's own click: a tap there meets the settings' scrim.)
+  await page.getByRole("button", { name: "Town settings" }).click();
+  await expect(settings).toBeVisible();
+  await end.evaluate((b: HTMLElement) => b.click());
+  await expect(question).toBeVisible();
+  await page.goBack();
+  await expect(question).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await expect(settings).toHaveCount(0);
+  await expect(leave).toHaveCount(0);
+  await page.goBack();
+  await leave.getByRole("button", { name: "Stay" }).click();
+  // The question gone with its card, unanswered: no step of its own is left, so the next gesture asks at once.
+  await end.click();
+  await expect(question).toBeVisible();
+  const steps = await page.evaluate(() => history.length);
+  await page.keyboard.press("Escape");
+  await expect(clerk).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+  await page.goBack();
+  await expect(leave).toBeVisible();
+});
+
 test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as the result showed: no card), up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run, in front of the clerk", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
   await page.addInitScript(cardProbe);
