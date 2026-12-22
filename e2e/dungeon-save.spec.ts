@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { keepMazeRun, settled, test } from "./helpers.ts";
+import { asAdmin, endBattle, keepMazeRun, pickMove, settled, submitMove, test } from "./helpers.ts";
 
 /**
  * The dungeon's run on the server (docs/areas/dungeon-tokens.md, "Saving"; the app's dungeon-tokens/server-save.ts and the server's
@@ -352,6 +352,33 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await expect(page.getByRole("status", { name: /threat/ })).toBeVisible({ timeout: 60_000 });
   expect(await kept()).toBeNull();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hunchess.tokenMaze.holiday.v1")!))).toMatchObject({ beaten: ["jingle"], fight: { minion: "tinsel" } });
+});
+
+test("a minion's fight left for home and resumed from its card goes back to the maze with its result: a win beats him, a loss costs a life (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  // (An admin's page, and `?debug`: endBattle's hook.)
+  await asAdmin(page);
+  await page.goto("/?debug");
+  const root = page.locator(".dt-root");
+  const phase = () => page.evaluate(() => (window as any).match?.phase?.kind ?? null);
+  for (const outcome of ["win", "loss"] as const) {
+    // Jingle's fight waiting: it starts as the maze opens.
+    await keepMazeRun(page, { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion: "jingle", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false }, { onServer: true });
+    await page.goto("/dungeon-tokens?debug");
+    await expect.poll(phase, { timeout: 60_000 }).toBe("play");
+    // A move of yours, so the fight is kept; then the app opened again on home.
+    const turn = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.runner.crowdAllowed() ?? null) as string[] | null }));
+    await submitMove(page, pickMove(turn.fen, { allowed: turn.allowed }), turn.fen);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("brc.soloKept") !== null), { timeout: 30_000 }).toBe(true);
+    await page.goto("/?debug");
+    await page.getByTestId("game-in-progress").getByRole("button", { name: "Resume" }).click({ timeout: 30_000 });
+    await endBattle(page, outcome);
+    await page.getByRole("button", { name: "Back to the dungeon" }).click({ timeout: 30_000 });
+    await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 15_000 });
+    expect(await state(page), outcome).toMatchObject(outcome === "win" ? { you: { c: 17, r: 9 }, fight: null, beaten: ["jingle"], lives: 1 } : { you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 });
+    await page.goto("/?debug");
+  }
 });
 
 test("another account's run on this device is never shown or sent: the next account opens the maze to a new run", async ({ page }) => {

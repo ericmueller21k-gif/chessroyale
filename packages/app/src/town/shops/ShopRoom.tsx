@@ -67,7 +67,7 @@ import { paintTable, playCue, slabFrontY, type LoadedIntro } from "./intro.ts";
 import { TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
 import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
-import { paintBubble } from "./bubble.ts";
+import { dropBubbles, paintBubble } from "./bubble.ts";
 import { ENGINE_3D } from "../engine3d.ts";
 import { nextFrame, roomSliceMs } from "./load-slice.ts";
 
@@ -3914,6 +3914,7 @@ function startRoom(
       cv.removeEventListener("pointercancel", onCancel);
       cv.removeEventListener("wheel", onWheel);
       offHooks();
+      dropBubbles();
       gb?.dispose();
       gb = null;
       // (The room's pictures leave the GPU; the engine's canvas is the street's size again.)

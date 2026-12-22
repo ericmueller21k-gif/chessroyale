@@ -256,19 +256,21 @@ describe("the session read once a request (Dec 22)", () => {
     }
   });
   it("signed out, signed out everywhere, expired, banned or closed: refused on the very next call here, whether the gate's answer is kept or not", async () => {
+    // (One database, an account a case: making its tables is most of a case's time, about 0.1 s each. Dec 22.)
+    const { db, call } = await world();
     for (const how of ["signed out", "everywhere", "expired", "banned", "closed"] as const)
       for (const kept of [true, false]) {
-        const { db, call } = await world();
-        const who = await signedIn(db, "a", "Ann", "a@example.com");
-        const other = `hc_session=${await createSession(db.sql, "a", NOW)}`;
+        const id = `${how.replace(" ", "-")}-${kept}`;
+        const who = await signedIn(db, id, "Ann", `${id}@example.com`);
+        const other = `hc_session=${await createSession(db.sql, id, NOW)}`;
         expect((await call("GET", FRIENDS, who)).status).toBe(200);
         const by = async (path: string, cookie: string) => expect((await call("POST", path, cookie, {})).status).toBe(200);
         if (how === "signed out") await by("/api/auth/logout", who);
         if (how === "everywhere") await by("/api/auth/logout/everywhere", other);
-        if (how === "expired") db.db.prepare("UPDATE sessions SET expires_at = ?").run(NOW - 1);
-        if (how === "banned") await setCase(db.sql, "a", "banned", "admin", "engine moves", NOW);
-        if (how === "closed") db.db.prepare("UPDATE users SET closed_at = ? WHERE id = 'a'").run(NOW);
-        if (!kept) newInstance("a", who);
+        if (how === "expired") db.db.prepare("UPDATE sessions SET expires_at = ? WHERE user_id = ?").run(NOW - 1, id);
+        if (how === "banned") await setCase(db.sql, id, "banned", "admin", "engine moves", NOW);
+        if (how === "closed") db.db.prepare("UPDATE users SET closed_at = ? WHERE id = ?").run(NOW, id);
+        if (!kept) newInstance(id, who);
         const r = await call("GET", FRIENDS, who);
         expect([401, 403], `${how}, ${kept}: ${r.status} ${r.body}`).toContain(r.status);
         expect(r.res.headers.has("x-hc-banned"), how).toBe(how === "banned");

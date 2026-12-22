@@ -7,6 +7,9 @@ import { BOSS_ART } from "../src/town/pictures.ts";
 import { BOSS_ZEBRA } from "../src/town/shops/zebra-don.ts";
 import { FOOT_AT, bodyOf, placeOnStage } from "../src/characters/stand.ts";
 
+/** Every module under characters/, loaded with the file (a second and more of loading: no one check is timed on it). */
+const MODULES = import.meta.glob<Record<string, unknown>>("../src/characters/*.ts", { eager: true });
+
 /** Every Character a module exports (a table of them too, one level down). */
 function charactersIn(mod: Record<string, unknown>): Character[] {
   const out: Character[] = [];
@@ -50,25 +53,25 @@ describe("bosses standing on the page", () => {
     .filter((c) => !!c)
     .map((c) => c!);
 
-  it("marks every boss's drawing (the battle's, the bar's, his attack's, the town's, the tower's) and draws none of its ground shadow", () => {
-    for (const ch of chars) {
-      expect(ch.boss, `${ch.id}: marked a boss's`).toBe(true);
-      const idle = ch.anims.idle ?? ch.anims[Object.keys(ch.anims)[0]!]!;
-      for (const f of idle.frames) {
-        const shadowKeys = new Set(f.layers.filter((l) => isGroundShadow(ch, l.part)).flatMap((l) => ch.parts[l.part]!.grid.join("").replace(/[. ]/g, "").split("")));
-        // (As every place draws it, the frame as it is: a shadow's own color nowhere in what's drawn. A shadow drawn into a body part would
-        // show here too, Eric's "black bar".)
-        const keys = frameKeys({ ...ch, halo: undefined }, { ...f, specks: undefined });
-        const left = keys.flat().filter((k) => k !== null && shadowKeys.has(k)).length;
-        expect(left, `${ch.id}: shadow pixels left`).toBe(0);
-      }
+  // (A test a drawing, each drawn once however many places show it: drawing them all is seconds, and every champion adds to it. Dec 22.)
+  it.each([...new Set(chars)].map((ch) => [ch.id, ch] as const))("marks every boss's drawing (the battle's, the bar's, his attack's, the town's, the tower's) and draws none of its ground shadow: %s", (_, ch) => {
+    expect(ch.boss, `${ch.id}: marked a boss's`).toBe(true);
+    const idle = ch.anims.idle ?? ch.anims[Object.keys(ch.anims)[0]!]!;
+    for (const f of idle.frames) {
+      const shadowKeys = new Set(f.layers.filter((l) => isGroundShadow(ch, l.part)).flatMap((l) => ch.parts[l.part]!.grid.join("").replace(/[. ]/g, "").split("")));
+      // (As every place draws it, the frame as it is: a shadow's own color nowhere in what's drawn. A shadow drawn into a body part would
+      // show here too, Eric's "black bar".)
+      const keys = frameKeys({ ...ch, halo: undefined }, { ...f, specks: undefined });
+      let left = 0;
+      for (const row of keys) for (const k of row) if (k !== null && shadowKeys.has(k)) left++;
+      expect(left, `${ch.id}: shadow pixels left`).toBe(0);
     }
   });
 
-  it("marks every drawing under characters/ that lays a ground shadow a boss's, but the effects and rooms that keep their own", async () => {
-    const mods = import.meta.glob<Record<string, unknown>>("../src/characters/*.ts");
+  it("marks every drawing under characters/ that lays a ground shadow a boss's, but the effects and rooms that keep their own", () => {
     const unmarked = new Set<string>();
-    for (const load of Object.values(mods)) for (const ch of charactersIn(await load())) if (laysShadow(ch) && !ch.boss && !KEEP_SHADOW[ch.id]) unmarked.add(ch.id);
+    // (Its marks first: only a drawing with neither is drawn to look for a shadow.)
+    for (const mod of Object.values(MODULES)) for (const ch of charactersIn(mod)) if (!ch.boss && !KEEP_SHADOW[ch.id] && laysShadow(ch)) unmarked.add(ch.id);
     expect([...unmarked]).toEqual([]);
   });
 
