@@ -21,11 +21,13 @@ const PATHS = { o: path("O"), r: path("R"), h: path("H"), d: path("D"), fill: pa
 /** The rows the heart's red fills (its outline above and below): a drained heart's line runs down them. */
 const FILL_TOP = 1;
 const FILL_END = 7;
+/** The steps a draining heart is drawn in, about a screen pixel each: drawn every frame, the browser laid it out 60 times a second. */
+const DRAIN_STEPS = 96;
 
 /**
  * One heart: full, the empty slot a cut one leaves, or draining (`drain`, 0 to 1): from the top down to that share of its red's rows it
- * takes the empty slot's look, so at 1 it's the slot itself. Drawn again only as its look changes (memo): a draining one each frame,
- * the rest once.
+ * takes the empty slot's look, so at 1 it's the slot itself. Drawn again only as its look changes (memo): a draining one at each of its
+ * DRAIN_STEPS, the rest once.
  */
 const HeartArt = memo(function HeartArt({ empty, drain = 0 }: { empty?: boolean; drain?: number }) {
   const full = (
@@ -99,7 +101,7 @@ export function Hearts({ b, now, clock = now }: { b: Pick<SimulBoardView, "heart
         const draining = drain !== null && i === lost;
         return (
           <span key={i} class={`rc-heart${i >= lost ? " full" : ""}${draining ? " draining" : ""}`} data-drain={draining ? drain.toFixed(2) : undefined}>
-            <HeartArt empty={i < lost} drain={draining ? drain : 0} />
+            <HeartArt empty={i < lost} drain={draining ? Math.floor(drain * DRAIN_STEPS) / DRAIN_STEPS : 0} />
             {look && i === lost - 1 && <Cut look={look} drained={b.you} />}
           </span>
         );

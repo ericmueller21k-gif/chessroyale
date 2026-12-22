@@ -1,7 +1,7 @@
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { expect, type Page } from "@playwright/test";
-import { BOARD_SEL, test, bossAloneFromHome } from "./helpers.ts";
-import { phase } from "./boss-battle.ts";
+import { BOARD_SEL, asAdmin, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
+import { phase, yourMove } from "./boss-battle.ts";
 
 /** The character the player sees (one placement shows per layout: the boss bar on a phone, by the board on a computer). */
 const visibleChar = (p: Page) => p.locator(".boss-char:visible").first();
@@ -103,4 +103,38 @@ test("Boingo the Clown: a raid boss as a character, across the board from the Go
   await expect(bow).toBeVisible();
   await expect(bow).toHaveAttribute("data-anim", ({ crowd: "defeat", boss: "victory", draw: "idle" } as Record<string, string>)[result]!);
   await page.screenshot({ path: info.outputPath(`clown-results-${info.project.name}.png`) });
+});
+
+test("a boss at rest sleeps between his pictures, and a run in place wakes him: its first picture within 100 ms", async ({ page }) => {
+  // (Chandy, met by an admin: his idle holds a picture up to 520 ms, so a run that didn't wake him would show that much later.)
+  await asAdmin(page);
+  await page.goto("/?debug&clock=600&laststand=0&boss=chandy&mode=raid");
+  await openBossRaid(page);
+  await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+  await yourMove(page);
+  await expect(visibleChar(page)).toHaveClass(/ch-chandy/);
+  await expect(visibleChar(page)).toHaveAttribute("data-anim", "idle", { timeout: 20_000 });
+  // Each run starts just after a new picture of his idle, when he has the longest left to sleep. (The middle of three, so one busy frame
+  // of the machine's doesn't decide it.)
+  const late = await page.evaluate(async () => {
+    const el = [...document.querySelectorAll<HTMLElement>(".boss-char")].find((e) => e.getBoundingClientRect().width > 0)!;
+    const next = (ok: () => boolean) =>
+      new Promise<number>((done, fail) => {
+        const o = new MutationObserver(() => ok() && (o.disconnect(), clearTimeout(stop), done(performance.now())));
+        const stop = setTimeout(() => (o.disconnect(), fail(new Error(`his picture stayed at ${el.dataset.anim} ${el.dataset.frame} (mounted: ${el.isConnected})`))), 10_000);
+        o.observe(el, { attributeFilter: ["data-anim", "data-frame"] });
+      });
+    const out: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      // (Pictures 0 and 2 stay 520 ms.)
+      await next(() => el.dataset.anim === "idle" && Number(el.dataset.frame) % 2 === 0);
+      await new Promise((r) => setTimeout(r, 50));
+      const shown = next(() => el.dataset.anim === "point");
+      const from = performance.now();
+      (window as unknown as { bossRun: (anim: string) => void }).bossRun("point");
+      out.push(Math.round((await shown) - from));
+    }
+    return out;
+  });
+  expect(late.sort((a, b) => a - b)[1], `first pictures after ${late.join(", ")} ms`).toBeLessThanOrEqual(100);
 });

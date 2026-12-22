@@ -6,7 +6,7 @@ import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKi
 import { growingRun } from "./RecluseChild.ts";
 // (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
 import { ChandyLook, bossUi, everyBossUi, keepStranger, releaseStranger } from "./BossPowers.tsx";
-import { figure, onResetBeats, setFigureRun, suit } from "./boss-figure.ts";
+import { figure, figureWakes, onResetBeats, setFigureRun, suit, wakeFigure } from "./boss-figure.ts";
 import { stanceAt } from "../characters/stance.ts";
 import { type Anim, type Character, type Frame } from "../characters/sprite.ts";
 import type { Facing } from "../characters/sprite-kit.ts";
@@ -27,6 +27,7 @@ import { GOD_KING } from "../characters/god-king.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
+import { useMedia } from "./QuickChat.tsx";
 
 /**
  * A raid boss as a character (if it has one: see characters/kits.ts), standing across the board from the God King: on a
@@ -67,8 +68,8 @@ export { resetBeats, setFigureRun, setSuitAt, type FigureRun } from "./boss-figu
 const suitOn = (kit: BossKit, now: number) => !!kit.suit && suit.at !== null && now >= suit.at;
 /** The loop the figure rests in now, when a figure run is set (phase 2's `idle2`), else null. */
 export const figureLoop = (): string | null => figure.run?.loop ?? null;
-/** What a figure run shows at `now`, or null: none is set. */
-function figureShowing(ch: Character, now: number): { anim: string; frame: number; tag: string } | null {
+/** What a figure run shows at `now` (`plays`: one of its `anims`, not a loop it rests in), or null: none is set. */
+function figureShowing(ch: Character, now: number): { anim: string; frame: number; tag: string; plays?: boolean } | null {
   const run = figure.run;
   if (!run) return null;
   const loopAt = (name: string, from: number) => {
@@ -91,7 +92,7 @@ function figureShowing(ch: Character, now: number): { anim: string; frame: numbe
     if (t < ms) {
       const loops = typeof step !== "string" && a.loop;
       const frame = frameAt(a, loops ? t % length(a) : t);
-      return { anim: name, frame, tag: `fig:${run.since}:${i}:${loops ? Math.floor(t / length(a)) : 0}:${frame}` };
+      return { anim: name, frame, tag: `fig:${run.since}:${i}:${loops ? Math.floor(t / length(a)) : 0}:${frame}`, plays: true };
     }
     t -= ms;
   }
@@ -101,7 +102,7 @@ function figureShowing(ch: Character, now: number): { anim: string; frame: numbe
 /**
  * A run of the boss's own animations played where it stands, over its beat (the Hidden Boss: his spellbook as his
  * ultimate comes, the book slammed shut as he mocks the God King's help): from `since`, each in turn, then its beat
- * again. Set by what plays it (a moment's view, the dock); read by its figure every frame, both placements alike.
+ * again. Set by what plays it (a moment's view, the dock); read by its figure, which it wakes, in either place alike.
  */
 /**
  * Where a run in place moves the figure in a phone's boss bar, `t` ms into it (Babur's hop along the bar to his pump and back): across
@@ -144,7 +145,9 @@ export function figureRestBox(cv: Element, ch: Character, mirrored: boolean): { 
 
 /** `who`: the boss whose run it is (a cast's), so on a floor of several only his figure plays it (inPlaceRun); unnamed, any figure with its animations. */
 export function playInPlace(key: string, anims: readonly string[], since = Date.now(), move?: FigureMove, who?: string) {
-  if (inPlace.run?.key !== key) inPlace.run = { key, since, anims, move, ...(who ? { who } : {}) };
+  if (inPlace.run?.key === key) return;
+  inPlace.run = { key, since, anims, move, ...(who ? { who } : {}) };
+  wakeFigure();
 }
 /**
  * The run in place a Battle Tower figure plays now (TowerBar.tsx Figure: a floor of several draws its own figures, not this file's), if it
@@ -165,7 +168,9 @@ export function inPlaceRun(ch: Character, name: string, now: number): { anim: st
 }
 /** Ends a run in place started with a key beginning `prefix`, if it's the one on (Dash's stall slam, cut short as your move goes in). */
 export function stopInPlace(prefix: string) {
-  if (inPlace.run?.key.startsWith(prefix)) inPlace.run = null;
+  if (!inPlace.run?.key.startsWith(prefix)) return;
+  inPlace.run = null;
+  wakeFigure();
 }
 /** What a run in place shows at `now`, or null once it's over (or before it starts). */
 function inPlaceShowing(ch: Character, now: number): { anim: string; frame: number; tag: string } | null {
@@ -184,7 +189,7 @@ function inPlaceShowing(ch: Character, now: number): { anim: string; frame: numb
   return null;
 }
 
-/** When the beat the figure is in ends, if it is a one-shot animation still to play (0: it rests in a loop). Both placements note the same. */
+/** When the beat the figure is in ends, if it is a one-shot animation still to play (0: it rests in a loop). Either place notes the same. */
 const beatEnds = { at: 0 };
 
 /**
@@ -199,6 +204,10 @@ export function figureBusy(ch: Character, now = Date.now()): boolean {
 
 
 const length = (a: Anim) => a.frames.reduce((s, f) => s + f.ms, 0);
+
+/** A screen frame (ms): how finely the resting figure looks ahead for its next picture, and the longest it sleeps without a look. */
+const NAP_STEP_MS = 16;
+const NAP_MAX_MS = 1000;
 
 /** How finely `skippedFrames` looks between two drawings: every cued frame lasts over twice this (a unit test). */
 export const SKIP_STEP_MS = 10;
@@ -408,17 +417,27 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
   nowRef.current = { boss, stage, yourTurn };
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
-  // When the figure was last drawn (kept across a new beat's effect: the frames between still count), null before its first drawing.
-  const drawnAt = useRef<number | null>(null);
+  // When the figure was last drawn (`at`) and until when that picture is what it shows (`to`: past `at` while it sleeps), kept across a
+  // new beat's effect: the frames after `to` still count (skippedFrames). Null before its first drawing.
+  const drawn = useRef<{ at: number; to: number } | null>(null);
+  // Looks again now (the effect below's `draw`), for a render that changes the picture without a new beat.
+  const look = useRef<(() => void) | null>(null);
   // The run in place the last drawing knew of (its key), kept the same way: lookBackFrom.
   const runSeen = useRef<string | null>(null);
-  // Drawn before the paint (no empty first frame), then on every animation frame that changes the picture.
+  // Drawn before the paint (no empty first frame), then whenever the picture changes. While he rests in a loop it sleeps until the next
+  // picture is due, as the God King's does (GodKing.tsx): asking for every frame kept the browser a frame or more behind, and a tap on a
+  // phone took two to three times as long to show (Dec 22). While anything plays (his entrance, a wince, a power, a run) it looks every frame.
   useLayoutEffect(() => {
     if (!kit || !beat || !cv.current) return;
     const g = cv.current.getContext("2d");
     let raf = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let last = "";
     let moved = "";
+    // (A new beat's picture is due from the moment it began, however long the last one would have stayed.)
+    if (drawn.current) drawn.current.to = Math.min(drawn.current.to, since > drawn.current.at ? since : Date.now());
+    const shot = kit.ch.anims[beatShot(kit, beat)];
+    const shotEnds = since + (shot ? length(shot) : 0);
     // (A figure whose height changes with what's drawn, the Hidden Boss's child growing up: his words stand on the top of the drawing
     // shown now, set as its animation changes (BossKit.heads); the tallest of them for one not listed.)
     let head = -1;
@@ -431,15 +450,22 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
       // (Moo's Full Moon: every animation of his is its powered-up twin while it lasts.)
       const live = liveKit(kit, nowRef.current.boss, now, nowRef.current.stage);
       const own = inPlaceShowing(kit.ch, now);
-      let s = own ?? figureShowing(kit.ch, now) ?? showing(live, beat, now, since);
+      const run = own ? null : figureShowing(kit.ch, now);
+      let s = own ?? run ?? showing(live, beat, now, since);
       // (Moo at rest: his idle, then now and then the sit and back: stance.ts. Never over a moment, which has settled into its
       // idle first, and never powered up.)
       if (kit.rest && live === kit && !figure.run && s.anim === (kit.loops?.idle ?? "idle")) {
-        const shot = kit.ch.anims[beatShot(kit, beat)];
         const rest = stanceAt(kit.ch, kit.rest, now - since - (shot && !shot.loop ? length(shot) : 0));
         if (rest) s = rest;
       }
-      return { s, own };
+      // (Something plays: a run, or a one-shot but for the beat's own holding its last frame.)
+      const plays = !!own || !!run?.plays || (!kit.ch.anims[s.anim]!.loop && !(s.anim === beatShot(kit, beat) && now >= shotEnds));
+      return { s, own, plays };
+    };
+    /** The picture at `now` as far as time alone changes it (a render looks again for the rest: his recolor, his lights). */
+    const due = (now: number) => {
+      const { s, plays } = pick(now);
+      return `${plays}:${s.anim}:${s.frame}:${suitOn(kit, now)}`;
     };
     /** A frame's cue played once (by its tag): its sound and its haptic. */
     const cue = (s: { anim: string; frame: number; tag: string }) => {
@@ -457,16 +483,17 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
       }
     };
     const draw = () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
       const now = Date.now();
       // The frames a slow tick jumped past since the last drawing (a busy page skips Smudgy's 60 ms `drip`) still play their cues, a
       // moment late rather than never (skippedFrames; the phone's cast does the same: BossEffect framesSince).
       // (A run in place begun before the last drawing that it didn't know of: from the run's start, lookBackFrom.)
-      const before = lookBackFrom(drawnAt.current, inPlace.run, runSeen.current);
+      const before = lookBackFrom(drawn.current && Math.min(now, drawn.current.to), inPlace.run, runSeen.current);
       runSeen.current = inPlace.run?.key ?? null;
       // (A tick on time can't jump a whole cued frame, every one longer than two steps: no look then.)
       if (before !== null && now - before > 2 * SKIP_STEP_MS) for (const f of skippedFrames((t) => pick(t).s, before, now)) cue(f);
-      drawnAt.current = now;
-      const { s, own } = pick(now);
+      const { s, own, plays } = pick(now);
       // (A run that moves or turns the figure: Babur's hop along a phone's bar to his pump, his toss to it on a computer.)
       const mv = own && inPlace.run?.move ? inPlace.run.move(now - inPlace.run.since) : null;
       const moveId = mv ? `${Math.round(mv.x)},${Math.round(mv.y)},${mv.face}` : "";
@@ -477,10 +504,10 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
         box.current.classList.toggle("bc-flip", turn);
         box.current.dataset.faces = turn ? mv!.face : stand;
       }
-      const look = lookRef.current();
+      const colors = lookRef.current();
       // (The Hidden Boss in his final form from his transformation on: the same frames, worn; each frame's number turns his helix.)
       const suitNow = suitOn(kit, now);
-      const id = `${s.anim}:${s.frame}:${look}:${lightsId()}:${suitNow ? "suit" : ""}`;
+      const id = `${s.anim}:${s.frame}:${colors}:${lightsId()}:${suitNow ? "suit" : ""}`;
       if (kit.heads) {
         const h = kit.heads[s.anim] ?? tallest;
         if (h !== head && box.current) {
@@ -490,22 +517,47 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
       }
       if (id !== last) {
         last = id;
-        const drawn = kit.ch.anims[s.anim]!.frames[s.frame]!;
-        const frame = suitNow ? coated(drawn, s.frame) : drawn;
-        g?.putImageData(frameImage(kit.ch, frame, look), 0, 0);
+        const art = kit.ch.anims[s.anim]!.frames[s.frame]!;
+        const frame = suitNow ? coated(art, s.frame) : art;
+        g?.putImageData(frameImage(kit.ch, frame, colors), 0, 0);
         box.current?.setAttribute("data-anim", s.anim);
         box.current?.toggleAttribute("data-suit", suitNow);
         // (Each frame's number and cue, so a test counts a clock smack by its own click, not by timing.)
         box.current?.setAttribute("data-frame", String(s.frame));
         box.current?.setAttribute("data-cue", frame.cue ?? "");
-        box.current?.setAttribute("data-look", look);
+        box.current?.setAttribute("data-look", colors);
         cue(s);
       }
+      drawn.current = { at: now, to: now };
+      if (plays) return void (raf = requestAnimationFrame(draw));
+      const is = due(now);
+      let nap = NAP_STEP_MS;
+      while (nap < NAP_MAX_MS && due(now + nap) === is) nap += NAP_STEP_MS;
+      // (Woken a screen frame early, then on the frame itself, so the change lands on its paint.)
+      nap -= NAP_STEP_MS;
+      drawn.current.to = now + nap;
+      timer = setTimeout(() => (raf = requestAnimationFrame(draw)), nap);
+    };
+    /** Something set outside a render changed what shows (boss-figure.ts): drawn on the next frame, as it was when every frame looked. */
+    const wake = () => {
+      if (drawn.current) drawn.current.to = Math.min(drawn.current.to, Date.now() - NAP_STEP_MS);
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
       raf = requestAnimationFrame(draw);
     };
     draw();
-    return () => cancelAnimationFrame(raf);
+    look.current = draw;
+    figureWakes.add(wake);
+    return () => {
+      look.current = null;
+      figureWakes.delete(wake);
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
   }, [kit, beat?.key, beat?.anim, beat?.loop, since]);
+  // (Every render looks again: the battle's state may change his picture, or when the next is due, with no new beat (Moo's Full Moon,
+  // Big Boy's side, Hollow's lights). Nothing is drawn if it's the same.)
+  useLayoutEffect(() => look.current?.());
   // Its line for this moment goes into its voice: it waits its turn and stays up its time, whatever the screen does
   // next (the boss's turn ends, a power's moment begins). A move that brings a power's moment says nothing of its
   // own: the moment's line is what the boss says that turn.
@@ -514,6 +566,8 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
   // that loop, so a check can measure his words over his head at each of the Hidden Boss's ages (e2e/recluse.spec.ts).
   useEffect(() => {
     if (kit?.heads && testSwitchesAllowed()) (globalThis as { bossFigure?: (loop: string) => void }).bossFigure = (loop) => setFigureRun({ since: Date.now(), anims: [], loop, talks: true });
+    // (And `bossRun(anim)` starts a run in place, so a check can time its first picture from his rest: e2e/boss-character.spec.ts.)
+    if (kit && testSwitchesAllowed()) (globalThis as { bossRun?: (anim: string) => void }).bossRun = (anim) => playInPlace(`test:${Date.now()}`, [anim]);
   }, [kit]);
   const quiet = quietMove(stage, boss);
   useLayoutEffect(() => {
@@ -728,21 +782,23 @@ export function bossPortraitUrl(name: string): string | null {
 
 /**
  * A boss with a character, on a computer: standing by the board's bottom-left corner, facing the God King across the
- * board (by its bottom-right). Goes first in a screen's `.board-row`; on a phone it's hidden (the boss bar has him).
+ * board (by its bottom-right). Goes first in a screen's `.board-row`; on a phone it's empty (the boss bar has him: only the figure that
+ * shows is mounted, so a hidden one never animates). A tablet turned over swaps the two, each carrying on from when its moment began.
  */
 export function BossSide({ match, children }: { match: GameView; children?: ComponentChildren }) {
   const el = useRef<HTMLDivElement>(null);
   const name = match.boss?.name;
+  const here = useMedia(COMPUTER_LAYOUT);
   // Its size and the God King's by the room beside the board (characters/side-size.ts): measured as it's first drawn and as the window
   // changes, never per frame.
   useLayoutEffect(() => {
     if (!name) return;
     return watchSides(el.current, () => fitSides(el.current, name));
-  }, [name]);
+  }, [name, here]);
   if (!hasCharacter(match)) return null;
   return (
     <div ref={el} class="boss-side">
-      <BossCharacter match={match} place="side" />
+      {here && <BossCharacter match={match} place="side" />}
       {children}
     </div>
   );
