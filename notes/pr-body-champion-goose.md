@@ -25,9 +25,8 @@ with a champion or play the opening: Settings, Testing, or `?champion=goose`, `?
 **Fixed after the first CI run:** `silly-fit` measures phones in the phone project and computer windows in the desktop one, each checked for its
 mouse. A quack's bubble could cover 1.5 px more of a button than it may; its size is now exact. A champion opened stands on the pedestal's middle.
 
-**Run locally:** on the final code, typecheck, `champion-open` and the champion and speech unit tests; before the last merge of main, `silly-fit`,
-`events`, `tower-party` and `hidden-boss-room` (their silly checks), phone and desktop. The full unit suite was too slow to finish here: `check`
-covers it. `@perf` ran before the merges only: the Goose's effects' longest frame is 50 ms, the God King's 67.
+**Run locally:** on the final code, typecheck, `champion-open`, the champion and speech unit tests (`check` covers the rest); before the last merge
+of main, `silly-fit`, `events` and the silly checks in `tower-party` and `hidden-boss-room`. `@perf`, before the merges only: the Goose's 50 ms.
 
 **Stills:** `stills/champion-goose`, every key size, each cell checked by eye; clips, GIFs, sounds, chromas and lines. No sheet: online raids,
 parties, the Crowd's boss final. **For Eric to judge:** the Goose's sounds (nobody has listened to them) and his red scarf.
