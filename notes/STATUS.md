@@ -5993,3 +5993,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   1ef97346 + a9dc6131, pushes once. Then: his sha → the Baboon's helper and the shop's helper; judge #1635; merge on 0 flaky.
 - **#1638** covered rooms: one unit test pinned the source text (dungeon-santa-arrival.test.ts); helper fixes, merges main, pushes once; run canceled.
 - **#1636** now be8e863ff040eeff96bcf78fc8e53d99782f596b (main 066e1f1a in, same work); merge on green, 0 flaky; archive its helper after.
+- **Shop #1605**: sheets at stills/champion-shop af6feaf0 (buy, opening, locker, preview) looked at: good; two sent to Eric. Its helper waits for the Goose's sha.
