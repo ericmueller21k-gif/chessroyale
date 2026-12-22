@@ -32,6 +32,7 @@ import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLad
 import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
+import { orElse, overloadAnswer, overloaded } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
@@ -124,7 +125,8 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 
 export default {
   /**
-   * Every request: an error anywhere in it is logged and counted (problems.ts), and the answer is a plain 500. Every answer but a socket's
+   * Every request: an error anywhere in it is logged and counted (problems.ts), and the answer is a plain 500, or "busy" when the
+   * database was overloaded (reads.ts overloadAnswer, Dec 21). Every answer but a socket's
    * carries the security headers (security-headers.ts `secured`; Dec 17).
    */
   async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
@@ -134,7 +136,7 @@ export default {
     } catch (e) {
       const url = new URL(request.url);
       serverError(rawEnv, { kind: "fetch", route: routeOf(request.method, url.pathname), code: codeInPath(url.pathname) }, e, (p) => ctx.waitUntil(p));
-      res = json({ message: "Something went wrong. Try again." }, 500);
+      res = overloaded(e) ? overloadAnswer(request.method, url) : json({ message: "Something went wrong. Try again." }, 500);
     }
     return res.status === 101 || res.webSocket ? res : secured(res);
   },
@@ -930,7 +932,7 @@ async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promis
   if (!env.DB) return { pooled: false };
   const me: User | null = await accountOf(request, env, waitUntil);
   if (signInRequired(env) && !isSignedIn(me)) return json({ message: SIGN_IN_TO_PLAY }, 401);
-  const ban: { banned: boolean; pooled?: boolean } = await banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => ({ banned: false }));
+  const ban: { banned: boolean; pooled?: boolean } = await orElse(banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()), { banned: false });
   if (ban.banned && me) return banAnswer(d1Sql(env.DB), readCookie(request, SESSION_COOKIE), me.id);
   return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}) };
 }
