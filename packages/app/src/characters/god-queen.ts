@@ -90,19 +90,17 @@ function tube(cv: Canvas, pts: readonly Bend[], key: (along: number, across: num
       const n = Math.sqrt(gx * gx + gy * gy) || 1;
       on.push({ x: f(0) + PAD, y: f(1) + PAD, r: f(2), nx: -gy / n, ny: gx / n, t: (i + t) / (pts.length - 1) });
     }
-  for (let y = 0; y < cv.length; y++)
-    for (let x = 0; x < cv[0]!.length; x++) {
-      let best = Infinity;
-      let k = "";
-      for (const p of on) {
+  // (Each point visits only the cells it can reach, and a cell keeps its nearest point's color. Every cell for every point took two seconds.)
+  const best = cv.map((r) => r.map(() => Infinity));
+  for (const p of on)
+    for (let y = Math.max(0, Math.floor(p.y - p.r - 1)); y < Math.min(cv.length, p.y + p.r + 1); y++)
+      for (let x = Math.max(0, Math.floor(p.x - p.r - 1)); x < Math.min(cv[0]!.length, p.x + p.r + 1); x++) {
         const [dx, dy] = [x + 0.5 - p.x, y + 0.5 - p.y];
         const far = Math.sqrt(dx * dx + dy * dy);
-        if (far > p.r || far >= best) continue;
-        best = far;
-        k = key(p.t, ((dx * p.nx + dy * p.ny) / Math.max(0.6, p.r)) * (p.nx + 0.6 * p.ny < 0 ? 1 : -1));
+        if (far > p.r || far >= best[y]![x]!) continue;
+        best[y]![x] = far;
+        cv[y]![x] = key(p.t, ((dx * p.nx + dy * p.ny) / Math.max(0.6, p.r)) * (p.nx + 0.6 * p.ny < 0 ? 1 : -1));
       }
-      if (k) cv[y]![x] = k;
-    }
 }
 const step = (across: number, cuts: readonly number[]) => cuts.filter((c) => across < c).length;
 
