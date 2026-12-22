@@ -6000,3 +6000,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   #1638. MY CALL: once #1638 is on main, that one flake doesn't hold #1628 (nothing to push): merge it then.
 - **#1637** second review at 0f20df87: FIX FIRST, one line (`Infinity` is null on D1, so the look's count is never kept) + a check + memory-db.ts as D1. Author on it; run canceled; I read the last change
   myself, then full run, merge. Reviewer done: archive session_01JuCWRtJCKTXHa8sqc6QPJ1.
+- **layout-pages** NOT cleared: the Squads lobby squeezed on the tablet across (its helper fixes it, with audit 31, the raid end page's Home past the bottom, and 32, no gear on Squads' end page). New sha → watch
+  looks at those three → main merged after #1630 + #1620 → PR.
+- **#1638** at 44c362f5 (unit check fixed; run canceled); one more push coming with the dungeon-tokens.spec.ts:574 wait. Then replace the body (notes/pr-body-covered-rooms.md), full run.
