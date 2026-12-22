@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:50Z by the clock
+  (Entries with '## 2026-12-22 12:55Z by the clock
+- **Two boards follow-up: PR opened** from claude/two-boards-like-normal 7de50f48255b9c9b307429f6e08f44953270c731 (diff read, three sheets looked at: good). Needs green + the layout watch.
+- Layout-battle conflicts with it in Crowd.tsx and styles.css: whichever merges second settles it.
+- Battle memory's helper also does a light job next: room bubbles cleared as a room closes, the dungeon's and Colosseum's canvases emptied (same branch, after #1664).
+
+## 2026-12-22 12:50Z by the clock
 - **#1664 = the battle memory leak** 004f8bea27c1b9d062876a2fd6ef6e1041eb8106 (the memory test now in CI). Merge on green; its helper sends CI's own numbers and a read-only look for the same leak on other screens.
 - **Forfeit costs a life:** built locally by the small-fixes helper (f304f34a3, unpushed until #1663 merges), with a second fix (the forfeit question opened under the fight's black transition: a black screen). Then: its sha, the size sheet, the layout watch, a PR. A stale kept fight costs no life (call).
 
