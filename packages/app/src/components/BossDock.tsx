@@ -1000,8 +1000,8 @@ function fitCommandMenu(m: HTMLElement | null) {
   const him = cv ? drawnBox(cv) : null;
   let left = Math.max(sr.left, cut.left, 0) + MENU_MARGIN;
   const right = Math.min(sr.right, cut.right, document.documentElement.clientWidth) - MENU_MARGIN;
-  // (Beside the board, never over it.)
-  if (board && u.left >= board.right - 1) left = Math.max(left, board.right + 4);
+  // (Beside the board, never over it. Under it, a tablet upright's two boards, his menu opens over its foot as on a phone.)
+  if (board && u.left >= board.right - 1 && u.top < board.bottom) left = Math.max(left, board.right + 4);
   const foot = (him?.top ?? u.top) - 4;
   const mid = him ? (him.left + him.right) / 2 : u.left + u.width / 2;
   // (Measured without its pop-in, which squashes it for 120 ms.)

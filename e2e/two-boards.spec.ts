@@ -398,6 +398,21 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
             });
             expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
           }
+          // (His menu opens whole inside the window.)
+          if (minion === "cocoa") {
+            await page.locator(".gk-unit-btn").click();
+            await expect(page.locator(".gk-command.gk-fit")).toBeVisible();
+            const menu = await page.evaluate(() => {
+              const m = document.querySelector<HTMLElement>(".gk-command")!;
+              // (Past its pop-in, which squashes it.)
+              for (const an of m.getAnimations()) an.finish();
+              const r = m.getBoundingClientRect();
+              return { left: r.left, top: r.top, right: document.documentElement.clientWidth - r.right };
+            });
+            for (const [side, room] of Object.entries(menu)) expect(room, `${s.name}: his menu's ${side}, px inside the window`).toBeGreaterThanOrEqual(0);
+            await page.locator(".gk-unit-btn").click();
+            await expect(page.locator(".gk-command")).toHaveCount(0);
+          }
           // (On a computer his raised sword passes behind the board's line and its arrows.)
           if (minion === "cocoa" && !mobile)
             expect(
