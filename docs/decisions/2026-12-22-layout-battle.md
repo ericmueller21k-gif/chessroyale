@@ -9,3 +9,7 @@ From the layout audit (findings 6, 7, 21 to 23). Eric: "why make boxes bigger in
 - **Lists:** a computer's raid list has no average, and a party's list under 206 px wide has no rating.
 - **His words** no longer jump left as a new screen comes.
 - Finding 24 (the three columns from 1100 px) is left for its own PR: 50 v 50 and Squads share the same width.
+- **Second part.** A fallen champion's last words cover neither the ⚡ he leaves you nor your pawn. While he raises his sword his
+  words stay where they were and it passes behind them; before, they hopped with it, up to 110 px, over the Moves list.
+- **Short boss bars** (under 600 px): Timber's pieces (28 px, 23 px on the two narrowest), Grex's shots and Dash's Tick stand at the
+  bar's foot, clear of the move and the status.
