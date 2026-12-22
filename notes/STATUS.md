@@ -6047,3 +6047,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 Cause: a fixed 160 px picture stretched (Dec 9 and 17 only changed the filter). Brief briefs/pawn-true-size.md, branch claude/pawn-true-size, Opus high. Send Eric the 6x before/after as soon as it comes.
 - #1640 (coins) MERGED e1c27eb4 (1,599 / 0 / 0). The director's slip: merged while main's dc0e9fe4 run was red (looked up in the same command).
 - RED on main at dc0e9fe4 (#1639): birdie.spec:417 [desktop] reads `.place-bar`, which a computer no longer mounts. Test fix on claude/birdie-figure-test (director's own). Nothing else merges first.
+- Scheduled run d5113165: pushed; fresh reviewer started (briefs/review-scheduled-run.md). layout-pages 50e23e4a: finding 16 at 1024 to 1279 done, changed check OK'd (not a guard); two cut texts sent back.
+- #1641 (Birdie's test) open: main's red fix. Pawn job: session_01JuCWRvbNjpvprzzGgW7DtR.
