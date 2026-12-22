@@ -163,6 +163,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1673 fb1b0849** (champions on sale) running; merge on green.
 - #1681: a new fix (a row that just fits has half a pixel to spare), its helper pushes soon.
 
+## 2026-12-22 22:30Z by the clock (main green; wide columns one more push)
+- **Main 4fa4c119: 1,743/0/0. #1683 and #1675 live** (told Eric).
+- **#1679 at d9e1e8684:** the three points fixed, both pictures read by me: good, but the battle sits left with ~150 px empty at 1280. Helper asked to center it; then new sha, layout watch, pictures to Eric, **his yes**. Its e2e run on d9e1e8684 canceled by me.
+- **#1681 at 0811c1abdfe0980771feadc71575aeaecf8f83c7** (new CSS fix): hold for CI (Chromium 141), its helper's sweep, the layout watch, and new body text.
+- #1682 0d7ecf698 and #1673 fb1b0849 running.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
