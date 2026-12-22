@@ -155,9 +155,10 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
 }
 
 /**
- * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone: Dec 21, "Abominable
- * S…" on the smallest) gets a smaller font, half a pixel at a time, only until it fits, down to 70% of its own. Measured as it shows and
- * once a window's resize settles, never per frame; a name that fits is never touched.
+ * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone, Boingo's beside
+ * "Strikes after this move") gets a smaller font, half a pixel at a time, only until it fits, never under 11 px. Measured before the paint, as
+ * it shows and whenever its row or the status beside it changes size (Dec 22: it was cut when the status grew). Its line stays as tall, so
+ * nothing under it moves; a name that fits is never touched.
  */
 function BarName({ name }: { name: string }) {
   const ref = useRef<HTMLElement>(null);
@@ -165,21 +166,19 @@ function BarName({ name }: { name: string }) {
     const el = ref.current;
     if (!el || typeof window === "undefined") return;
     const fit = () => {
-      el.style.fontSize = "";
-      const own = parseFloat(getComputedStyle(el).fontSize);
-      for (let size = own; el.scrollWidth > el.clientWidth + 0.5 && size > own * 0.7; ) {
-        size -= 0.5;
+      el.style.fontSize = el.style.lineHeight = "";
+      const { fontSize, lineHeight } = getComputedStyle(el);
+      for (let size = parseFloat(fontSize); el.scrollWidth > el.clientWidth && size > 11; ) {
+        size = Math.max(11, size - 0.5);
         el.style.fontSize = `${size}px`;
+        el.style.lineHeight = lineHeight;
       }
     };
     fit();
-    let t = 0;
-    const settle = () => {
-      clearTimeout(t);
-      t = window.setTimeout(fit, 150);
-    };
-    window.addEventListener("resize", settle);
-    return () => (clearTimeout(t), window.removeEventListener("resize", settle));
+    const seen = new ResizeObserver(fit);
+    const row = el.closest(".boss-main") ?? el.parentElement!;
+    for (const e of [row, row.querySelector(".boss-next")]) if (e) seen.observe(e);
+    return () => seen.disconnect();
   }, [name]);
   return <strong ref={ref}>{name}</strong>;
 }

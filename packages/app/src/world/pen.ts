@@ -22,6 +22,8 @@
  * buffer written a frame, and tells the engine's renderer after each frame that the context's state is no longer what it left.
  */
 
+import { AVERAGED } from "./averaged.ts";
+
 /** The calls a room's frame makes: the same on a 2D canvas (`?engine=old`) and on the pen. */
 export type Pen = Pick<
   CanvasRenderingContext2D,
@@ -36,6 +38,7 @@ export type Pen = Pick<
   | "globalAlpha"
   | "globalCompositeOperation"
   | "imageSmoothingEnabled"
+  | "imageSmoothingQuality"
   | "fillStyle"
   | "strokeStyle"
   | "lineWidth"
@@ -83,7 +86,7 @@ void main() {
   vColor = aColor;
   vMode = aMode;
 }`;
-// (Modes: 0 a picture smoothed, 1 a picture's nearest pixel, 2 a flat color, 3 a radial gradient (its row in vRect.x, vUV its place
+// (Modes: -1 a picture averaged (smoothing's quality "high": yours, town/you-figure.ts `yourPx`), 0 a picture smoothed, 1 a picture's nearest pixel, 2 a flat color, 3 a radial gradient (its row in vRect.x, vUV its place
 // in the gradient's own space, 1 at its edge), 4 a linear one (vUV.x along it).)
 const FS = `#version 300 es
 precision highp float;
@@ -94,6 +97,7 @@ in vec4 vRect;
 in vec4 vColor;
 in float vMode;
 out vec4 o;
+${AVERAGED}
 void main() {
   if (vMode > 1.5 && vMode < 2.5) { o = vColor; return; }
   vec2 uv;
@@ -101,6 +105,11 @@ void main() {
     float t = clamp(vMode > 3.5 ? vUV.x : length(vUV), 0.0, 1.0);
     uv = vec2(0.5 + t * 255.0, vRect.x + 0.5);
   } else {
+    if (vMode < -0.5) {
+      // (fwidth: a turned picture's reach too.)
+      o = averaged(uTex, vUV, fwidth(vUV) * 0.5, vec4(floor(vRect.xy), ceil(vRect.zw))) * vColor;
+      return;
+    }
     uv = clamp(vUV, vRect.xy, vRect.zw);
     if (vMode > 0.5) uv = floor(uv) + 0.5;
   }
@@ -196,6 +205,7 @@ interface State {
   blend: Blend;
   comp: GlobalCompositeOperation;
   smooth: boolean;
+  quality: ImageSmoothingQuality;
   fill: string | CanvasGradient | CanvasPattern;
   stroke: string | CanvasGradient | CanvasPattern;
   lineWidth: number;
@@ -210,7 +220,7 @@ interface State {
   cw: number;
   ch: number;
 }
-const newState = (): State => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, alpha: 1, blend: 0, comp: "source-over", smooth: true, fill: "#000", stroke: "#000", lineWidth: 1, lineCap: "butt", lineJoin: "miter", dash: [], font: "10px sans-serif", align: "start", baseline: "alphabetic", cx: -1, cy: 0, cw: 0, ch: 0 });
+const newState = (): State => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, alpha: 1, blend: 0, comp: "source-over", smooth: true, quality: "low", fill: "#000", stroke: "#000", lineWidth: 1, lineCap: "butt", lineJoin: "miter", dash: [], font: "10px sans-serif", align: "start", baseline: "alphabetic", cx: -1, cy: 0, cw: 0, ch: 0 });
 
 /** A CSS color as premultiplied bytes packed little-endian (r, g, b, a), and its alpha; made once a color. */
 const colors = new Map<string, readonly [number, number, number, number]>();
@@ -861,6 +871,12 @@ export class GlPen implements Pen {
     this.s.comp = v;
     this.s.blend = b;
   }
+  get imageSmoothingQuality(): ImageSmoothingQuality {
+    return this.s.quality;
+  }
+  set imageSmoothingQuality(v: ImageSmoothingQuality) {
+    this.s.quality = v;
+  }
   get imageSmoothingEnabled(): boolean {
     return this.s.smooth;
   }
@@ -975,7 +991,7 @@ export class GlPen implements Pen {
     const r1 = t0 + 0.5;
     const r2 = Math.max(r0, u1 - 0.5);
     const r3 = Math.max(r1, t1 - 0.5);
-    const m = s.smooth ? 0 : 1;
+    const m = s.smooth ? (s.quality === "high" ? -1 : 0) : 1;
     const x1 = dx + dw;
     const y1 = dy + dh;
     // Its four corners on the screen.
@@ -1100,7 +1116,7 @@ export class GlPen implements Pen {
     const r2 = sp.x + Math.min(sp.w, sx + sw) - 0.5;
     const r3 = sp.y + Math.min(sp.h, sy + sh) - 0.5;
     const col = this.tint();
-    const m = s.smooth ? 0 : 1;
+    const m = s.smooth ? (s.quality === "high" ? -1 : 0) : 1;
     this.vert(s.a * x0 + s.c * y0 + s.e, s.b * x0 + s.d * y0 + s.f, sp.x + u0, sp.y + v0, r0, r1, r2, r3, col, m);
     this.vert(s.a * x1 + s.c * y1 + s.e, s.b * x1 + s.d * y1 + s.f, sp.x + u1, sp.y + v1, r0, r1, r2, r3, col, m);
     this.vert(s.a * x2 + s.c * y2 + s.e, s.b * x2 + s.d * y2 + s.f, sp.x + u2, sp.y + v2, r0, r1, r2, r3, col, m);

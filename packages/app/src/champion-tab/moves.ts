@@ -3,6 +3,7 @@
  * together into short moves with their sounds, without the battle's waits for its banners and effects. Pure: the frames and the times.
  */
 import { LAST_STAND } from "@chessroyale/chess";
+import type { ChampionFx } from "../characters/champion-fx.tsx";
 import type { Anim, Character, Frame } from "../characters/sprite.ts";
 import type { SoundName } from "../sound.ts";
 
@@ -29,6 +30,8 @@ export interface Clip {
   then: "idle" | "fallen";
   /** His leap: off the ground until `until` ms, `up(t)` art pixels high. */
   leap?: { until: number; up: (t: number) => number };
+  /** His own effect on the board (effects.tsx): which, and when each of its hits lands. */
+  fx?: { what: keyof ChampionFx; at: readonly number[] };
 }
 
 export const msOf = (beats: readonly { ms: number }[]): number => beats.reduce((t, b) => t + b.ms, 0);
@@ -59,8 +62,10 @@ function part(a: Anim, from?: string, to?: string): Beat[] {
 /** How long he holds his guard after he lands his Last Stand, and how long he lies there before the lying loop. */
 const GUARD_MS = 1500;
 const LIE_MS = 300;
-/** How high his Last Stand leaps, in his pixels: as high as keeps the tallest of them, what he holds too, under the top of his stage on every key size. */
+/** How high his Last Stand leaps, in his pixels. */
 const LEAP_UP = 9;
+/** How far over the top of his frame the highest of them reaches in it, what he holds too (Reina's scepter): the stage keeps that much free. */
+export const HEADROOM = 6;
 
 /** The sounds each cue in a move plays: the battle's own (GodKing.tsx, LastStand.tsx); `n`: which time the cue comes. */
 const SOUNDS: Readonly<Record<string, (n: number) => readonly SoundName[]>> = {
@@ -107,6 +112,10 @@ export function clipOf(ch: Character, move: MoveId): Clip {
   }
   if (move === "blows") sounds.push(...GRUNTS.map(([name, blow]) => ({ name, at: blow * LAST_STAND.slashEveryMs })));
   const clip: Clip = { beats, ms: at, sounds: sounds.sort((x, y) => x.at - y.at), then: move === "fall" ? "fallen" : "idle" };
+  if (move === "strike" || move === "play") {
+    const cue = move === "strike" ? "slash" : "bolt";
+    return { ...clip, fx: { what: move === "strike" ? "strike" : "move", at: beats.flatMap(({ frame }, i) => (frame.cue === cue ? [msOf(beats.slice(0, i))] : [])) } };
+  }
   if (move !== "lastStand") return clip;
   // (He crouches for the leap's first 100 ms, is highest as it ends, and comes down through the dive.)
   const land = leapMs + msOf(part(stand, undefined, "crash"));

@@ -72,7 +72,7 @@ export function useClocks(client: SquadsClient, active = true): SquadClock[] {
 
 /**
  * A team clock: "3:41" (tenths under ten seconds), a ▼ while draining (▼▼ twice as fast), and at zero sudden death
- * ("Sudden death" where there's room, "SD" in the phone's strip), red and pulsing.
+ * ("Sudden death" where there's room, "SD" in the phone's strip and the standings), red and pulsing.
  */
 export function ClockText({ clock, delayMs, short }: { clock: SquadClock | undefined; delayMs?: number; short?: boolean }) {
   if (!clock) return <span class="sq-clock">–</span>;
@@ -111,7 +111,8 @@ export function StandingsPanel({ client, onLeave, exit = null }: { client: Squad
           <SquadTag id={id} you={id === mine} />
           <span class="sq-row-pos">{standingLine(lobby, id)}</span>
           {wallets.length > 0 && <SquadCoins wallets={wallets} id={id} />}
-          <ClockText clock={clock} delayMs={delay} />
+          {/* ("SD", as in a phone's strip: "Sudden death" cut who the squad plays, Dec 22.) */}
+          <ClockText clock={clock} delayMs={delay} short />
         </div>
         <div class="sq-row-members">
           {sq.seats.map((pid) => (

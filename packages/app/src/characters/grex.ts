@@ -1177,6 +1177,7 @@ export const GREX_LINES: Partial<Record<Beat, readonly string[]>> = {
   ultimate: ["Fireworks time!", "Ooh! Aah! Ha!", "Look up! Way up!", "Here it comes! Stand back!"],
   ultimateHit: ["Incoming!", "It's raining fire!", "Hot rain! Ha!", "Here they come!"],
   kingAttack: ["Fireworks, your majesty!", "Ooh! Aah! Ouch!", "Let's light up the king!"],
+  championAttack: ["Fireworks, just for you!", "Hold still! Big boom!", "Here comes the big one!"],
 };
 export const GREX_CHANCE: Partial<Record<Beat, number>> = {
   entrance: 1,

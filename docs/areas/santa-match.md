@@ -29,7 +29,8 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   - backing out of its lobby or loading screen, or its lobby going while you wait there (`App.tsx` `unmet`, `leave`, the gone
     lobby's effect);
   - a match the server ends with no result.
-  A resign or a leave once the battle is up is a loss.
+  A resign or a leave once the battle is up is a loss. The confirm says so, by any one-seat match's boss (`match-exit.ts` `exitNote`; the maze
+  is named only while `NetMatch.fromMaze`), and the end page is a boss battle lost alone ("Santa wins", no place).
 - **The end card says where the crate is** in one line (`santaPrizeLine`, `prizeLineFor`, `SANTA_PRIZE_LINES`), from the
   server's answer and how he was fought (`App.tsx` `santaFought`: the server's vouched match or the device, and whether the
   account had the crate before the fight, asked beside the POST). "You won the Claus Crate" shows only on the run that won it.

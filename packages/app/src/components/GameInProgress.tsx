@@ -1,6 +1,6 @@
 import { SOLO_ABANDON, bossDef } from "@chessroyale/core";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { KEPT_NOT_LOADED, forfeitKeptSolo } from "../account.ts";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { KEPT_NOT_LOADED, account, forfeitKeptSolo } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { forfeitAsk, keptMoves, keptNote, keptReal, onForfeitAsk, resumeKeptSolo, type KeptSolo } from "../solo-kept.ts";
 import { BossPortrait } from "./BossPortrait.tsx";
@@ -13,6 +13,11 @@ const bossName = (id: string): string => bossDef(id)?.name ?? "the boss";
 export const forfeitNote = (k: KeptSolo): string =>
   keptReal(k) ? "Forfeiting counts as a loss." : `Under ${SOLO_ABANDON.minMoves} moves, forfeiting doesn't count.`;
 
+/** The kept game whose card shows. */
+const cardFor = ({ soloKept: k, profile }: ReturnType<typeof account>): KeptSolo | null => (k && profile && k.user === profile.user.id ? k : null);
+/** The card or the question is up: it's on top of everything, so nothing else is asked and a back gesture is its own (App.tsx). */
+export const keptAskUp = (): boolean => !!forfeitAsk() || !!cardFor(account());
+
 /**
  * "You have a game in progress" (Eric, Nov 22, step 2): a solo boss battle this device kept (solo-kept.ts), on the app's load and as
  * Boss Battle opens (account.ts `soloKept`): the boss, your move number, Resume and Forfeit, side by side (nothing behind another tap,
@@ -20,10 +25,22 @@ export const forfeitNote = (k: KeptSolo): string =>
  * the question another solo game's start asks first while one is kept: "Forfeit your game in progress?" (Cancel, Forfeit).
  */
 export function GameInProgress() {
-  const { soloKept, profile } = useAccount();
+  const k = cardFor(useAccount());
   const [, tick] = useState(0);
   useEffect(() => onForfeitAsk(() => tick((n) => n + 1)), []);
   const ask = forfeitAsk();
+  const up = !!ask || !!k;
+  // (Escape is the question's Cancel; the card waits for one of its two. Nothing under either hears it: LESSONS.md, Nov 11.)
+  useLayoutEffect(() => {
+    if (!up) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      forfeitAsk()?.answer(false);
+    };
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
+  }, [up]);
   if (ask) {
     const k = ask.kept;
     return (
@@ -44,7 +61,6 @@ export function GameInProgress() {
       </div>
     );
   }
-  const k = soloKept && profile && soloKept.user === profile.user.id ? soloKept : null;
   return k ? <KeptCard kept={k} /> : null;
 }
 

@@ -8,6 +8,7 @@ import { lazyTable, type Character } from "../characters/sprite.ts";
 import { RECLUSE_LINES } from "../characters/recluse-lines.ts";
 import { animLength, cueAt } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
+import { hisHelper } from "../champion-on.ts";
 import { kingSay } from "../godKing.ts";
 import { warmSounds } from "../sound.ts";
 import { CRITICAL, bossVoice } from "../speech.tsx";
@@ -101,7 +102,7 @@ export function mockKingHelp(boss: BossView): void {
   const key = `${boss.id}:${boss.startMove}:mock:${boss.crowdMoves}:${n}`;
   // (Phase 2, revived: the same slam with his hair in the wind.)
   playInPlace(key, [figureLoop() === "idle2" ? "slam2" : "slam"]);
-  bossVoice.say(RECLUSE_LINES.mock[n % RECLUSE_LINES.mock.length], key, CRITICAL);
+  bossVoice.say(hisHelper(RECLUSE_LINES.mock[n % RECLUSE_LINES.mock.length]!), key, CRITICAL);
   kingSay("foeBlocked", key);
 }
 

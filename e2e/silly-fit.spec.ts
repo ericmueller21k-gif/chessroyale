@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { asAdmin, localSql, named, openBossRaid, openSoloBoss, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
+import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
 import { SILLY, sillyFits, sillyStays } from "./silly-fit.ts";
 
 /**
@@ -114,3 +115,14 @@ for (const silly of SILLY) {
     await sillyFits(page, silly, "the Hidden Boss");
   });
 }
+
+// (A champion who talks: placed by all his head reaches, as a silly one's are. The Ninja's words hopped 40 px as he spun. Dec 22.)
+for (const id of ["ninja", "bunny"] as const)
+  test(`${id}'s words stay put through his idle`, async ({ page }) => {
+    await named(page, "Player");
+    await page.goto(`/?debug&boss=clown&clock=1500&laststand=0&champion=${id}`);
+    await openSoloBoss(page);
+    await START(page);
+    await inPlay(page);
+    await sillyStays(page, { id, noise: Object.values(CHAMPION_VOICES[id].lines!).flat().reduce((a, b) => (b.length > a.length ? b : a)), short: "" }, "alone", "");
+  });

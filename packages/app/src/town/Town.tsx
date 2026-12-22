@@ -74,7 +74,7 @@ import { MAP_DOTS, mapFrame } from "./minimap.ts";
 import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
-import { Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
+import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } from "./render.ts";
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
@@ -117,7 +117,7 @@ import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
 import { tooYoung } from "../account.ts";
 import { lookKey, loopOf, offRide } from "./you-look.ts";
-import { dressed, ride, yourLook } from "./you-figure.ts";
+import { dressed, ride, yourLook, yourPx } from "./you-figure.ts";
 import type { ItemLook } from "@chessroyale/core";
 import type { BotGameAsk } from "./TownPage.tsx";
 import "./town.css";
@@ -1872,16 +1872,17 @@ let prepared: { key: string; art: YouArt | null; back: YouArt | null; rider: Rid
  */
 export function readyYou(): { ready: Promise<void>; done: () => void } {
   const { on, color, side, key, wear } = yourLook();
-  const plain = pawnImage(side, null);
+  const plain: PlainPawn = { side, tint: null };
+  const px = yourPx();
   let over = false;
   let mine: typeof prepared = null;
   const ready = new Promise<void>((go) => {
     setTimeout(go, TOWN_FEEL.youWaitMs);
-    void dressed(wear, plain, !!on, sideOfPawn(color)).then(([art, back]) => {
+    void dressed(wear, plain, !!on, sideOfPawn(color), !on, px).then(([art, back]) => {
       if (over) return go();
-      const rider = on ? ride(on, art, back, plain, sideOfPawn(color), `${side}||${lookKey(wear)}`, () => go()) : null;
+      const rider = on ? ride(on, art, back, plain, sideOfPawn(color), `${side}||${lookKey(wear)}`, () => go(), px) : null;
       rider?.hurry();
-      prepared = mine = { key, art, back, rider };
+      prepared = mine = { key: `${key}|${px}`, art, back, rider };
       if (!rider) go();
     });
   });
@@ -2152,10 +2153,19 @@ function startTown(
   let squeezed = false;
   /** The town has drawn its first frame (the canvas's `data-ready`); declared before `dress`, which reads it. */
   let ready = false;
+  /** `then`, as soon as the world engine has all of these, while they're still `wanted`: what you wore is drawn until it does, never a gap. */
+  const whenUp = (imgs: readonly HTMLCanvasElement[], wanted: () => boolean, then: () => void): void => {
+    if (!alive || !wanted()) return;
+    // (Inside a building the town draws nothing, and the room draws you from these themselves.)
+    if (!ready || !eng || !drawable() || eng.up(imgs)) then();
+    else requestAnimationFrame(() => whenUp(imgs, wanted, then));
+  };
   const dress = () => {
     // (Unseen under a page, Nov 30: dressed as the town shows again, `squeeze`. A locker tap's pick then isn't held up by your pictures.)
     if (squeezed) return;
-    const { on, color, side, key, wear } = yourLook();
+    const { on, color, side, key: look, wear } = yourLook();
+    const px = yourPx();
+    const key = `${look}|${px}`;
     if (key === youLook) return;
     youLook = key;
     town.you.look = { side, tint: null, wear: null };
@@ -2165,11 +2175,10 @@ function startTown(
     const mount = (art: YouArt | null, back: YouArt | null) => {
       const prev = youRide;
       youRide = on
-        ? ride(on, art, back, pawnImage(side, null), sideOfPawn(color), `${side}||${lookKey(wear)}`, (rd) => {
-            if (rd !== youRide || !alive) return;
+        ? ride(on, art, back, { side, tint: null }, sideOfPawn(color), `${side}||${lookKey(wear)}`, (rd) => whenUp(rd.pictures(), () => rd === youRide, () => {
             if (youShown && youShown !== rd) leaveRider(youShown);
             youShown = r.youRider = rd;
-          })
+          }), px)
         : null;
       if (prev && (prev !== youShown || prev === youRide)) leaveRider(prev);
       // (Its frames on their way, the drawing's chunk first: you walk on foot meanwhile, in its box, under its tag.)
@@ -2199,9 +2208,9 @@ function startTown(
       mount(null, null);
     } else
       dressing.push(
-        dressed(wear, pawnImage(side, null), !!on, sideOfPawn(color)).then(([art, back]) => {
+        dressed(wear, { side, tint: null }, !!on, sideOfPawn(color), !on, px).then(([art, back]) => {
           if (youLook !== key || !alive) return;
-          youArtIs(art);
+          whenUp(art ? [art.img] : [], () => youLook === key, () => youArtIs(art));
           mount(art, back);
         }),
       );
@@ -2242,7 +2251,7 @@ function startTown(
    */
   const looks = new Map<string, Promise<[YouArt | null, YouArt | null]>>();
   let playing = 0;
-  const dressedShared = (wear: ItemLook | null, lk: { side: string; tint: string | null }, plain: HTMLCanvasElement, riding: boolean, side: "w" | "b") => {
+  const dressedShared = (wear: ItemLook | null, lk: PlainPawn, plain: PlainPawn, riding: boolean, side: "w" | "b") => {
     const key = `${lk.side}|${lk.tint ?? ""}|${riding ? 1 : 0}|${lookKey(wear)}`;
     let got = looks.get(key);
     if (!got) {
@@ -2273,7 +2282,7 @@ function startTown(
     if (dressLater) return void (dressLater.includes(p) || dressLater.push(p));
     const lk = p.look;
     if (isSprite(lk) || !lk.wear) return;
-    const plain = pawnImage(lk.side, lk.tint);
+    const plain: PlainPawn = { side: lk.side, tint: lk.tint };
     const shown = shownLook(lk.wear);
     const on = mountOf(shown);
     const wear = offRide(shown);
@@ -2488,13 +2497,15 @@ function startTown(
   };
   const chipXY = chipEls.map(() => ({ x: NaN, y: NaN, a: NaN }));
 
+  const ratio = () => Math.min(TOWN_ASKED.draw.dpr, window.devicePixelRatio || 1);
+  let grown = 0;
   /** Sizes the canvas to its box; true if it changed. (Setting a canvas's size clears it, even to the same size.) */
   const resize = () => {
     const rc = box.getBoundingClientRect();
     const W = Math.max(1, rc.width);
     const H = Math.max(1, rc.height);
     // (2 at most; `?dpr=1.5`, a pixel change for Eric to try, caps it lower: test-switches.ts `drawAsked`.)
-    const DPR = Math.min(TOWN_ASKED.draw.dpr, window.devicePixelRatio || 1);
+    const DPR = ratio();
     if (W === r.W && H === r.H && DPR === r.DPR) return false;
     cv.width = Math.round(W * DPR);
     cv.height = Math.round(H * DPR);
@@ -2502,6 +2513,9 @@ function startTown(
     cv.style.height = `${H}px`;
     r.resize(W, H, DPR);
     eng?.resize(W, H, DPR);
+    // (A window bigger than any before: your pictures made again for it once it holds still, the ones drawn now kept until then.)
+    clearTimeout(grown);
+    if (youLook) grown = window.setTimeout(() => alive && dress(), 300);
     // (The box's shape sets how far the camera reaches: a district within it is never let go, district-load.ts.)
     if (districts) districts.reach = testReach() ?? r.reachAll();
     // The buttons' box, in the world's pixels: the chips keep off it.
@@ -2621,6 +2635,8 @@ function startTown(
   const frame = (now: number) => {
     raf = 0;
     if (!alive || failed) return;
+    // (The window on a screen of another pixel ratio: its box can be as it was, so nothing else says so.)
+    if (r.DPR !== ratio()) resize();
     REC?.begin(now);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -3822,7 +3838,21 @@ function startTown(
   // ... `__townYouPic()` (Dec 17): the picture your figure was drawn from in the last frame and the device pixels a pixel of it took (the
   // street's engine; null without it), for a test reading your figure's own pixels against the screen's (town/sharp.ts).
   const hookYouPic = () => (testSwitchesAllowed() && eng ? eng.youPic : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d, __townYouPic: hookYouPic });
+  /** (Tests) A picture you were drawn from as drawings `W` pixels wide, from the back to the front: what it should look like (e2e/pawn-drawn.ts). */
+  const hookYouShapes = (img: HTMLCanvasElement, W: number) => {
+    if (!testSwitchesAllowed()) return null;
+    const ridden = r.youRider?.shapesOf(img, W);
+    if (ridden) return ridden;
+    const p = 100 * (r.youArt?.img === img ? r.youArt.pad : 0);
+    const S = 100 + 2 * p;
+    return [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${S} ${S}" width="${W}" height="${W}">${p ? r.youArt!.svg : pawnSvg({ side: yourLook().side, tint: null })}</svg>`];
+  };
+  /** (Tests) The pixels a pawn's box your pictures are made at (you-figure.ts `yourPx`), and what they hold. */
+  const hookYouSize = () => {
+    const all = [r.youArt?.img, ...(r.youArt?.loop?.frames ?? []), ...(r.youRider?.pictures() ?? [])].filter((c) => !!c);
+    return testSwitchesAllowed() ? { px: yourPx(), shown: youShown?.pawn.px ?? r.youArt?.px ?? 0, bytes: all.reduce((n, c) => n + c.width * c.height * 4, 0), pictures: all.length } : null;
+  };
+  const offHooks = setHooks({ __townYouShapes: hookYouShapes, __townYouSize: hookYouSize, __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d, __townYouPic: hookYouPic });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
