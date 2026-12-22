@@ -1154,6 +1154,8 @@ export class ArenaGL {
     const d = this.gba?.drawing;
     if (d?.timer) clearTimeout(d.timer);
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+    // (Its canvas emptied: an old render can keep the element. Dec 22, as the town's.)
+    this.gl.canvas.width = this.gl.canvas.height = 0;
   }
 }
 

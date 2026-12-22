@@ -10,6 +10,8 @@ import type { Pen } from "../../world/pen.ts";
 const wrapped = new Map<string, { lines: string[]; w: number }>();
 /** Each bubble made once as a picture (the engine's layer, world/pen.ts: its soft shadow isn't a thing the GPU's layer draws): by its words, size and tail. */
 const made = new Map<string, { cv: HTMLCanvasElement; pad: number }>();
+/** The bubbles' pictures let go of, as a room closes (Dec 22: up to 61, about 0.2 MB each, stayed through every battle after). Made again as drawn. */
+export const dropBubbles = (): void => made.clear();
 /** The bubble's box, tail, shadow and words on a 2D canvas, its box's corner at (bx, by), its tail's tip under `tx`. */
 function paint(g: CanvasRenderingContext2D, b: { lines: string[]; w: number }, s: number, font: number, bx: number, by: number, tx: number): void {
   const lh = 14 * s;

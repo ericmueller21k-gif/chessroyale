@@ -21,6 +21,10 @@ import { APP_CACHE } from "@chessroyale/core";
  * again if the file still won't load (`reloadOnTap`). A newer browser fetches the file again, so one dropped connection never loads the
  * page there.
  *
+ * A screen's styles are part of it (Dec 22): Vite opens a screen whose CSS file alone failed, without its look, and never asks for that
+ * file again. So a style file that didn't load is asked for again before a screen that loaded shows (`styled`, lazy.tsx); still not in,
+ * the screen's load has failed, by the same rules.
+ *
  * Since Nov 15 this is the fallback: the service worker keeps an open tab's version's files until it loads again
  * (sw-template.js), so it's for a page the worker doesn't answer (a first visit before it's ready, a browser without one). And
  * the page comes back where it was (`setPlace`, `takePlace`): in the town at your square, with the room or challenge your tap
@@ -158,6 +162,41 @@ export function chunk<M>(load: Promise<M | undefined>): Promise<M> {
   );
 }
 
+/** The build's style files (`/assets/`) that didn't load, by their links on the page; and the ask for them under way. */
+const unstyled = new Set<HTMLLinkElement>();
+let restyling: Promise<boolean> | null = null;
+
+/** Asks for each of them again, each by a new link (a failed one never loads again): true once all are in. */
+function restyle(): Promise<boolean> {
+  const asks = [...unstyled].map(
+    (old) =>
+      new Promise<boolean>((done) => {
+        const link = old.cloneNode() as HTMLLinkElement;
+        link.addEventListener("load", () => done(true));
+        // (Failed again: `watchStaleChunks` has noted the new link.)
+        link.addEventListener("error", () => done(false));
+        unstyled.delete(old);
+        document.head.append(link);
+        old.remove();
+      }),
+  );
+  return Promise.all(asks).then((all) => all.every(Boolean));
+}
+
+/**
+ * A screen's module that loaded, given on once its styles are in too: which file is whose isn't known here, so any that failed on this
+ * page is asked for again first. Still not in: a failed load, as `chunk`'s (never settling while the page loads again).
+ */
+export async function styled<M>(m: M): Promise<M> {
+  if (!unstyled.size && !restyling) return m;
+  const reloads = new Promise<M>(() => {});
+  if (await verdict) return reloads;
+  if (await (restyling ??= restyle().finally(() => (restyling = null)))) return m;
+  const error = new Error("A screen's styles didn't load.");
+  if (await chunkFailed(error)) return reloads;
+  throw error;
+}
+
 /**
  * Vite's event for a chunk that won't load: prevented always, as it must be decided at once, before the server can say whether a
  * deploy landed; the page loads again only if one did, or for a second failure (chunkFailed). A `lazyGroup` (lazy.tsx) takes the `undefined` as a load to try
@@ -168,4 +207,13 @@ export function watchStaleChunks(): void {
     e.preventDefault();
     void chunkFailed((e as Event & { payload?: unknown }).payload);
   });
+  // (A link's error doesn't bubble: heard on its way down, before Vite's own listener on it.)
+  addEventListener(
+    "error",
+    (e) => {
+      const link = e.target;
+      if (link instanceof HTMLLinkElement && link.rel === "stylesheet" && new URL(link.href).pathname.startsWith("/assets/")) unstyled.add(link);
+    },
+    true,
+  );
 }

@@ -960,7 +960,7 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
 });
 
-test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloaded itself after a floor, twice): the battle holds none of the town, and back in the tower the street isn't loaded again", { tag: ["@perf", "@phone-only"] }, async ({ page }) => {
+test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloaded itself after a floor, twice): the battle holds none of the town, and back in the tower the street isn't loaded again", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(10 * 60_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
