@@ -182,7 +182,7 @@
 | God King | Storm Wizard |
 |---|---|
 | Fall back! This blow is mine. | Get behind the hat. I got this. |
-| Not while I stand! | You shall not have it! |
+| Not while I stand! | Not under my sky! |
 | Retreat — I'll hold the line! | Go on. I'll hold off the storm! |
 | Go! I'll take it from here. | Go! I'll bring the storm. |
 
