@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CHAMPIONS } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../src/characters/champion-voices.ts";
+import { Pictures } from "../src/champion-tab/figures.ts";
 import { beatAt, clipOf, MOVES, msOf } from "../src/champion-tab/moves.ts";
 import { ON_SHOW } from "../src/champion-tab/odds.ts";
 
@@ -45,3 +46,16 @@ for (const id of ON_SHOW)
       expect(sounds.find((s) => s.name === "gkLastCrash")!.at).toBe(leap!.until);
     });
   });
+
+it("a color's pictures are kept until its look is dropped, and the others stay", () => {
+  vi.stubGlobal("ImageData", class {});
+  const { ch } = CHAMPIONS[ON_SHOW[0]!];
+  const frame = ch.anims.idle!.frames[0]!;
+  const pictures = new Pictures();
+  const [own, black] = [pictures.of(ch, frame, undefined), pictures.of(ch, frame, "black")];
+  expect(pictures.of(ch, frame, "black")).toBe(black);
+  pictures.keep((_, look) => look === undefined);
+  expect(pictures.of(ch, frame, undefined)).toBe(own);
+  expect(pictures.of(ch, frame, "black")).not.toBe(black);
+  vi.unstubAllGlobals();
+});

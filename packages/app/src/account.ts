@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CAPACITY, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -815,7 +815,10 @@ function takeShop(user: string, answer: ShopState, part: (a: ShopState, now: Sho
   if (p?.user.id === user) set({ profile: { ...p, shop: p.shop ? { ...p.shop, ...part(answer, p.shop) } : answer } });
 }
 
-/** What a buy's answer changes: all but what you wear and use, which no buy changes, so a pick saved while the buy waited stays. */
+/**
+ * What a buy's answer changes: all but what you wear and use, so a pick saved while the buy waited stays. (A chat pack's buy alone changes
+ * your quick chat: its lines go in the empty places, so buyShopItem takes the answer's.)
+ */
 const BOUGHT = (a: ShopState, now: ShopState): Partial<ShopState> => ({
   ...a,
   equipped: now.equipped,
@@ -835,14 +838,28 @@ function inTurn<T>(buy: (user: string | undefined) => Promise<T>): Promise<T> {
     if (state.profile?.user.id !== by) throw new Error("You signed out before this was bought, so no coins were spent.");
     return buy(by);
   });
-  coinBuys = mine.catch(() => undefined);
+  coinBuys = mine.then(
+    () => void landed++,
+    () => undefined,
+  );
   return mine;
+}
+/** How many coin buys have gone through on this page. */
+let landed = 0;
+/** Your account again after a buy that got no answer, or was short of coins: asked again if another went through meanwhile. */
+async function readAfterBuy(): Promise<void> {
+  const [n, by] = [landed, state.profile?.user.id];
+  const profile = await api<Profile>(meUrl());
+  if (by !== state.profile?.user.id) return;
+  if (n !== landed) return readAfterBuy();
+  set({ profile });
 }
 
 /** Gets a shop item (free while SHOP_FREE is on, else paid in coins). */
 export async function buyShopItem(item: string): Promise<void> {
   if (!state.profile) return;
-  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
+  const part = shopItem(item)?.slot === "chat" ? (a: ShopState, now: ShopState) => ({ ...BOUGHT(a, now), chat: a.chat }) : BOUGHT;
+  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), part));
 }
 
 /**
@@ -1081,7 +1098,7 @@ async function sendForgeBuy(): Promise<ForgeView> {
     const status = (e as { status?: number }).status;
     const lost = status === undefined || status < 400 || status >= 500;
     if (!lost) asked.delete("forge");
-    if (lost || status === 402) void refreshProfile().catch(() => undefined);
+    if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     throw lost && status !== 0 && status !== 503 ? Object.assign(new Error(KEY_LOST_LINE), { lost: true }) : e;
   }
 }
@@ -1233,7 +1250,7 @@ async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: strin
     // once. Keep it that way: a new id there gains nothing.)
     const lost = status === undefined || status < 400 || status >= 500;
     if (!lost) asked.delete(what);
-    if (lost || status === 402) void refreshProfile().catch(() => undefined);
+    if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     if (!lost) throw e;
     const own = status === 0 || status === 503;
     throw Object.assign(own ? (e as Error) : new Error(KEY_LOST_LINE), { lost: true, ...(status !== undefined ? { status } : {}) });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHAMPION_LINES } from "@chessroyale/core";
+import { CHAMPION_LINES, SHOP_ITEMS } from "@chessroyale/core";
 
 /**
  * Shop answers that land in another order than they were asked (Dec 21, #1605's review): a save's late answer changes only what it saved, so
@@ -217,4 +217,40 @@ it("a board picked while the account loads is that account's: saved once it's th
   await o.tick();
   expect(o.asked).toEqual([]);
   expect([o.account.boardOn(), o.shop().coins]).toEqual([null, 7]);
+});
+
+it("a chat pack's lines are in your quick chat as it's bought; any other item leaves the lines picked meanwhile", async () => {
+  const o = await open();
+  const pack = SHOP_ITEMS.find((i) => i.slot === "chat")!.id;
+  const lines = { lines: ["old", "new1", "new2"] };
+  for (const [item, chat] of [[pack, lines], ["fx-b", lines]] as const) {
+    const buying = o.account.buyShopItem(item);
+    await (await o.to("/api/shop/buy")).answer({ ...SHOP, chat: item === pack ? lines : SHOP.chat });
+    await buying;
+    expect(o.shop().chat, item).toEqual(chat);
+  }
+});
+
+it("a buy that got no answer reads your account again, and that read, late, never undoes a buy made since", async () => {
+  const o = await open();
+  // (From here on every request waits for its answer, your account's too.)
+  const waiting: { path: string; answer: (body: object, status?: number) => void }[] = [];
+  vi.stubGlobal("fetch", (path: string) => new Promise<Response>((r) => waiting.push({ path, answer: (body, status = 200) => r(Response.json(body, { status })) })));
+  const next = async (path: string) => {
+    await vi.waitFor(() => expect(waiting.map((w) => w.path.split("?")[0])).toContain(path), { timeout: 3000 });
+    return waiting.splice(waiting.findIndex((w) => w.path.startsWith(path)), 1)[0]!;
+  };
+  const lost = o.account.buyRandomChampion().catch((e: Error) => e.message);
+  for (let i = 0; i < 2; i++) (await next("/api/shop/champion")).answer({ message: "no" }, 500);
+  expect(await lost).toBe(o.account.KEY_LOST_LINE);
+  const read = await next("/api/me");
+  const buying = o.account.buyRandomChampion();
+  (await next("/api/shop/champion")).answer({ shop: AFTER_BUY, bought: BOUGHT });
+  await buying;
+  // (Read before the buy: dropped, and asked again.)
+  read.answer(me("u", SHOP));
+  const again = await next("/api/me");
+  expect([o.shop().coins, o.shop().champions!.owned]).toEqual([500, AFTER_BUY.champions.owned]);
+  again.answer(me("u", { ...AFTER_BUY, coins: 450 }));
+  await vi.waitFor(() => expect(o.shop().coins).toBe(450));
 });

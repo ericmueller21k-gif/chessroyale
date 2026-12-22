@@ -260,6 +260,79 @@ test("a champion newer than the open page: the window says to reload, and no tap
   await expect(buyIt).toBeEnabled();
 });
 
+test("the opening's files: missing, Buy says so and nothing is paid; late, Buy waits greyed and one buy goes out once they're here; one that fails as it draws still says which champion you got", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await asSignedIn(page, "champfiles");
+  const { price } = SHOP.champions;
+  await setCoins(page, price * 3);
+  const sent: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && r.url().endsWith("/api/shop/champion") && sent.push(r.url()));
+  const button = page.getByRole("button", { name: `${price} coins`, exact: true });
+  const pop = page.getByRole("dialog", { name: "Random Champion" });
+  const buyIt = pop.getByRole("button", { name: "Buy", exact: true });
+  const cancel = pop.getByRole("button", { name: "Cancel" });
+  const opening = page.getByTestId("champion-open");
+  const openTab = async () => {
+    await page.goto("/shop?championRoll=ninja");
+    await page.getByRole("tab", { name: "Champions", exact: true }).click();
+    await button.click();
+  };
+  // Its code and its styles gone, then its styles alone: the line, Buy ready again, nothing sent.
+  for (const files of [/\/assets\/ChampionOpen[^/]*\.(js|css)/, /\/assets\/ChampionOpen[^/]*\.css/]) {
+    let stopped = 0;
+    await page.route(files, (r) => (stopped++, r.abort()));
+    await openTab();
+    for (let tap = 0; tap < 2; tap++) {
+      await buyIt.click();
+      await expect(pop).toContainText(CHAMPION_LINES.noOpening);
+      await expect(buyIt).toBeEnabled();
+    }
+    expect(await pop.locator(".shop-pop-say").evaluate((p) => p.scrollHeight <= p.clientHeight)).toBe(true);
+    await shot(page, "missing");
+    expect(stopped).toBeGreaterThan(0);
+    expect(sent).toEqual([]);
+    await page.unroute(files);
+  }
+  // Back again, the page loaded again: Buy buys, and the opening has its styles.
+  await openTab();
+  await buyIt.click();
+  await expect(opening).toHaveClass(/ready/, { timeout: 20_000 });
+  await expect(opening.locator(".cho-champ")).toHaveCSS("position", "absolute");
+  expect(sent).toHaveLength(1);
+
+  // Late: Buy waits, greyed. Canceled meanwhile, it never buys; waited for, it buys once.
+  let letGo = () => {};
+  const held = new Promise<void>((r) => (letGo = r));
+  await page.route(/\/assets\/ChampionOpen[^/]*\.js/, async (r) => (await held, r.continue()));
+  await openTab();
+  await buyIt.click();
+  await expect(buyIt).toBeDisabled();
+  await cancel.click();
+  await expect(pop).toHaveCount(0);
+  await button.click();
+  await buyIt.click();
+  await expect(buyIt).toBeDisabled();
+  expect(sent).toHaveLength(1);
+  letGo();
+  await expect(opening).toHaveClass(/ready/, { timeout: 20_000 });
+  expect(sent).toHaveLength(2);
+  await page.keyboard.press("Escape");
+  await expect(opening).toHaveAttribute("data-ended", "", { timeout: 5000 });
+  await page.getByTestId("champion-open-done").click();
+
+  // Its drawing fails: a plain window says which, and the page goes on.
+  await button.click();
+  await page.evaluate(() => Object.defineProperty(document.fonts, "ready", { get: () => Promise.reject(new Error("no drawing")) }));
+  await buyIt.click();
+  const plain = page.getByRole("dialog", { name: "Your new champion" });
+  await expect(plain).toContainText(/You got the Ninja in [A-Z][A-Za-z ]+\./);
+  await shot(page, "plain");
+  await plain.getByRole("button", { name: "Use" }).click();
+  await expect(plain).toHaveCount(0);
+  await expect.poll(async () => (await champions(page)).champions.on).toMatchObject({ champion: "ninja", colors: "primary" });
+  expect((await champions(page)).coins).toBe(0);
+});
+
 test("the locker's Champions tab at every key size, with the God King alone and with champions: the way to the Shop and the first champions in view, the figure whole in his window, nothing wider than the shop's column", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "it sets every size itself");
   test.setTimeout(3 * 60_000);

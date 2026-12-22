@@ -13,6 +13,7 @@ import { theTitle } from "../champion-on.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
+import type { Character } from "../characters/sprite.ts";
 import { Coin } from "../components/Coin.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
@@ -23,14 +24,10 @@ import { ON_SHOW } from "./odds.ts";
 import { championWorn, championsOwned } from "../account.ts";
 import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
 import { ChampionBuyPop } from "../champion-shop/ChampionBuy.tsx";
+import { ChampionGot } from "../champion-shop/ChampionGot.tsx";
 import { championRoll, championsAllYours, championsOnSale, wear } from "../champion-shop/wear.ts";
-import { lazyGroup } from "../lazy.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import "./champions-tab.css";
-
-/** His opening (champion-open/), its own chunk: asked for as the buy's window opens. */
-const opening = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"));
-const ChampionOpen = opening.screen("ChampionOpen", null);
 
 /** The moves the display picks from (the rest are the preview's). */
 const SHOWN_MOVES: readonly MoveId[] = ["strike", "play"];
@@ -132,7 +129,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       <section class="ct-buy" aria-label="One random champion">
         <h2>One random champion</h2>
         <p>in a random color</p>
-        <button type="button" class="shop-price" disabled={!!why} aria-label={`${SHOP.champions.price} coins${why ? `. ${why}` : ""}`} onClick={() => (void opening.preload(), show("buy"))}>
+        <button type="button" class="shop-price" disabled={!!why} aria-label={`${SHOP.champions.price} coins${why ? `. ${why}` : ""}`} onClick={() => show("buy")}>
           <Coin />
           <b>{SHOP.champions.price}</b>
         </button>
@@ -158,7 +155,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       ) : (
         open && <Preview id={open} pictures={pictures} onClose={close} />
       )}
-      {got && <ChampionOpen {...got} onUse={() => void wear({ ...got, colors: "primary" }).catch(() => undefined)} onDone={() => setGot(null)} />}
+      {got && <ChampionGot {...got} onDone={() => setGot(null)} />}
     </div>
   );
 }
@@ -197,6 +194,13 @@ function OddsPop({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Drops the pictures of every look but the display's, the worn champion's and the one shown (`ch` in `chroma`), in both colorings. */
+function keepLooks(pictures: Pictures, ch?: Character, chroma: ChromaId | null = null) {
+  const worn = championWorn();
+  const looks = (c: ChromaId | null) => [lookOf(c, "primary"), lookOf(c, "secondary")];
+  pictures.keep((who, look) => look === undefined || (who === ch && looks(chroma).includes(look)) || (!!worn && isChampion(worn.champion) && who === CHAMPIONS[worn.champion].ch && looks(worn.chroma).includes(look)));
+}
+
 function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures; onClose: () => void }) {
   const { ch } = CHAMPIONS[id];
   const stage = useRef<HTMLDivElement>(null);
@@ -231,8 +235,11 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   // ready, or makes them.)
   useEffect(() => {
     const all = framesOf(ch, MOVES.map((m) => m.id));
+    // (Of the other colors tried, only the one you wear stays: a color's pictures are about 14 MB.)
+    keepLooks(pictures, ch, on.chroma);
     return inSlices(([on.colors, swapped(on.colors)] as const).flatMap((c) => all.map((f) => () => void pictures.of(ch, f, lookOf(on.chroma, c)))), 4);
   }, [on.chroma]);
+  useEffect(() => () => keepLooks(pictures), []);
   const tap = (move: MoveId) => {
     setPlaying(move);
     him.current!.figure.play(move, performance.now());

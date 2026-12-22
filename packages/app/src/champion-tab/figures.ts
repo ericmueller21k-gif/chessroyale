@@ -13,18 +13,24 @@ import { beatAt, clipOf, msOf, type Beat, type Clip, type MoveId } from "./moves
 export type Look = string | undefined;
 export const lookOf = (chroma: ChromaId | null, colors: ChampionColors): Look => (chroma ? chromaLook(chroma, colors) : colors === "secondary" ? "black" : undefined);
 
-/** Each picture drawn once per look, kept while the tab is open. */
+/** Each picture drawn once per look, kept while the tab is open or until `keep` drops its look. */
 export class Pictures {
-  private made = new Map<Look, WeakMap<Frame, ImageData>>();
+  private made = new Map<Character, Map<Look, Map<Frame, ImageData>>>();
   of(ch: Character, frame: Frame, look: Look): ImageData {
-    let made = this.made.get(look);
-    if (!made) this.made.set(look, (made = new WeakMap()));
+    let looks = this.made.get(ch);
+    if (!looks) this.made.set(ch, (looks = new Map()));
+    let made = looks.get(look);
+    if (!made) looks.set(look, (made = new Map()));
     let img = made.get(frame);
     if (!img) {
       const r = renderFrame(ch, frame, { look });
       made.set(frame, (img = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h)));
     }
     return img;
+  }
+  /** Drops the pictures of every look `wanted` says no to. */
+  keep(wanted: (ch: Character, look: Look) => boolean) {
+    for (const [ch, looks] of this.made) for (const look of [...looks.keys()]) if (!wanted(ch, look)) looks.delete(look);
   }
 }
 

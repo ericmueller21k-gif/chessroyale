@@ -95,6 +95,9 @@ export function ChampionOpen({ champion, chroma, onDone, onUse, still }: { champ
   const shape = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [ended, setEnded] = useState(false);
+  // (A picture that fails to draw: thrown as this draws, for whoever opened it to catch.)
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  if (failed) throw failed.error;
   const skip = useRef<() => void>(() => undefined);
   const [fig] = useState(() => figure(champion, chroma));
   const [reduced] = useState(reducedMotion);
@@ -128,7 +131,7 @@ export function ChampionOpen({ champion, chroma, onDone, onUse, still }: { champ
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
       shape.current!.getContext("2d")!.putImageData(fig.dark(first), 0, 0);
       setReady(true);
-    });
+    }).catch((error: unknown) => here && setFailed({ error }));
     return () => void (here = false);
   }, []);
 
