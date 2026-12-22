@@ -104,6 +104,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 21:02Z by the clock (igloo flake)
+- **Live: 65778ad36** (back closes what's on top). Main's run watched.
+- **#1675 (53f2a5e07): reviewer MERGE, layout watch MERGE.** Full run 1,750 passed, 1 failed: shop.spec.ts:882 phone, not its own (the elves' loop runs on the room's clock, 63% of real time on a loaded runner; the 60 s wait ran out at 47 of 48 s). Its ONE re-run is used (failed shard only). Green on it: merge, tell Eric, archive session_01JuCWRuQrx9euAtCNocaBoE.
+- **#1680 (mine)** adbfe5150913aad801246fc17a838b67eb0024c8: that wait 60 to 150 s, tests only; proven with frames held apart (old fails, new passes). Merge on green.
+- **claude/champion-lines-steady** fe1cc6f6a read by me, good; one word asked for ("Mind the sawdust!" is British: "Watch the sawdust!"), then a new sha: open its PR with notes/pr-body-champion-lines-steady.md (capped; lists in notes/lists-champion-lines-steady.md); layout watch must see it.
+- Layout watch on main 99c0b8f5: 28, 63, 65, 67 fixed, 66 in the 50 v 50; left: 64, 66 in a raid.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
