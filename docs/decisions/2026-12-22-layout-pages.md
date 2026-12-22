@@ -7,7 +7,7 @@ Eric: "why make boxes bigger instead of just making text smaller?" The director'
 - **The 1 v 1 queue's pawns shrink on short screens** and the puzzle board takes the room; its row of buttons stays in view.
 - **The upright tablet's boss result scrolls**, so its board is 320 px (was 260) and its line is whole: the 1 v 1 page's rule (Dec 13).
 - **A raid's end page is a little smaller on a computer** than a solo battle's, with a tighter list, so Home is whole at every size.
-- **An online raid's buttons sit above its chat**, as on the other end pages. No text size would have fitted them under it.
+- **An online raid's buttons sit above its chat**, as on the other end pages. No text size fits them under it.
 - **Squads' end page has the gear only where there is no side menu**, as a boss battle's does.
 - **Not fixed:** the tower's climb stops if the window crosses 1024 px as you walk to the elevator. The town page is built again there
   (`TownPage.tsx` puts it in another frame), which drops the walk. Keeping one frame at every width is a bigger change.
