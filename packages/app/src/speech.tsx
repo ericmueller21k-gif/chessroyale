@@ -406,7 +406,7 @@ function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box 
   return box;
 }
 
-/** The size of `line` in a box `e` that keeps one place: a copy of it, laid out unseen, in the smaller font where its own would lie over a board. */
+/** The size of `line` in a box `e` that keeps one place: a copy of it, laid out unseen, in the plain font where the pixel one would lie over a board. */
 function sizeOfLine(e: HTMLElement, line: string): { w: number; h: number } {
   const c = e.cloneNode(false) as HTMLElement;
   c.classList.remove("fit1");
@@ -637,7 +637,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
     const clip = e.closest(".screen")?.getBoundingClientRect();
     const maxX = clip && clip.width > 0 ? Math.min(innerWidth, Math.floor(clip.right)) : innerWidth;
     const out = r.top < 0 || r.left < minX || r.right > maxX;
-    // (A box that keeps one place, over a board there: the smaller font.)
+    // (A box that keeps one place, over a board there: the plain font, two-boards.css.)
     if (!out && !(!speaker && longest && !sub && fit.step < fits && overHard(e))) return;
     if (fit.step < fits) setFit({ step: fit.step + 1, dx: 0, dy: 0 });
     else setFit({ step: fit.step, dx: r.left < minX ? minX - r.left : r.right > maxX ? maxX - r.right : 0, dy: r.top < 0 ? -r.top : 0 });

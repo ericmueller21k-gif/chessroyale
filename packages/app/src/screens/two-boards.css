@@ -367,9 +367,9 @@
   left: auto;
   max-width: var(--tb-say);
 }
-/* (His longest tips, where they'd reach a board: SpeechBox.) */
+/* (His longest tips, where they'd reach a board (SpeechBox): the subtitles' plain font, narrower than the pixel one, which is never under 8 px.) */
 .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble.fit1 {
-  font-size: 7px;
+  font: 600 calc(11px * var(--across, 1)) / 1.25 system-ui, sans-serif;
 }
 .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble::after {
   top: 10px;
@@ -397,5 +397,7 @@
     top: 10px;
     right: calc(100% + 138px * var(--king-k, 1) + 14px);
     bottom: auto;
+    /* (8 px as drawn on a sideways tablet too, whose page is drawn smaller: tablet-across.ts.) */
+    font-size: max(9px, calc(8px * var(--across, 1)));
   }
 }

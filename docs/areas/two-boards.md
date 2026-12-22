@@ -60,7 +60,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 - **Speech bubbles.** A minion's keeps one place and covers no words: over its head inside its column on a computer (`--tb-head`), beside its
   head over its board on a phone; the God King's (`--tb-say`) stays left of your pawn, or over his head on a phone
   with room under the boards (`over`), so no champion's reach moves it over a button, a board or your pawn;
-  a tip too long for it is drawn smaller (`speech.tsx`). A computer draws each board's line in front of the God King's raised sword.
+  a tip too tall for it there is in the subtitles' plain font, 11 px (`speech.tsx`; the pixel font is never under 8 px). A computer draws each board's line in front of the God King's raised sword.
 - **Words** players read: `two-boards-lines.ts`.
 - **Not on the server.** No game is recorded, so no XP or coins: the result page says so (the caller decides what a win gives).
 - **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match.

@@ -8,7 +8,7 @@ import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json"
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
 import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
-import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
+import { TEACHING_LINES } from "../packages/app/src/power-tips.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
 import { TWO_BOARD_LINES as L } from "../packages/app/src/two-boards-lines.ts";
 
@@ -235,8 +235,8 @@ async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
 }
 const longest = (lines: object) => (Object.values(lines) as string[][]).flat().reduce((a, b) => (b.length > a.length ? b : a));
 const LONGEST = [longest(LITTLE_SNOWMAN_LINES), longest(LITTLE_REINDEER_LINES)];
-/** The God King's longest tip and longest line, and each champion's with lines of his own. */
-const KING_LONGEST = [LONGEST_LINE, ...[KING_LINES, ...Object.values(CHAMPION_VOICES).flatMap((v) => (v.lines ? [v.lines] : []))].map(longest)];
+/** The God King's four longest tips and his longest line, and each champion's with lines of his own. */
+const KING_LONGEST = [...[...TEACHING_LINES].sort((a, b) => b.length - a.length).slice(0, 4), ...[KING_LINES, ...Object.values(CHAMPION_VOICES).flatMap((v) => (v.lines ? [v.lines] : []))].map(longest)];
 /** On the page: what the God King's bubble covers or passes: a button, a word, a board, your pawn, a move list, the window. */
 const kingBubbleOver = () => {
   const r = document.querySelector(".gk-bubble")!.getBoundingClientRect();
@@ -363,6 +363,12 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
             await page.evaluate((l) => (window as any).sayKing(l), line);
             await expect(page.locator(".gk-bubble")).toHaveAttribute("aria-label", plainLine(line));
             expect(await page.evaluate(kingBubbleOver), `${s.name}: under "${line}"`).toEqual([]);
+            // (Readable: the pixel font at least 8 px as drawn, the plain one at least 11.)
+            const font = await page.evaluate(() => {
+              const f = getComputedStyle(document.querySelector(".gk-bubble .speech-line")!);
+              return { pixel: f.fontFamily.includes("Press Start"), px: parseFloat(f.fontSize) * (document.documentElement.classList.contains("tablet-across") ? Math.max(screen.width, screen.height) / innerWidth : 1) };
+            });
+            expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
           }
           // (On a computer his raised sword passes behind the board's line and its arrows.)
           if (minion === "cocoa" && !mobile)
