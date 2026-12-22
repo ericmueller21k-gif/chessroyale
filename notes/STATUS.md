@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 15:42Z by the clock
+- **Main 73014e090: 1,699/0/0, green.** So #1655 and #1653 can merge the moment Eric says yes.
+- **#1668 = layout-battle** cae86daff4c7b4a8b88fdae5a64ac1c21b5cefb8 (35 files; merges clean with every open PR; champion-words will conflict in docs/areas/god-king.md only). CI and the layout watch running; its helper answers two questions about short bubbles breaking in two rows (tablet across, 360).
+
 ## 2026-12-22 15:25Z by the clock
 - **#1667 is at e1cb46e320deed72a122438dcb3845428ed41a92**: the "didn't load" notice (e301606f8 was 1,699/0/0, layout watch MERGE) + the stalled-stage fix (stranger.spec, zebra-home.spec) + main 73014e090. Diff read. **Merge on green: it's main's fix.** Then #1655 and #1653 can go, each with Eric's OK (both green, both approved; asked together ~15:12Z).
 - #1665 is live (15:03Z), Eric told; asked again whether the pair pays XP and coins.
