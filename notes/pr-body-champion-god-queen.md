@@ -1,38 +1,35 @@
-**ON HOLD, don't open: Eric turned down this figure (Dec 21); she is being redrawn. This body is rewritten once he picks a look.**
-
 # Champions, part 7: the God Queen
 
-Branch `claude/champion-god-queen`. Lane: targeted. Note: `docs/decisions/2026-12-21-champion-god-queen.md`. It includes
-`claude/gallant-hamilton-laoi45` (a champion's own effects, the chroma check) and main as of Dec 22. Only testers can pick her: Settings,
-Testing, "Champion", or `?champion=god-queen`.
+Branch `claude/champion-god-queen`, into `claude/gallant-hamilton-laoi45`. Lane: targeted. She merges last, after the Baboon.
+Note: `docs/decisions/2026-12-21-champion-god-queen.md`.
 
-**She is the God King's equal:** his colors, sword, size, frames, times and cue frames, with her own face, long hair, crown, gown and
-cape. All 14 animations, primary and secondary, and all twelve chromas on her gown, its trim and her cape.
+**The figure Eric picked (look A, Dec 22):** tall and slender in fitted armor, with long hair. Her standing pose is the mockup, pixel for
+pixel. She has every animation the God King has, inside his box, frames and times, plus her own "can't": eyes shut, a small shake of the head.
+- **Raised sword:** held upright beside her, below the clock's strip. His own reach over the clock is fixed in `claude/layout-battle`.
+- **Light on the board:** a gold crescent that opens like wings for Play move; two cuts and a cross for Strike. Gold with a white core and a
+  dark edge, so it shows on light and dark squares and beside white and black pieces.
+- **Sounds:** nine are hers (shout, "can't", bolt, hit, slash, Last Stand crash, two grunts, fall). Seven are still his (`null` in her table).
+- **Chromas:** all twelve, primary and secondary, on her skirt, sleeves and cape. The closest pair is 0.093 apart (the test's floor is 0.09).
 
-**Sounds:** her shout, "can't", two grunts and fall are new. The other 11 are his own, marked `null` in her table (two of them are mp3
-files). `playKing` and `warmChampion` in `sound.ts` play his for a `null`.
+**She and her:** texts about the champion in play read the name and pronoun from the registry. The God King's texts don't change.
 
-**She and her:** `championWords()` and `championText()` in `champion-on.ts` read the name and pronoun from the registry. They fill: "She
-strikes the boss!", "She takes the blow!", "She leaves you", "called her", "tap to summon her", the two-board picks, "Her own" in Settings,
-the tower's Extra Strike and Second Stand lines, the seal's two lines, the Hidden Boss's rule on his card and his "call your God Queen".
-A test holds seven of the God King's texts word for word. Unchanged: general texts (the Handbook, the shop, the chat pack), and
-the vote list's "King" row, which only the Crowd's retired boss final shows.
+**What a player sees change:** the shop's Champions tab now shows her with the others, and the odds list has her. The God King doesn't change.
 
-**Where she appears** (`stills/champion-god-queen`, `stills/sheet-*.png`, every key size, each cell checked by eye): battle, menu, strike
-banner, strike, Last Stand (banner, blows, fallen), raid with bots, Santa, two boards, tower floor, Hidden Boss phase 2, settings. No
-sheet: an online raid with other people, parties, and the seal's shop.
+**Stills** (`stills/champion-god-queen`): every mode at every key size (17 sheets, the shop's three included, each cell checked by eye), clips on phone and laptop, gifs.
+There's no still of an online raid with other people, parties, or the seal's shop.
 
-**What a player sees change:** nothing. The God King's drawing, times and texts are the same.
-**For Eric to judge:** her five sounds, which were measured against his but not listened to. Bosses still say "little king" to her.
-**Seen, not changed:** at 360 px wide the dock cuts "The God King has fallen" short on main too; hers is cut two letters sooner.
+**Measured:** her widest frame ends 12 px inside the window's edge at 900 × 700, solo and on a tower floor.
 
-**Changed checks (old → new):** `champions.test.ts`, sounds: every cue made and within a tenth of his length → the same for every cue
-that isn't `null`; every cue must still be listed. `boss-dock.spec.ts`, the champion test: two champions → three, and each one's "tap to
-summon him/her" label is checked. New: two tests of the texts about the champion in play.
+**Changed checks (old → new):**
+- `champions.test.ts`, sounds: every champion makes every cue → a champion listed in `KEEPS_HIS_SOUNDS` (only her) may leave a cue to him.
+- `boss-dock.spec.ts`, the champion test: two champions → three, and each one's "tap to summon him/her" label is checked.
+- New: a test of the texts that name the champion in play.
 
-**Run locally:** on the last commit, typecheck, nine unit test files (162 passed) and her strike looked at again on phone and desktop.
-Before the last merges: the boss-dock champion test on phone and desktop (6 passed), two `@perf` specs with her on (p95 17 ms), 1,448
-line-fit checks (all fit) and the sheets. CI runs every e2e spec for this diff.
+**Run locally:** typecheck; 7 unit files (128 passed); the dock's champion test and the Champions tab, phone and desktop (8 passed); `@perf`
+with her on (long battle, two boards, Champions tab: p95 16.8 ms); line-fit (1,448 checks, all fit).
+
+**For Eric to judge:** her sounds were measured, not listened to. Bosses still call her "King" ("Sorry, King.").
+**Seen, not changed:** at 900 × 700 in a raid, the crowd panel covers part of the champion's speech bubble.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 https://claude.ai/code/session_01JuCWRsdHFRZfKyetDUvTe7
