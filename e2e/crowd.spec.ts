@@ -260,6 +260,16 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
       };
       return { spectate: r(".crowd-cut .co-spectate"), leave: r(".crowd-cut .co-leave"), still: r(".crowd-cut .co-still") };
     });
+  // (The headline counts who's really left, both sides, ties at the line included: Dec 21.)
+  await expect(page.locator(".crowd-cut .cut-head")).toContainText(
+    await page.evaluate(() => {
+      const ph = (window as any).match.phase;
+      const cut = new Set(ph.knockedOut.map((p: any) => p.id));
+      const left = ph.standings.filter((p: any) => !p.out && !cut.has(p.id));
+      const black = left.filter((p: any) => p.team === "b").length;
+      return `${left.length - black} v ${black} next`;
+    }),
+  );
   const first = await foot();
   // Side by side, Spectate on the left, both whole on the screen.
   expectSameBoxes(first.spectate.y, first.leave.y);

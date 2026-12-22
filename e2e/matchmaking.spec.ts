@@ -258,6 +258,34 @@ test("opening the app from scratch during a live match puts you back in it; leav
   await expect.poll(() => phase(again), { timeout: 20_000 }).toMatch(/^(vote|play|watching|scoring|reveal|opening)$/);
   expect(path(again)).toBe(`/lobby/${live}`);
 
+  // The connection lost and back: "Reconnecting…" shows in a line that's already there, then the match goes on (Dec 21: nothing said so).
+  await ctx.setOffline(true);
+  await expect(again.getByText("Reconnecting…").first()).toBeVisible({ timeout: 10_000 });
+  await ctx.setOffline(false);
+  await expect(again.getByText("Reconnecting…")).toHaveCount(0, { timeout: 10_000 });
+
+  // Your move, then the app closed and opened again twice: the move is still in, and after it's judged it's still among your moves for
+  // the breakdown (Dec 21: a reload forgot the pick, and every move judged before it).
+  await expect.poll(() => phase(again), { timeout: 90_000, intervals: [100] }).toBe("play");
+  const mv = await again.evaluate(() => {
+    const m = (window as any).match;
+    return new Promise<string>((ok) => {
+      // (Once the clock is on; a pawn, as the vote may have shuffled the back rows.)
+      const uci = m.phase.board.fen.split(" ")[1] === "w" ? "e2e4" : "e7e5";
+      const go = () => {
+        if (m.myPick) return ok(m.myPick);
+        m.submit(uci);
+        setTimeout(go, 100);
+      };
+      go();
+    });
+  });
+  const mine = (p: Page) => p.evaluate(() => (window as any).match?.moves.map((m: any) => m.move) ?? []).catch(() => []);
+  await again.reload();
+  await expect.poll(() => mine(again), { timeout: 60_000 }).toEqual([mv]);
+  await again.reload();
+  await expect.poll(() => mine(again), { timeout: 20_000 }).toContain(mv);
+
   // Leaving on purpose: out of a queue (Exit, not kept in it: Nov 10), then the app opened again: home. (Another device, seated nowhere else.)
   const ctx2 = await browser.newContext(test.info().project.name === "phone" ? ({ ...devices["iPhone 13"], browserName: undefined } as any) : {});
   const third = await ctx2.newPage();
@@ -310,4 +338,8 @@ test("a public 50 v 50 records its rank (mode ranks PR 3; a test server records 
   // The results screen's answer, beside its XP: the match counted, no rank points in placements, "Placement 1/3".
   const answer = (await (await ann.request.get(`/api/xp?game=${lobby}`)).json()) as { rank?: unknown };
   expect(answer.rank).toMatchObject({ mode: "50v50", counted: true, rp: null, rank: { label: `Placement 1/${MODE_RANKS.crowd.placements}` } });
+  // Play again: into the 50 v 50's queue again, for another match (Dec 21: it went home).
+  await ann.getByRole("button", { name: "Play again" }).click();
+  await expect(ann.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50", { timeout: 20_000 });
+  await expect.poll(async () => ((await code(ann)) ?? lobby) !== lobby, { timeout: 20_000 }).toBe(true);
 });

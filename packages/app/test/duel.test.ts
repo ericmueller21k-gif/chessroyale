@@ -520,6 +520,88 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     await vi.advanceTimersByTimeAsync(pingEveryMs * 3);
     expect(pings(made[1]!)).toBe(before + 1);
   });
+
+  it("the shared link (Dec 21, link.ts): every match's drop is known at once, the waits differ, and back online it tries at once, not at the end of a wait", async () => {
+    type Sock = { readyState: number; sent: string[]; onopen: (() => void) | null; onmessage: ((e: { data: string }) => void) | null; onclose: ((e: { code: number }) => void) | null };
+    const made: Sock[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static CONNECTING = 0;
+        static OPEN = 1;
+        readyState = 0;
+        sent: string[] = [];
+        constructor() {
+          made.push(this as never);
+        }
+        send(m: string) {
+          this.sent.push(m);
+        }
+        close() {}
+      },
+    );
+    const on: Record<string, () => void> = {};
+    vi.stubGlobal("addEventListener", (t: string, f: () => void) => void (on[t] = f));
+    vi.stubGlobal("removeEventListener", (t: string) => void delete on[t]);
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ open: true }))));
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const { NetMatch } = await import("../src/net.ts");
+    const { SquadsClient } = await import("../src/squads.ts");
+    for (const [name, m, welcome] of [
+      ["50 v 50", new NetMatch("ABCDE", "Ann", async () => []), { t: "welcome", playerId: "p1", token: "t", code: "ABCDE" }],
+      ["Squads", new SquadsClient("ABCDE"), { t: "welcome", v: 7, playerId: "p1", token: "t", code: "ABCDE", test: false }],
+    ] as const) {
+      made.length = 0;
+      const open = (ws: Sock) => {
+        ws.readyState = 1;
+        ws.onopen!();
+        ws.onmessage!({ data: JSON.stringify({ ...welcome, now: Date.now() }) });
+      };
+      m.connect();
+      expect(m.reconnecting, name).toBe(false);
+      open(made[0]!);
+      // The browser says it's offline: said at once, and the socket put down.
+      on.offline!();
+      expect(m.reconnecting, name).toBe(true);
+      // The tries go on, each refused before it opens.
+      for (let i = 0; i < 4; i++) {
+        await vi.advanceTimersByTimeAsync(DUEL_LINK.reconnectMaxMs);
+        made.at(-1)!.onclose!({ code: 1006 });
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      // Back online: a new socket now, before any time passes.
+      const n = made.length;
+      on.online!();
+      expect(made.length, name).toBe(n + 1);
+      open(made.at(-1)!);
+      expect(m.reconnecting, name).toBe(false);
+      // Silent (nothing answers its ping): dropped, as the 1 v 1's.
+      await vi.advanceTimersByTimeAsync(DUEL_LINK.pingEveryMs * 2 + DUEL_LINK.deadAfterMs);
+      expect(made[n]!.sent, name).toContain(DUEL_PING);
+      expect(m.reconnecting, name).toBe(true);
+      m.dispose();
+      expect(m.reconnecting, name).toBe(false);
+    }
+    // (Two drops in the same moment don't try again in the same moment.)
+    const waits = new Set<number>();
+    const timer = vi.spyOn(globalThis, "setTimeout");
+    for (let i = 0; i < 8; i++) {
+      const m = new NetMatch("ABCDE", "Ann", async () => []);
+      m.connect();
+      made.at(-1)!.readyState = 1;
+      made.at(-1)!.onopen!();
+      timer.mockClear();
+      made.at(-1)!.onclose!({ code: 1006 });
+      waits.add(timer.mock.calls.at(-1)![1] as number);
+      m.dispose();
+    }
+    expect(waits.size).toBeGreaterThan(4);
+    for (const w of waits) expect(w).toBeLessThanOrEqual(500);
+  });
 });
 
 describe("the 1 v 1 screens' words and clocks", () => {

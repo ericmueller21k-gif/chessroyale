@@ -1,0 +1,209 @@
+import { DUEL_LINK, MATCH_LINK } from "@chessroyale/core";
+import { DUEL_PING, DUEL_PONG } from "@chessroyale/chess/duel";
+import { crumb } from "./problems.ts";
+
+/** What a match gives its link: where its server is, and what to do as it opens, hears and closes. */
+export interface LinkHost {
+  /** Its name in a problem report's trail. */
+  label: string;
+  url(): string;
+  /** The socket opened: say hello. */
+  opened(): void;
+  message(data: string): void;
+  /** The socket closed: true if the server said the match is over for you (no more tries). */
+  over?(e: CloseEvent): boolean;
+  /** Refused before it opened, which says nothing about why: ask. True if the match has gone (no more tries). */
+  refused(): Promise<boolean>;
+  /** The link dropped: the screen says "Reconnecting…". */
+  changed(): void;
+  /** The page was hidden or shown (heard before the link acts on it). */
+  visibility?(): void;
+  /** The longest wait before a try, after `tries` in a row (a 1 v 1: always DUEL_LINK's, your clock running). */
+  maxWaitMs?(tries: number): number;
+}
+
+/**
+ * A match's socket to its server, for the 50 v 50, Squads and the 1 v 1 alike (Dec 21; the 1 v 1's own before, Dec 17 and 18): a drop is
+ * known at once (`down`), it's tried again with growing waits, each a little different so a restarted server isn't met by everyone in the
+ * same moment, and at once when the browser says it's back online or the page is shown. While linked and shown it pings, so a socket that
+ * stays open with nothing getting through is dropped too (DUEL_LINK).
+ */
+export class MatchLink {
+  ws: WebSocket | null = null;
+  /** No more tries: the match is over for you, or you've left it. */
+  closed = false;
+  /** The socket is open and the server has welcomed it. */
+  private linked = false;
+  /** It has been, once: a drop is a reconnect, never the first join. */
+  private wasLinked = false;
+  private tries = 0;
+  /** The next try, while one waits (null once it has run, so coming back to the page never opens a second socket). */
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the oldest ping nothing has answered went (null: none waiting; anything heard on the socket answers it). */
+  private pingAt: number | null = null;
+  private beat: ReturnType<typeof setInterval> | null = null;
+  private startedAt = 0;
+
+  constructor(private readonly host: LinkHost) {}
+
+  /** Dropped, and being made again. */
+  get down(): boolean {
+    return this.wasLinked && !this.linked && !this.closed;
+  }
+
+  connect() {
+    if (this.closed) return;
+    const ws = new WebSocket(this.host.url());
+    this.ws = ws;
+    this.startedAt = Date.now();
+    let opened = false;
+    ws.onopen = () => {
+      opened = true;
+      this.tries = 0;
+      this.host.opened();
+    };
+    ws.onmessage = (e) => {
+      this.pingAt = null;
+      if (e.data !== DUEL_PONG) this.host.message(e.data as string);
+    };
+    ws.onclose = (e) => {
+      if (this.closed || this.host.over?.(e)) return;
+      if (opened) return this.lost();
+      void this.host.refused().then((gone) => {
+        // (Another try may have begun meanwhile: back online.)
+        if (!gone && this.ws === ws) this.lost();
+      });
+    };
+    if (this.beat) return;
+    this.beat = setInterval(this.heartbeat, DUEL_LINK.pingEveryMs);
+    document.addEventListener("visibilitychange", this.onVisibility);
+    globalThis.addEventListener?.("online", this.onOnline);
+    globalThis.addEventListener?.("offline", this.onOffline);
+  }
+
+  /** The server's welcome: linked from here. */
+  welcomed() {
+    this.linked = this.wasLinked = true;
+  }
+
+  send(msg: object) {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  /** A ping now if none waits: with something that matters just sent, a link that died is found the sooner. */
+  ping() {
+    if (this.pingAt === null) this.heartbeat();
+  }
+
+  /** The socket is gone (closed, or silent): "Reconnecting…" at once, and a try again. */
+  private lost() {
+    if (this.closed) return;
+    this.pingAt = null;
+    const wait = Math.min(this.host.maxWaitMs?.(this.tries) ?? (this.tries < MATCH_LINK.quickTries ? DUEL_LINK.reconnectMaxMs : MATCH_LINK.slowMs), 500 * 2 ** this.tries++);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => this.again(), wait * (0.5 + Math.random() / 2));
+    if (this.linked) {
+      this.linked = false;
+      this.host.changed();
+    }
+  }
+
+  /** The next try, now. */
+  private again() {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.connect();
+  }
+
+  /** The socket put down, its handlers first (its late close is never read). */
+  private drop() {
+    const ws = this.ws;
+    this.ws = null;
+    if (!ws) return;
+    ws.onopen = ws.onmessage = ws.onclose = null;
+    try {
+      ws.close();
+    } catch {
+      // Already closed.
+    }
+  }
+
+  /**
+   * While linked and on screen: a ping when none waits; one with nothing heard back for `deadAfterMs` drops the socket and reconnects, as
+   * does a try that has hung as long. Hidden, it waits: timers are slowed then, and coming back pings afresh.
+   */
+  private heartbeat = () => {
+    const ws = this.ws;
+    if (this.closed || !ws || document.visibilityState !== "visible") return;
+    const now = Date.now();
+    if (ws.readyState === WebSocket.CONNECTING) {
+      if (now - this.startedAt <= DUEL_LINK.deadAfterMs) return;
+    } else {
+      if (!this.linked || ws.readyState !== WebSocket.OPEN) return;
+      if (this.pingAt === null) {
+        this.pingAt = now;
+        try {
+          ws.send(DUEL_PING);
+        } catch {
+          // Closing already: its close reconnects.
+        }
+        return;
+      }
+      if (now - this.pingAt < DUEL_LINK.deadAfterMs) return;
+    }
+    crumb(`${this.host.label} socket silent: reconnecting`);
+    this.drop();
+    this.lost();
+  };
+
+  private onVisibility = () => {
+    this.host.visibility?.();
+    if (document.visibilityState !== "visible" || this.closed) return;
+    // (Back on the page with the match linked: a ping at once, which gets deadAfterMs from now. A phone's socket is often dead after it slept.)
+    if (this.linked) {
+      this.pingAt = null;
+      return this.heartbeat();
+    }
+    if (this.retryTimer) this.again();
+  };
+
+  /** The browser is back online: a try now, whatever the wait; still linked, a ping says whether it lived. */
+  private onOnline = () => {
+    if (this.closed) return;
+    this.tries = 0;
+    if (this.linked) {
+      this.pingAt = null;
+      return this.heartbeat();
+    }
+    this.drop();
+    this.again();
+  };
+
+  /** The browser says it's offline: nothing gets through, so it's dropped now rather than when the browser or the pings notice. */
+  private onOffline = () => {
+    if (this.closed || !this.linked) return;
+    this.drop();
+    this.lost();
+  };
+
+  /** No more tries. The socket stays open for the server's last word. */
+  end() {
+    this.closed = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    if (this.beat) clearInterval(this.beat);
+    this.beat = null;
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    globalThis.removeEventListener?.("online", this.onOnline);
+    globalThis.removeEventListener?.("offline", this.onOffline);
+  }
+
+  dispose() {
+    this.end();
+    try {
+      this.ws?.close();
+    } catch {
+      // Already closed.
+    }
+  }
+}

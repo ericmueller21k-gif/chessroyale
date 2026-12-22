@@ -185,7 +185,7 @@ test("the scoreboard never moves: its top edge, height and the middle box hold t
 });
 
 test("the match screen's rows never move (Nov 8, Eric: nothing on the match screen moves): the power-up row, the status slot and the table keep one place through picking, move in and the other team's vote, at 390×844, 360×740 and a computer", async ({ page }) => {
-  // One game, three sizes: each size plays a turn through picking ("Your pick for …": the status slot's gray "Waiting…"), move in
+  // One game, three sizes: each size plays a turn through picking ("Your pick for …": the status slot's "Your move."), move in
   // ("Move in. Waiting for other players") and the other team's vote ("… is voting"), and the row tops, the status slot's
   // top and height, and the table's top must be the same (within 1 px) in all three phases.
   test.setTimeout(10 * 60_000);
@@ -201,7 +201,7 @@ test("the match screen's rows never move (Nov 8, Eric: nothing on the match scre
         const r = el.getBoundingClientRect();
         return { top: r.top, h: r.height };
       };
-      // (Your own pick shows the status box's gray "Waiting…" since Nov 26: still picking.)
+      // (Your own pick shows the status box's idle line, "Your move." since Dec 21: still picking.)
       const banner = document.querySelector(".screen.game .play-slot .waiting-banner:not(.slot-idle)");
       const text = banner?.textContent ?? "";
       const kind = (m?.phase.kind ?? "none") as string;
@@ -253,6 +253,21 @@ test("the match screen's rows never move (Nov 8, Eric: nothing on the match scre
       if (s.state === "picking" && s.fen !== submitted) {
         // (The engine's best move, or any legal one: the turn has to end for the next phase to show.)
         submitted = s.fen;
+        // (With your misses used up, the same line warns that the next one removes you, whole on its one line: Dec 21.)
+        const warn = await page.evaluate(async () => {
+          const m = (window as any).match;
+          const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          m.moves.push({ ...(m.moves[0] ?? {}), missNo: 3 });
+          m.emit();
+          await frames();
+          const el = document.querySelector(".play-slot .waiting-banner");
+          const got = { text: el?.textContent, spill: el ? el.scrollWidth - el.clientWidth : -1 };
+          m.moves.pop();
+          m.emit();
+          await frames();
+          return { ...got, after: document.querySelector(".play-slot .waiting-banner")?.textContent };
+        });
+        expect(warn, name).toEqual({ text: "Your move. Miss this one and you're out.", spill: 0, after: "Your move." });
         const best = await engineTop(page, "judged", 12_000).catch(() => null);
         await submitMove(page, best?.top[0]?.move, best?.fen);
       }
@@ -348,8 +363,15 @@ test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Pl
   await expect(page.getByRole("heading", { name: "Play on or start over?" })).toBeVisible({ timeout: 180_000 });
   // The pre-game vote's empty board over the game's (Eric: "a fake board overlay on top of the real board"); a pawn for each player
   // still in and nobody else (ties at a line go through: with a cut every move, the first cuts few). Its stage as the top bar names it.
+  // (Who's really in it, both sides counted: Dec 21.)
+  const sides = () =>
+    page.evaluate(() => {
+      const xs = (window as any).match.runner.alive() as { colour?: string }[];
+      const black = xs.filter((p) => p.colour === "b").length;
+      return `${xs.length - black} v ${black}`;
+    });
   const alive = await page.evaluate(() => (window as any).match.runner.alive().length);
-  await expect(page.locator(".vote-step")).toHaveText("34 v 34");
+  await expect(page.locator(".vote-step")).toHaveText(await sides());
   await expect(page.locator(".vote-board-row .hb-board piece")).toHaveCount(0);
   await expect(page.locator(".vote-pawn")).toHaveCount(alive);
   await expect(page.locator(".vote-hint")).toHaveText("Your score stays the same whatever wins.");
@@ -359,6 +381,8 @@ test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Pl
   await expect(cards.nth(2)).toContainText(/Start over from the beginning, about \d+ min longer/);
   const before = await page.evaluate(() => (window as any).match.runner.boards.get(0).generation);
   await cards.nth(2).click();
+  // (It closes on your vote, the only one there is, its time still running: Dec 21.)
+  expect(await page.evaluate(() => { const v = (window as any).match.phase.vote; return v.result !== null && Date.now() < v.until; })).toBe(true);
   // Counted (only your vote counts; the bots don't vote): a new game on a new board, its stage counted from its own start.
   await expect(page.locator(".vote-banner strong")).toHaveText("Restart", { timeout: 20_000 });
   const after = await page.evaluate(() => ({ gen: (window as any).match.runner.boards.get(0).generation, from: (window as any).match.settings.crowdStageFrom }));
@@ -368,7 +392,7 @@ test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Pl
   await expect(page.locator(".vote-screen")).toHaveCount(0, { timeout: 20_000 });
 
   await expect(page.getByRole("heading", { name: "How much time from here?" })).toBeVisible({ timeout: 120_000 });
-  await expect(page.locator(".vote-step")).toHaveText("4 v 4");
+  await expect(page.locator(".vote-step")).toHaveText(await sides());
   const time = page.getByRole("radiogroup", { name: "How much time from here?" }).getByRole("radio");
   await expect(time.locator("strong")).toHaveText(["Same time", "Double time", "Extra time"]);
   await time.nth(2).click();

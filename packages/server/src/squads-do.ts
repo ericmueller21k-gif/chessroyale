@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { answerPings } from "./heartbeat.ts";
 import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, emptyStats, gameEtchings, withResult, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
@@ -156,6 +157,7 @@ export class SquadsLobby extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    answerPings(ctx);
     void ctx.blockConcurrencyWhile(async () => {
       this.record = (await ctx.storage.get<SquadsRecord>("lobby")) ?? null;
       if (!this.record) return;

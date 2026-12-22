@@ -10,6 +10,7 @@ import { account } from "../account.ts";
 import { play } from "../sound.ts";
 import { openProfile } from "../profile-nav.ts";
 import { pawnLook } from "../looks.ts";
+import { RECONNECTING } from "../game.ts";
 import { LobbyChat } from "../components/LobbyChat.tsx";
 import type { MatchChat } from "../chat.ts";
 import { clockShown } from "../clock-text.ts";
@@ -26,6 +27,8 @@ export interface QueueView {
   readonly looks: ReadonlyMap<string, ItemLook>;
   /** Default: when bots fill the empty seats (Bots off, a raid: when it may begin with enough people). */
   readonly fillAt: number | null;
+  /** The connection dropped and is being made again (GameView). */
+  readonly reconnecting?: boolean;
   /** The seats were filled then; the match begins a moment later. */
   readonly filledAt: number | null;
   readonly queueType: MatchmakingType;
@@ -367,7 +370,7 @@ export function QueueScreen({
           </span>{" "}
           <span class="fd-count-of">/ {idle || party?.asking ? CROWD_PARTY_MAX : size}</span>
         </div>
-        <div class="fd-queue-line">{line}</div>
+        <div class={`fd-queue-line${match.reconnecting ? " link-down" : ""}`}>{match.reconnecting ? RECONNECTING : line}</div>
         {unranked && <div class="fd-queue-rank">{unranked}</div>}
         {/* Bots off: one tap to Default, right under the wait (in view on any phone). */}
         {type === "botsoff" && !filled && onLetBotsFill && (

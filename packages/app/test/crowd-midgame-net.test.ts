@@ -59,3 +59,52 @@ describe("the 50 v 50's votes during the game online (the review of #1186)", () 
     expect(m.extraWait).toBeNull();
   });
 });
+
+describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-back.md)", () => {
+  const now = Date.now();
+  const standings = [standing("me", "Ann", "w"), standing("p2", "Bo", "w")];
+  const round = (key: string, more: object = {}) => ({ t: "round", key, stage: 1, round: 0, startsAt: now - 5000, deadline: now + 15_000, board, standings, cutoff: null, alive: true, botsDoneIn: {}, slots: [], moveClock: 15, increment: 0, ...more });
+  const wire = (m: NetMatch) => {
+    const sent: { t: string }[] = [];
+    (m as unknown as { send(x: { t: string }): void }).send = (x) => void sent.push(x);
+    return sent;
+  };
+
+  it("after a reload your pick is in: the board waits with it, and who has moved is marked", () => {
+    const { m, tell } = app([]);
+    const sent = wire(m);
+    tell(round("k1", { back: { moved: ["me", "p2"], pick: "e2e4" } }));
+    expect(m.phase).toMatchObject({ kind: "scoring", move: "e2e4" });
+    expect(m.myPick).toBe("e2e4");
+    expect([...m.done].sort()).toEqual(["me", "p2"]);
+    expect(sent.filter((x) => x.t === "pick")).toEqual([]);
+    // Not picked yet: your turn, as before.
+    tell(round("k2", { back: { moved: ["p2"] } }));
+    expect(m.phase.kind).toBe("play");
+  });
+
+  it("a pick made as the connection dropped goes again, once the server's round doesn't have it", () => {
+    const { m, tell } = app([]);
+    const sent = wire(m);
+    tell(round("k1"));
+    m.submit("e2e4");
+    sent.length = 0;
+    tell(round("k1", { back: { moved: [] } }));
+    expect(sent.filter((x) => x.t === "pick")).toEqual([{ t: "pick", key: "k1", move: "e2e4" }]);
+    expect(m.phase).toMatchObject({ kind: "scoring", move: "e2e4" });
+  });
+
+  it("your earlier moves are back for the breakdown, and a reveal sent again isn't counted twice", () => {
+    const { m, tell } = app([]);
+    const before = { stage: 0, round: 0, fen: START_FEN, move: "e2e4", san: "e4", loss: 0, roundScore: 5 };
+    tell({ t: "myMoves", moves: [before], upTo: "k1" });
+    expect(m.moves).toEqual([before]);
+    tell(round("k1"));
+    const reveal = (key: string) => ({ t: "reveal", key, stage: 0, roundsPlayed: 1, board, fenBefore: START_FEN, bestMove: "e2e4", playedMove: "e2e4", picks: [{ playerId: "me", move: "e2e4", loss: 0, roundScore: 5 }], expectedAfter: {}, bestExpected: 0.5, standings, cutoff: null, until: now, slots: [] });
+    tell(reveal("k1"));
+    expect(m.moves).toHaveLength(1);
+    tell(round("k2"));
+    tell(reveal("k2"));
+    expect(m.moves).toHaveLength(2);
+  });
+});

@@ -13,7 +13,7 @@ import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
 import { kingTurn, turnCues } from "../godKing.ts";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
-import { bossFramed, isCrowdFifty } from "../game.ts";
+import { bossFramed, isCrowdFifty, yourMoveLine } from "../game.ts";
 import type { BoardView, GameView, StallState, StrikeState } from "../game.ts";
 import { LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
@@ -22,7 +22,7 @@ import { PowerUps } from "../components/PowerUpButton.tsx";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
-import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
+import { LiveGhosts, OneVOneBanner, LinkDown, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
 import { coachLine } from "../crowd-coach.ts";
 import { DarkCost, ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { goldClink, zebraGold } from "../components/Zebra.tsx";
@@ -481,7 +481,10 @@ export function PlayScreen({
         <SlotSkeleton match={match} />
         {/* (A 50 v 50's status slot: one fixed height in every phase, empty while picking, so nothing below moves: styles.css.) */}
         <div class={fifty ? "play-slot" : undefined}>
-        {waiting ? (
+        {/* (The connection dropped: said in the status box, and your picked move stays on the board. A power-up's lines stay: you may need them.) */}
+        {match.reconnecting && (waiting || (fifty && !hint)) ? (
+          <LinkDown />
+        ) : waiting ? (
           <div class="waiting-banner" role="status">
             <span class="waiting-dots" aria-hidden="true">
               <i />
@@ -506,7 +509,7 @@ export function PlayScreen({
               </ol>
             )}
             {hint && hint.length === 0 && <p class="muted small hints-wait">Asking the engine…</p>}
-            {/* (A 50 v 50's status box always shows, Eric, Nov 26: on your own pick, a quiet gray "Waiting…" in its place; on your Extra
+            {/* (A 50 v 50's status box always shows, Eric, Nov 26: on your own pick, "Your move." in its place; on your Extra
                 time, what's happening.) */}
             {fifty && !hint && onExtra && (
               <div class="waiting-banner extra-time" role="status">
@@ -514,7 +517,7 @@ export function PlayScreen({
               </div>
             )}
             {/* (A player's first 50 v 50s: a coach's line in its place, crowd-coach.ts, Dec 3.) */}
-            {fifty && !hint && !onExtra && <SlotIdle coach={coachLine(match, board.fen)} />}
+            {fifty && !hint && !onExtra && <SlotIdle coach={coachLine(match, board.fen)} yours={yourMoveLine(match.moves, match.settings.crowdMisses?.allowed)} />}
           </>
         )}
         </div>

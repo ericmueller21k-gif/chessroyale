@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
 import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
@@ -92,6 +93,8 @@ export class Lobby extends DurableObject<Env> {
   private fairStored = 0;
   /** Scoresheets: the record's `etch` (each person's counted picks) as last stored, by its count (`etchV`); stored as `fair` is. */
   private etchStored = 0;
+  /** Everyone's own judged moves (the record's `moves`) as last stored, by its count (`movesV`); stored as `fair` is. */
+  private movesStored = 0;
   /** Chat moderation: when each account's chat standing was last read (in memory: a wake reads it again). */
   private chatChecked = new Map<string, number>();
   /** Results being written now (writeResults), and when to try again after a failed write (0: no failure). */
@@ -107,6 +110,7 @@ export class Lobby extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    answerPings(ctx);
     ctx.blockConcurrencyWhile(async () => {
       this.record = (await ctx.storage.get<LobbyRecord>("lobby")) ?? null;
       for (const [key, icon] of await ctx.storage.list<string>({ prefix: "icon:" })) this.icons.set(key.slice(5), icon);
@@ -125,6 +129,11 @@ export class Lobby extends DurableObject<Env> {
       if (this.record && etch) {
         this.record.etch = etch;
         this.etchStored = this.record.etchV ?? 0;
+      }
+      const moves = await ctx.storage.get<LobbyRecord["moves"]>("moves");
+      if (this.record && moves) {
+        this.record.moves = moves;
+        this.movesStored = this.record.movesV ?? 0;
       }
       // (A try of the Hidden Boss's was out as the object stopped (a deploy): its answer went with it, so the lobby wakes now and tries
       // again (bosses/recluse.ts hisTryOut, lost), rather than at the try's 20 s worst case. Dec 7.)
@@ -480,34 +489,38 @@ export class Lobby extends DurableObject<Env> {
   }
 
   /**
-   * Stores the record: everything but `last`, `fair` and `etch` under "lobby", `last` under "last" when any of it changed,
-   * `fair` under "fair" when a round added to it, and `etch` (scoresheets' counted picks) under "etch" the same.
+   * Stores the record: everything but `last`, `fair`, `etch` and `moves` under "lobby", `last` under "last" when any of it changed,
+   * `fair` under "fair" when a round added to it, and `etch` (scoresheets' counted picks) under "etch" and
+   * `moves` (everyone's own judged moves) under "moves" the same.
    */
   private async store(rec: LobbyRecord) {
-    const { last, fair, etch, ...rest } = rec;
+    const { last, fair, etch, moves, ...rest } = rec;
     const entries = Object.entries(last ?? {});
     const changed = entries.length !== this.lastStored.size || entries.some(([id, msg]) => this.lastStored.get(id) !== msg);
     const fairChanged = (rec.fairV ?? 0) !== this.fairStored;
     const etchChanged = (rec.etchV ?? 0) !== this.etchStored;
+    const movesChanged = !!moves && (rec.movesV ?? 0) !== this.movesStored;
     await this.ctx.storage.put({
       lobby: { ...rest, last: {} },
       ...(changed ? { last: last ?? {} } : {}),
       ...(fairChanged ? { fair: fair ?? {} } : {}),
       ...(etchChanged ? { etch: etch ?? {} } : {}),
+      ...(movesChanged ? { moves } : {}),
     });
     if (changed) this.lastStored = new Map(entries);
     if (fairChanged) this.fairStored = rec.fairV ?? 0;
     if (etchChanged) this.etchStored = rec.etchV ?? 0;
+    if (movesChanged) this.movesStored = rec.movesV ?? 0;
     countCall(changed ? "lobby.persistWithLast" : "lobby.persist");
   }
 
   /**
-   * The record as store() writes it under "lobby", to tell whether an event changed it: `last`, `fair` and `etch` are compared apart, and
+   * The record as store() writes it under "lobby", to tell whether an event changed it: `last`, `fair`, `etch` and `moves` are compared apart, and
    * `activeAt` (when anyone last sent anything) is left out, since every message moves it. It stays current in memory and is stored
    * with the next change; the closing alarm reads it from memory and sets itself again (lobbyClosing).
    */
   private shape(rec: LobbyRecord): string {
-    const { last: _last, fair: _fair, etch: _etch, activeAt: _activeAt, ...rest } = rec;
+    const { last: _last, fair: _fair, etch: _etch, moves: _moves, activeAt: _activeAt, ...rest } = rec;
     return JSON.stringify(rest);
   }
 
@@ -518,7 +531,7 @@ export class Lobby extends DurableObject<Env> {
   private unchanged(core: LobbyCore, before: string): boolean {
     if (this.serverQueue.length || this.phase2Queue.length || this.built.get(core) !== this.stores) return false;
     const rec = core.save();
-    if ((rec.fairV ?? 0) !== this.fairStored || (rec.etchV ?? 0) !== this.etchStored) return false;
+    if ((rec.fairV ?? 0) !== this.fairStored || (rec.etchV ?? 0) !== this.etchStored || (rec.movesV ?? 0) !== this.movesStored) return false;
     const last = Object.entries(rec.last ?? {});
     if (last.length !== this.lastStored.size || last.some(([id, m]) => this.lastStored.get(id) !== m)) return false;
     return this.shape(rec) === before;
@@ -576,6 +589,7 @@ export class Lobby extends DurableObject<Env> {
       this.lastStored.clear();
       this.fairStored = 0;
       this.etchStored = 0;
+      this.movesStored = 0;
       this.reservations = [];
       this.reported = null;
       await this.ctx.storage.deleteAlarm();
@@ -705,6 +719,7 @@ export class Lobby extends DurableObject<Env> {
     this.lastStored.clear();
     this.fairStored = 0;
     this.etchStored = 0;
+    this.movesStored = 0;
     this.reservations = [];
     if (keepMs) this.record.keepMs = keepMs;
     const core = this.core(code);
