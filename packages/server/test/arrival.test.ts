@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { codeHash, createSession, d1Sql, endSession, ensureSchema, sha256, userOfRequest, type Sql } from "../src/accounts.ts";
+import { deleteAccount } from "../src/account-data.ts";
+import { codeHash, createSession, d1Sql, endSession, ensureSchema, getUser, sha256, userOfRequest, type Sql } from "../src/accounts.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { forgetBanChecks } from "../src/ban-cache.ts";
-import { banGate } from "../src/ban-gate.ts";
+import { banAnswer, banGate } from "../src/ban-gate.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetToken } from "../src/presence.ts";
 import { forgetKept } from "../src/events-api.ts";
 import { ADMIN, NOW, everything, holdClock, put, signedIn } from "./arrival-fixture.ts";
 import { readTogether } from "../src/reads.ts";
+import { residentSession } from "../src/residents.ts";
 import { memoryDb } from "./memory-db.ts";
 
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => ({ fetch: async () => new Response("{}") }) }));
@@ -305,6 +307,33 @@ describe("the session read once a request (Dec 22)", () => {
     // (Any session ended here, even before the request's first ask.)
     await endSession(db.sql, stranger);
     expect(await ask(late), "a session ended since").toBeNull();
+  });
+  it("a session that ends while the gate's read is on its way back, whatever ends it: the row isn't used", async () => {
+    const ends = {
+      "signed out": (sql: Sql, token: string) => endSession(sql, token),
+      "the ban's answer": (sql: Sql, token: string) => banAnswer(sql, token, "a"),
+      "account deleted": async (sql: Sql) => deleteAccount(sql, (await getUser(sql, "a"))!, NOW),
+      "a resident signed in again": (sql: Sql) => residentSession(sql, new Request("https://hunchess.com/"), "a", NOW),
+    };
+    for (const [how, end] of Object.entries(ends)) {
+      const { db } = await world();
+      const cookie = await signedIn(db, "a", "Ann", "a@example.com");
+      const token = cookie.split("=")[1]!;
+      newInstance("a", cookie);
+      const request = new Request("https://hunchess.com/", { headers: { cookie } });
+      let raced = 0;
+      const slow: Sql = {
+        ...db.sql,
+        first: async <T>(q: string, ...p: unknown[]) => {
+          const row = await db.sql.first<T>(q, ...(p as never[]));
+          if (/FROM sessions .*fairplay_cases/.test(q)) (raced++, await end(db.sql, token));
+          return row;
+        },
+      };
+      expect(await banGate(slow, db.d1, request, NOW), how).toBeNull();
+      expect(raced, how).toBe(1);
+      expect(await userOfRequest(db.sql, request, token, NOW, () => undefined), how).toBeNull();
+    }
   });
   it("the gate's read refused: the request goes on and the account is read for itself; an overload there too is \"busy\", and the player is still signed in", async () => {
     const { db, call, n } = await world();

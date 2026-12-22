@@ -807,10 +807,12 @@ export async function createSession(sql: Sql, userId: string, now: number): Prom
 
 export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
-  sessionsEnded++;
+  sessionEnded();
 }
-/** Sessions ended by this instance: a gate's read from before one isn't used after it (userOfRequest). */
+/** Sessions ended by this instance: a gate's read begun before one isn't used after it (userOfRequest). Whatever ends one calls sessionEnded. */
 let sessionsEnded = 0;
+export const sessionEnded = () => void sessionsEnded++;
+export const sessionsEndedSoFar = () => sessionsEnded;
 
 /**
  * Expired sessions go (Dec 3, the accounts audit's issue 4: a sign-in is kept for a year, then nothing of it stays): the Worker's 15-minute
@@ -823,7 +825,7 @@ export async function purgeSessions(sql: Sql, now: number): Promise<void> {
 /** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */
 export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE user_id = ?", userId);
-  sessionsEnded++;
+  sessionEnded();
 }
 
 export const getUser = (sql: Sql, id: string) =>
@@ -839,7 +841,8 @@ export type SessionAccount = (User & { expires_at: number }) | null;
  * asks after a sign-in or a sign-out in the same request reads it new.
  */
 const gateReads = new WeakMap<Request, { token: string; account: SessionAccount; ended: number }>();
-export const keepGateRead = (request: Request, token: string, account: SessionAccount) => void gateReads.set(request, { token, account, ended: sessionsEnded });
+/** (`ended`: sessionsEndedSoFar before the read was asked, so a session that ends while it's on its way back counts too.) */
+export const keepGateRead = (request: Request, token: string, account: SessionAccount, ended: number) => void gateReads.set(request, { token, account, ended });
 
 /** The account behind a request's session `token`: the ban gate's read where it made one just now, else its own (userFromToken). */
 export async function userOfRequest(sql: Sql, request: Request, token: string | null | undefined, now: number, touch?: (userId: string) => unknown): Promise<User | null> {
