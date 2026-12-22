@@ -20,6 +20,7 @@
  *   `waitMs`). (Oct 24: Babur's thinking line, which had waited its turn behind his balloon's cheer, was up for a
  *   quarter of a second when his hoops' line, critical, cut in.) The one exception, named by Eric (Nov 16): the Hidden Boss's line
  *   as he cuts one of your hearts in phase 2, "interrupting whatever he's saying" (`INTERRUPT`).
+ *   And the Battle Tower's banter, small talk between bosses, goes as a power begins (`takeOff`, Dec 21).
  * - **Never hidden by a fit check.** A box that would run off the screen takes a smaller size, a step at a time, and
  *   past the last step is moved back into view (SpeechBox). Its size is settled once per line, before its first paint.
  *
@@ -189,6 +190,17 @@ export class Voice {
     this.queue = [];
     for (const f of this.listeners) f();
   }
+  /**
+   * Takes the lines keyed as `mine` says off at once, read or not, the one up and any waiting: only the tower's banter (tower-banter.ts),
+   * as a boss's power begins, so small talk is never on the screen over a cast.
+   */
+  takeOff(mine: (key: string) => boolean) {
+    const n = this.queue.length;
+    this.queue = this.queue.filter((w) => !mine(w.key));
+    const up = !!this.now && mine(this.now.key);
+    if (up) this.now = null;
+    if (up || this.queue.length < n) for (const f of this.listeners) f();
+  }
   private hushedUntil = 0;
   /** The hush lifted early: its scene taken off the screen (the match left during it). */
   unhush() {
@@ -313,6 +325,10 @@ function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
   // (Not laid out just now (it or a parent `display: none`: his place's box while he's on the board, `.rc-away`): nothing to measure.
   // A width taken then is the frame's alone, 0 + padding, and kept: a phone's empty 26 px sliver at the countdown, Nov 14.)
   if (!room || !e.getClientRects().length) return null;
+  // (A tower's split bar holds three smaller rows in the same height (tower.css): counted in the usual font, past the two-row clamp.)
+  const clip = e.closest(".tw-bar") && e.querySelector<HTMLElement>(".speech-clip");
+  const three = e.classList.contains("wide3");
+  if (three) e.classList.remove("wide3");
   const cs = getComputedStyle(e);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
@@ -337,7 +353,10 @@ function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
   probe.remove();
   // The rows the line takes at the room's width.
   e.style.width = `${room}px`;
+  if (clip) clip.style.webkitLineClamp = "none";
   const roomRows = Math.round((e.offsetHeight - padY) / line);
+  if (clip) clip.style.webkitLineClamp = "";
+  if (three) e.classList.add("wide3");
   e.style.width = was;
   e.style.maxWidth = wasMax;
   const w1 = one - padX;
@@ -445,7 +464,7 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
         const m = new DOMMatrixReadOnly(getComputedStyle(e).transform);
         const top = r.top - m.m42;
         const left = r.left - m.m41;
-        if (stillFits(e, { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight }, head, cur.place.tail, !!away)) return wait(false);
+        if (stillFits(e, { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight }, head, cur.place.tail, !!away, cur.place.lift)) return wait(false);
       }
       const res = placeBubble(e, head, ownSmall.current, !!away);
       if (!res) return;

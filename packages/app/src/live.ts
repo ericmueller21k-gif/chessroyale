@@ -50,7 +50,7 @@ let inFlight = false;
 
 /**
  * Something that rides on the live line's request: the home page's global chat asks for its new lines this way, so it
- * adds no request of its own (global-chat.ts). `query` is added to the URL; `take` gets the whole answer.
+ * adds no request of its own (global-chat.ts). `query` is added to the URL; `take` gets the whole answer, unless it got off meanwhile.
  */
 export interface LiveRider {
   query(): string;
@@ -125,7 +125,9 @@ async function poll() {
       if (res.ok) {
         const body = (await res.json()) as LiveCounts;
         current = body;
-        for (const r of rs) r.take(body);
+        // (Only riders still on: one that got off while this was out may have been replaced by one that asks from its own start, and an
+        // answer to the old question moved the new one's count past lines it never got. Dec 22.)
+        for (const r of rs) if (riders.has(r)) r.take(body);
         listeners.forEach((l) => l());
       }
     }

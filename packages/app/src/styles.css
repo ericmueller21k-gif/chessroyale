@@ -4562,6 +4562,11 @@ button.history-label {
   margin: 0;
   font-size: 16px;
 }
+/* (The busy servers' line in the question's place: a size down, so it fits the question's lines at every width.) */
+.signin-title [role="status"] {
+  align-self: center;
+  font-size: 0.85em;
+}
 .signin-switch {
   display: flex;
   align-items: center;
@@ -5990,6 +5995,32 @@ button.history-label {
   justify-content: center;
   overflow: hidden;
   white-space: nowrap;
+}
+/* A champion's line where the name has no room (his name's length is his own): "He has fallen", whole, for "The Storm Wizard has
+   fall…", and what follows it whole or left out, never "He lea…". By the box's own room, whatever the screen: `long` / `short` for a
+   line alone, `roomy` / `tight` for a long one or one with more after it. */
+.dk-text {
+  container: dock-words / inline-size;
+}
+.dk-text .dock-short,
+.dk-text .dock-tight {
+  display: none;
+}
+@container dock-words (max-width: 214px) {
+  .dk-text .dock-long {
+    display: none;
+  }
+  .dk-text .dock-short {
+    display: inline;
+  }
+}
+@container dock-words (max-width: 254px) {
+  .dk-text .dock-roomy {
+    display: none;
+  }
+  .dk-text .dock-tight {
+    display: inline;
+  }
 }
 .dk-text > * {
   flex: 0 1 auto;

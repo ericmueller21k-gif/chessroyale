@@ -1537,8 +1537,10 @@ export function hiddenRoomSettings(): Partial<Settings> {
  * rating's Stockfish stand-in, core's levelForMaia); `joinWaitSec` is how long the match waits for you to come in before it closes.
  * `atOnce` is how many of an account's matches may be on at a time, and `perDay` how many it may start in any 24 hours (each turn
  * costs the engine server two full searches, which the Hidden Boss shares: the review of #1542, S1; the director's numbers).
+ * `dungeon` and `way`: the maze he waits in (one of DUNGEON_TOKENS.saved) and the minions nobody gets past on the way to him, by id. A saved
+ * run has got to him once it has beaten them all (Dec 21; server santa-run.ts); a test holds the list to the app's maze.
  */
-export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
 
 /**
  * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's
@@ -3982,6 +3984,31 @@ export const POWER_TIPS = {
   every: 5,
   /** The next line of the exchange starts this long after the one before has typed out (ms): the God King answers. */
   replyMs: 700,
+} as const;
+
+/**
+ * The bosses' banter on a Battle Tower floor of several (packages/app/src/tower-banter.ts; Eric, Nov 21: "they talk amongst each other a
+ * bit"): one says a line to another, who answers. Only on your own turn, with nobody else talking and time to spare. The first exchange
+ * comes as the floor's play starts, then one every `everyMoves` of your moves, give or take `jitterMoves`, at most `perFloor` a floor.
+ */
+export const TOWER_BANTER_PACE = {
+  everyMoves: 9,
+  jitterMoves: 3,
+  perFloor: 4,
+  /** Your turn has been on this long before one starts (ms). */
+  settleMs: 1500,
+  /** The answer comes this long after the first line is gone (ms), and is dropped if it hasn't had a quiet moment within `answerWithinMs`. */
+  beatMs: 600,
+  answerWithinMs: 15_000,
+  /** An exchange starts only if it ends with at least this much of your turn's clock left (ms); the clock ticks from 10 s. */
+  clockLeftMs: 10_000,
+  /**
+   * The words a box holds on the narrowest phone (360 px, a floor of three): `rows` rows of `chars` characters. A longer line is said in
+   * two boxes on a phone, a sentence or more in each (bossVoice.sayPaced).
+   */
+  page: { rows: 3, chars: 15 },
+  /** Its typing and reading time (paced-line.ts LinePace): `sentencePauseMs` is how long the first box stays once typed. */
+  pace: { typeMs: 28, sentencePauseMs: 1500, readMs: 2700, perCharMs: 35, maxReadMs: 5000, fadeMs: 260 },
 } as const;
 
 /**
@@ -9202,7 +9229,7 @@ export const DUNGEON_TOKENS = {
    * its own copy. Above the checkpoints of a whole run (about 25), hidden pages too. With the copy last agreed on it stays within `saveBaseMax`.
    */
   saveSentKept: 60,
-  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 4 values, under D1's 100 a statement. */
+  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 8 values, under D1's 100 a statement. */
   saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,

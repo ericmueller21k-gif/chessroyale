@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { keepMazeRun, test } from "./helpers.ts";
+import { Chess } from "chess.js";
+import { keepMazeRun, localSql, pageAccountId, test } from "./helpers.ts";
 
 /**
  * Santa's arrival at the end of the maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "Santa's arrival"). Your walk north
@@ -339,6 +340,127 @@ test("the end card with Santa beaten keeps its size and place when the Claus Cra
     return own.top >= room.top - 0.5 && own.bottom <= room.bottom + 0.5 && own.height > 0;
   });
   expect(fits).toBe(true);
+});
+
+/**
+ * A loss to Santa the maze never heard of (Dec 21; docs/areas/santa-match.md): the server spends a life for every match lost, the device only
+ * as you go back into the maze from its result. Closed before that, the fight still waits there on the life already lost, and a win on the
+ * last one would have waited for its crate for good. Asked for his match, the server says how many are left, and the maze shows the loss.
+ */
+const WAY = ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"];
+/** A run saved on the server with his fight waiting on the device, opened: the fight starts by itself, in the server's match. */
+async function facing(page: Page, lives: number) {
+  // (Kept from home: a maze still loading here would take the server's copy, which never has a fight waiting.)
+  await page.goto("/?nolanding");
+  await keepMazeRun(page, { at: { c: 17, r: 40 }, beaten: WAY, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives, fight: { minion: "santa", from: { c: 17, r: 40 }, at: { c: 17, r: 42 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, id: 7 }, { onServer: true });
+  await page.goto("/dungeon-tokens?debug");
+  await expect(page).toHaveURL(/\/lobby\/[A-Z0-9]+/, { timeout: 60_000 });
+  await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
+}
+/** What the server holds: the lives left for him, and the matches made. */
+async function counted(page: Page) {
+  const me = await pageAccountId(page);
+  const [run] = await localSql<{ santa_lives: number | null }>(page, "SELECT santa_lives FROM dungeon_runs WHERE user_id = ? AND dungeon = 'holiday'", me!);
+  const [made] = await localSql<{ n: number }>(page, "SELECT COUNT(*) AS n FROM santa_matches WHERE user_id = ?", me!);
+  return { left: run?.santa_lives ?? null, matches: made!.n };
+}
+/** The app opened again on the maze: the loss is shown by its usual line and nothing else starts. */
+async function shown(page: Page, lives: number) {
+  await page.goto("/dungeon-tokens");
+  const root = page.locator(".dt-root");
+  const line = page.getByTestId("dt-line");
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(line).toContainText(lives > 0 ? "Santa Claus won this time" : "so your run starts over", { timeout: 60_000 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/dungeon-tokens/);
+  const s = await state(page);
+  expect(s).toMatchObject(lives > 0 ? { stage: "idle", fight: null, lives: lives - 1, you: { c: 17, r: 40 }, beaten: WAY } : { stage: "idle", fight: null, you: { c: 10, r: 1 }, beaten: [] });
+  // One match was made, the one lost: no second place claimed, no lobby left waiting. And the maze's save of it goes up.
+  expect((await counted(page)).matches).toBe(1);
+  await expect.poll(async () => ((await (await page.request.get("/api/dungeon/run?dungeon=holiday")).json()) as { run: { lives: number; beaten: string[] } }).run.beaten.length).toBe(lives > 0 ? WAY.length : 0);
+}
+
+/** Loses the match by fool's mate: your two moves here, and his two swapped into the device's answers for him (`matesYou`). */
+async function mated(page: Page) {
+  const fen = () => page.evaluate(() => ((window as any).match?.phase?.board?.fen ?? "") as string);
+  for (const [n, move] of [[1, "f2f3"], [2, "g2g4"]] as const) {
+    await expect.poll(fen, { timeout: 60_000 }).toMatch(new RegExp(` w .* ${n}$`));
+    // (Asked again until it's taken: his entrance may still be on.)
+    await expect.poll(async () => (await page.evaluate((m) => (window as any).match.submit(m), move), await fen()), { timeout: 60_000 }).not.toMatch(new RegExp(` w .* ${n}$`));
+  }
+  await expect(page.getByRole("button", { name: "Back to the dungeon" })).toBeVisible({ timeout: 60_000 });
+}
+/** Whether he has a mate after your g4 from this position (his army has a different piece in it each match). */
+function matesNext(fen: string, mate: (fen: string) => unknown): boolean {
+  const game = new Chess(fen);
+  try {
+    game.move({ from: "g2", to: "g4" });
+  } catch {
+    return false;
+  }
+  return !!mate(game.fen());
+}
+/** The device hosts him here (no engine server in the checks): each answer it gives for him is the move that mates you, else one that will after your next. */
+async function matesYou(page: Page) {
+  let asked = "";
+  await page.routeWebSocket(/\/api\//, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((raw) => {
+      const m = typeof raw === "string" && raw.includes('"bossRequest"') ? (JSON.parse(raw) as { t: string; fen?: string }) : null;
+      if (m?.t === "bossRequest" && m.fen) asked = m.fen;
+      ws.send(raw);
+    });
+    ws.onMessage((raw) => {
+      const m = typeof raw === "string" && raw.includes('"bossMove"') ? (JSON.parse(raw) as { t: string; move?: string }) : null;
+      if (m?.t !== "bossMove" || !m.move || !asked) return server.send(raw);
+      const mate = (fen: string) => new Chess(fen).moves({ verbose: true }).find((x) => x.san.endsWith("#"));
+      const his = mate(asked) ?? new Chess(asked).moves({ verbose: true }).find((x) => matesNext(x.after, mate));
+      server.send(JSON.stringify({ ...m, move: his?.lan ?? m.move }));
+    });
+  });
+}
+
+for (const lives of [2, 1, 0])
+  test(`a loss to Santa closed on its result, ${lives} extra lives left: the maze shows it when it's opened again @phone-only`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await matesYou(page);
+    await facing(page, lives);
+    await mated(page);
+    await expect.poll(async () => (await counted(page)).left, { timeout: 30_000 }).toBe(lives - 1);
+    await shown(page, lives);
+  });
+
+test("a loss to Santa missed on this device is told at his \"!\", before his lines, as you walk up to him @phone-only", async ({ page }) => {
+  test.setTimeout(180_000);
+  // (The same run on another device, say: no fight waits here, and the server counted a loss since this copy.)
+  await page.goto("/?nolanding");
+  await keepMazeRun(page, { at: { c: 17, r: 40 }, beaten: WAY, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 2, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, id: 7 }, { onServer: true });
+  const me = await pageAccountId(page);
+  await localSql(page, "UPDATE dungeon_runs SET santa_lives = 1 WHERE user_id = ? AND dungeon = 'holiday'", me);
+  await page.goto("/dungeon-tokens?allpieces");
+  const root = page.locator(".dt-root");
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 30_000 });
+  await page.locator('[data-piece="rook"]').click();
+  await expect(root).toHaveAttribute("data-stage", "picked");
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(17, 43));
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won this time", { timeout: 60_000 });
+  expect(await state(page)).toMatchObject({ stage: "idle", fight: null, lives: 1, said: 0, you: { c: 17, r: 40 }, beaten: WAY });
+  await page.waitForTimeout(2_000);
+  await expect(page.locator(".boss-wipe")).toHaveCount(0);
+  expect((await counted(page)).matches).toBe(0);
+});
+
+test("the app closed during Santa's match for longer than the match waits: the maze shows the loss when it's opened again @phone-only", async ({ page }) => {
+  test.setTimeout(330_000);
+  await facing(page, 1);
+  await page.goto("about:blank");
+  // (LEAVING.awayMs, 2 minutes, then the match is over without you.)
+  await page.waitForTimeout(115_000);
+  await expect.poll(async () => (await counted(page)).left, { timeout: 60_000, intervals: [3_000] }).toBe(0);
+  await shown(page, 1);
 });
 
 test("the win that gave the Claus Crate: the end card says so, then \"Santa is now available in Boss Battle\" shows over it, once", async ({ page }) => {

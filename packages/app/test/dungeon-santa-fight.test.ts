@@ -22,35 +22,47 @@ const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 afterEach(() => vi.unstubAllGlobals());
 
+/** The maze's run his match is asked for from. */
+const RUN = { id: 7, lives: 1 };
 describe("asking the server for his match", () => {
   it("posts to his route and answers the seat: the lobby, your pass and your seat", async () => {
-    const calls: [string, string | undefined][] = [];
-    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => (calls.push([path, init?.method]), answer(200, { lobby: "SANTA1", pass: "p-1", seat: 0 })));
-    expect(await askSantaMatch()).toEqual({ lobby: "SANTA1", pass: "p-1", seat: 0 });
-    expect(calls).toEqual([["/api/dungeon/santa", "POST"]]);
+    const calls: [string, string | undefined, unknown][] = [];
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => (calls.push([path, init?.method, JSON.parse(String(init?.body))]), answer(200, { lobby: "SANTA1", pass: "p-1", seat: 0 })));
+    expect(await askSantaMatch(RUN)).toEqual({ lobby: "SANTA1", pass: "p-1", seat: 0 });
+    expect(calls).toEqual([["/api/dungeon/santa", "POST", { run: RUN }]]);
+  });
+  it("answers a loss the device missed as the lives left, only when they're fewer than the run's own", async () => {
+    for (const left of [0, -1]) {
+      vi.stubGlobal("fetch", async () => answer(200, { left }));
+      expect(await askSantaMatch(RUN)).toEqual({ left });
+    }
+    for (const left of [1, 2, 0.5, "0", null]) {
+      vi.stubGlobal("fetch", async () => answer(200, { left }));
+      expect(await askSantaMatch(RUN), String(left)).toBeNull();
+    }
   });
   it("is null when there's no match to be had: no account, a refusal, Santa resting, an answer that isn't a seat, or no answer", async () => {
     for (const res of [answer(401, { message: "Sign in to face Santa." }), answer(403, { message: "Sign up to play.", signUp: true }), answer(503, { message: "Resting." }), answer(500, {}), answer(200, { lobby: "", pass: "p", seat: 0 }), answer(200, { lobby: "X", seat: 0 }), answer(200, { lobby: "X", pass: "p" })]) {
       vi.stubGlobal("fetch", async () => res);
-      expect(await askSantaMatch()).toBeNull();
+      expect(await askSantaMatch(RUN)).toBeNull();
     }
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("offline");
     });
-    expect(await askSantaMatch()).toBeNull();
+    expect(await askSantaMatch(RUN)).toBeNull();
   });
   it("says which of the account's two limits refused it: a match still on, or the day's matches used up", async () => {
     // (Before: any refusal was a fight on the device. The server's two limits came with the review of #1542, S1.)
     vi.stubGlobal("fetch", async () => answer(409, { message: "Your match against Santa is still going.", limit: "on" }));
-    expect(await askSantaMatch()).toEqual({ limit: "on" });
+    expect(await askSantaMatch(RUN)).toEqual({ limit: "on" });
     vi.stubGlobal("fetch", async () => answer(429, { message: "You can face Santa 20 times a day. Come back tomorrow.", limit: "day" }));
-    expect(await askSantaMatch()).toEqual({ limit: "day" });
+    expect(await askSantaMatch(RUN)).toEqual({ limit: "day" });
     // (By the answer's own `limit`, never the status alone: the play rate limit's 429 and any other 409 are no limit of his match, so
     // he's played on the device as for any other refusal. The delta review of #1560, Dec 19: "Come back tomorrow." showed for it.)
     vi.stubGlobal("fetch", async () => answer(429, { message: "Slow down a little." }));
-    expect(await askSantaMatch()).toBeNull();
+    expect(await askSantaMatch(RUN)).toBeNull();
     vi.stubGlobal("fetch", async () => answer(409, { message: "Something else." }));
-    expect(await askSantaMatch()).toBeNull();
+    expect(await askSantaMatch(RUN)).toBeNull();
     for (const line of Object.values(SANTA_REFUSED_LINES)) {
       expect(line).toMatch(/^[A-Z].*\.$/);
       expect(line).not.toMatch(/[—–;:!]/);
@@ -71,6 +83,15 @@ describe("asking the server for his match", () => {
     expect(bossOf(SANTA)).toBe(SANTA_MATCH.boss);
     expect(SANTA.maia).toBe(SANTA_MATCH.maia);
     expect(santaMatchSettings()).toMatchObject({ bossId: SANTA_MATCH.boss, bossAloneMaia: SANTA_MATCH.maia, lobbySize: 1 });
+  });
+});
+
+describe("the server's word for a run that got to him (server santa-run.ts)", () => {
+  it("is every minion on the maze's way to him, by the maze's own ids, in the maze whose runs are saved", () => {
+    // (That nothing walks around them is dungeon-tokens.test.ts's.)
+    expect([...SANTA_MATCH.way].sort()).toEqual(WHOLE.minions.filter((m) => !m.boss && !m.side).map((m) => m.id).sort());
+    expect(SANTA_MATCH.dungeon).toBe(HOLIDAY_MAZE.id);
+    expect(DUNGEON_TOKENS.saved).toContain(SANTA_MATCH.dungeon);
   });
 });
 
@@ -103,6 +124,8 @@ describe("the end card's line about the Claus Crate", () => {
     expect(prizeLineFor("open", { refereed: true, had: false })).toBe(SANTA_PRIZE_LINES.saving);
     expect(prizeLineFor("open", { refereed: false, had: false })).toBe(SANTA_PRIZE_LINES.device);
     for (const f of [refereed, { refereed: false, had: null }]) expect(prizeLineFor("held", f)).toBe(SANTA_PRIZE_LINES.held);
+    // (A win whose run through the maze isn't saved yet: Dec 21, server santa-run.ts.)
+    for (const f of [refereed, { refereed: false, had: null }]) expect(prizeLineFor("waiting", f)).toBe(SANTA_PRIZE_LINES.waiting);
   });
   it("his unlock is told once, on the win that gave the crate, never for any other line", () => {
     const f = { refereed: true, had: false };
@@ -135,6 +158,12 @@ describe("a match that ends with no result", () => {
     expect(off.tokens.rook).toBe(3);
     // (A loss, for comparison, spends an extra life.)
     expect(settle(run, WHOLE, false).run.lives).toBe(run.lives - 1);
+    // (One the server counted and the device missed: down to its count, and below zero the run starts over with a number of its own.)
+    expect(settle({ ...run, lives: 2 }, WHOLE, false, 0)).toMatchObject({ over: false, run: { lives: 0, id: run.id, at: { c: SANTA.c, r: SANTA.r - 4 }, fight: null } });
+    expect(settle({ ...run, lives: 2 }, WHOLE, false, 5).run.lives).toBe(1);
+    const over = settle({ ...run, lives: 2 }, WHOLE, false, -1);
+    expect(over).toMatchObject({ over: true, run: { at: WHOLE.start, beaten: [], fight: null, lives: DUNGEON_TOKENS.lives } });
+    expect(over.run.id).not.toBe(run.id);
     // (With no fight waiting it changes nothing.)
     expect(callOff(off)).toBe(off);
   });
@@ -146,15 +175,15 @@ describe("the wiring", () => {
   const css = read("dungeon-tokens/dungeon-tokens.css");
   it("the host asks the server only for the maze's boss, and falls back to a fight on the device", () => {
     expect(app).toMatch(/const santa = !!ask\.minion\.boss && ask\.bossId === SANTA_MATCH\.boss;/);
-    expect(app).toMatch(/const askSanta = \(\) => Promise\.all\(\[askSantaMatch\(\), santaPrizeNow\(\)\]\);/);
-    expect(app).toMatch(/const \[seat, prize\] = !santa \? \[null, null\] : await \(held && Date\.now\(\) - held\.at < SANTA_ASK_KEEP_MS \? held\.answer : askSanta\(\)\);/);
+    expect(app).toMatch(/const askSanta = \(run: FightAsk\["run"\]\) => Promise\.all\(\[askSantaMatch\(run\), santaPrizeNow\(\)\]\);/);
+    expect(app).toMatch(/const \[seat, prize\] = !santa \? \[null, null\] : await \(held && Date\.now\(\) - held\.at < SANTA_ASK_KEEP_MS \? held\.answer : askSanta\(ask\.run\)\);/);
     expect(app).toMatch(/\} else await startSolo\("raid", \{ dungeon: ask \}\);/);
     expect(app.match(/askSantaMatch\(/g)).toHaveLength(1);
   });
   it("the server is asked as he sees you, at his \"!\", and a refusal calls the meeting off before his lines", () => {
     // (The director's second browser check, Dec 19: asked for as his fight started, a refusal came only after his whole arrival,
     // about 17 s. The host asks at the maze's `onMeet` and keeps the answer for his fight; a line back calls the meeting off.)
-    expect(app).toMatch(/onMeet=\{async \(ask\) => \{[\s\S]{0,520}if \(!ask\.minion\.boss \|\| ask\.bossId !== SANTA_MATCH\.boss\) return null;\n\s+const asked = \{ at: Date\.now\(\), answer: askSanta\(\) \};\n\s+santaAsked\.current = asked;\n\s+const \[seat\] = await asked\.answer;\n\s+return seat && "limit" in seat \? SANTA_REFUSED_LINES\[seat\.limit\] : null;/);
+    expect(app).toMatch(/onMeet=\{async \(ask\) => \{[\s\S]{0,520}if \(!ask\.minion\.boss \|\| ask\.bossId !== SANTA_MATCH\.boss\) return null;\n\s+const asked = \{ at: Date\.now\(\), answer: askSanta\(ask\.run\) \};\n\s+santaAsked\.current = asked;\n\s+const \[seat\] = await asked\.answer;\n\s+return !seat \? null : "limit" in seat \? SANTA_REFUSED_LINES\[seat\.limit\] : "left" in seat \? \{ left: seat\.left \} : null;/);
     // His fight takes the kept answer once, and only while the server's lobby is still waiting for you.
     expect(app).toMatch(/const held = santaAsked\.current;\n\s+santaAsked\.current = null;/);
     expect(SANTA_ASK_KEEP_MS).toBe((SANTA_MATCH.joinWaitSec - 15) * 1000);
@@ -163,7 +192,7 @@ describe("the wiring", () => {
     // was restarted or left, one whose fight has begun (the host calls that off itself, under the wipe), or another minion's.
     expect(screen).toMatch(/setStage\("spotted"\);\n\s+if \(a\.minion\.boss\) meet\(a\.minion\);/);
     expect(screen).toMatch(/const n = \+\+meeting\.current;\n\s+void told\(askOf\(m\)\)\.then\(/);
-    expect(screen).toMatch(/if \(n !== meeting\.current \|\| !on \|\| fighting\.current \|\| runRef\.current\.fight\?\.minion !== m\.id\) return;\n\s+anim\.current = null;\n\s+setSaid\(0\);\n\s+calledOff\(say\);/);
+    expect(screen).toMatch(/if \(n !== meeting\.current \|\| !on \|\| fighting\.current \|\| runRef\.current\.fight\?\.minion !== m\.id\) return;\n\s+anim\.current = null;\n\s+setSaid\(0\);\n\s+if \(typeof say === "string"\) calledOff\(say\);\n\s+else \{\n\s+const \{ run: next, over \} = settle\(runRef\.current, P, false, say\.left\);/);
     // (Not before his "!" has had its beat: an answer that comes at once waits out the rest of it.)
     expect(screen).toMatch(/const wait = a\?\.kind === "boss" \? a\.t0 \+ DUNGEON_TOKENS\.arrival\.bangMs - performance\.now\(\) : 0;\n\s+if \(wait > 0\) setTimeout\(off, wait\);\n\s+else off\(\);/);
     expect(screen).toMatch(/const restart = \(\) => \{\n\s+meeting\.current\+\+;/);

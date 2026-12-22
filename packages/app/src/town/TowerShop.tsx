@@ -3,13 +3,14 @@ import { TIER_WORDS, TOWER_ITEM_IDS, TOWER_SHOP, itemNote, pausedLine, sellPrice
 import { TicketIcon } from "../components/Ticket.tsx";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { newRequestId } from "../account.ts";
+import { championText } from "../champion-on.ts";
 import { TOWER_WORDS, towerApi, type TowerShop as Shop } from "../tower.ts";
 import { holdOpening } from "../crate-open/cover.ts";
 import { play, warmSounds } from "../sound.ts";
 import { spriteCanvas } from "../characters/sprite-kit.ts";
 import type { Character } from "../characters/sprite.ts";
 import { pickLine } from "./shops/zebra-lines.ts";
-import { SEAL_CLOSED, SEAL_HINT, sealBuyLine, sealSellLine, sealStart } from "./seal-lines.ts";
+import { SEAL_CLOSED, sealBuyLine, sealHint, sealSellLine, sealStart } from "./seal-lines.ts";
 import "../tower.css";
 
 /** The page's line at its foot, until a buy, sale or refresh answers (v2, Dec 7: a new counter after every floor). */
@@ -99,7 +100,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     setDealt(a.ok && spot !== undefined && said.shop?.items[spot] && said.shop.items[spot]!.id !== shop.items[spot]?.id ? spot : null);
     // (The first item used from the God King's menu bought in a run: the seal says where it's used, once a run (the server keeps the flag).)
     if (said.hint) {
-      setLine(SEAL_HINT);
+      setLine(sealHint());
       setTalked(true);
     } else if (a.ok && says) {
       setLine(says);
@@ -214,7 +215,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
           <span class="tws-pick-art">{(it || own) && <TowerItemIcon id={own ?? it!.id} />}</span>
           <h3 class={tier ? `tier-${tier}` : undefined}>{ownDef?.name ?? it?.name ?? " "}</h3>
           <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : own && !paused && !shop?.busy ? ` tier-${tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
-          <p class="tws-line">{ownDef?.line ?? it?.line ?? " "}</p>
+          <p class="tws-line">{championText(ownDef?.line ?? it?.line ?? " ")}</p>
         </div>
       </div>
       {/* (Your inventory and the two buttons: Eric, Dec 7. Choose an item of yours to sell it back to the seal.) */}

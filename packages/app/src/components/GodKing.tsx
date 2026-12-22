@@ -7,7 +7,7 @@ import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, 
 import { FX_MS, boltPath, type Xy } from "../characters/champion-fx.tsx";
 import { championFx, championLook, championOn, withChampion } from "../characters/champions.ts";
 import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
-import { championName } from "../champion-on.ts";
+import { championName, TheChampion } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
@@ -258,7 +258,7 @@ export function KingSummon({
   const pct = (v: number) => `${v / 8}%`;
   const hideClass = present ? ` hide-king-${side}` : "";
   return (
-    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
+    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
       <svg class="ks-fx" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="ks-glow">
@@ -380,7 +380,7 @@ export function KingCommand({
   const turn = useContext(BoardTurn);
   // Where his sword's tip is (pointed and raised) and the target square, in the page's pixels. Measured as he starts
   // and when the page changes size or scrolls (his figure and the board don't move otherwise).
-  const [geo, setGeo] = useState<{ point: Xy; raised: Xy; at: Xy; u: number } | null>(null);
+  const [geo, setGeo] = useState<{ point: Xy; raised: Xy; at: Xy; u: number; board: Xy } | null>(null);
   useLayoutEffect(() => {
     const measure = () => {
       const board = boardSquares(ref.current)?.getBoundingClientRect();
@@ -389,7 +389,7 @@ export function KingCommand({
       const tip = ([x, y]: readonly [number, number]): Xy => ({ x: him.left + x * him.width, y: him.top + y * him.height });
       const sq = squareXY(target, orientation, turn);
       const { point, raised } = withChampion((c) => c.tip);
-      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800 });
+      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800, board: { x: board.left, y: board.top } });
     };
     measure();
     addEventListener("resize", measure);
@@ -419,8 +419,8 @@ export function KingCommand({
   const fx = g ? (
     <div class="king-command-fx" style={kingEffectStyle()} aria-hidden="true">
       <svg class="kc-fx">
-        {!strike && t >= C.boltAt && t < C.boltAt + FX_MS.move && championFx("move", side, { t: t - C.boltAt, from: g.point, at: g.at, u: g.u, flight })}
-        {strike && C.slashAt.map((at, i) => t >= at - FX_MS.lead && t <= at + FX_MS.strike && <Fragment key={i}>{championFx("strike", side, { t: t - at, i, from: g.raised, at: g.at, u: g.u, flight })}</Fragment>)}
+        {!strike && t >= C.boltAt && t < C.boltAt + FX_MS.move && championFx("move", side, { t: t - C.boltAt, from: g.point, at: g.at, u: g.u, board: g.board, flight })}
+        {strike && C.slashAt.map((at, i) => t >= at - FX_MS.lead && t <= at + FX_MS.strike && <Fragment key={i}>{championFx("strike", side, { t: t - at, i, from: g.raised, at: g.at, u: g.u, board: g.board, flight })}</Fragment>)}
       </svg>
       {strike &&
         C.slashAt.map((at, i) =>
@@ -433,7 +433,7 @@ export function KingCommand({
     </div>
   ) : null;
   return (
-    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
+    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
       {t >= C.cutAt && t < C.cutAt + C.cutMs && <KingCutIn mode={mode} side={side} san={san} piece={piece} bossIcon={bossIcon} ms={C.cutMs} />}
       {fx && createPortal(fx, document.body)}
     </div>
@@ -508,7 +508,7 @@ export function KingCutIn({
   ms?: number;
 }) {
   return (
-    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `The ${championName()} plays ${san}` : `The ${championName()} strikes`}>
+    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `${TheChampion()} plays ${san}` : `${TheChampion()} strikes`}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />
