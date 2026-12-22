@@ -32,8 +32,9 @@ function feetMiddle(id: ChampionId): number {
   const layers = idle.layers.filter((l) => l.part.split(":")[0] !== BESIDE[id]);
   expect(layers.length, `${id}: what's beside his feet is drawn`).toBe(idle.layers.length - (BESIDE[id] ? 1 : 0));
   const { w, data } = renderFrame(ch, { ...idle, layers });
-  const row = [...Array(w).keys()].map((x) => (data[(100 * w + x) * 4 + 3]! > 200 ? "#" : ".")).join("");
-  const boots = [...row.matchAll(/#{7,}/g)];
+  const bootsAt = (y: number) => [...[...Array(w).keys()].map((x) => (data[(y * w + x) * 4 + 3]! > 200 ? "#" : ".")).join("").matchAll(/#{7,}/g)];
+  // (The God Queen's heels: only a toe and a heel of each boot are on the lowest row, so hers are read a row up.)
+  const boots = bootsAt(100).length ? bootsAt(100) : bootsAt(99);
   expect(boots.length, `${id}'s boots`).toBeGreaterThan(0);
   return (boots[0]!.index + boots.at(-1)!.index + boots.at(-1)![0].length) / 2;
 }

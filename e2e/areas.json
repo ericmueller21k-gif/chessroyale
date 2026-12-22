@@ -409,6 +409,7 @@
         "packages/app/src/characters/storm-wizard*.ts",
         "packages/app/src/characters/ninja*.ts",
         "packages/app/src/characters/reina*.ts",
+        "packages/app/src/characters/god-queen*.ts",
         "packages/app/src/characters/goose*.ts",
         "packages/app/src/characters/bunny*.ts",
         "packages/app/src/characters/baboon*.ts",
