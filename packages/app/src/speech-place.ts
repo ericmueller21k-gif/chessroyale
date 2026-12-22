@@ -254,6 +254,10 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
   return tail !== "down" || visibleBoxes(SOFT_SEL, e).every((o) => !hits(box, o) || hits(o, head));
 }
 
+/** What a noise over a subtitle never covers besides (SpeechBox's `plain`): anything to tap but the speaker himself, and the chat. */
+export const CONTROL_SEL = "button:not(.gk-unit-btn), a[href], input, select, textarea, .under-board, .qchat";
+export const coversControl = (e: Element, box: Box): boolean => visibleBoxes(CONTROL_SEL, e).some((o) => hits(box, o));
+
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
 export const BUBBLE_MIN_W = 96;
 

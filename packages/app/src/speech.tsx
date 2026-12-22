@@ -39,7 +39,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, drawnHead, placeBubble, stillFits, type Place } from "./speech-place.ts";
+import { awayFigure, coversControl, drawnHead, placeBubble, stillFits, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -139,7 +139,7 @@ export class Voice {
   private take(asked: Waiting): boolean {
     const { key, priority, saidAt: at } = asked;
     if (this.said.has(key) || at < this.hushedUntil) return false;
-    const w = this.words ? { ...asked, ...this.words(asked.text, key) } : asked;
+    const w = this.words && asked.sub === undefined ? { ...asked, ...this.words(asked.text, key) } : asked;
     this.said.add(key);
     if (this.said.size > 400) this.said.delete(this.said.values().next().value!);
     this.advance(at);
@@ -167,10 +167,10 @@ export class Voice {
    * their priority, so each line of a boss is drawn in its own box in turn (e2e/boss-bar-same.spec.ts). The one exception to
    * "never taken off unread": a test hook, which the game never calls.
    */
-  replace(text: string, key: string, priority: Priority = CRITICAL, at = Date.now()): boolean {
+  replace(text: string, key: string, priority: Priority = CRITICAL, at = Date.now(), sub?: string): boolean {
     this.now = null;
     this.queue = [];
-    return this.say(text, key, priority, at);
+    return this.take({ text, key, priority, saidAt: at, sub });
   }
 
   /** The line up at `now`, if any (the next one in line starts as the last ends). */
@@ -217,7 +217,7 @@ export class Voice {
     // own typing and time.)
     // (A subtitled line: the time its words would take, since they're what's read.)
     const p = w.paced;
-    const read = w.sub ?? w.text;
+    const read = w.sub || w.text;
     const until = at + (p ? p.holdMs : w.hold === undefined ? holdMs(read) : typeMs(read) + w.hold + SPEECH.fadeMs);
     this.now = { text: w.text, key: w.key, priority: w.priority, at, until, firm: at + (p ? p.typedMs : typeMs(read)) + SPEECH.minReadMs, ...(p ? { paced: p } : {}), ...(w.sub ? { sub: w.sub } : {}) };
     // (Its sound once, as it starts: a line is started once.)
@@ -293,10 +293,11 @@ export function VoiceBubble({
   const { line, now } = useVoice(voice);
   // A test hook (test switches only): `sayBoss(text)` says any line in the boss's voice at once, so the boss-bar check
   // (e2e/boss-bar-same.spec.ts) can put every line of every boss into its bubble and measure it. `who`, a boss's id: his line on a
-  // Battle Tower floor of several (its key starts with his id: TowerBar's speakerOf). `sayKing(text)` the same in the God King's.
+  // Battle Tower floor of several (its key starts with his id: TowerBar's speakerOf). `sayKing(text)` the same in the God King's; with
+  // `sub`, a noise and its subtitle, whichever champion is on ("": the line as it is); no text: nothing said (e2e/silly-fit.ts).
   useEffect(() => {
     if (voice.hook && testSwitchesAllowed())
-      (globalThis as Record<string, unknown>)[voice.hook] = (text: string, who?: string) => voice.replace(text, `${who ? `${who}:` : ""}test:${Date.now()}:${text}`);
+      (globalThis as Record<string, unknown>)[voice.hook] = (text: string, who?: string, sub?: string) => text ? voice.replace(text, `${who ? `${who}:` : ""}test:${Date.now()}:${text}`, CRITICAL, Date.now(), sub) : voice.reset();
   }, [voice]);
   // (`mine`: of several speakers sharing the voice, only the lines this box's speaker says: a Battle Tower floor's bosses, TowerBar.)
   if (!line || hidden || (mine && !mine(line.key))) return null;
@@ -381,6 +382,8 @@ function placedStyle(p: Place & { x: number; y: number }): Record<string, string
 }
 /** Each line's place, by its key, so the box a new screen draws for it starts where the last one stood (the last few lines'). */
 const placings = new Map<string, Placing>();
+/** The lines whose noise was dropped for room, by key, so a new screen draws them as they were. */
+const plainLines = new Set<string>();
 function keepPlacing(key: string, p: Placing) {
   placings.delete(key);
   placings.set(key, p);
@@ -393,8 +396,15 @@ function keepPlacing(key: string, p: Placing) {
  * would run off the screen takes a smaller size (`fits` steps: its CSS's `.fit1`…), and past the last step is moved
  * back into view. It's never hidden.
  */
-export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced = false, typed, speaker, lineKey, sub, children, ...props }: { class: string; text: string; at: number; until: number; now: number; fits?: number; /** Fitted to its line, two balanced rows or three (bubbleFit): a boss's bar. */ balanced?: boolean; /** How many characters are typed, when the line keeps its own pace (paced-line.ts); else SPEECH's. */ typed?: number; /** His drawing's canvas (a selector within the box's parent): placed by his head (speech-place.ts). */ speaker?: string; /** The line's key: its place kept across the screens it outlives. */ lineKey?: string; /** The words under the line, a film's subtitle (Spoken's `sub`). */ sub?: string; children?: ComponentChildren } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "class">) {
+export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, balanced = false, typed, speaker, lineKey, sub: words, children, ...props }: { class: string; text: string; at: number; until: number; now: number; fits?: number; /** Fitted to its line, two balanced rows or three (bubbleFit): a boss's bar. */ balanced?: boolean; /** How many characters are typed, when the line keeps its own pace (paced-line.ts); else SPEECH's. */ typed?: number; /** His drawing's canvas (a selector within the box's parent): placed by his head (speech-place.ts). */ speaker?: string; /** The line's key: its place kept across the screens it outlives. */ lineKey?: string; /** The words under the line, a film's subtitle (Spoken's `sub`). */ sub?: string; children?: ComponentChildren } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "class">) {
   const el = useRef<HTMLDivElement>(null);
+  // A noise and the words under it, only where the box has the room (Eric, Dec 21: "is something getting cut off?"): where it can't be
+  // placed whole and clear by his head, or would cover a button or the chat, the noise goes and the box is the words alone, as the God
+  // King's own (`plain`), for the rest of the line.
+  const [dropped, setDropped] = useState(() => !!lineKey && plainLines.has(lineKey));
+  const plain = !!words && dropped;
+  const text = plain ? words : said;
+  const sub = plain ? undefined : words;
   // Placed by its speaker's head (speech-place.ts): above him when there's room, else beside him; measured before its first paint. A
   // line keeps that place for its whole life, through every screen it outlives (Eric, Nov 15: a box that moved as his next screen drew
   // it), by its key (`placings`); it's placed again only once it no longer fits there: his head come up into it (Dash's slap
@@ -405,6 +415,7 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
   const placedRef = useRef<Placing | null>(null);
   // (Its own fit step made it small (the check below that keeps a box on the screen): its own size is measured in that font.)
   const ownSmall = useRef(false);
+  const [fit, setFit] = useState<{ step: number; dx: number; dy: number }>({ step: 0, dx: 0, dy: 0 });
   useLayoutEffect(() => {
     if (!speaker) return;
     const apply = (p: Placing, e: HTMLElement) => {
@@ -453,7 +464,8 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
         const m = new DOMMatrixReadOnly(getComputedStyle(e).transform);
         const top = r.top - m.m42;
         const left = r.left - m.m41;
-        if (stillFits(e, { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight }, head, cur.place.tail, !!away)) return wait(false);
+        const box = { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight };
+        if (stillFits(e, box, head, cur.place.tail, !!away) && !(sub && coversControl(e, box))) return wait(false);
       }
       const res = placeBubble(e, head, ownSmall.current, !!away);
       if (!res) return;
@@ -466,8 +478,20 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       if (res.place?.width) e.style.width = `${res.place.width}px`;
       if (res.place?.small) e.classList.add("fit1");
       const [bw, bh] = [e.offsetWidth, e.offsetHeight];
+      // (A subtitle's longest word wider than a box this narrow.)
+      const words = e.querySelector(".speech-sub");
+      const spills = !!words && words.scrollWidth > words.clientWidth;
       e.style.width = wasW2;
       e.classList.toggle("fit1", wasSmall2);
+      const p = res.place;
+      if (sub && (!p || p.small || spills || coversControl(e, { left: p.left, top: p.top, right: p.left + bw, bottom: p.top + bh }))) {
+        if (lineKey) plainLines.add(lineKey);
+        // (Unseen until it's drawn as the words alone, so no frame shows it where it doesn't fit.)
+        e.style.visibility = "hidden";
+        // (Kept on the screen from the start again (`fit`): what the bigger box needed isn't what the words alone do.)
+        setFit({ step: 0, dx: 0, dy: 0 });
+        return setDropped(true);
+      }
       if (cur && !cur.place && !res.place) return;
       apply({ place: res.place, w: res.w, h: res.h, bw, bh, entering }, e);
     };
@@ -478,8 +502,11 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       clearInterval(t);
       removeEventListener("resize", run);
     };
-  }, [text, speaker]);
-  const [fit, setFit] = useState<{ step: number; dx: number; dy: number }>({ step: 0, dx: 0, dy: 0 });
+  }, [text, speaker, plain]);
+  // (Drawn as the words alone: shown.)
+  useLayoutEffect(() => {
+    if (plain && el.current) el.current.style.visibility = "";
+  }, [plain]);
   const [fitted, setFitted] = useState<{ width: number; three: boolean } | null>(null);
   useLayoutEffect(() => {
     const e = el.current;
@@ -546,7 +573,7 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
   const at_ = placed ? placedStyle(placed) : {};
   const style = fitted || (move && !placed) || placed ? { ...(fitted ? { width: `${fitted.width}px` } : {}), ...(move && !placed ? { translate: move } : {}), ...at_ } : undefined;
   return (
-    <div ref={el} class={`${cls}${now - at < 200 ? " fresh" : ""}${leaving ? " leaving" : ""}${fit.step ? ` fit${fit.step}` : placed?.small ? " fit1" : ""}${fitted?.three ? " wide3" : ""}`} style={style} role="status" aria-label={sub ? `${plainLine(text)} ${sub}` : plainLine(text)} data-fit={fit.step} data-tail={placed?.tail} {...props}>
+    <div ref={el} class={`${cls}${now - at < 200 ? " fresh" : ""}${leaving ? " leaving" : ""}${fit.step ? ` fit${fit.step}` : placed?.small ? " fit1" : ""}${fitted?.three ? " wide3" : ""}`} style={style} role="status" aria-label={words || plainLine(text)} data-fit={fit.step} data-tail={placed?.tail} {...props}>
       {/* (One block inside the box, the line's words in it: a bar's bubble clamps it to three rows, styles.css.) */}
       <span class="speech-clip">
         <span class="speech-line" aria-hidden="true">

@@ -219,6 +219,15 @@ const KIND: Record<KingCue, Kind> = {
   shotRook: "critical",
 };
 
+/**
+ * The cues that tell the player what to do, or why something can't be done. A silly champion's are subtitled with the God King's words
+ * (`kingWords`); his other cues are reactions, which need none. A new cue that teaches goes here, for every silly champion at once.
+ */
+export const TEACHES: ReadonlySet<KingCue> = new Set([
+  "nudge", "queenDanger", "inCheck", "mateThreat", "bossBlunder", "spent", "ballNo", "foeIntro", "foeBlocked",
+  "blizzard", "blizzardKing", "blizzardOne", "thaw", "thawed", "showdown", "fullMoon", "fireTile", "dough", "shotQueen", "shotRook", "rushAsk",
+]);
+
 /** How much each kind of line matters to his voice: critical cuts in; a remark waits its turn ahead of small talk. */
 const PRIORITY: Record<Kind, Priority> = { critical: CRITICAL, lead: NORMAL, remark: NORMAL, paced: LOW, info: LOW };
 
@@ -250,23 +259,40 @@ export function holdKing(until: number) {
 export const kingBattle = () => battle;
 const THROUGH_HOLD: ReadonlySet<KingCue> = new Set(["struck", "kingPlays", "lastStand", "lastWords", "rise", "rushAsk", "rushWell", "ballNo"]);
 
-/** One of `cue`'s lines, the same on every screen for the same `seed`. */
-function seededLine(cue: KingCue, seed: string): string {
-  const h = [...seed].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
-  const lines = kingLines()[cue];
-  return lines[h % lines.length]!;
-}
+/** A small, stable hash (FNV-1a): the same pick on every screen. */
+const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
 /** The line in his Last Stand's banner: the same on every screen for the same move. */
-export const lastStandLine = (seed: string): string => seededLine("lastStand", seed);
+export function lastStandLine(seed: string): string {
+  const lines = kingLines().lastStand;
+  return lines[hash(seed) % lines.length]!;
+}
+
+const isSilly = () => championVoice().line === "silly";
+/** The longest noise over a subtitle: one row of his bubble on a phone or a computer. */
+export const NOISE_CHARS = 16;
+/** A silly champion's short noises for `cue`: his lines' opening sentences, as many as `NOISE_CHARS` takes (a line whose first is longer has none). */
+export const sillyNoises = (lines: Readonly<Record<KingCue, readonly string[]>>, cue: KingCue): string[] =>
+  lines[cue].flatMap((line) => {
+    let out = "";
+    for (const s of line.match(/\S.*?(?:[.!?…]+(?=\s|$)|$)/gu) ?? []) {
+      const next = out ? `${out} ${s}` : s;
+      if (next.length > NOISE_CHARS) break;
+      out = next;
+    }
+    return out || [];
+  });
 
 /**
- * What the champion makes of a line said into his voice. A silly champion never speaks English (Eric, Dec 21): any line that isn't one of
- * his own (a power tip's, a Freeze item's) is one of his short noises, the line its subtitle. Every other champion says it as it is.
+ * What the champion makes of a line said into his voice. A silly champion never speaks English (Eric, Dec 21): a line that isn't one of
+ * his own (a power tip's, a Freeze item's, a cue in `TEACHES`) is a short noise of his, the God King's words its subtitle. The noise is
+ * from his own lines for that cue, or his nudges for a tip. Every other champion says it as it is.
  */
 function kingWords(text: string, key: string): { text: string; sub?: string } {
-  if (championVoice().line !== "silly" || Object.values(kingLines()).some((lines) => lines.includes(text))) return { text };
-  return { text: seededLine("goodMove", key), sub: text };
+  if (!isSilly() || Object.values(kingLines()).some((lines) => lines.includes(text))) return { text };
+  const cue = (Object.keys(KING_LINES) as KingCue[]).find((c) => KING_LINES[c].includes(text));
+  const noises = sillyNoises(kingLines(), cue ?? "nudge");
+  return { text: noises[(cue ? KING_LINES[cue].indexOf(text) : hash(key)) % noises.length]!, sub: text };
 }
 const turns = new Set<string>();
 
@@ -302,7 +328,8 @@ export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => 
     const chance = kind === "paced" ? Math.min(1, base + KING_SPEECH.perQuietMove * Math.max(0, quietMoves - KING_SPEECH.restMoves)) : base;
     if (rng() >= chance) return null;
   }
-  const lines = kingLines()[cue];
+  // (A silly champion's line that teaches: the God King's words, which his voice subtitles, `kingWords`.)
+  const lines = (TEACHES.has(cue) && isSilly() ? KING_LINES : kingLines())[cue];
   const options = lines.length > 1 ? lines.filter((l) => l !== lastLine.get(cue)) : lines;
   const text = options[Math.floor(rng() * options.length)]!;
   lastLine.set(cue, text);
