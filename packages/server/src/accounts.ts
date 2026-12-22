@@ -513,6 +513,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
+  // (The 1 v 1 games waiting for the deep check. The residents' lists name it (fairplay-duel.ts, INDEXED BY), which fails without it, so
+  // it's made here, on every schema run, and not only with its column: a database whose column came first gets it too. Dec 22.)
+  `CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0`,
   // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
   // points, so the index stays small: rank-protection.ts. After the columns: `rp` is one.)
   `CREATE INDEX IF NOT EXISTS results_lobby_rp ON results (lobby, played_at) WHERE rp IS NOT NULL`,

@@ -106,9 +106,19 @@ interface QueueRow {
 }
 
 /**
+ * SQL: whether the match `m` (its case `c`) is one the crowd's one look reads (fairplay.ts crowdPoolAct): among the first `release.lookAt`
+ * since the pooling of a player the crowd pooled, for the first time and not locked. Newest first, the queue never got to those while
+ * newer matches kept coming, and an honest player waited for good (Dec 22). At most `lookAt` index rows a waiting match, by the pool's key:
+ * a ROW_NUMBER over the pooled players' matches read 8 million rows for 20 players of 2,000 each.
+ */
+const LOOK_JOIN = `LEFT JOIN anticheat_pool look ON look.user_id = m.user_id AND c.status = 'pool' AND look.mode = 'crowd' AND look.again = 0 AND look.locked_at IS NULL AND m.played_at > look.since
+       AND m.played_at <= COALESCE((SELECT f.played_at FROM fairplay_matches f WHERE f.user_id = look.user_id AND f.played_at > look.since ORDER BY f.played_at, f.id LIMIT 1 OFFSET ${FAIRPLAY.release.lookAt - 1}), m.played_at)`;
+
+/**
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
  * flagged match or an open case), cases in review, players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) and accounts
- * linked to a pooled one (LINKED_SQL) first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking). Each counted
+ * linked to a pooled one (LINKED_SQL) first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking): next the
+ * matches a pooled player's one look reads (LOOK_JOIN), the oldest first, then the rest of watch's and the pool's, the newest first. Each counted
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
@@ -124,8 +134,10 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   const watched = `((c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")}) OR (c.status IS NOT NULL AND ${LINKED_SQL("c", now)}))`;
   const rows = await sql.all<QueueRow & { status: string | null; watched: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
+     ${LOOK_JOIN}
      WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1) AND m.user_id NOT IN (SELECT user_id FROM anticheat_pool WHERE locked_at IS NOT NULL)
-     ORDER BY CASE WHEN c.status = 'review' OR watched THEN 0 WHEN c.status IN ('watch', 'pool') THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
+     ORDER BY CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 ELSE 3 END,
+       CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
   );

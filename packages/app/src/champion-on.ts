@@ -105,3 +105,14 @@ export function retireChampion(id: ChampionId) {
 export const championVoice = (): ChampionVoice => CHAMPION_VOICES[championId()];
 /** What the battle calls the crowd's champion: "God King" for the God King. */
 export const championName = (): string => championVoice().name;
+/** Their pronouns, for a text about the champion in play ("tap to summon him"). A champion's is `pronoun` in `CHAMPION_VOICES`. */
+const PRONOUNS = {
+  he: { He: "He", he: "he", him: "him", His: "His" },
+  she: { He: "She", he: "she", him: "her", His: "Her" },
+} as const;
+export const championWords = (): (typeof PRONOUNS)["he" | "she"] => PRONOUNS[championVoice().pronoun];
+/** The champion in play inside a sentence and at its start: "the God King", "The God King"; one named as a person goes without "the" (`proper`). */
+export const theChampion = (): string => (championVoice().proper ? championName() : `the ${championName()}`);
+export const TheChampion = (): string => (championVoice().proper ? championName() : `The ${championName()}`);
+/** A text written about the God King (an item's line, a boss's rule, a refusal) in the name of the champion in play. */
+export const championText = (text: string): string => text.replace("The God King", TheChampion()).replace("the God King", theChampion()).replace("God King", championName());

@@ -25,6 +25,8 @@ export interface FxAt {
   at: Xy;
   /** A hundredth of a square: every size is a number of these. */
   u: number;
+  /** The board's top left corner; its side is 800 u. So an effect can end where the board does. */
+  board?: Xy;
   /** His palette as he's drawn now, his chroma's primary or secondary colors in it: key -> color. */
   colors: Readonly<Record<string, string>>;
   /** False when the player asks for reduced motion: draw the hit without the flight. */
