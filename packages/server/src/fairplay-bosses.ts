@@ -1,6 +1,7 @@
 import { FAIRPLAY, TOWER_SHOP, bossDef, isTowerItem } from "@chessroyale/core";
 import { bossVerdict, referenceStrength, type BossBattle, type BossKind, type BossOutcome, type BossVerdict, type KnownStrength } from "@chessroyale/anticheat";
 import type { Sql, Stmt } from "./accounts.ts";
+import { counted } from "./query-count.ts";
 
 /**
  * The boss results guard (Eric, Nov 29; FAIRPLAY.bosses; core boss-guard.ts; docs/decisions/2026-11-30-boss-results-guard.md). Solo
@@ -283,10 +284,12 @@ export async function weighBosses(
  * rule for them). Then, whatever happened before it, battles past FAIRPLAY.bosses.keepDays go, a flagged player's kept (the privacy
  * policy's 90 days). One player's weigh that fails is logged and counted (`failed`, only when there's one), and the rest are still weighed
  * (the delta review of #1088, N-a: one throw skipped the purge, and a player who always threw, taken first as the longest waiting, blocked
- * every player behind them). Returns how many it weighed and newly flagged.
+ * every player behind them). It starts on a player only while it has spent less than `queries` of D1's (its share of the scheduled run's,
+ * index.ts); the rest wait for the next run. Returns how many it weighed and newly flagged.
  */
-export async function bossGuardRun(sql: Sql, now: number): Promise<{ players: number; flagged: number; failed?: number }> {
+export async function bossGuardRun(db: Sql, now: number, opts: { queries?: number } = {}): Promise<{ players: number; flagged: number; failed?: number }> {
   const b = FAIRPLAY.bosses;
+  const { sql, used } = counted(db);
   try {
     // (The oldest unread rows by the waiting index, then their players by how long each has waited: a run always takes the longest waiting,
     // so every player with battles is weighed within a few runs, however many there are. Before: the lowest ids, the same 50 every run.)
@@ -299,7 +302,10 @@ export async function bossGuardRun(sql: Sql, now: number): Promise<{ players: nu
     );
     let flagged = 0;
     let failed = 0;
+    let players = 0;
     for (const { user_id: userId, resident } of who) {
+      if (used() >= (opts.queries ?? Infinity)) break;
+      players++;
       try {
         if ((await weighPlayer(sql, userId, now, resident === 1)) === "new") flagged++;
       } catch (e) {
@@ -307,7 +313,7 @@ export async function bossGuardRun(sql: Sql, now: number): Promise<{ players: nu
         console.error(`boss results guard: weighing ${userId} failed: ${String(e)}`);
       }
     }
-    return { players: who.length, flagged, ...(failed ? { failed } : {}) };
+    return { players, flagged, ...(failed ? { failed } : {}) };
   } finally {
     await sql.run(
       "DELETE FROM fairplay_bosses WHERE at < ? AND user_id NOT IN (SELECT user_id FROM fairplay_boss_flags WHERE status = 'flagged')",

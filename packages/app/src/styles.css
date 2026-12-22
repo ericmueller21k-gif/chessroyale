@@ -2175,6 +2175,18 @@ p {
   font-size: 14px;
   line-height: 1.25;
 }
+/* (Your own turn in a 50 v 50, Dec 21: "Your move.", and red once the next miss removes you.) */
+.waiting-banner.slot-idle.slot-yours {
+  color: var(--text);
+}
+/* (The connection dropped, any match: "Reconnecting…" in a line that's already there, in the 1 v 1's red.) */
+.waiting-banner.slot-idle.slot-yours.last,
+.link-down,
+.opening-name.link-down,
+.result-text.link-down,
+.fd-queue-line.link-down {
+  color: var(--bad);
+}
 .waiting-banner.slot-idle > i {
   flex: none;
   width: 22px;
@@ -29256,7 +29268,7 @@ body.mo-on .mm-scrim {
 /* ---- Boss Battle's party in the battle (components/BossDock.tsx, PartyMates; docs/decisions/2026-10-30-boss-party.md) ----
    Your teammates' pawns, small, no names, each on a disc of its seat's color (its arrows' color), a check once it has
    picked this turn or "…" while it thinks, and for whoever may kick a small Kick under one who hasn't (grey for the first
-   minute). Your own pawn stands on your color's disc. Placed over the dock's room, so nothing in it moves. */
+   minute). Your own pawn stands on your color's disc beside teammates, on nothing alone. Placed over the dock's room, so nothing in it moves. */
 .pt-disc {
   position: absolute;
   left: 50%;
