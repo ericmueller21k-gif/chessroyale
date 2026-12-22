@@ -57,6 +57,51 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   expect(errors).toEqual([]);
 });
 
+test("a champion's raised sword passes behind the clock on phones, and he stays in front of the panel (Dec 22)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own phones");
+  test.setTimeout(3 * 60_000);
+  for (const [width, height, champion] of [[390, 844, ""], [430, 932, ""], [390, 844, "ninja"]] as const) {
+    const at = `${champion || "god-king"} at ${width} x ${height}`;
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width, height } });
+    const page = await ctx.newPage();
+    await page.goto(`/?debug&laststand=0&boss=gingerbread&clock=60${champion ? `&champion=${champion}` : ""}`);
+    await bossAloneFromHome(page);
+    await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
+    // Every frame of his command from his spot: what is drawn on top where his figure's box crosses the clock's, the status box's and the panel's.
+    await page.evaluate(() => {
+      const seen = ((window as any).__over = { clock: 0, box: 0, panel: 0, wrong: [] as string[] });
+      const css = document.createElement("style");
+      css.textContent = ".boss-dock .gk-unit :is(.god-king, .gk-canvas) { pointer-events: auto !important; }"; // (so a point finds his drawing's box)
+      document.head.append(css);
+      const look = () => {
+        const his = document.querySelector(".boss-dock .gk-unit.acting .gk-canvas");
+        const r = his?.getBoundingClientRect();
+        for (const [k, sel] of [["clock", ".dk-clock"], ["box", ".boss-dock-status"], ["panel", ".dk-panel"]] as const) {
+          const b = document.querySelector(sel)?.getBoundingClientRect();
+          if (!r || !b) continue;
+          const [l, t, right, foot] = [Math.max(r.left, b.left), Math.max(r.top, b.top), Math.min(r.right, b.right), Math.min(r.bottom, b.bottom)];
+          if (right - l < 2 || foot - t < 2) continue;
+          const all = document.elementsFromPoint((l + right) / 2, (t + foot) / 2);
+          const [a, c] = [all.findIndex((e) => his!.contains(e)), all.findIndex((e) => !!e.closest(sel))];
+          if (a < 0 || c < 0) continue;
+          seen[k]++;
+          if (k === "panel" ? a > c : a < c) seen.wrong.push(k);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+      (window as any).match.callKing(false);
+    });
+    await expect(page.locator(".boss-dock .gk-unit.acting")).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.locator(".boss-dock .gk-unit.acting")).toHaveCount(0, { timeout: 30_000 });
+    const over = await page.evaluate(() => (window as any).__over);
+    expect(over.wrong, at).toEqual([]);
+    expect(over.clock, `${at}: frames his figure's box crosses the clock`).toBeGreaterThan(5);
+    expect(over.panel, `${at}: frames it crosses the panel`).toBeGreaterThan(5);
+    await ctx.close();
+  }
+});
+
 
 type Box = { x: number; r: number; y: number; b: number };
 const boxes = (page: Page) =>

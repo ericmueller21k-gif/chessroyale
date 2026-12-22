@@ -5949,6 +5949,14 @@ button.history-label {
   width: var(--dk-w, 100%);
   margin-left: var(--dk-left, 0px);
 }
+/* A phone: the row is drawn over the God King (any champion) standing under it, so a raised sword passes behind the clock. His words and
+   his menu (z-index 12) stay over the row, and he stays over the panel beside him (Eric, Dec 8). */
+@media (max-width: 899px), (max-height: 599px) {
+  .boss-dock > .boss-dock-main {
+    position: relative;
+    z-index: 1;
+  }
+}
 /* (One line tall, Eric, Oct 25: "about half as tall… one line of text, never more", the clock on the same line; it was
    62 px with two lines.) */
 .boss-dock-main {
