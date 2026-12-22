@@ -1,5 +1,3 @@
-Title: Puddles' gone plants clear on time (the same clock bug as Babur's flight)
-
 **What was wrong:** the follow-up to #1661. Puddles' board layer (`GardenLayer`) woke itself as a plant's last leaves had fallen, but drew by its parent's older `now`, so the plant waited for the your-turn screen's next draw (every 200 ms).
 
 **Player-visible change:** a plant that has left is cleared on time, up to 200 ms sooner. No layout, size or text change, so no key-sizes sheet.
@@ -17,3 +15,7 @@ Title: Puddles' gone plants clear on time (the same clock bug as Babur's flight)
 **Checks changed:** none.
 
 **Lane:** targeted.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRt7Nh8jUpHdaTGDfrf
