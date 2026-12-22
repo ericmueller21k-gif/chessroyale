@@ -1021,6 +1021,10 @@
       ],
       "specs": ["e2e/friends.spec.ts", "e2e/profile.spec.ts"]
     },
+    "buying and wearing a champion": {
+      "paths": ["e2e/champion-shop.spec.ts", "packages/app/src/champion-shop/**", "packages/app/src/champion-tab/**", "packages/app/src/champion-open/**", "packages/server/src/champions.ts"],
+      "specs": ["e2e/champion-shop.spec.ts", "e2e/shop.spec.ts"]
+    },
     "the shop's Champions tab (Dec 21: the display, the odds, the preview)": {
       "paths": ["e2e/champion-tab.spec.ts", "packages/app/src/champion-tab/**"],
       "specs": ["e2e/champion-tab.spec.ts"]

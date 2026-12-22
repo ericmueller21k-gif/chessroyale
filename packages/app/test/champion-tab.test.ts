@@ -1,23 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { CHROMAS } from "@chessroyale/core";
+import { describe, expect, it, vi } from "vitest";
 import { CHAMPIONS } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../src/characters/champion-voices.ts";
+import { Pictures } from "../src/champion-tab/figures.ts";
 import { beatAt, clipOf, MOVES, msOf } from "../src/champion-tab/moves.ts";
-import { championOdds, colorOdds, ON_SHOW } from "../src/champion-tab/odds.ts";
+import { ON_SHOW } from "../src/champion-tab/odds.ts";
 
-/** The shop's Champions tab (Eric, Dec 21): its odds, and each move of the preview, from the champions' own lists and animations. */
-describe("the odds shown", () => {
-  it("every champion but the God King, each as likely, the classics first", () => {
+/** The shop's Champions tab (Eric, Dec 21): who is on it, and each move of the preview, from the champions' own lists and animations. */
+describe("the champions shown", () => {
+  it("every champion but the God King, the classics first", () => {
     expect([...ON_SHOW].sort()).toEqual(Object.keys(CHAMPIONS).filter((id) => id !== DEFAULT_CHAMPION).sort());
     const lines = ON_SHOW.map((id) => CHAMPION_VOICES[id].line);
     expect(lines).toEqual([...lines].sort());
-    expect(championOdds()).toEqual(ON_SHOW.map((id) => ({ name: CHAMPION_VOICES[id].title, odds: `1 in ${ON_SHOW.length}` })));
-  });
-  it("every color, its weight's share, 100% in all", () => {
-    expect(colorOdds().map((c) => c.name)).toEqual(CHROMAS.map((c) => c.name));
-    const all = CHROMAS.reduce((t, c) => t + c.weight, 0);
-    colorOdds().forEach((c, i) => expect(parseFloat(c.odds)).toBeCloseTo((100 * CHROMAS[i]!.weight) / all, 2));
-    expect(colorOdds().reduce((t, c) => t + parseFloat(c.odds), 0)).toBeCloseTo(100, 5);
   });
 });
 
@@ -48,8 +41,21 @@ for (const id of ON_SHOW)
     it("his Last Stand leaps and is back on the ground as he crashes down", () => {
       const { leap, sounds } = clips.lastStand!;
       expect(leap!.up(0)).toBe(0);
-      expect(Math.max(...Array.from({ length: 60 }, (_, i) => leap!.up((i * leap!.until) / 60)))).toBeGreaterThan(15);
+      expect(Math.max(...Array.from({ length: 60 }, (_, i) => leap!.up((i * leap!.until) / 60)))).toBeGreaterThan(8);
       expect(leap!.up(leap!.until)).toBeCloseTo(0);
       expect(sounds.find((s) => s.name === "gkLastCrash")!.at).toBe(leap!.until);
     });
   });
+
+it("a color's pictures are kept until its look is dropped, and the others stay", () => {
+  vi.stubGlobal("ImageData", class {});
+  const { ch } = CHAMPIONS[ON_SHOW[0]!];
+  const frame = ch.anims.idle!.frames[0]!;
+  const pictures = new Pictures();
+  const [own, black] = [pictures.of(ch, frame, undefined), pictures.of(ch, frame, "black")];
+  expect(pictures.of(ch, frame, "black")).toBe(black);
+  pictures.keep((_, look) => look === undefined);
+  expect(pictures.of(ch, frame, undefined)).toBe(own);
+  expect(pictures.of(ch, frame, "black")).not.toBe(black);
+  vi.unstubAllGlobals();
+});

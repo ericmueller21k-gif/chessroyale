@@ -11,6 +11,7 @@ import { BOARD_SKINS, boardItemId, boardPrice } from "./boards.ts";
 import { CHAT_PACKS, chatPackItem, type ChatPicks } from "./chat.ts";
 import { adminFirst } from "./boss.ts";
 import { BOSS_CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, type BossCrateDef } from "./crates.ts";
+import type { ChampionsState } from "./champions.ts";
 import type { Rng } from "./rng.ts";
 import { QUICK_CHAT, SHOP } from "./settings.ts";
 
@@ -111,6 +112,8 @@ export interface ShopState {
    * or null: the free colors this device picked (the locker's Boards tab).
    */
   board: string | null;
+  /** Your champions in their colors, and the one you wear (Dec 21; champions.ts). Missing from a server before it. */
+  champions?: ChampionsState;
   /** An admin's: the items in `owned` that are admin copies (admin-copies.ts; never stored). */
   admin?: string[];
 }

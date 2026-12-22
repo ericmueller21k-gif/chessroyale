@@ -1,0 +1,45 @@
+/**
+ * What a buy gave, shown (docs/areas/shop.md, "Champions for coins"): the opening (champion-open/, its own chunk), with Use and Done. Buy
+ * waits for that chunk before anything is paid (`loadOpening`). If the opening then fails as it draws, a plain window says which champion
+ * you got.
+ */
+import { useErrorBoundary } from "preact/hooks";
+import { CHROMAS, type ChromaId } from "@chessroyale/core";
+import { BackStep } from "../back-steps.ts";
+import { theTitle } from "../champion-on.ts";
+import type { ChampionId } from "../characters/champion-voices.ts";
+import { lazyGroup } from "../lazy.tsx";
+import { captureError } from "../problems.ts";
+import { ShopPop } from "../screens/Shop.tsx";
+import { wear } from "./wear.ts";
+
+const opening = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"));
+const ChampionOpen = opening.screen("ChampionOpen", null);
+/**
+ * Asks for the opening's chunk: whether it's here with its styles. (Its code loads without them when their file fails, and they aren't
+ * asked for again until the page is loaded again: champion-open.css sets `--champion-open` once it's in.)
+ */
+export const loadOpening = async (): Promise<boolean> => !!(await opening.preload()) && getComputedStyle(document.documentElement).getPropertyValue("--champion-open") !== "";
+
+export function ChampionGot({ champion, chroma, onDone }: { champion: ChampionId; chroma: ChromaId; onDone: () => void }) {
+  const [broken] = useErrorBoundary((error) => captureError("render", error));
+  const use = () => void wear({ champion, chroma, colors: "primary" }).catch(() => undefined);
+  if (!broken && opening.loaded()) return <ChampionOpen champion={champion} chroma={chroma} onUse={use} onDone={onDone} />;
+  return (
+    <ShopPop label="Your new champion" onClose={onDone}>
+      <BackStep onClose={onDone} />
+      <h2 class="ff-title shop-pop-title">Your new champion</h2>
+      <p class="shop-pop-say" role="status">
+        You got {theTitle(champion)} in {CHROMAS.find((c) => c.id === chroma)!.name}.
+      </p>
+      <div class="locker-dialog-actions">
+        <button type="button" class="ff-button small" autoFocus onClick={() => (use(), onDone())}>
+          Use
+        </button>
+        <button type="button" class="ff-button small" onClick={onDone}>
+          Done
+        </button>
+      </div>
+    </ShopPop>
+  );
+}

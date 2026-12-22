@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, TRADES, XP, dollars } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SHOP, SUPPORT_EMAIL, TRADES, XP, dollars } from "@chessroyale/core";
 import { countryNames } from "../handbook/content.ts";
 
 /**
@@ -186,7 +186,7 @@ export function Privacy() {
       />
       <Item
         title="Your locker and rewards"
-        what={<p>Your items, coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.</p>}
+        what={<p>Your items,{SHOP.champions.roll.length ? " champions," : ""} coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
         kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
       />
@@ -527,7 +527,10 @@ export function Terms() {
 
       <h3>Virtual items</h3>
       <ul>
-        <li>Crates, coins, items, God King effects and chat packs are cosmetic and never change how a match is played or scored.</li>
+        <li>
+          Crates, coins, items,{SHOP.champions.roll.length ? " champions," : ""} God King effects and chat packs are cosmetic and never change how a match is
+          played or scored.
+        </li>
         {/* (Friend trades, Dec 16: once trading is open to players (TRADES.enabled), items move between friends, and a deal made outside
             the game is the players' own. Until then, the line before it. docs/decisions/2026-12-16-friend-trades.md.) */}
         {TRADES.enabled ? (
@@ -550,10 +553,14 @@ export function Terms() {
           <li>They have no cash value and can't be sold, traded or exchanged for money, in the game or outside it.</li>
         )}
         <li>You get a license to use them in the game, not ownership. They go when your account is deleted.</li>
-        <li>Every crate's odds are in <a href="#hb-crates">Crates and items</a>, above, and our server opens every crate.</li>
+        <li>
+          {SHOP.champions.roll.length ? "Every crate's odds and a random champion's" : "Every crate's odds"} are in <a href="#hb-crates">Crates and items</a>, above, and our
+          server {SHOP.champions.roll.length ? "rolls every one" : "opens every crate"}.
+        </li>
         <li>
           Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else is earned by
-          playing or bought with coins. Crates and crate keys are sold for coins in the Shop, except in Belgium.
+          playing or bought with coins. {SHOP.champions.roll.length ? "Crates, crate keys and random champions" : "Crates and crate keys"} are
+          sold for coins in the Shop, except in Belgium.
         </li>
         <li>We may change or retire items, and items, coins and stats from the testing period may be reset at launch.</li>
       </ul>
