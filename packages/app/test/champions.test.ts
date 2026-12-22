@@ -17,6 +17,8 @@ import { SEAL_BUY_ITEM, sealHint } from "../src/town/seal-lines.ts";
 import { TWO_BOARD_LINES } from "../src/two-boards-lines.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
+/** The champions who keep some of the God King's own sounds (a cue of `null` in their table). */
+const KEEPS_HIS_SOUNDS: readonly string[] = ["god-queen"];
 const ms = (a: Anim) => a.frames.reduce((t, f) => t + f.ms, 0);
 /** Every cue of an animation and when it comes. */
 const cues = (a: Anim) => {
@@ -161,7 +163,10 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       const RATE = 22050;
       const all = [...GOD_KING_SOUNDS.filter((c) => c !== "start"), ...Object.keys(KING_FILE_S)] as ChampionCue[];
       expect(Object.keys(sounds!).sort()).toEqual([...all].sort());
-      // (A cue of `null` is the God King's own sound, kept: playKing plays his.)
+      // (A cue of `null` is the God King's own sound, kept: playKing plays his. Only the champions listed may, and only a cue he has.)
+      const his = all.filter((c) => !sounds![c]);
+      if (!KEEPS_HIS_SOUNDS.includes(id)) expect(his).toEqual([]);
+      for (const cue of his) expect(cue in GOD_KING_SOUNDS || cue in KING_FILE_S, `${cue}: his own`).toBe(true);
       for (const cue of all.filter((c) => sounds![c])) {
         const s = championSound(`${id}:${cue}`, RATE);
         const his = cue in KING_FILE_S ? KING_FILE_S[cue as keyof typeof KING_FILE_S] : godKingSound(cue as "cant", RATE).length / RATE;
