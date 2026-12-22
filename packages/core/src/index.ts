@@ -23,6 +23,7 @@ export * from "./scoresheets.ts";
 export * from "./chat.ts";
 export * from "./crates.ts";
 export * from "./champions.ts";
+export * from "./champion-capsule.ts";
 export * from "./welcome.ts";
 export * from "./bonus-crate.ts";
 export * from "./coin-boost.ts";

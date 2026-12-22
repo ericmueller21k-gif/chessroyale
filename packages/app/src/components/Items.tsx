@@ -454,7 +454,7 @@ function Gingerbread({ p, side }: { p: Paint; side: "w" | "b" }) {
 }
 
 /** The board's pawn (HunChess's own: its outline, scripts/pieces/build.mjs `PAWN`), on the 100 × 100 square (for skins that show the pawn itself). */
-const PAWN_PATH =
+export const PAWN_PATH =
   "M 22.5,9 A 4,4 0 0 1 25.7,15.4 C 27.8,16.4 29.1,18.4 29.1,20.6 C 29.1,22.8 28,24.6 26.5,25.7 C 29.6,27.2 32.6,31 33,36 L 33.8,36.5 C 34.3,36.8 34.4,37.2 34.4,37.7 L 34.4,38.9 C 34.4,39.3 34.1,39.5 33.7,39.5 L 22.5,39.5 L 11.3,39.5 C 10.9,39.5 10.6,39.3 10.6,38.9 L 10.6,37.7 C 10.6,37.2 10.7,36.8 11.2,36.5 L 12,36 C 12.4,31 15.4,27.2 18.5,25.7 C 17,24.6 15.9,22.8 15.9,20.6 C 15.9,18.4 17.2,16.4 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
 
 /**

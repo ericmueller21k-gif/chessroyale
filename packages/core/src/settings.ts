@@ -6813,6 +6813,12 @@ export const WELCOME_GIFT = {
   /** The level from which a Welcome Crate opens (Eric, Nov 27: "it's only openable after level 5 is reached"); the server refuses below. */
   openLevel: 5,
   /**
+   * The Welcome Champion Capsule (Eric, Dec 21; core champion-capsule.ts): one free random champion per account, beside the first crate. The
+   * champions it can give, each as likely, by their ids in the app's champion-voices.ts, whether or not the Shop sells them yet
+   * (`SHOP.champions.roll`). Empty turns it off: nobody gets, sees or opens one.
+   */
+  championCapsule: ["storm-wizard", "ninja", "reina", "goose", "bunny", "baboon"] as readonly string[],
+  /**
    * A solo game counts toward them only with XP.minMoves of your own moves (as its XP) and at least this many seconds of the server's
    * time (POST /api/xp/solo/start, then its result): its result is the device's word, and empty posts earned crates (the outside
    * review of Nov 10, finding 10). By moves, not 3 minutes, so a quick boss loss or a first-stage knockout still counts (the review of

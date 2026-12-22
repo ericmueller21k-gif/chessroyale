@@ -1030,6 +1030,19 @@
       "paths": ["e2e/champion-tab.spec.ts", "packages/app/src/champion-tab/**"],
       "specs": ["e2e/champion-tab.spec.ts"]
     },
+    "the Welcome Champion Capsule (Dec 21)": {
+      "paths": [
+        "e2e/champion-capsule.spec.ts",
+        "packages/app/src/champion-tab/**",
+        "packages/app/src/champion-open/**",
+        "packages/app/src/champion-shop/**",
+        "packages/app/src/components/CapsuleArt.tsx",
+        "packages/app/src/components/WelcomeNotice.tsx",
+        "packages/server/src/champion-capsule.ts",
+        "packages/server/src/champions.ts"
+      ],
+      "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
+    },
     "the shop, crates and icons": {
       "paths": [
         "packages/app/src/screens/Shop.tsx",
