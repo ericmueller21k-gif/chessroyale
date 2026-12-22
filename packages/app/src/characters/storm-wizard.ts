@@ -120,8 +120,6 @@ const hat = (): Part => {
         cv[y]![x] = x < 10 ? "g" : x < 21 ? "G" : "h";
         break;
       }
-  // A silver star on the cone.
-  for (const [x, y, k] of [[12, 9, "y"], [11, 10, "g"], [12, 10, "y"], [13, 10, "g"], [12, 11, "g"]] as const) cv[y]![x] = k;
   return { grid: toGrid(cv) };
 };
 
@@ -413,8 +411,18 @@ const robeIn = (down: number, lean: number, wind: number, phase: number) =>
   });
 /** His beard, `long` rows of it: on his knees its end is on the ground. */
 const beardIn = (long: number, wind: number, phase: number) => part(`beard:${long}:${wind}:${phase}`, () => slid({ grid: beard().grid.slice(0, long) }, (t) => wind * 13 * t ** 1.5 + (0.9 + Math.abs(wind) * 1.6) * t * flutter(phase, t, 1.2)));
+/** The silver crescent moon on his hat, drawn once the cone is bent, as the robe's bolt is. */
+const MOON = [".yyd.", "yyddd", "yyddd", "yyddy", ".yyg."] as const;
 /** The hat, its cone bent by the wind. */
-const hatIn = (wind: number, phase: number) => part(`hat:${wind}:${phase}`, () => slid(hat(), (t) => (t > 0.6 ? 0 : wind * 5 * ((0.6 - t) / 0.6) ** 1.3 + Math.abs(wind) * (0.6 - t) * 2 * flutter(phase, t))));
+const hatIn = (wind: number, phase: number) =>
+  part(`hat:${wind}:${phase}`, () => {
+    const plain = hat();
+    const { part: p, x } = slid(plain, (t) => (t > 0.6 ? 0 : wind * 5 * ((0.6 - t) / 0.6) ** 1.3 + Math.abs(wind) * (0.6 - t) * 2 * flutter(phase, t)));
+    const cv = fromGrid(p.grid);
+    const edgeAt = (grid: Part["grid"]) => grid[9]!.search(/[^.]/);
+    MOON.forEach((row, j) => [...row].forEach((k, i) => k !== "." && (cv[7 + j]![12 + i + edgeAt(p.grid) - edgeAt(plain.grid)] = k)));
+    return { part: { ...p, grid: toGrid(cv) }, x };
+  });
 /** The cloak hanging at his back. */
 const cloakIn = (down: number, wind: number, phase: number) =>
   part(`cloak:${down}:${wind}:${phase}`, () => {
