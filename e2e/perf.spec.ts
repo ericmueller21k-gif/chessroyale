@@ -1429,3 +1429,34 @@ test("the bundle's drop on a slow phone: its crates stacking, its keys fanning i
   expect(s.p95, "95th percentile frame (ms)").toBeLessThan(34);
   expect(s.max, "the longest frame (ms)").toBeLessThan(50);
 });
+
+/**
+ * The shop's Champions tab (Dec 21, champion-tab/): the display with a champion moving, then the preview through every move, at the
+ * device's own speed (Eric, Dec 11: slow phones aren't judged). It's drawn whole before it shows, so its first seconds count too.
+ */
+test("the Champions tab: the display's first eight seconds and a preview's every move, every frame within budget (Dec 21)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");
+  test.setTimeout(2 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  await expect(page.locator(".ct-champion").first()).toBeVisible();
+  const take = async () => frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  await take();
+  await page.waitForTimeout(8000);
+  const display = await take();
+  console.log(`the Champions tab's display: ${f(display)}`);
+  await page.getByRole("button", { name: "Preview the Ninja" }).click();
+  await take();
+  for (const name of ["Strike", "Play a move", "Last Stand", "Take the blows", "Fall", "Get up"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.waitForTimeout(2600);
+  }
+  const moves = await take();
+  console.log(`a champion's preview, every move: ${f(moves)}`);
+  for (const s of [display, moves]) {
+    expect(s.n, "frames").toBeGreaterThan(200);
+    expect(s.p95, "95th percentile frame (ms)").toBeLessThan(20);
+    expect(s.max, "the longest frame (ms)").toBeLessThan(50);
+  }
+});

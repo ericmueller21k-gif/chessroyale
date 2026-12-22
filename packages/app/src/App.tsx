@@ -545,7 +545,7 @@ export function App() {
     if (m) openProfile(stepView?.page === "profile" ? stepView.target : m[1] ? { uid: m[1], name: "" } : { you: true, name: "" });
   });
   const profileOpen = useProfileTarget();
-  const [showShop, setShowShop] = useState<false | "shop" | "locker" | "chat" | "crates">(() =>
+  const [showShop, setShowShop] = useState<false | "shop" | "locker" | "chat" | "crates" | "champions">(() =>
     location.pathname === "/shop" ? (stepView?.page === "shop" && stepView.tab) || "shop" : false,
   );
   const [showSettings, setShowSettings] = useState(() => location.pathname === "/settings");
