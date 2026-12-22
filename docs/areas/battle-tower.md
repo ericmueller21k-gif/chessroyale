@@ -728,10 +728,9 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   [2026-11-20-tower-primary-boss.md](../decisions/2026-11-20-tower-primary-boss.md).
 
 - **The bosses' banter (Dec 21, [2026-12-21-boss-banter.md](../decisions/2026-12-21-boss-banter.md)):** on a floor of several one boss says a line to another, who answers
-  (`characters/tower-banter.ts` `TOWER_BANTER`; when and which: app `tower-banter.ts`, run by TowerBar; pace: core `TOWER_BANTER_PACE`). Only on your
-  turn with nobody talking and clock to spare; a power beginning takes it off (`castOn`). The clerk's lines (`CLERK_LINES`) are said in the lobby by Town.tsx:
-  Start, down from a floor, your first visit. Beside the board the words are over every
-  figure (`.tw-side-fig` is never a layer of its own; tower.css). Checks: app `tower-banter-pace.test.ts`, `e2e/battle-tower-shared.spec.ts` ("the bosses talk to each other").
+  (`characters/tower-banter.ts`; when and which: app `tower-banter.ts`, run by TowerBar; pace: core `TOWER_BANTER_PACE`). Only on your turn, nobody talking, clock to
+  spare; a power beginning takes it off (`castOn`). Beside the board words are over every figure (`.tw-side-fig` is never a layer of its own). The clerk's lines
+  (`CLERK_LINES`) are Town.tsx's: Start, down from a floor, your first visit. Checks: `tower-banter-pace.test.ts`, `e2e/battle-tower-shared.spec.ts`.
 
 ### For PR 10 (the app)
 
