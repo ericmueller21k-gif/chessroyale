@@ -579,7 +579,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         <BrainLoadingCard
           icon={
             <span style={{ display: "block", width: "64px", height: "64px" }}>
-              {snap.players[them].face ? <img class="dv-face" src={snap.players[them].face!} alt="" /> : <Avatar look={snap.players[them].look ?? undefined} side={them} />}
+              {snap.players[them].face ? <img class="dv-face" src={snap.players[them].face!} alt="" /> : <Avatar look={snap.players[them].look ?? undefined} side={them} outlined />}
             </span>
           }
           title="Loading the bot…"

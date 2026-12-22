@@ -589,6 +589,8 @@ door's look; every class is `sq-`.
   boards (in the votes, under the cards), the panel (the votes' list) under it to the board's foot. Its check:
   `e2e/squads-three-boards.spec.ts`, "a computer window from 1099 to 1452 px…" (the lines and gaps from 1100 px, the votes at 1280 × 800).
   A phone, a tablet upright and a window under 1100 px keep the layout under it.
+  In that narrow panel the bracket is three equal columns, its cards 11 px, and in the standings' column a Mercenary row is 12 px (who it plays
+  11), so nothing in them is cut (Dec 22; `e2e/squads-mercenary.spec.ts`, "who each squad plays…").
 - **A match** (`screens/SquadsMatch.tsx`): the score and round on top, the strip, every board in the lobby as tiny
   boards (`TinyBoard`, match by match, your squad's ringed, YOU on your board and NEXT on the next board you'll move on (Relay skips a finished one, as the quick jump does: Nov 18); tappable only once
   you've moved or locked in: one opens full size with "Back to my board"; a new half that asks something of you brings

@@ -726,6 +726,18 @@
   .screen.game.sq-game > .sq-panel > .waiting-banner.slot-idle {
     height: 56px;
   }
+  /* (The bracket in this narrow panel, Dec 22: three equal columns, so "Final · Team vote" and every squad's name beside its score are whole.) */
+  .screen.game.sq-game > .sq-panel > .sq-bracket {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .screen.game.sq-game > .sq-panel .sq-bracket-title {
+    letter-spacing: -0.3px;
+  }
+  .screen.game.sq-game > .sq-panel .sq-bcard {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
   /* The standings: "Squads · team clocks" in the strip, then their rows' box from the board's top to its foot (board-foot.ts), the rows
      scrolling inside it where they're taller (Eric's laptop), as the column's panel. */
   .sq-arena:has(> .screen.game:is(.sq-game, .cf-vote)) > .tower-side {
