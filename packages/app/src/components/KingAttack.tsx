@@ -202,12 +202,12 @@ export function KingAttack({
   const r = Number(shown[1]) - 1;
   const col = orientation === "white" ? f : 7 - f;
   const row = orientation === "white" ? 7 - r : r;
-  // His line, as he lands: into his voice (his text box, for its time). Its key says when he's on the board's lower half (VoiceBubble).
+  // His line, as he lands: into his voice (his text box, for its time). Its key says when he's below the board's top three rows (VoiceBubble).
   const landed = t >= KING_ATTACK.landAt;
   useLayoutEffect(() => {
     if (!landed || !kit || t > KING_ATTACK.ms) return;
     const line = pickLine(kit, "kingAttack", seed) ?? kit.lines.kingAttack?.[0];
-    if (line) bossVoice.say(line, `${boss.id}:${boss.startMove}:kingAttack:${row >= 4 ? "low:" : ""}${seed}`, CRITICAL);
+    if (line) bossVoice.say(line, `${boss.id}:${boss.startMove}:kingAttack:${row >= 3 ? "low:" : ""}${seed}`, CRITICAL);
   }, [landed]);
   if (!kit || !ka || t < 0) return null;
   // (At a mate the king stays gone, in the dark, until the result; in the Last Stand it's over when he's gone.)

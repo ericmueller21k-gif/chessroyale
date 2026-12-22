@@ -11489,7 +11489,12 @@ body:has(.gk-command) > .dk-plus {
   }
 }
 /* The Last Stand's lines: the blunder and what it loses, whole in the box's own room ("?? Blunder: Nbxd7+ · Your chances 53% → 50%"; Dec 22): the text
-   smaller first, then its shorter words, then without its "??". (A tablet across is drawn smaller already, so there the words alone.) */
+   smaller first, then shorter words, step by step to a small phone's "?? Nbxd7+ · Odds 53→50%", and its "He takes the blow!" alone. (A tablet
+   across is drawn smaller already, so there the words alone.) */
+.stand-short,
+.stand-tiny {
+  display: none;
+}
 @container dock-words (max-width: 312px) {
   :root:not(.tablet-across) .dock-line.stand-line {
     font-size: 11px;
@@ -11509,8 +11514,35 @@ body:has(.gk-command) > .dk-plus {
     display: inline;
   }
 }
+@container dock-words (max-width: 244px) {
+  .stand-full {
+    display: none;
+  }
+  .stand-full + .stand-short {
+    display: inline;
+  }
+}
 @container dock-words (max-width: 236px) {
-  .blunder-mark .blunder-q {
+  .blunder-mark .blunder-q,
+  .dock-line.blunder-words .narrow-only {
+    display: none;
+  }
+  .blunder-words .stand-short {
+    display: inline;
+  }
+  .stand-line {
+    word-spacing: -0.5px;
+  }
+}
+/* (Not a two-board phone's narrow column, whose words wrap.) */
+@container dock-words (min-width: 80px) and (max-width: 200px) {
+  .blunder-mark .blunder-q,
+  .stand-tiny {
+    display: inline;
+  }
+  .blunder-mark .blunder-name,
+  .blunder-words .stand-short,
+  .dk-text > .dock-line.stand-back {
     display: none;
   }
 }

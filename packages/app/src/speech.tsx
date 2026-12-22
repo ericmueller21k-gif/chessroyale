@@ -319,7 +319,7 @@ export function VoiceBubble({
   }, [voice]);
   // (`mine`: of several speakers sharing the voice, only the lines this box's speaker says: a Battle Tower floor's bosses, TowerBar.)
   if (!line || hidden || (mine && !mine(line.key))) return null;
-  // (His line as he attacks the king on the board's lower half: a box beside the board stands by its upper half for it, two-boards.css.)
+  // (His line as he attacks the king below the board's top three rows: a box over the board stands at its top for it, two-boards.css.)
   const box = line.key.includes(":kingAttack:low:") ? `${cls} attack-low` : cls;
   // (A paced line in a boss bar (`balanced`: two rows, too few for a whole line of two sentences): a sentence at a time, each its
   // own page, typed in turn (pacedPage). Elsewhere the whole line, its sentences typed in turn.)
