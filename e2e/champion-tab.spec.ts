@@ -42,8 +42,9 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   });
   expect(covered).toBe(0);
 
-  // The buy: its price, greyed.
-  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins. Buying opens soon` })).toBeDisabled();
+  // The buy: its price, greyed while nothing is on sale.
+  const onSale = SHOP.champions.roll.length > 0;
+  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins${onSale ? "" : ". Buying opens soon"}`, exact: true })).toBeEnabled({ enabled: onSale });
 
   // Now and then one of them does a move, one at a time.
   const moving = () => cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).filter((c) => c.dataset.move).length);
