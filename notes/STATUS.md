@@ -123,6 +123,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-22 21:16Z by the clock (leave question)
 - **#1682 opened: claude/leave-questions-2** 5f13c203fa5ef04d382f1e779d7ba09723c12080, on top of #1675 (merge #1675 FIRST). Read by me, stills good (findings 68, 69 fixed). Runs every spec. Needs green + the layout watch, then merge, archive session_01JuCWRuYKfFZZuNajsKZ9fB.
 
+## 2026-12-22 21:17Z by the clock (wide columns, layout watch)
+- **#1679: a new push is coming** (layout watch on 4d82ccee: chat with no whole line at 700 tall just past the switch; the champion's 5-row lines over the crowd's third row with bots; the menu's labels coming and going: my call, icons until three columns). New pictures for Eric with it. c676c54ea's run may be replaced.
+- Layout watch now on #1681, then #1682, then #1679.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
