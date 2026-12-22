@@ -19,7 +19,7 @@ God King's name, lines and sounds. He's now a full one. Only testers can pick hi
 **What a player sees change:** nothing. Only a tester can turn him on.
 **Stills:** `stills/storm-wizard-2`: thirteen sheets of the eight key sizes, each cell checked by eye (battle, strike, a hit, Last Stand's
 banner, blows and fall, two boards, Santa, the Hidden Boss's phase 2, solo's party, a tower floor, the raid with bots, Settings), clips of a
-real battle on phone and laptop, GIFs, chromas, lines and sounds. No sheet: an online raid with other players, and a tower party.
+real battle on phone and laptop (made before the moon on his hat), GIFs, chromas, lines and sounds. No sheet: an online raid with other players, and a tower party.
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
 **Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard's strike banner says "God King" → "Storm Wizard"; his
