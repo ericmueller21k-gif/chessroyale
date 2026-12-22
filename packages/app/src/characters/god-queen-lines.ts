@@ -63,7 +63,7 @@ export const GOD_QUEEN_LINES: ChampionLines = {
   thaw: ["The ice is breaking! More pieces can move.", "It's melting! Our side can move.", "Some are free now. The rest will follow.", "The ice gave way! Back to the battle.", "Warmth at last! We're moving."],
   thawed: ["The ice is gone. Everyone, back to work!", "All thawed! Every piece can move again.", "The storm is over. We're whole again!"],
   funhouse: ["Upside down? Pay it no mind!", "The clown moved for us! We'll repair it.", "He took our turn? Fine. The next one is ours.", "It's only lights and noise! Stay calm."],
-  showdown: ["We have to accept a duel. Pick a good one!", "One of these three duels is a trap. Look hard!", "We have to draw. Find the winning duel!"],
+  showdown: ["We have to accept a duel. Pick a good one!", "Beware! At least one duel is a trap.", "A duel is our next move. Choose with care!"],
   fullMoon: ["The moon is making him stronger! Weigh every move now.", "His power is almost a match for mine. Be very careful!", "The moon has him at full power. This is his very best!", "The moonlight will pass. Stay steady until it does."],
   mateThreat: ["Mate is coming! Cover the king.", "It wants mate next. Look again!", "They're at the gate. Protect your king!"],
   queenLost: ["Our queen piece is gone. Fight on!", "Our queen piece! They'll pay.", "They took our queen piece. I'm still here."],
