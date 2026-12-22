@@ -126,8 +126,8 @@ Length is hers against his.
 |  | He moved for us? Fine. We'll take it from here. | He took our turn? Fine. The next one is ours. | −4% |
 |  | Lights and tricks! Hold your ground. | It's only lights and noise! Stay calm. | +6% |
 | showdown | A duel we must take. Choose the right one! | We have to accept a duel. Pick a good one! | +0% |
-|  | Three duels, and one's a trap. Choose well! | One of these three duels is a trap. Look hard! | +7% |
-|  | We must draw. Pick the duel that wins! | We have to draw. Find the winning duel! | +3% |
+|  | Three duels, and one's a trap. Choose well! | Beware! At least one duel is a trap. | +7% |
+|  | We must draw. Pick the duel that wins! | A duel is our next move. Choose with care! | +3% |
 | fullMoon | His strength surges with the moon! Every move counts now. | The moon is making him stronger! Weigh every move now. | −5% |
 |  | I sense his power nearly matching mine. Be on your guard! | His power is almost a match for mine. Be very careful! | −5% |
 |  | The moon made him mighty. He plays his very best now! | The moon has him at full power. This is his very best! | +2% |
