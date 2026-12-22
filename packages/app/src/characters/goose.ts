@@ -470,9 +470,9 @@ const star = ([x, y]: Pt, r: number, turn = 0): Speck[] =>
     return Array.from({ length: Math.floor(j % 2 ? r * 0.6 : r) }, (_, d) => speck(x + ux * (d + 1), y + uy * (d + 1), d < r * 0.35 ? "f" : d < r * 0.7 ? "F" : "l"));
   }).flat();
 /** His quack: arcs out from his open beak, along the way it points. */
-function quack(p: Pose, i: number, n = 2): Speck[] {
+function quack(p: Pose, i: number, n = 2, aim = p.tip ?? 0): Speck[] {
   const [x, y] = beakAt(p);
-  const deg = p.flip ? 90 - (p.tip ?? 0) : (p.tip ?? 0) - 90;
+  const deg = p.flip ? 90 - aim : aim - 90;
   return Array.from({ length: n }, (_, k) => {
     const r = 5 + k * 4 + (i % 2) * 2;
     return Array.from({ length: 2 * r + 1 }, (_, j) => {
@@ -523,8 +523,11 @@ function draw(p: Pose, extra: readonly Speck[] = []): Drawn {
 
 /** Standing by. */
 const READY: Pose = { head: [15, 11] };
-/** Off the ground, beating his wings, his neck straight up and his goggles down. */
-const UP: Pose = { y: -8, x: -3, tilt: 32, head: [13, -12], tip: 90, reach: 1, goggles: "down", eyes: "angry", feet: [[33, 48], [40, 47]], air: true, lift: -6, flap: 20 };
+/**
+ * Up on his toes, beating his wings, his neck as tall as it goes and his goggles down. His highest pixel is just under the clock on a phone,
+ * which sits right above him there: a raised head any higher hid the time.
+ */
+const UP: Pose = { y: 5, x: 1, tilt: 36, head: [16, 8], tip: 52, reach: 1, goggles: "down", eyes: "angry", feet: [[27, 57], [37, 57]], lift: -4, flap: 10 };
 /** The bolt: his whole neck thrown out at the board. */
 const THRUST: Pose = { x: -6, y: 1, tilt: 24, head: [-5, 5], tip: 45, reach: 1, goggles: "down", eyes: "angry", open: 34, wing: { a: 60 }, far: { a: 20, side: 1 }, feet: [[22, 57], [42, 57]], lift: 5, flap: 50 };
 /** Coiled for it: his neck drawn back in a deep S. */
@@ -560,10 +563,10 @@ function idleFrame(i: number): Drawn {
   }
   return draw(base);
 }
-/** Hovering with his neck straight up: `j` counts his wings' beats. */
+/** Up on his toes with his neck tall: `j` counts his wings' beats. */
 const hover = (j: number, p: Partial<Pose> = {}): Pose => {
   const lift = [0, 1, -1, -1][j % 4]!;
-  return { ...UP, y: UP.y! + lift, phase: j, ...beating(j, 0.85), feet: [[33, 48 + lift], [40, 47 + lift]], ...p };
+  return { ...UP, y: UP.y! + lift, phase: j, ...beating(j, 0.74), ...p };
 };
 
 /** Fallen: flat on his back, his feet in the air, his neck laid out along the ground and his tongue out; one foot still twitches. */
@@ -630,15 +633,15 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } =
   // His head ducks into his goggles, and his neck shoots up.
   raise: like("raise", (_, i, k) => {
     if (i === 0) return draw({ ...READY, y: 3, head: [22, 26], tip: -10, bow: 18, goggles: "down", eyes: "angry", wing: { a: 100, size: 0.9 }, far: { a: -100, size: 0.9 }, flap: -30 }, star([18, 24], 5, 20));
-    if (i === 1) return draw(hover(0, { head: [11, -4], open: 20 }), dust(0.6, 5));
+    if (i === 1) return draw(hover(0, { head: [16, 13], open: 20 }), dust(0.6, 5));
     const p = hover(k + 1, { open: 44 });
-    return draw(p, quack(p, k));
+    return draw(p, quack(p, k, 1, -12));
   }, (i) => (i === 2 ? 2 : 1)),
-  // Hovering, honking at the sky.
+  // Up on his toes, honking.
   raised: like("raised", (_, i, k) => {
     const j = i * 2 + k;
     const p = hover(j, { open: j % 4 < 2 ? 42 : 10 });
-    return draw(p, j % 4 < 2 ? quack(p, j) : j % 6 === 3 ? feathers([34, 30], 2, 0.6, 24, j) : []);
+    return draw(p, j % 4 < 2 ? quack(p, j, 1, -12) : j % 6 === 3 ? feathers([34, 30], 2, 0.6, 24, j) : []);
   }, () => 2),
   // The bolt: coiled, then all of his neck at once, and it springs back.
   point: like("point", (_, i, k) => {
@@ -646,25 +649,25 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } =
     if (i < 3) return draw({ ...THRUST, phase: i + k, open: i === 1 ? 46 : 34 }, [...star(beakAt(THRUST), i === 1 ? 6 : 8 - 2 * k, k * 22), ...feathers([36, 34], 4, i === 1 ? 0.2 : 0.5 + 0.3 * k, 24, 4)]);
     // (A spring: it wobbles as it comes home.)
     if (i === 3) return draw({ ...THRUST, x: -3, tilt: 14, open: 0, head: k ? [7, 14] : [2, 7], tip: k ? 10 : 34, reach: k ? 0 : 0.8, bow: k ? 16 : 7, eyes: "wide" });
-    return draw(hover(2, { y: -3, head: [13, -4], tip: 70, feet: [[33, 53], [41, 52]] }));
+    return draw(hover(2));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // A jab, a slap with his wing, a jab back up, a slap the other way.
   slash: like("slash", (_, i, k) => {
     if (i === 0) return draw(COIL);
     const jab: Pose = { ...THRUST, head: [-3, 20], tip: 4, open: 0, wing: { a: 40 } };
-    if (i === 1) return draw(jab, [...cut([24, 28], 45, -30, -84, false), ...star([-20, 24], 5)]);
+    if (i === 1) return draw(jab, [...cut([24, 28], 45, -42, -84, false), ...star([-20, 24], 5)]);
     if (i === 2 && !k) return draw({ ...COIL, x: -4, tilt: 10, head: [22, 12], tip: 10, wing: { a: -75, side: -1, size: 1.15 }, far: { a: 30 }, over: true }, cut([32, 36], 38, 10, -84, false));
     if (i === 2) return draw({ ...jab, head: [-2, 30], tip: -14 }, [...cut([24, 30], 42, -60, -112, false), ...feathers([20, 36], 3, 0.4, 20, 6)]);
     if (i === 3) return draw({ ...COIL, x: -3, tilt: 16, head: [20, 10], tip: 20, wing: { a: k ? 30 : -30, side: k ? 1 : -1, size: 1.1 }, far: { a: -50 }, over: !k, open: 30 }, k ? [] : cut([32, 36], 36, -110, -30, true));
-    return draw(hover(2, { y: -3, head: [13, -4], tip: 70, feet: [[33, 53], [41, 52]] }));
+    return draw(hover(2));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // Down he comes, up go his goggles, and he shakes his feathers flat.
   lower: like("lower", (_, i, k) => (i ? draw({ ...READY, y: 1, head: [18, 13], ruffled: true, lift: 0 }) : draw({ ...READY, y: k ? 2 : -2, tilt: 10, head: [15, k ? 13 : 4], tip: k ? 0 : 30, goggles: k ? "up" : "down", eyes: k ? "shut" : "angry", ...beating(k + 1), lift: 6 })), (i) => (i ? 1 : 2)),
   // A crouch with his neck folded away, a run-up of one step, and off.
   leap: like("leap", (_, i, k) => {
     if (i === 0) return draw({ ...COIL, x: 0, y: 5, head: [24, 28], bow: 22, wing: { a: 20 }, far: { a: -20 }, eyes: "wide" });
-    if (i === 1) return draw({ ...UP, y: -6, tilt: 28, head: [4, 2], tip: 50, open: 40, wing: { a: 100 }, far: { a: -100 }, feet: [[40, 51], [47, 50]] }, [...dust(0.5, 6), ...feathers([36, 48], 5, 0.4, 20, 6)]);
-    return draw({ ...UP, x: -2, y: -12 - k, tilt: 24, head: [8, -7 - k], tip: 45, eyes: "wide", open: k % 2 ? 10 : 36, ...beating(k + 2), feet: [[42, 43], [49, 42]], phase: k });
+    if (i === 1) return draw({ ...UP, x: -3, y: -6, tilt: 28, head: [4, 2], tip: 50, air: true, lift: -6, flap: 20, open: 40, wing: { a: 100 }, far: { a: -100 }, feet: [[40, 51], [47, 50]] }, [...dust(0.5, 6), ...feathers([36, 48], 5, 0.4, 20, 6)]);
+    return draw({ ...UP, x: -2, y: -12 - k, tilt: 24, head: [8, -7 - k], tip: 45, air: true, lift: -6, flap: 20, eyes: "wide", open: k % 2 ? 10 : 36, ...beating(k + 2), feet: [[42, 43], [49, 42]], phase: k });
   }, (i) => (i === 2 ? 4 : 1)),
   lastStand: like("lastStand", lastStandFrame),
   lastStandAttacked: like("lastStandAttacked", lastStandFrame),
