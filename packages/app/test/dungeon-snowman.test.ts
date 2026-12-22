@@ -278,6 +278,19 @@ describe("his clock on the device (his server's match out of reach): the same on
     m.dispose();
   });
 
+  it("run out on your turn with a slow engine: his scene at once, never after a wait for scores (Eric, Dec 22)", async () => {
+    const slow = { ms: 0 };
+    const m = fight(10, slow);
+    expect(await until(m, () => m.phase.kind === "play")).toBe(true);
+    const end = m.runner.matchClockEndsAt()!;
+    slow.ms = 20_000;
+    expect(await until(m, () => m.phase.kind === "boss" && !!(m.phase as { timeUp?: boolean }).timeUp)).toBe(true);
+    expect(Date.now() - end).toBeLessThan(1000);
+    expect(await until(m, () => m.phase.kind === "results", 20_000)).toBe(true);
+    expect(m.phase).toMatchObject({ kind: "results", timeout: true, bossResult: "boss" });
+    m.dispose();
+  });
+
   it("run out while he thinks: the battle ends at the clock's end, and his move, late, is never played", async () => {
     const slow = { ms: 0 };
     const m = fight(10, slow);

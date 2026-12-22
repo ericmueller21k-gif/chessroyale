@@ -1884,8 +1884,8 @@ export class SoloMatch implements GameView {
     this.matchClock = setTimeout(() => this.matchClockOut(), Math.max(0, end - now));
   }
   /**
-   * The battle's one clock has run out. On your turn its own timer ends it (the turn's deadline is the clock's end), and a move of yours
-   * being scored is played first; during his turn (his thinking, his move, a moment of his: phase `boss`) the battle ends now, his move
+   * The battle's one clock has run out. On your turn its own timer ends it (the turn's deadline is the clock's end; timeUp, with nothing
+   * scored), and a move of yours being scored is played first; during his turn (his thinking, his move, a moment of his: phase `boss`) the battle ends now, his move
    * still to come never played (the runner's applyBossMove), and his scene plays (playRound).
    */
   private matchClockOut() {
@@ -1893,6 +1893,10 @@ export class SoloMatch implements GameView {
     if (this.stopped || !this.runner?.boss || this.runner.boss.result || this.phase.kind !== "boss") return;
     const end = this.runner.matchClockEndsAt();
     if (end !== null && Date.now() < end) return void (this.matchClock = setTimeout(() => this.matchClockOut(), end - Date.now()));
+    this.matchClockEnd();
+  }
+  /** Lost on time at the battle's one clock's end: whatever was waiting is dropped, and his scene plays (playRound). */
+  private matchClockEnd() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.clockOut = true;
@@ -2364,6 +2368,9 @@ export class SoloMatch implements GameView {
       this.timer = setTimeout(() => this.timeUp(), until + this.settings.lateGraceMs - Date.now());
       return;
     }
+    // (On the battle's one clock there is no move to score: lost on time now, never after a wait for the engine (Eric, Dec 22).)
+    const clockEnd = this.runner.matchClockEndsAt();
+    if (this.phase.kind === "play" && clockEnd !== null && Date.now() >= clockEnd) return this.matchClockEnd();
     this.submit(null);
   }
 
