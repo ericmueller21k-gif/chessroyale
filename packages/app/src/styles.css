@@ -32931,6 +32931,16 @@ body.mo-on .mm-scrim {
   }
 }
 
+/* A raid's bar on a computer under 1100 px (Dec 22): 1.5x, at the bar's foot, so two of them clear "Move 2" and "Strikes after this move" over a 400 px board. */
+@media (min-width: 900px) and (max-width: 1099.98px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .boss-bar .dd-timers {
+    --dd-w: 57px;
+    top: auto;
+    bottom: -3px;
+    transform: none;
+  }
+}
+
 /* A computer with three columns (Eric, Nov 27: "the bottom left of the board, sitting right in front of him", "a bit bigger"): the timers at his
    feet (Zebra.tsx ZEBRA_UI.sideProp, drawn in .boss-side, which sits on the board's bottom-left corner), in front of him, at 2.5x
    (95 x 55): the row's right edge 6 px short of the board, its bottom on his feet's line. The bar's room is left empty. */

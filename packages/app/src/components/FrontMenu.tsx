@@ -14,7 +14,7 @@ import { Pic } from "../home-art/Pic.tsx";
 import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
 import { GAME_MENU } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
-import { Columns, twoColumnBoard, useWideColumns, type BossColumns } from "../wide-columns.ts";
+import { Columns, FRAME_FROM, twoColumnBoard, useWideColumns, type BossColumns } from "../wide-columns.ts";
 import { questsForYou } from "../quests.ts";
 import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
 import { QuestsDot } from "./QuestsOverlay.tsx";
@@ -265,7 +265,7 @@ export function GameFrame({ children, nav, boss = null }: { children: ComponentC
   const wide = useWideColumns(boss);
   const column = !!boss && !boss.scoreboard;
   const columns = useMemo(() => ({ wide, column }), [wide, column]);
-  useMenuLabels(frame, mouse);
+  useMenuLabels(frame, mouse, boss, wide);
   return (
     <Columns.Provider value={columns}>
       <div class="gm-frame" data-wide={wide ? "" : undefined} style={boss && !wide ? { "--bd-two": `${twoColumnBoard(boss)}px` } : undefined} ref={frame}>
@@ -287,7 +287,7 @@ export function GameFrame({ children, nav, boss = null }: { children: ComponentC
  * result page) has the old rule: the labels from 1800 px. Done before the screen is drawn (a layout effect, a resize, the board resizing or
  * a new screen), so nothing is seen to move.
  */
-function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
+function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean, boss: BossColumns | null, wide: boolean) {
   useLayoutEffect(() => {
     const el = frame.current;
     if (!on || !el) return;
@@ -304,16 +304,19 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
       const read = () => {
         const a = area.getBoundingClientRect();
         const b = wrap.getBoundingClientRect();
-        // (A raid's battle moves right to make room for its boss beside two columns, styles.css `--bs-shift`: the labels only where its moves stay in the window.)
-        const moves = el.hasAttribute("data-wide") ? 0 : (el.querySelector(".screen.game > .mv-side")?.getBoundingClientRect().right ?? 0);
-        return { w: b.width, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 && moves <= innerWidth - 8 };
+        return { w: b.width, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 };
       };
       el.classList.remove("gm-labels");
       const icons = read();
       el.classList.add("gm-labels");
       const labels = read();
+      // (Beside two columns from FRAME_FROM px, Dec 22: a raid's battle moves right to give its boss his room (styles.css `--bs-shift`), so the
+      // labels wait until its moves still end inside the window; a boss with his own column would shrink for them, so they wait for the three.)
+      const two = innerWidth >= FRAME_FROM && !!boss && !wide;
+      const moves = el.querySelector(".screen.game > .mv-side")?.getBoundingClientRect().right ?? 0;
+      const figures = !two || (boss.scoreboard && moves <= innerWidth - 8);
       // (The column beside the board takes the labels' room first: its width is free down to its least, `--side-w`'s 280 px.)
-      el.classList.toggle("gm-labels", labels.inside && Math.abs(labels.w - icons.w) < 0.5);
+      el.classList.toggle("gm-labels", figures && labels.inside && Math.abs(labels.w - icons.w) < 0.5);
     };
     // (Its board: watched for its size, and found again when the screen changes.)
     const sized = new ResizeObserver(fit);
@@ -336,7 +339,7 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
       removeEventListener("resize", fit);
       el.classList.remove("gm-labels");
     };
-  }, [on]);
+  }, [on, wide, boss?.scoreboard]);
 }
 
 /**

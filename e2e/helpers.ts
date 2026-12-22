@@ -1212,21 +1212,29 @@ export async function boardNeverShrinks(page: Page, at: string) {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     for (const height of [680, 800]) {
-      let last = { board: 0, wide: false };
+      let last = { board: 0, boss: 0, wide: false };
       for (const width of widths) {
         await page.setViewportSize({ width, height });
-        // (Its size once three frames in a row agree.)
+        // (Its size and place once three frames in a row agree.)
         const now = await page.evaluate(async () => {
-          const side = () => document.querySelector(".rc-big .hb-board, .board-area .board-row > .board-wrap .hb-container")?.getBoundingClientRect().width ?? 0;
-          for (let same = 0, was = -1, i = 0; same < 3 && i < 60; i++) {
+          const box = (q: string) => document.querySelector(q)?.getBoundingClientRect();
+          const board = () => box(".rc-big .hb-board, .board-area .board-row > .board-wrap .hb-container");
+          const fig = () => box(".boss-char.place-side");
+          const at = () => [board(), fig()].map((b) => b && [b.left, b.width].join()).join();
+          for (let same = 0, was = "", i = 0; same < 3 && i < 60; i++) {
             await new Promise((r) => requestAnimationFrame(r));
-            same = side() === was ? same + 1 : 0;
-            was = side();
+            same = at() === was ? same + 1 : 0;
+            was = at();
           }
-          return { board: side(), wide: !!document.querySelector(".gm-frame[data-wide]") };
+          const out = Math.max(0, ...[...document.querySelectorAll(".screen.game > :is(.mv-side, .mini-tower, .under-board)")].map((e) => e.getBoundingClientRect().right));
+          return { board: board()?.width ?? 0, boss: fig()?.width ?? 0, left: fig()?.left ?? innerWidth, menu: box(".gm-frame > .fd-side")?.right ?? 0, out, wide: !!document.querySelector(".gm-frame[data-wide]") };
         });
         const where = `${at}, ${colorScheme}, ${width} x ${height}`;
         expect(now.board, `${where}: the board, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(Math.max(1, last.board));
+        // (From 1099 px: under it a boss's own column sizes him by the board, a few pixels up and down. A floor of several has no lone figure.)
+        if (width > 1099) expect(now.boss, `${where}: the boss, ${last.boss} px wide a step narrower`).toBeGreaterThanOrEqual(last.boss);
+        expect(now.left, `${where}: the boss's box clear of the side menu`).toBeGreaterThanOrEqual(now.menu);
+        expect(now.out, `${where}: the moves, the scoreboard and the chat inside the window`).toBeLessThanOrEqual(width);
         expect(now.wide || !last.wide, `${where}: the three columns stay on`).toBe(true);
         last = now;
       }
