@@ -1295,6 +1295,11 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   expect(await grants.evaluate((el) => el === el.parentElement!.lastElementChild)).toBe(true);
   await grants.getByRole("button", { name: "+1 crate key" }).click();
   await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("1");
+  // (Coins, Dec 22: the count at the top follows at once.)
+  const coins = async () => Number((await page.locator(".shop-coins-buy").textContent())!.replace(/\D/g, ""));
+  const had = await coins();
+  await grants.getByRole("button", { name: "+100,000 coins" }).click();
+  await expect.poll(coins).toBe(had + 100_000);
   await grants.getByRole("combobox", { name: "Boss" }).selectOption("tiger");
   await grants.getByRole("button", { name: "+3 tokens" }).click();
   await expect(babur.locator(".token-count")).toHaveText("3");

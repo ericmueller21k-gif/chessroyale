@@ -756,3 +756,5 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **An answer to a question nobody is asking anymore reaches no one** (Dec 22, [story](../docs/history/lessons.md#turning-chat-on-in-the-town-missed-the-lines-already-said-dec-22-2026)):
   when a feed reopens or starts over while its request is out, the old answer is dropped, never taken as the new one's (its count skips
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
+- **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
+  a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.
