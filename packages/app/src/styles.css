@@ -7295,10 +7295,6 @@ body:has(.gk-command) > .dk-plus {
   gap: 10px;
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .shop-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-  }
   .shop-offer {
     grid-template-columns: 40% 1fr;
     padding: 34px 28px 18px 16px;
@@ -7309,8 +7305,20 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (Six a row on a computer where the cards' room is 540 px or more (five until the Spring Crate's card, Dec 17), the key's card with the
    crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Its art, words,
-   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before; under 470 three, and under 370 a phone's
+   two: beside the side menu and the chat, four cards were narrower than their prices, Dec 22.) */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  @container shop-cards (min-width: 370px) {
+    .shop-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container shop-cards (min-width: 470px) {
+    .shop-cards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+  }
   @container shop-cards (min-width: 540px) {
     .shop-cards {
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -8826,8 +8834,8 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   cursor: pointer;
 }
-/* (Four tabs on a phone: "Champions" fits its button at 360 px.) */
-@media (max-width: 480px) {
+/* (Four tabs on a phone: "Champions" fits its button at 360 px. A computer's smallest windows leave the shop a phone's width, Dec 22.) */
+@media (max-width: 480px), (min-width: 1024px) and (max-width: 1100px) {
   .area-tabs {
     grid-template-columns: 1fr 1fr 1.35fr 1fr;
   }
