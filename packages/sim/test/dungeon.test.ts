@@ -2,7 +2,7 @@
 // going through the game's own rules (state.ts), with the swept settings reaching them.
 import { describe, expect, it } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
-import { groupOf, placeOf, type MazeData } from "../../app/src/dungeon-tokens/rules.ts";
+import { groupOf, placeOf, sightOf, type MazeData } from "../../app/src/dungeon-tokens/rules.ts";
 import { HOLIDAY_MAZE } from "../../app/src/dungeon-tokens/maze.ts";
 import { mainOrder, solve } from "../src/dungeon/bestline.ts";
 import { fightCap, matchRewards, winChance, withKnobs } from "../src/dungeon/model.ts";
@@ -83,22 +83,47 @@ describe("the sim walks today's real maze", () => {
   });
 });
 
+describe("the four presents at the mouths of their pockets (Dec 21)", () => {
+  it("each is a step or two off the way to Santa, never on it, and in no minion's sight", () => {
+    const p = placeOf(HOLIDAY_MAZE);
+    const moves = new Moves(p);
+    const heat = new Float64Array(p.w * p.d);
+    const best = solve(p, moves);
+    const n = 300;
+    withKnobs({}, () => Array.from({ length: n }, (_, i) => playRun(p, moves, deadEnds(p), { bot: "careful", rating: 1200, seed: 100000 + i, policy: best, alwaysWin: true, heat })));
+    const line = [...heat].flatMap((x, i) => (x / n >= 0.1 ? [{ c: i % p.w, r: Math.floor(i / p.w) }] : []));
+    expect(line.length).toBeGreaterThan(20);
+    const seen = new Set(p.minions.flatMap((m) => sightOf(m, p)).map((t) => `${t.c},${t.r}`));
+    for (const now of Object.values(HOLIDAY_MAZE.moved!)) {
+      const [c, r] = now.split(",").map(Number) as [number, number];
+      const steps = Math.min(...line.map((t) => Math.max(Math.abs(t.c - c), Math.abs(t.r - r))));
+      expect([1, 2], now).toContain(steps);
+      expect(heat[r * p.w + c]! / n, now).toBeLessThan(0.01);
+      expect(seen.has(now), now).toBe(false);
+    }
+  });
+});
+
 describe("the fights alone", () => {
   const p = placeOf(HOLIDAY_MAZE);
   // (Each main fight's chance, the pair's two boards together, Santa last.)
   const qs = (rating: number) => mainOrder(p).map((id) => groupOf(p, p.minions.find((m) => m.id === id)!).reduce((x, m) => x * winChance(rating, m.maia), 1));
 
-  it("works out the chance to reach Santa with one extra life, by hand", () => {
+  it("works out the chance to reach Santa with one extra life and with today's two, by hand", () => {
     const q = qs(1200);
     const before = q.slice(0, -1);
     const all = before.reduce((a, b) => a * b, 1);
     // (No loss, or exactly one: lost once at any of the fights before him.)
     const hand = all * (1 + before.reduce((a, b) => a + (1 - b), 0));
-    expect(fightCap(p, 1200).reach).toBeCloseTo(hand, 10);
+    expect(fightCap(p, 1200, 1).reach).toBeCloseTo(hand, 10);
+    // (Two: or exactly two losses, at any two of the fights, the same one twice included.)
+    const twice = before.reduce((a, x, i) => a + before.slice(i).reduce((b, y) => b + (1 - x) * (1 - y), 0), 0);
+    expect(DUNGEON_TOKENS.lives).toBe(2);
+    expect(fightCap(p, 1200).reach).toBeCloseTo(hand + all * twice, 10);
     expect(fightCap(p, 1200, 0).reach).toBeCloseTo(all, 10);
     // (Beating him: two tries with no loss before him, one with one.)
     const s = q[q.length - 1]!;
-    expect(fightCap(p, 1200).beat).toBeCloseTo(all * (1 - (1 - s) ** 2) + (hand - all) * s, 10);
+    expect(fightCap(p, 1200, 1).beat).toBeCloseTo(all * (1 - (1 - s) ** 2) + (hand - all) * s, 10);
   });
 
   it("is what the sim's runs reach with tokens unlimited", () => {

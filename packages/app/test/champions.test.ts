@@ -175,7 +175,7 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
   const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
   it("are the crates' nine colors, by name, hex and odds, and three of their own, which Red and Yellow make room for", () => {
     const own = CHROMAS.slice(ITEM_COLORS.length);
-    expect(own.map((c) => [c.name, c.weight])).toEqual([["Inferno", 0.5], ["Royal", 2], ["Stained Glass", 1]]);
+    expect(own.map((c) => [c.name, c.weight])).toEqual([["Inferno", 1], ["Royal", 2], ["Stained Glass", 0.5]]);
     for (const [i, c] of ITEM_COLORS.entries()) expect(CHROMAS[i]).toEqual({ ...c, weight: c.id === "red" || c.id === "yellow" ? 28.25 : c.weight });
     expect(CHROMAS.reduce((t, c) => t + c.weight, 0)).toBe(100);
     const closest = Math.min(...ITEM_COLORS.flatMap((a, i) => ITEM_COLORS.slice(i + 1).map((b) => apart(oklab(a.hex), oklab(b.hex)))));
