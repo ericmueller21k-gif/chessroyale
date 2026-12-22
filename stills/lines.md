@@ -13,19 +13,19 @@
 | Sixty-four squares, and not one of them is theirs. | I counted sixty-four squares. There's an egg for each one. |
 | Ready the pawns. Glory starts small. | Good luck, little pawns. I like you. |
 | Fear is a pinned piece. Don't let it move you. | It's fine to be nervous. My nose always twitches. |
-| Let's give the bards something to sing about. | I painted these eggs myself. The boss may have some. |
+| Let's give the bards something to sing about. | I painted these eggs myself. The boss can have some. |
 | Hold the center, and hold your nerve. | Hop into the center and stay close together. |
 | My sword remembers every boss it has met. | Every egg in here has a boss's name on it. |
 | Courage. I fight beside you. | Don't worry. I hop beside you. |
 | Every crowd needs a champion. Today, I'm yours. | You needed a champion, and I had a free afternoon! |
 | Think twice, move once. I'll guard the rest. | Look twice, then hop once. I'll watch the rest. |
 | Light the torches. We march. | The sun is out. Let's begin! |
-| Mind your queen. She's worth more than my crown. | Please look after your queen. She was so nice to me. |
-| The board is set. Let the reckoning begin. | The board looks lovely. Let's go and win on it. |
+| Mind your queen. She's worth more than my crown. | Please take care of your queen. She was so nice to me. |
+| The board is set. Let the reckoning begin. | The board looks lovely. Let's go win on it. |
 | A good opening is half a crown. | A good start is worth ten eggs. |
 | I've waited all day for a worthy fight. | I skipped my second breakfast for this fight. |
 | Show me the king you can be. | Show me your very best hop. |
-| This throne has a squatter. Evict it. | This boss looks grumpy. Eggs may help. |
+| This throne has a squatter. Evict it. | This boss looks grumpy. Eggs might help. |
 | Patience and steel. That's how bosses fall. | Take your time and be kind. Then throw an egg. |
 | Raise your banners. This one ends on our terms. | Thank you all for coming. This will be a good one! |
 
@@ -79,7 +79,7 @@
 | Well struck! | Nice hop! |
 | A fine move. | A lovely move. |
 | Now that's a plan. | Oh, I like that. |
-| Keep that pressure on. | That was very tidy. |
+| Keep that pressure on. | That was very neat. |
 
 ## badMove
 
@@ -110,7 +110,7 @@
 
 | God King | Bunny |
 |---|---|
-| A loss, not the war. | Oh dear. Keep hopping. |
+| A loss, not the war. | Oh no. Keep hopping. |
 | It bites back. Stay sharp. | That was rude. Stay careful. |
 | Avenge that piece! | I liked that piece! |
 
@@ -121,7 +121,7 @@
 | The boss blundered! Pounce! | The boss slipped! Hop in! |
 | A gift from the enemy. Take it! | Oh, a present for us. Take it! |
 | It slipped. Make it pay. | It tripped. Let's use that. |
-| It's reeling! Want me to finish it? | It's all wobbly! Shall I throw one? |
+| It's reeling! Want me to finish it? | It's all wobbly! Want me to throw one? |
 | A blunder! Find the punishing move. | That was a mistake! Find the best move. |
 
 ## staggered
@@ -147,7 +147,7 @@
 |---|---|
 | Watch and learn. | Watch this throw. |
 | Leave this one to me. | May I have this one? |
-| My turn. Watch the board. | My turn! Mind the eggs. |
+| My turn. Watch the board. | My turn! Watch the eggs. |
 | Let me steady this one. | Let me help with this one. |
 
 ## winning
@@ -156,14 +156,14 @@
 |---|---|
 | The tide is ours. | This is going well! |
 | Victory is close. Don't get careless. | We're nearly there. Please stay careful. |
-| We have the upper hand. Hold it. | We're in front now. Well done! |
+| We have the upper hand. Hold it. | We're ahead now. Well done! |
 | Every square we take is a step closer. | Every square we take makes my tail wiggle. |
 
 ## losing
 
 | God King | Bunny |
 |---|---|
-| Dark days. I'm here if you need me. | It's a bit gloomy. I'm still here. |
+| Dark days. I'm here if you need me. | It's kind of gloomy. I'm still here. |
 | We're behind. A charge might turn it. | We're behind. An egg might turn it. |
 | We've taken a hit. Stand firm. | That one hurt. Chin up, friend. |
 | This stretch is hard. We'll get through it. | This part is hard. We'll hop through it. |
@@ -184,7 +184,7 @@
 | Fall back! This blow is mine. | Hop back! I'll take this one. |
 | Not while I stand! | Not my friends! |
 | Retreat — I'll hold the line! | Behind me! I have a basket! |
-| Go! I'll take it from here. | Go on! I'll look after this. |
+| Go! I'll take it from here. | Go on! I'll take care of this. |
 
 ## lastWords
 
@@ -192,7 +192,7 @@
 |---|---|
 | Finish… it… for me. | Save… me… an egg. |
 | Tell the crown I held the line. | Please tell them I was brave. |
-| Go on. The throne is yours to win. | Go on without me. I'll have a nap. |
+| Go on. The throne is yours to win. | Go on without me. I'll take a nap. |
 
 ## rise
 
@@ -208,7 +208,7 @@
 |---|---|
 | Looks like our queen withstood the storm! | Our queen kept warm through that whole storm! |
 | Frozen solid, all but our queen. She's ready. | Everyone is frozen but our queen. She's ready. |
-| Ice everywhere, yet the queen still stands! | It's icy everywhere, but the queen is all right! |
+| Ice everywhere, yet the queen still stands! | It's icy out there, but the queen is all right! |
 | That storm couldn't touch our queen. | That storm missed our queen. Phew! |
 
 ## blizzardKing
@@ -262,7 +262,7 @@
 |---|---|
 | A duel we must take. Choose the right one! | We have to take a duel. Choose the right one! |
 | Three duels, and one's a trap. Choose well! | Three duels, and one is a trap. Look closely! |
-| We must draw. Pick the duel that wins! | We must draw. Find the duel that wins! |
+| We must draw. Pick the duel that wins! | We have to draw. Find the duel that wins! |
 
 ## fullMoon
 
@@ -352,7 +352,7 @@
 |---|---|
 | Put the pieces back where they came from. Hurry! | Please put the pieces back where they were. Hurry! |
 | Every piece to its own square. Quickly now! | Every piece to its own square. Quick, quick! |
-| You saw the board. Set it right, fast! | You saw the board. Tidy it up, fast! |
+| You saw the board. Set it right, fast! | You saw the board. Clean it up, fast! |
 
 ## rushWell
 
@@ -360,7 +360,7 @@
 |---|---|
 | Well remembered! | What a good memory! |
 | Every piece home. Well done! | Every piece is home. Lovely! |
-| Sharp eyes! The board is ours again. | Sharp eyes! The board is tidy again. |
+| Sharp eyes! The board is ours again. | Sharp eyes! The board looks neat again. |
 
 ## ballNo
 
