@@ -338,9 +338,11 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
       const z = w.__shopZebra?.();
       const b = w.__zb;
       // (The beat's steps and lines, from its start: until its first frame the hook can still report the chatter line that was up. Each
-      // step with its first and last frame on the page's clock, and each step's length: a step is skipped only by a page drawing nothing.)
-      const now = performance.now();
+      // step with its first and last frame on the page's clock, and each step's length: a step is skipped only by a page drawing nothing.
+      // The frame is the one that drew it (`drawnAt`): this look comes before the room draws, so the frame that ended a stall still
+      // says the step before the stall, Dec 22.)
       if (z?.part === "back" && z.beat) {
+        const now = z.drawnAt;
         const at = b.steps[b.steps.length - 1];
         if (at?.step === z.beat) at.last = now;
         else b.steps.push({ step: z.beat, first: now, last: now });

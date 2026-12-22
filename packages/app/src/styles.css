@@ -2730,6 +2730,10 @@ p {
   flex: none;
 }
 /* (A screen that didn't load, lazy.tsx: its Try again a phone's width on a computer, not the whole screen's.) */
+/* (On the smallest phone "load" was alone on the title's second line, Dec 22.) */
+.load-failed h1 {
+  text-wrap: balance;
+}
 .load-failed .btn {
   width: 100%;
   max-width: 360px;

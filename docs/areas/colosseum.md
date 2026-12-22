@@ -8,7 +8,7 @@ links Eric's notes); this page is what's built.
 
 - **The way in.** The town's Colosseum card keeps what it had (Raids with people, greyed, Coming soon) and adds a link,
   **Look inside (preview)** (`/colosseum`). `App.tsx` mounts `colosseum/ColosseumPage.tsx` at `/colosseum`, which loads the
-  rest as its own chunk. **Exit** goes back to the town (`/town`, at its start).
+  rest as its own chunk. Not loading, it says so with Try again (`lazy.tsx`, Dec 22). **Exit** goes back to the town (`/town`, at its start).
 - **The arena** (`colosseum/arena.ts`: the layout and the camera's math, pure; `arena-gl.ts`: WebGL 2). Meters, a board
   square a meter: the board in the middle on its stone border, a floor of pale flags to the arena wall (2.6 m, 24 arches, 8
   crown banners), 14 rows of stone benches with a landing after the seventh and 8 aisles of stairs, the gallery wall with

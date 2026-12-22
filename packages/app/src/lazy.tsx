@@ -1,5 +1,5 @@
 import type { ComponentType } from "preact";
-import { useEffect, useReducer, useState } from "preact/hooks";
+import { useEffect, useReducer, useRef, useState } from "preact/hooks";
 import { chunk, reloadOnTap, styled } from "./stale.ts";
 
 /**
@@ -25,8 +25,7 @@ export function lazyGroup<M>(load: () => Promise<M | undefined>) {
   const screen = <K extends keyof M>(name: K, fallback: preact.JSX.Element | null = <div class="screen" />): M[K] => {
     function Lazy(props: object) {
       const [, loaded] = useReducer((n: number) => n + 1, 0);
-      // (The load failed: "didn't load" with Try again, or a Try again on its way.)
-      const [failed, setFailed] = useState<"failed" | "trying" | null>(null);
+      const [failed, setFailed] = useState(false);
       const Screen = mod?.[name] as ComponentType<object> | undefined;
       // (Drawn without it: drawn again once it's here, even if it came between that drawing and this effect, which runs after the paint.
       // Asking whether it's here yet only now left the fallback up for good: the ranked game found from a town table while the chunk was
@@ -34,43 +33,50 @@ export function lazyGroup<M>(load: () => Promise<M | undefined>) {
       const drawnWithout = !Screen;
       useEffect(() => {
         let live = true;
-        if (drawnWithout) void preload().then((m) => live && (m ? loaded(0) : setFailed("failed")));
+        if (drawnWithout) void preload().then((m) => live && (m ? loaded(0) : setFailed(true)));
         return () => void (live = false);
       }, []);
-      // Try again: the load again; still failing, the page loads again (an older browser keeps a failed file until it does: stale.ts),
-      // unless the device says it's offline, when the page stays and says so again.
-      const retry = () => {
-        setFailed("trying");
-        void preload().then((m) => {
-          if (m) return loaded(0);
-          if (typeof navigator !== "undefined" && navigator.onLine === false) return setFailed("failed");
-          reloadOnTap();
-        });
-      };
-      // (Back online: tried again by itself, as a tap is. A match goes on meanwhile, and its votes and moves were missed until the tap: Dec 22.)
-      const waits = !Screen && failed === "failed" && fallback !== null;
-      useEffect(() => {
-        if (!waits) return;
-        window.addEventListener("online", retry);
-        return () => window.removeEventListener("online", retry);
-      }, [waits]);
       if (Screen) return <Screen {...props} />;
       // (A piece inside a screen (no fallback) stays out of the way: its screen is up, and it's asked for again next time.)
       if (!failed || fallback === null) return fallback;
-      return <LoadFailed trying={failed === "trying"} onRetry={retry} />;
+      return <LoadFailed load={preload} onLoad={() => loaded(0)} />;
     }
     return Lazy as M[K];
   };
   return { preload, screen, loaded: () => mod };
 }
 
-/** A screen whose part of the game didn't load: says so, with Try again (greyed while it tries). Drawn as the app's error screen is. */
-function LoadFailed({ trying, onRetry }: { trying: boolean; onRetry: () => void }) {
+/**
+ * A screen whose part of the game didn't load: says so, with Try again (greyed while it tries). Drawn as the app's error screen is. `load`:
+ * its group's `preload`; `onLoad`: it's here. (TownPage.tsx shows it too: the town's load is its own.)
+ */
+export function LoadFailed({ load, onLoad }: { load: () => Promise<unknown>; onLoad: () => void }) {
+  const [trying, setTrying] = useState(false);
+  const gone = useRef(false);
+  useEffect(() => () => void (gone.current = true), []);
+  // Try again: the load again; still failing, the page loads again (an older browser keeps a failed file until it does: stale.ts),
+  // unless the device says it's offline, when the page stays and says so again.
+  const retry = () => {
+    setTrying(true);
+    void load().then((m) => {
+      // (Left meanwhile, by the town's side menu say: the page isn't loaded again under another screen.)
+      if (gone.current) return;
+      if (m) return onLoad();
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return setTrying(false);
+      reloadOnTap();
+    });
+  };
+  // (Back online: tried again by itself, as a tap is. A match goes on meanwhile, and its votes and moves were missed until the tap: Dec 22.)
+  useEffect(() => {
+    if (trying) return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [trying]);
   return (
     <div class="screen center crash load-failed" role="alert">
       <h1>This screen didn't load</h1>
       <p class="muted">Check your connection and try again.</p>
-      <button type="button" class="btn btn-primary" disabled={trying} onClick={onRetry}>
+      <button type="button" class="btn btn-primary" disabled={trying} onClick={retry}>
         Try again
       </button>
     </div>
