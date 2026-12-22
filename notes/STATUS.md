@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 09:20Z
+  (Entries with '## 2026-12-22 09:30Z
+- **#1655 = the sharp pawn (TOP)**, claude/pawn-true-size c35a21ec065b8005171a3f880f032d55abc35b1d: Eric's own idea (made big once, only shrunk). Diff read, stills good, before/after sent to Eric. Needs green (full run), the layout watch, and **Eric's OK** (it rewrites the sharp-pawn rule in eric.md in his words and replaces its guard tests with stricter ones). Costs about 35 MB more memory and 0.2 to 0.3 s more loading with his cart.
+- Waiting on Eric's OK: #1655, #1653, #1633.
+
+## 2026-12-22 09:20Z
 - Champions live (a38e1d43 confirmed 08:52Z); Eric told how to pick them and asked for his ears and the scarf.
 - **#1654** = claude/layout-ends a50e9093f9d4c11023290d9247911a8ccf2a7725 (findings 38, 51 to 54, ladder on a tablet across): sheets looked at, good; full run (shared files); layout watch shift 3 checking. Then merge, archive session_01JuCWRsTWseNUfqRizYjYjE.
 - Shop told: `100dvh` in champions-tab.css is wrong on a tablet across (use `var(--app-h)`).
