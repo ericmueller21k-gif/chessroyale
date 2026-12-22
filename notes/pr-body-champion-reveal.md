@@ -1,6 +1,6 @@
 # Opening a champion
 
-Branch `claude/champion-reveal` (main with #1606 and #1607 merged in). Lane: targeted (no coins, no server). Note: `docs/decisions/2026-12-21-champion-reveal.md`.
+Branch `claude/champion-reveal` (main with #1606, #1607 and #1619 merged in). Lane: targeted (no coins, no server). Note: `docs/decisions/2026-12-21-champion-reveal.md`.
 
 **What a player sees change:** nothing yet. Only testers can play it: Settings, Testing, "Open a champion", or
 `?champion-open=ninja:opal`. The shop will call `<ChampionOpen champion chroma onDone />`.
@@ -20,15 +20,13 @@ picked above, or a random one if none is picked.", "Open", "Play again".
 skip at three moments shows the end at once and stays there; the tester's button; reduced motion), `champion-open.test.ts` (sounds, light, timing), and two `@perf` in `perf.spec.ts`.
 
 **Run locally:** typecheck; the unit files the impact map names and the new one; the new e2e on phone and computer (4 passed). `@perf`,
-the rarest color: at normal speed 3 of 257 frames over 20 ms, longest 33 ms; slowed 4x, the pull and flash, 4 of 47, longest 33 ms. The
+Stained Glass, now the rarest color: at normal speed 4 of 256 frames over 20 ms, longest 33 ms; slowed 4x, the pull and flash, 6 of 45, longest 33 ms. The
 measuring found a 1-second stall in the lift (the sting made on the page mid-show), now fixed. CI runs every spec: `main.tsx` changed.
 
 **Stills** (`stills/champion-reveal`): three videos with sound, key frames, and every key size at the pawn, the lift and the
 end, each cell checked by eye; also the Bunny and Reina at 360 × 640, from their own branches.
 
 **For Eric to judge:** the sounds, which were measured but not listened to, and how smooth it is on his real phone.
-
-**Also in the diff:** the shared slot for a champion's own effects (`champion-fx.tsx` and its test), the same commit as in #1619.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
