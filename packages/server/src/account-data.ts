@@ -243,6 +243,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => questDeletes(u.id),
   },
   {
+    // The Welcome Champion Capsule (champion-capsule.ts, Dec 21): when they got it, when they opened it and what it gave, and when they had
+    // watched it open. (It goes with the ledger's store, below.)
+    name: "championCapsule",
+    tables: ["champion_capsules"],
+    export: async (sql, u) => (await sql.first<Record<string, unknown>>("SELECT granted_at, opened_at, champion, chroma, shown_at FROM champion_capsules WHERE user_id = ?", u.id)) ?? {},
+    erase: () => [],
+  },
+  {
     // The Welcome Crates (welcome.ts, Nov 6; Nov 27: the first on the first visit, the second at 25 finished games): for each, when the player earned it and the finished
     // games counted then, when they closed its notice, and when they opened it and the ride it gave (that ride is in their items).
     name: "welcomeCrate",

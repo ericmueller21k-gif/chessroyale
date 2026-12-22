@@ -67,7 +67,8 @@
    "next": 25,
    "unopened": 1,
    "status": "ready",
-   "notice": true
+   "notice": true,
+   "capsule": {}
   }
  },
  "stats": {
@@ -293,7 +294,8 @@
    "next": 25,
    "unopened": 1,
    "status": "ready",
-   "notice": true
+   "notice": true,
+   "capsule": {}
   }
  },
  "stats": {
@@ -579,7 +581,8 @@
    "unopened": 1,
    "status": "ready",
    "notice": true,
-   "item": "it1-full"
+   "item": "it1-full",
+   "capsule": {}
   }
  },
  "stats": {
@@ -1051,7 +1054,8 @@
    "unopened": 1,
    "status": "ready",
    "notice": true,
-   "item": "it1-full"
+   "item": "it1-full",
+   "capsule": {}
   }
  },
  "stats": {

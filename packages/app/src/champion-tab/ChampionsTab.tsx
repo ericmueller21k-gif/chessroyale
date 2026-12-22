@@ -21,11 +21,12 @@ import { play, warmChampion } from "../sound.ts";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, MOVES, type MoveId } from "./moves.ts";
 import { ON_SHOW } from "./odds.ts";
-import { championWorn, championsOwned } from "../account.ts";
+import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
+import { capsuleShown, championWorn, championsOwned } from "../account.ts";
 import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
 import { ChampionBuyPop } from "../champion-shop/ChampionBuy.tsx";
 import { ChampionGot } from "../champion-shop/ChampionGot.tsx";
-import { championRoll, championsAllYours, championsOnSale, wear } from "../champion-shop/wear.ts";
+import { championRoll, championsAllYours, championsOnSale, freeRoll, wear } from "../champion-shop/wear.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import "./champions-tab.css";
 
@@ -68,10 +69,10 @@ export function ChampionsTab() {
 }
 
 function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {
-  useAccount();
-  const [open, setOpen] = useState<ChampionId | "odds" | "buy" | null>(null);
-  /** The one just bought, while his opening plays. */
-  const [got, setGot] = useState<{ champion: ChampionId; chroma: ChromaId } | null>(null);
+  const { profile } = useAccount();
+  const [open, setOpen] = useState<ChampionId | "odds" | "free odds" | "buy" | null>(null);
+  /** The one just bought, or the free one (`noTrade`: the capsule's, its card gone under the opening, so nothing moves in sight), while his opening plays. */
+  const [got, setGot] = useState<{ champion: ChampionId; chroma: ChromaId; noTrade?: true } | null>(null);
   const all = championsAllYours();
   const why = all ? CHAMPION_LINES.all : championsOnSale() ? null : "Buying opens soon";
   const root = useRef<HTMLDivElement>(null);
@@ -122,10 +123,11 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
     if (stopped.current) loop.current?.stop();
     else loop.current?.wake();
   }, [open, got]);
-  const show = (what: ChampionId | "odds" | "buy") => (play("menuSelect"), setOpen(what));
+  const show = (what: ChampionId | "odds" | "free odds" | "buy") => (play("menuSelect"), setOpen(what));
   const close = () => setOpen(null);
   return (
     <div class="champions-tab" ref={root}>
+      {profile?.locker?.welcome?.capsule && !got?.noTrade && <WelcomeCapsule xp={profile.xp ?? 0} onOdds={() => show("free odds")} onGave={(g) => setGot({ ...g, noTrade: true })} />}
       <section class="ct-buy" aria-label="One random champion">
         <h2>One random champion</h2>
         <p>in a random color</p>
@@ -148,21 +150,21 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
           </button>
         ))}
       </div>
-      {open === "odds" ? (
-        <OddsPop onClose={close} />
+      {open === "odds" || open === "free odds" ? (
+        // (Yours now: a champion or color you have all of is at 0%. With nothing on sale, those of everyone on show.)
+        <OddsPop roll={open === "free odds" ? freeRoll() : championsOnSale() ? championRoll() : ON_SHOW} onClose={close} />
       ) : open === "buy" ? (
         <ChampionBuyPop onClose={close} onGot={(g) => (setOpen(null), isChampion(g.champion) && setGot({ champion: g.champion, chroma: g.chroma }))} />
       ) : (
         open && <Preview id={open} pictures={pictures} onClose={close} />
       )}
-      {got && <ChampionGot {...got} onDone={() => setGot(null)} />}
+      {got && <ChampionGot {...got} onDone={() => (got.noTrade && void capsuleShown(), setGot(null))} />}
     </div>
   );
 }
 
-function OddsPop({ onClose }: { onClose: () => void }) {
-  // (Yours now: a champion or color you have all of is at 0%. With nothing on sale, those of everyone on show.)
-  const odds = championOdds(championsOwned(), championsOnSale() ? championRoll() : ON_SHOW);
+function OddsPop({ roll, onClose }: { roll: readonly string[]; onClose: () => void }) {
+  const odds = championOdds(championsOwned(), roll);
   const list = (title: string, rows: readonly { name: string; chance: number }[]) => (
     <section>
       <h3>{title}</h3>

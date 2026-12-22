@@ -80,6 +80,7 @@ import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
+import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -312,6 +313,8 @@ const SCHEMA = [
   ...SNOWMAN_SCHEMA,
   // Champions in their colors, and the one worn (Dec 21; champions.ts).
   ...CHAMPIONS_SCHEMA,
+  // The Welcome Champion Capsule: one row per account that got one (Dec 21; champion-capsule.ts).
+  ...CAPSULE_SCHEMA,
 ];
 
 /**
@@ -1658,6 +1661,9 @@ export async function profile(
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
   const finished = () => settled.then(() => finishedGames(sql, user.id));
   const welcome = orElse(grantWelcomeCrate(sql, user.id, Date.now(), async () => (user.email || user.google_sub ? finished() : null)), [], `welcome crate for ${user.id}`);
+  // (The Welcome Champion Capsule beside it, Dec 21: champion-capsule.ts. Never a guest's or a resident's, so nothing is read for one.)
+  const getsCapsule = !!(user.email || user.google_sub) && user.resident !== 1;
+  const capsule = getsCapsule && orElse(grantCapsule(sql, user.id, Date.now()), false, `champion capsule for ${user.id}`);
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
   // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the
@@ -1675,7 +1681,7 @@ export async function profile(
     orElse(chatStanding(sql, user.id, Date.now()), null),
     me,
     shopState(sql, user.id, admin),
-    lockerState(sql, user.id, admin, welcome, true),
+    lockerState(sql, user.id, admin, Promise.all([welcome, capsule]), true),
     rankedSummary(sql, user.id, admins),
     opts.leaves === false ? null : orElse(rankedLeaves(sql, user.id, Date.now(), "1v1", me.then(rankedRow)), null),
     orElse(pointsBackNotice(sql, user.id), null),
