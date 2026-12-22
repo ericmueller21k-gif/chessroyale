@@ -1876,6 +1876,17 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:55Z Dec 22 (real clock: 00:25Z)
+- **#1606: layout watch says FINE** at 91326da9; merge on green. Later push of the tab: the Storm Wizard's staff tip cut 12-16 px at the top of his Last Stand leap in the preview.
+- **#1618 boss banter open** (2df7780a, boss lane), clip sent to Eric; layout watch checks it after the opening and #1605's locker.
+- **#1612 host's re-check:** second review = merge after two fixes in who gets drawn (differing answers keep the quick numbers; no speed weight, no "computers first"). Asked, with the right server
+  hours (10,000 daily players ≈ 9,000 replays ≈ 8 h + the residents' 6 h: settle the engine host's size before 10,000). Then the reviewer's last look.
+- **#1617 arrival:** six fixes asked (seat lost at "let bots fill", `settle=1` repeated can record a live game as a loss, a sign-in code spent), then a second look.
+- **Capsule:** review found no way to two; six fixes asked. My call: bought champions don't trade for now (Handbook); `championTradeable` false for both.
+- **#1610 Santa** 03093ec0: delta with its reviewer, run canceled; one more push after #1614 (then replace the PR body from notes/pr-body-santa-run-token.md).
+- **Stained glass:** claude/stained-glass-steady (panes held still) + `glass` in ChromaPaint → goes on the base when pushed; then Bunny (look.split bug), God Queen's front panel, Goose's wings.
+- **Goose** 1bd04a26: raised head hides the clock on phones (lower it), phone clips cut wrong; then PR after #1606. `boss-dock.spec.ts` `own` must include "goose" with claude/champion-fx.
+
 ## 02:45Z Dec 22 (real clock: 00:15Z)
 - **#1608 (restore steps, honest site checks, link preview) MERGED** (1,577 passed, 0 flaky) → **main 2feb16f72**, watched. Its helper archived. For Eric: the staging restore drill, UptimeRobot.
 - **The champions' base is now 053a50417:** `FxAt.board` (Reina's), and every battle text takes the champion's pronoun and name (`TheChampion()`, `championWords()`, `championText()`, `proper` for
