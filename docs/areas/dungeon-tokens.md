@@ -269,7 +269,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 - **Guests** where sign-in is set up keep the run on the device only: the sender asks and sends nothing (`canSync`), the app's guest guard
   answers any such request unsent, and the server's guest gate refuses the route. Where sign-in isn't set up (local, e2e), a guest's
   account saves as the tower's does.
-- **Progress only.** A run is the device's word, so nothing that pays, ranks or unlocks reads `dungeon_runs`. "Download my data" lists it
+- **Progress only.** A run is the device's word, so nothing pays, ranks or unlocks on a run alone. Santa's crate asks for one beside his
+  refereed win (Dec 21; [santa-match.md](santa-match.md), "The crate needs a run that got to him"): a minion added on his way, or a new way
+  round one, changes core's `SANTA_MATCH.way`. "Download my data" lists it
   (`dungeon`) and Delete account removes it (`account-data.ts`).
 
 ## Settings
