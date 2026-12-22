@@ -9,14 +9,12 @@ A room's own small sounds stop with it (the town's already did); its music plays
   waited for the page to close. At rest, a crate opening still stops it on the spot.
 - `DungeonTokens.tsx` skips the drawing only. The maze's rules and timers run on, and a walk or a meeting is drawn to its end.
 
-**Measured** (local builds, no graphics chip; draw calls a frame, frames a second on the page on top, before → after)
+**Measured** (local builds, no graphics chip; draw calls a frame, frames a second on the page on top, before → after; the hunt's 84 and 87 calls weren't reproduced)
 
 | Covered | Phone | Laptop |
 |---|---|---|
 | Room under Shop & crates | 6 → 0 calls, 39 → 60 fps | 5 → 0 calls, 45 → 60 fps |
 | Maze under the big map | 9 → 0 calls, 20 → 60 fps | 9 → 0 calls, 12 → 60 fps |
-
-These count draw calls only, so they are lower than the hunt's 84 and 87, which I didn't reproduce.
 
 **Checked by hand, phone and laptop**
 - Closing: the first frame without the cover is already a newly drawn one, for the room and the maze.
@@ -27,13 +25,15 @@ These count draw calls only, so they are lower than the hunt's 84 and 87, which 
 - Not checked: a real phone, and a page opened over the Hidden Boss's summoning or a Battle Tower walk-in.
 - Stills: branch `stills/covered-rooms`, d15eaed7. "Tablet across" has black bars above and below; main's are the same to the pixel.
 
-**Checks:** one changed, none removed. `dungeon-santa-arrival.test.ts` (not a guard in `docs/rules/eric.md`), Santa's "!":
+**Checks:** one changed, two waits added, none removed. `dungeon-santa-arrival.test.ts` (not a guard in `docs/rules/eric.md`), Santa's "!":
 - Old: `world.draw(now, sceneAt(now));`, then `placeBang();`. New: `world.draw(…);`, whatever it's handed, then `placeBang();`, once a
   frame. It fails with `placeBang()` moved before the draw, and with it taken out.
 - Added, and both fail on main's code: `chubchirp-home.spec.ts` (a walk ends under a page, the room then draws 0 frames, and draws again
   after closing) and `dungeon-tokens.spec.ts` (0 maze frames under the big map, and it draws again after closing).
-- Passed locally: typecheck and all app unit tests (4,383) with main merged in; before that merge, those two specs (phone and computer)
-  and Boingo's crate opening (phone). **Lane:** targeted; `ShopRoom.tsx` runs every spec in CI.
+- `dungeon-tokens.spec.ts`, two waits for `data-drawn="1"`: the Snowman's wall, back from the match (#1628's flake), and the big test's
+  reload. With the first frame held back 2.5 s both fail without the wait and pass with it; the file's other tests pass as they are.
+- Passed locally: typecheck, app unit tests (4,383), the big test, the wall, the burrow (phone, computer), Boingo's opening (phone); the
+  last two before main was merged in. **Lane:** targeted; `ShopRoom.tsx` runs every spec in CI.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
