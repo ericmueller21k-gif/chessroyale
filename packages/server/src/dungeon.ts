@@ -245,7 +245,10 @@ export async function saveDungeonRun(
     ...base,
   );
   const held = await dungeonRun(sql, userId, dungeon);
-  return { status: 200, body: { saved: held.savedAt === savedAt && JSON.stringify(held.run) === text, ...held } };
+  // (The wall of ice is left out of it: following the account's word changes it under the stamp the run has, so one stamp can come twice with
+  // the wall standing and down. The copy that landed first stays. Dropped, not evened out: a run kept before the wall has no such field.)
+  const played = ({ wallDown: _, ...r }: DungeonRun) => JSON.stringify(r);
+  return { status: 200, body: { saved: held.savedAt === savedAt && !!held.run && played(held.run) === played(run), ...held } };
 }
 
 /**

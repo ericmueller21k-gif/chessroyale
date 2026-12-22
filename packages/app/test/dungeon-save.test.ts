@@ -1103,6 +1103,32 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     expect([next.how, next.run().beaten]).toEqual(["keep", ["jingle", "tinsel", "sprout"]]);
   });
 
+  it("one stamp sent twice, the wall of ice changing the run between, the second send's answer lost and the first landing after it: the play since is kept", async () => {
+    const c = await cloud();
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    c.slow(true);
+    a.checkpoint();
+    await settle();
+    const opening = visit();
+    await settle();
+    c.asks[0]!();
+    const b = await opening;
+    b.follow(true);
+    b.hide();
+    await settle();
+    a.move({ ...a.run(), beaten: ["jingle", "tinsel"] });
+    c.cut(true);
+    c.landing[1]!();
+    await settle();
+    c.cut(false);
+    c.landing[0]!();
+    await settle();
+    c.slow(false);
+    const next = await visit();
+    expect([next.how, next.run().beaten]).toEqual(["keep", ["jingle", "tinsel"]]);
+  });
+
   it("two tabs and another device: once one tab has picked up the other device's run, the older tab neither sends its own nor writes it on the device", async () => {
     const c = await cloud();
     const phone = device();

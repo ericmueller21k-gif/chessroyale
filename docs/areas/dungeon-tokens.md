@@ -262,7 +262,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (a disposed world gives its WebGL context up for good), under the cover.
 - **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
   host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent,
-  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so a save refused for one sent before counts as landed.
+  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so one stamp can go up twice
+  with the wall standing and down: the server leaves the wall out as it compares (`saveDungeonRun`), says `saved` to both and keeps the copy that landed first.
+  Nothing else changes a run under its stamp while tokens are unlimited. With counted tokens (`DUNGEON_TOKENS.start`) a load can roll a stuck run again (`mended`): stamp that first.
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).
