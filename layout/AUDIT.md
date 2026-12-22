@@ -57,6 +57,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 38 | Shop | tablet across, laptop, and windows about 1240 px wide | What's left of an older finding: each crate's picture, name and price button are a little too far to the right on their card. The button is 4 px off center on the laptop and 6 or 7 px at 1240 px. Everything else in this finding is fixed. | [laptop](found/38-laptop-1366x768.webp) |
 | 54 | "Your guest trial has ended." | tablet across | The words and buttons are about 95 px lower than the middle of the screen. Nothing is cut. | [tablet across](found/54-tablet-across-1024x768.webp) |
 | 55 | Squads queue | all nine; measured on the small phone, phone and laptop | When the tenth player comes in, "/ 32" jumps to the right: 11 px on phones, 29 px on the laptop. The 50 v 50's "/ 100" never moves. | none, it is a moment |
+| 56 | The ladder, for players with three-digit wins and losses | small phone, phone, big phone, small window | The rank badge touches the W – L numbers. On the small phone the points of a Transcendent player are cut too: "Transcendent – 3…". | [small phone](found/56-small-phone-360x640.webp), [phone](found/56-phone-390x844.webp) |
 | 43 | Chess Town, when a tablet is turned | both tablets | The town starts over with its loading screen. For a computer window that crosses 1024 px this is written down as a known limit (`docs/areas/town-square.md`), but turning a tablet does it too. | none, it is a moment |
 
 ### The causes, for the helper who fixes them
@@ -141,6 +142,7 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   inside `.crate-room`.
 - **45, "Remove Friend".** `screens/PublicProfile.tsx:586`. Smallest fix: smaller words in that button on phones, so each fits on one line.
 - **55, the jumping "/ 32".** `screens/Squads.tsx:129`. The 50 v 50's count holds room for the total's digits (`screens/Queue.tsx:368`, a `minWidth` in `ch`); Squads' doesn't. Smallest fix: the same
+- **56, the ladder's badge and numbers.** `ladder.css:100`: the W – L column is 58 px wide and "700 – 480" needs about 65 px, so it runs over the 6 px gap to the badge. Smallest fix: smaller text for the W – L numbers and for the rank's line on a phone.
   `minWidth` there.
 - **50, the black pawn in dark.** `screens/Duel.tsx:329` and `:333` draw the board's own pawn, whose outline is black too. Smallest fix: a thin light outline round
   `.dv-strip-pawn` in dark.
@@ -199,6 +201,9 @@ These may turn out to be nothing. The next look decides.
 | The three queues while you wait, signed in, with friends and chat showing | all nine | light by eye, dark by comparing where everything is with light | Dec 22 | `bdcca811` | finding 55; nothing moves in dark |
 | The end pages of the 1 v 1, the 50 v 50 (ranked and unranked), a boss battle (with and without a Last Stand), a raid, the Battle Tower (a floor won, a climb over), the dungeon, Squads (and knocked out) and a guest's trial, and the 1 v 1's vote and "Reconnecting…", with the window resized or the tablet turned while they're open, by comparing with a fresh open | desktop to small window, laptop, 1024 px wide, Eric's laptop, small window, desktop; tablet both ways | light | Dec 22 | `bdcca811` | nothing wrong: everything ends up where a fresh open puts it |
 | The known-good pictures against the new main | the 49 of the menus and the town; the matches were not looked at again | light | Dec 22 | `bdcca811` | nothing moved; Friends only had other test friends online |
+| A boss battle, a Last Stand, a vote, a raid, Squads, the 50 v 50 and the 1 v 1 in play, by comparing with their known-good pictures | all nine; the 50 v 50 not at big phone, tablet, laptop and desktop | light | Dec 22 | `bdcca811` | the board and what is beside it haven't moved |
+| A boss battle, a raid, Squads, the 50 v 50 and the 1 v 1 in play, with the window resized or the tablet turned while they're open, by comparing with a fresh open | the five computer sizes; tablet both ways | light | Dec 22 | `bdcca811` | nothing wrong; the 1 v 1's first board on Eric's laptop was 5 px smaller than a fresh one and gets a second look |
+| The ladder with 240 players, long names and three-digit wins | all nine | light | Dec 22 | `a38e1d43` | finding 56 |
 
 ### The known-good pictures
 
@@ -228,6 +233,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| Layout fixes 4: findings 38 and 51 to 54, and the ladder on a tablet across | PR #1654 at `a50e9093`, all nine sizes, light and dark: nine end pages, the shop, the ladder with 240 players, the longest names and 16 W's, the ban page; resized six ways; the shop's cards also at nine widths from 900 to 1920 px | Dec 22 | Fine to go live. All of them are fixed. Only a name of sixteen W's still ends in "…" in the best player's line and the chart at 360 and 390 px, as its note says. |
 | The Baboon and the Bunny | Branch `claude/champion-baboon` at `8a9b9f8e`, all nine sizes in light: the opening, the shop's tab, the odds, the preview, Strike, Play a move, his "can't", the Last Stand on both edges of the board, and each one's longest lines alone, in a raid, in the Battle Tower and on two boards. Strike and Play a move in dark at four sizes, alone and in the tower | Dec 22 | Fine to go live. Neither leaves the window. For the director to decide, the same for the God King: with four players in the Battle Tower on a phone, a long line [covers the lower half of your pawn and two or three rows of the table](found/new-tower-bubble-small-phone-360x640.webp) while it's up. |
 | "Leave the dungeon?" from Back and the back gesture | Branch `claude/dungeon-in-the-frame` at `b2c25c0b`: over the maze, the big map and the wall of ice, on the three phones and both tablets, light and dark, and the laptop in light; with the end card up; coming in from the town at four sizes | Dec 22 | Fine to go live. Stay keeps the map or the wall's card open. With the end card up nothing asks. The map button is now greyed while a page is open. |
 | Findings 44 to 47, the Squads end page and both lobbies | PR #1650 at `5c841219`, after its merge with main, all nine sizes, light and dark; the sign-in page and the raid and 50 v 50 end pages again too | Dec 22 | Fine to go live. 44 to 47 are fixed. 37 and 40 still show on this branch: 40's fix is on `claude/layout-windows`. |

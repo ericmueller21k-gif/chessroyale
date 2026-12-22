@@ -53,6 +53,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Any test page left open while the window changes, against opening it fresh | `watch-resize` (`WATCH_PAGES`, `WATCH_STEPS`), then `resize-report.py` |
 | The matches left open while the window changes | `watch-rematch`, then `good.py check <its folder> 4 <a watch-matches folder>` |
 | Whether anything slides on a queue as the seats fill | `watch-count` |
+| The ladder with 240 players, the best player's line with long names, the ban page | `watch-ends` (`WATCH_CASES`, `WATCH_NAMES`) |
+| A short summary of what `watch-pages` found | `pages-report.py <folder>` |
+| Your own pawn in the town, a building and the maze, on main against a branch | `watch-pawn` on both (`PAWN_LOOKS`, `PAWN_PARTS`), then `pawn-report.py <main> <branch>` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
