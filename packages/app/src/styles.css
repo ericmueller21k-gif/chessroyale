@@ -18621,8 +18621,10 @@ img.qicon {
 }
 /* Two rows at most (a line too long for them is shortened, never clamped in the game's own lines): an ellipsis is only a last-resort net. */
 .bc-bar-bubble .speech-clip {
-  /* (Two rows that could break either way, both as long: half a pixel settles which, not the browser's rounding as the line types. Dec 22.) */
-  text-indent: 0.5px;
+  /* (Two rows that could break either way, both as long: the first row in by one pixel of the font settles which, not the browser's rounding
+     as the line types. The room past the right edge makes up for it, so the box is no wider. Dec 22.) */
+  text-indent: 0.125em;
+  margin-right: -1.5px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

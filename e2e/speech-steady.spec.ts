@@ -17,14 +17,20 @@ import { plainLine } from "../packages/app/src/speech-icons.ts";
  * their place, yet a row could break elsewhere as the typed part's end moved through it, and "fi" took one letter's width once typed.
  * Each line is said into its box, then copies of it with each number of letters typed are laid out at once and compared with the whole line.
  * Here on a phone and a 1536 x 730 laptop, with the lines likeliest to move: the 60 longest, every one with "fi", "fl" or "ff", and every
- * tenth of the rest. `SWEEP=1`: every line at every key size (about 12 minutes).
+ * one that two balanced rows could break either way. Each as it's drawn, and with its letters a hair wider: a stand-in for another browser's rounding, which first let this
+ * pass in one Chromium and fail in an older one. `SWEEP=1`: every line at every key size (about 15 minutes).
  */
 const SWEEP = !!process.env.SWEEP;
 const AT = SWEEP ? SIZES : SIZES.filter((s) => s.width === 390 || s.width === 1536);
 const all = (x: unknown): string[] => (typeof x === "string" ? [x] : x && typeof x === "object" ? Object.values(x).flatMap(all) : []);
+const tied = (l: string) => {
+  const w = plainLine(l).split(" ");
+  const longer = w.map((_, i) => Math.max(w.slice(0, i).join(" ").length, w.slice(i).join(" ").length));
+  return longer.filter((n) => n === Math.min(...longer)).length > 1;
+};
 const pick = (from: unknown): string[] => {
   const lines = [...new Set(all(from))].sort((a, b) => b.length - a.length);
-  return SWEEP ? lines : lines.filter((l, i) => i < 60 || i % 10 === 0 || /f[fil]/.test(l));
+  return SWEEP ? lines : lines.filter((l, i) => i < 60 || /f[fil]/.test(l) || tied(l));
 };
 const SAID = {
   sayKing: pick([KING_LINES, TEACHING_LINES, KING_VS_RECLUSE, Object.values(CHAMPION_VOICES).map((v) => v.lines)]),
@@ -122,7 +128,20 @@ for (const [say, who] of [["sayKing", "a champion's"], ["sayBoss", "a boss's"]] 
     await openSoloBoss(page);
     await page.getByRole("main").getByRole("button", { name: "START" }).click();
     await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
-    const seen = await eachSize(page, "alone", async (size) => ({ size, bad: await moving(page, say) }), AT);
+    const seen = (
+      await eachSize(
+        page,
+        "alone",
+        async (size) => {
+          const asDrawn = { size, bad: await moving(page, say) };
+          const wider = await page.addStyleTag({ content: ".speech-line { letter-spacing: 0.003px; }" });
+          const other = { size: `${size}, letters a hair wider`, bad: await moving(page, say) };
+          await wider.evaluate((e) => (e as Element).remove());
+          return [asDrawn, other];
+        },
+        AT,
+      )
+    ).flat();
     expect(seen.length).toBeGreaterThan(0);
     console.log(seen.map(({ size, bad }) => `${say}, ${size}: ${bad.length} of ${SAID[say].length} lines move`).join("\n"));
     for (const { size, bad } of seen) expect.soft(bad, `${size}: ${bad.length} of ${SAID[say].length}`).toEqual([]);
