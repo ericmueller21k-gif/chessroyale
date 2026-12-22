@@ -1,3 +1,5 @@
+**ON HOLD, don't open: Eric turned down this figure (Dec 21); she is being redrawn. This body is rewritten once he picks a look.**
+
 # Champions, part 7: the God Queen
 
 Branch `claude/champion-god-queen`. Lane: targeted. Note: `docs/decisions/2026-12-21-champion-god-queen.md`. It includes
