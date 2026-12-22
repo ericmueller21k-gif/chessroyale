@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, fourth shift. Three new things checked before they go live, and five new findings: 58 to 62. Newest main checked: `73014e09`.
+**Last update:** December 22, 2026, fourth shift. Five new things checked before they went live, nine new findings (58 to 66), and 21 findings seen fixed. Newest main checked: `adafac76`.
 
 ## 1. The sizes
 
@@ -27,63 +27,21 @@ A finding is listed here once it has been seen twice, the second time on the new
 
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
-| 4 | Battle Tower lobby | small window | The town chat's box is see-through but lies over the clerk, so clicking him does nothing. We found no way to start a climb at this size. For a guest, clicking the desk's sign opens the sign-up page. **Being fixed.** | [small window](found/04-small-window-900x700.webp) |
-| 9 | Boss raid, and a Battle Tower floor with a party | small window, and any computer window up to 1099 px wide | The crowd's list lies over the God King's words. With a party or online, the chat beside it is also cut by the window's right edge. At 1024 to 1099 px a party's chat is almost all off the window, and its list shows only the position numbers. **Being fixed.** | [small window](found/09-small-window-900x700.webp), [1024 px wide](found/09-computer-1024x768.webp) |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Being fixed.** | [1100 × 800](found/24-computer-1100x800.webp) |
-| 29 | Boss raid against Timber, whom only admins can meet for now | small window, tablet across, and computer windows up to 1208 px wide, a little on laptop | The row of pieces he is building lies over "Move 3" and "Strikes after this move", so you can't read them. At the small window the last piece is cut by the bar's right end. | [small window](found/29-small-window-900x700.webp) |
-| 7 | Boss battle, while the God King strikes or plays a move | phone, big phone | He raises his sword in front of your clock for about 4 seconds each time (measured on `5f49cace`). On the big phone it hides the "0:" completely, so "0:59" reads as "59" with less than a minute left. With minutes on the clock, the minutes can't be read. On the phone only the left edge of the first number is covered and the time can still be read. On the small phone the flame's tip touches the last number and hides nothing. The God Queen's sword never reaches the clock. **Being fixed.** | [big phone](found/07-strike-big-phone-430x932.webp), [phone](found/07-strike-phone-390x844.webp); a move played: [big phone](found/07-big-phone-430x932.webp), [phone](found/07-phone-390x844.webp) |
-| 8 | Boss battle and Battle Tower matches | tablet | The God King and your pawn are smaller than they are on an ordinary phone, beside a board almost twice as big, and his menu is as small as on a phone. | [tablet](found/08-tablet-768x1024.webp) |
-| 11 | The game review on the results page | tablet | The board is 260 px wide on a 768 px screen, smaller than on any phone. The line over it is cut ("best e…"), and the board runs past the bottom. **Being fixed.** | [tablet](found/11-tablet-768x1024.webp) |
-| 12 | 1 v 1 match | small phone | Short names are cut: "Ann Stills" shows as "Ann…". **Being fixed.** | [small phone](found/12-small-phone-360x640.webp) |
-| 21 | Boss raid, just after the crowd's move | phones, small window | The line under the board is cut before it says which move was played: "3.8 not counted · opening · Crowd p…". **Being fixed.** | [phone](found/21-phone-390x844.webp) |
-| 22 | Boss raid | tablet across, laptop, Eric's laptop, desktop | "The crowd" list cuts most names to about seven letters, and there is empty room between the columns beside them. **Being fixed.** | [Eric's laptop](found/22-eric-laptop-1536x730.webp) |
-| 23 | Battle Tower floor with a party | small phone | The players' list shows only the first letter of most names ("B…", "T…"), and the heading "PLAYER" is cut. **Being fixed.** | [small phone](found/23-small-phone-360x640.webp) |
-| 26 | Boss raid and 50 v 50, when you come back to a match in the same turn | seen on the phone in the raid; the cause is the same at every size | The count of players who have picked starts again from 0. After a reload it went from "44/50 picked" to "0/50 picked", then climbed again. | none, it is a moment |
 | 27 | Boss raid against Grex, once his ultimate is under way | small window, and computer windows up to about 1180 px wide | At the small window the row of rockets left is only 86 px wide for 24 rockets, too small to count. In wider windows the rockets' tops touch "Move 3". From 1100 to 1150 px it is smaller still: 20 px wide at 1100. | [1099 × 700](found/27-computer-1099x700.webp) |
 | 28 | Boss raid against Boingo the Clown | small phone | His name is cut to "Boingo the Clo…" while the bar says "Strikes in 3 moves". On a 320 px phone, "Strikes after this move" cuts six names: Wrangler, Chandy, Don Dough, Smudgy, Moo & Moon and Boingo. | [small phone](found/28-small-phone-360x640.webp) |
-| 30 | The Last Stand, with the God King or any champion | phones, small window | The line under the board is cut twice: "Your chances 53% → 47%" loses its end, and so does which move is taken back ("He takes the blow! · h4…"). | [small phone](found/30-small-phone-360x640.webp) |
-| 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | Longer names in the list are cut though there is room beside them. **Being fixed.** | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
-| 15 | Squads, while you watch | small window | The settings gear is in the middle of the top edge, away from the corner. **Being fixed.** | [small window](found/15-small-window-900x700.webp) |
-| 5 | Battle Tower match | small phone, and phone with a party | The hearts at the top touch the floor number, and with a party they lie over it. **Being fixed.** | [small phone](found/05-small-phone-360x640.webp) |
-| 6 | Boss battle, as a Last Stand begins | big phone | A short opening line from the God King jumps left for about a tenth of a second, and its first letter is off the screen. **Being fixed.** | [big phone](found/06-big-phone-430x932.webp) |
-| 50 | 1 v 1 match, in dark only | all nine | The black player's pawn beside the name is black on an almost black page, so you can hardly see it. White's is fine. | [laptop](found/50-laptop-1366x768.webp) |
 | 58 | The Hidden Boss's fight, as he talks | phones | His longer lines end in "…" and you never read the rest: "It made me mad that they thought they could get…". 18 of his 88 lines are cut on the small phone, 7 on the phone and 3 on the big phone. | [small phone](found/58-small-phone-360x640.webp) |
-| 59 | Two boards at once, as you pick a board for the champion's move | small window | "Tap the board she plays on." is cut at both ends, under both boards. | [small window](found/59-small-window-900x700.webp) |
-| 60 | Two boards at once | small window | "Move 1" lies over the minion's name in both bars: "Ginger", "Grex". | [small window](found/60-small-window-900x700.webp) |
 | 61 | Squads, Mercenary: the list of squads at the left | Eric's laptop, desktop | **Fixed on #1669.** Who a squad plays is cut: "Round 2 · v Bisho…". There are 30 empty pixels to the right of the clock. | [Eric's laptop](found/61-eric-laptop-1536x730.webp) |
 | 62 | Squads, the bracket at the right | tablet across, Eric's laptop | **Fixed on #1669.** The last round's heading is cut: "Final · Team v…". The other two fit. | [Eric's laptop](found/62-eric-laptop-1536x730.webp) |
-| 48 | A boss battle, after a boss's last ultimate: seen with Chub & Chirp | small window, tablet across, all computers | His rage bar goes away and his name and level drop 6 px. On phones they stay in place. Most bosses keep the bar, empty and dimmed. | [laptop, before and after](found/48-laptop-1366x768.webp) |
 | 63 | The Holiday Dungeon, leaving the fight with Santa | all nine | The questions' words are wrong. "Leave the match?" says "You'll go home, and your seat is freed.", but you land back in the maze and Santa has won. After the first move, "Resign?" says "It goes on without you", and the end page says "Out in 1st place of 1. The match goes on without you.", though you were the only player. | [phone, before and after](found/63-phone-390x844.webp) |
-| 64 | Two boards at once, during the champion's strike | small window | The line under the board is cut: "She strikes! Clock st…" on `claude/layout-battle`. Main cuts "She strikes the boss!" there. | [small window](found/64-small-window-900x700.webp) |
+| 64 | Two boards at once, during the champion's strike | small window | The line under the board is cut: "She strikes! Clock st…" on main since PR #1668. Before that it cut "She strikes the boss!" there. | [small window](found/64-small-window-900x700.webp) |
 | 65 | Squads, the Relay: the list of who moves next | all but the big phone and the tablet, which weren't looked at this closely | The tails of g, p and y are cut off: "Castling", "Tempo", "Discovery". On the tablet across, the small robots after the names lose the top of their heads. | [small window, three times its size](found/65-small-window-900x700.webp) |
-| 49 | 50 v 50 match, for someone whose chat is off | tablet across | "Turn on chat to read." is cut to "Turn on chat to …". On the laptop and wider it fits. | [tablet across](found/49-tablet-across-1024x768.webp) |
+| 66 | Boss raid, Battle Tower with a party and 50 v 50: the players' list | phones, small window, and a raid or a party in any computer window up to 1099 px wide; light only | The names are hard to read. Until a player has picked, the name is pale gray on white (contrast 1.9 to 1), and after that light green on white (1.6 to 1). Easy reading takes about 4.5 to 1. In dark, and on the wide sizes' dark list, they're fine. | [computer window, 1099 px](found/66-computer-1099x700.webp) |
 
 ### The causes, for the helper who fixes them
 
 Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are suggestions from reading the code. None has been tried.
 
-- **4, the chat over the clerk.** `town/town-chat.css:74` makes the box 500 × 340 on any window from 900 px, and `:69` lets it take every
-  click while it shows. It covers 8 to 508 px across and 60 to 400 px down, and the clerk stands at about 312 to 365 across and 277 to 368 down.
-  From 1024 px the box is 190 px tall (`:85`), so it ends above him. Smallest fix: the same 190 px for a window of 900 to 1023 px. It would
-  end at 250 px, 27 px above his name. The comment at `:80` keeps 340 px there on purpose, so that line changes too.
-- **5, the hearts over the floor number.** `tower.css:58` lays the hearts over the title's row (`position: absolute`), so the title leaves
-  no room for them, and `tower.css:598` pushes the title 44 px in from the left to center it. In a party your place ("P1/2") takes more of
-  the row, so it happens at 390 px too. Smallest fix: on phones, drop those 44 px, so the title starts at the left, and keep the hearts' width
-  free at its right end. Letting the title shorten itself would cut the floor number, since that comes last.
-- **9, the crowd's list and the chat at the small window.** One cause for both. From 1100 px the box beside the board is the `.side` one, and
-  `styles.css:28728` puts it under the Moves box and ends it above the God King. From 900 to 1099 px `components/QuickChat.tsx:776` (or the
-  scoreboard alone, when chat is off) draws the phone's box, which that rule doesn't match. It falls back to `styles.css:6324`, which moves it
-  right by the God King's width and lets it run down beside him, over his words. In a party `styles.css:29301` moves it 180 px further, off
-  the window. The same rule for this box would settle both, but only about 60 px are left there between the Moves box and the God King. So the smallest fix that
-  leaves room to read is one box with Players, Moves and Chat tabs in the Moves box's place, as phones have. The 50 v 50 already uses one box at this size (`CROWD_MID`, `styles.css:17424`).
-- **11, the small review board on the tablet.** `end-screen.css:1510` gives the board whatever height is left under the result, and never less than
-  260 px. At 768 × 1024 nothing more is left. The 1 v 1's page had the same problem until December 13, and `end-screen.css:1529` to `:1538` fixed it
-  there by letting the page scroll and giving the board 320 px or more. Smallest fix: the same rule for the boss battle's page.
-- **12, the cut names on the small phone.** In a player's strip (`screens/Duel.tsx:338`) only the name can shrink. The pawn, the flag, the rank and the
-  clock keep their full width (`styles.css:25000` to `:25030`). Smallest fix: on phones under 380 px, show "0/5" where the rank says "Placement 0/5".
-- **19, the figures over the options window.** `styles.css:3682` gives the gear's corner (`.mm-corner`) its own layer, `z-index: 2`, and the window opens
-  inside that corner. Its own 65 (`styles.css:2412`) then counts only inside the corner, so everything on the page with a layer of 2 or more is drawn over it.
-  Smallest fix: `.mm-corner:has(.mm-scrim) { z-index: 65 }`.
 - **24, the small board from 1100 px.** From 1100 px the page has three columns: the players' list, the board, and the moves with the chat. The two side columns keep
   their width, so the board only gets what is left. The height makes no difference: we measured 640 to 1080 px. These are the sizes in px:
 
@@ -103,69 +61,18 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   and Timber's needs about 610. Smallest fix for Grex: let his row use the room under the status as well (`grid-column: 2 / 4`, at the bar's foot). For the other two: smaller
   rows on a short bar. Timber's squares could be about 24 px, at the bar's foot. Chub & Chirp's buttons could keep only their icon and number, as they do under 360 px.
   That alone saves about 85 px, so "Open" would have to go too at the small window.
-- **26, the count that starts again.** `progress.ts:19` has `Math.max(0, startsInMs)`. For someone coming back, the turn began in the past, so the bots' times are counted from
-  now. Smallest fix: drop the `Math.max`, so the bots who are already done are marked at once.
 - **28, Boingo's name.** The bar gives the status its full width and the name what is left (`styles.css:5261`), and "Strikes in 3 moves" is a few px too wide. Smallest fix: his name
   a little smaller at 360 px.
-- **30, the Last Stand's line.** `screens/Crowd.tsx:481` to `:503` puts two sentences side by side in one line, about 55 to 70 px too long at 360 px. Smallest fix: on phones and at
-  the small window, "Chances 53% → 47%" alone after "??", and "h4 taken back" alone after "Blow taken!".
-- **31, the raid's Home button.** The list "Most dangerous players this match" (`screens/Results.tsx:324`) adds about 90 px that a solo battle's page doesn't have. Smallest fix:
-  smaller gaps in that column when the list is there, or the two buttons side by side.
-- **32, no gear after Squads.** `screens/Squads.tsx:228` draws the gear in the match only. Smallest fix: the same gear at the top right of the end page wherever there is no side menu.
-- **20, no gear at the small window.** `screens/Results.tsx:250` hides the gear from 900 px because the side menu has Settings, but the side menu only
-  shows from 1024 px (`GAME_MENU` in `components/MatchMenu.tsx:40`). Smallest fix: hide the gear on `GAME_MENU` instead of `MOUSE_LAYOUT`.
-
-- **21, the move that is cut.** `styles.css:11341` shortens the words before it ("3.8 not counted") only on the narrowest phones, and `screens/Crowd.tsx:568` keeps
-  "· opening" everywhere else. Smallest fix: use the short words on every phone and at the small window.
-- **22, the raid's names.** `styles.css:1520` gives the score, the average, the rating and the clock 170 px in all plus their gaps, so about 75 px is left for a name.
-  In our matches the rating column only held a dash. Smallest fix: leave out the average in a raid's list, as the phone's list does.
-
-- **23, a party's names on the small phone.** Your pawn and your friends' pawns stand to the right of the list, so it is about 190 px wide, and the score, the rating and
-  the power-ups leave the names about 20 px. In our matches the rating only held a dash. Smallest fix: leave the rating out of a party's list at this size, as the
-  narrow list already does (`.mini-tower.narrow`, `styles.css:17044`).
-
-- **33, the walkthrough's light.** `components/Walkthrough.tsx:128` (`boxOf`) measures the button from the screen's corner, but the light is placed inside `.wt-root`, which
-  doesn't start there on a tablet. Across, the whole page is moved down (`styles.css:86`). Upright, the column is enlarged by `zoom: var(--tz)` (`styles.css:464`). Smallest fix:
-  take away the corner of `.wt-root` and divide by that zoom.
-- **34, the words over the logo.** `styles.css:30754` puts the box 16 px from the top and the words above it. Smallest fix: put the words under the box when the box is at the top.
-- **35, the bright chat.** `styles.css:9183` (`isolation: isolate`) keeps the locker's windows inside the shop's own layer, and the chat column is drawn after it. Smallest fix: draw these
-  windows outside the page, as the profile's and Settings' windows are.
-- **38, the shop's cards.** `styles.css:7274` puts four cards in a row from a 1024 px window, but with the friends and chat column there the cards have only 307 px. A price button is at least 96 px
-  wide, and so is the crate's picture. Smallest fix: choose two, four or six cards by the room the cards have (`@container shop-cards`, as the six already do), four from about 470 px.
-- **39, the street's gap.** `home-art/Pic.tsx:123` and `:124` fill the gap by stretching the picture's outermost column, and that column looks to be the drawing's dark outline. Smallest fix: stretch the
-  column next to it.
-- **40, the lobby's words.** `components/QuickChat.tsx:598` (`.qhead-sub`). Smallest fix: smaller or shorter words there on computers, on one line.
-- **41, the coin bar.** `.shop-head` in `styles.css` has three columns with a 10 px gap, and the third is empty now that the crate page's red ring sits inside the bar. Smallest fix: two columns in the shop.
-- **44, "Possible rides".** `styles.css:9252` makes these headings dark purple in light, for headings on the pale page. This one is on the crate's own dark card. Smallest fix: leave out headings
-  inside `.crate-room`.
-- **45, "Remove Friend".** `screens/PublicProfile.tsx:586`. Smallest fix: smaller words in that button on phones, so each fits on one line.
-- **55, the jumping "/ 32".** `screens/Squads.tsx:129`. The 50 v 50's count holds room for the total's digits (`screens/Queue.tsx:368`, a `minWidth` in `ch`); Squads' doesn't. Smallest fix: the same
-- **56, the ladder's badge and numbers.** `ladder.css:100`: the W – L column is 58 px wide and "700 – 480" needs about 65 px, so it runs over the 6 px gap to the badge. Smallest fix: smaller text for the W – L numbers and for the rank's line on a phone.
-- **57, the banner behind the shop's window.** `styles.css:9262` (in main `750be664`) puts the shop's middle column at z-index 60 while a window is open, over the banner's 48 (`styles.css:24272`). Smallest fix: start that column under the banner, or put the banner above it.
-  `minWidth` there.
 - **58, the Hidden Boss's lines.** `styles.css:18552` keeps every boss's words to two rows in the bar. `e2e/boss-bar-same.spec.ts` measures every line of the playable bosses, and he isn't one of them, so nobody
   saw it. Smallest fix: smaller words for a line that needs three rows, as the tower's bar has (`tower.css:727`), and his lines in that test.
-- **50, the black pawn in dark.** `screens/Duel.tsx:329` and `:333` draw the board's own pawn, whose outline is black too. Smallest fix: a thin light outline round
-  `.dv-strip-pawn` in dark.
-- **49, "Turn on chat to read."** The words are in `chat-on.ts:16`. The chat beside the board is 4 px narrower there than on the laptop. Smallest fix: slightly smaller words in that field.
-- **48, the rage bar.** `chess/src/boss-powers.ts:461` gives no bar once the last ultimate is spent, unless the boss's rules say `spentMeterShown`. Chub & Chirp's
-  (`bosses/hopper.ts:436`) don't, and by the code neither do Smudgy's or the Abominable Snowman's. Smallest fix: `spentMeterShown: true` for them, as Timber and seven others have.
-- **46, "No event this week".** `events/EventsUI.tsx:432`. Smallest fix: smaller words there, so they fit on one line.
-- **47, the empty page.** `App.tsx:3352` draws an empty `ev-page` when the list has loaded with no event in it. Smallest fix: the same Back button as while it loads, with
-  "No event this week" under it.
-- **36, the three pawns.** `styles.css:31718` shrinks them with `transform: scale(0.85)`, but they keep their full 50 px of room in a 44 px frame, so they sit off center. Smallest fix: a
-  smaller width and smaller pawns there in place of the scale.
-- **37, the Weekly Cup's boxes.** `.ev-swap` (`events/`, line 243) is a grid whose column grows with its widest line. Smallest fix: `grid-template-columns: minmax(0, 1fr)`.
-- **3, windows while scrolled.** `styles.css:83` to `:87`: on a tablet across the body is both what scrolls and what windows are placed in, so they scroll away with the page. Smallest fix:
-  let `#app` scroll inside the body.
-
 - **61, the squads' rows.** `styles.css:21593`, `.sq-row-pos` is one line that ends in "…", and Mercenary puts the squad's coins between it and the clock (`.sq-row-top:has(.mc-coins)`). Smallest fix: smaller
   text for the row's place in Mercenary, or "R2 · v Bishops". The empty space after the clock is kept for its red arrow.
 - **62, the bracket's headings.** `styles.css:22952`, `.sq-bracket-title` is one line at 11 px in a column of a third. Smallest fix: smaller text, or "Final · Vote".
 - **63, leaving Santa's fight** (lines at `73014e09`). `match-exit.ts:50-58`, `exitNote` knows the tower and a party's floor, but not a fight from the dungeon, and it takes any online match for one with other players. Smallest fix: a
   dungeon case ("You'll go back to the maze, and Santa wins this one."), and no "without you" when `m.totalPlayers` is 1, here and on the end page.
-- **64, the strike's line.** `screens/Play.tsx:401` on `claude/layout-battle`: "Clock stopped." isn't marked to be left out where there's no room. Line 406, the same words for Boingo, is (`<Extra>`).
+- **64, the strike's line.** `screens/Play.tsx:401` (line at `adafac76`): "Clock stopped." isn't marked to be left out where there's no room. Line 406, the same words for Boingo, is (`<Extra>`).
 - **65, the cut tails** (lines at `73014e09`). `styles.css:30673`, `.sq-to-row` has `line-height: 1`, and the name inside it hides what's outside its box. Smallest fix: `line-height: 1.3` on the name. The row's height is fixed, so nothing moves.
+- **66, the pale names** (lines at `adafac76`). `styles.css:2135`, `.tower-row.thinking .t-name` is `#b7bfcc`, and `:2128`, `.tower-row.done .t-name`, is `#5fe39a`. Both were picked for the dark list. The list is white on phones and in a small window when the light theme is on. Smallest fix: a darker gray and a darker green for the white list only.
 
 ### Seen once, waiting for a second look
 
@@ -215,6 +122,7 @@ These may turn out to be nothing. The next look decides.
 | The God Queen's Play move on two boards, on each board, a picture every tenth of a second | all nine | light | Dec 22 | `7fa3e37c` | right on both boards; findings 59 and 60 were seen on the way |
 | Every line the Hidden Boss says, in his bubble | phones and tablet | light | Dec 22 | `7fa3e37c` | finding 58; the tablet shows them whole |
 | Squads played through: the three votes, a Relay turn, the cheat lines, the options, the resign question, being knocked out, the Mercenary shop and its match, the final and its results | all nine; phone, tablet across and Eric's laptop in dark | light, dark | Dec 22 | `73014e09` | findings 61 and 62 |
+| Findings 4 to 9, 11 to 13, 15, 21 to 23, 26, 29, 30, 48 to 50, 59 and 60 again, each at the sizes where it was seen; a reload in the middle of a turn in a raid and a 50 v 50 | all nine for the reload; a raid and a party also at six computer windows | light; 50 in dark | Dec 22 | `adafac76` (the matches on `claude/layout-battle` at `082df1c0`, whose battle code is the same) | all fixed; finding 66 |
 
 ### The known-good pictures
 
@@ -235,17 +143,14 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 ## 4. What's next
 
-1. Every new thing before it goes live. First is the last version of `claude/layout-battle`: it fits the words under the board in code (`watch-standline` reads that too),
-   keeps the God King's sword behind the clock on phones (finding 7), and touches findings 6 to 8, 21 to 23, 30 and 48. An early look at `a2416dcd` found the
-   blunder's line whole on the three phones, the small window and two boards. The line after it, "The God Queen has fallen · She leaves you ×3" under a board, and
-   the exd8=Q+ line on two boards on Eric's laptop still need a look.
-2. "You have a game in progress": once its last line is fixed, "count." isn't alone any more (`watch-forfeit`).
-3. Findings 59 and 60 on `claude/layout-battle`, which fits the words under two boards in code.
-4. The matches against their known-good pictures again, once the battle screens' fixes are live, and new good pictures of them.
-5. The page where you start Squads (its options and matches are done).
-6. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, Auto Chess, the dungeon with
-   Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
-7. Five random spots, different ones than last time (section 3 lists the ten already seen).
+1. Every new thing before it goes live. First is the last version of `claude/champion-words-preview`: finding 58 (`watch-champfx`), and "You have a game in progress",
+   whose last line doesn't end in "count." alone any more (`watch-forfeit`).
+2. Findings 61 and 62 on main, once PR #1669 is live. Then 27 and 28 on main: the battle fixes may have changed them.
+3. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
+4. The screens our tools reached for the first time this shift (Auto Chess, the Weekly Cup, the claw machine, the boss page, the Welcome Crate, a watched table, the Hidden
+   Boss's rooms, Santa's match): the computer sizes and dark are left (`watch-more`).
+5. The page where you start Squads (`watch-squads` with `SQ_PARTS=party`), a 50 v 50 watched after you're cut, and the side menu's windows.
+6. Five random spots, different ones than last time (section 3 lists the ten already seen).
 
 ## New things checked before they went live
 
@@ -294,6 +199,22 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 - **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
   drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
+
+**Fixed, and seen right on main at `adafac76` (December 22):**
+- 4, the town chat over the clerk in the Battle Tower's lobby. Clicking him, his name or his desk opens his window again.
+- 5, the hearts over the floor number, alone and with a party, and 23, a party's names on the small phone.
+- 6, the opening line that jumped left. Twelve openings on three phones, read frame by frame: never off the screen.
+- 7, the sword in front of your clock, 8, the small figures on the tablet, and 48, the rage bar after a boss's last ultimate.
+- 9, the crowd's list over the champion's words and the cut chat, at six computer windows from 900 to 1240 px.
+- 11, the small review board on the tablet. It's 320 px wide now and the page scrolls, like the 1 v 1's.
+- 12, short names cut in a 1 v 1 on the small phone, 13, names cut in the 50 v 50's list, and 22, in the raid's list. Only the very widest names, 16 letters of W and M, still end in "…".
+- 15, the gear in the middle while you watch in Squads.
+- 21, the raid's line that lost its move, and 30, the Last Stand's line.
+- 26, the count of players who have picked, when you come back in the same turn: after a reload it goes on from where it was, at all nine sizes.
+- 29, Timber's row of pieces over "Move 1".
+- 49, the chat box's words when your chat is off. They're "Turn on chat" now, with room to spare.
+- 50, the black pawn beside the name in a 1 v 1 in dark. It has a light edge now.
+- 59 and 60, two boards at the small window: "Tap the board she plays on." and "Move 1".
 
 **Fixed, and seen right on main at `5f49cace` (December 22):**
 - 18, the Battle Tower's climb that didn't start in a window made small. The fight now starts on time.
