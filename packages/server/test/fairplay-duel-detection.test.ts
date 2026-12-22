@@ -1137,6 +1137,35 @@ describe("the human-move check (v2): the level and our program's prices", () => 
 });
 
 describe("the schedule and the digest", () => {
+  it("the same games settled a few queries a run read as they do settled at once: the same numbers, levels and cases", async () => {
+    const answers = async (queries: number) => {
+      const { sql, ann, bob, play } = await setup();
+      const who = { w: () => engine, b: human };
+      for (let k = 0; k < 14; k++) {
+        const moves = line(700 + k);
+        const id = await play(moves, T0 + k * 10 * MIN);
+        // (One ply neither device scored, so the game waits for our program, and settles by the schedule.)
+        const { [String(duelJudgePlies(moves).at(-1)!)]: _, ...some } = reports(moves, who);
+        await post(sql, ann, id, some, T0 + k * 10 * MIN);
+        await post(sql, bob, id, some, T0 + k * 10 * MIN);
+      }
+      const late = T0 + (FAIRPLAY.duel.programWaitHours * 60 + 200) * MIN;
+      let runs = 0;
+      while (await sql.first("SELECT 1 AS n FROM ranked_1v1_games WHERE fair_at IS NULL")) {
+        await duelRun(sql, late, { queries });
+        if (++runs > 20) throw new Error("the games never all settled");
+      }
+      await price(sql, { w: RARE, b: PLAIN }, late + MIN);
+      const said = JSON.stringify([await sql.all("SELECT id, checked, fair_at, server_wait FROM ranked_1v1_games ORDER BY id"), await sql.all("SELECT user_id, status, reason, opened_at FROM fairplay_cases")]);
+      return { runs, cases: await sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_cases"), ann, said: said.replaceAll(ann.id, "Ann").replaceAll(bob.id, "Bob") };
+    };
+    const [full, small] = [await answers(Infinity), await answers(40)];
+    expect(full.runs).toBe(1);
+    expect(small.runs).toBeGreaterThan(5);
+    expect(small.said).toBe(full.said);
+    expect(full.cases.map((c) => c.user_id)).toEqual([full.ann.id]);
+  });
+
   it("S4: settling goes on until the run's query budget; the digest gives the deep check's queue by tier and warns when the oldest waits too long", async () => {
     const { sql, play } = await setup();
     for (let k = 0; k < 14; k++) await play(line(140 + k, 12), T0 + k * 1000);

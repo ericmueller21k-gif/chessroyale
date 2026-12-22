@@ -18,6 +18,7 @@ import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSu
 import type { Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 import { moveGroups } from "./judges.ts";
+import { counted } from "./query-count.ts";
 
 /** A position's legal moves, or none (a position chess.js can't read: never searched). */
 function legalOf(fen: string): string[] {
@@ -168,11 +169,14 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
  * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's), nor those of a player
- * locked in the pool (HunChess AntiCheat, Eric, Dec 2: "No need to waste resources"; fairplay-pool.ts).
+ * locked in the pool (HunChess AntiCheat, Eric, Dec 2: "No need to waste resources"; fairplay-pool.ts). `queries`: its share of D1's in the
+ * scheduled run (index.ts), with `levelQueries` of it kept for each player whose level it works out at the end: a match that might not
+ * fit waits for the next run whole, but for the run's first, so a short share never splits a match where `perRun` wouldn't.
  */
-export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number; failed?: (e: Error) => void } = {}): Promise<{ searches: number; matches: number }> {
+export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number; queries?: number; failed?: (e: Error) => void } = {}): Promise<{ searches: number; matches: number }> {
   const dp = FAIRPLAY.deep;
   const perRun = opts.perRun ?? dp.perRun;
+  const { sql, used } = counted(db);
   const quiet = opts.all || offPeak(now);
   // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.
   // So is an account linked to a pooled one (Fable 1.4, fairplay.ts LINKED_SQL): first, at any hour and in full.)
@@ -188,6 +192,7 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   let searches = 0;
   let matches = 0;
   const touched = new Set<string>();
+  let begun = false;
   // (The look's searches this run, counted against its share of the day at the end; the matches passed over.)
   let looked = 0;
   let passed = 0;
@@ -201,6 +206,10 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
       await sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE id = ?", row.id);
       continue;
     }
+    // (A query a position still to read, 5 to store the match, and its player's level: past the run's share of D1's, it waits.)
+    const toRead = Math.min(moves.filter((m) => !m.deep && skipReason(m) === null).length, perRun - searches);
+    if (begun && used() + toRead + 5 + dp.levelQueries * new Set([...touched, row.user_id]).size > (opts.queries ?? Infinity)) break;
+    begun = true;
     // (Anyone else's matches leave the look what's kept for it.)
     const budget: Budget = { take: (n) => takeBudget(sql, now, n, "", dp.dailySearches - (row.look ? 0 : kept)), give: (n) => giveBudget(sql, now, n) };
     let complete = true;

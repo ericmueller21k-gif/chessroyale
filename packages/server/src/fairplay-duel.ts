@@ -28,6 +28,7 @@ import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
+import { counted } from "./query-count.ts";
 
 type Color = "w" | "b";
 const other = (c: Color): Color => (c === "w" ? "b" : "w");
@@ -1084,37 +1085,23 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
   return { ok: true, done: true };
 }
 
-/** An Sql that counts its queries (a batch counts its statements), for a job with a query budget. */
-function counted(sql: Sql): { sql: Sql; used: () => number } {
-  let n = 0;
-  return {
-    sql: {
-      run: (q, ...p) => (n++, sql.run(q, ...p)),
-      first: (q, ...p) => (n++, sql.first(q, ...p)),
-      all: (q, ...p) => (n++, sql.all(q, ...p)),
-      batch: (st) => ((n += st.length), sql.batch(st)),
-    },
-    used: () => n,
-  };
-}
-
 /**
  * The schedule's 1 v 1 pass: games between two residents marked settled; then games past `duel.programWaitHours` settle with what came
- * (our program didn't score them in time: those plies left out, the side asking for the deep check), the oldest first, until the run has
- * spent `duel.settleQueries` of D1's queries (the review's S4: most games settle as their last numbers come in). Games from before the
- * checks (no `pre`) are left as they were.
+ * (our program didn't score them in time: those plies left out, the side asking for the deep check), the oldest first, until it has spent
+ * `queries` of D1's (its share of the scheduled run's, index.ts; the review's S4: most games settle as their last numbers come in). Games
+ * from before the checks (no `pre`) are left as they were.
  */
 export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number }> {
   const d = FAIRPLAY.duel;
-  await endStaleWaits(sql, now);
-  await sql.run(
+  const budget = opts.queries ?? Infinity;
+  const c = counted(sql);
+  await endStaleWaits(c.sql, now);
+  await c.sql.run(
     `UPDATE ranked_1v1_games SET fair_at = ? WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ?
      AND EXISTS (SELECT 1 FROM users w WHERE w.id = white_id AND ${unchecked("w")}) AND EXISTS (SELECT 1 FROM users b WHERE b.id = black_id AND ${unchecked("b")})`,
     now,
     now - d.settleMinutes * 60_000,
   );
-  const budget = opts.queries ?? d.settleQueries;
-  const c = counted(sql);
   let settled = 0;
   const tried = new Set<string>();
   while (c.used() < budget) {
