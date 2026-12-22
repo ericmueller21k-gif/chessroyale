@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { chatTyper, named, soloFromHome, test, pickMode, expectSameBoxes } from "./helpers.ts";
+import { asAdmin, chatTyper, named, openBossRaid, soloFromHome, test, pickMode, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The space under the board on a phone: the scoreboard and quick chat, side by side (split) or one of them full
@@ -365,4 +365,62 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
   const back = await boxes();
   expect(back.pick, JSON.stringify(back)).toBe("All");
   expectSameBoxes(back.under, before, JSON.stringify(back));
+});
+
+/** The lowest contrast (WCAG's) of a name and its check in a list's rows, each row as it is before its player has picked and after, on its own tint. */
+const namesContrast = (p: Page, list: string) =>
+  p.evaluate((sel) => {
+    type C = [number, number, number, number];
+    const read = (css: string): C => {
+      const n = css.match(/-?[\d.]+(?=[\s,/)]|$)/g)!.map(Number);
+      const k = css.startsWith("color(") ? 1 : 255;
+      return [n[0]! / k, n[1]! / k, n[2]! / k, n[3] ?? 1];
+    };
+    const over = (a: C, b: C): C => [0, 1, 2].map((i) => a[i]! * a[3] + b[i]! * (1 - a[3])).concat(1) as C;
+    const lum = (c: C) => {
+      const [r, g, b] = c.slice(0, 3).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const out = { rows: 0, thinking: 99, done: 99 };
+    for (const row of document.querySelectorAll<HTMLElement>(`${sel} .tower-row:not(.out):not(.empty)`)) {
+      const name = row.querySelector(".t-name");
+      if (!name || !row.offsetParent) continue;
+      out.rows++;
+      const own = row.className;
+      let bg: C = [1, 1, 1, 1];
+      const behind: Element[] = [];
+      for (let e: Element | null = row; e; e = e.parentElement) behind.unshift(e);
+      for (const e of behind) bg = over(read(getComputedStyle(e).backgroundColor), bg);
+      const tint = getComputedStyle(row).backgroundImage.match(/(?:rgba?|color)\([^)]*\)/);
+      if (tint) bg = over(read(tint[0]), bg);
+      for (const state of ["thinking", "done"] as const) {
+        row.classList.remove("thinking", "done");
+        row.classList.add(state);
+        const [x, y] = [lum(read(getComputedStyle(name).color)), lum(bg)];
+        out[state] = Math.min(out[state], (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05));
+      }
+      row.className = own;
+    }
+    return out;
+  }, list);
+
+test("the players' names in a small window's raid are easy to read before they've picked and after, on every row, light and dark (Dec 22)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  test.skip(test.info().project.name !== "phone", "its own window: once is enough");
+  const p = await (await browser.newContext({ viewport: { width: 900, height: 700 }, isMobile: false, hasTouch: false, colorScheme: "light" })).newPage();
+  await asAdmin(p);
+  await p.goto("/?debug&nolanding&laststand=0&clock=120&pace=quick&brain=stockfish&boss=grex");
+  await openBossRaid(p);
+  await p.getByRole("button", { name: /^Play with bots/ }).click();
+  await expect.poll(() => phase(p), { timeout: 90_000 }).toBe("play");
+  await expect.poll(async () => (await namesContrast(p, ".mini-tower")).rows, { timeout: 20_000 }).toBeGreaterThan(1);
+  // (White in the light theme, where a pale gray and a light green were at 1.7 and 1.5 to 1.)
+  for (const colorScheme of ["light", "dark"] as const) {
+    await p.emulateMedia({ colorScheme });
+    await expect(p.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    const seen = await namesContrast(p, ".mini-tower");
+    expect(seen.rows, colorScheme).toBeGreaterThan(1);
+    expect(seen.thinking, `${colorScheme}, before a pick`).toBeGreaterThanOrEqual(4.5);
+    expect(seen.done, `${colorScheme}, after it`).toBeGreaterThanOrEqual(4.5);
+  }
 });

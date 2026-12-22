@@ -22,7 +22,7 @@ import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
 import { PowerUps } from "../components/PowerUpButton.tsx";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
-import { Extra, Long, Say } from "../components/DockWords.tsx";
+import { Extra, Long, Say, Short } from "../components/DockWords.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LiveGhosts, OneVOneBanner, LinkDown, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
@@ -398,7 +398,7 @@ export function PlayScreen({
               <span>
                 <strong>
                   <Glyph id="crown" /> {championWords().He} strikes<Long> the boss</Long>!
-                </strong> <span class="muted">Clock stopped.</span>
+                </strong> <Extra><span class="muted">Clock stopped.</span></Extra>
               </span>
             ) : stalling ? (
               // (Dash's stall skit: the clock stands still for it; DashStall.tsx.)
@@ -431,7 +431,7 @@ export function PlayScreen({
               // Wrangler's showdown: the rule the player must play by, whole, for the whole turn. (Not the power's
               // name: its banners said it.)
               <span class="duel-note">
-                <strong>Take one of his {duelCount(own("pig")!) === 2 ? "two" : "three"} duels.</strong>
+                <strong><Long>Take one of his {duelCount(own("pig")!) === 2 ? "two" : "three"} duels.</Long><Short>Take a duel.</Short></strong>
               </span>
             ) : refusedNow ? (
               // A move of yours a power refused: why, the dock's whole line for a moment (refused.ts; the box around
@@ -482,7 +482,7 @@ export function PlayScreen({
                     <strong>Bullet{bulletIncrementOn(match.boss) ? `\u00a0${bulletControl(bulletIncrementOn(match.boss))}` : ""}</strong>
                   </span>
                 ) : (
-                  match.boss.staggerNext && <span class="muted">Boss staggered.</span>
+                  match.boss.staggerNext && <span class="muted"><Long>Boss staggered.</Long><Short>Staggered.</Short></span>
                 )}
               </span>
             )
