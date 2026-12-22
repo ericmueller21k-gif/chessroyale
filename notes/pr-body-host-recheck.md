@@ -23,7 +23,7 @@ When the engine server was out of searches for the day, or silent, a lobby's clo
 
 **Replays:** about 1,300 more a day at 1,000 daily players (1.2 hours of the replays' one vCPU, beside 7.8 for the audits and about 6 for the residents) and 9,000 at 10,000 (8 hours, beside up to 11.6 and 6). At the top of that range it passes 24 hours a day, so **the engine host's size has to be settled before 10,000 daily players.**
 
-**What stays, accepted for about half as many wrong cuts:** two friends who are both drawn decide a re-check (about 0.7% a re-check with 30 people, 7% with 10); a re-check is lost when one device is late; and an agreed lie under 60 points isn't struck, as with audits. Not measured: real phones' times in a live match.
+**What stays, accepted for about half as many wrong cuts:** two friends who are both drawn decide a re-check (about 0.7% a re-check with 30 people, 7% with 10); a re-check is lost when one device is late; and an agreed lie under 60 points isn't struck, as with audits. The table is a best case: it assumes both devices always answer in time. How often real phones miss the 3.5 s isn't measured, and each miss leaves the quick numbers.
 
 **Player-visible:** fairer cuts on a day the server is out. No text or screen changes.
 
