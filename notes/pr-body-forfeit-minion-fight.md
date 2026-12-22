@@ -1,4 +1,4 @@
-Lane: targeted. No server change, no new screen and no new text. The director's call, Dec 22.
+Lane: targeted. No server change, no new screen, one new line ("You get your move back."). The director's call, Dec 22.
 
 ### What players see
 
@@ -7,7 +7,8 @@ Lane: targeted. No server change, no new screen and no new text. The director's 
   fight still waits in the maze and starts again.
 - **With the maze on screen, you stay there** and its line says who won. With no extra lives left, the run starts over.
 - **A black screen is gone.** When a minion's fight started while a game was kept, the question opened under the fight's black transition,
-  with nothing to tap. It now shows above it, and a waiting fight doesn't start while home's card is over the maze.
+  with nothing to tap. It now comes first, over the maze, and Cancel gives your move back. If the kept game is this very fight, home's card
+  (Resume or Forfeit) shows instead, and the fight waits for it.
 
 ### How
 
@@ -22,13 +23,14 @@ Lane: targeted. No server change, no new screen and no new text. The director's 
 
 ### Every key size, light and dark
 
-The question over the black transition, looked at in all eight sizes: centered and whole in each, both buttons in full. On `claude/director-notes`:
-`notes/sheets/forfeit-question-light.png` and `notes/sheets/forfeit-question-dark.png`.
+The question over the maze, looked at in all eight: centered and whole, both buttons in full. On `claude/director-notes`:
+`notes/sheets/forfeit-question-light.png` and `forfeit-question-dark.png`. In "tablet across" the blurred background is mirrored with black
+bands. Every confirm's layer does that in the emulated tablet, without this change, and not in a real window of the same page width. Not seen on a real tablet.
 
 ### Checks changed (old → new)
 
 - `dungeon-save.spec` "a minion's fight left for home and resumed": its setup moved into a helper, the queen lit in the run. The same expectations.
-- New in `dungeon-save.spec`: a fight forfeited from home's card (10 moves and 9), and one forfeited over the maze (from the card, from the
-  question, and another minion's). The first failed before the fix: the life and the fight stayed.
+- New in `dungeon-save.spec`: a fight forfeited from home's card (10 moves and 9; failed before the fix); one forfeited or canceled over
+  the maze, with no black over the question; one resumed from the card over the maze.
 - New in `solo-resume.test`: the life and the kept game go together; no life for a fight under the mark, not waiting, or on another account's
   run; the maze's code not loading.
