@@ -1,38 +1,38 @@
-# Champions: the Baboon
+# Champions: the Baboon and the Bunny
 
-Branch `claude/champion-baboon`, last but one in the champions' train; it holds the Bunny and is built on the Goose's #1635. Lane: targeted.
-Note: `docs/decisions/2026-12-21-champion-baboon.md`. The third `silly` champion: he stands in the God King's place, goes wild, and speaks
-only gibberish. Testers pick him in Settings, Testing, "Champion", or with `?champion=baboon`.
+Branch `claude/champion-baboon`; all of `claude/champion-bunny` is in it. Lane: targeted, with the full run. Notes: `docs/decisions/`
+`2026-12-21-champion-baboon.md`, `2026-12-21-champion-bunny.md`, `2026-12-22-the-bunny-talks.md`. Two `silly` champions who stand in the
+God King's place. Testers pick them in Settings, Testing, "Champion", or with `?champion=baboon` and `?champion=bunny`.
 
-**What a player sees change:** he's on display in the shop's Champions tab, with his preview, and he's in its odds. In a battle, only a
-tester can turn him on.
+**The Baboon** goes wild and speaks only gibberish. He hurls a banana for Play move and pounds the boss's king for Strike. A line that
+teaches has the God King's words under his noise (#1627). An upright tablet, and a big phone in some modes, shows only the words.
+**The Bunny** is friendly and throws painted eggs from his basket. His fur is white (Primary) or black (Secondary) in every chroma. He
+speaks English, so he's never subtitled: `talks: true` marks him, and `onlyNoise` decides it in one place. Both have 14 animations, 16 sounds
+and 165 lines of their own, at the God King's times.
 
-**What's his:** 14 animations at the God King's frame times and cues, and a shrug for when he has no charges left. Play move is a banana
-he hurls, which splats on the square. A strike is his fists pounding the boss's king: one, the other, then both. He has 16 sounds made in
-code and 165 lines of baboon sounds. A chroma colors his fur, its trim color his mane, and his face stays red and blue.
-**In the dock** his arms stay bent and his crouches shallow, so he never covers the clock and his bubble never covers his hands. At every key size he
-stays at least 11 px from the clock, and at 900 × 700 he stays 6 px inside the window.
+**What a player sees change**
+- Both are on display in the shop's Champions tab, with their previews, and in its odds. In a battle, only a tester can turn them on.
+- The God King at Wrangler's showdown: "Three duels, and one's a trap. Choose well!" → "At least one duel's a trap. Choose well!", and "We
+  must draw. Pick the duel that wins!" → "Our next move is a duel. Pick well!" There can be two duels and more than one trap, and none
+  wins. The Ninja's, Reina's and the Storm Wizard's are fixed the same way.
+- In windows 900 to 1099 px wide, two of the God King's lines touched his bubble's frame ("everywhere,", "remembered!"). A champion's line
+  with a word that wide now takes the smaller bubble text (`speech.tsx`). Of 2,475 boxes measured before and after, only those two changed.
 
-**His subtitles** (#1627): every teaching line at every key size and in every mode, 0 problems. An upright tablet shows only the words.
-
-**The Bunny talks** (`docs/decisions/2026-12-22-the-bunny-talks.md`): #1627 took every silly champion for one who only makes noises, so the
-Bunny's English was subtitled. `talks: true` marks him and `onlyNoise` decides it in one place. Ten of his lines now say what to do.
-
-**Every mode he appears in** (`stills/champion-baboon`, `stills/sheet-*.png`, every key size, each cell checked by eye): battle, strike,
-Last Stand, two boards, Santa, the Hidden Boss's phase 2, a tower floor, a tower party, solo's party, the online raid, Settings, the shop's
-Champions tab and preview, and new: `subtitles`, `subtitles-tower`, `opening`. No sheet: the Crowd's boss final, which no player can reach.
-
-**Known gap, not from here:** in the opening every champion stands about 10 art pixels right of the pedestal's middle (`champion-open.css`).
-**For Eric to judge:** the sounds, which were measured but not listened to.
+**Stills,** every key size, each cell checked by eye: `stills/champion-baboon` and `stills/champion-bunny`, `stills/sheet-*.png`. No sheet:
+the Crowd's boss final, which no player can reach. **For Eric to judge:** both champions' sounds, measured but not listened to.
 
 **Changed checks (old → new)**
-- `boss-dock.spec.ts`, the champion test's list: up to the Goose → those, the Bunny and the Baboon. The Bunny's other changes are in his body.
-- `silly-fit.ts`: every silly champion → every silly champion who only makes noises (the Goose, the Baboon). `silly-champions.test.ts`, the
-  same. New there, for the Bunny: his lines as they are, no subtitle, and each teaching line names what it's about.
+- `boss-dock.spec.ts`, the champion test: up to the Goose → and the Bunny and the Baboon. A champion's own strike: a polygon or an ellipse →
+  or a rectangle, which the Bunny's paint is made of (the God King's effect has none).
+- `champion-open.spec.ts`, feet on the pedestal's middle: the whole drawing → without the Bunny's basket, which stands against his foot and was
+  counted as part of it (his feet: 64.5, the middle: 64). The tolerance is the same.
+- `silly-fit.ts`, `silly-champions.test.ts`: every silly champion → every one who only makes noises (the Goose, the Baboon).
+- New: the Bunny's lines unsubtitled, each teaching line naming its subject (`silly-champions.test.ts`); his fur's colors (`champions.test.ts`);
+  no word on the frame at 900 × 700 (`boss-speech.spec.ts`).
 
-**Run locally** on the final merge with main: typecheck; every app unit test (4,493 passed); `boss-dock` with the Bunny and the Baboon, phone
-and desktop; `silly-fit` alone, with bots and online. Just before it: `silly-fit`'s other modes, the tower party, the Hidden Boss's room,
-`champion-tab`, `champion-open`; the Bunny's lines whole at all 8 sizes. On an earlier merge: `king-attack` and three `@perf` tests.
+**Run locally** on main at a38e1d43: typecheck; every app unit test (4,511 passed); `silly-fit` with the Baboon, every mode, 0 problems;
+`boss-dock` for both; `champion-tab`; `champion-open`; every line of the Bunny and the God King whole at all 8 sizes. On earlier merges only:
+`king-attack`, and `@perf` on the phone.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
