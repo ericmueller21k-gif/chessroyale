@@ -661,10 +661,38 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
     const signing = a.verifyEmailCode("ann@example.com", "123456");
     await vi.advanceTimersByTimeAsync(20_000);
     expect(a.account().profile?.user.signedIn).toBeFalsy();
+    // (The sign-in box says so meanwhile: the splash has gone.)
+    expect(a.account().inLine).toBe(true);
     s.busy = false;
     await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.maxMs * 1.5);
     await signing;
     expect([codes, a.account().profile?.user.signedIn]).toEqual([1, true]);
+    expect(a.account().inLine).toBe(false);
+  });
+  it("a sign-in to another account whose wait runs out fails, and the account from before isn't shown for it", async () => {
+    const { a, s } = await busyServer();
+    const other = { ...PROFILE, user: { ...PROFILE.user, id: "before", signedIn: true } };
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+      if (path === "/api/auth/email/verify") return Promise.resolve(Response.json(BUSY, { status: 503 }));
+      return path.startsWith("/api/me") && !s.busy ? Promise.resolve(Response.json(other)) : real(path, init);
+    });
+    s.busy = false;
+    await a.loadAccount();
+    expect(a.account().profile?.user.id).toBe("before");
+    s.busy = true;
+    const signing = a.verifyEmailCode("ann@example.com", "123456").then(
+      () => "signed in",
+      (e: Error) => e.message,
+    );
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.accountMs + 20_000);
+    expect(await signing).toBe(BUSY.message);
+    expect(a.account()).toMatchObject({ profile: null, failed: "server", inLine: false });
+    // (Try again: the account it signed in to.)
+    other.user = { ...other.user, id: "ann" };
+    s.busy = false;
+    await a.retryAccount();
+    expect(a.account()).toMatchObject({ profile: { user: { id: "ann" } }, failed: null });
   });
   it("another read is asked again a few times; an action never", async () => {
     const { a, s } = await busyServer();

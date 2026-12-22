@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { codeHash, d1Sql, ensureSchema, type Sql } from "../src/accounts.ts";
+import { codeHash, createSession, d1Sql, endSession, ensureSchema, sha256, userOfRequest, type Sql } from "../src/accounts.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { forgetBanChecks } from "../src/ban-cache.ts";
+import { banGate } from "../src/ban-gate.ts";
+import { setCase } from "../src/fairplay.ts";
 import { forgetToken } from "../src/presence.ts";
 import { forgetKept } from "../src/events-api.ts";
 import { ADMIN, NOW, everything, holdClock, put, signedIn } from "./arrival-fixture.ts";
@@ -80,16 +82,17 @@ describe("GET /api/me answers what it did before its reads were joined (Dec 21)"
 });
 
 describe("what an arrival asks of D1", () => {
-  // (Statements, at most: a new account's first load, then any later one. Dec 21; before: /api/me 41 and 37, the whole arrival 74 and 62.)
+  // (Statements, at most: a new account's first load, then any later one. Dec 21; before: /api/me 41 and 37, the whole arrival 74 and 62. Dec 22: one
+  // less in each call that reads the account, as the ban gate's read brings it.)
   const CALLS = [
     ["GET", "/api/auth/config", 1, 1],
     ["GET", "/api/status", 1, 1],
-    ["POST", "/api/me?settle=1", 24, 16],
-    ["GET", "/api/events", 4, 4],
-    ["GET", "/api/quests", 10, 4],
-    ["GET", "/api/friends", 8, 8],
+    ["POST", "/api/me?settle=1", 23, 15],
+    ["GET", "/api/events", 3, 3],
+    ["GET", "/api/quests", 9, 3],
+    ["GET", "/api/friends", 7, 7],
     ["GET", "/api/live", 2, 2],
-    ["GET", "/api/trades", 5, 5],
+    ["GET", "/api/trades", 4, 4],
   ] as const;
   it("each call's statements stay within their number, on an instance that hasn't seen the player", async () => {
     const { db, call, n } = await world();
@@ -105,14 +108,14 @@ describe("what an arrival asks of D1", () => {
       expect(over).toEqual([]);
     }
   });
-  it("/api/me in 4 trips for an account with a bit of everything (each of its top ranks' places is one more read)", async () => {
+  it("/api/me in 3 trips for an account with a bit of everything (each of its top ranks' places is one more read)", async () => {
     const { db, call, n } = await world();
     const who = await signedIn(db, "full", "Bo", "b@example.com");
     everything(db, "full");
     await call("POST", "/api/me?settle=1", who);
     newInstance("full", who);
     await call("POST", "/api/me?settle=1", who);
-    expect([n.statements, n.trips].join("/")).toBe("17/4");
+    expect([n.statements, n.trips].join("/")).toBe("16/3");
   });
   it("a guest where sign-in is set up: none", async () => {
     const { call, n } = await world();
@@ -129,7 +132,7 @@ describe("D1 overloaded", () => {
     await call("GET", "/api/me", who);
     const whole = (await call("GET", "/api/me", who)).body;
     const seen: number[] = [];
-    for (let trip = 1; trip <= 4; trip++) {
+    for (let trip = 1; trip <= 3; trip++) {
       newInstance("full", who);
       n.fail = (at) => (at === trip ? OVERLOADED : null);
       const r = await call("GET", "/api/me", who);
@@ -143,10 +146,10 @@ describe("D1 overloaded", () => {
       }
     }
     // (The first is the ban gate's, which lets a request through when it can't be read.)
-    expect(seen).toEqual([200, 503, 503, 503]);
+    expect(seen).toEqual([200, 503, 503]);
   });
   it("a first load refused at any trip, then asked again: the same account as if nothing had happened, its Welcome Crate granted once", async () => {
-    for (let trip = 2; trip <= 7; trip++) {
+    for (let trip = 2; trip <= 6; trip++) {
       const { db, call, n } = await world();
       const who = await signedIn(db, "fresh", "Ann", "a@example.com");
       n.fail = (at) => (at === trip ? OVERLOADED : null);
@@ -217,6 +220,106 @@ describe("signing in as D1 is overloaded", () => {
     n.fail = null;
     const cookie = r.res.headers.getSetCookie().find((c) => c.startsWith("hc_session="))!.split(";")[0]!;
     expect(JSON.parse((await call("GET", "/api/me", cookie)).body)).toMatchObject({ user: { id: "a", signedIn: true } });
+  });
+});
+
+describe("the session read once a request (Dec 22)", () => {
+  const FRIENDS = "/api/friends";
+  /** The statements that read a session in the last call. */
+  const watch = (n: { fail: ((trip: number, sqls: string[]) => string | null) | null }, refuse = false) => {
+    const reads: string[] = [];
+    n.fail = (_, sqls) => {
+      const s = sqls.filter((q) => /^SELECT .* FROM sessions/.test(q));
+      reads.push(...s);
+      return refuse && s.length ? OVERLOADED : null;
+    };
+    return reads;
+  };
+  it("a call reads it once, whether the ban gate's answer is kept or has run out, and answers the same", async () => {
+    const { db, call, n } = await world();
+    const who = await signedIn(db, "a", "Ann", "a@example.com");
+    for (const path of [FRIENDS, "/api/events", "/api/quests", "/api/ladder?mode=1v1", "/api/me"]) {
+      newInstance("a", who);
+      let reads = watch(n);
+      const gate = await call("GET", path, who);
+      expect([path, gate.status, reads.length]).toEqual([path, 200, 1]);
+      expect(reads[0]).toMatch(/fairplay_cases/);
+      reads = watch(n);
+      const kept = await call("GET", path, who);
+      expect([path, reads.length]).toEqual([path, 1]);
+      expect(reads[0]).not.toMatch(/fairplay_cases/);
+      expect(kept.body).toBe(gate.body);
+    }
+  });
+  it("signed out, signed out everywhere, expired, banned or closed: refused on the very next call here, whether the gate's answer is kept or not", async () => {
+    for (const how of ["signed out", "everywhere", "expired", "banned", "closed"] as const)
+      for (const kept of [true, false]) {
+        const { db, call } = await world();
+        const who = await signedIn(db, "a", "Ann", "a@example.com");
+        const other = `hc_session=${await createSession(db.sql, "a", NOW)}`;
+        expect((await call("GET", FRIENDS, who)).status).toBe(200);
+        const by = async (path: string, cookie: string) => expect((await call("POST", path, cookie, {})).status).toBe(200);
+        if (how === "signed out") await by("/api/auth/logout", who);
+        if (how === "everywhere") await by("/api/auth/logout/everywhere", other);
+        if (how === "expired") db.db.prepare("UPDATE sessions SET expires_at = ?").run(NOW - 1);
+        if (how === "banned") await setCase(db.sql, "a", "banned", "admin", "engine moves", NOW);
+        if (how === "closed") db.db.prepare("UPDATE users SET closed_at = ? WHERE id = 'a'").run(NOW);
+        if (!kept) newInstance("a", who);
+        const r = await call("GET", FRIENDS, who);
+        expect([401, 403], `${how}, ${kept}: ${r.status} ${r.body}`).toContain(r.status);
+        expect(r.res.headers.has("x-hc-banned"), how).toBe(how === "banned");
+        // (The ban's answer above ended the session too: a guest from here, without the browser's mark, which this test doesn't carry.)
+        expect(JSON.parse((await call("GET", "/api/me", who)).body), how).toMatchObject({ user: { id: "guest", signedIn: false } });
+      }
+  });
+  it("a sign-in in a request that carried another account's session: the new account's answer, the old session ended", async () => {
+    const { db, call } = await world();
+    const ann = await signedIn(db, "a", "Ann", "a@example.com");
+    await signedIn(db, "b", "Bo", "b@example.com");
+    put(db, "email_codes", { email: "b@example.com", code_hash: await codeHash("k", "b@example.com", "123456"), code_seed: "s", code_long: 0, expires_at: NOW + 600_000, attempts: 0, sent_at: NOW, hour_start: NOW, sends_this_hour: 1 });
+    const r = await call("POST", "/api/auth/email/verify", ann, { email: "b@example.com", code: "123456" });
+    expect(JSON.parse(r.body)).toMatchObject({ user: { id: "b" } });
+    expect((await call("GET", FRIENDS, ann)).status).not.toBe(200);
+  });
+  it("the gate's read is its own request's, handed on once, and never used after a session ended", async () => {
+    const { db } = await world();
+    const token = (await signedIn(db, "a", "Ann", "a@example.com")).split("=")[1]!;
+    const asks = async () => {
+      newInstance("a", `hc_session=${token}`);
+      const request = new Request("https://hunchess.com/", { headers: { cookie: `hc_session=${token}` } });
+      expect(await banGate(db.sql, db.d1, request, NOW)).toBeNull();
+      return request;
+    };
+    const ask = async (r: Request, t = token) => (await userOfRequest(db.sql, r, t, NOW, () => undefined))?.id ?? null;
+    const stranger = await createSession(db.sql, "nobody", NOW);
+    const drop = async () => db.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(await sha256(token));
+    // (The row goes as another instance would end it, so only a read of its own can tell.)
+    const [first, twin] = [await asks(), new Request("https://hunchess.com/", { headers: { cookie: `hc_session=${token}` } })];
+    const wrong = await asks();
+    const late = await asks();
+    await drop();
+    expect(await ask(twin), "another request with the same token").toBeNull();
+    expect(await ask(wrong, stranger), "another token").toBeNull();
+    expect(await ask(first), "its own").toBe("a");
+    expect(await ask(first), "asked again").toBeNull();
+    // (Any session ended here, even before the request's first ask.)
+    await endSession(db.sql, stranger);
+    expect(await ask(late), "a session ended since").toBeNull();
+  });
+  it("the gate's read refused: the request goes on and the account is read for itself; an overload there too is \"busy\", and the player is still signed in", async () => {
+    const { db, call, n } = await world();
+    const who = await signedIn(db, "a", "Ann", "a@example.com");
+    n.fail = (trip) => (trip === 1 ? OVERLOADED : null);
+    expect((await call("GET", FRIENDS, who)).status).toBe(200);
+    for (const path of [FRIENDS, "/api/me", "/api/events"]) {
+      newInstance("a", who);
+      expect(watch(n, true)).toEqual([]);
+      const r = await call("GET", path, who);
+      expect([path, r.status, JSON.parse(r.body).busy]).toEqual([path, 503, true]);
+      expect(r.res.headers.getSetCookie().filter((c) => c.startsWith("hc_session"))).toEqual([]);
+    }
+    n.fail = null;
+    expect((await call("GET", FRIENDS, who)).status).toBe(200);
   });
 });
 

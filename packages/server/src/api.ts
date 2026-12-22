@@ -75,7 +75,7 @@ import {
   startEmailCode,
   touchSession,
   updateProfile,
-  userFromToken,
+  userOfRequest,
   verifyEmailCode,
   codeState,
   CODE_LINES,
@@ -316,7 +316,7 @@ export async function accountOf(request: Request, env: AccountEnv, waitUntil?: W
   if (!env.DB) return null;
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
-  return userFromToken(sql, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
+  return userOfRequest(sql, request, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
 }
 
 /** The request's country as Cloudflare saw it (`request.cf.country`: two capital letters), or null where there's none (not on Cloudflare). */
@@ -507,7 +507,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json(p);
   }
 
-  const current = await userFromToken(sql, token, now, presenceTouch(env, waitUntil));
+  const current = await userOfRequest(sql, request, token, now, presenceTouch(env, waitUntil));
   // (The account a sign-in may join or add a way in to: a signed-in one only. Nothing of a guest's carries to an account (Eric, Dec 14:
   // docs/decisions/2026-12-14-guests-bosses-only.md): a guest session, one made where sign-in wasn't set up or from before Dec 14, signs
   // in as if signed out; signInAs ends it, and its row is left to the idle guests' purge.)
