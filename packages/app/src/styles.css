@@ -20972,10 +20972,12 @@ img.qicon {
     display: none;
   }
 }
-/* (On a 320 px phone their name is smaller, so it ends before "Strikes after this move".) */
+/* (On a 320 px phone their name is smaller, so it ends before "Strikes after this move"; its line as tall as at 15 px, so his level and
+   health bar stay where every boss has them.) */
 @media (max-width: 359px) {
   .boss-bar:has(.hp-turfbar) .boss-name strong {
     font-size: 12px;
+    line-height: 17.25px;
   }
 }
 @media (min-width: 900px) and (min-height: 600px) {
