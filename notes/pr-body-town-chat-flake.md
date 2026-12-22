@@ -9,7 +9,8 @@ line 3, so the lines already said never came. The failed page's snapshot fits: i
 lines either, which any ask from 0 brings back.
 
 **The fix:** `packages/app/src/live.ts` hands an answer only to riders still on the live line. The new feed already asks for itself as soon
-as the old poll is back. The global chat rides the same way, so it's covered too.
+as the old poll is back. The global chat rides the same way, so it's covered too. A sent message's answer had the same race: the town's
+feed (`town/chat-net.ts`) now takes it only if it hasn't reopened since. The poll's other readers (friends, trades) load their own lists.
 
 **What players see:** turning chat on in the town always brings the chat of the last 5 minutes. Before, a tap while a poll was out (one
 every 5 s) showed only new lines. No new text, nothing moves.
@@ -18,9 +19,10 @@ every 5 s) showed only new lines. No new text, nothing moves.
 - `town-chat.spec.ts`, "chat off": turned chat on at any moment → holds one of Bo's polls out across the tap and answers it once chat is
   on. Every check it had stays, with the same times.
 - `live.test.ts`: new, an answer to a rider that got off reaches no one, and the rider that took its place asks from its own start.
+- `town-chat-net.test.ts`: new, a send's answer from before the feed reopened never moves the new feed's count.
 
 **Proof:**
-- On the old build the "chat off" test fails with the same error at the same line as CI's run, and the new unit test fails. Both pass now.
+- On the old build the "chat off" test fails with the same error at the same line as CI's run, and both new unit tests fail. All pass now.
 - The whole `town-chat.spec.ts`, three times on each project: phone 48 of 48 passed; desktop 12 passed and 3
   skipped (one test, by its own rule). The "chat off" test is phone-only, as before, so its three passes are on the phone.
 - The typecheck, and the live, town chat and global chat unit tests: pass.
