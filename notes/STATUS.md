@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:24Z Dec 22 (real clock: 00:34Z)
+- **Champions' base is now 0ff5179ea** (the dock's champion lines whole at every size: `dock-roomy`/`dock-tight`, `dock-long`/`dock-short`). Every "base sha" sent after #1606 comes from here.
+- **Reina done:** claude/champion-reina 1bd7f034 (pushed), clips sent to Eric; merges the base after #1606, looks at tablet across again, one push, PR (body notes/pr-body-champion-reina.md).
+- **Capsule done:** claude/champion-capsule e667412d, pictures sent to Eric; waits for #1606, #1615, #1605, #1617 (`orElse`), then one push, layout watch, PR (full-e2e).
+- **#1610:** second look = one change (the save's CASE must match the run's id; tests a, b, c), in the push after #1614. **#1612:** now 50d139cf, short last look asked; merge on green + "merge".
+- **Layout watch:** #1605's locker FINE at c41a843d; look again at its last sha (13 colors, preview button). Now #1618.
+
 ## 03:16Z Dec 22 (real clock: 00:26Z)
 - **#1612:** third look = merge; I took the reviewer's simpler version (no third device: late or differing answers leave the quick numbers). One more push, one short look, merge on green.
 - **#1617:** 58b62918 was only the merge; the six fixes come in one more push (its run canceled).
