@@ -5,7 +5,8 @@ import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
 import { bodyHeight } from "../packages/app/src/characters/body.ts";
-import { BOARD_SEL, asAdmin, bossAloneFromHome, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, bossAloneFromHome, engineTop, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * A boss beside the board on a computer stands by its bottom-left corner: a small gap off it where his room allows, and over its edge
@@ -246,6 +247,116 @@ test("the God King's words stay whole inside the game screen (Eric, Nov 13)", as
  * line's box keeps its size and place for its whole life, across the screens it outlives, and is whole on screen, right of the menu:
  * his longest line, every frame from its first to its last, through your move and his.
  */
+test("the God King's words stay where they are as his Last Stand's screen comes, a phone (Dec 22)", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "a phone's strip");
+  test.setTimeout(2 * 60_000);
+  // (A line as wide as the strip lets it be, on the big phone: the one that jumped.)
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.goto("/?nolanding&debug&pace=quick&clock=60&boss=1600&laststand=1");
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  await page.waitForTimeout(1500);
+  const { fen, top } = await engineTop(page);
+  // His box's left edge from his own, after every painted frame.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__at = { play: [], reveal: [] };
+    const painted = new MessageChannel();
+    painted.port1.onmessage = () => {
+      const e = document.querySelector<HTMLElement>(`.boss-dock .gk-bubble[aria-label="Your steel's ready. Say the word."]`);
+      const kind = w.match.phase.kind === "reveal" ? "reveal" : "play";
+      if (e?.offsetWidth) w.__at[kind].push(Math.round(e.getBoundingClientRect().left - e.parentElement!.getBoundingClientRect().left));
+    };
+    const tick = () => (painted.port2.postMessage(0), requestAnimationFrame(tick));
+    requestAnimationFrame(tick);
+    w.sayKing("Your steel's ready. Say the word.");
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).__at.play.length as number)).toBeGreaterThan(3);
+  await submitMove(page, top[0]!.move, fen);
+  await expect(page.getByRole("alert", { name: /The God King's Last Stand/ })).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+  const at = await page.evaluate(() => (window as any).__at as { play: number[]; reveal: number[] });
+  expect(at.play.length, "said before the screen changed").toBeGreaterThan(0);
+  expect(at.reveal.length, "still up on the new screen").toBeGreaterThan(0);
+  expect([...new Set(at.reveal)], JSON.stringify([...new Set(at.play)])).toEqual([at.play[at.play.length - 1]]);
+});
+
+test("a champion's words stay where they are while he raises his sword, off the moves list (Dec 22)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const desktop = test.info().project.name === "desktop";
+  await page.setViewportSize(desktop ? { width: 1366, height: 768 } : { width: 390, height: 844 });
+  await page.goto("/?debug&nolanding&laststand=0&pace=quick&boss=1600&clock=1500");
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  await page.waitForTimeout(1500);
+  // Said just before he acts: his box's place in every frame of the raise, and how far it lies over a computer's list (px).
+  const got = await page.evaluate(
+    () =>
+      new Promise<{ at: string[]; list: number; frames: number }>((done) => {
+        const w = window as any;
+        const at = new Set<string>();
+        let list = 0;
+        let frames = 0;
+        // (Said as the screen he acts on comes, however long his move takes to be found.)
+        let said = false;
+        w.match.callKing(false);
+        const t0 = performance.now();
+        let acted = false;
+        const look = () => {
+          const acting = !!document.querySelector(".boss-dock .gk-unit.acting");
+          acted ||= acting;
+          if (!said && w.match.phase.kind === "reveal") {
+            said = true;
+            w.sayKing("Good luck, little pawns. I like you.");
+          }
+          const e = document.querySelector<HTMLElement>('.boss-dock .gk-unit.acting .gk-bubble[aria-label="Good luck, little pawns. I like you."]');
+          if (e?.offsetWidth) {
+            frames++;
+            const r = e.getBoundingClientRect();
+            at.add(`${e.offsetLeft},${e.offsetTop}`);
+            const bp = document.querySelector(".bp")?.getBoundingClientRect();
+            if (bp) list = Math.max(list, Math.min(r.right, bp.right) > Math.max(r.left, bp.left) ? Math.min(r.bottom, bp.bottom) - Math.max(r.top, bp.top) : 0);
+          }
+          // (Until he has lowered it, however slow the page.)
+          if ((!acted || acting) && performance.now() - t0 < 60_000) requestAnimationFrame(look);
+          else done({ at: [...at], list, frames });
+        };
+        look();
+      }),
+  );
+  expect(got.frames, "his words are up as he raises it").toBeGreaterThan(2);
+  expect(got.at, "one place").toHaveLength(1);
+  if (desktop) expect(got.list, "over the list").toBeLessThanOrEqual(0);
+});
+
+test("a fallen champion's last words cover neither his power-ups' badge nor your pawn (Dec 22)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const sizes = test.info().project.name === "desktop" ? [[1366, 768], [900, 700]] : [[360, 640], [390, 844]];
+  await page.setViewportSize({ width: sizes[0]![0]!, height: sizes[0]![1]! });
+  await page.goto("/?nolanding&debug&pace=quick&clock=60&bossMoves=3&boss=1600&laststand=1");
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  const { fen, top } = await engineTop(page);
+  await submitMove(page, top[0]!.move, fen);
+  await expect(page.locator(".gk-unit.fallen .gk-power-pill")).toBeVisible({ timeout: 60_000 });
+  for (const [width, height] of sizes as [number, number][]) {
+    await page.setViewportSize({ width, height });
+    for (const line of ["Finish\u2026 it\u2026 for me.", "Please tell them I was brave."]) {
+      await page.evaluate((l) => (window as any).sayKing(l), line);
+      await page.waitForTimeout(500);
+      const over = await page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const b = box(".boss-dock .gk-unit.fallen .gk-bubble");
+        return [".gk-power-pill", ".you-pawn"].filter((s) => {
+          const o = box(`.boss-dock ${s}`);
+          return b.left < o.right - 0.5 && b.right > o.left + 0.5 && b.top < o.bottom - 0.5 && b.bottom > o.top + 0.5;
+        });
+      });
+      expect(over, `${width} x ${height}: ${line}`).toEqual([]);
+    }
+  }
+});
+
 test("Eric's rule (Nov 15): a boss's words beside the board keep their size and place for the line's whole life, on screen, right of the menu", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "the boss stands beside the board on a computer only");
   test.setTimeout(180_000);

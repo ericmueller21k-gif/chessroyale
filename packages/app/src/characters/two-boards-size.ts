@@ -1,4 +1,4 @@
-import { SIDE_FEEL, SIDE_TALLEST, SIDE_WIDEST } from "./side-size.ts";
+import { SIDE_FEEL, SIDE_TALLEST, SIDE_WIDEST, bigScale, stackScale } from "./side-size.ts";
 
 /**
  * A two-board match's sizes (Eric, Dec 22: the figures "reasonable", as in a normal minion's fight; docs/areas/two-boards.md). The figures
@@ -23,11 +23,10 @@ const MENU = { icons: 80, labels: 232 };
 const down = (v: number, step: number) => Math.round(Math.floor(v / step + 1e-6) * step * 100) / 100;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** A one-board fight's room in a phone's strip for the God King over your pawn (px): the window less its board and everything round it. */
+/** What a one-board fight's strip leaves for the panel, your pawn and the God King (px): the window less its board and this. */
 const STRIP_REST = 205;
-/** The two of them stacked at 1× (BossDock.tsx stackScale), and the most they grow. */
-const STACK_PX = 124;
-const STACK_MOST = 2;
+/** The gap between the two of them stacked there (px). */
+const STRIP_GAP = 6;
 /** Your pawn's box and the God King's drawing beside it at 1× (px), as BossCharacter.tsx fitSides measures them. */
 const PAWN_AND_KING = 248;
 
@@ -38,8 +37,11 @@ const PAWN_AND_KING = 248;
 export function oneBoardFigures(win: FightWindow): { s: number; k: number; labels: boolean } {
   if (!win.computer) {
     const board = Math.min(win.w - 28, win.h - 330);
-    const k = Math.min(STACK_MOST, Math.floor(((win.h - STRIP_REST - board) / STACK_PX) * 100) / 100);
-    return { s: 2, k: k >= 1 ? k : 1, labels: false };
+    const strip = win.h - STRIP_REST - board;
+    // (Its squares are whole pixels, from its left edge: the few it leaves are room too.)
+    const right = (win.w - board) / 2 + (board % 8);
+    const k = stackScale(strip - STRIP_GAP, right) || bigScale(board, strip, right) || 1;
+    return { s: 2, k: Math.floor(k * 100) / 100, labels: false };
   }
   // (The menu's labels show where the board keeps its size with them: FrontMenu.tsx useMenuLabels.)
   const most = (w: number) => Math.min(win.h - 123, w - 316 - 280);

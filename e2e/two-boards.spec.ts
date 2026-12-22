@@ -363,32 +363,51 @@ const bubbleOver = (lines: string[]) =>
     b.remove();
     return [...over.map((e) => `${i}: ${e.className}`), ...(cut ? [`${i}: cut`] : [])];
   });
-/** On the page: the Last Stand's longest lines that a normal fight's status box (or a board's) cuts, or draws under 11 px. */
-const standLinesCut = () => {
-  // (As Crowd.tsx draws them: each words' full, narrow, short and tiny form.)
-  const blunder = (...w: string[]) => `<span class="dock-line stand-line"><strong class="bad blunder-mark"><span class="blunder-q">?? </span><span class="blunder-name">Blunder: </span>Nbxd7+</strong></span><span class="dock-line stand-line blunder-words">${["wide-only", "narrow-only", "stand-short", "stand-tiny"].map((c, i) => `<span class="${c}">${w[i]}</span>`).join("")}</span>`;
-  const crown = '<strong class="gold"><span class="glyph"></span> ';
-  const lines = [
-    blunder("Your chances 100% → 44%", "Chances 100% → 44%", "Chances 100→44%", "Odds 100→44%"),
-    blunder("Throws the game away", "Throws the game away", "Loses the game", "Loses the game"),
-    blunder("Loses your knight", "Loses your knight", "Loses your knight", "Loses a knight"),
-    `<span class="dock-line stand-line">${crown}She takes the blow!</strong></span><span class="dock-line stand-line muted stand-back">Nbxd7+ <span class="stand-full">is taken back</span><span class="stand-short">undone</span></span>`,
-    `<span class="dock-line stand-line">${crown}She has fallen</strong></span><span class="dock-line stand-line muted"><span class="stand-full">The crowd picks again</span><span class="stand-short">Pick again</span></span>`,
-  ];
+/** On the page: the Last Stand's longest lines, in the dock's own marks (DockWords.tsx), that a board's status box (or a normal fight's) cuts,
+ * leaves a part of out (but "She takes the blow!" beside the move taken back), or draws under 11 px. The box is narrowed for a moment, so it fits them as it does any line, and gets its own back. */
+const standLinesCut = async () => {
   const t = document.querySelector<HTMLElement>(".boss-dock-status .dk-text")!;
-  return lines.flatMap((html) => {
+  const own = [...t.childNodes];
+  const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const refit = async () => {
+    t.style.maxWidth = `${t.clientWidth - 20}px`;
+    await frames();
+    t.style.maxWidth = "";
+    await frames();
+  };
+  const bad: string[] = [];
+  const long = (x: string) => `<span class="dk-long">${x}</span>`;
+  const short = (x: string) => `<span class="dk-short" data-s="${x}"></span>`;
+  const extra = (x: string) => `<span class="dk-extra">${x}</span>`;
+  const crown = extra(`<span class="glyph glyph-crown"><svg viewBox="0 0 24 24"></svg></span> `);
+  const blunder = (move: string) => `${extra("?? ")}${long("Blunder: ")}${move}`;
+  const chances = (from: number, to: number) => `${long(`Your chances ${from}% → ${to}%`)}${extra(short("Chances "))}${short(`${from}→${to}%`)}`;
+  const lines = [
+    [blunder("Nbxd7+"), chances(53, 50)],
+    [blunder("Nbxd7+"), chances(100, 44)],
+    [blunder("a3"), chances(100, 44)],
+    [blunder("exd8=Q+"), chances(100, 44)],
+    [blunder("exd8=Q+"), `${long("Throws the game away")}${short("Loses the game")}`],
+    [blunder("Nbxd7+"), `${long("Throws the game away")}${short("Loses the game")}`],
+    [blunder("Nbxd7+"), "Loses your knight"],
+    [`${long(crown)}She takes ${long("the blow")}${short("it")}!`, `Nbxd7+ ${long("is ")}taken back`],
+    [`${crown}${long("The Storm Wizard")}${short("He")} has fallen`, `${long("The crowd picks")}${short("Pick")} again`],
+    [`${crown}${long("The God Queen")}${short("She")} has fallen`, `${long("She leaves you ")}<span class="glyph glyph-bolt"><svg viewBox="0 0 24 24"></svg></span>×3${extra(short(" for you"))}`],
+    [`${long("Tap the board she plays on.")}${short("Tap a board.")}`, ""],
+  ] as const;
+  for (const [a, b] of lines) {
     const d = document.createElement("div");
-    d.className = "dk-text";
-    d.style.cssText = `position:absolute;visibility:hidden;width:${t.clientWidth}px`;
-    d.innerHTML = html;
-    t.parentElement!.append(d);
-    const shown = [...d.children].filter((e) => e.getClientRects().length);
-    const cut = d.scrollWidth > d.clientWidth || shown.some((e) => e.scrollWidth > e.clientWidth);
-    const small = !document.documentElement.classList.contains("tablet-across") && shown.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11);
-    const words = shown.map((e) => [...e.querySelectorAll("span")].filter((x) => x.getClientRects().length).map((x) => x.textContent).join("")).join(" · ");
-    d.remove();
-    return cut || small ? [`"${words}" in ${t.clientWidth} px${cut ? ", cut" : ""}${small ? ", too small" : ""}`] : [];
-  });
+    d.innerHTML = `<span class="dock-line${a.includes("takes") ? " dk-extra" : ""}"><strong class="bad blunder-mark">${a}</strong></span>${b && `<span class="dock-line stand-line ${a.includes("Blunder") ? "blunder-words" : "muted"}">${b}</span>`}`;
+    t.replaceChildren(...d.childNodes);
+    await refit();
+    const parts = [...t.children] as HTMLElement[];
+    const cut = t.scrollWidth > t.clientWidth || t.offsetHeight > t.parentElement!.clientHeight || parts.some((e) => (!e.offsetWidth && !e.classList.contains("dk-extra")) || e.scrollWidth > e.clientWidth);
+    const small = parts.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11);
+    if (cut || small) bad.push(`${t.textContent} in ${t.clientWidth} px, ${t.className}${cut ? ", cut" : ""}${small ? ", too small" : ""}`);
+  }
+  t.replaceChildren(...own);
+  await refit();
+  return bad;
 };
 /** The page hidden, or shown again (its visibility as a tab's switch tells it). */
 const setHidden = (page: Page, hidden: boolean) =>
@@ -503,8 +522,23 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
             });
             expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
           }
-          // (The Last Stand's lines whole: a normal fight's everywhere, a board's on a computer. A phone's narrow column holds the first alone.)
-          if (minion === "tinsel" || !mobile || s.name === "tablet across") expect(await page.evaluate(standLinesCut), `${s.name}, ${minion}`).toEqual([]);
+          // (On a computer "Move 1" is clear of a name as long as "Smudgy" and of the moves left.)
+          if (minion === "cocoa" && !mobile)
+            expect(
+              await page.evaluate(() => {
+                const name = document.querySelector<HTMLElement>(".tb-one .boss-name strong")!;
+                const own = name.textContent;
+                name.textContent = "Smudgy";
+                const box = (q: string) => document.querySelector(`.tb-one ${q}`)!.getBoundingClientRect();
+                const m = box(".boss-move");
+                const over = [".boss-name strong", ".boss-next"].filter((q) => ((b) => b.left < m.right && b.right > m.left && b.top < m.bottom - 2 && b.bottom - 2 > m.top)(box(q)));
+                name.textContent = own;
+                return over;
+              }),
+              `${s.name}: what "Move 1" lies over`,
+            ).toEqual([]);
+          // (The Last Stand's line whole, its move and its numbers in it, in a normal fight too.)
+          expect(await page.evaluate(standLinesCut), `${s.name}, ${minion}`).toEqual([]);
           // (His menu opens whole inside the window, a normal fight's size.)
           let menuWidth = 0;
           {

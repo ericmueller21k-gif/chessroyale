@@ -12,6 +12,7 @@ import { championName, championWords, TheChampion } from "../champion-on.ts";
 import { championCant } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
+import { bigScale, stackScale } from "../characters/side-size.ts";
 import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
 import { clipEdges } from "./BossCharacter.tsx";
 import { Avatar } from "./Items.tsx";
@@ -21,6 +22,7 @@ import { Bolt } from "./PowerUpButton.tsx";
 import { useMedia } from "./QuickChat.tsx";
 import { LONGEST_LINE } from "../power-tips.ts";
 import { VoiceBubble } from "../speech.tsx";
+import { Long, Say, useFitWords } from "./DockWords.tsx";
 import { clockShown } from "../clock-text.ts";
 import { bulletIncrementOn, bulletOn, kingBlocked, mockKingHelp } from "./Recluse.tsx";
 import { RaceBadge } from "./Hopper.tsx";
@@ -200,10 +202,12 @@ export function BossDock(props: BossDockProps) {
     if (!ready) setMenu(false);
   }, [ready]);
   const dockRef = useRef<HTMLDivElement>(null);
-  // (A phone's strip with your pawn, not a party's: the pawn and he in one column where its height has room: stackScale.)
-  const [stack, setStack] = useState(false);
-  const stacks = strip && pawn && !figures && (!match.party || team);
-  useLayoutEffect(() => figures ? undefined : lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks]);
+  const words = useRef<HTMLDivElement>(null);
+  useFitWords(words, !wide);
+  // (A phone's strip, not a party's: your pawn and he in one column where its height has room (stackScale), bigger on a tablet (bigScale).)
+  const [stack, setStack] = useState<Figures>("");
+  const stacks = strip && !figures && (!match.party || team);
+  useLayoutEffect(() => figures ? undefined : lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks, pawn]);
   // (His "can't" made ahead in the sound worker, so its first tap never stalls a slow phone.)
   // (His sounds and the battle's START!, made in code: made ahead in the sound worker, never on a frame that plays one.)
   useEffect(() => {
@@ -220,15 +224,15 @@ export function BossDock(props: BossDockProps) {
         <div class="boss-dock-status">
           {/* (Chub & Chirp's carrot race: the count and your moves left, at the box's left, for as long as it's on.) */}
           {!wide && raceInBox && <RaceBadge boss={boss} />}
-          <div class="dk-text" role="status" aria-live="polite">
+          <div class="dk-text" role="status" aria-live="polite" ref={words}>
             {view?.browsing ? (
               <button type="button" class="history-label" onClick={() => view.live()} aria-label="Back to the live position">
-                Move {moveNo(view.ply)} · {view.ply}/{nav!.total} · back to live
+                Move {moveNo(view.ply)}<Long> · {view.ply}/{nav!.total}</Long> · back to live
               </button>
             ) : match.reconnecting ? (
               <strong class="link-down">{RECONNECTING}</strong>
             ) : (
-              (pane?.ask ?? status)
+              (pane?.ask ? <span class="dock-line"><Say>{pane.ask}</Say></span> : status)
             )}
           </div>
           {/* (Lights out's prompt takes the whole box, as it takes the arrows' room.) */}
@@ -249,7 +253,7 @@ export function BossDock(props: BossDockProps) {
     );
   return (
     <>
-    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${(stacks && stack) || (strip && figures) ? " dk-stack" : ""}`} ref={dockRef} style={figures ? { "--dk-k": figures, "--king-k": figures } : undefined}>
+    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${strip && figures ? " dk-stack" : stacks ? stack : ""}`} ref={dockRef} style={figures ? { "--dk-k": figures, "--king-k": figures } : undefined}>
       {!figures && row}
       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
       {strip && <div class="dk-panel">{panel}</div>}
@@ -450,22 +454,6 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
 /** The room right of the board the God King needs to stand beside the dock's row on a phone: his 58 px and a gap. */
 export const KING_BESIDE_PX = 66;
 
-/**
- * A phone's strip, your pawn and the God King stacked (Eric, Nov 11: "When space is tight, this is too small and compact. They
- * should be stacked, the king on top"): each figure's size against its side-by-side one (a 58 x 62 box), from the strip's
- * height (`room`, the panel's less the dock's row gap) for the two, one above the other, at most STACK_MAX (their old two columns'
- * width), and no bigger than the room right of the board lets his frame be (KING_FRAME_OUT). Below STACK_FROM (a strip too short for the two at today's size: a small phone) they stay side by side (0).
- */
-export const STACK_FROM = 1;
-export const STACK_MAX = 2;
-/** How far the God King's frame (his canvas, wider than his drawing) reaches past his column's right edge, per unit of size (px). */
-export const KING_FRAME_OUT = 8;
-export function stackScale(room: number, right = Infinity): number {
-  // (His frame stays inside the window, `right` px right of the board: a frame past its edge scrolls the page sideways.)
-  const k = Math.min(STACK_MAX, right / KING_FRAME_OUT, Math.floor((room / 124) * 100) / 100);
-  return k >= STACK_FROM ? k : 0;
-}
-
 /** Where an element's box starts across the page, without transforms (a board that shakes or turns keeps its place). */
 function pageLeft(el: HTMLElement): number {
   let x = 0;
@@ -482,7 +470,8 @@ function pageLeft(el: HTMLElement): number {
  * has KING_BESIDE_PX right of the board, the God King stands beside the row (`dk-beside`); otherwise under it (Eric,
  * Oct 15: decided by the room there is, not the device).
  */
-function lineUpWithBoard(dock: HTMLElement, onBeside?: (beside: boolean) => void, onStack?: (stack: boolean) => void): (() => void) | void {
+type Figures = "" | " dk-stack" | " dk-big";
+function lineUpWithBoard(dock: HTMLElement, onBeside?: (beside: boolean) => void, onStack?: (cls: Figures) => void): (() => void) | void {
   // (With the panel's strip under the row (`onBeside` left out), he's always in the strip: never beside.)
   const wrap = dock.parentElement?.querySelector<HTMLElement>(".board-area .board-row > .board-wrap");
   if (!wrap) return;
@@ -502,12 +491,15 @@ function lineUpWithBoard(dock: HTMLElement, onBeside?: (beside: boolean) => void
     // first paint, the class with it, then kept by the dock's own render.)
     if (onStack) {
       // (The strip's height, less the gap between his row and your pawn's.)
-      const room = (dock.querySelector<HTMLElement>(":scope > .dk-panel")?.offsetHeight ?? 0) - (parseFloat(getComputedStyle(dock).rowGap) || 0);
+      const height = dock.querySelector<HTMLElement>(":scope > .dk-panel")?.offsetHeight ?? 0;
+      const room = height - (parseFloat(getComputedStyle(dock).rowGap) || 0);
       const right = document.documentElement.clientWidth - (dock.getBoundingClientRect().left + left + width);
-      const k = Math.floor(stackScale(room, right) * 100) / 100;
+      const stack = dock.classList.contains("dk-pawn") ? stackScale(room, right) : 0;
+      const k = Math.floor((stack || bigScale(width, height, right)) * 100) / 100;
+      const cls: Figures = !k ? "" : stack ? " dk-stack" : " dk-big";
       if (k) dock.style.setProperty("--dk-k", String(k));
-      dock.classList.toggle("dk-stack", k > 0);
-      onStack(k > 0);
+      for (const c of ["dk-stack", "dk-big"]) dock.classList.toggle(c, cls === ` ${c}`);
+      onStack(cls);
     }
   };
   place();

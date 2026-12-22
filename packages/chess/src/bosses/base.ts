@@ -347,8 +347,8 @@ export interface BossRules {
    */
   ultimateNow?(p: BossPowerState, t: TurnContext): boolean;
   /**
-   * Its ultimate comes once a battle (Chub & Chirp's Carrot Patch): once it has come, the meter is off (none shown,
-   * nothing gathers: its ultimateRunning holds for the rest of the battle) and the test trigger refuses.
+   * Its ultimate comes once a battle (Chub & Chirp's Carrot Patch): once it has come, the meter is off (nothing
+   * gathers: its ultimateRunning holds for the rest of the battle) and the test trigger refuses.
    */
   ultimateOnce?: boolean;
   /**
@@ -358,7 +358,7 @@ export interface BossRules {
   ultimateMax?: number;
   /**
    * After its last ultimate (ultimateMax) the meter stays on the bar, empty and dimmed, rather than going (Timber, Nov 2: nothing
-   * hidden; Smudgy's goes).
+   * hidden; Chub & Chirp and Smudgy since Dec 22: their name and level dropped 6 px as it went).
    */
   spentMeterShown?: boolean;
   /**

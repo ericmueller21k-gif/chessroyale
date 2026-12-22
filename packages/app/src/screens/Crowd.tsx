@@ -21,6 +21,7 @@ import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LastStand, clearSquare, lastStandBoard } from "../components/LastStand.tsx";
 import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale/chess";
 import { BossDock, Dots } from "../components/BossDock.tsx";
+import { Extra, Long, Short } from "../components/DockWords.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, RECONNECTING, sidesLeft, finalName, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
@@ -405,10 +406,8 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   const plunge = stand && played && stand.after !== undefined && ts >= LAST_STAND.badgeAt && ts < LAST_STAND.slideAt ? (crowdSide === "w" ? stand.after : 1 - stand.after) : null;
   // (In the words of the board the crowd sees: a boss reply only the hidden rook could make isn't named.)
   const verdict = useMemo(() => (stand ? capitalised(blunderWords(seenFen(fen), stand)) : ""), [mine]);
-  // (Shorter where the dock's line has little room, step by step: "Chances 52% → 9%", "Chances 52→9%", "Odds 52→9%"; styles.css, .stand-line.)
-  const narrowVerdict = verdict.replace(/^Your chances/, "Chances");
-  const shortVerdict = narrowVerdict.replace("% → ", "→").replace("Throws the game away", "Loses the game");
-  const tinyVerdict = shortVerdict.replace("Chances", "Odds").replace("your", "a");
+  // (Where it doesn't fit, "Your chances 52% → 9%" is "Chances 52→9%", then the numbers alone: never without them.)
+  const chances = verdict.match(/^Your chances (.+)$/)?.[1];
   const voters = picks.filter((p) => p.move).length;
   const rows = useMemo(() => {
     const byMove = new Map<string, { move: string; votes: number; you: boolean }>();
@@ -482,39 +481,32 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
               warning ? (
                 // The warning: the blunder, and what it loses, in plain words (no numbers but the chances).
                 <>
-                  <span class="dock-line stand-line">
-                    <strong class="bad blunder-mark"><span class="blunder-q">?? </span><span class="blunder-name">Blunder: </span>{seenSan(fen, stand.move)}</strong>
+                  <span class="dock-line">
+                    <strong class="bad blunder-mark"><Extra>?? </Extra><Long>Blunder: </Long>{seenSan(fen, stand.move)}</strong>
                   </span>
                   <span class="dock-line stand-line blunder-words">
-                    <span class="wide-only">{verdict}</span>
-                    <span class="narrow-only">{narrowVerdict}</span>
-                    <span class="stand-short">{shortVerdict}</span>
-                    <span class="stand-tiny">{tinyVerdict}</span>
+                    {chances ? (
+                      <><Long>{verdict}</Long><Extra><Short>{"Chances "}</Short></Extra><Short>{chances.replace("% → ", "→")}</Short></>
+                    ) : (
+                      <><Long>{verdict}</Long><Short>{verdict.replace(/^Throws the game away$/, "Loses the game")}</Short></>
+                    )}
                   </span>
                 </>
               ) : (
                 <>
-                  <span class="dock-line stand-line">
+                  <span class={`dock-line${blow ? " dk-extra" : ""}`}>
                     <strong class="gold">
-                      <Glyph id="crown" />{" "}
-                      {blow ? (
-                        `${championWords().He} takes the blow!`
-                      ) : (
-                        <>
-                          <span class="dock-roomy">{`${TheChampion()} has fallen`}</span>
-                          <span class="dock-tight">{`${championWords().He} has fallen`}</span>
-                        </>
-                      )}
+                      {blow ? <><Long><Glyph id="crown" /> </Long>{championWords().He} takes <Long>the blow</Long><Short>it</Short>!</> : <><Extra><Glyph id="crown" /> </Extra><Long>{TheChampion()}</Long><Short>{championWords().He}</Short> has fallen</>}
                     </strong>
                   </span>
-                  <span class={`dock-line stand-line muted${blow ? " stand-back" : ""}`}>
+                  <span class="dock-line stand-line muted">
                     {blow
-                      ? <>{seenSan(fen, stand.move)} <span class="stand-full">is taken back</span><span class="stand-short">undone</span></>
+                      ? <>{seenSan(fen, stand.move)} <Long>is </Long>taken back</>
                       : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
-                        ? <><span class="dock-roomy">{championWords().He} leaves you </span><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}</>
+                        ? <><Long>{championWords().He} leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Extra><Short> for you</Short></Extra></>
                         : alone
                           ? "Pick again"
-                          : <><span class="stand-full">The crowd picks again</span><span class="stand-short">Pick again</span></>}
+                          : <><Long>The crowd picks</Long><Short>Pick</Short> again</>}
                   </span>
                 </>
               )
@@ -524,30 +516,30 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
             // in the move list, with how many picked it), the crowd's move after it.
             (() => {
               const crowdLine = (
-                <span class="dock-line">
+                <span class={`dock-line${landed && me && !mine.king ? " dk-crowd" : ""}`}>
                   {!landed ? (
                     mine.king ? (
                       <strong>
-                        <Glyph id="crown" /> <span class="dock-roomy">{`${TheChampion()} answers the call…`}</span>
-                        <span class="dock-tight">{`${championWords().He} answers…`}</span>
+                        <Glyph id="crown" /> <Long>{TheChampion()}</Long><Short>{championWords().He}</Short> answers<Long> the call</Long>…
                       </strong>
                     ) : (
                       <>
-                        <Dots /> <strong>Counting the votes…</strong>
+                        <Dots /> <strong>Counting<Long> the votes</Long>…</strong>
                         {!bossAlone(match) && voters !== 1 && <span class="muted"> · {voters} votes</span>}
                       </>
                     )
                   ) : mine.king ? (
                     <>
                       <strong class="gold">
-                        <Glyph id="crown" /> <span class="dock-long">{`${championName()} plays ${seenSan(fen, mine.result.playedMove)}`}</span>
-                        <span class="dock-short">{`${championWords().He} plays ${seenSan(fen, mine.result.playedMove)}`}</span>
+                        <Glyph id="crown" /> <Long>{championName()}</Long><Short>{championWords().He}</Short> plays {seenSan(fen, mine.result.playedMove)}
                       </strong>
                     </>
                   ) : (
                     <>
-                      <strong>Crowd plays {seenSan(fen, mine.result.playedMove)}</strong>{" "}
-                      <span class="muted">
+                      <strong>
+                        Crowd<Long> plays</Long><Short>:</Short> {seenSan(fen, mine.result.playedMove)}
+                      </strong>{" "}
+                      <Long><span class="muted">
                         · {picks.filter((p) => p.move === mine.result.playedMove).length}/{voters}
                         {/* 50 v 50: drawn by the pick vote's mode (the rework's crowdPick, from the judge's losses as the scores; before it,
                             from the three most picked), so its chance when it wasn't a sure thing. */}
@@ -559,33 +551,33 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                           const odds = (pick ? crowdPickOdds(pick, moves, losses, CROWD_PICK, majorityOf(match.settings)) : crowdTopOdds(moves, match.settings.crowdPlayedFromTop))[mine.result.playedMove];
                           return odds !== undefined && odds < 1 ? ` · ${Math.round(odds * 100)}% chance` : "";
                         })()}
-                      </span>
+                      </span></Long>
                     </>
                   )}
                 </span>
               );
               const youLine = (
-                <span class={`dock-line muted${me && (allowanceNote(me) || missLine(me, match.settings.crowdMisses?.allowed)) ? " allowance-words" : ""}${mine.king !== undefined && match.kingCalled && !me?.move ? " dock-roomy" : ""}`}>
+                <span class={`dock-line muted${me && (allowanceNote(me) || missLine(me, match.settings.crowdMisses?.allowed)) ? " allowance-words" : ""}`}>
                   {!me
-                    ? `You watched · best ${seenSan(fen, mine.bestMove)}`
+                    ? <><Long>You watched · best </Long><Short>Best: </Short>{seenSan(fen, mine.bestMove)}</>
                     : !me.move
                       ? mine.king !== undefined && match.kingCalled
                         ? picks.length > 1
-                          ? `${mine.kingCalls} of ${picks.length} called ${championWords().him} · no score`
-                          : `You called ${championWords().him} · no score`
+                          ? <><Long>{mine.kingCalls} of {picks.length} called {championWords().him} · </Long>no score</>
+                          : <><Long>You called {championWords().him} · </Long>no score</>
                         : missLine(me, match.settings.crowdMisses?.allowed) ? (
-                          // (50 v 50's boss final: a miss's words as on the poll's line, shorter on the narrowest phones.)
+                          // (50 v 50's boss final: a miss's words as on the poll's line, shorter where they don't fit.)
                           <>
-                            <span class="wide-only">{missLine(me, match.settings.crowdMisses?.allowed)}</span>
-                            <span class="narrow-only">{missLine(me, match.settings.crowdMisses?.allowed, true)}</span>
+                            <Long>{missLine(me, match.settings.crowdMisses?.allowed)}</Long>
+                            <Short>{missLine(me, match.settings.crowdMisses?.allowed, true)!}</Short>
                           </>
                         ) : "No move from you."
                       : allowanceNote(me) ? (
-                        // The opening allowance on your pick, when it made a difference: the note alone (the line is short;
-                        // shorter still on the narrowest phones).
+                        // The opening allowance on your pick, when it made a difference: the note alone (shorter still where
+                        // it doesn't fit: DockWords.tsx).
                         <>
-                          <span class="wide-only">{allowanceNote(me)}</span>
-                          <span class="narrow-only">{allowanceNote(me, true)}</span>
+                          <Long>{allowanceNote(me)}</Long>
+                          <Short>{allowanceShort(me)!}</Short>
                         </>
                       ) : (
                         // The verdict first, in the reveal's words ("you found the best move", "best was X"), so the cut on
@@ -595,9 +587,9 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                         <>
                           <span class="dk-verdict">{me.move === mine.bestMove ? "Best move" : `Best was ${seenSan(fen, mine.bestMove)}`}</span>
                           <span class="dk-rest">
-                            {` · You: ${seenSan(fen, me.move)}`}
-                            {me.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />}
-                            {` (${fmt(me.roundScore, dp)})`}
+                            <Long>{` · You: ${seenSan(fen, me.move)}`}</Long>
+                            {me.usedPowerUp && <Long><Glyph id="bolt" label="power-up" class="glyph-after" /></Long>}
+                            <Extra>{` (${fmt(me.roundScore, dp)})`}</Extra>
                           </span>
                         </>
                       )}

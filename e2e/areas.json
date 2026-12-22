@@ -352,6 +352,7 @@
       "paths": [
         "packages/app/src/screens/Boss.tsx",
         "packages/app/src/components/BossDock.tsx",
+        "packages/app/src/components/DockWords.tsx",
         "packages/app/src/components/DiceBlock.tsx",
         "packages/app/src/components/DiceCast.tsx",
         "packages/app/src/components/dice.css",

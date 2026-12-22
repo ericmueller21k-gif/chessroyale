@@ -40,7 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, coversMore, drawnHead, overHard, placeBubble, stillFits, type Box, type Place } from "./speech-place.ts";
+import { awayFigure, coversMore, overHard, placeBubble, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -377,7 +377,9 @@ function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
   e.style.width = was;
   e.style.maxWidth = wasMax;
   const w1 = one - padX;
-  if (w1 <= 0.6 * inner) return { width: Math.ceil(one), three: false };
+  // (A pixel to spare: offsetWidth rounds, and a current Chrome's letters are a hair over 9 px, so while it typed "My scarf!" broke in two rows
+  // and its box shrank once it was whole. Dec 22.)
+  if (w1 <= 0.6 * inner) return { width: one + 1, three: false };
   if (roomRows > 2) return { width: room, three: true };
   const text = Math.max(longest, Math.min(inner, w1 / 2 + longest, w1 - 1));
   return { width: Math.min(room, Math.ceil(text + padX)), three: false };
@@ -429,6 +431,12 @@ interface Placing {
   h: number;
   bw: number;
   bh: number;
+  /**
+   * Where it stands from its positioned parent, once drawn: what the next screen's box for this line takes. Never worked out again there:
+   * the dock lines itself up with the board after the box is placed, so for the first tenth of a second the box stood off to the left (Dec 22).
+   */
+  x?: number;
+  y?: number;
   /**
    * Placed while his entrance drew him (his figure's `data-anim`): placed again once he stands, never kept. His entrance's frames are no
    * pose he keeps (Smudgy's drops him in from 35 px over where he rests), and a place taken at one stayed floating over his head at rest,
@@ -492,7 +500,9 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       if (!p.place) return setPlaced(null);
       const parent = e.offsetParent as HTMLElement | null;
       const pr = parent?.getBoundingClientRect();
-      const next = { ...p.place, x: p.place.left - (pr ? pr.left + parent!.clientLeft : 0), y: p.place.top - (pr ? pr.top + parent!.clientTop : 0) };
+      p.x ??= p.place.left - (pr ? pr.left + parent!.clientLeft : 0);
+      p.y ??= p.place.top - (pr ? pr.top + parent!.clientTop : 0);
+      const next = { ...p.place, x: p.x, y: p.y };
       // (On the element at once as well, so a new screen's first frame already has it: the state's drawing comes after that paint.)
       for (const [k, v] of Object.entries(placedStyle(next))) e.style.setProperty(k.startsWith("--") ? k : k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), v);
       e.dataset.tail = next.tail;
@@ -525,10 +535,12 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       // (Away from his spot, a moment drawing him on the board: his words follow him there, Dec 4 (speech-place.ts `awayFigure`).)
       const away = home ? awayFigure(home) : null;
       const cv = away ?? home;
-      const head = cv && drawnHead(cv);
+      const { head, held } = cv ? wordsHead(cv) : { head: null, held: false };
       if (!head) return;
-      const entering = cv.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
+      const entering = cv!.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
       const cur = placedRef.current;
+      // (While he acts they stay: speech-place.ts `wordsHead`.)
+      if (held && cur?.place && cur.w === w && cur.h === h) return;
       if (cur?.place && cur.w === w && cur.h === h && (entering || !cur.entering)) {
         // (Where it stands now, its own box: its pop-in's dip (gk-bubble-in's translate, BUBBLE_DIP lower) aside, as it was placed.)
         const r = e.getBoundingClientRect();
@@ -536,7 +548,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
         const top = r.top - m.m42;
         const left = r.left - m.m41;
         const box = { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight };
-        if (stillFits(e, box, head, cur.place.tail, !!away, cur.place.lift) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return wait(false);
+        if (stillFits(e, box, head, cur.place.tail, !!away, cur.place.lift, cur.place.loose) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return wait(false);
       }
       const res = placeBubble(e, head, ownSmall.current, !!away);
       if (!res) return;
@@ -572,9 +584,17 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       apply({ place: res.place, w: res.w, h: res.h, bw, bh, entering }, e);
     };
     run();
+    // (Once more before the first paint: the dock round him lines itself up with the board after this, and his words' room with it, so a
+    // line carried from the last screen stood at its default place for a tenth of a second, Dec 22. Stopped before the box can change size.)
+    const lined = new ResizeObserver(() => {
+      lined.disconnect();
+      run();
+    });
+    if (el.current) lined.observe(el.current);
     const t = setInterval(run, 100);
     addEventListener("resize", run);
     return () => {
+      lined.disconnect();
       clearInterval(t);
       removeEventListener("resize", run);
     };
