@@ -127,7 +127,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   (`relistRecentBans`, INSERT OR IGNORE) what each ban a person decided in the last `relistHours` (24) owes, so a game or result
   written after the ban is paid too. Paid (`payPointsBack`: each row marked with its try's nonce, then the ladder and peak up by its
   points, and a pooled player's saved rank too; `payChunk` (25) rows to a D1 batch with one read back, `payBatch` (50) a run, a failed
-  batch a row at a time) right after the review page's ban, and at the end of the 15-minute schedule until done; a row waits while its
+  batch a row at a time) right after the review page's ban, and by the 15-minute schedule until done; a row waits while its
   player has no rank in that mode yet (in placements). `PAUSE_POINTS_BACK` holds the paying, never the listing. The hidden rating, the
   record and placements stay as played. A ban lifted keeps what was paid and forgets what wasn't (`forgetOwed`, also when a kept case is
   decided any way but a ban, review or the pool). A release restores the pool's saved rank from its row inside the release's own batch,
@@ -514,7 +514,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     with the human-move check's summary, mistakes against a person's, think time, page switches, and every move: Maia's chance a person
     plays it, "a person almost never finds it", critical moments). The reviewer's API has `duel` (and `policy.duel`).
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
-    it has spent `settleQueries` of D1's queries a run; the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
+    it has spent its share of the run's D1 queries (`OPS.schedule`, [ops.md](ops.md)); the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
     `alertHours` past its time. A device's post costs the server about 30 ms of CPU (285 ms before `legalMoves` was fast, Dec 3);
     re-reading the player's window and their level, about 5 ms a player.
