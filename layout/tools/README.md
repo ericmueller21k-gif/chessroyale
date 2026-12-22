@@ -62,6 +62,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Two boards: strikes, a Last Stand on each board, the page resized | `watch-twostand` (`TS_PARTS`), then `twoboards-report.py <folder>` (it reads both tools' folders) |
 | The town, its pages, buildings, the maze and a maze fight while a tablet is turned or a window crosses 1024 px | `watch-towncross` (`CROSS`, `CROSS_WAY`), then `towncross-report.py <folder>` |
 | The ladder's records, Squads' count and "Open this crate?" | `watch-small4` |
+| A champion's drawn pixels in the dock, frame by frame: over the clock, the turn line, past the window | `watch-figure` (`WATCH_CHAMPION="god-queen,god-king"`) |
+| A champion in the Hidden Boss's fight, and worn in the Locker | `watch-hiddenfight` (`WATCH_CHAMPION`, `WATCH_NAME`) |
+| The Welcome Champion Capsule: the notice, its card, window, odds and opening, with 0, 48 and 96 px of bars | `watch-capsule` |
 | Any of these with the maintenance banner up | `WATCH_BANNER=1` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
