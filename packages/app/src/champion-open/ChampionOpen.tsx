@@ -186,10 +186,9 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
     skip.current = () => {
       cancelAnimationFrame(raf);
       quiet();
-      for (const a of all) {
-        a.currentTime = OPEN.endAt;
-        a.play();
-      }
+      // (By their start, never `play()`: it takes one that's past its end back to its beginning.)
+      const start = Number(document.timeline.currentTime) - OPEN.endAt;
+      for (const a of all) a.startTime = start;
       draw();
       // (Done takes a tap a beat later, so a double tap that skips doesn't close it too.)
       timers.push(setTimeout(() => setEnded(true), 300));
