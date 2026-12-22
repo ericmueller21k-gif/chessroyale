@@ -79,6 +79,7 @@ import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
+import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -309,6 +310,8 @@ const SCHEMA = [
   ...SANTA_SCHEMA,
   // The Abominable Snowman's golden present held for a person's look, and his matches' limits (Dec 21; snowman-quest.ts).
   ...SNOWMAN_SCHEMA,
+  // Champions in their colors, and the one worn (Dec 21; champions.ts).
+  ...CHAMPIONS_SCHEMA,
 ];
 
 /**
@@ -2017,8 +2020,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
  * admin's are what they really own.
  */
 export async function shopState(sql: Sql, userId: string, admin = false): Promise<ShopState> {
-  // (Two reads at once, which /api/me shares with its other parts: reads.ts.)
-  const [wear, me] = await Promise.all([wearRows(sql, userId), accountRow(sql, userId)]);
+  // (Three reads at once, two of which /api/me shares with its other parts: reads.ts.)
+  const [wear, me, champions] = await Promise.all([wearRows(sql, userId), accountRow(sql, userId), championsOf(sql, userId)]);
   const rows = wear.filter((r) => r.kind === "on");
   const stored = wear.filter((r) => r.kind === "own").map((r) => r.item_id).filter((id) => shopItem(id));
   const starters = SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id);
@@ -2035,7 +2038,7 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
     else if (!item && r.slot === "board" && crateBoardOf(r.def ?? (admin ? adminCopyDef(r.item_id)?.id : null))) board = r.item_id;
     else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
   }
-  return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, ...(copies.length ? { admin: copies } : {}) };
+  return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, champions, ...(copies.length ? { admin: copies } : {}) };
 }
 
 /** Quick chat picks as stored (each kind a list, or null for the defaults). */

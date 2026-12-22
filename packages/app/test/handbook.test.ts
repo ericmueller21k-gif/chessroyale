@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
+import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SHOP, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections, scoresheets } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -223,6 +223,22 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
   });
 
+  it("the random champion (Dec 21): its price, champions and colors with their odds, once one is on sale; nothing about it before", () => {
+    const said = (roll: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
+    expect(said([])).not.toContain("champion");
+    const t = said(["ninja", "storm-wizard"]);
+    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. In Belgium, the Shop doesn't sell champions.");
+    expect(t).toContain("You get one of 2 champions, each as likely: Ninja or Storm Wizard. A champion and color you already have rolls again, so the odds move as you collect them.");
+    expect(said(["ninja"])).toContain("You get Ninja. A champion and color you already have");
+    for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
+    // (Short points, however many are on sale: eight here, each with a name of two words.)
+    const eight = handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll: Array.from({ length: 8 }, (_, i) => `Champion ${i}`) } }).sections.find((s) => s.id === "crates")!;
+    for (const b of eight.blocks) if (b.kind === "list") for (const it of b.items) expect(words(inlineText(it)), inlineText(it)).toBeLessThanOrEqual(60);
+    // (Bought with coins, but never an item return: #1605's review.)
+    expect(said([], "refunds")).toContain("and get those coins back. Crate keys can't be returned.");
+    expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crate keys and random champions can't be returned.");
+  });
+
   it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {
     const t = text("crates");
     expect(t).toContain("Each crate opens with one key, except a boss's crate, which needs none.");
@@ -274,7 +290,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain(`haven't spent for ${P.refundDays} days after you buy them, with no questions asked`);
     expect(t).toContain(`return up to ${P.itemReturns} items you bought with coins`);
     // (A crate key bought with coins is spent coins, never an item return: the review of #1218, S2.)
-    expect(t).toContain("and get those coins back. Crate keys can't be returned.");
+    expect(t).toMatch(/and get those coins back\. Crate keys (and random champions )?can't be returned\./);
     expect(t).toContain(`After a 3rd refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${P.hold.days} days`);
     expect(P.hold.after).toBe(3);
     expect(t).toContain(`Buy just says "${BUY_LINES.held}"`);
@@ -297,7 +313,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("We never contest a chargeback.");
     expect(t).toContain("A second closes the account.");
     // (What's sold for coins today: the review of #1192, S5; the Crate Key since Dec 3.)
-    expect(t).toContain("Everything else is earned by playing or bought with coins. Crates and crate keys are sold for coins in the Shop, except in Belgium.");
+    expect(t).toContain(`Everything else is earned by playing or bought with coins. ${SHOP.champions.roll.length ? "Crates, crate keys and random champions" : "Crates and crate keys"} are sold for coins in the Shop, except in Belgium.`);
     expect(t).not.toContain("aren't on sale yet");
     expect(t).not.toContain("Everything else costs coins.");
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);

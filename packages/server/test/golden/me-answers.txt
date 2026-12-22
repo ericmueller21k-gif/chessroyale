@@ -42,7 +42,11 @@
     "px-clock"
    ]
   },
-  "board": null
+  "board": null,
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [],
@@ -264,7 +268,11 @@
     "px-clock"
    ]
   },
-  "board": null
+  "board": null,
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [],
@@ -482,7 +490,11 @@
     "px-clock"
    ]
   },
-  "board": "it3-full"
+  "board": "it3-full",
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [
@@ -950,7 +962,11 @@
     "px-clock"
    ]
   },
-  "board": "it3-full"
+  "board": "it3-full",
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [

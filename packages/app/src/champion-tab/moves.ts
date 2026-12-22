@@ -59,7 +59,8 @@ function part(a: Anim, from?: string, to?: string): Beat[] {
 /** How long he holds his guard after he lands his Last Stand, and how long he lies there before the lying loop. */
 const GUARD_MS = 1500;
 const LIE_MS = 300;
-const LEAP_UP = 22;
+/** How high his Last Stand leaps, in his pixels: as high as keeps the tallest of them, what he holds too, under the top of his stage on every key size. */
+const LEAP_UP = 9;
 
 /** The sounds each cue in a move plays: the battle's own (GodKing.tsx, LastStand.tsx); `n`: which time the cue comes. */
 const SOUNDS: Readonly<Record<string, (n: number) => readonly SoundName[]>> = {

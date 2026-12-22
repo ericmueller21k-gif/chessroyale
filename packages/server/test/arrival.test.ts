@@ -89,7 +89,7 @@ describe("what an arrival asks of D1", () => {
   const CALLS = [
     ["GET", "/api/auth/config", 1, 1],
     ["GET", "/api/status", 1, 1],
-    ["POST", "/api/me?settle=1", 23, 15],
+    ["POST", "/api/me?settle=1", 24, 16],
     ["GET", "/api/events", 3, 3],
     ["GET", "/api/quests", 9, 3],
     ["GET", "/api/friends", 7, 7],
@@ -117,7 +117,7 @@ describe("what an arrival asks of D1", () => {
     await call("POST", "/api/me?settle=1", who);
     newInstance("full", who);
     await call("POST", "/api/me?settle=1", who);
-    expect([n.statements, n.trips].join("/")).toBe("16/3");
+    expect([n.statements, n.trips].join("/")).toBe("17/3");
   });
   it("a guest where sign-in is set up: none", async () => {
     const { call, n } = await world();
